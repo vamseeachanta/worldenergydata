@@ -75,7 +75,12 @@ caption{caption-side:bottom;text-align:left;font-size:.9rem;padding:8px 0}code,p
  reports <code>availability: missing</code> when an export is absent. Missing
  exports contribute zero to <code>size_bytes</code> and the available-byte total;
  <code>measured_size_bytes</code> retains the original run measurement.
- The manifest itself is metadata and is not scanned as a dataset. Retain or
+ Manifests always store portable <code>availability: missing</code> and
+ <code>size_bytes: 0</code> defaults, even immediately after ingestion;
+ their measured sizes, digests and row counts retain the run evidence.
+ The ingest catalog counts the outputs it just wrote, and regeneration derives
+ availability from verified outputs on the machine running it without changing
+ the manifests. The manifest itself is metadata and is not scanned as a dataset. Retain or
  commit the manifests alongside catalog updates when retaining a new run.</p>
 <h2>Validation and limits</h2>
 <p>Text fields remain strings: identifiers retain leading zeros, literal NA

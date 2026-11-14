@@ -62,10 +62,14 @@ def stage_manifests(
             raise ValueError("Manifest cannot overwrite outside project")
         previous = {r["path"]: r for r in read_manifest(path, root)}
         previous.update({r["path"]: r for r in additions})
+        # Portable snapshots retain measurements, never machine-local state.
+        portable = [
+            {**record, "availability": "missing", "size_bytes": 0}
+            for record in previous.values()
+        ]
         staged = scratch / f"manifest-{number}.json"
         staged.write_text(
-            json.dumps({"version": 1, "datasets": list(previous.values())}, indent=2)
-            + "\n",
+            json.dumps({"version": 1, "datasets": portable}, indent=2) + "\n",
             encoding="utf-8",
         )
         destinations.append((staged, path))
@@ -91,5 +95,7 @@ def preserve_ingest_entries(schema: dict, module_path: Path, root: Path) -> None
             entry["size_bytes"] = entry["measured_size_bytes"] if present else 0
             preserved[entry["path"]] = entry
     schema["datasets"] = [
-        entry for entry in schema["datasets"] if entry["path"] not in preserved
+        entry
+        for entry in schema["datasets"]
+        if entry["path"].replace("\\", "/") not in preserved
     ] + list(preserved.values())

@@ -1,5 +1,6 @@
 """Regression tests for PR 1985's second-provider review."""
 
+import hashlib
 import io
 import json
 from datetime import date
@@ -152,21 +153,31 @@ def test_numeric_text_overlap_is_reported_as_exact_text_only(workspace):
     assert record["deduplication"]["status"] == "exact_text_only"
 
 
+@pytest.mark.parametrize("source_newline,duplicates", [("\r\n", 1), ("\n", 0)])
 def test_multiline_fixture_preserves_values_with_windows_newlines(
-    workspace, monkeypatch
+    workspace, source_newline, duplicates
 ):
-    """Exercise the existing integration test with Windows text translation."""
-    from tests.test_bsee_binary_ingest import (
-        test_quoted_multiline_current_values_with_escaped_quotes_match_exactly,
+    """Real CRLF fields match CRLF and remain distinct from LF field values."""
+    source, project, current = workspace
+    body = 'SN_WAR,TEXT_REMARK\n01,"He said ""NA, Inc"".\nSecond line"\n'
+    current_bytes = body.replace("\n", "\r\n").encode("utf-8")
+    (current / "remarks.csv").write_bytes(current_bytes)
+    write_zip(
+        source,
+        "bin/war/raw.zip",
+        {"remarks.txt": body.replace("\n", source_newline)},
     )
-
-    write_text = Path.write_text
-
-    def windows_write_text(path, data, *args, **kwargs):
-        if kwargs.get("newline") is None:
-            data = data.replace("\n", "\r\n")
-            kwargs["newline"] = ""
-        return write_text(path, data, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "write_text", windows_write_text)
-    test_quoted_multiline_current_values_with_escaped_quotes_match_exactly(workspace)
+    record = ingest(source, project, current, ["war"], date(2026, 11, 13))[0]
+    assert record["source_row_count"] == 1
+    assert record["duplicate_rows"] == duplicates
+    assert record["row_count"] == 1 - duplicates
+    assert record["deduplication"]["status"] == "exact_text_only"
+    assert (
+        record["deduplication"]["compared_sources"][0]["sha256"]
+        == hashlib.sha256(current_bytes).hexdigest()
+    )
+    output = (project / record["path"]).read_bytes()
+    actual = list(formats.text_chunks(io.BytesIO(output), "remarks", 1, "utf-8"))[0]
+    assert len(actual) == 1 - duplicates
+    if not duplicates:
+        assert actual.iloc[0]["TEXT_REMARK"] == 'He said "NA, Inc".\nSecond line'

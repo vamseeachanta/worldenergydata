@@ -77,6 +77,9 @@ def text_chunks(handle, name: str, chunk_size: int, encoding: str):
     if text.startswith("version https://git-lfs.github.com/spec/v1"):
         raise ValueError("LFS pointer requires the actual payload")
     if not text:
+        # With no decoded characters, distinguish an incomplete code point
+        # from empty/BOM-only input before reporting an empty table.
+        sample.decode(codec)
         raise ValueError("Empty input")
     first_line = text.splitlines()[0]
     try:

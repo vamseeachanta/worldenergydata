@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import importlib.util
 import json
 import os
 import re
@@ -31,10 +32,16 @@ from typing import Any
 
 import yaml
 
-try:
+if __package__:
     from .ingest.bsee_ingest_manifest import preserve_ingest_entries
-except ImportError:  # Direct script execution.
-    from ingest.bsee_ingest_manifest import preserve_ingest_entries
+else:  # Direct execution and loading via spec_from_file_location.
+    _manifest_spec = importlib.util.spec_from_file_location(
+        "bsee_ingest_manifest",
+        Path(__file__).resolve().parent / "ingest" / "bsee_ingest_manifest.py",
+    )
+    _manifest_module = importlib.util.module_from_spec(_manifest_spec)
+    _manifest_spec.loader.exec_module(_manifest_module)
+    preserve_ingest_entries = _manifest_module.preserve_ingest_entries
 
 CONTRACT_ONLY_STATUS = "local_draft_public_export_requires_maintainer_eligibility"
 
@@ -709,7 +716,9 @@ def main() -> None:
     ap.add_argument("--module", help="Process only this module")
     ap.add_argument("--dry-run", action="store_true", help="Scan without writing")
     ap.add_argument("--project-root", default=None, help="Override project root")
-    ap.add_argument("--output-root", type=Path, default=None, help="Override output root")
+    ap.add_argument(
+        "--output-root", type=Path, default=None, help="Override output root"
+    )
     ap.add_argument(
         "--external-data-root",
         default=None,
