@@ -181,7 +181,7 @@ cad = [
     # Apache-2.0 (CadQuery) over OCCT (LGPL); heavy OCCT/VTK stack — kept an
     # extra so the 2D pipeline installs without it. CadQuery 2.8 needs py>=3.11,
     # so the marker keeps the project's py>=3.10 range resolvable.
-    "cadquery>=2.8; python_version >= '3.11'",
+    "cadquery>=2.8; python_version >= '3.11' and (sys_platform != 'linux' or platform_machine != 'aarch64')",
 ]
 
 [project.scripts]

@@ -8046,7 +8046,7 @@ dependencies = [
 
 [package.optional-dependencies]
 cad = [
-    { name = "cadquery", marker = "python_full_version >= '3.11'" },
+    { name = "cadquery", marker = "python_full_version >= '3.11' and (platform_machine != 'aarch64' or sys_platform != 'linux')" },
 ]
 dev = [
     { name = "black" },
@@ -8134,7 +8134,7 @@ requires-dist = [
     { name = "assetutilities", git = "https://github.com/vamseeachanta/assetutilities.git?tag=v0.2.1" },
     { name = "beautifulsoup4", specifier = ">=4.15.0,<5.0" },
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0" },
-    { name = "cadquery", marker = "python_full_version >= '3.11' and extra == 'cad'", specifier = ">=2.8" },
+    { name = "cadquery", marker = "python_full_version >= '3.11' and ((platform_machine != 'aarch64' and extra == 'cad') or (sys_platform != 'linux' and extra == 'cad'))", specifier = ">=2.8" },
     { name = "dash", specifier = ">=2.14.0,<3.0" },
     { name = "factory-boy", marker = "extra == 'dev'", specifier = ">=3.3.3" },
     { name = "factory-boy", marker = "extra == 'test'", specifier = ">=3.3.3" },
