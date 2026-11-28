@@ -1267,6 +1267,7 @@
     {
       "id": "open_meteo",
       "publisher": "Open-Meteo",
+      "family": "marine_forecast",
       "base_url": "https://marine-api.open-meteo.com",
       "endpoints": [
         "https://marine-api.open-meteo.com"
@@ -1302,6 +1303,7 @@
     {
       "id": "erddap_ioos",
       "publisher": "ERDDAP server operator",
+      "family": "erddap",
       "base_url": "https://erddap.ioos.us/erddap",
       "endpoints": [
         "https://erddap.ioos.us/erddap"
@@ -1338,6 +1340,7 @@
     {
       "id": "erddap_gcoos",
       "publisher": "ERDDAP server operator",
+      "family": "erddap",
       "base_url": "https://erddap.gcoos.org/erddap",
       "endpoints": [
         "https://erddap.gcoos.org/erddap"
@@ -1374,6 +1377,7 @@
     {
       "id": "erddap_coastwatch",
       "publisher": "ERDDAP server operator",
+      "family": "erddap",
       "base_url": "https://coastwatch.pfeg.noaa.gov/erddap",
       "endpoints": [
         "https://coastwatch.pfeg.noaa.gov/erddap"
@@ -1410,6 +1414,7 @@
     {
       "id": "era5",
       "publisher": "Copernicus Climate Data Store",
+      "family": "wave_hindcast",
       "base_url": "https://cds.climate.copernicus.eu/api",
       "endpoints": [
         "https://cds.climate.copernicus.eu/api"
@@ -1455,6 +1460,7 @@
     {
       "id": "cmems",
       "publisher": "Copernicus Marine",
+      "family": "ocean_forecast",
       "base_url": "https://stac.marine.copernicus.eu/metadata/catalog.stac.json",
       "endpoints": [
         "https://stac.marine.copernicus.eu/metadata/catalog.stac.json"
@@ -1501,6 +1507,7 @@
     {
       "id": "hycom",
       "publisher": "HYCOM",
+      "family": "ocean_forecast",
       "base_url": "https://ncss.hycom.org/thredds/ncss",
       "endpoints": [
         "https://ncss.hycom.org/thredds/ncss"
