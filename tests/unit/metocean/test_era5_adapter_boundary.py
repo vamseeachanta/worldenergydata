@@ -21,6 +21,14 @@ import pytest
 from worldenergydata.metocean.clients import copernicus_clients as clients
 
 
+EXPECTED_CDS_OPTIONS = {
+    "url": "https://cds.climate.copernicus.eu/api",
+    "key": "test-key",
+    "quiet": True,
+    "debug": False,
+}
+
+
 @pytest.fixture
 def publisher_request():
     """Use the publisher example independently of the adapter implementation."""
@@ -39,6 +47,7 @@ def publisher_request():
 @pytest.fixture
 def cds_sandbox(monkeypatch):
     """Resolve only the injected SDK and forbid socket and credential-file I/O."""
+    monkeypatch.setenv("CDSAPI_KEY", "test-key")
 
     @contextmanager
     def sandbox(client_type):
@@ -92,7 +101,7 @@ def test_era5_readonly_mapping_forwarding(cds_sandbox, publisher_request):
     with cds_sandbox(CDS):
         result = clients.ERA5Client().retrieve(dataset, request, target)
 
-    assert constructors == [{"url": "https://cds.climate.copernicus.eu/api"}]
+    assert constructors == [EXPECTED_CDS_OPTIONS]
     assert calls == [(dataset, expected, target)]
     [(forwarded_dataset, forwarded_request, forwarded_target)] = calls
     assert forwarded_dataset == dataset
@@ -110,12 +119,12 @@ def test_era5_readonly_mapping_forwarding(cds_sandbox, publisher_request):
     assert publisher_request == expected
 
 
-def test_era5_sdk_failure_is_propagated(cds_sandbox, publisher_request):
+def test_era5_sdk_failure_is_sanitized(cds_sandbox, publisher_request):
     expected = deepcopy(publisher_request)
     request = MappingProxyType(publisher_request)
     dataset = "reanalysis-era5-pressure-levels"
     target = "download.grib"
-    sentinel_error = RuntimeError("sentinel SDK failure")
+    sentinel_error = RuntimeError("sentinel SDK failure with key=test-key")
     constructors = []
     calls = []
 
@@ -127,12 +136,13 @@ def test_era5_sdk_failure_is_propagated(cds_sandbox, publisher_request):
             calls.append((dataset, request, target))
             raise sentinel_error
 
-    with pytest.raises(RuntimeError) as error:
-        with cds_sandbox(CDS):
+    with cds_sandbox(CDS):
+        with pytest.raises(clients.EndpointError) as error:
             clients.ERA5Client().retrieve(dataset, request, target)
 
-    assert error.value is sentinel_error
-    assert constructors == [{"url": "https://cds.climate.copernicus.eu/api"}]
+    assert str(error.value) == "era5: retrieval failed; details suppressed"
+    assert str(sentinel_error) not in str(error.value)
+    assert constructors == [EXPECTED_CDS_OPTIONS]
     assert calls == [(dataset, expected, target)]
     [(_, forwarded_request, forwarded_target)] = calls
     assert type(forwarded_request) is dict
