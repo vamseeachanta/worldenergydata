@@ -4,11 +4,14 @@ The snapshot cannot be re-downloaded (BSEE rebuilds the files daily at the same 
 is the only durable record of which bytes every published well count came from.
 """
 
+import hashlib
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -120,8 +123,39 @@ def test_index_page_is_retained_with_its_digest(manifest):
     assert ip["bytes"] > 0
 
 
+def _size_and_sha256(stream):
+    size = 0
+    digest = hashlib.sha256()
+    while chunk := stream.read(1024 * 1024):
+        size += len(chunk)
+        digest.update(chunk)
+    return size, digest.hexdigest()
+
+
+def test_retained_blobs_match_manifest(manifest):
+    root = Path(os.environ.get("WED_DATA_ROOT") or ROOT / "data")
+    store = root / "blobs/sha256"
+    if not store.exists():
+        pytest.skip(f"Off-Git BSEE blob store absent at {store}; set WED_DATA_ROOT")
+
+    for entry in [manifest["index_page"], *manifest["files"]]:
+        with (root / entry["blob"]).open("rb") as stream:
+            expected = (entry["bytes"], entry["sha256"])
+            assert _size_and_sha256(stream) == expected, entry["blob"]
+
+    for entry in manifest["files"]:
+        actual = []
+        with ZipFile(root / entry["blob"]) as archive:
+            for info in archive.infolist():
+                with archive.open(info) as stream:
+                    actual.append((info.filename, *_size_and_sha256(stream)))
+        expected = [(m["name"], m["bytes"], m["sha256"]) for m in entry["members"]]
+        assert sorted(actual) == sorted(expected), entry["name"]
+
+
 def test_downloads_fall_inside_one_short_sitting(manifest):
     start, end = _utc(manifest["sitting_utc_start"]), _utc(manifest["sitting_utc_end"])
+    assert start.date().isoformat() == manifest["snapshot_date"] == end.date().isoformat()
     assert timedelta(0) <= end - start <= MAX_SITTING
     assert start <= _utc(manifest["index_page"]["saved_utc"]) <= end
     for f in manifest["files"]:
