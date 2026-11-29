@@ -155,7 +155,9 @@ def test_retained_blobs_match_manifest(manifest):
 
 def test_downloads_fall_inside_one_short_sitting(manifest):
     start, end = _utc(manifest["sitting_utc_start"]), _utc(manifest["sitting_utc_end"])
-    assert start.date().isoformat() == manifest["snapshot_date"] == end.date().isoformat()
+    assert (
+        start.date().isoformat() == manifest["snapshot_date"] == end.date().isoformat()
+    )
     assert timedelta(0) <= end - start <= MAX_SITTING
     assert start <= _utc(manifest["index_page"]["saved_utc"]) <= end
     for f in manifest["files"]:
