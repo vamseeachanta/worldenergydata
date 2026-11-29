@@ -216,7 +216,7 @@ def status() -> None:
             age_str = "[red]never[/red]"
             lr_str = "[red]never[/red]"
 
-        record_count = meta.get("record_count", 0)
+        record_count = meta.get("record_count")
         file_count = meta.get("file_count", 0)
         total_size = meta.get("total_size_bytes", 0)
 
@@ -224,7 +224,7 @@ def status() -> None:
             module_name,
             lr_str,
             age_str,
-            f"{record_count:,}",
+            f"{record_count:,}" if record_count is not None else "-",
             str(file_count),
             _human_size(total_size),
         )
