@@ -47,7 +47,9 @@ def test_atlas_nonfields_expose_cost_scope_without_adding_field_rows(
     fields collection. Global catalog and country badge values are unchanged.
     """
     snapshot, _, parent = inputs
-    fields = tmp_path / "independent-fields.csv"
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    fields = curated / "fields.csv"
     fields.write_text(
         "FIELD_ID,FIELD_NAME,COUNTRY,BLOCK,CURRENT_STATUS,RESERVE_TYPE,"
         "WATER_DEPTH_FT,US_GOM_FLAG\n"
@@ -55,14 +57,13 @@ def test_atlas_nonfields_expose_cost_scope_without_adding_field_rows(
         encoding="utf-8",
         newline="\n",
     )
-    coverage = tmp_path / "coverage.csv"
+    coverage = curated / "coverage_summary.csv"
     coverage.write_text("by_country,Angola,1,0\n", encoding="utf-8", newline="\n")
     roster = tmp_path / "roster.json"
     roster.write_text("[]", encoding="utf-8", newline="\n")
     scorecard = tmp_path / "scorecard.json"
     scorecard.write_text('{"modules": {}}', encoding="utf-8", newline="\n")
-    monkeypatch.setattr(atlas, "FIELDS_CSV", fields)
-    monkeypatch.setattr(atlas, "COVERAGE_CSV", coverage)
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
     monkeypatch.setattr(atlas, "ROSTER", roster)
     monkeypatch.setattr(atlas, "SCORECARD", scorecard)
     bundle = api.build_integration(snapshot, fields, parent)
