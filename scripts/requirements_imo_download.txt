@@ -1,7 +1,7 @@
 # Requirements for IMO GISIS Data Downloader
 
 # Selenium for browser automation
-selenium>=4.15.0
+selenium>=4.54.0
 
 # Chrome webdriver manager (optional, for automatic driver management)
 webdriver-manager>=4.1.2
