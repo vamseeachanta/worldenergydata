@@ -41,9 +41,6 @@ if str(_SCRIPTS) not in sys.path:
 from catalog_badges import badge_for, load_scorecard  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CURATED = PROJECT_ROOT / "data" / "modules" / "offshore_assets" / "curated"
-FIELDS_CSV = CURATED / "fields.csv"
-COVERAGE_CSV = CURATED / "coverage_summary.csv"
 SCORECARD = PROJECT_ROOT / "data" / "freshness-scorecard.json"
 HERE = PROJECT_ROOT / "reports" / "field-atlas"
 ROSTER = HERE / "_roster.json"
@@ -118,28 +115,27 @@ def build(integration: dict | None = None) -> dict:
     source_dir = PROJECT_ROOT / "src"
     if str(source_dir) not in sys.path:
         sys.path.insert(0, str(source_dir))
-    from worldenergydata.field_development.data_availability import (
-        require_available_source,
-    )
+    from worldenergydata.private_data import offshore_assets_dir
 
-    require_available_source(FIELDS_CSV)
-    require_available_source(COVERAGE_CSV)
+    curated = offshore_assets_dir() / "curated"
+    fields_csv = curated / "fields.csv"
     if integration is not None:
         expected = (
             integration.get("manifest", {})
             .get("input_hashes", {})
             .get("legacy_catalog")
         )
-        if expected != hashlib.sha256(FIELDS_CSV.read_bytes()).hexdigest():
+        if expected != hashlib.sha256(fields_csv.read_bytes()).hexdigest():
             raise ValueError(
                 "extension legacy catalog digest differs from the atlas input"
             )
-    catalog = list(csv.DictReader(FIELDS_CSV.open(newline="", encoding="utf-8")))
+    with fields_csv.open(newline="", encoding="utf-8") as f:
+        catalog = list(csv.DictReader(f))
     roster = json.loads(ROSTER.read_text())
     statuses = load_scorecard(SCORECARD)
 
     countries = []
-    with COVERAGE_CSV.open(newline="", encoding="utf-8") as f:
+    with (curated / "coverage_summary.csv").open(newline="", encoding="utf-8") as f:
         for row in csv.reader(f):
             if not row or row[0] != "by_country":
                 continue
@@ -181,9 +177,9 @@ def build(integration: dict | None = None) -> dict:
     )
     multi = {k: v for k, v in report.items() if len(v) > 1}
     if multi:
-        print(f"  multi-row suppressions (exact-name duplicates): {multi}")
+        print(f"  roster names with multiple exact matches: {len(multi)}")
     if roster_unmatched:
-        print(f"  roster names with NO catalog row: {roster_unmatched}")
+        print(f"  roster names with NO catalog row: {len(roster_unmatched)}")
 
     extension_counts = None
     if integration is not None:
