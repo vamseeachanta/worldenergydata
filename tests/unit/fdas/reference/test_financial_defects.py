@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from openpyxl import load_workbook
-from test_production_defects import REFERENCE, load_reference
+from tests.unit.fdas.reference.test_production_defects import REFERENCE, load_reference
 
 
 @pytest.fixture

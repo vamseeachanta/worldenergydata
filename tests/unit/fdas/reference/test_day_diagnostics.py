@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from test_production_defects import load_reference
+from tests.unit.fdas.reference.test_production_defects import load_reference
 
 
 def test_b6_blank_post_td_is_diagnostic_only():
