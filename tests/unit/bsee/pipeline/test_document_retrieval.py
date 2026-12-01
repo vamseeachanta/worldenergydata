@@ -156,6 +156,9 @@ def test_bsee_retrieve_documents_cli_writes_manifest(
         "download_document_queue",
         fake_download_document_queue,
     )
+    # The command module builds its rich Console at import time; pin a wide
+    # width so the manifest path is not folded in narrow non-TTY CI terminals.
+    monkeypatch.setenv("COLUMNS", "500")
 
     result = CliRunner().invoke(
         _load_bsee_command_app(),
