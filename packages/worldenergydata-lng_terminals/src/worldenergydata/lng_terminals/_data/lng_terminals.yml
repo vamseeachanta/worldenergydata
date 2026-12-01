@@ -14,7 +14,7 @@ sources:
   ferc:
     name: "FERC LNG Reports"
     enabled: true
-    base_url: "https://www.ferc.gov"
+    base_url: ""  # Set to a FERC CSV endpoint to enable fetching.
     rate_limit: 2.0
     cache_ttl: 604800
   gie:

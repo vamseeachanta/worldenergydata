@@ -10,16 +10,17 @@ from worldenergydata.field_development import (
     concept_recall,
     recommend,
 )
+from worldenergydata.private_data import PrivateDataMissing
 
 
 @pytest.mark.parametrize("enrich", [False, True])
-def test_default_private_benchmark_is_unavailable(enrich):
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+def test_default_private_benchmark_is_unavailable(enrich, missing_private_data):
+    with pytest.raises(PrivateDataMissing):
         backtest_fields(enrich=enrich)
 
 
-def test_comparison_requires_available_benchmark():
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+def test_comparison_requires_available_benchmark(missing_private_data):
+    with pytest.raises(PrivateDataMissing):
         compare_enrichment()
 
 

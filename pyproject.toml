@@ -109,7 +109,7 @@ dependencies = [
     "reportlab>=4.0.0,<5.0",
     # Excel support
     "openpyxl>=3.1.5,<4.0",
-    "xlsxwriter>=3.3.1,<4.0",
+    "xlsxwriter>=3.3.4,<4.0",
     # Logging
     "loguru>=0.8.0,<1.0",
     # CLI
@@ -140,6 +140,7 @@ dev = [
     "types-python-dateutil>=2.9.0.20260807",
 ]
 test = [
+    "jsonschema>=4.0.0,<5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
@@ -430,6 +431,7 @@ markers = [
     "smoke: Smoke tests for quick validation",
     "regression: Regression tests for existing functionality",
     "network: Tests requiring network access",
+    "credentialed: Optional publisher-account checks requiring environment credentials",
     "skip_ci: Tests to skip in CI/CD pipeline",
     "wip: Work-in-progress tests",
     "timeout: Tests with custom timeout settings",
