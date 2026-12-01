@@ -239,6 +239,33 @@ for (const p of (S.pipelines || [])) {
 
 // ---- hosts and other structures ----------------------------------------
 const hostMarks = [];
+
+// ---- subsea components named in the pipeline records --------------------
+// Add ?component=plet (or plem, manifold, subsea_well, ...) to the address to
+// label every marker of one type and state what it is under the title.
+const COMP = S.component_types || {};
+const spotlight = new URLSearchParams(location.search).get('component');
+for (const c of (S.components || [])) {
+  const st = COMP[c.type];
+  const L = layer('comp:' + c.type, st.label, st.color, 'box');
+  L.title = st.plain;
+  const k = st.size_km;
+  const geo = st.shape === 'cone' ? new THREE.ConeGeometry(k * 0.5, k * 1.3, 10)
+    : st.shape === 'sphere' ? new THREE.SphereGeometry(k * 0.5, 12, 8)
+    : new THREE.BoxGeometry(k, k * 0.5, k);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: st.color, emissive: st.color, emissiveIntensity: 0.25 }));
+  m.position.copy(V([c.x, c.y, c.z]));
+  m.userData = { kind: 'component', d: c };
+  L.group.add(m); pickables.push(m); hostMarks.push(m); L.count++;
+  if (spotlight === c.type) {
+    const s = textSprite(c.name, st.color); s.userData.size = 0.6; s.userData.lift = 0.3;
+    s.position.copy(m.position); s.userData.base = s.position.clone(); L.group.add(s);
+  }
+}
+if (spotlight && COMP[spotlight]) {
+  $('h-note').textContent = COMP[spotlight].label + ': ' + COMP[spotlight].plain;
+  $('h-note').style.color = '#ffd65a';
+}
 for (const h of (S.structures || [])) {
   const isHost = h.role === 'host';
   const L = layer(isHost ? 'host' : 'struct', isHost ? 'Host facility (BSEE structure record)' : 'Other or removed surface structures', isHost ? '#f2b701' : '#c9d3da', 'box');
@@ -273,6 +300,7 @@ function section(title, keys) {
     const cls = L.style === 'dash' ? 'sw dash' : (L.style === 'box' ? 'sw box' : 'sw');
     const swStyle = L.style === 'dash' ? `color:${L.color}` : `background:${L.color}`;
     r.innerHTML = `<input type="checkbox" checked><span class="${cls}" style="${swStyle}"></span><span>${esc(L.label)}</span><span class="n">${L.count === '' ? '' : L.count}</span>`;
+    if (L.title) r.title = L.title;
     r.querySelector('input').addEventListener('change', (e) => { L.group.visible = e.target.checked; });
     lg.appendChild(r);
   }
@@ -280,6 +308,7 @@ function section(title, keys) {
 section('Facilities', ['host', 'struct']);
 section('Well paths', Object.keys(WELL_STYLES).map((k) => 'well:' + k));
 section('Pipelines (BSEE route points)', Object.keys(PIPE_STYLES).map((k) => 'pipe:' + k));
+section('Subsea components (named in pipeline records)', Object.keys(COMP).map((k) => 'comp:' + k));
 section('Setting', ['seabed', 'sea', 'depth']);
 {
   const n = document.createElement('div'); n.className = 'note'; n.innerHTML = S.legend_note_html; lg.appendChild(n);
@@ -347,10 +376,15 @@ function describe(o) {
       `<span class="${st.dashed ? 'est' : ''}">Path: ${esc(d.path_basis)}</span>`;
   }
   if (o.userData.kind === 'pipeline') {
-    return `<b>Pipeline segment ${esc(d.segment)}</b><br>${esc(d.product_label)}${d.size_in ? ', ' + esc(d.size_in) + ' in' : ''}<br>` +
+    return `<b>Pipeline segment ${esc(d.segment)}</b><br>${esc(d.role)}<br>${esc(d.product_label)}${d.size_in ? ', ' + esc(d.size_in) + ' in' : ''}<br>` +
       `Status: ${esc(d.status_label)}<br>` + (d.operator ? `Operator: ${esc(d.operator)}<br>` : '') +
       (d.from_to ? `${esc(d.from_to)}<br>` : '') +
       `Plan route from ${d.n_source_points} BSEE location points in view; depth draped on the interpolated seabed`;
+  }
+  if (o.userData.kind === 'component') {
+    return `<b>${esc(d.type_label)}</b><br>${esc(d.plain)}<br>` +
+      `Named in the record: ${esc(d.name)}<br>` +
+      `Placed at the end of pipeline segment ${esc(d.segments.join(', '))}; type read from the name the operator gave`;
   }
   return `<b>${esc(d.label)}</b><br>${esc(d.type_label)} (BSEE code ${esc(d.struc_type_code)})<br>` +
     `Complex ${esc(d.complex_id)}, ${esc(d.area_block)}<br>Water depth ${fm(d.water_depth_m)} m (${ft(d.water_depth_m)} ft)` +

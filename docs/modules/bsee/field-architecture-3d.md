@@ -36,12 +36,45 @@ in the repository can also be linked directly.
 | Host facility | BSEE Platform Structures | Position, structure type code, water depth, install and removal dates as recorded. The marker is a symbol, not the hull. |
 | Pipelines | BSEE pipeline location points, pipeline masters, BOEM pipeline layer attributes | Real plan routes, vertex by vertex, with product, size, status, origin and destination. No depth is published, so routes are draped on the seabed surface. |
 | Seabed | Water depths in the borehole and structure records | Inverse-distance interpolation of point depths. Not a bathymetry survey. |
-| Dry or subsea tree | Not in these tables | Not shown. The page only separates wells that start at a host from wells that start away from one. |
-| Jumpers, risers, umbilical terminations, manifolds | Not in the public tables | Not shown. |
+| Subsea components | Origin and destination names in the BSEE pipeline masters | PLET, PLEM, manifold, subsea well (tree), umbilical termination, sled and subsea tie-in, each placed at the end of the in-place segment that names it. The type is a reading of the operator's free text. See the next section. |
+| Flowline, export line, umbilical, gas lift, injection | Product code in the pipeline records | Shown as the role of each segment in its hover text. |
+| Jumpers | Not recorded as such | A segment of 200 m or less between two named components is flagged as a short connector of jumper length. |
+| Risers | Not recorded | Not shown. A riser is the unrecorded last part of a flowline at the host. |
+| Dry or subsea tree per well | Not in these tables | Not stated per well. A subsea well marker shows only that a pipeline record names a well at that point. |
 
 Coordinates are used as published (NAD 27) and projected to a local east-north
 frame about the first host. Survey depths are corrected by the rig floor
 elevation in the borehole record, so depth is below sea level.
+
+## Subsea components and explainer links
+
+Each page marks the subsea components that the pipeline records name, with a
+one-line plain description in the hover text and in the legend.
+
+| Component | Mars-Ursa | Phoenix | Shenandoah |
+|---|---|---|---|
+| PLET (pipeline end termination) | 9 | 12 | 4 |
+| PLEM (pipeline end manifold) | 1 | 2 | 0 |
+| Manifold | 11 | 3 | 1 |
+| Subsea well (tree) | 16 | 7 | 0 |
+| Umbilical termination | 12 | 12 | 1 |
+| Pipeline sled | 4 | 0 | 0 |
+| Subsea tie-in | 1 | 1 | 0 |
+
+A check on the placement: the subsea well markers, which come from pipeline
+route ends, sit a median of 3 m from the nearest wellhead in the borehole
+table for both Mars-Ursa and Phoenix. One Mars-Ursa marker is 963 m from any
+wellhead and needs a look.
+
+Add `?component=<type>` to a page address to label every marker of one type
+and put its description under the title, for example
+`mars_ursa_field_architecture_3d.html?component=plet`. The types are `plet`,
+`plem`, `manifold`, `subsea_well`, `umbilical_termination`, `sled` and
+`tie_in`. One page can so feed a short explainer per component.
+
+What cannot be shown from public data: a component that no pipeline segment
+ends on, the true size and shape of any component, jumpers as named items,
+risers, and the tree type of a platform well.
 
 ## Build a page
 
@@ -105,6 +138,7 @@ What an article can show today:
   which are estimates, with counts.
 - The pipeline export routes and in-field flowlines that BSEE records, with
   product and status.
+- Subsea components by type, one at a time through the `?component=` link.
 
 What each megaproject field still needs:
 
@@ -113,7 +147,7 @@ What each megaproject field still needs:
 | Mars-Ursa | Satellite field names on the well groups (Deimos, West Boreas, Princess, Kaikias) from a sourced block-to-field table; a real bathymetry surface. |
 | Phoenix (former Typhoon) | A dated view: the Typhoon mini TLP was removed in 2006 and the wells were later tied to a floating production unit, so the page needs a time switch or two pages. |
 | Shenandoah | The newest boreholes fall inside the confidentiality period and appear as they are released. A check of the block list against the development plan. |
-| All | Tree type per well from the subsea borehole list; the BOEM deepwater bathymetry grid in place of interpolated depths; lease block outlines; a still image export for PDF articles. |
+| All | Component labels checked against one operator drawing per field; tree type per well from the subsea borehole list; the BOEM deepwater bathymetry grid in place of interpolated depths; lease block outlines; a still image export for PDF articles. |
 
 ## Limits
 

@@ -174,11 +174,19 @@ def main(argv: list[str] | None = None) -> int:
     lon_a, lat_a = frame.lonlat(ex[0], ey[0])
     lon_b, lat_b = frame.lonlat(ex[1], ey[1])
     lon_range, lat_range = (lon_a, lon_b), (lat_a, lat_b)
-    points = fs.read_pipeline_points(path("pipeline_points"), lon_range, lat_range)
+    seq_ranges: dict[str, tuple[int, int]] = {}
+    points = fs.read_pipeline_points(
+        path("pipeline_points"), lon_range, lat_range, seq_ranges
+    )
     attrs = fs.read_pipeline_master(path("pipeline_master"), points)
     for seg, row in fs.read_pipeline_attributes(path("pipeline_layer"), points).items():
         attrs.setdefault(seg, {}).update({k: v for k, v in row.items() if v})
-    scene = fs.build_scene(**common, pipeline_points=points, pipeline_attributes=attrs)
+    scene = fs.build_scene(
+        **common,
+        pipeline_points=points,
+        pipeline_attributes=attrs,
+        pipeline_seq_ranges={seg: seq_ranges[seg] for seg in points},
+    )
 
     out = fs.render_field_scene_html(scene, args.out or Path(cfg["output"]))
     if args.json_out:

@@ -233,6 +233,67 @@ def test_pipeline_style(product, status, expected):
     assert fs.pipeline_style(product, status) == expected
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("PLET", "plet"),
+        ("PLET DS#2", "plet"),
+        ("T4 Dual HUB PLET", "plet"),
+        ("North Production PLE", "plet"),
+        ("PLEM", "plem"),
+        ("PLEM-KE", "plem"),
+        ("SSMANIFO", "manifold"),
+        ("West Boreas Manifold", "manifold"),
+        ("MFD2", "manifold"),
+        ("SSW#06", "subsea_well"),
+        ("SS Well No. D3", "subsea_well"),
+        ("Tempest Well", "subsea_well"),
+        ("UTA", "umbilical_termination"),
+        ("UTH2", "umbilical_termination"),
+        ("WR52 SUTA", "umbilical_termination"),
+        ("UTA at Tempest Well", "umbilical_termination"),
+        ("SLED MC809N", "sled"),
+        ("12inch SSTI", "tie_in"),
+        ("A", None),
+        ("A (Mars)", None),
+        ("A-Ursa TLP", None),
+        ("Platform A", None),
+        ("Olympus TLP", None),
+        ("PHOENIX FPU", None),
+        ("Cut End", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_classify_component(name, expected):
+    assert fs.classify_component(name) == expected
+
+
+def test_every_component_type_has_a_plain_one_line_description():
+    assert {k for k, _ in fs._COMPONENT_PATTERNS} == set(fs.COMPONENT_TYPES)
+    for meta in fs.COMPONENT_TYPES.values():
+        assert meta["label"] and meta["color"].startswith("#")
+        assert 40 < len(meta["plain"]) < 160 and meta["plain"].endswith(".")
+        assert "\n" not in meta["plain"]
+
+
+@pytest.mark.parametrize(
+    ("product", "length", "a", "b", "starts"),
+    [
+        ("BLKO", 3000.0, "SSMANIFO", "A", "Flowline"),
+        ("BLKO", 60.0, "SSW#06", "PLET", "Short connector"),
+        ("BLKO", 60.0, "A", "B", "Flowline"),
+        ("OIL", 90000.0, "A", "A", "Export pipeline"),
+        ("UMB", 5000.0, "A", "UTA", "Umbilical"),
+        ("LIFT", 5000.0, "A", "SSW#1", "Gas lift"),
+        ("H2O", 5000.0, "A", "SSW#1", "Injection"),
+        ("", 10.0, "", "", "Service"),
+    ],
+)
+def test_pipeline_role(product, length, a, b, starts):
+    assert fs.pipeline_role(product, length, a, b).startswith(starts)
+
+
 # --------------------------------------------------------------------------
 # readers on synthetic files in the public layouts
 # --------------------------------------------------------------------------
@@ -367,7 +428,7 @@ def public_files(tmp_path):
     master = tmp_path / "pplmast.txt"
     row = [""] * 42
     row[0], row[2], row[3], row[4] = "   11111", "A", "XX", "  100"
-    row[6], row[7], row[8] = "B", "WD", "  143"
+    row[6], row[7], row[8] = "PLET B", "WD", "  143"
     row[23], row[24], row[29] = "ACT", "18", "OIL"
     master.write_text(_q(row))
 
@@ -479,7 +540,11 @@ def test_pipeline_readers(public_files):
     assert [p[0] for p in points["11111"]] == [1, 2, 3, 4, 5]
     master = fs.read_pipeline_master(public_files["master"], points)
     assert master["11111"]["FROM"] == "XX 100 A"
-    assert master["11111"]["TO"] == "WD 143 B"
+    assert master["11111"]["TO"] == "WD 143 PLET B"
+    assert master["11111"]["TO_NAME"] == "PLET B"
+    ranges = {}
+    fs.read_pipeline_points(public_files["pipes"], (-89.5, -89.0), (28.0, 28.4), ranges)
+    assert ranges == {"11111": (1, 5), "22222": (1, 1)}
     assert master["11111"]["PPL_SIZE_C"] == "18"
     attrs = fs.read_pipeline_attributes(public_files["dbf"], {"11111", "33333"})
     assert attrs == {
@@ -502,6 +567,7 @@ def test_scene_contents_and_fidelity_labels(public_files):
         "boreholes_not_drawn": 1,
         "hosts": 1,
         "pipeline_runs": 1,
+        "components": 1,
         "seabed_controls": scene["counts"]["seabed_controls"],
     }
     by_api = {w["api12"]: w for w in scene["wells"]}
@@ -536,7 +602,15 @@ def test_scene_contents_and_fidelity_labels(public_files):
 
     pipe = scene["pipelines"][0]
     assert pipe["style"] == "oil" and pipe["size_in"] == "18"
-    assert pipe["from_to"] == "From XX 100 A to WD 143 B"
+    assert pipe["from_to"] == "From XX 100 A to WD 143 PLET B"
+    assert pipe["role"].startswith("Export pipeline")
+    # the destination is named a PLET, so one marker sits at the route end
+    assert scene["counts"]["components"] == 1
+    comp = scene["components"][0]
+    assert comp["type"] == "plet" and comp["name"] == "PLET B"
+    assert comp["segments"] == ["11111"]
+    assert (comp["x"], comp["y"]) == tuple(pipe["points"][-1][:2])
+    assert comp["plain"] == fs.COMPONENT_TYPES["plet"]["plain"]
     assert pipe["operator"] == "Demo Pipeline Co"
     assert all(-950.0 < p[2] < -850.0 for p in pipe["points"])  # draped on the seabed
 
@@ -551,6 +625,31 @@ def test_scene_contents_and_fidelity_labels(public_files):
     )
     assert scene["extent"]["z"][0] < scene["focus"]["z"] < 0
     assert 6000 <= scene["focus"]["radius_m"] <= 14000
+
+
+def test_no_component_at_a_route_end_that_is_only_the_window_edge(public_files):
+    info = fs.read_field_blocks(public_files["deepqual"], "XX100")
+    boreholes = fs.read_boreholes(public_files["boreholes"], info["blocks"])
+    points = fs.read_pipeline_points(
+        public_files["pipes"], (-89.5, -89.0), (28.0, 28.4)
+    )
+    attrs = fs.read_pipeline_master(public_files["master"], points)
+    scene = fs.build_scene(
+        title="t",
+        field_code="XX100",
+        field_info=info,
+        boreholes=boreholes,
+        surveys={},
+        structures=fs.read_structures(public_files["structures"], info["blocks"]),
+        pipeline_points=points,
+        pipeline_attributes=attrs,
+        pipeline_seq_ranges={"11111": (1, 40)},  # the segment runs on past the window
+    )
+    assert scene["components"] == []
+    assert (
+        "No component is named"
+        in {f["item"]: f["statement"] for f in scene["fidelity"]}["Subsea components"]
+    )
 
 
 def test_scene_needs_an_in_place_host(public_files):
@@ -579,6 +678,7 @@ def test_rendered_page_is_self_contained_and_pinned(public_files, tmp_path):
     assert re.fullmatch(r"\d+\.\d+\.\d+", fs.THREE_VERSION)
     urls = set(re.findall(r'https://cdn[^"\']+', html))
     assert all(f"three@{fs.THREE_VERSION}/" in u for u in urls)
+    assert "URLSearchParams(location.search).get('component')" in html
     for control in (
         'id="vx"',
         'id="compass"',

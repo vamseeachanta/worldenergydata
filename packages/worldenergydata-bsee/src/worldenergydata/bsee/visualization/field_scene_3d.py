@@ -29,9 +29,11 @@ import csv
 import hashlib
 import json
 import math
+import re
 import struct
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
+from itertools import pairwise
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -557,20 +559,30 @@ def read_structures(
 
 
 def read_pipeline_points(
-    path: Path, lon_range: tuple[float, float], lat_range: tuple[float, float]
+    path: Path,
+    lon_range: tuple[float, float],
+    lat_range: tuple[float, float],
+    seq_ranges: dict[str, tuple[int, int]] | None = None,
 ) -> dict[str, list[tuple[int, float, float]]]:
     """Pipeline location points inside a longitude and latitude window.
 
-    Returns ``{segment: [(sequence, lon, lat), ...]}`` ordered by sequence.
+    Returns ``{segment: [(sequence, lon, lat), ...]}`` ordered by sequence. If
+    ``seq_ranges`` is given it is filled with the first and last sequence
+    number of every segment in the whole file, so a caller can tell whether a
+    route end inside the window is the true end of the segment.
     """
     out: dict[str, list[tuple[int, float, float]]] = defaultdict(list)
     for row in _rows(path):
         lon, lat = _num(row["LONGITUDE"]), _num(row["LATITUDE"])
         if lon is None or lat is None:
             continue
+        seg = row["SEGMENT_NUM"].strip()
+        seq = int(_num(row["ASBUILT_SEQ_NUM"]) or 0)
+        if seq_ranges is not None:
+            lo, hi = seq_ranges.get(seg, (seq, seq))
+            seq_ranges[seg] = (min(lo, seq), max(hi, seq))
         if lon_range[0] <= lon <= lon_range[1] and lat_range[0] <= lat <= lat_range[1]:
-            seq = int(_num(row["ASBUILT_SEQ_NUM"]) or 0)
-            out[row["SEGMENT_NUM"].strip()].append((seq, lon, lat))
+            out[seg].append((seq, lon, lat))
     for pts in out.values():
         pts.sort()
     return dict(out)
@@ -635,6 +647,8 @@ def read_pipeline_master(
                 "STATUS_COD": c[23],
                 "PPL_SIZE_C": c[24],
                 "PROD_CODE": c[29],
+                "FROM_NAME": c[2],
+                "TO_NAME": c[6],
                 "FROM": " ".join(v for v in (c[3], c[4], c[2]) if v),
                 "TO": " ".join(v for v in (c[7], c[8], c[6]) if v),
             }
@@ -665,6 +679,117 @@ def pipeline_style(product: str, status: str) -> str:
     if product in {"GAS", "BLKG", "G/C"}:
         return "gas"
     return "service"
+
+
+# Subsea component types that can be read from the origin and destination
+# names in the BSEE pipeline masters. Each has a one-line plain description.
+COMPONENT_TYPES: dict[str, dict[str, Any]] = {
+    "plet": {
+        "label": "PLET (pipeline end termination)",
+        "plain": "A skid on the end of a flowline that gives it one connection "
+        "point, so a jumper can link it to a well or a manifold.",
+        "color": "#ff8c42",
+        "shape": "box",
+        "size_km": 0.09,
+    },
+    "plem": {
+        "label": "PLEM (pipeline end manifold)",
+        "plain": "An end structure with more than one connection, so several "
+        "lines or wells can join one pipeline.",
+        "color": "#ffd23f",
+        "shape": "box",
+        "size_km": 0.11,
+    },
+    "manifold": {
+        "label": "Manifold",
+        "plain": "A seabed structure that gathers the flow of several wells "
+        "into one or two flowlines.",
+        "color": "#3bceac",
+        "shape": "box",
+        "size_km": 0.14,
+    },
+    "subsea_well": {
+        "label": "Subsea well (tree)",
+        "plain": "The well end of a line. The subsea tree is the valve block "
+        "on the wellhead that opens and shuts the well.",
+        "color": "#ee4266",
+        "shape": "cone",
+        "size_km": 0.09,
+    },
+    "umbilical_termination": {
+        "label": "Umbilical termination (UTA, UTH, SUTA, SDU)",
+        "plain": "Where an umbilical ends and its hydraulic, chemical and "
+        "electrical lines are shared out to the wells.",
+        "color": "#c3a6ff",
+        "shape": "sphere",
+        "size_km": 0.08,
+    },
+    "sled": {
+        "label": "Pipeline sled",
+        "plain": "An end or in-line structure laid with the pipeline that "
+        "carries a valve or a connection hub.",
+        "color": "#8ecae6",
+        "shape": "box",
+        "size_km": 0.08,
+    },
+    "tie_in": {
+        "label": "Subsea tie-in (SSTI)",
+        "plain": "A point on the seabed where one pipeline joins another.",
+        "color": "#f4f1de",
+        "shape": "sphere",
+        "size_km": 0.08,
+    },
+}
+
+_COMPONENT_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("plem", r"\bPLEM"),
+    ("plet", r"\bPLET|\bPLE\b"),
+    ("umbilical_termination", r"\bS?UTA\b|\bUTH|\bSUDA\b|\bSDU\b|\bETU"),
+    ("manifold", r"MANIFO|\bMFD|\bMFLD"),
+    ("sled", r"SLED"),
+    ("tie_in", r"\bSSTI\b"),
+    ("subsea_well", r"\bSSW|\bWELL\b|\bSS WELL"),
+)
+_SURFACE_PATTERN = r"PLAT|TLP|FPU|FPS\b|MOPU|SPAR|^A$|^[A-Z] ?\(|^A[- ]"
+
+
+def classify_component(name: str | None) -> str | None:
+    """Component type named by a pipeline origin or destination, or ``None``.
+
+    Surface facilities, cut ends and names that state no component type return
+    ``None``. The match is on the operator's free text, so it is a reading of
+    the record, not a regulator classification.
+    """
+    text = (name or "").strip().upper()
+    if not text or re.search(_SURFACE_PATTERN, text):
+        return None
+    for key, pattern in _COMPONENT_PATTERNS:
+        if re.search(pattern, text):
+            return key
+    return None
+
+
+def pipeline_role(product: str, length_m: float, from_name: str, to_name: str) -> str:
+    """Plain role of a segment: export line, flowline, umbilical and so on.
+
+    Read from the product code, with the end names and the length used only to
+    separate a short connector from a flowline.
+    """
+    product = (product or "").upper()
+    if product.startswith("UMB") or product in {"UBEH", "CBLC"}:
+        return "Umbilical: carries hydraulic fluid, chemicals, power and signals to the wells"
+    if product == "LIFT":
+        return "Gas lift line: sends gas to the wells to help them flow"
+    if product in {"H2O", "INJ"}:
+        return "Injection line: sends water or gas to the reservoir"
+    if product in {"BLKO", "BLKG", "G/O", "G/C"}:
+        ends = {classify_component(from_name), classify_component(to_name)} - {None}
+        if 0 < length_m <= 200.0 and ends:
+            return "Short connector of jumper length between two subsea components"
+        return "Flowline: carries unprocessed well fluids to the host"
+    if product in {"OIL", "GAS", "COND"}:
+        return "Export pipeline: carries processed oil or gas away from the host"
+    return "Service line"
 
 
 def _round_pts(points: Iterable[tuple[float, float, float]]) -> list[list[float]]:
@@ -806,6 +931,7 @@ def build_scene(
     structures: Sequence[dict[str, Any]],
     pipeline_points: dict[str, list[tuple[int, float, float]]] | None = None,
     pipeline_attributes: dict[str, dict[str, str]] | None = None,
+    pipeline_seq_ranges: dict[str, tuple[int, int]] | None = None,
     sources: Sequence[dict[str, str]] = (),
     host_labels: dict[str, str] | None = None,
     margin_m: float = 2500.0,
@@ -889,9 +1015,43 @@ def build_scene(
     seabed = interpolate_seabed(list(controls.values()), ex, ey)
 
     pipelines = []
+    found: dict[tuple[str, int, int], dict[str, Any]] = {}
+
+    def note_component(name: str, xy: tuple[float, float], seg: str, end: str) -> None:
+        kind = classify_component(name)
+        if kind is None:
+            return
+        key = (kind, round(xy[0] / 30.0), round(xy[1] / 30.0))
+        item = found.setdefault(
+            key,
+            {
+                "type": kind,
+                "names": [],
+                "segments": [],
+                "x": round(xy[0], 1),
+                "y": round(xy[1], 1),
+                "z": round(seabed.at(*xy) + 12.0, 1),
+            },
+        )
+        if name not in item["names"]:
+            item["names"].append(name)
+        if seg not in item["segments"]:
+            item["segments"].append(seg)
+
     for seg, raw in sorted((pipeline_points or {}).items()):
         attrs = (pipeline_attributes or {}).get(seg, {})
         plan = [frame.xy(lon, lat) for _, lon, lat in raw]
+        first_seq, last_seq = (pipeline_seq_ranges or {}).get(
+            seg, (raw[0][0], raw[-1][0])
+        )
+        inside = [ex[0] <= p[0] <= ex[1] and ey[0] <= p[1] <= ey[1] for p in plan]
+        status_code = attrs.get("STATUS_COD", "")
+        # A component is placed only at a true end of a segment that is in place.
+        if len(plan) >= 2 and status_code in IN_PLACE_STATUSES:
+            if raw[0][0] == first_seq and inside[0]:
+                note_component(attrs.get("FROM_NAME", ""), plan[0], seg, "origin")
+            if raw[-1][0] == last_seq and inside[-1]:
+                note_component(attrs.get("TO_NAME", ""), plan[-1], seg, "destination")
         product = attrs.get("PROD_CODE", "")
         status = attrs.get("STATUS_COD", attrs.get("STATUS_CODE", ""))
         for run in _clip_runs(plan, ex, ey):
@@ -915,10 +1075,34 @@ def build_scene(
                         if attrs.get("FROM") and attrs.get("TO")
                         else ""
                     ),
+                    "role": pipeline_role(
+                        product,
+                        sum(math.dist(a, b) for a, b in pairwise(run)),
+                        attrs.get("FROM_NAME", ""),
+                        attrs.get("TO_NAME", ""),
+                    ),
                     "n_source_points": len(run),
                     "points": _round_pts(pts),
                 }
             )
+
+    components = []
+    for item in sorted(found.values(), key=lambda c: (c["type"], c["x"], c["y"])):
+        meta = COMPONENT_TYPES[item["type"]]
+        components.append(
+            {
+                **item,
+                "name": " / ".join(item["names"]),
+                "type_label": meta["label"],
+                "plain": meta["plain"],
+            }
+        )
+    component_counts = {
+        key: sum(1 for c in components if c["type"] == key) for key in COMPONENT_TYPES
+    }
+    component_words = ", ".join(
+        f"{n} {COMPONENT_TYPES[k]['label']}" for k, n in component_counts.items() if n
+    )
 
     n_survey = sum(1 for w in wells if w["style"] != "estimated")
     n_est = len(wells) - n_survey
@@ -979,6 +1163,23 @@ def build_scene(
                 "pipeline location file. That file has no depth, so each route is draped "
                 "on the interpolated seabed. Jumpers, in-field flowline details, risers "
                 "and umbilical terminations are not in the public tables."
+            ),
+        },
+        {
+            "item": "Subsea components",
+            "statement": (
+                (
+                    f"{len(components)} markers: {component_words}. "
+                    if components
+                    else "No component is named at a segment end in view. "
+                )
+                + "Each is read from the origin or destination name that the operator "
+                "gave an in-place pipeline segment in the BSEE pipeline masters, and is "
+                "placed at that end of the route. The type is a reading of free text, "
+                "not a regulator classification, and a component with no pipeline "
+                "segment ending on it is absent. Jumpers and risers are not recorded "
+                "as such: a short connector is flagged by length only, and a riser is "
+                "the unrecorded last part of a flowline at the host."
             ),
         },
         {
@@ -1049,6 +1250,8 @@ def build_scene(
         "structures": scene_structures,
         "wells": wells,
         "pipelines": pipelines,
+        "component_types": COMPONENT_TYPES,
+        "components": components,
         "seabed": {
             "legend": "Seabed (interpolated from BSEE water depths)",
             "method": "inverse distance from wellhead and structure water depths",
@@ -1068,6 +1271,7 @@ def build_scene(
             "boreholes_not_drawn": n_not_drawn,
             "hosts": len(host_scene),
             "pipeline_runs": len(pipelines),
+            "components": len(components),
             "seabed_controls": len(controls),
         },
         "fidelity": fidelity,
