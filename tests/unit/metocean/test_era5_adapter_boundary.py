@@ -20,7 +20,6 @@ import pytest
 
 from worldenergydata.metocean.clients import copernicus_clients as clients
 
-
 EXPECTED_CDS_OPTIONS = {
     "url": "https://cds.climate.copernicus.eu/api",
     "key": "test-key",
