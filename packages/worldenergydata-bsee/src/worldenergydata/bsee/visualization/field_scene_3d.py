@@ -1241,7 +1241,7 @@ def build_scene(
         "extent": {
             "x": [round(ex[0]), round(ex[1])],
             "y": [round(ey[0]), round(ey[1])],
-            "z": [round(min(zs)), 0],
+            "z": [round(min(zs, default=0.0)), 0],
         },
         "focus": focus,
         "default_vertical_exaggeration": 1.0,
