@@ -286,6 +286,14 @@ def _materialized_location_is_configured(
 def _validate_blocker_issue(row: dict[str, Any]) -> None:
     value = row["blocker_issue"]
     if value in ("", "none", None):
+        reason = row.get("refresh_blocker_reason")
+        if row["freshness_status"] == "blocked" and (
+            not isinstance(reason, str) or not reason.strip()
+        ):
+            raise ValidationError(
+                f"{row['module_id']} blocked without an issue requires "
+                "refresh_blocker_reason"
+            )
         return
     if re.fullmatch(r"#\d+", str(value)):
         return

@@ -541,6 +541,8 @@ def pytest_runtest_protocol(item, nextitem):
     database write inside pytest_runtest_makereport can trip a short
     @pytest.mark.timeout; pytest.fail raised from a hook is an INTERNALERROR
     that ends the session. This outermost wrapper runs after the alarm is off.
+    Duration ends at the call report; memory and CPU deltas are sampled here
+    after fixture teardown and therefore include teardown resource usage.
     """
     yield
     stashed = item.stash.get(_CALL_REPORT_KEY, None)

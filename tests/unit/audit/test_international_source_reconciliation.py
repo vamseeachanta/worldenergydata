@@ -12,8 +12,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "audit"))
 
 from reconcile_international_sources import main, reconcile
-from tests.unit.audit.test_source_refresh_contract import _write_project
 from validate_source_refresh_contract import validate_contract
+
+from tests.unit.audit.test_source_refresh_contract import _write_project
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
