@@ -121,7 +121,7 @@ class TestPlatformStructure:
             area_code="MC",
             block_number="100",
             structure_number="A001",
-            struc_type_code="FP",
+            struc_type_code="FIXED",
         )
         assert p.structure_type == "Fixed Platform"
 

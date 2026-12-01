@@ -1,0 +1,13 @@
+{
+  "slug": "mars-ursa",
+  "title": "Mars-Ursa field architecture in 3D",
+  "bsee_field_code": "MC807",
+  "host_labels": {
+    "24199": "Mars TLP",
+    "2385": "Olympus TLP",
+    "70004": "Ursa TLP"
+  },
+  "extra_blocks": [],
+  "margin_m": 2500,
+  "output": "site_assets/mars_ursa_field_architecture_3d.html"
+}
