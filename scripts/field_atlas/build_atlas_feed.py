@@ -115,14 +115,10 @@ def build(integration: dict | None = None) -> dict:
     source_dir = PROJECT_ROOT / "src"
     if str(source_dir) not in sys.path:
         sys.path.insert(0, str(source_dir))
-    from worldenergydata.field_development.data_availability import (
-        require_available_source,
-    )
     from worldenergydata.private_data import offshore_assets_dir
 
     curated = offshore_assets_dir() / "curated"
     fields_csv = curated / "fields.csv"
-    require_available_source(ROSTER)
     if integration is not None:
         expected = (
             integration.get("manifest", {})
