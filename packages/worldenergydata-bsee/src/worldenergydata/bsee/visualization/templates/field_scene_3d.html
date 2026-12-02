@@ -56,7 +56,7 @@
   <label for="vx"><span>Vertical exaggeration</span><span id="vxv">1.0 x</span></label>
   <input id="vx" type="range" min="1" max="10" step="0.5" value="1">
   <div id="scalebar"><div class="bar" id="sb-bar"></div><div class="txt" id="sb-txt"></div></div>
-  <div class="note">Drag to orbit, wheel to zoom, right-drag to pan. The scale bar is horizontal distance at the orbit centre. Depths are true vertical depth below sea level.</div>
+  <div class="note">Drag to orbit, wheel to zoom, right-drag to pan. The scale bar is horizontal distance at the orbit centre. The depth ruler measures metres below sea level.</div>
 </div>
 
 <svg id="compass" viewBox="-37 -37 74 74" aria-label="North arrow">
@@ -277,10 +277,6 @@ for (const h of (S.structures || [])) {
   g.position.copy(V([h.x, h.y, 0]));
   g.userData.noExag = true;
   L.group.add(g); hostMarks.push(g);
-  // tendons, mooring or legs are not drawn: only a vertical reference line to the seabed
-  const leg = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V([h.x, h.y, 0]), V([h.x, h.y, -h.water_depth_m])]),
-    new THREE.LineBasicMaterial({ color: isHost ? 0xf2b701 : 0xc9d3da, transparent: true, opacity: 0.55 }));
-  L.group.add(leg);
   if (isHost) {
     const s = textSprite(h.label, '#ffd65a'); s.userData.size = 0.9; s.userData.lift = 0.55;
     s.position.copy(V([h.x, h.y, 0])); s.userData.base = s.position.clone(); L.group.add(s);
@@ -369,17 +365,21 @@ function describe(o) {
   const d = o.userData.d;
   if (o.userData.kind === 'well') {
     const st = WELL_STYLES[d.style];
+    const depth = m => m == null ? 'not stated' : `${fm(m)} m (${ft(m)} ft)`;
     return `<b>${esc(d.name)}</b> &nbsp;API ${esc(d.api12)}<br>` +
       `${esc(d.status_label)}${d.spud_year ? ', spud ' + d.spud_year : ''}<br>` +
-      `Measured depth ${fm(d.md_m)} m (${ft(d.md_m)} ft); true vertical depth ${fm(d.tvd_m)} m (${ft(d.tvd_m)} ft)<br>` +
+      `Borehole total MD from rig floor: ${depth(d.md_m)}<br>` +
+      `Borehole TVD below sea level: ${depth(d.tvd_ss_m)}<br>Borehole TVD from rig floor: ${depth(d.tvd_rig_m)}<br>` +
+      (d.survey_md_rig_m == null ? '' : `Last survey station (rig floor): MD ${depth(d.survey_md_rig_m)}, TVD ${depth(d.survey_tvd_rig_m)}<br>`) +
+      `Surface location to nearest present host: ${fm(d.nearest_host_m)} m<br>` +
       `Water depth ${fm(d.water_depth_m)} m; horizontal reach ${fm(d.reach_m)} m<br>` +
       `<span class="${st.dashed ? 'est' : ''}">Path: ${esc(d.path_basis)}</span>`;
   }
   if (o.userData.kind === 'pipeline') {
-    return `<b>Pipeline segment ${esc(d.segment)}</b><br>${esc(d.role)}<br>${esc(d.product_label)}${d.size_in ? ', ' + esc(d.size_in) + ' in' : ''}<br>` +
+    return `<b>Pipeline segment ${esc(d.segment)}</b><br>${esc(d.product_label)}${d.size_label ? ', ' + esc(d.size_label) : ''}<br>` +
       `Status: ${esc(d.status_label)}<br>` + (d.operator ? `Operator: ${esc(d.operator)}<br>` : '') +
       (d.from_to ? `${esc(d.from_to)}<br>` : '') +
-      `Plan route from ${d.n_source_points} BSEE location points in view; depth draped on the interpolated seabed`;
+      `BSEE plan route clipped to the map boundary; depth draped on the interpolated seabed`;
   }
   if (o.userData.kind === 'component') {
     return `<b>${esc(d.type_label)}</b><br>${esc(d.plain)}<br>` +

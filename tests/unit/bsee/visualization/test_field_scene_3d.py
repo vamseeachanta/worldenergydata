@@ -50,6 +50,10 @@ def test_ct_is_a_compliant_tower_and_cais_is_the_caisson():
     assert fs.structure_type_label(None) == "Unknown"
 
 
+def test_mopu_does_not_identify_the_hull():
+    assert fs.BSEE_STRUCTURE_TYPES["MOPU"]["host_type"] == "mopu"
+
+
 def test_platform_model_uses_exactly_the_live_code_list():
     table = platform._STRUCTURE_TYPE_MAP
     assert sorted(table) == sorted(LIVE_BSEE_CODES)
@@ -277,21 +281,31 @@ def test_every_component_type_has_a_plain_one_line_description():
         assert "\n" not in meta["plain"]
 
 
-@pytest.mark.parametrize(
-    ("product", "length", "a", "b", "starts"),
-    [
-        ("BLKO", 3000.0, "SSMANIFO", "A", "Flowline"),
-        ("BLKO", 60.0, "SSW#06", "PLET", "Short connector"),
-        ("BLKO", 60.0, "A", "B", "Flowline"),
-        ("OIL", 90000.0, "A", "A", "Export pipeline"),
-        ("UMB", 5000.0, "A", "UTA", "Umbilical"),
-        ("LIFT", 5000.0, "A", "SSW#1", "Gas lift"),
-        ("H2O", 5000.0, "A", "SSW#1", "Injection"),
-        ("", 10.0, "", "", "Service"),
-    ],
-)
-def test_pipeline_role(product, length, a, b, starts):
-    assert fs.pipeline_role(product, length, a, b).startswith(starts)
+def test_bsee_communications_cable_label():
+    assert fs.PIPELINE_PRODUCTS["CBLC"] == "Communications cable (non-umbilical)"
+
+
+def test_pipeline_edges_clipped_in_source_order(tmp_path):
+    path = tmp_path / "route.csv"
+    path.write_text(
+        "SEGMENT_NUM,ASBUILT_SEQ_NUM,LONGITUDE,LATITUDE\n"
+        "A,3,4,8\nA,1,4,2\nA,2,16,2\n"
+        "B,2,12,6\nB,1,-2,6\n"
+    )
+    window = (0.0, 10.0)
+    records = fs.read_pipeline_points(path, window, window)
+    runs = {
+        seg: fs._clip_runs([(x, y) for _, x, y in pts], window, window)
+        for seg, pts in records.items()
+    }
+    assert runs == {
+        "A": [[(4, 2), (10, 2)], [(10, 5), (4, 8)]],
+        "B": [[(0, 6), (10, 6)]],
+    }
+    boundary_excursion = [(4, 2), (10, 2), (12, 2), (10, 2), (6, 2)]
+    assert fs._clip_runs(boundary_excursion, window, window) == [
+        [(4, 2), (10, 2)], [(10, 2), (6, 2)],
+    ]
 
 
 # --------------------------------------------------------------------------
@@ -326,7 +340,7 @@ def public_files(tmp_path):
     def bh(api, name, block, md, tvd, slat, slon, blat, blon, status="COM"):
         return (
             f'"{api}","  {name}","ST00BP00","G00001","XX","  {block}","Demo Operator",'
-            f'7/29/1996,"{md}","{tvd}","{tvd}","80","",9/20/1996,10/10/1996,"D",'
+            f'6/1/1996,"{md}","{tvd}","{tvd - 80 if isinstance(tvd, int) else tvd}","80","",7/1/1996,10/10/1996,"D",'
             f'"{status}","N","3000","N","G00001","{slat}","{slon}","{blat}","{blon}","G"\n'
         )
 
@@ -429,7 +443,7 @@ def public_files(tmp_path):
     row = [""] * 42
     row[0], row[2], row[3], row[4] = "   11111", "A", "XX", "  100"
     row[6], row[7], row[8] = "PLET B", "WD", "  143"
-    row[23], row[24], row[29] = "ACT", "18", "OIL"
+    row[23], row[24], row[29] = "ACT", "02", "OIL"
     master.write_text(_q(row))
 
     dbf = tmp_path / "ppl_arcs.dbf"
@@ -492,7 +506,6 @@ def _scene(files):
                 "used_for": "well list",
             }
         ],
-        host_labels={"24199": "Demo TLP"},
         generated_utc="2026-12-01T00:00:00Z",
     )
 
@@ -501,6 +514,7 @@ def test_readers_select_the_field(public_files):
     info = fs.read_field_blocks(public_files["deepqual"], "XX100")
     assert info["blocks"] == [("XX", "100"), ("XX", "101")]
     assert info["nickname"] == "Demo"
+    assert "operator" not in info
     assert info["first_production"] == "1996-07-01"
     assert info["avg_water_depth_m"] == 914
     with pytest.raises(ValueError):
@@ -513,7 +527,7 @@ def test_readers_select_the_field(public_files):
         "600000000300",
         "600000000400",
     ]
-    assert boreholes[3]["tvd_ft"] is None and not fs.has_public_depth(boreholes[3])
+    assert boreholes[3]["tvd_ft"] is None and boreholes[3]["tvd_ss_ft"] is None
     assert boreholes[0]["name"] == "XX 100 A001 ST00BP00"
     assert boreholes[2]["botm_lon"] is None
 
@@ -545,7 +559,7 @@ def test_pipeline_readers(public_files):
     ranges = {}
     fs.read_pipeline_points(public_files["pipes"], (-89.5, -89.0), (28.0, 28.4), ranges)
     assert ranges == {"11111": (1, 5), "22222": (1, 1)}
-    assert master["11111"]["PPL_SIZE_C"] == "18"
+    assert master["11111"]["PPL_SIZE_C"] == "02"
     attrs = fs.read_pipeline_attributes(public_files["dbf"], {"11111", "33333"})
     assert attrs == {
         "11111": {
@@ -560,11 +574,11 @@ def test_pipeline_readers(public_files):
 def test_scene_contents_and_fidelity_labels(public_files):
     scene = _scene(public_files)
     assert scene["counts"] == {
-        "wells": 3,
+        "wells": 2,
         "wells_survey": 1,
-        "wells_estimated": 2,
-        "wells_at_host": 1,
-        "boreholes_not_drawn": 1,
+        "wells_estimated": 1,
+        "wells_near_host": 1,
+        "boreholes_not_drawn": 2,
         "hosts": 1,
         "pipeline_runs": 1,
         "components": 1,
@@ -573,10 +587,12 @@ def test_scene_contents_and_fidelity_labels(public_files):
     by_api = {w["api12"]: w for w in scene["wells"]}
 
     surveyed = by_api["600000000100"]
-    assert surveyed["style"] == "host_survey"
+    assert surveyed["nearest_host_m"] == 0.0
     assert surveyed["n_stations"] == 25
     assert surveyed["survey_check_m"] < 0.5
-    assert surveyed["points"][0][2] == pytest.approx(80 * 0.3048, abs=0.1)  # rig floor
+    assert surveyed["points"][0][2] == pytest.approx(-3000 * 0.3048, abs=0.1)
+    assert surveyed["tvd_ss_m"] == pytest.approx(10420 * 0.3048, abs=0.1)
+    assert surveyed["tvd_rig_m"] == pytest.approx(10500 * 0.3048, abs=0.1)
     assert "BSEE directional survey stations" in surveyed["path_basis"]
 
     estimated = by_api["600000000200"]
@@ -587,23 +603,22 @@ def test_scene_contents_and_fidelity_labels(public_files):
     )  # mudline
     assert estimated["points"][-1][2] == pytest.approx(-(13000 - 80) * 0.3048, abs=0.1)
 
-    no_bottom = by_api["600000000300"]
-    assert no_bottom["style"] == "estimated" and no_bottom["reach_m"] == 0.0
-    assert "drawn vertical" in no_bottom["path_basis"]
+    assert "600000000300" not in by_api  # missing bottom-hole coordinates
     assert "600000000400" not in by_api  # depth not public, so not drawn
 
     host = [s for s in scene["structures"] if s["role"] == "host"]
     assert len(host) == 1
     assert (host[0]["x"], host[0]["y"]) == (0.0, 0.0)
-    assert host[0]["label"] == "Demo TLP"
+    assert host[0]["label"] == "A (Tension Leg Platform)"
     assert host[0]["host_type"] == "tlp"
     removed = [s for s in scene["structures"] if s["role"] == "other"]
     assert removed[0]["struc_type_code"] == "CAIS"
 
     pipe = scene["pipelines"][0]
-    assert pipe["style"] == "oil" and pipe["size_in"] == "18"
+    assert pipe["style"] == "oil"
     assert pipe["from_to"] == "From XX 100 A to WD 143 PLET B"
-    assert pipe["role"].startswith("Export pipeline")
+    assert pipe["product_label"] == "Oil"
+    assert "export" not in str(pipe).lower()
     # the destination is named a PLET, so one marker sits at the route end
     assert scene["counts"]["components"] == 1
     comp = scene["components"][0]
@@ -615,16 +630,80 @@ def test_scene_contents_and_fidelity_labels(public_files):
     assert all(-950.0 < p[2] < -850.0 for p in pipe["points"])  # draped on the seabed
 
     items = {f["item"]: f["statement"] for f in scene["fidelity"]}
-    assert "1 of 3 boreholes" in items["Well paths"]
-    assert "1 more boreholes in the record are not drawn" in items["Well paths"]
+    assert "1 of 2 boreholes" in items["Well paths"]
+    assert "2 more boreholes" in items["Well paths"]
     assert "not a bathymetry survey" in items["Seabed"]
     assert "BSEE code TLP" in items["Host facilities"]
     assert len(scene["seabed"]["z"]) == scene["seabed"]["nx"] * scene["seabed"]["ny"]
     assert (
-        ": 1 host facility, 3 boreholes, 1 pipeline segment runs" in scene["subtitle"]
+        ": 1 host facility, 2 boreholes" in scene["subtitle"]
     )
     assert scene["extent"]["z"][0] < scene["focus"]["z"] < 0
     assert 6000 <= scene["focus"]["radius_m"] <= 14000
+
+
+def test_pipeline_size_code_preserves_enumerated_diameters(public_files):
+    pipe = _scene(public_files)["pipelines"][0]
+    assert pipe["size_code"] == "02"
+    assert pipe["size_label"] == "2 1/2 or 2 7/8 in (BSEE size code 02)"
+
+
+def test_coincident_named_sleds_remain_distinct(public_files):
+    structures = fs.read_structures(public_files["structures"], [("XX", "100")])
+    plan = [(1, LON0, LAT0), (2, LON0 + 0.001, LAT0)]
+    scene = fs.build_scene(
+        title="t", field_code="XX100", field_info={}, boreholes=[], surveys={},
+        structures=structures, pipeline_points={"east": plan, "west": plan},
+        pipeline_attributes={
+            "east": {"TO_NAME": "SLED E1 HUB", "STATUS_COD": "ACT"},
+            "west": {"TO_NAME": "SLED W1 HUB", "STATUS_COD": "ACT"},
+        },
+    )
+    assert {c["name"] for c in scene["components"]} == {"SLED E1 HUB", "SLED W1 HUB"}
+
+
+def test_two_terminal_stations_do_not_replace_borehole_depths(public_files):
+    bh = fs.read_boreholes(public_files["boreholes"], [("XX", "100")])[0]
+    stations = _synthetic_stations()[-2:]
+    well = fs.build_well(dict(bh, md_ft=11000, tvd_ft=None), stations, FRAME, [(0, 0)])
+    assert well["n_stations"] == len(well["points"]) == 2
+    assert well["style"] != "estimated"
+    assert well["md_m"] == pytest.approx(11000 * fs.FT_TO_M, abs=0.1)
+    assert well["survey_md_rig_m"] == pytest.approx(12000 * fs.FT_TO_M, abs=0.1)
+    assert well["tvd_rig_m"] is None
+    assert well["tvd_ss_m"] == pytest.approx(10420 * fs.FT_TO_M, abs=0.1)
+    assert well["points"][0][2] < -3000 * fs.FT_TO_M
+    assert fs.build_well(dict(bh, tvd_ss_ft=None, tvd_ft=None), [], FRAME, [(0, 0)]) is None
+
+
+def test_estimated_branch_starts_at_interpolated_parent_station(public_files):
+    boreholes = fs.read_boreholes(public_files["boreholes"], [("XX", "100")])
+    parent = boreholes[0]
+    branch = dict(parent, api12="600000000101", suffix="ST01BP00", kickoff_md_ft=9250)
+    stations = _synthetic_stations()
+    sur = {parent["api12"]: stations}
+    structures = fs.read_structures(public_files["structures"], [("XX", "100")])
+
+    def scene_for(*branches):
+        return fs.build_scene(title="Test", field_code="XX100", field_info={},
+                              structures=structures, boreholes=[parent, *branches], surveys=sur)
+
+    subsequent = dict(branch, api12="600000000102", suffix="ST02BP00")
+    wells = scene_for(branch, subsequent)["wells"]
+    assert [well["api12"] for well in wells] == [parent["api12"], branch["api12"]]
+    assert wells[1]["style"] == "estimated"
+    left, right = fs.survey_path_from_positions(stations[18:20], FRAME, 80 * fs.FT_TO_M)
+    assert wells[1]["points"][0] == pytest.approx(
+        [(a + b) / 2 for a, b in zip(left, right)], abs=0.1
+    )
+    assert "9250 ft" in wells[1]["path_basis"]
+    for missing_tie in (
+        dict(branch, kickoff_md_ft=13000),
+        dict(branch, kickoff_md_ft=None),
+        dict(branch, rkb_ft=90),
+        dict(branch, suffix="ST02BP00"),
+    ):
+        assert scene_for(missing_tie)["counts"]["boreholes_not_drawn"] == 1
 
 
 def test_no_component_at_a_route_end_that_is_only_the_window_edge(public_files):

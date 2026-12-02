@@ -59,7 +59,7 @@ INPUTS = {
         "url": "https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip",
         "publisher": "BSEE Data Center",
         "title": "Deepwater qualified field leases",
-        "used_for": "field blocks, operator, discovery and first production dates",
+        "used_for": "field lease blocks, discovery and first production dates",
     },
     "pipeline_points": {
         "file": "PipeLocRawData/PipeLocRawData/mv_pipelinelocation.txt",
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         return raw / INPUTS[key]["file"]
 
     info = fs.read_field_blocks(path("deepqual"), cfg["bsee_field_code"])
-    # Blocks that hold field wells but are not in the BSEE field lease list.
+    # Additional configured blocks extend the geographic selection.
     extra = [tuple(b) for b in cfg.get("extra_blocks", [])]
     info["blocks"] = sorted(set(info["blocks"]) | set(extra))
     boreholes = fs.read_boreholes(path("boreholes"), info["blocks"])
@@ -164,7 +164,6 @@ def main(argv: list[str] | None = None) -> int:
         surveys=surveys,
         structures=structures,
         sources=sources,
-        host_labels=cfg.get("host_labels", {}),
         margin_m=float(cfg.get("margin_m", 2500.0)),
         generated_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
@@ -180,7 +179,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     attrs = fs.read_pipeline_master(path("pipeline_master"), points)
     for seg, row in fs.read_pipeline_attributes(path("pipeline_layer"), points).items():
-        attrs.setdefault(seg, {}).update({k: v for k, v in row.items() if v})
+        # Keep the masters' product, size code and named endpoints. The GIS
+        # layer supplies the current status, operator and missing attributes.
+        master = attrs.setdefault(seg, {})
+        master.update({
+            k: v for k, v in row.items()
+            if v and (k == "STATUS_COD" or not master.get(k))
+        })
     scene = fs.build_scene(
         **common,
         pipeline_points=points,

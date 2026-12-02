@@ -19,9 +19,8 @@ article can show the true layout of a field and link to it.
 | Phoenix, the former Typhoon field (GC236) | `site_assets/phoenix_typhoon_field_architecture_3d.html` | 1 | 32 | 32 | 0 | 0 | 77 |
 | Shenandoah (WR051) | `site_assets/shenandoah_field_architecture_3d.html` | 1 | 22 | 22 | 0 | 1 | 16 |
 
-Counts are boreholes, so each sidetrack and bypass counts once. "Not drawn"
-means the borehole record gives no depth (permitted, cancelled, or still
-inside the confidentiality period).
+These counts describe the pages built at revision `1ff3b9b4`. Selection uses
+the bottom-hole blocks. Each sidetrack and bypass counts as a borehole.
 
 Once merged, the GitHub Pages build publishes each page under
 `https://vamseeachanta.github.io/worldenergydata/assets/<file name>`. The file
@@ -32,26 +31,29 @@ in the repository can also be linked directly.
 | Item | Public source | Fidelity |
 |---|---|---|
 | Well paths | BSEE directional survey points (`dsptsdelimit`) | Real survey stations: measured depth, inclination, direction, true vertical depth and a longitude and latitude for every station. A minimum-curvature recomputation from inclination and direction is run as a check; for Mars-Ursa it differs from the published positions by a median of 29 m and at most 104 m at the worst station of a well, which is consistent with a small north-reference rotation. |
-| Wells with no stations | BSEE borehole table | Drawn dashed. Vertical to 300 m below the mudline, a 3 degrees per 30 m build, then a straight hold to the published bottom-hole location. An assumed shape, labelled as an estimate on the page. |
+| Estimated well paths | BSEE boreholes and parent survey stations | Dashed. Original bores use a build-and-hold estimate to the published bottom-hole location and subsea TVD. An estimated branch joins its published kickoff on an identifiable parent survey to its bottom-hole location. Missing endpoints or unresolved tie points cause omission. |
 | Host facility | BSEE Platform Structures | Position, structure type code, water depth, install and removal dates as recorded. The marker is a symbol, not the hull. |
 | Pipelines | BSEE pipeline location points, pipeline masters, BOEM pipeline layer attributes | Real plan routes, vertex by vertex, with product, size, status, origin and destination. No depth is published, so routes are draped on the seabed surface. |
 | Seabed | Water depths in the borehole and structure records | Inverse-distance interpolation of point depths. Not a bathymetry survey. |
 | Subsea components | Origin and destination names in the BSEE pipeline masters | PLET, PLEM, manifold, subsea well (tree), umbilical termination, sled and subsea tie-in, each placed at the end of the in-place segment that names it. The type is a reading of the operator's free text. See the next section. |
-| Flowline, export line, umbilical, gas lift, injection | Product code in the pipeline records | Shown as the role of each segment in its hover text. |
-| Jumpers | Not recorded as such | A segment of 200 m or less between two named components is flagged as a short connector of jumper length. |
+| Pipeline products and endpoints | BSEE pipeline masters | The hover text gives the product and the recorded origin and destination. CBLC denotes a communications cable. An oil or gas product code alone leaves the route function unknown. |
+| Jumpers | No explicit jumper designation in the inputs | Route length alone does not establish a jumper. |
 | Risers | Not recorded | Not shown. A riser is the unrecorded last part of a flowline at the host. |
 | Dry or subsea tree per well | Not in these tables | Not stated per well. A subsea well marker shows only that a pipeline record names a well at that point. |
 
 Coordinates are used as published (NAD 27) and projected to a local east-north
-frame about the first host. Survey depths are corrected by the rig floor
-elevation in the borehole record, so depth is below sea level.
+frame about the first host. Survey elevations use the recorded rig-floor
+elevation. Borehole subsea TVD comes directly from `WELL_TD_SS`. Terminal
+survey depths and borehole totals carry separate labels. The distance from a
+wellhead to a present host describes proximity. It does not establish a
+platform connection.
 
 ## Subsea components and explainer links
 
 Each page marks the subsea components that the pipeline records name, with a
 one-line plain description in the hover text and in the legend.
 
-| Component | Mars-Ursa | Phoenix | Shenandoah |
+| Component at revision `1ff3b9b4` | Mars-Ursa | Phoenix | Shenandoah |
 |---|---|---|---|
 | PLET (pipeline end termination) | 9 | 12 | 4 |
 | PLEM (pipeline end manifold) | 1 | 2 | 0 |
@@ -113,7 +115,6 @@ Add `config/field_scene_3d/<slug>.json`:
   "slug": "mars-ursa",
   "title": "Mars-Ursa field architecture in 3D",
   "bsee_field_code": "MC807",
-  "host_labels": {"24199": "Mars TLP"},
   "extra_blocks": [],
   "output": "site_assets/mars_ursa_field_architecture_3d.html"
 }
@@ -122,9 +123,8 @@ Add `config/field_scene_3d/<slug>.json`:
 - `bsee_field_code` selects the field's blocks from the BSEE deepwater field
   lease list. Wells are chosen by bottom-hole block; structures by block or
   field code.
-- `extra_blocks` adds blocks that hold field wells but are missing from the
-  lease list, for example `[["WR", "52"]]`.
-- `host_labels` maps a BSEE complex id to a display name.
+- `extra_blocks` extends the geographic selection beyond the lease list, for
+  example `[["WR", "52"]]`. The host label uses the BSEE structure name and type.
 
 Then add the file name to `viz_names` in `scripts/build_pages.py` so the site
 build publishes it.
@@ -136,8 +136,7 @@ What an article can show today:
 - The three pages above, as a link or an embedded frame.
 - A statement of fidelity that is exact: which wells are survey stations and
   which are estimates, with counts.
-- The pipeline export routes and in-field flowlines that BSEE records, with
-  product and status.
+- The recorded pipeline routes, endpoints, products and status.
 - Subsea components by type, one at a time through the `?component=` link.
 
 What each megaproject field still needs:

@@ -7,9 +7,8 @@ Gulf of America field:
 
 * host facilities from BSEE Platform Structures, typed with the structure
   codes of the live file (``bsee.data.models.structure_types``);
-* each borehole's path from the BSEE directional survey stations, or, where a
-  borehole has no survey, a labelled build-and-hold estimate between its
-  surface and bottom-hole locations;
+* borehole paths from BSEE survey stations or labelled estimates. Estimated
+  branches start at a published kickoff on an identifiable parent survey;
 * pipeline routes from the BSEE pipeline location points;
 * a seabed interpolated from the water depths in the same records.
 
@@ -91,6 +90,7 @@ PIPELINE_PRODUCTS = {
     "UMBC": "Umbilical (chemical)",
     "UMBE": "Umbilical (electrical)",
     "UBEH": "Umbilical (electro-hydraulic)",
+    "CBLC": "Communications cable (non-umbilical)",
     "CHEM": "Chemical",
     "SERV": "Service",
     "TEST": "Test",
@@ -120,18 +120,18 @@ PIPELINE_STATUS = {
 IN_PLACE_STATUSES = frozenset({"ACT", "COMB", "PABN", "PREM"})
 
 WELL_STYLES: dict[str, dict[str, Any]] = {
-    "host_survey": {
-        "label": "Drilled from a host platform; BSEE survey stations",
+    "near_host_survey": {
+        "label": "Wellhead within 250 m of a present host; BSEE survey stations",
         "color": "#35c2d1",
         "dashed": False,
     },
     "remote_survey": {
-        "label": "Wellhead away from a host; BSEE survey stations",
+        "label": "Wellhead over 250 m from a present host; BSEE survey stations",
         "color": "#e45756",
         "dashed": False,
     },
     "estimated": {
-        "label": "No public survey; build-and-hold estimate",
+        "label": "Estimated borehole path",
         "color": "#f2b701",
         "dashed": True,
     },
@@ -271,7 +271,7 @@ def estimate_build_hold_path(
     sx, sy = surface_xy
     bx, by = bottom_xy
     reach = math.hypot(bx - sx, by - sy)
-    total = max(tvd_ss_m, water_depth_m + 1.0)
+    total = tvd_ss_m
     if reach < 1.0:
         return [(sx, sy, 0.0), (sx, sy, -total)]
     ux, uy = (bx - sx) / reach, (by - sy) / reach
@@ -314,7 +314,7 @@ def trim_above(
                 t = (q[2] - z_top) / (q[2] - p[2])
                 out.append((q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t, z_top))
             out.append(p)
-    return out or list(points)
+    return out
 
 
 def simplify_path(
@@ -427,7 +427,7 @@ def _date_iso(text: str | None) -> str:
 
 
 def read_field_blocks(deepqual_path: Path, field_code: str) -> dict[str, Any]:
-    """Blocks, nickname, operator and dates of a BSEE deepwater field."""
+    """Blocks, nickname and field-level dates of a BSEE deepwater field."""
     blocks: list[tuple[str, str]] = []
     info: dict[str, Any] = {}
     for row in _rows(deepqual_path):
@@ -436,7 +436,6 @@ def read_field_blocks(deepqual_path: Path, field_code: str) -> dict[str, Any]:
         blocks.append((row["AREA_CODE"].strip(), row["BLOCK_NUMBER"].strip()))
         info = {
             "nickname": row["FLD_NICK_NAME"].strip(),
-            "operator": row["BUS_ASC_NAME"].strip(),
             "avg_water_depth_m": round((_num(row["FLD_AVG_WTR_DPTH"]) or 0) * FT_TO_M),
             "discovery_date": _date_iso(row["FLD_DISCVR_DATE"]),
             "first_production": _date_iso(row["FLD_FIRST_PROD"]),
@@ -463,6 +462,8 @@ def read_boreholes(
         out.append(
             {
                 "api12": row["API_WELL_NUMBER"].strip(),
+                "suffix": row["WELL_NAME_SUFFIX"].strip(),
+                "kickoff_md_ft": _num(row["WELL_BP_ST_KICKOFF_MD"]),
                 "name": f"{key[0]} {key[1]} {row['WELL_NAME'].strip()} "
                 f"{row['WELL_NAME_SUFFIX'].strip()}".strip(),
                 "operator": row["COMPANY_NAME"].strip(),
@@ -471,7 +472,8 @@ def read_boreholes(
                 "spud_date": _date_iso(row["WELL_SPUD_DATE"]),
                 "md_ft": _num(row["BH_TOTAL_MD"]),
                 "tvd_ft": _num(row["WELL_BORE_TVD"]),
-                "rkb_ft": _num(row["RKB_ELEVATION"]) or 0.0,
+                "tvd_ss_ft": _num(row["WELL_TD_SS"]),
+                "rkb_ft": _num(row["RKB_ELEVATION"]),
                 "water_depth_ft": _num(row["WATER_DEPTH"]),
                 "surf_lon": lon,
                 "surf_lat": lat,
@@ -564,7 +566,7 @@ def read_pipeline_points(
     lat_range: tuple[float, float],
     seq_ranges: dict[str, tuple[int, int]] | None = None,
 ) -> dict[str, list[tuple[int, float, float]]]:
-    """Pipeline location points inside a longitude and latitude window.
+    """Complete source polylines whose bounds overlap the requested window.
 
     Returns ``{segment: [(sequence, lon, lat), ...]}`` ordered by sequence. If
     ``seq_ranges`` is given it is filled with the first and last sequence
@@ -581,11 +583,19 @@ def read_pipeline_points(
         if seq_ranges is not None:
             lo, hi = seq_ranges.get(seg, (seq, seq))
             seq_ranges[seg] = (min(lo, seq), max(hi, seq))
-        if lon_range[0] <= lon <= lon_range[1] and lat_range[0] <= lat <= lat_range[1]:
-            out[seg].append((seq, lon, lat))
-    for pts in out.values():
-        pts.sort()
-    return dict(out)
+        out[seg].append((seq, lon, lat))
+    # Keep outside vertices until edge clipping, even when both ends of a
+    # crossing edge are outside or an intermediate vertex leaves the window.
+    return {
+        seg: sorted(pts)
+        for seg, pts in out.items()
+        if not (
+            all(p[1] < lon_range[0] for p in pts)
+            or all(p[1] > lon_range[1] for p in pts)
+            or all(p[2] < lat_range[0] for p in pts)
+            or all(p[2] > lat_range[1] for p in pts)
+        )
+    }
 
 
 def read_dbf(path: Path) -> Iterator[dict[str, str]]:
@@ -634,7 +644,7 @@ def read_pipeline_master(
 
     The file has no header; the positions used here are segment number (1),
     origin name, area and block (3 to 5), destination name, area and block
-    (7 to 9), status (24), size in inches (25) and product (30).
+    (7 to 9), status (24), size code (25) and product (30).
     """
     wanted = set(segments)
     out: dict[str, dict[str, str]] = {}
@@ -769,40 +779,50 @@ def classify_component(name: str | None) -> str | None:
     return None
 
 
-def pipeline_role(product: str, length_m: float, from_name: str, to_name: str) -> str:
-    """Plain role of a segment: export line, flowline, umbilical and so on.
-
-    Read from the product code, with the end names and the length used only to
-    separate a short connector from a flowline.
-    """
-    product = (product or "").upper()
-    if product.startswith("UMB") or product in {"UBEH", "CBLC"}:
-        return "Umbilical: carries hydraulic fluid, chemicals, power and signals to the wells"
-    if product == "LIFT":
-        return "Gas lift line: sends gas to the wells to help them flow"
-    if product in {"H2O", "INJ"}:
-        return "Injection line: sends water or gas to the reservoir"
-    if product in {"BLKO", "BLKG", "G/O", "G/C"}:
-        ends = {classify_component(from_name), classify_component(to_name)} - {None}
-        if 0 < length_m <= 200.0 and ends:
-            return "Short connector of jumper length between two subsea components"
-        return "Flowline: carries unprocessed well fluids to the host"
-    if product in {"OIL", "GAS", "COND"}:
-        return "Export pipeline: carries processed oil or gas away from the host"
-    return "Service line"
+def pipeline_size_label(code: str) -> str:
+    """Preserve the BSEE enumeration when a diameter is not established."""
+    if not code:
+        return ""
+    label = f"BSEE size code {code}"
+    # BSEE pipeline masters field definitions, PPL_SIZE_CODE.
+    return f"2 1/2 or 2 7/8 in ({label})" if code == "02" else label
 
 
 def _round_pts(points: Iterable[tuple[float, float, float]]) -> list[list[float]]:
     return [[round(p[0], 1), round(p[1], 1), round(p[2], 1)] for p in points]
 
 
-def has_public_depth(bh: dict[str, Any]) -> bool:
-    """True when the borehole record states a total depth.
+def _metres(feet: float | None) -> float | None:
+    return round(feet * FT_TO_M, 1) if feet is not None else None
 
-    Permitted, cancelled and recently drilled boreholes are listed without
-    depths, so nothing can be drawn for them.
-    """
-    return bool(bh.get("tvd_ft")) or bool(bh.get("md_ft"))
+
+def _branch_tie_point(
+    bh: dict[str, Any],
+    original: dict[str, Any] | None,
+    stations: Sequence[dict[str, float]],
+    frame: LocalFrame,
+) -> tuple[float, float, float] | None:
+    """Interpolate only a first sidetrack/bypass on its unique original bore."""
+    md = bh["kickoff_md_ft"]
+    if (
+        md is None
+        or not bh["api12"].endswith("01")
+        or bh["suffix"] not in {"ST01BP00", "ST00BP01"}
+        or original is None
+        or original["api12"] != bh["api12"][:10] + "00"
+        or original["suffix"] != "ST00BP00"
+        or bh["rkb_ft"] is None
+        or bh["rkb_ft"] != original["rkb_ft"]
+    ):
+        return None
+    for a, b in pairwise(stations):
+        if a["md_ft"] <= md <= b["md_ft"] and b["md_ft"] > a["md_ft"]:
+            fraction = (md - a["md_ft"]) / (b["md_ft"] - a["md_ft"])
+            left, right = survey_path_from_positions(
+                [a, b], frame, original["rkb_ft"] * FT_TO_M
+            )
+            return tuple(p + fraction * (q - p) for p, q in zip(left, right, strict=True))
+    return None
 
 
 def build_well(
@@ -811,62 +831,67 @@ def build_well(
     frame: LocalFrame,
     hosts_xy: Sequence[tuple[float, float]],
     *,
-    host_radius_m: float = 250.0,
+    original: dict[str, Any] | None = None,
+    original_stations: Sequence[dict[str, float]] = (),
     simplify_tolerance_m: float = 1.0,
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """Build one scene well from a borehole record and optional survey stations."""
     sxy = frame.xy(bh["surf_lon"], bh["surf_lat"])
-    rkb_m = bh["rkb_ft"] * FT_TO_M
-    water_m = (bh["water_depth_ft"] or 0.0) * FT_TO_M
-    at_host = any(math.dist(sxy, h) <= host_radius_m for h in hosts_xy)
-    md_m = (bh["md_ft"] or 0.0) * FT_TO_M
-    tvd_m = (bh["tvd_ft"] or 0.0) * FT_TO_M
+    if not bh["water_depth_ft"]:
+        return None
+    water_m = bh["water_depth_ft"] * FT_TO_M
+    nearest_host_m = min(math.dist(sxy, h) for h in hosts_xy)
     check_m: float | None = None
 
-    if stations and len(stations) >= 3:
+    if stations and len(stations) >= 2:
+        if bh["rkb_ft"] is None:
+            return None
+        rkb_m = bh["rkb_ft"] * FT_TO_M
         pts = survey_path_from_positions(stations, frame, rkb_m)
         # Independent check: recompute from inclination and direction, starting
         # at the first published station.
         check_m = max_path_difference(
             pts, survey_path_minimum_curvature(stations, pts[0][:2], rkb_m)
         )
-        style = "host_survey" if at_host else "remote_survey"
+        style = "near_host_survey" if nearest_host_m <= 250 else "remote_survey"
         basis = (
             f"{len(stations)} BSEE directional survey stations, positions as "
             "published by BSEE"
         )
-        md_m = max(md_m, stations[-1]["md_ft"] * FT_TO_M)
-        tvd_m = max(tvd_m, stations[-1]["tvd_ft"] * FT_TO_M)
-        first = stations[0]
-        if (
-            at_host
-            and first["tvd_ft"] > 1.0
-            and abs(first["md_ft"] - first["tvd_ft"]) < 1.0
-        ):
-            # Stations start below the rig floor with measured depth equal to
-            # vertical depth, so the section above them is vertical.
-            pts.insert(0, (pts[0][0], pts[0][1], rkb_m))
     else:
-        if bh["botm_lon"] is None or bh["botm_lat"] is None:
-            bxy = sxy
+        if (
+            bh["botm_lon"] is None or bh["botm_lat"] is None
+            or bh["tvd_ss_ft"] is None or bh["tvd_ss_ft"] <= bh["water_depth_ft"]
+        ):
+            return None
+        bxy = frame.xy(bh["botm_lon"], bh["botm_lat"])
+        tvd_ss_m = bh["tvd_ss_ft"] * FT_TO_M
+        if (
+            bh["kickoff_md_ft"] is not None
+            or bh["suffix"] != "ST00BP00"
+            or not bh["api12"].endswith("00")
+        ):
+            tie = _branch_tie_point(bh, original, original_stations, frame)
+            if tie is None:
+                return None
+            pts = [tie, (*bxy, -tvd_ss_m)]
+            basis = (
+                f"estimated: straight segment from kickoff at {bh['kickoff_md_ft']:g} ft "
+                f"MD (rig floor) on the survey of API {original['api12']} "
+                "to the published bottom-hole location"
+            )
         else:
-            bxy = frame.xy(bh["botm_lon"], bh["botm_lat"])
-        if not tvd_m:
-            tvd_m = md_m  # only measured depth is stated: treat as a vertical hole
-        pts = estimate_build_hold_path(sxy, bxy, max(tvd_m - rkb_m, 0.0), water_m)
+            pts = estimate_build_hold_path(sxy, bxy, tvd_ss_m, water_m)
+            basis = (
+                "estimated: build-and-hold path between the published surface and "
+                "bottom-hole locations"
+            )
         style = "estimated"
-        basis = (
-            "estimated: no public survey stations; drawn vertical because the published "
-            "bottom-hole location equals the surface location"
-            if len(pts) == 2
-            else "estimated: no public survey stations; assumed vertical to 300 m below "
-            "the mudline, then a 3 degrees per 30 m build and a straight hold to the "
-            "published bottom-hole location"
-        )
 
-    # A well with a subsea wellhead has no permanent pipe in the water column.
-    if not at_host and water_m > 0:
-        pts = trim_above(pts, -water_m)
+    # Proximity and installation dates alone do not document a platform connection.
+    pts = trim_above(pts, -water_m)
+    if len(pts) < 2:
+        return None
     reach = max((math.dist(p[:2], pts[0][:2]) for p in pts), default=0.0)
     pts = simplify_path(pts, simplify_tolerance_m)
     return {
@@ -878,11 +903,14 @@ def build_well(
         ),
         "spud_year": bh["spud_date"][:4] if bh["spud_date"] else "",
         "style": style,
-        "at_host": at_host,
+        "nearest_host_m": nearest_host_m,
         "path_basis": basis,
         "n_stations": len(stations) if stations else 0,
-        "md_m": round(md_m, 1),
-        "tvd_m": round(tvd_m, 1),
+        "md_m": _metres(bh["md_ft"]),
+        "tvd_rig_m": _metres(bh["tvd_ft"]),
+        "tvd_ss_m": _metres(bh["tvd_ss_ft"]),
+        "survey_md_rig_m": _metres(stations[-1]["md_ft"]) if stations else None,
+        "survey_tvd_rig_m": _metres(stations[-1]["tvd_ft"]) if stations else None,
         "water_depth_m": round(water_m, 1),
         "reach_m": round(reach, 1),
         "survey_check_m": None if check_m is None else round(check_m, 1),
@@ -893,18 +921,33 @@ def build_well(
 def _clip_runs(
     pts: Sequence[tuple[float, float]], ex: tuple[float, float], ey: tuple[float, float]
 ) -> list[list[tuple[float, float]]]:
-    """Split a plan polyline into the runs that lie inside the extent."""
+    """Clip consecutive source edges to the rectangle and join at visible vertices."""
     runs: list[list[tuple[float, float]]] = []
-    run: list[tuple[float, float]] = []
-    for p in pts:
-        if ex[0] <= p[0] <= ex[1] and ey[0] <= p[1] <= ey[1]:
-            run.append(p)
-        else:
-            if len(run) >= 2:
-                runs.append(run)
-            run = []
-    if len(run) >= 2:
-        runs.append(run)
+    continuing = False
+    for a, b in pairwise(pts):
+        if a == b:
+            continue
+        # Intersect the edge's parameter interval with each axis-aligned slab.
+        enter, leave = 0.0, 1.0
+        for axis, (lo, hi) in enumerate((ex, ey)):
+            delta = b[axis] - a[axis]
+            if delta == 0:
+                if not lo <= a[axis] <= hi:
+                    leave = 0.0
+                    break
+            else:
+                t0, t1 = sorted(((lo - a[axis]) / delta, (hi - a[axis]) / delta))
+                enter, leave = max(enter, t0), min(leave, t1)
+        if enter >= leave:
+            continuing = False
+            continue
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        start = a if enter == 0 else (a[0] + enter * dx, a[1] + enter * dy)
+        stop = b if leave == 1 else (a[0] + leave * dx, a[1] + leave * dy)
+        if not continuing:
+            runs.append([start])
+        runs[-1].append(stop)
+        continuing = leave == 1
     return runs
 
 
@@ -933,12 +976,10 @@ def build_scene(
     pipeline_attributes: dict[str, dict[str, str]] | None = None,
     pipeline_seq_ranges: dict[str, tuple[int, int]] | None = None,
     sources: Sequence[dict[str, str]] = (),
-    host_labels: dict[str, str] | None = None,
     margin_m: float = 2500.0,
     generated_utc: str = "",
 ) -> dict[str, Any]:
     """Assemble the scene dictionary that the HTML template renders."""
-    host_labels = host_labels or {}
     hosts = [
         s
         for s in structures
@@ -953,7 +994,7 @@ def build_scene(
     for s in structures:
         x, y = frame.xy(s["lon"], s["lat"])
         is_host = s in hosts
-        label = host_labels.get(s["complex_id"]) or (
+        label = (
             f"{s['name']} ({s['type_label']})" if s["name"] else s["type_label"]
         )
         scene_structures.append(
@@ -979,21 +1020,27 @@ def build_scene(
                 },
             }
         )
-    hosts_xy = [(s["x"], s["y"]) for s in scene_structures if s["role"] == "host"]
+    hosts_xy = [frame.xy(s["lon"], s["lat"]) for s in hosts]
 
-    wells = [
-        build_well(bh, surveys.get(bh["api12"]), frame, hosts_xy)
-        for bh in boreholes
-        if has_public_depth(bh) or len(surveys.get(bh["api12"], ())) >= 3
-    ]
+    by_api = {bh["api12"]: bh for bh in boreholes}
+    wells = []
+    for api, bh in by_api.items():
+        original_api = api[:10] + "00"
+        well = build_well(
+            bh, surveys.get(api), frame, hosts_xy,
+            original=by_api.get(original_api),
+            original_stations=surveys.get(original_api, ()),
+        )
+        if well is not None:
+            wells.append(well)
     n_not_drawn = len(boreholes) - len(wells)
     wells.sort(key=lambda w: w["api12"])
 
     xs = [p[0] for w in wells for p in w["points"]] + [s["x"] for s in scene_structures]
     ys = [p[1] for w in wells for p in w["points"]] + [s["y"] for s in scene_structures]
     zs = [p[2] for w in wells for p in w["points"]]
-    ex = (min(xs) - margin_m, max(xs) + margin_m)
-    ey = (min(ys) - margin_m, max(ys) + margin_m)
+    ex = (math.floor(min(xs) - margin_m), math.ceil(max(xs) + margin_m))
+    ey = (math.floor(min(ys) - margin_m), math.ceil(max(ys) + margin_m))
 
     # Seabed control: one point per distinct wellhead location plus structures.
     controls: dict[tuple[int, int], tuple[float, float, float]] = {}
@@ -1015,13 +1062,16 @@ def build_scene(
     seabed = interpolate_seabed(list(controls.values()), ex, ey)
 
     pipelines = []
-    found: dict[tuple[str, int, int], dict[str, Any]] = {}
+    found: dict[tuple[str, str, int, int], dict[str, Any]] = {}
 
     def note_component(name: str, xy: tuple[float, float], seg: str, end: str) -> None:
         kind = classify_component(name)
         if kind is None:
             return
-        key = (kind, round(xy[0] / 30.0), round(xy[1] / 30.0))
+        key = (
+            kind, " ".join(name.casefold().split()),
+            round(xy[0] / 30), round(xy[1] / 30),
+        )
         item = found.setdefault(
             key,
             {
@@ -1054,6 +1104,9 @@ def build_scene(
                 note_component(attrs.get("TO_NAME", ""), plan[-1], seg, "destination")
         product = attrs.get("PROD_CODE", "")
         status = attrs.get("STATUS_COD", attrs.get("STATUS_CODE", ""))
+        size_code = attrs.get("PPL_SIZE_C") or attrs.get("PPL_SIZE_CODE", "")
+        origin = attrs.get("FROM") or attrs.get("FROM_NAME") or "unrecorded origin"
+        destination = attrs.get("TO") or attrs.get("TO_NAME") or "unrecorded destination"
         for run in _clip_runs(plan, ex, ey):
             dense = _densify(run, 250.0)
             pts = [(x, y, seabed.at(x, y) + 8.0) for x, y in dense]
@@ -1066,22 +1119,10 @@ def build_scene(
                         product, product or "Product not stated"
                     ),
                     "status_label": PIPELINE_STATUS.get(status, status or "not stated"),
-                    "size_in": attrs.get(
-                        "PPL_SIZE_C", attrs.get("PPL_SIZE_CODE", "")
-                    ).lstrip("0"),
+                    "size_code": size_code,
+                    "size_label": pipeline_size_label(size_code),
                     "operator": attrs.get("SDE_COMPAN", attrs.get("COMPANY_NAME", "")),
-                    "from_to": (
-                        f"From {attrs['FROM']} to {attrs['TO']}"
-                        if attrs.get("FROM") and attrs.get("TO")
-                        else ""
-                    ),
-                    "role": pipeline_role(
-                        product,
-                        sum(math.dist(a, b) for a, b in pairwise(run)),
-                        attrs.get("FROM_NAME", ""),
-                        attrs.get("TO_NAME", ""),
-                    ),
-                    "n_source_points": len(run),
+                    "from_to": f"From {origin} to {destination}",
                     "points": _round_pts(pts),
                 }
             )
@@ -1106,7 +1147,7 @@ def build_scene(
 
     n_survey = sum(1 for w in wells if w["style"] != "estimated")
     n_est = len(wells) - n_survey
-    n_host = sum(1 for w in wells if w["at_host"])
+    n_host = sum(1 for w in wells if w["nearest_host_m"] <= 250)
     checks = sorted(
         w["survey_check_m"] for w in wells if w["survey_check_m"] is not None
     )
@@ -1123,13 +1164,11 @@ def build_scene(
             "statement": (
                 f"{n_survey} of {len(wells)} boreholes are drawn from BSEE directional "
                 f"survey stations (measured depth, inclination, direction, true vertical "
-                f"depth and station positions as published). {n_est} have no public stations and "
-                "are drawn dashed as an assumed build-and-hold shape between the "
-                "published surface and bottom-hole locations."
+                f"depth and station positions as published). {n_est} paths are estimated. "
+                "Estimated branches start at a published kickoff on the parent survey."
                 + (
-                    f" {n_not_drawn} more boreholes in the record are not drawn because "
-                    "no depth is public for them (permitted, cancelled, or still inside "
-                    "the confidentiality period)."
+                    f" {n_not_drawn} more boreholes are omitted where the public records "
+                    "do not establish a submerged path or branch tie point."
                     if n_not_drawn
                     else ""
                 )
@@ -1145,10 +1184,9 @@ def build_scene(
         {
             "item": "Wellhead position",
             "statement": (
-                f"{n_host} boreholes start within 250 m of a host and are drawn from sea "
-                "level, since a platform well has a riser in the water column. The other "
-                f"{len(wells) - n_host} start at the mudline. Whether a well has a dry or "
-                "a subsea tree is not read from this rule."
+                f"{n_host} drawn boreholes have a surface location within 250 m of a present host. "
+                "No platform connection is documented in these records. Traces are clipped at "
+                "the mudline or start at the first available submerged station or branch kickoff."
             ),
         },
         {
@@ -1161,8 +1199,8 @@ def build_scene(
             "statement": (
                 f"{len(pipelines)} segment runs follow the plan route points in the BSEE "
                 "pipeline location file. That file has no depth, so each route is draped "
-                "on the interpolated seabed. Jumpers, in-field flowline details, risers "
-                "and umbilical terminations are not in the public tables."
+                "on the interpolated seabed. The hover label gives the recorded product "
+                "and segment endpoints."
             ),
         },
         {
@@ -1177,9 +1215,7 @@ def build_scene(
                 "gave an in-place pipeline segment in the BSEE pipeline masters, and is "
                 "placed at that end of the route. The type is a reading of free text, "
                 "not a regulator classification, and a component with no pipeline "
-                "segment ending on it is absent. Jumpers and risers are not recorded "
-                "as such: a short connector is flagged by length only, and a riser is "
-                "the unrecorded last part of a flowline at the host."
+                "segment ending on it is absent."
             ),
         },
         {
@@ -1194,8 +1230,8 @@ def build_scene(
             "item": "Coordinates",
             "statement": (
                 "Longitude and latitude as published (NAD 27), projected to a local "
-                "east-north frame in metres about the first host. Depths are metres "
-                "below sea level; survey depths are corrected by the rig floor "
+                "east-north frame in metres about the first host. Scene elevations "
+                "are relative to sea level. Survey elevations use the rig-floor "
                 "elevation in the borehole record."
             ),
         },
@@ -1216,7 +1252,7 @@ def build_scene(
             f"BSEE field {field_code}"
             + (f" ({field_info['nickname']})" if field_info.get("nickname") else "")
             + f": {len(host_scene)} host {'facility' if len(host_scene) == 1 else 'facilities'}, "
-            f"{len(wells)} boreholes, {len(pipelines)} pipeline segment runs"
+            f"{len(wells)} boreholes drawn in the selected bottom-hole blocks, {len(pipelines)} pipeline segment runs"
         ),
         "headline_note": (
             "Built only from public BSEE and BOEM files. Solid well paths are regulator "
@@ -1267,7 +1303,7 @@ def build_scene(
             "wells": len(wells),
             "wells_survey": n_survey,
             "wells_estimated": n_est,
-            "wells_at_host": n_host,
+            "wells_near_host": n_host,
             "boreholes_not_drawn": n_not_drawn,
             "hosts": len(host_scene),
             "pipeline_runs": len(pipelines),

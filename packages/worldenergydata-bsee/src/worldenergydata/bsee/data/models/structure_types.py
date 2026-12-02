@@ -22,7 +22,7 @@ BSEE_STRUCTURE_TYPES: dict[str, dict[str, str]] = {
     "SPAR": {"label": "Spar", "host_type": "spar"},
     "SEMI": {"label": "Semisubmersible", "host_type": "semisub_fps"},
     "FPSO": {"label": "FPSO", "host_type": "fpso"},
-    "MOPU": {"label": "Mobile Offshore Production Unit", "host_type": "jackup_mopu"},
+    "MOPU": {"label": "Mobile Offshore Production Unit", "host_type": "mopu"},
 }
 
 # Code to plain label, for the dataclass models.
