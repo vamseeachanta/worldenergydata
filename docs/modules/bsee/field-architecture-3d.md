@@ -15,12 +15,13 @@ article can show a field layout from public records and link to it.
 
 | Field (BSEE code) | Page | Hosts | Boreholes drawn | From survey stations | Estimated | Not drawn | Pipeline runs |
 |---|---|---|---|---|---|---|---|
-| Mars-Ursa (MC807) | `site_assets/mars_ursa_field_architecture_3d.html` | 3 | 276 | 261 | 15 | 12 | 120 |
+| Mars-Ursa (MC807) | `site_assets/mars_ursa_field_architecture_3d.html` | 3 | 271 | 262 | 9 | 17 | 120 |
 | Phoenix, the former Typhoon field (GC236) | `site_assets/phoenix_typhoon_field_architecture_3d.html` | 1 | 32 | 32 | 0 | 0 | 77 |
 | Shenandoah (WR051) | `site_assets/shenandoah_field_architecture_3d.html` | 1 | 22 | 22 | 0 | 1 | 16 |
 
-These counts describe the pages built at revision `1ff3b9b4`. Selection uses
-the bottom-hole blocks. Each sidetrack and bypass counts as a borehole.
+These counts are read from the scene data of the pages, built on 2 December
+2026 from the public files retrieved that day. Selection uses the bottom-hole
+blocks. Each sidetrack and bypass counts as a borehole.
 
 Once merged, the GitHub Pages build publishes each page under
 `https://vamseeachanta.github.io/worldenergydata/assets/<file name>`. The file
@@ -53,20 +54,22 @@ platform connection.
 Each page marks the subsea components that the pipeline records name, with a
 one-line plain description in the hover text and in the legend.
 
-| Component at revision `1ff3b9b4` | Mars-Ursa | Phoenix | Shenandoah |
+| Component markers | Mars-Ursa | Phoenix | Shenandoah |
 |---|---|---|---|
-| PLET (pipeline end termination) | 9 | 12 | 4 |
-| PLEM (pipeline end manifold) | 1 | 2 | 0 |
-| Manifold | 11 | 3 | 1 |
-| Subsea well (tree) | 16 | 7 | 0 |
-| Umbilical termination | 12 | 12 | 1 |
-| Pipeline sled | 4 | 0 | 0 |
+| PLET (pipeline end termination) | 11 | 13 | 8 |
+| PLEM (pipeline end manifold) | 2 | 2 | 0 |
+| Manifold | 19 | 5 | 2 |
+| Subsea well (tree) | 17 | 7 | 0 |
+| Umbilical termination | 12 | 16 | 1 |
+| Pipeline sled | 12 | 0 | 0 |
 | Subsea tie-in | 1 | 1 | 0 |
 
+One marker per name. Names in the same 30 m cell are no longer merged into
+one marker (68400c6b).
+
 A check on the placement: the subsea well markers, which come from pipeline
-route ends, sit a median of 3 m from the nearest wellhead in the borehole
-table for both Mars-Ursa and Phoenix. One Mars-Ursa marker is 963 m from any
-wellhead and needs a look.
+route ends, sit a median of 3 m and at most 18 m from the nearest drawn
+wellhead, for the 17 Mars-Ursa and 7 Phoenix markers.
 
 Add `?component=<type>` to a page address to label every marker of one type
 and put its description under the title, for example
