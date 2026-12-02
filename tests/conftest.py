@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict
@@ -518,15 +519,37 @@ def pytest_runtest_setup(item):
     _get_performance_tracker(item.config).start_test(item.nodeid)
 
 
+_CALL_REPORT_KEY = pytest.StashKey[tuple]()
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Called to create test report."""
+    """Keep the call-phase report; the tracker records it after the protocol."""
     outcome = yield
     report = outcome.get_result()
 
     # Only record on test call (not setup/teardown)
     if report.when == "call" and _performance_tracker:
-        _performance_tracker.end_test(item.nodeid, report)
+        item.stash[_CALL_REPORT_KEY] = (report, time.perf_counter())
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item, nextitem):
+    """Write the performance record once the test's timeout is disarmed.
+
+    pytest-timeout arms its alarm around the whole runtest protocol, so a slow
+    database write inside pytest_runtest_makereport can trip a short
+    @pytest.mark.timeout; pytest.fail raised from a hook is an INTERNALERROR
+    that ends the session. This outermost wrapper runs after the alarm is off.
+    Duration ends at the call report; memory and CPU deltas are sampled here
+    after fixture teardown and therefore include teardown resource usage.
+    """
+    yield
+    stashed = item.stash.get(_CALL_REPORT_KEY, None)
+    if stashed is not None and _performance_tracker:
+        del item.stash[_CALL_REPORT_KEY]
+        report, end_time = stashed
+        _performance_tracker.end_test(item.nodeid, report, end_time=end_time)
 
 
 @pytest.hookimpl(trylast=True)
