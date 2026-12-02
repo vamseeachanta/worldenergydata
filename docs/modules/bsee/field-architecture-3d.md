@@ -2,7 +2,7 @@
 
 One self-contained three.js page per field. It places the host facilities, every
 borehole path, the pipeline routes and a seabed in one metric frame, so an
-article can show the true layout of a field and link to it.
+article can show a field layout from public records and link to it.
 
 - Module: `packages/worldenergydata-bsee/src/worldenergydata/bsee/visualization/field_scene_3d.py`
 - Template: `.../visualization/templates/field_scene_3d.html` (three.js 0.160.0 from jsDelivr, pinned)
@@ -97,8 +97,8 @@ The files total about 1.8 GB extracted, so keep them outside the repository.
 ```bash
 PYTHONPATH=src uv run python scripts/bsee/build_field_scene_3d.py \
     --config config/field_scene_3d/mars-ursa.json \
-    --raw-dir /data/field-architecture-3d/raw \
-    --dl-dir /data/field-architecture-3d/dl \
+    --raw-dir <raw-dir> \
+    --dl-dir <download-dir> \
     --retrieved-utc 2026-12-01T03:51:00Z
 ```
 
@@ -134,8 +134,8 @@ build publishes it.
 What an article can show today:
 
 - The three pages above, as a link or an embedded frame.
-- A statement of fidelity that is exact: which wells are survey stations and
-  which are estimates, with counts.
+- A statement of fidelity with counts: which wells are survey stations and
+  which are estimates.
 - The recorded pipeline routes, endpoints, products and status.
 - Subsea components by type, one at a time through the `?component=` link.
 
@@ -144,7 +144,7 @@ What each megaproject field still needs:
 | Field | Needs before it carries an article figure |
 |---|---|
 | Mars-Ursa | Satellite field names on the well groups (Deimos, West Boreas, Princess, Kaikias) from a sourced block-to-field table; a real bathymetry surface. |
-| Phoenix (former Typhoon) | A dated view: the Typhoon mini TLP was removed in 2006 and the wells were later tied to a floating production unit, so the page needs a time switch or two pages. |
+| Phoenix (former Typhoon) | A dated view. The BSEE Platform Structures record for GC 237 lists `A (Typhoon TLP)`, code MTLP, installed 2001-07-10 and removed 2006-06-29, and `B (Helix)`, code MOPU, installed 2009-06-11. The page draws only the structure in place, so it needs a time switch or two pages. Which wells each host served is not in these tables. |
 | Shenandoah | The newest boreholes fall inside the confidentiality period and appear as they are released. A check of the block list against the development plan. |
 | All | Component labels checked against one operator drawing per field; tree type per well from the subsea borehole list; the BOEM deepwater bathymetry grid in place of interpolated depths; lease block outlines; a still image export for PDF articles. |
 
