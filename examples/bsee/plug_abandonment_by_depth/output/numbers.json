@@ -7,7 +7,7 @@
         "band": "Under 100 m"
       },
       "field": "wells",
-      "value": 32040
+      "value": 32103
     },
     {
       "table": "status_by_band.csv",
@@ -15,7 +15,7 @@
         "band": "Under 100 m"
       },
       "field": "PA",
-      "value": 27069
+      "value": 27130
     },
     {
       "table": "status_by_band.csv",
@@ -31,7 +31,7 @@
         "band": "Under 100 m"
       },
       "field": "COM",
-      "value": 2359
+      "value": 2361
     },
     {
       "table": "status_by_band.csv",
@@ -47,7 +47,7 @@
         "band": "Under 100 m"
       },
       "field": "PA_pct",
-      "value": 84.48501872659176
+      "value": 84.50923589695667
     },
     {
       "table": "status_by_band.csv",
@@ -55,7 +55,7 @@
         "band": "Under 100 m"
       },
       "field": "TA_pct",
-      "value": 7.365792759051186
+      "value": 7.351337881194904
     },
     {
       "table": "status_by_band.csv",
@@ -63,7 +63,7 @@
         "band": "Under 100 m"
       },
       "field": "COM_pct",
-      "value": 7.3626716604244695
+      "value": 7.354452854873377
     },
     {
       "table": "status_by_band.csv",
@@ -71,7 +71,7 @@
         "band": "Under 100 m"
       },
       "field": "Other_pct",
-      "value": 0.7865168539325843
+      "value": 0.784973366975049
     },
     {
       "table": "status_by_band.csv",
@@ -295,7 +295,7 @@
         "band": "No depth"
       },
       "field": "wells",
-      "value": 63
+      "value": 0
     },
     {
       "table": "status_by_band.csv",
@@ -303,7 +303,7 @@
         "band": "No depth"
       },
       "field": "PA",
-      "value": 61
+      "value": 0
     },
     {
       "table": "status_by_band.csv",
@@ -319,7 +319,7 @@
         "band": "No depth"
       },
       "field": "COM",
-      "value": 2
+      "value": 0
     },
     {
       "table": "status_by_band.csv",
@@ -335,7 +335,7 @@
         "band": "No depth"
       },
       "field": "PA_pct",
-      "value": 96.82539682539682
+      "value": null
     },
     {
       "table": "status_by_band.csv",
@@ -343,7 +343,7 @@
         "band": "No depth"
       },
       "field": "TA_pct",
-      "value": 0.0
+      "value": null
     },
     {
       "table": "status_by_band.csv",
@@ -351,7 +351,7 @@
         "band": "No depth"
       },
       "field": "COM_pct",
-      "value": 3.1746031746031744
+      "value": null
     },
     {
       "table": "status_by_band.csv",
@@ -359,7 +359,7 @@
         "band": "No depth"
       },
       "field": "Other_pct",
-      "value": 0.0
+      "value": null
     },
     {
       "table": "status_by_band.csv",
@@ -737,7 +737,7 @@
         "year": 2006
       },
       "field": "pa_wells",
-      "value": 430
+      "value": 431
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -746,7 +746,7 @@
         "year": 2007
       },
       "field": "pa_wells",
-      "value": 710
+      "value": 713
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -773,7 +773,7 @@
         "year": 2010
       },
       "field": "pa_wells",
-      "value": 875
+      "value": 876
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -800,7 +800,7 @@
         "year": 2013
       },
       "field": "pa_wells",
-      "value": 515
+      "value": 516
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -971,7 +971,7 @@
         "year": 2025
       },
       "field": "ta_plus_com",
-      "value": 4719
+      "value": 4721
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -980,7 +980,7 @@
         "year": 2025
       },
       "field": "ta_plus_com_years_2021_2025",
-      "value": 12.719676549865229
+      "value": 12.725067385444744
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -989,7 +989,7 @@
         "year": 2025
       },
       "field": "ta_plus_com_years_2016_2025",
-      "value": 13.949157552468224
+      "value": 13.955069464971919
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -1817,7 +1817,7 @@
         "year": 2006
       },
       "field": "pa_wells",
-      "value": 1
+      "value": 0
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -1826,7 +1826,7 @@
         "year": 2007
       },
       "field": "pa_wells",
-      "value": 3
+      "value": 0
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -1853,7 +1853,7 @@
         "year": 2010
       },
       "field": "pa_wells",
-      "value": 1
+      "value": 0
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -1880,7 +1880,7 @@
         "year": 2013
       },
       "field": "pa_wells",
-      "value": 1
+      "value": 0
     },
     {
       "table": "pa_pace_by_band.csv",
@@ -2051,7 +2051,7 @@
         "year": 2025
       },
       "field": "ta_plus_com",
-      "value": 2
+      "value": 0
     },
     {
       "table": "pa_pace_by_band.csv",

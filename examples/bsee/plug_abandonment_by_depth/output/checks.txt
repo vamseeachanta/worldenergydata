@@ -6,6 +6,7 @@ PASS | bores of eligible Gulf wells | read 55586 = kept 54808 + dropped 778
 PASS | bores on latest dated status per eligible well | read 54808 = kept 37566 + dropped 17242
 PASS | stable last source row per tied latest date | read 37566 = kept 37513 + dropped 53
 PASS | one winning bore per eligible API10 | 37513 wells
+PASS | earliest spud available for date audit | effective before earliest spud: 8 PA, 2 TA
 PASS | EOR abandonment operation | read 45667 = kept 28975 + dropped 16692
 PASS | EOR on eligible Gulf well | read 28975 = kept 28975 + dropped 0
 PASS | EOR reached PA or TA | read 28975 = kept 26109 + dropped 2866
@@ -174,23 +175,23 @@ PASS | r4 annual PA stock and EOR event totals 2024 | PA 311, EOR PA 310, EOR TA
 PASS | r4 annual PA stock and EOR event totals 2025 | PA 575, EOR PA 573, EOR TA 250
 PASS | EOR dated 2007–2025 for Figure 4 caption | read 23919 = kept 20324 + dropped 3595
 PASS | r4 TA stock on 23 Nov 2026 | computed 2896, published 2896
-PASS | series / Under 100 m stock | read 37513 = kept 32040 + dropped 5473
-PASS | series / Under 100 m statuses sum to wells | statuses 32040, wells 32040
-PASS | series / Under 100 m current TA | read 32040 = kept 2360 + dropped 29680
-PASS | series / Under 100 m current PA | read 32040 = kept 27069 + dropped 4971
-PASS | series / Under 100 m current PA effective in 2005–2025 | read 27069 = kept 10157 + dropped 16912
-PASS | series / Under 100 m current PA effective in 2021–2025 | read 10157 = kept 1855 + dropped 8302
-PASS | series / Under 100 m current PA effective in 2016–2025 | read 10157 = kept 3383 + dropped 6774
+PASS | series / Under 100 m stock | read 37513 = kept 32103 + dropped 5410
+PASS | series / Under 100 m statuses sum to wells | statuses 32103, wells 32103
+PASS | series / Under 100 m current TA | read 32103 = kept 2360 + dropped 29743
+PASS | series / Under 100 m current PA | read 32103 = kept 27130 + dropped 4973
+PASS | series / Under 100 m current PA effective in 2005–2025 | read 27130 = kept 10163 + dropped 16967
+PASS | series / Under 100 m current PA effective in 2021–2025 | read 10163 = kept 1855 + dropped 8308
+PASS | series / Under 100 m current PA effective in 2016–2025 | read 10163 = kept 3383 + dropped 6780
 PASS | series / Under 100 m current TA age >=10 years | read 2360 = kept 1567 + dropped 793
 PASS | series / Under 100 m current TA entered since 2023 | read 2360 = kept 506 + dropped 1854
 PASS | series / Under 100 m EOR events | read 23919 = kept 20295 + dropped 3624
 PASS | series / Under 100 m EOR well/year/status events in 2005–2025 | read 20295 = kept 18450 + dropped 1845
-PASS | series / Under 100 m year bins conserve PA wells and EOR events | 10157 current PA wells and 18450 EOR events across 21 years
+PASS | series / Under 100 m year bins conserve PA wells and EOR events | 10163 current PA wells and 18450 EOR events across 21 years
 PASS | series / Under 100 m annual PA counts reconcile to both pace windows | 2021–2025 1855, 2016–2025 3383
-PASS | series / Under 100 m PA in 1990s through file date | read 27069 = kept 4593 + dropped 22476
-PASS | series / Under 100 m PA in 2000s through file date | read 27069 = kept 5215 + dropped 21854
-PASS | series / Under 100 m PA in 2010s through file date | read 27069 = kept 5300 + dropped 21769
-PASS | series / Under 100 m PA in 2020s through file date | read 27069 = kept 2280 + dropped 24789
+PASS | series / Under 100 m PA in 1990s through file date | read 27130 = kept 4594 + dropped 22536
+PASS | series / Under 100 m PA in 2000s through file date | read 27130 = kept 5221 + dropped 21909
+PASS | series / Under 100 m PA in 2010s through file date | read 27130 = kept 5302 + dropped 21828
+PASS | series / Under 100 m PA in 2020s through file date | read 27130 = kept 2280 + dropped 24850
 PASS | series / 100 to under 500 m stock | read 37513 = kept 3000 + dropped 34513
 PASS | series / 100 to under 500 m statuses sum to wells | statuses 3000, wells 3000
 PASS | series / 100 to under 500 m current TA | read 3000 = kept 415 + dropped 2585
@@ -242,23 +243,23 @@ PASS | series / 1,500 m and deeper PA in 1990s through file date | read 441 = ke
 PASS | series / 1,500 m and deeper PA in 2000s through file date | read 441 = kept 105 + dropped 336
 PASS | series / 1,500 m and deeper PA in 2010s through file date | read 441 = kept 206 + dropped 235
 PASS | series / 1,500 m and deeper PA in 2020s through file date | read 441 = kept 98 + dropped 343
-PASS | series / No depth stock | read 37513 = kept 63 + dropped 37450
-PASS | series / No depth statuses sum to wells | statuses 63, wells 63
-PASS | series / No depth current TA | read 63 = kept 0 + dropped 63
-PASS | series / No depth current PA | read 63 = kept 61 + dropped 2
-PASS | series / No depth current PA effective in 2005–2025 | read 61 = kept 6 + dropped 55
-PASS | series / No depth current PA effective in 2021–2025 | read 6 = kept 0 + dropped 6
-PASS | series / No depth current PA effective in 2016–2025 | read 6 = kept 0 + dropped 6
+PASS | series / No depth stock | read 37513 = kept 0 + dropped 37513
+PASS | series / No depth statuses sum to wells | statuses 0, wells 0
+PASS | series / No depth current TA | read 0 = kept 0 + dropped 0
+PASS | series / No depth current PA | read 0 = kept 0 + dropped 0
+PASS | series / No depth current PA effective in 2005–2025 | read 0 = kept 0 + dropped 0
+PASS | series / No depth current PA effective in 2021–2025 | read 0 = kept 0 + dropped 0
+PASS | series / No depth current PA effective in 2016–2025 | read 0 = kept 0 + dropped 0
 PASS | series / No depth current TA age >=10 years | read 0 = kept 0 + dropped 0
 PASS | series / No depth current TA entered since 2023 | read 0 = kept 0 + dropped 0
 PASS | series / No depth EOR events | read 23919 = kept 0 + dropped 23919
 PASS | series / No depth EOR well/year/status events in 2005–2025 | read 0 = kept 0 + dropped 0
-PASS | series / No depth year bins conserve PA wells and EOR events | 6 current PA wells and 0 EOR events across 21 years
+PASS | series / No depth year bins conserve PA wells and EOR events | 0 current PA wells and 0 EOR events across 21 years
 PASS | series / No depth annual PA counts reconcile to both pace windows | 2021–2025 0, 2016–2025 0
-PASS | series / No depth PA in 1990s through file date | read 61 = kept 1 + dropped 60
-PASS | series / No depth PA in 2000s through file date | read 61 = kept 6 + dropped 55
-PASS | series / No depth PA in 2010s through file date | read 61 = kept 2 + dropped 59
-PASS | series / No depth PA in 2020s through file date | read 61 = kept 0 + dropped 61
+PASS | series / No depth PA in 1990s through file date | read 0 = kept 0 + dropped 0
+PASS | series / No depth PA in 2000s through file date | read 0 = kept 0 + dropped 0
+PASS | series / No depth PA in 2010s through file date | read 0 = kept 0 + dropped 0
+PASS | series / No depth PA in 2020s through file date | read 0 = kept 0 + dropped 0
 PASS | series / All depths statuses sum to wells | statuses 37513, wells 37513
 PASS | series / All depths current TA | read 37513 = kept 2896 + dropped 34617
 PASS | series / All depths current PA | read 37513 = kept 30684 + dropped 6829
@@ -281,7 +282,7 @@ PASS | series bands plus no depth sum to all-depth PA | total 30684
 PASS | series bands plus no depth sum to all-depth TA | total 2896
 PASS | series bands plus no depth sum to all-depth COM | total 3579
 PASS | series bands plus no depth sum to all-depth Other | total 354
-PASS | series separate no-depth row | 63 wells, 61 PA
+PASS | series separate no-depth row | 0 wells, 0 PA
 PASS | series TA age table reconciles to status counts | 2896 TA all depths
 PASS | series annual PA stock and EOR event totals 2005 | PA 436, EOR PA 215, EOR TA 329
 PASS | series annual PA stock and EOR event totals 2006 | PA 480, EOR PA 418, EOR TA 573

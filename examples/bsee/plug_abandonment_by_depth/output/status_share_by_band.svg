@@ -86,33 +86,33 @@ z
   </g>
   <g id="patch_6">
    <path d="M 190.872 144.4968 
-L 428.410079 144.4968 
-L 428.410079 126.2232 
+L 428.478168 144.4968 
+L 428.478168 126.2232 
 L 190.872 126.2232 
 z
 " style="fill: #245476"/>
   </g>
   <g id="patch_7">
-   <path d="M 428.410079 144.4968 
-L 449.119742 144.4968 
-L 449.119742 126.2232 
-L 428.410079 126.2232 
+   <path d="M 428.478168 144.4968 
+L 449.147189 144.4968 
+L 449.147189 126.2232 
+L 428.478168 126.2232 
 z
 " style="fill: #007c78"/>
   </g>
   <g id="patch_8">
-   <path d="M 449.119742 144.4968 
-L 469.820629 144.4968 
-L 469.820629 126.2232 
-L 449.119742 126.2232 
+   <path d="M 449.147189 144.4968 
+L 469.824969 144.4968 
+L 469.824969 126.2232 
+L 449.147189 126.2232 
 z
 " style="fill: #6588a6"/>
   </g>
   <g id="patch_9">
-   <path d="M 469.820629 144.4968 
+   <path d="M 469.824969 144.4968 
 L 472.032 144.4968 
 L 472.032 126.2232 
-L 469.820629 126.2232 
+L 469.824969 126.2232 
 z
 " style="fill: #c9c3b8"/>
   </g>
@@ -312,7 +312,7 @@ z
    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #333333" x="28.512" y="309.188447" transform="rotate(-0 28.512 309.188447)">PA  Permanently abandoned     TA  Temporarily abandoned     COM  Completed</text>
   </g>
   <g id="text_34">
-   <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #333333" x="28.512" y="326.785247" transform="rotate(-0 28.512 326.785247)">BSEE borehole file, 23 Nov 2026.  63 wells have no reported water depth.</text>
+   <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #333333" x="28.512" y="326.785247" transform="rotate(-0 28.512 326.785247)">BSEE borehole file, 23 Nov 2026.  0 wells have no reported water depth.</text>
   </g>
  </g>
 </svg>

@@ -130,10 +130,14 @@ def select_wells(raw, audit):
     audit.check("one winning bore per eligible API10",
                 w.well.is_unique and set(w.well) == set(eligible.index), f"{len(w)} wells")
     w["status"] = w.BOREHOLE_STAT_CD.where(w.BOREHOLE_STAT_CD.isin(CODES[:3]), "Other")
-    w["depth_m"] = w.depth_ft.where(w.depth_ft.gt(0)) * 0.3048
+    w["depth_m"] = w.depth_ft * 0.3048
     first = candidates.drop_duplicates("well", keep="first")
     first_counts = first.BOREHOLE_STAT_CD.where(first.BOREHOLE_STAT_CD.isin(CODES[:3]), "Other").value_counts()
     earliest = b.sort_values("spud", kind="stable").drop_duplicates("well").set_index("well")
+    first_spud = w.well.map(earliest.spud)
+    before_spud = w.loc[w.status_date.lt(first_spud), "status"].value_counts()
+    audit.check("earliest spud available for date audit", first_spud.notna().all(),
+                f"effective before earliest spud: {before_spud.get('PA', 0)} PA, {before_spud.get('TA', 0)} TA")
     alternate_band = assign_bands(w.well.map(earliest.depth_ft) * 0.3048, "series")
     audit.diagnostics.update(
         first_tie_status_counts={key: int(first_counts.get(key, 0)) for key in CODES},
@@ -152,7 +156,8 @@ def assign_bands(depth_m, scheme):
         limits, labels, right = [0, 100, 500, 1500, float("inf")], SERIES, False
     else:
         raise ValueError(f"Unknown band scheme: {scheme}")
-    bins = pd.cut(depth_m.where(depth_m.gt(0)), limits, labels=labels, right=right)
+    # The R4 comparison excludes its lower edge (zero); the series includes it.
+    bins = pd.cut(depth_m, limits, labels=labels, right=right)
     return bins.cat.add_categories([NO_DEPTH]).fillna(NO_DEPTH).astype("str")
 
 
@@ -240,8 +245,11 @@ def summarize(wells, events, scheme, audit):
     for col in ["wells", *CODES]:
         audit.check(f"{scheme} bands plus no depth sum to all-depth {col}",
                     s[col].iloc[:-1].sum() == s[col].iloc[-1], f"total {s[col].iloc[-1]}")
-    audit.check(f"{scheme} separate no-depth row", s.at[len(bands), "wells"] == w.depth_m.isna().sum(),
-                f"{w.depth_m.isna().sum()} wells, {s.at[len(bands), 'PA']} PA")
+    no_depth = w.depth_m.isna().sum()
+    if scheme == "r4":
+        no_depth += w.depth_m.eq(0).sum()
+    audit.check(f"{scheme} separate no-depth row", s.at[len(bands), "wells"] == no_depth,
+                f"{no_depth} wells, {s.at[len(bands), 'PA']} PA")
     audit.check(f"{scheme} TA age table reconciles to status counts",
                 t.ta_count.equals(s.TA), f"{t.ta_count.iloc[-1]} TA all depths")
     for year, period in p.groupby("year"):
@@ -417,7 +425,7 @@ def validate_saved(output, audit):
         root = ET.parse(output / (stem + ".svg")).getroot()
         tags = {node.tag.rsplit("}", 1)[-1] for node in root.iter()}
         labels = [el.text or "" for el in root.findall(".//{*}text")]
-        clean_labels = all(token not in text for text in labels for token in ("–", "—", "to under"))
+        clean_labels = all(token not in text for text in labels for token in ("–", "\u2014", "to under"))
         audit.check(stem + " SVG", "text" in tags and clean_labels and
                     not tags.intersection({"clipPath", "pattern", "filter", "mask"}),
                     "editable text, label and SVG element checks")

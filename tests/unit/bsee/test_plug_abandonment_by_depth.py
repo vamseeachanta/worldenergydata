@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -133,6 +134,9 @@ def test_stock_and_age_conservation():
     ]
     for row in stock:
         assert sum(int(row[code]) for code in CODES) == int(row["wells"]), row["band"]
+    by_band = {row["band"]: row for row in stock}
+    assert [int(by_band[SERIES[0]][k]) for k in ("wells", *CODES)] == [32103, 27130, 2360, 2361, 252]
+    assert int(by_band["No depth"]["wells"]) == 0
     ages = read_rows(OUTPUT / "ta_by_band.csv")
     check_band_totals(ages, ["ta_count", "ta_ge_10_years", "ta_since_2023"])
     assert {r["band"]: r["ta_count"] for r in ages} == {
@@ -140,11 +144,10 @@ def test_stock_and_age_conservation():
     }
 
 
-def test_annual_pa_conservation_including_unreported_depth():
+def test_annual_pa_conservation():
     annual = read_rows(OUTPUT / "pa_per_year_by_band.csv")
-    assert list(annual[0]) == ["year", *LABELS]
+    assert list(annual[0]) == ["year", *LABELS[:-1]]
     assert [int(row["year"]) for row in annual] == list(range(1960, 2026))
-    assert any(int(row["No reported depth"]) for row in annual)
 
     # The ledger records independent well counts for all 66 years. The pace
     # table also supplies band-specific counts and pooled totals from 2005.
@@ -162,7 +165,7 @@ def test_annual_pa_conservation_including_unreported_depth():
     assert {int(row["year"]) for row in pace} == set(range(2005, 2026))
     for row in annual:
         year = row["year"]
-        total = sum(int(row[label]) for label in LABELS)
+        total = sum(int(row[label]) for label in LABELS[:-1])
         assert total == int(totals[year]), year
         if int(year) < 2005:
             continue
@@ -180,7 +183,8 @@ def test_annual_pa_conservation_including_unreported_depth():
         )
         assert total == int(pooled["pa_wells"]), year
         by_band = {p["band"]: p["pa_wells"] for p in period}
-        for band, label in zip(BANDS[:-1], LABELS, strict=True):
+        assert by_band["No depth"] == "0"
+        for band, label in zip(SERIES, LABELS[:-1], strict=True):
             assert row[label] == by_band[band], (year, band)
 
 
@@ -188,6 +192,7 @@ def test_inventory_and_record_counts():
     assert {p.name for p in OUTPUT.iterdir()} == EXPECTED
     assert all((OUTPUT / name).is_file() for name in EXPECTED)
     checks = (OUTPUT / "checks.txt").read_text(encoding="utf-8").splitlines()
+    assert "PASS | earliest spud available for date audit | effective before earliest spud: 8 PA, 2 TA" in checks
     counts = {}
     for line in checks:
         verdict, stage, detail = line.split(" | ", 2)
@@ -280,7 +285,7 @@ def test_wrong_archive_reports_both_digests(tmp_path, monkeypatch):
 @pytest.mark.skipif(
     not os.environ.get("BSEE_W1_DATA_DIR"), reason="pinned BSEE ZIPs were not supplied"
 )
-def test_regeneration_is_byte_identical(tmp_path, monkeypatch):
+def test_regeneration_matches_published_outputs(tmp_path, monkeypatch):
     archives = Path(os.environ["BSEE_W1_DATA_DIR"]).resolve()
     monkeypatch.setenv("BSEE_W1_DATA_DIR", str(archives))
     for variable in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
@@ -302,7 +307,10 @@ def test_regeneration_is_byte_identical(tmp_path, monkeypatch):
     )
     assert {p.name for p in destination.iterdir()} == EXPECTED
     for name in sorted(EXPECTED):
-        assert (destination / name).read_bytes() == (OUTPUT / name).read_bytes(), name
+        if name.endswith(".png"):
+            assert_same_png(destination / name, OUTPUT / name)
+        else:
+            assert (destination / name).read_bytes() == (OUTPUT / name).read_bytes(), name
 
 
 def test_latest_bore_keeps_its_status_and_depth():
@@ -343,7 +351,8 @@ def test_latest_bore_keeps_its_status_and_depth():
     assert wells.at["0000000005", "status"] == "TA"
     assert wells.at["0000000005", "status_date"] == pd.Timestamp("2020-03-01")
     assert wells.at["0000000005", "depth_m"] == pytest.approx(213.36)
-    assert wells.loc[["0000000006", "0000000007"], "depth_m"].isna().all()
+    assert wells.at["0000000006", "depth_m"] == 0
+    assert pd.isna(wells.at["0000000007", "depth_m"])
 
 
 @pytest.mark.parametrize(
@@ -365,7 +374,8 @@ def test_latest_bore_keeps_its_status_and_depth():
 )
 def test_continuous_metre_edges(scheme, bands, depths, indices):
     actual = derive.assign_bands(pd.Series([*depths, 0, None]), scheme)
-    assert list(actual) == [*(bands[i] for i in indices), "No depth", "No depth"]
+    zero_band = SERIES[0] if scheme == "series" else "No depth"
+    assert list(actual) == [*(bands[i] for i in indices), zero_band, "No depth"]
 
 
 def test_age_quartiles_and_pace_on_four_wells():
@@ -528,6 +538,12 @@ def test_eor_coverage_requires_same_well_year_and_permanent_status():
     assert audit.diagnostics["eor_coverage_2010_2025"] == (1, 1)
 
 
+def assert_same_png(first, second):
+    with Image.open(first) as a, Image.open(second) as b:
+        assert a.size == b.size
+        assert a.convert("RGBA").tobytes() == b.convert("RGBA").tobytes()
+
+
 def test_figures_are_deterministic_editable_and_readable(tmp_path):
     status = pd.read_csv(OUTPUT / "status_by_band.csv")
     ages = pd.read_csv(OUTPUT / "ta_by_band.csv")
@@ -540,12 +556,13 @@ def test_figures_are_deterministic_editable_and_readable(tmp_path):
     charts.render_charts(tmp_path, status, ages, annual)
     for name, payload in files.items():
         path = tmp_path / name
-        assert payload == path.read_bytes(), name
         if path.suffix == ".png":
+            assert_same_png(io.BytesIO(payload), path)
             with Image.open(path) as image:
                 assert image.width > 1000 and image.height > 500
                 image.verify()
             continue
+        assert payload == path.read_bytes(), name
         root = ElementTree.parse(path).getroot()
         tags = {el.tag.split("}")[-1] for el in root.iter()}
         assert "text" in tags and not tags.intersection(
@@ -556,7 +573,7 @@ def test_figures_are_deterministic_editable_and_readable(tmp_path):
         assert all(label in text for label in LABELS[:-1])
         assert "23 Nov 2026" in text
         if path.stem == "pa_per_year_by_band":
-            assert "No reported depth" in text
+            assert "No reported depth" not in text
             assert (
                 "Gulf of America wells permanently abandoned per year, by water depth"
                 in text

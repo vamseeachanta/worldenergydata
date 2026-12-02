@@ -168,5 +168,6 @@ def render_charts(output_dir, status, ta, annual=None):
         if annual is not None:
             figures.append(("pa_per_year_by_band", pa_figure(annual)))
         for name, fig in figures:
-            fig.savefig(output_dir / f"{name}.svg", metadata={"Date": None})
+            with (output_dir / f"{name}.svg").open("w", encoding="utf-8", newline="\n") as svg:
+                fig.savefig(svg, format="svg", metadata={"Date": None})
             fig.savefig(output_dir / f"{name}.png", dpi=160)

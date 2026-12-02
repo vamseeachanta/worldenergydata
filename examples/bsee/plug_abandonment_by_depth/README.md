@@ -4,11 +4,11 @@ Part 6 of *Life of a Gulf of America well* uses the 23 November 2026 BSEE snapsh
 
 | Water depth (m) | Wells | Permanently abandoned (PA) | Temporarily abandoned (TA) | Completed (COM) | Other | PA wells/year, 2021 to 2025 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Under 100 | 32,040 | 27,069 | 2,360 | 2,359 | 252 | 371.0 |
+| Under 100 | 32,103 | 27,130 | 2,360 | 2,361 | 252 | 371.0 |
 | 100 to under 500 | 3,000 | 2,165 | 415 | 408 | 12 | 24.2 |
 | 500 to under 1,500 | 1,511 | 948 | 79 | 443 | 41 | 34.6 |
 | 1,500 and deeper | 899 | 441 | 42 | 367 | 49 | 12.4 |
-| No reported depth | 63 | 61 | 0 | 2 | 0 | 0.0 |
+| No reported depth | 0 | 0 | 0 | 0 | 0 | 0.0 |
 | **All depths** | **37,513** | **30,684** | **2,896** | **3,579** | **354** | **442.2** |
 
 *Table 1. Status on 23 November 2026 and mean annual PA count over five complete calendar years.* [Annual PA counts and rates](output/pa_pace_by_band.csv)
@@ -16,15 +16,15 @@ Part 6 of *Life of a Gulf of America well* uses the 23 November 2026 BSEE snapsh
 ## Which wells and which depths count
 
 1. Keep boreholes with `REGION_CODE = G` (55,586 of 57,520 records). The first ten digits of the API number identify a well and retain leading zeros. Of 38,291 Gulf well IDs, exclude 762 for which all bores were cancelled (`CNL`), then 16 with no dated spud. All 54,808 bores of the remaining wells are eligible to supply status and depth, including cancelled or unspudded siblings.
-2. For each well, select the latest dated `BOREHOLE_STAT_DT`. Every eligible well has a dated status. On a tie, select the last tied row in source-file order. Read both `BOREHOLE_STAT_CD` and `WATER_DEPTH` from that row. All codes outside PA, TA and COM count as Other, including CNL. Of 49 wells with tied latest dates, 47 have different raw statuses among tied rows and 11 have different reported depths. Choosing the first tied row would give 30,657 PA, 2,898 TA, 3,575 COM and 383 Other. Taking depth from the earliest-spudded bore instead, with the first row breaking spud-date ties, would move 30 wells between bands.
-3. Convert feet to metres by multiplying by 0.3048 before assigning a band, with no intermediate rounding. A depth exactly at 100, 500 or 1,500 m enters the deeper band. Missing and zero depths form a separate group. All 63 such winning rows in this snapshot report zero feet. They contribute to all-depth totals and annual bars.
-4. TA age is the number of days from the current TA effective date to the snapshot date, divided by 365.25. The ten-year count includes ages of exactly ten years. Quartiles use linear interpolation. The earlier comparison did not specify the calendar divisor, interpolation method, tie-break or which bore supplied depth. An empty age distribution gives blank CSV cells and nulls in the headline index.
+2. For each well, select the latest dated `BOREHOLE_STAT_DT`. Every eligible well has a dated status. On a tie, select the last tied row in source-file order. Read both `BOREHOLE_STAT_CD` and `WATER_DEPTH` from that row. All codes outside PA, TA and COM count as Other, including CNL. Of 49 wells with tied latest dates, 47 have different raw statuses among tied rows and 11 have different reported depths. Choosing the first tied row would give 30,657 PA, 2,898 TA, 3,575 COM and 383 Other. Taking depth from the earliest-spudded bore instead, with the first row breaking spud-date ties, would move 29 wells between bands.
+3. Convert feet to metres by multiplying by 0.3048 before assigning a band, with no intermediate rounding. A depth exactly at 100, 500 or 1,500 m enters the deeper band. All 63 winning rows that report zero feet enter the under-100 m band. No winning row lacks a reported depth. The R4 comparison groups zero feet with missing depths.
+4. TA age is the number of days from the current TA effective date to the snapshot date, divided by 365.25. For 2 TA wells, the effective date precedes the earliest recorded spud. Their ages retain the reported dates and may overstate time in TA. The ten-year count includes ages of exactly ten years. Quartiles use linear interpolation. The earlier comparison did not specify the calendar divisor, interpolation method, tie-break or which bore supplied depth. An empty age distribution gives blank CSV cells and nulls in the headline index.
 
 The rebuild prints the tie counts, alternative status totals and number of wells that change depth band under the earliest-spud rule.
 
 ## Annual pace and limits
 
-Each currently PA well counts once, in the year its latest status took effect. The annual chart covers 1960 to 2025. Its 29,917 wells include 50 without reported depth across 19 years. Each year's bars reconcile to an independent all-depth count. For 2005 to 2025 the plotted bands also equal the annual counts in the pace table. Years with no observations in a band have a true zero. [Plotted counts](output/pa_per_year_by_band.csv) · [Annual PA chart (SVG)](output/pa_per_year_by_band.svg) · [PNG](output/pa_per_year_by_band.png)
+Each currently PA well counts once, in the year its latest status took effect. The annual chart covers 1960 to 2025. All 29,917 wells in the chart have a reported depth. Across the full snapshot, 8 PA wells have effective dates before their earliest recorded spud. The counts retain the reported effective years, so the timing of abandonment for those wells is uncertain. Each year's bars reconcile to an independent all-depth count. For 2005 to 2025 the plotted bands also equal the annual counts in the pace table. Years with no observations in a band have a true zero. [Plotted counts](output/pa_per_year_by_band.csv) · [Annual PA chart (SVG)](output/pa_per_year_by_band.svg) · [PNG](output/pa_per_year_by_band.png)
 
 Rates use the complete years 2021 to 2025 or 2016 to 2025. The 2026 partial year is excluded. Dividing the TA stock on 23 November 2026 by the respective all-depth rates of 442.2 and 422.4 PA wells/year gives 6.5 and 6.9 years of activity. Some wells proceed directly to PA, so the ratio cannot predict a clearance date. A zero rate leaves the ratio undefined. The pace table repeats the fixed-window measures on each annual row. The 2025 row is the lookup for those values in the headline index. [Pace table](output/pa_pace_by_band.csv) · [Headline values and row keys](output/numbers.json)
 
@@ -40,7 +40,7 @@ The snapshot cannot reconstruct the TA stock in past years or all spells before 
 | --- | --- | --- |
 | Current status share within each reported-depth band | [Status table](output/status_by_band.csv) | [SVG](output/status_share_by_band.svg) · [PNG](output/status_share_by_band.png) |
 | Median and middle 50% of current TA ages within each reported-depth band | [Age table](output/ta_by_band.csv) | [SVG](output/ta_age_by_band.svg) · [PNG](output/ta_age_by_band.png) |
-| Annual PA wells, including those without reported depth | [Annual table](output/pa_per_year_by_band.csv) | [SVG](output/pa_per_year_by_band.svg) · [PNG](output/pa_per_year_by_band.png) |
+| Annual PA wells by reported water depth | [Annual table](output/pa_per_year_by_band.csv) | [SVG](output/pa_per_year_by_band.svg) · [PNG](output/pa_per_year_by_band.png) |
 
 *Table 2. Source tables for the three figures.*
 
