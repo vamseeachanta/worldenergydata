@@ -135,7 +135,13 @@ def test_stock_and_age_conservation():
     for row in stock:
         assert sum(int(row[code]) for code in CODES) == int(row["wells"]), row["band"]
     by_band = {row["band"]: row for row in stock}
-    assert [int(by_band[SERIES[0]][k]) for k in ("wells", *CODES)] == [32103, 27130, 2360, 2361, 252]
+    assert [int(by_band[SERIES[0]][k]) for k in ("wells", *CODES)] == [
+        32103,
+        27130,
+        2360,
+        2361,
+        252,
+    ]
     assert int(by_band["No depth"]["wells"]) == 0
     ages = read_rows(OUTPUT / "ta_by_band.csv")
     check_band_totals(ages, ["ta_count", "ta_ge_10_years", "ta_since_2023"])
@@ -192,7 +198,10 @@ def test_inventory_and_record_counts():
     assert {p.name for p in OUTPUT.iterdir()} == EXPECTED
     assert all((OUTPUT / name).is_file() for name in EXPECTED)
     checks = (OUTPUT / "checks.txt").read_text(encoding="utf-8").splitlines()
-    assert "PASS | earliest spud available for date audit | effective before earliest spud: 8 PA, 2 TA" in checks
+    assert (
+        "PASS | earliest spud available for date audit | effective before earliest spud: 8 PA, 2 TA"
+        in checks
+    )
     counts = {}
     for line in checks:
         verdict, stage, detail = line.split(" | ", 2)
@@ -310,7 +319,9 @@ def test_regeneration_matches_published_outputs(tmp_path, monkeypatch):
         if name.endswith(".png"):
             assert_same_png(destination / name, OUTPUT / name)
         else:
-            assert (destination / name).read_bytes() == (OUTPUT / name).read_bytes(), name
+            assert (destination / name).read_bytes() == (
+                OUTPUT / name
+            ).read_bytes(), name
 
 
 def test_latest_bore_keeps_its_status_and_depth():
