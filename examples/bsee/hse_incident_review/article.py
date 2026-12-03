@@ -74,12 +74,12 @@ def _summary_graphic(f) -> str:
     r, first, last = f["rates"], f["first"], f["last"]
     lt = "lost_time_incidents"
     tiles = [
-        (f"{r[last]['injuries_per_million_hours']:.2f}", "people injured per million work hours in",
-         f"{last}, against {r[first]['injuries_per_million_hours']:.2f} in {first}"),
+        (f"{r[last]['injuries_per_million_hours']:.2f}", "people injured per million hours",
+         f"in {last} ({r[first]['injuries_per_million_hours']:.2f} in {first})"),
         (f"{f['mech']['fall_slip_trip'][lt] + f['mech']['struck_by'][lt]} of {f['totals'][lt]}",
          "lost-time incidents from 2015 to 2024", "were falls or struck-by injuries"),
-        (f"{f['work']} of {f['recorded']}", f"deaths recorded from {first} to {last}",
-         "were work-related; the rest were medical"),
+        (f"{f['work']} of {f['recorded']}", f"deaths recorded, {first} to {last},",
+         "were work-related"),
     ]
     parts = []
     for i, (big, line1, line2) in enumerate(tiles):
