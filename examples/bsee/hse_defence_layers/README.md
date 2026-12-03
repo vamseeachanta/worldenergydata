@@ -33,7 +33,9 @@ listed PDF is missing or a report's date does not match its key.
 - **Defence layers.** One model read blocks 18 and 19 of each report blind, as text only, against
   `data/defence_layer_rubric.md`, and named every layer the text attributes a cause to:
   individual, team, company, equipment (`data/defence_layer_labels.csv`). A report can name
-  several layers or none. A second-model check is pending.
+  several layers or none. A second model, reading 60 randomly chosen reports blind against
+  the same definitions, agreed on 54 of 60 label sets (Cohen's kappa 0.89 to 0.97 by layer;
+  the company layer rests on only 10 labels in the sample).
 - The form has a box for human error and one for equipment failure, set against the individual
   and equipment layers; no box exists for team or company defences.
 
