@@ -22,7 +22,12 @@ FAMILIES = [("well work", "Well work"), ("abandonment", "Abandonment")]
 LEFT, RIGHT = 96, 960
 PANELS = {"well work": (150, 320), "abandonment": (385, 555)}  # plot top and bottom per panel
 WIDTH, HEIGHT = 1000, 625
-MEAN = ", 5-year mean"
+SUFFIX = {False: ", 5-year mean", True: ", 5-year rate"}  # Figure 4 pools a ratio of sums, so it is a rate
+
+
+def trend_dash(band):
+    """The band's own dash pattern, doubled for the thicker trend line, so crossing trends stay distinct."""
+    return "none" if DASH[band] == "none" else " ".join(f"{2 * float(v):g}" for v in DASH[band].split())
 
 
 def tint(colour):
@@ -61,7 +66,7 @@ def trend(rates, band, family, end, per_well):
 def legend_key(svg, band, name, visible, x, y, colour, dash, width, marker):
     g = node(svg, "g", {"class": "lg", "data-band": band, "data-name": name})
     node(g, "line", {"x1": x, "x2": x + 26, "y1": y, "y2": y, "stroke": colour, "stroke-width": width,
-                     "stroke-dasharray": dash, "stroke-linecap": "round"})
+                     "stroke-dasharray": dash, "stroke-linecap": "round" if marker else "butt"})
     if marker:
         node(g, "circle", {"cx": x + 13, "cy": y, "r": 3.5, "fill": colour})
     label(g, x + 34, y + 4, visible)
@@ -75,6 +80,7 @@ def yearly(source, number, per_well):
     last_full = int(summary["last_full_year"])
     field = "per_100_standing_wells" if per_well else "permits"
     unit = "approvals per 100 standing wells" if per_well else "approvals"
+    suffix, word = SUFFIX[per_well], ("rate" if per_well else "mean")
     title = ("Approvals per 100 standing wells per year, by water depth" if per_well
              else "Approved permits to modify per year, by water depth")
     chart, svg = figure(number, title,
@@ -85,7 +91,7 @@ def yearly(source, number, per_well):
     for i, band in enumerate(BANDS):
         x = 110 + 215 * i
         legend_key(svg, band, NAMES[band], NAMES[band], x, 64, COLOURS[band], DASH[band], 1.8, True)
-        legend_key(svg, band + MEAN, NAMES[band] + MEAN, NAMES[band], x, 89, tint(COLOURS[band]), "none", 5, False)
+        legend_key(svg, band + suffix, NAMES[band] + suffix, NAMES[band], x, 89, tint(COLOURS[band]), trend_dash(band), 5, False)
     step_x = (RIGHT - LEFT) / (len(years) - 1)
     xpos = {y: round(LEFT + step_x * i, 2) for i, y in enumerate(years)}
     grid = node(svg, "g", {"aria-hidden": "true"})
@@ -113,13 +119,21 @@ def yearly(source, number, per_well):
         return round(bottom - (bottom - top) * v / ymax, 2)
 
     for band in BANDS:  # trends first, so the yearly lines and markers sit on top
-        g = node(svg, "g", {"class": "sr", "data-band": band + MEAN})
+        g = node(svg, "g", {"class": "sr", "data-band": band + suffix})
+        dashed = trend_dash(band) != "none"
         for family, heading in FAMILIES:
-            pts = [f"{xpos[y]},{ypos(family, trend(rates, band, family, y, per_well))}"
-                   for y in years if 2009 <= y <= last_full]
+            span = [y for y in years if 2009 <= y <= last_full]
+            pts = [f"{xpos[y]},{ypos(family, trend(rates, band, family, y, per_well))}" for y in span]
             line = node(g, "polyline", {"points": " ".join(pts), "fill": "none", "stroke": tint(COLOURS[band]),
-                                        "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round"})
-            tip(line, f"{NAMES[band]}, {family}, five-year {'rate' if per_well else 'mean'}")
+                                        "stroke-width": 5, "stroke-dasharray": trend_dash(band),
+                                        "stroke-linecap": "butt" if dashed else "round", "stroke-linejoin": "round"})
+            tip(line, f"{NAMES[band]}, {family}, five-year {word}")
+            for y in span:  # an invisible hit target per year keeps each five-year value readable with the yearly lines hidden
+                t = trend(rates, band, family, y, per_well)
+                shown = f"{t:.1f} per 100 standing wells" if per_well else f"{t:,.0f} approvals"
+                dot = node(g, "circle", {"cx": xpos[y], "cy": ypos(family, t), "r": 5, "fill": tint(COLOURS[band]),
+                                         "fill-opacity": 0})
+                tip(dot, f"{NAMES[band]}, {family}, five-year {word} ending {y}: {shown}.")
     for band in BANDS:
         g = node(svg, "g", {"class": "sr", "data-band": band})
         for family, heading in FAMILIES:
@@ -144,9 +158,9 @@ def yearly(source, number, per_well):
         finding = (f"In the five years to 2024 the well-work rate was {trend(rates, deep, 'well work', 2024, True):.1f} "
                    f"approvals per 100 standing wells a year at 1,500 m and deeper, against "
                    f"{trend(rates, shallow, 'well work', 2024, True):.1f} under 100 m.")
-        method = ("Each point divides one calendar year's approvals by the wells standing on 1 January of that year. The "
-                  "thick pale line is the five-year rate: approvals in the five complete years ending that year, per 100 "
-                  "of the five 1 January standing-well counts summed. The five-year values ending 2009 and 2024 equal "
+        method = ("Each point is one calendar year's approvals per 100 wells standing on 1 January of that year. The "
+                  "thick pale line is the five-year rate from 2009: approvals in the five complete years ending that year, "
+                  "per 100 of the five 1 January standing-well counts summed. The five-year values ending 2009 and 2024 equal "
                   "the half-decade figures quoted in the text.")
         partial_note = (f"{years[-1]} runs to {as_of} against the full 1 January count, so it reads low; it is shown "
                         "hollow and left out of the five-year values. Approvals include wells drilled after 1 January.")
@@ -158,7 +172,8 @@ def yearly(source, number, per_well):
                    f"{last}. At 1,500 m and deeper they were {v(deep, first):,} and {v(deep, last):,}.")
         method = ("Each point is one calendar year of approved permits to modify. The thick pale line is the mean of the "
                   "five complete years ending that year, from 2009. The five-year values ending 2009 and 2024 equal "
-                  "the half-decade figures quoted in the text.")
+                  "the half-decade figures quoted in the text. The scales stay fixed so shallow and deep counts compare "
+                  "directly; Figure 4 shows the deeper bands per standing well.")
         partial_note = (f"{years[-1]} runs to {as_of}; it is shown hollow and left out of the five-year values. "
                         "Initial completions and new-hole preparation are left out; abandonment of unstated type is "
                         "kept. Wells with no recorded water depth are left off the chart.")

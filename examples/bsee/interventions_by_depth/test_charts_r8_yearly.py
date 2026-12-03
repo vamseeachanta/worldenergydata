@@ -52,13 +52,19 @@ class YearlyTest(unittest.TestCase):
         html = fragments(SOURCE)
         cls.docs = {n: ET.fromstring(html[n]) for n in html}
 
+    def groups(self, n):
+        svg = self.docs[n].find(".//s:svg", NS)
+        return {g.get("data-band"): g for g in svg.iter(f"{S}g") if g.get("class") == "sr"}
+
     def points(self, n):
         out = []
-        for c in self.docs[n].iter(f"{S}circle"):
-            t = c.find(f"{S}title")
-            if t is not None:
-                m = TIP.match(t.text or "")
-                self.assertIsNotNone(m, t.text)
+        for band, g in self.groups(n).items():
+            if band not in BANDS:
+                continue
+            for c in g.iter(f"{S}circle"):
+                t = c.find(f"{S}title")
+                m = TIP.match(t.text if t is not None else "")
+                self.assertIsNotNone(m, t.text if t is not None else c.attrib)
                 out.append((m, c))
         return out
 
@@ -117,7 +123,43 @@ class YearlyTest(unittest.TestCase):
             series = {g.get("data-band") for g in svg.iter(f"{S}g") if g.get("class") == "sr"}
             self.assertEqual(len(keys), 8, keys)
             self.assertEqual(set(keys), series)
-            self.assertEqual(sum(k.endswith(", 5-year mean") for k in keys), 4)
+            word = "mean" if n == 3 else "rate"
+            self.assertEqual(sum(k.endswith(f", 5-year {word}") for k in keys), 4, keys)
+
+    def test_trend_lines_carry_their_band_dash(self):
+        """Review finding 1: the trend lines must be told apart where they cross, not by tint alone."""
+        for n in (3, 4):
+            g = self.groups(n)
+            for band in BANDS:
+                yearly = {p.get("stroke-dasharray") for p in g[band].iter(f"{S}polyline")}
+                trend = {p.get("stroke-dasharray") for p in g[next(k for k in g if k.startswith(band + ", 5-year"))].iter(f"{S}polyline")}
+                self.assertEqual(len(yearly), 1)
+                self.assertEqual(len(trend), 1)
+                y, t = yearly.pop(), trend.pop()
+                if y == "none":
+                    self.assertEqual(t, "none", band)
+                else:
+                    self.assertEqual([float(v) for v in t.split()], [2 * float(v) for v in y.split()], band)
+
+    def test_trend_values_inspectable(self):
+        """Review finding 1: with the yearly lines hidden, every five-year value is still on its own line."""
+        name = {v: k for k, v in NAMES.items()}
+        rx = re.compile(r"^(?P<band>.+), (?P<family>well work|abandonment), five-year (?P<word>mean|rate) ending "
+                        r"(?P<year>\d{4}): (?P<value>[\d,]+(?:\.\d)?)(?: approvals| per 100 standing wells)\.$")
+        for n in (3, 4):
+            seen = set()
+            for band, g in self.groups(n).items():
+                if band in BANDS:
+                    continue
+                for c in g.iter(f"{S}circle"):
+                    m = rx.match(c.find(f"{S}title").text)
+                    self.assertIsNotNone(m, c.find(f"{S}title").text)
+                    self.assertEqual(m["word"], "mean" if n == 3 else "rate")
+                    b, y = name[m["band"]], int(m["year"])
+                    want = mean_count(b, m["family"], y) if n == 3 else mean_rate(b, m["family"], y)
+                    self.assertEqual(m["value"], f"{want:,.0f}" if n == 3 else f"{want:.1f}")
+                    seen.add((b, m["family"], y))
+            self.assertEqual(len(seen), 4 * 2 * len(range(2009, 2026)), f"figure {n}")
 
     def test_notes_state_the_trend_and_its_link_to_the_text(self):
         for n in (3, 4):
@@ -125,6 +167,11 @@ class YearlyTest(unittest.TestCase):
             self.assertIn("five complete years ending", notes)
             self.assertIn("ending 2009 and 2024 equal the half-decade", notes)
             self.assertIn("13 November 2026", notes)
+        n4 = " ".join(" ".join(li.itertext()) for li in self.docs[4].find("ol").findall("li"))
+        self.assertIn("per 100 wells standing on 1 January of that year", n4)
+        self.assertIn("five-year rate from 2009", n4)
+        n3 = " ".join(" ".join(li.itertext()) for li in self.docs[3].find("ol").findall("li"))
+        self.assertIn("Figure 4 shows the deeper bands per standing well", n3)
 
     def test_no_note_asks_the_reader_to_hover(self):
         for n, doc in self.docs.items():
