@@ -58,3 +58,58 @@ def test_sample():
             "SELECT test_name, status FROM test_executions"
         ).fetchall()
     assert rows == [("test_sample", "passed")]
+
+
+def test_slow_tracker_setup_runs_outside_test_timeout(pytester, monkeypatch):
+    """Opening the tracker database must not count against a 1 s test alarm.
+
+    On a slow runner disk the first ``PRAGMA journal_mode = WAL`` can exceed one
+    second. The tracker is built before any test protocol, so a short
+    ``@pytest.mark.timeout`` never covers its construction.
+    """
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "PYTEST_ADDOPTS"):
+        monkeypatch.delenv(key, raising=False)
+    source_paths = [str(REPO_ROOT / "src")]
+    source_paths.extend(str(path) for path in (REPO_ROOT / "packages").glob("*/src"))
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(source_paths))
+    pytester.makeini("[pytest]\n")
+    pytester.makeconftest(
+        (REPO_ROOT / "tests/conftest.py").read_text()
+        + """
+import time
+
+_original_init = TestPerformanceTracker.__init__
+
+def _slow_init(self, *args, **kwargs):
+    time.sleep(1.2)
+    return _original_init(self, *args, **kwargs)
+
+TestPerformanceTracker.__init__ = _slow_init
+"""
+    )
+    pytester.makepyfile(
+        """
+import pytest
+
+@pytest.mark.timeout(1)
+def test_sample():
+    assert True
+"""
+    )
+    database = pytester.path / "performance.db"
+    result = pytester.runpytest_subprocess(
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "timeout",
+        f"--performance-db-path={database}",
+        timeout=60,
+    )
+    result.assert_outcomes(passed=1)
+    assert result.ret == 0
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            "SELECT test_name, status FROM test_executions"
+        ).fetchall()
+    assert rows == [("test_sample", "passed")]
