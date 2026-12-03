@@ -157,6 +157,11 @@ def test_bsee_retrieve_documents_cli_writes_manifest(
         fake_download_document_queue,
     )
 
+    # Rich folds a long manifest path at the terminal width; on a runner with a
+    # long temporary directory the fold can split the file name. The command
+    # module builds its Console at import, which reads COLUMNS then, so widen it
+    # before loading the app.
+    monkeypatch.setenv("COLUMNS", "1000")
     result = CliRunner().invoke(
         _load_bsee_command_app(),
         [
