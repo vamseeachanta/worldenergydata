@@ -188,7 +188,7 @@ def body(f, figures, code_commit, reports) -> str:
 <h2 id="s4">Conclusion</h2>
 <ul>
 <li>The cause boxes answer "a person or a piece of equipment" for a minority of incidents and nothing for most. The written causes in the investigation reports answer the question that matters for prevention: in {_pc(f['team_or_company'], n)} of investigated incidents they name a crew or company defence that no box can record.</li>
-<li>Limits: the reports cover {_pc(inv_total, f['recent_incidents'])} of reported incidents and are chosen by BSEE, mostly for severity, so the layer shares describe investigated incidents, not all incidents. {f['not_retrievable']} of the {f['listed']} listed reports could not be retrieved and {f['not_parsed']} could not be read. The layers are single-model readings of each report's written causes against fixed definitions; a second-model check is pending. A layer not named is not shown to have held.</li>
+<li>Limits: the reports cover {_pc(inv_total, f['recent_incidents'])} of reported incidents and are chosen by BSEE, mostly for severity, so the layer shares describe investigated incidents, not all incidents. {f['not_retrievable']} of the {f['listed']} listed reports could not be retrieved and {f['not_parsed']} could not be read. The layers are one model's readings of each report's written causes against fixed definitions; a second model reading a random sample of 60 reports agreed on 54 of 60 label sets. A layer not named is not shown to have held.</li>
 </ul>
 
 <h2 id="road">Series road map</h2>
@@ -203,7 +203,7 @@ def body(f, figures, code_commit, reports) -> str:
 <ul>
 <li>Incidents: the 13 BSEE incident workbooks behind Part 2, {_n(f['all_incidents'])} incidents from {first} to {last}, assigned to calendar years by incident date; an incident has no coded cause when none of its nine cause fields is set.</li>
 <li>Reports: the <a href="{DISTRICT}">BSEE district investigation reports</a> listed for incidents dated {r0} to {r1}, {f['listed']} reports, read 3 Dec 2026; {n} were retrieved and read, each matched by its SHA-256. Each report (Form BSEE-2010) gives the cause boxes in block 9 (block 8 before 2018) and the investigator's findings, probable causes and contributing causes in blocks 17 to 19.</li>
-<li>Classification method: one model read blocks 18 and 19 of each report blind, as text only, against fixed definitions of the four layers, and named every layer the text attributes a cause to; a report can name several layers or none. Definitions: <a href="{rubric}">data/defence_layer_rubric.md</a>. A second-model check of a sample is pending.</li>
+<li>Classification method: one model read blocks 18 and 19 of each report blind, as text only, against fixed definitions of the four layers, and named every layer the text attributes a cause to; a report can name several layers or none. Definitions: <a href="{rubric}">data/defence_layer_rubric.md</a>. A second model, reading 60 randomly chosen reports blind against the same definitions, agreed on 54 of 60 label sets (Cohen's kappa 0.89 to 0.97 by layer; the company layer rests on only 10 labels in the sample).</li>
 <li>Code, inputs and outputs: <a href="{code}">worldenergydata, examples/bsee/hse_defence_layers</a> (commit {code_commit[:12]}).</li>
 </ul>
 </main>

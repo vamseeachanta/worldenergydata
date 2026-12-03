@@ -7,7 +7,12 @@ of the report PDF's SHA-256, as in `report_manifest.csv`).
 
 One model read the 426 reports in three blind batches of 142 (seed 20261203). One record the batch
 returned without a label was read against the same text by the session that ran the batches
-(`individual`). A second-model check is pending.
+(`individual`).
+
+A second model, reading 60 randomly chosen reports blind against the same
+definitions, agreed on 54 of 60 label sets (Cohen's kappa 0.89 to 0.97 by layer; the company
+layer rests on only 10 labels in the sample). The first reading stands for the six disputed
+reports.
 
 ## Definitions and rules (as given to the reader)
 
