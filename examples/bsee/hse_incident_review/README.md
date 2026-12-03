@@ -49,6 +49,13 @@ workbooks, year by year, and stops if it does not.
   both readings came from the same reading instructions, so this measures consistency, not
   accuracy. A keyword-rule classifier was tried first and agreed with the blind reading on only
   31 of 60 unseen summaries, so it is not used.
+- **Second-provider check of the mechanism labels.** A reader from a different model provider
+  labelled 30 of the 540 summaries blind and agreed with the committed labels on 25 (83.3 %;
+  Cohen's kappa 0.79 against 20.1 % chance agreement). Of the five disagreements (S05, S13,
+  S15, S20 and S27 in the review sample), three moved to other or not stated where the summary
+  gives no mechanism, and S13 moved to transport (a fall on landing during a vessel transfer).
+  The 540 labels are not changed on this basis; read the mechanism shares as approximate, to
+  within a few percentage points.
 
 ## Outputs
 

@@ -133,6 +133,23 @@ def tables(records, out: Path) -> dict:
     return {"annual": annual, "rates": rates, "mean": mean, "deaths": deaths, "matrix": matrix, "hours": hours}
 
 
+def c2(value: float) -> str:
+    """The ix_toggle kit's coordinate format: two decimals, trailing zeros and a bare point removed."""
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def stack_rects(values, top, bottom, ymax):
+    """(data-v, y, height) per stacked band, computed from the written data-v exactly as the kit restacks."""
+    out, base = [], 0.0
+    for value in values:
+        v_text = f"{value:.4f}"
+        v = float(v_text)
+        out.append((v_text, c2(bottom - (bottom - top) * (base + v) / ymax), c2((bottom - top) * v / ymax)))
+        base += v
+    return out
+
+
 def node(parent, tag, attrs=None, text=None):
     element = ET.SubElement(parent, tag, {k: str(v) for k, v in (attrs or {}).items()})
     if text is not None:
@@ -199,15 +216,15 @@ def fig_rates(t) -> ET.Element:
     slot = (right - left) / len(YEARS)
     groups = [node(panel, "g", {"class": "sr", "data-band": b}) for b, _, _ in bands]
     pending_totals = []
+    rects_by_year = [stack_rects([rates[year][b] for b, _, _ in bands], top, bottom, ymax) for year in YEARS]
     for i, year in enumerate(YEARS):
         x = left + slot * (i + 0.5)
         base = 0.0
-        for g, (band, name, fill) in zip(groups, bands):
+        for k, (g, (band, name, fill)) in enumerate(zip(groups, bands)):
             v = rates[year][band]
-            rect = node(g, "rect", {"class": "b", "data-i": i, "data-v": f"{v:.4f}", "x": f"{x - slot * 0.36:.2f}",
-                                    "y": f"{bottom - (bottom - top) * (base + v) / ymax:.2f}",
-                                    "width": f"{slot * 0.72:.2f}", "height": f"{(bottom - top) * v / ymax:.2f}",
-                                    "fill": fill})
+            v_text, y_text, h_text = rects_by_year[i][k]
+            rect = node(g, "rect", {"class": "b", "data-i": i, "data-v": v_text, "x": c2(x - slot * 0.36),
+                                    "y": y_text, "width": c2(slot * 0.72), "height": h_text, "fill": fill})
             node(rect, "title", {}, f"{year}, {name.lower()}: {v:.2f} per million hours "
                                     f"({t['annual'][year][band]} people)")
             base += v
@@ -310,12 +327,12 @@ def fig_mechanisms(t) -> ET.Element:
     return fig
 
 
-SCRIPT = """(function(){document.querySelectorAll('svg.ix').forEach(function(s){
+SCRIPT = """(function(){function c2(n){var s=n.toFixed(2).replace(/0+$/,'').replace(/\\.$/,'');return s===''||s==='-0'?'0':s;}document.querySelectorAll('svg.ix').forEach(function(s){
 var pn=s.querySelector('.pn');function restack(){if(!pn||s.dataset.kind!=='stack')return;
 var t=+pn.dataset.top,b=+pn.dataset.bottom,m=+pn.dataset.ymax,base={};
 s.querySelectorAll('.sr').forEach(function(g){var off=g.classList.contains('off');
 g.querySelectorAll('rect.b').forEach(function(r){if(off)return;var i=r.dataset.i,v=+r.dataset.v,o=base[i]||0;
-r.setAttribute('y',(b-(b-t)*(o+v)/m).toFixed(2));base[i]=o+v;});});
+r.setAttribute('y',c2(b-(b-t)*(o+v)/m));base[i]=o+v;});});
 var all=!s.querySelector('.sr.off');s.querySelectorAll('.tot text').forEach(function(x){x.style.display=all?'':'none';});}
 s.querySelectorAll('.lg').forEach(function(k){k.style.cursor='pointer';function go(){
 var band=k.dataset.band,on=k.getAttribute('aria-pressed')!=='false';k.setAttribute('aria-pressed',on?'false':'true');
