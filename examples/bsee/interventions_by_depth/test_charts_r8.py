@@ -23,7 +23,7 @@ class ChartTest(unittest.TestCase):
         cls.docs = {n: ET.fromstring(s) for n, s in fragments(SOURCE).items()}
 
     def test_fragment_contract(self):
-        self.assertEqual(set(self.docs), {1, 2, 5, 6})
+        self.assertEqual(set(self.docs), {1, 2, 3, 4, 5, 6})
         for number, doc in self.docs.items():
             self.assertEqual(doc.get("id"), f"figure-{number}")
             svg = doc.find("s:svg", NS)

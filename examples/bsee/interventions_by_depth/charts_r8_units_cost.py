@@ -129,12 +129,11 @@ def fig5(source):
         f"abandonment panel covers {panel_totals['permanent abandonment']:,} approvals and excludes "
         f"temporary and unspecified abandonment.",
         "Each row uses all approvals for that event and depth. Labels show shares of at least 7%. "
-        "Hiding a category keeps the original denominator and bar positions. Hover over a segment "
-        "for its recorded share and count, or over a row total for every share, including zeros.",
+        "Every share and count, including zeros and shares under 7%, is in unit_type_shares.csv.",
         f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {long_date(summary['file_date'])}. "
         f"Study table: unit_type_shares.csv, {year}.",
-        hint="Select a unit type in the legend to hide or show it. The bars keep their positions, and at least "
-             "one type stays shown.",
+        hint="Select a unit type in the legend to hide or show it. The bars keep their positions and the original "
+             "denominator, and at least one type stays shown.",
     )
     return chart
 

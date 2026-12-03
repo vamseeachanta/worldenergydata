@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from charts_r8_common import figure, footnotes, group, key, label, node, rows, span, tip
 from charts_r8_units_cost import fig5, fig6
+from charts_r8_yearly import fig3, fig4
 from report_text import long_date
 
 STUDY = Path(__file__).resolve().parent
@@ -136,7 +137,7 @@ def fig1(source):
               f"when every non-superseded bore is permanently abandoned. Standing ages run to {as_of}. "
               "The original hole determines well type. Other and unstated types enter only the overall totals.",
               "The panels use independent count scales. The last bin includes all ages of 80 years or more. "
-              "Hover below a bin for both status counts, including zeros.",
+              "Both status counts for every bin, including zeros, are in life_cycle_life_histogram.csv.",
               f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {as_of}. "
               "Study tables: life_cycle_life_histogram.csv and life_cycle_life_years.csv.",
               hint="Select a status in the legend to hide or show it. The remaining bars restack and each panel "
@@ -245,7 +246,7 @@ def fig2(source):
 
 def fragments(source):
     return {n: ET.tostring(build(source), encoding="unicode") + "\n"
-            for n, build in ((1, fig1), (2, fig2), (5, fig5), (6, fig6))}
+            for n, build in ((1, fig1), (2, fig2), (3, fig3), (4, fig4), (5, fig5), (6, fig6))}
 
 
 def build_preview(source, kit, out):
