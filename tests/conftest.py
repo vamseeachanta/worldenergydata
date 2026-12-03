@@ -513,6 +513,29 @@ def pytest_configure(config):
     _performance_db_path = Path(db_path) if db_path is not None else None
 
 
+def _executes_tests_here(session):
+    """True in a plain session or an xdist worker; False for collection or a controller."""
+    config = session.config
+    if config.option.collectonly or not session.items:
+        return False
+    if hasattr(config, "workerinput"):
+        return True
+    return getattr(config.option, "dist", "no") == "no"
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
+def pytest_runtestloop(session):
+    """Open the tracker database before any test protocol arms a timeout.
+
+    pytest-timeout's alarm covers setup, so building the tracker lazily in
+    pytest_runtest_setup lets a slow first ``PRAGMA journal_mode = WAL`` trip
+    a short @pytest.mark.timeout. Building it here keeps it outside every alarm.
+    """
+    if _executes_tests_here(session):
+        _get_performance_tracker(session.config)
+    yield
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
     """Called before test setup."""
