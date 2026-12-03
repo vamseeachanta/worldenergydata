@@ -17,7 +17,10 @@ from types import ModuleType
 
 import pytest
 
-from worldenergydata.metocean.clients.copernicus_clients import CMEMSClient
+from worldenergydata.metocean.clients.copernicus_clients import (
+    CMEMSClient,
+    EndpointError,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -34,6 +37,8 @@ def block_network(monkeypatch):
 
 
 def test_cmems_physics_selection_is_preserved(monkeypatch, tmp_path):
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_USERNAME", "test-user")
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_PASSWORD", "test-pass")
     calls = []
     sdk_result = object()
 
@@ -77,6 +82,8 @@ def test_cmems_physics_selection_is_preserved(monkeypatch, tmp_path):
     assert calls == [
         {
             "dataset_id": "cmems_mod_glo_phy_my_0.083deg_P1D-m",
+            "username": "test-user",
+            "password": "test-pass",
             "variables": ["uo", "vo", "thetao", "so"],
             "minimum_longitude": 50,
             "maximum_longitude": 90,
@@ -91,13 +98,14 @@ def test_cmems_physics_selection_is_preserved(monkeypatch, tmp_path):
     ]
 
 
-def test_cmems_subset_failure_is_visible(monkeypatch, tmp_path):
-    class SubsetFailure(RuntimeError):
-        """A distinct SDK failure that the adapter must propagate unchanged."""
+def test_cmems_subset_failure_is_sanitized(monkeypatch, tmp_path):
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_USERNAME", "test-user")
+    monkeypatch.setenv("COPERNICUSMARINE_SERVICE_PASSWORD", "test-pass")
+    failure = RuntimeError("Synthetic subset failure for test-user with test-pass")
+    credentials = []
 
-    failure = SubsetFailure("Synthetic subset failure")
-
-    def subset(**kwargs):
+    def subset(*, username, password, **kwargs):
+        credentials.append((username, password))
         raise failure
 
     toolbox = ModuleType("copernicusmarine")
@@ -105,12 +113,13 @@ def test_cmems_subset_failure_is_visible(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "copernicusmarine", toolbox)
     client = CMEMSClient()
 
-    with pytest.raises(SubsetFailure) as error:
+    with pytest.raises(EndpointError) as error:
         client.subset(
             "cmems_mod_glo_phy_my_0.083deg_P1D-m",
             variables=["uo", "vo", "thetao", "so"],
             output_directory=tmp_path / "physics",
         )
 
-    assert type(error.value) is SubsetFailure
-    assert error.value is failure
+    assert credentials == [("test-user", "test-pass")]
+    assert str(error.value) == "cmems: subset failed; details suppressed"
+    assert str(failure) not in str(error.value)
