@@ -21,8 +21,8 @@ DESCRIPTION = ("Which defences the public BSEE incident codes can identify, and 
 TAGLINE = "Make engineering enjoyable again"
 BANNED = ("—", " we ", "We ", " our ", "Our ", " I ", "/Users/", "ASSUMED", "Draft r")
 WORKED = (  # report_key, plain description, short quotes from blocks 18 and 19 (public record)
-    ("2023-09-04:584ad52407a7", "a worker entered a heater treater vessel during cleaning with an air-purifying respirator, was overcome by "
-     "fumes and was revived after CPR",
+    ("2023-09-04:584ad52407a7", ("a worker entered a heater treater vessel during cleaning with an air-purifying respirator, was overcome by "
+     "fumes and was revived after CPR"),
      ("Failure to conduct Tri-Gas testing and continuous monitoring", "Stop Work Authority not used",
       "PIC not trained in Confined Space Entry yet is responsible issuing the permit")),
     ("2024-04-22:94c69b833181", "a worker's hand was caught between C-plates while wireline tools were being disconnected",
