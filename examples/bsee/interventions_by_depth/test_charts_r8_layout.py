@@ -12,6 +12,9 @@ from charts_r8 import fragments
 SOURCE = Path(__file__).resolve().parent / "output"
 NS = {"s": "http://www.w3.org/2000/svg"}
 TOP = 46  # viewBox top: the area above it held the drawn title, which now sits below the chart
+# DejaVu Sans (the charts' first font) advance widths in font units of 2048 per em, printable ASCII. Measured from
+# DejaVuSans.ttf 2.37 with PIL ImageFont.getlength at size 2048. Characters outside the table count as 1 em.
+DEJAVU_SANS_ADVANCE = {' ': 651, '!': 821, '"': 942, '#': 1716, '$': 1303, '%': 1946, '&': 1597, "'": 563, '(': 799, ')': 799, '*': 1024, '+': 1716, ',': 651, '-': 739, '.': 651, '/': 690, '0': 1303, '1': 1303, '2': 1303, '3': 1303, '4': 1303, '5': 1303, '6': 1303, '7': 1303, '8': 1303, '9': 1303, ':': 690, ';': 690, '<': 1716, '=': 1716, '>': 1716, '?': 1087, '@': 2048, 'A': 1401, 'B': 1405, 'C': 1430, 'D': 1577, 'E': 1294, 'F': 1178, 'G': 1587, 'H': 1540, 'I': 604, 'J': 604, 'K': 1343, 'L': 1141, 'M': 1767, 'N': 1532, 'O': 1612, 'P': 1235, 'Q': 1612, 'R': 1423, 'S': 1300, 'T': 1251, 'U': 1499, 'V': 1401, 'W': 2025, 'X': 1403, 'Y': 1251, 'Z': 1403, '[': 799, '\\': 690, ']': 799, '^': 1716, '_': 1024, '`': 1024, 'a': 1255, 'b': 1300, 'c': 1126, 'd': 1300, 'e': 1260, 'f': 721, 'g': 1300, 'h': 1298, 'i': 569, 'j': 569, 'k': 1186, 'l': 569, 'm': 1995, 'n': 1298, 'o': 1253, 'p': 1300, 'q': 1300, 'r': 842, 's': 1067, 't': 803, 'u': 1298, 'v': 1212, 'w': 1675, 'x': 1212, 'y': 1212, 'z': 1075, '{': 1303, '|': 690, '}': 1303, '~': 1716}  # noqa: E501
 
 
 def tips(svg):
@@ -90,6 +93,27 @@ class LayoutTest(unittest.TestCase):
             q75 = [float(r["q75_years"]) for r in csv.DictReader(f) if r["stage"] in plotted and r["well_type"] in TYPES]
         axis = self.svg(2).find(".//s:g[@id='c6-2-age-axis']", NS)
         self.assertEqual(int(axis.findall("s:text", NS)[-1].text), 5 * math.ceil(max(q75) / 5))
+
+    def test_cost_row_labels_end_before_the_plot(self):
+        """Figure 6 row labels stay in the label column, left of the first gridline (x = 310), in DejaVu Sans."""
+        left, gap = 310, 8
+        for t in self.svg(6).iter("{http://www.w3.org/2000/svg}text"):
+            x, y = float(t.get("x")), float(t.get("y"))
+            if x >= left or not 110 <= y <= 600:
+                continue
+            size = float(t.get("font-size", 16))
+            width = sum(DEJAVU_SANS_ADVANCE.get(ch, 2048) for ch in t.text or "") / 2048 * size
+            self.assertLessEqual(x + width, left - gap, f"{t.text!r} ends at {x + width:.1f}")
+
+    def test_subsea_rows_name_the_event_as_the_legend_does(self):
+        labels = [t.text for t in self.svg(6).iter("{http://www.w3.org/2000/svg}text")]
+        self.assertNotIn("Permanently abandon", " ".join(labels))
+        for depths in ("(3,000 / 6,000 ft, 914 / 1,829 m)", "(6,000 / 9,000 ft, 1,829 / 2,743 m)"):
+            self.assertIn(depths, labels)
+
+    def test_age_labels_explained(self):
+        two = " ".join(self.docs[2].itertext())
+        self.assertIn("Dots show the median, and the number to the right of each line gives that median in years.", two)
 
     def test_terms_defined_and_metres_given(self):
         one = " ".join(self.docs[1].itertext())

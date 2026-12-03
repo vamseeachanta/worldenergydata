@@ -188,11 +188,11 @@ def fig6(source):
                       f"({dollar_year}, {row['pricing_method']})")
         y = 130 + i * 52
         label(mark, 25, y - 3, access, **{"font-size": 14})
-        event_label = event.capitalize()
+        label(mark, 25, y + 14, event.capitalize(), **{"font-size": 13, "fill": "#485765"})
         if scenario in ("subsea_pa", "subsea_pa_6000_9000ft"):
+            # the water depths go on a third line, so the label column stays left of the plot
             depths = "3,000 / 6,000 ft, 914 / 1,829 m" if scenario == "subsea_pa" else "6,000 / 9,000 ft, 1,829 / 2,743 m"
-            event_label = f"Permanently abandon ({depths})"
-        label(mark, 25, y + 14, event_label, **{"font-size": 13, "fill": "#485765"})
+            label(mark, 25, y + 29, f"({depths})", **{"font-size": 13, "fill": "#485765"})
         if row["pricing_method"] == "not priced":
             label(mark, 772, y + 4, "not priced", **{"font-size": 14})
             continue
