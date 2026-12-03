@@ -331,14 +331,7 @@ def fig_rates(t) -> ET.Element:
     return fig
 
 
-REREAD = {"reread": 218, "moved": 52}  # data/mechanism_rubric.md
-
-
-def unstated_range(low: int, total: int, high: int | None) -> str:
-    """The lost-time other-or-not-stated count, or its range while disputed moves are unresolved."""
-    if high is None or high == low:
-        return f"{low}"
-    return f"{low} to {high} ({low / total * 100:.0f} % to {high / total * 100:.0f} %)"
+REREAD = {"reread": 218, "moved": 52, "disputed": 24, "returned": 17, "final": 35}  # data/mechanism_rubric.md
 
 
 def unclassified_deaths() -> str:
@@ -430,18 +423,21 @@ def fig_mechanisms(t) -> ET.Element:
          f"{totals['lost_time']} lost-time summaries blind against six fixed definitions (no transport class); "
          f"the {REREAD['reread']} first classed as fall or other or not stated were re-read blind against all seven "
          f"definitions ({REREAD['moved']} moved), and the other {totals['lost_time'] - REREAD['reread']} keep their "
-         f"first-reading labels. All {totals['other_injury']} other recordable summaries were labelled blind once "
-         f"against the seven definitions. A second model, labelling samples blind, agreed on 25 of a random 30 "
-         f"first-reading lost-time labels (Cohen's kappa 0.79, agreement adjusted for chance), 27 of a random 30 "
-         f"other recordable labels (kappa 0.87), all 17 moves to transport and 9 of the 31 moves from other or not "
-         f"stated to a named mechanism. Deaths are a hand review of each fatal summary."),
+         f"first-reading labels. A second model confirmed all 17 moves to transport; the {REREAD['disputed']} moves "
+         f"it disputed were settled by a third model's blind reading, by majority of the three, and "
+         f"{REREAD['returned']} returned to their first label ({REREAD['final']} moves stand). All "
+         f"{totals['other_injury']} other recordable summaries were labelled blind once against the seven "
+         f"definitions; the second model agreed on 27 of a random 30 (Cohen's kappa 0.87, agreement adjusted for "
+         f"chance). All three models read the same definitions, so agreement shows the definitions are applied "
+         f"consistently, not that a terse summary is read correctly. Deaths are a hand review of each fatal "
+         f"summary."),
         ("Lost-time and other recordable incidents are counted once each; deaths are counted per person. "
          "Restricted-work incidents (restricted duty or job transfer) are not classified here. Work-related deaths "
          "exclude the medical and non-occupational deaths recorded in the workbooks (see Deaths: work-related and "
          "not)."),
         (f"Other or not stated, shown paler below the rule, covers summaries that state no mechanism or fall "
          f"outside the six named classes ({orc['other_or_unstated']} other recordable, "
-         f"{unstated_range(lt['other_or_unstated'], totals['lost_time'], t.get('lt_unstated_max'))} lost-time) and "
+         f"{lt['other_or_unstated']} lost-time) and "
          f"{dd['other_or_unstated']} deaths: {unclassified_deaths()}."),
         "Source: BSEE Offshore Incident Statistics workbooks, 2015 to 2024 incidents, read 3 Dec 2026.",
     ], "Select a legend item to hide or show that panel's bars; hover a bar for its count.")
@@ -478,8 +474,6 @@ def main(argv=None) -> None:
     parser.add_argument("--head", type=Path, help="house-style HTML head; writes src.html and post.txt")
     parser.add_argument("--code-commit", help="commit the article's code link is pinned to")
     parser.add_argument("--part1-url", help="link to Part 1 of the series, once published")
-    parser.add_argument("--lost-time-unstated-max", type=int,
-                        help="upper count of lost-time other-or-not-stated while disputed re-read moves are open")
     args = parser.parse_args(argv)
     if args.head and not args.code_commit:
         parser.error("--head needs --code-commit, so the article's code link is pinned")
@@ -487,7 +481,6 @@ def main(argv=None) -> None:
     records, files = load_records(args.raw, args.cache)
     write_csv(args.out / "sources.csv", files, ["file", "rows", "skipped_rows", "first", "last", "sha256"])
     t = tables(records, args.out)
-    t["lt_unstated_max"] = args.lost_time_unstated_max
     figures = [fig_rates(t), fig_mechanisms(t)]
     html = [ET.tostring(f, encoding="unicode", method="html") for f in figures]
     for number, text in enumerate(html, 1):
@@ -504,7 +497,7 @@ def main(argv=None) -> None:
         import article  # the article builder beside this script
 
         article.write(args.out, args.head.read_text(encoding="utf-8"), html, style, script,
-                      args.code_commit, args.part1_url, args.lost_time_unstated_max)
+                      args.code_commit, args.part1_url)
     print(f"{len(records)} incidents; outputs in {args.out}")
 
 

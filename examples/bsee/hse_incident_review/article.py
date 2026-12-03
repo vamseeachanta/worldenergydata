@@ -99,23 +99,7 @@ def _summary_graphic(f) -> str:
             f'<p class="tagline hs-kicker">{TAGLINE}</p>')
 
 
-def _range(f, high):
-    low, total = f["mech"]["other_or_unstated"]["lost_time_incidents"], f["totals"]["lost_time_incidents"]
-    if high is None or high == low:
-        return f"{low} of {total} lost-time incidents ({low / total * 100:.0f} %)"
-    return (f"{low} to {high} of {total} lost-time incidents ({low / total * 100:.0f} % to "
-            f"{high / total * 100:.0f} %)")
-
-
-def _range_reason(f, high):
-    low = f["mech"]["other_or_unstated"]["lost_time_incidents"]
-    if high is None or high == low:
-        return ""
-    return (f" The upper figure applies if the {high - low} moves from other or not stated that the second model "
-            f"did not confirm return to it; a third blind reading of the disputed moves decides them.")
-
-
-def body(f, figures: list[str], code_commit: str, part1_url: str | None, high: int | None = None) -> str:
+def body(f, figures: list[str], code_commit: str, part1_url: str | None) -> str:
     r, c, m, t, first, last = f["rates"], f["counts"], f["mech"], f["totals"], f["first"], f["last"]
     lt, orc, wd = "lost_time_incidents", "other_recordable_incidents", "work_related_deaths"
     inj = "injuries_per_million_hours"
@@ -181,7 +165,7 @@ def body(f, figures: list[str], code_commit: str, part1_url: str | None, high: i
 {figures[0]}
 
 <h2 id="s2">How people were hurt</h2>
-<p>BSEE records no injury mechanism. One model classified each of the {t[lt]} lost-time and {t[orc]} other recordable incident summaries from 2015 to 2024 into seven mechanisms (with personnel transfer or transport added on a blind re-read of 218 lost-time summaries; definitions and a worked example in Appendix A); the {t[wd]} work-related deaths in the same years were reviewed by hand (<a href="#figure-2">Figure 2</a>). The mechanism classification covers the ten-year window 2015 to 2024; 2013 and 2014 enter the 2013 to 2024 injury rates and annual death counts only.</p>
+<p>BSEE records no injury mechanism. One model classified each of the {t[lt]} lost-time and {t[orc]} other recordable incident summaries from 2015 to 2024 into seven mechanisms (with personnel transfer or transport added on a blind re-read of 218 lost-time summaries, and the re-read labels a second model disputed settled by the majority of three blind model readings; definitions and a worked example in Appendix A); the {t[wd]} work-related deaths in the same years were reviewed by hand (<a href="#figure-2">Figure 2</a>). The mechanism classification covers the ten-year window 2015 to 2024; 2013 and 2014 enter the 2013 to 2024 injury rates and annual death counts only.</p>
 <ul>
 <li>Lost-time incidents: falls, slips and trips {pct(f, 'fall_slip_trip', lt)}, struck by an object or load {pct(f, 'struck_by', lt)}, strain or overexertion {pct(f, 'overexertion', lt)}, caught or crushed between {pct(f, 'caught_between', lt)}, burns and exposure {pct(f, 'burn_exposure', lt)}, personnel transfer or transport {pct(f, 'transport', lt)}, other or not stated {pct(f, 'other_or_unstated', lt)}.</li>
 <li>Other recordable incidents: struck by {pct(f, 'struck_by', orc)}, caught between {pct(f, 'caught_between', orc)}, falls {pct(f, 'fall_slip_trip', orc)}, strain {pct(f, 'overexertion', orc)}, burns and exposure {pct(f, 'burn_exposure', orc)}, transfer or transport {pct(f, 'transport', orc)}; {pct(f, 'other_or_unstated', orc)} fall under other or not stated (mostly shorter summaries that state no mechanism).</li>
@@ -214,7 +198,7 @@ def body(f, figures: list[str], code_commit: str, part1_url: str | None, high: i
 <h2 id="s6">Conclusion</h2>
 <ul>
 <li>Reported injury rates rose to {r[last][inj]:.2f} per million hours in {last}, mostly on other recordable and restricted-work injuries, while the lost-time rate stayed near 1.0. Falls and struck-by injuries lead the routine injuries and the named mechanisms among deaths, and rarer design and transport failures also kill.</li>
-<li>Four limits apply. The public data does not separate more harm from fuller reporting. Work hours cover only operators that filed Form BSEE-0131. {m['other_or_unstated'][wd]} of {t[wd]} deaths ({m['other_or_unstated'][wd] / t[wd] * 100:.0f} %, including one diving death and four 2020 deaths with no public detail), {_range(f, high)} and {m['other_or_unstated'][orc]} of {t[orc]} other recordable incidents ({m['other_or_unstated'][orc] / t[orc] * 100:.0f} %) fall under other or not stated, and the injury mechanisms are single-model readings checked by a second model on samples (deaths were reviewed by hand). Too few deaths occur each year to establish a fatality trend.</li>
+<li>Four limits apply. The public data does not separate more harm from fuller reporting. Work hours cover only operators that filed Form BSEE-0131. {m['other_or_unstated'][wd]} of {t[wd]} deaths ({m['other_or_unstated'][wd] / t[wd] * 100:.0f} %, including one diving death and four 2020 deaths with no public detail), {m['other_or_unstated'][lt]} of {t[lt]} lost-time incidents ({m['other_or_unstated'][lt] / t[lt] * 100:.0f} %) and {m['other_or_unstated'][orc]} of {t[orc]} other recordable incidents ({m['other_or_unstated'][orc] / t[orc] * 100:.0f} %) fall under other or not stated, and the injury mechanisms are single-model readings checked by a second model on samples (deaths were reviewed by hand). Too few deaths occur each year to establish a fatality trend.</li>
 </ul>
 
 <h2 id="road">Series road map</h2>
@@ -229,7 +213,7 @@ def body(f, figures: list[str], code_commit: str, part1_url: str | None, high: i
 <li>Incidents: 13 BSEE incident workbooks, fiscal years 2013 to 2017, the fourth quarter of calendar year 2017 and calendar years 2018 to 2024, 8,102 rows, read 3 Dec 2026 from the <a href="{STATS}">BSEE Offshore Incident Statistics page</a>. Every row is assigned to a calendar year by its incident date; the 144 rows dated October to December 2012, in the FY2013 workbook, fall outside the period and are dropped.</li>
 <li>Work hours: calendar-year totals from Form BSEE-0131, the operator performance-measures form, read 3 Dec 2026 from slide 8 of the <a href="{SLIDES}">BSEE FY2024 performance metrics slides</a>; they cover operators that filed the form.</li>
 <li>Rates: injured people per million work hours; the five-year trailing mean is the unweighted mean of the five annual rates (the stated year and the four preceding years).</li>
-<li>Classification method: one model first labelled all {t[lt]} lost-time summaries blind against six fixed definitions (no transport class). On those first-reading labels, two readings of the same 60 summaries by the same model agreed on 58 (Cohen's kappa 0.96, which shows consistency, not accuracy), and a second model labelling a random 30 blind agreed on 25 (kappa 0.79), with the disagreements mostly where the summary states no mechanism. Every lost-time summary first labelled fall or other or not stated (218 of {t[lt]}) was then re-read blind against all seven definitions, adding personnel transfer or transport, and 52 moved; the other {t[lt] - 218} lost-time summaries were not re-read and keep their first-reading labels, so a few of them could be transport under the seven definitions (a strike during a personnel transfer, for example). All {t[orc]} other recordable summaries were labelled blind once against the seven definitions. A second model, labelling blind, agreed on 27 of a random 30 other recordable labels (kappa 0.87), all 17 moves to transport, and 9 of the 31 moves from other or not stated to a named mechanism, so lost-time other or not stated is reported as {_range(f, high)}.{_range_reason(f, high)} Both rubrics and the move table are in <a href="{REPO}/blob/{code_commit}/examples/bsee/hse_incident_review/data/mechanism_rubric.md">data/mechanism_rubric.md</a>.</li>
+<li>Classification method: one model first labelled all {t[lt]} lost-time summaries blind against six fixed definitions (no transport class). On those first-reading labels, two readings of the same 60 summaries by the same model agreed on 58 (Cohen's kappa 0.96, which shows consistency, not accuracy), and a second model labelling a random 30 blind agreed on 25 (kappa 0.79), with the disagreements mostly where the summary states no mechanism. Every lost-time summary first labelled fall or other or not stated (218 of {t[lt]}) was then re-read blind against all seven definitions, adding personnel transfer or transport, and 52 moved on that re-read; the other {t[lt] - 218} lost-time summaries were not re-read and keep their first-reading labels, so a few of them could be transport under the seven definitions (a strike during a personnel transfer, for example). A second model, labelling the 52 moved summaries blind, confirmed all 17 moves to transport and disputed 24 moves; a third model read those 24 blind, and the majority of the three readings settled each one: 17 returned to their first label and 35 moves stand. All {t[orc]} other recordable summaries were labelled blind once against the seven definitions; the second model agreed on 27 of a random 30 (kappa 0.87). All three models read the same definitions, so agreement shows the definitions are applied consistently, not that a terse summary is read correctly. Both rubrics and the move table are in <a href="{REPO}/blob/{code_commit}/examples/bsee/hse_incident_review/data/mechanism_rubric.md">data/mechanism_rubric.md</a>.</li>
 <li>Worked example ({EXAMPLE['date']}, lost-time): "{html.escape(EXAMPLE['text'])}" ({EXAMPLE['gloss']}) {EXAMPLE['rule']}</li>
 <li>Deaths: hand review of all {f['fatal_incidents']} fatal incident summaries, {f['recorded']} people, classed work-related or medical and non-occupational, and by mechanism.</li>
 <li>Code, inputs and outputs: <a href="{code}">worldenergydata, examples/bsee/hse_incident_review</a> (commit {code_commit[:12]}).</li>
@@ -260,7 +244,7 @@ Which of these mechanisms does your design remove, and which does it leave to pe
 
 
 def write(out: Path, head: str, figures: list[str], style: str, script: str, code_commit: str,
-          part1_url: str | None = None, lost_time_unstated_max: int | None = None) -> None:
+          part1_url: str | None = None) -> None:
     f = facts(out)
     head = re.sub(r"<title>.*?</title>", f"<title>{html.escape(TITLE)}</title>", head, count=1, flags=re.DOTALL)
     meta = f'<meta name="description" content="{html.escape(DESCRIPTION)}">'
@@ -271,7 +255,7 @@ def write(out: Path, head: str, figures: list[str], style: str, script: str, cod
     extra = (f"<style>{style}\n.tagline{{margin:.25rem 0 1.5rem;text-align:center}}"
              f".sum-graphic{{margin:1.5rem 0 .25rem;max-width:none}}</style>\n")
     head = head.replace("</head>", extra + "</head>", 1) if "</head>" in head else head + extra + "</head>\n"
-    text = head + body(f, figures, code_commit, part1_url, lost_time_unstated_max)
+    text = head + body(f, figures, code_commit, part1_url)
     text += (f"<script>{script}</script>\n" if script else "") + "</body>\n</html>\n"
     readable = re.sub(r"<style.*?</style>|<script.*?</script>|<!--.*?-->", "", text, flags=re.DOTALL)
     note = post(f)
