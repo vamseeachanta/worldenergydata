@@ -21,13 +21,14 @@ DESCRIPTION = ("Which defences the public BSEE incident codes can identify, and 
 TAGLINE = "Make engineering enjoyable again"
 BANNED = ("—", " we ", "We ", " our ", "Our ", " I ", "/Users/", "ASSUMED", "Draft r")
 WORKED = (  # report_key, plain description, short quotes from blocks 18 and 19 (public record)
-    ("2023-09-04:584ad52407a7", "a worker entered a vessel for cleaning and was evacuated with a lost-time injury",
+    ("2023-09-04:584ad52407a7", "a worker entered a heater treater vessel during cleaning with an air-purifying respirator, was overcome by "
+     "fumes and was revived after CPR",
      ("Failure to conduct Tri-Gas testing and continuous monitoring", "Stop Work Authority not used",
       "PIC not trained in Confined Space Entry yet is responsible issuing the permit")),
-    ("2024-04-22:94c69b833181", "a hand was caught between C-plates while wireline tools were lifted",
+    ("2024-04-22:94c69b833181", "a worker's hand was caught between C-plates while wireline tools were being disconnected",
      ("The IP was not properly trained on wireline tools",
       "There was inadequate communication between the helper and the IP about the hazard")),
-    ("2023-06-19:e73418680aae", "a mooring line failed",
+    ("2023-06-19:e73418680aae", "a planned inspection found a failed mooring line partly resting on the seabed",
      ("ML #9 most likely failed due to fatigue",
       "Weakness in maintenance management program for mooring system")),
 )
@@ -179,6 +180,7 @@ def body(f, figures, code_commit, reports) -> str:
 {figures[1]}
 
 <h2 id="s3">Three worked records</h2>
+<p>Quotes are from blocks 18 and 19 of each report (IP: injured person; PIC: person in charge; ML: mooring line).</p>
 <ul>
 {_worked(f, reports)}
 </ul>
