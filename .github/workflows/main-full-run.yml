@@ -31,7 +31,12 @@ jobs:
   full-suite:
     name: Full suite (Python ${{ matrix.python-version }})
     runs-on: [self-hosted, x64, Linux]
-    timeout-minutes: 240
+    # 360, not 240: on run 47085489847 (main a2140bab, 3 Dec 2026) setup took 10 to 15 min, but 3.10 and
+    # 3.11 were cancelled at 240 min after 3 h 45 min and 3 h 50 min of tests, on two self-hosted runners
+    # that share one disk; on run 47001216372 the 3.11 tests took 2 h 07 min on a runner of its own.
+    # Sharding would add jobs to the same disk. The run is dispatched once every 24 h, so three jobs at
+    # max-parallel 2 still fit.
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       # Leave one self-hosted runner free for pull request gates.
