@@ -36,6 +36,7 @@ from worldenergydata.field_development.host_enrichment import (
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.field_development.subseaiq import load_subseaiq_fields
+from worldenergydata.private_data import offshore_assets_dir
 
 
 @dataclass(frozen=True)
@@ -69,15 +70,10 @@ class PortfolioRow:
         return self.recommended == self.actual
 
 
-def _curated_crosswalk_path() -> Path:
-    return (
-        Path(__file__).parents[3]
-        / "data"
-        / "modules"
-        / "offshore_assets"
-        / "curated"
-        / "subseaiq_bsee_block_crosswalk.csv"
-    )
+def _curated_crosswalk_path(csv_path: Optional[Path] = None) -> Path:
+    if csv_path is not None:
+        return require_available_source(csv_path)
+    return offshore_assets_dir() / "curated" / "subseaiq_bsee_block_crosswalk.csv"
 
 
 def _concept(value: str) -> Optional[ConceptType]:
@@ -92,8 +88,7 @@ def _concept(value: str) -> Optional[ConceptType]:
 
 def load_matched_crosswalk(csv_path: Optional[Path] = None) -> list[CrosswalkMatch]:
     """Load the crosswalk rows flagged ``matched`` as :class:`CrosswalkMatch`."""
-    path = csv_path or _curated_crosswalk_path()
-    require_available_source(path)
+    path = _curated_crosswalk_path(csv_path)
     out: list[CrosswalkMatch] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):

@@ -16,6 +16,7 @@ from worldenergydata.field_development.portfolio_matched import (
     CrosswalkMatch,
     PortfolioRow,
 )
+from worldenergydata.private_data import PrivateDataMissing
 
 
 def field(name, actual=None, region=None, block="", depth=None):
@@ -233,8 +234,8 @@ def test_cli_rejects_an_input_as_output(tmp_path):
     assert source.read_text(encoding="utf-8") == "preserved"
 
 
-def test_default_portfolio_is_withheld():
+def test_default_portfolio_is_withheld(missing_private_data):
     from worldenergydata.field_development.portfolio_matched import build_portfolio
 
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+    with pytest.raises(PrivateDataMissing):
         build_portfolio()
