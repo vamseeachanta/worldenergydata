@@ -13,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHITECTURE = ROOT / "docs/modules/repository-architecture.md"
+# Pytest's own coverage HTML (pyproject addopts, gitignored) is test output, not a
+# report; earlier CI steps write it before this test runs.
+COVERAGE_OUTPUT = ROOT / "reports/coverage"
 
 
 def test_report_observation_matches_tree_and_csv():
@@ -21,7 +24,11 @@ def test_report_observation_matches_tree_and_csv():
         encoding="utf-8", newline=""
     ) as stream:
         rows = list(csv.DictReader(stream))
-    paths = {p.relative_to(ROOT).as_posix() for p in (ROOT / "reports").rglob("*.html")}
+    paths = {
+        p.relative_to(ROOT).as_posix()
+        for p in (ROOT / "reports").rglob("*.html")
+        if not p.is_relative_to(COVERAGE_OUTPUT)
+    }
     assert len(rows) == len(paths)
     assert {row["path"] for row in rows} == paths
     counts = Counter(row["classification"] for row in rows)
