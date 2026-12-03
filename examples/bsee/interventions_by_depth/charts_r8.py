@@ -7,8 +7,9 @@ from datetime import date
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from charts_r8_common import figure, footnotes, group, key, label, node, rows, tip
+from charts_r8_common import figure, footnotes, group, key, label, node, rows, span, tip
 from charts_r8_units_cost import fig5, fig6
+from report_text import long_date
 
 STUDY = Path(__file__).resolve().parent
 DARK, LIGHT = "#245476", "#6588a6"  # Same two permit-chart blues as plot_life_cycle.py.
@@ -114,13 +115,13 @@ def fig1(source):
                     "y": c2(bottom - (bottom-top)*(base+v)/ymax), "width": c2(slot*.86),
                     "height": c2((bottom-top)*v/ymax), "fill": fills[category],
                 })
-                tip(bar, f"{kind.capitalize()}, {STATUSES[category]}, {interval}: {raw} wells")
+                tip(bar, f"{kind.capitalize()}, {STATUSES[category]}, {interval}: {wells(int(raw))}")
                 base += v
             # The strip below the baseline exposes tiny and zero cells at their true heights.
             cell = node(panel, "rect", {"x": c2(x-slot/2), "y": bottom, "width": c2(slot),
                                         "height": 26, "fill": "transparent"})
-            tip(cell, f"{kind.capitalize()}, {interval}: {counts[0][i]} permanently abandoned, "
-                      f"{counts[1][i]} standing")
+            tip(cell, f"{kind.capitalize()}, {interval}: {wells(counts[0][i])} permanently abandoned, "
+                      f"{wells(counts[1][i])} standing")
             if i % 2 == 0:
                 label(panel, c2(x), bottom+19, str(edge), **{"text-anchor": "middle", "font-size": 12,
                                                            "pointer-events": "none"})
@@ -131,14 +132,20 @@ def fig1(source):
     footnotes(fig,
               "Most development wells fall below 60 years. Most exploration wells fall below five years.",
               " ".join(descriptions),
-              f"One well is one API10. Life starts at the first non-cancelled bore spud. Life ends "
+              f"One well is one API10 (the 10-digit API well number). Life starts at the first non-cancelled bore spud. Life ends "
               f"when every non-superseded bore is permanently abandoned. Standing ages run to {as_of}. "
               "The original hole determines well type. Other and unstated types enter only the overall totals.",
               "The panels use independent count scales. The last bin includes all ages of 80 years or more. "
               "Hover below a bin for both status counts, including zeros.",
               f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {as_of}. "
-              "Study tables: life_cycle_life_histogram.csv and life_cycle_life_years.csv.")
+              "Study tables: life_cycle_life_histogram.csv and life_cycle_life_years.csv.",
+              hint="Select a status in the legend to hide or show it. The remaining bars restack and each panel "
+                   "rescales, and at least one status stays shown.")
     return fig
+
+
+def wells(n):
+    return f"{n:,} well" + ("" if n == 1 else "s")
 
 
 def horizontal_axis(panel, identifier, start, per_unit, ticks, suffix):
@@ -166,19 +173,23 @@ def fig2(source):
     pattern = hatch(svg, "c6-2-exploration")
     panels = [node(svg, "g", {"class": "pn", "data-fix": "1"}) for _ in range(2)]
     left, right = panels
-    share_start, age_start, per_pct, per_year = 229, 590, 2.6, 8.25
+    # The age axis runs to the next 5 years above the largest upper quartile, so every range sits on it.
+    plotted = {stage for stage, _ in STAGES if stage != "drilling"}
+    top_age = 5 * math.ceil(max(float(r["q75_years"]) for (kind, stage), r in ages.items()
+                                if kind in TYPES and stage in plotted) / 5)
+    share_start, age_start, per_pct, per_year = 229, 590, 2.6, 330 / top_age
     for panel, start, title in ((left, share_start, "Wells reaching the stage"),
                                 (right, age_start, "Age at event")):
         label(panel, start, 98, title, **{"font-size": 16, "font-weight": 600})
     horizontal_axis(left, "c6-2-reach-axis", share_start, per_pct, range(0, 101, 25), "%")
-    horizontal_axis(right, "c6-2-age-axis", age_start, per_year, range(0, 41, 5), "")
+    horizontal_axis(right, "c6-2-age-axis", age_start, per_year, range(0, top_age + 1, 5), "")
     cohort_counts = []
     for idx, kind in enumerate(TYPES):
         fill = (DARK, pattern)[idx]
         colour = (DARK, LIGHT)[idx]
         cohort = f"{kind} wells first drilled {period}"
         n = int(reach[cohort, "drilling"]["wells"])
-        cohort_counts.append(f"{n:,} {kind} wells")
+        cohort_counts.append(f"{n:,} {kind} wells")  # cohort keys keep the table's own wording
         key(svg, kind, f"{kind.capitalize()} wells", 40+idx*260, 64, fill)
         share_series, age_series = group(left, kind), group(right, kind)
         for row, (stage, name) in enumerate(STAGES):
@@ -192,8 +203,8 @@ def fig2(source):
             bar = node(share_series, "rect", {"x": share_start, "y": y-7, "width": c2(width),
                                               "height": 14, "fill": fill, "data-type": kind,
                                               "data-stage": stage})
-            tip(bar, f"{kind.capitalize()}, {name}: {r['wells_reaching']} of {r['wells']} wells "
-                     f"({pct}%), {r['events']} events")
+            tip(bar, f"{kind.capitalize()}, {name}: {int(r['wells_reaching']):,} of {wells(int(r['wells']))} "
+                     f"({float(pct):.1f}%), {int(r['events']):,} events")
             label(share_series, c2(share_start+width+5), y+4, f"{float(pct):.0f}%", **{"font-size": 12})
             mark = node(age_series, "g", {"class": "age", "data-stage": stage, "data-type": kind})
             if stage == "drilling":
@@ -202,8 +213,8 @@ def fig2(source):
             else:
                 a = ages[kind, stage]
                 q1, median, q3 = [a[field] for field in ("q25_years", "median_years", "q75_years")]
-                tip(mark, f"{kind.capitalize()}, {name}: lower quartile {q1} years, median "
-                          f"{median} years, upper quartile {q3} years")
+                tip(mark, f"{kind.capitalize()}, {name}: lower quartile {float(q1):.1f} years, median "
+                          f"{float(median):.1f} years, upper quartile {float(q3):.1f} years")
                 lo, median_x, hi = [age_start+float(v)*per_year for v in (q1, median, q3)]
                 node(mark, "line", {"x1": c2(lo), "x2": c2(hi), "y1": y, "y2": y,
                                     "stroke": colour, "stroke-width": 5, "stroke-linecap": "round"})
@@ -216,16 +227,18 @@ def fig2(source):
               "For development wells, sidetracks and heavy interventions occurred earlier at the "
               "median than light interventions.",
               f"The reach panel counts {cohort_counts[0]} and {cohort_counts[1]} first drilled in "
-              f"{period}. A well counts once per stage reached. Drilling uses dated bores. Intervention "
+              f"{span(period)}. A well counts once per stage reached. Drilling uses dated bores. Intervention "
               "and abandonment stages use approved permits to modify.",
-              f"The age panel counts events in {window} across wells of all ages, through "
-              f"{summary['file_date']}. Dots show the median. Lines cover the 25th to 75th percentiles. "
+              f"The age panel counts events in {span(window)} across wells of all ages, through "
+              f"{long_date(summary['file_date'])}. Dots show the median. Lines cover the 25th to 75th percentiles. "
               "Drilling sets the age origin at zero. Older wells contribute only events inside the window.",
               "Light units include wireline, coiled tubing, intervention vessels, liftboats and non-rig "
               "units. Heavy units include platform rigs, hydraulic workover or snubbing units, jack-ups, "
               "drillships and semisubmersibles. Unclassified interventions have their own row.",
-              f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {summary['file_date']}. "
-              "Study tables: life_cycle_stage_reach.csv and life_cycle_event_ages.csv.")
+              f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {long_date(summary['file_date'])}. "
+              "Study tables: life_cycle_stage_reach.csv and life_cycle_event_ages.csv.",
+              hint="Select a well type in the legend to hide or show it. The scales stay fixed, and at least one "
+                   "type stays shown.")
     return fig
 
 
@@ -259,7 +272,7 @@ figcaption p{margin:6px 0} @media print{body{background:white}figure{break-insid
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=STUDY / "output")
-    parser.add_argument("--kit", type=Path, required=True, help="Directory containing the shared v2.1 JS/CSS")
+    parser.add_argument("--kit", type=Path, required=True, help="Directory holding the shared ix_toggle_v2.js and ix_toggle_v2.css")
     parser.add_argument("--out", type=Path, default=Path(".c6svg"))
     args = parser.parse_args()
     build_preview(args.source, args.kit, args.out)

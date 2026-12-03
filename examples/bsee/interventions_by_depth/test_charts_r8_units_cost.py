@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from charts_r8_units_cost import fig5, fig6
+from charts_r8_units_cost import fig5, fig6, million
 
 
 SOURCE = Path(__file__).resolve().parent / "output"
@@ -52,7 +52,7 @@ class UnitsAndCostsTest(unittest.TestCase):
                     seen.add(key)
                     row = expected[key]
                     tip = rect.findtext("{*}title")
-                    self.assertIn(row["share_percent"] + "%", tip)
+                    self.assertIn(f"{float(row['share_percent']):.1f}%", tip)
                     self.assertIn(f"{row['approvals']} of {row['total_approvals']}", tip)
                     self.assertEqual(rect.get("data-v"), row["share_percent"])
                     self.assertAlmostEqual(float(rect.get("width")), width * float(row["share_percent"]) / 100, delta=0.002)
@@ -89,7 +89,7 @@ class UnitsAndCostsTest(unittest.TestCase):
             desc = mark.findtext("{*}title")
             visible_values = []
             for field in ("low_usd", "base_usd", "high_usd"):
-                self.assertIn(row[field], desc)
+                self.assertIn(f"USD {million(row[field])} million", desc)
                 millions = Decimal(row[field]) / Decimal(1000000)
                 precision = max(0, 1 - millions.adjusted())
                 visible_values.append(f"{millions:.{precision}f}")

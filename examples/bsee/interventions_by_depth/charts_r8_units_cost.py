@@ -95,7 +95,7 @@ def fig5(source):
             label(panel, left - 12, y + 4, DEPTHS[band], **{"text-anchor": "end", "font-size": 13})
             n_label = label(panel, left + width + 10, y + 4, f"n={n:,}", **{"font-size": 13})
             # All ten shares, including true zeros that have no bar area to hover.
-            tip(n_label, "\n".join(f"{r['unit_category']}: {r['share_percent']}% "
+            tip(n_label, "\n".join(f"{r['unit_category']}: {float(r['share_percent']):.1f}% "
                                    f"({r['approvals']} of {n})" for r in band_rows))
         for category in categories:
             series = group(panel, category)
@@ -111,7 +111,7 @@ def fig5(source):
                     "data-depth": band, "data-v": row["share_percent"],
                 })
                 tip(bar, f"{year} | {event} | {DEPTHS[band]} | {category}: "
-                         f"{row['share_percent']}% ({row['approvals']} of {row['total_approvals']} approvals)")
+                         f"{float(row['share_percent']):.1f}% ({row['approvals']} of {row['total_approvals']} approvals)")
                 if share >= 7:
                     foreground = "#1f2328" if category == "other" else "white"
                     label(series, round(x + w / 2, 4), y + 4, f"{share:.1f}%",
@@ -133,6 +133,8 @@ def fig5(source):
         "for its recorded share and count, or over a row total for every share, including zeros.",
         f"Source: BSEE BoreholeRawData.zip and eWellAPMRawData.zip, {long_date(summary['file_date'])}. "
         f"Study table: unit_type_shares.csv, {year}.",
+        hint="Select a unit type in the legend to hide or show it. The bars keep their positions, and at least "
+             "one type stays shown.",
     )
     return chart
 
@@ -180,14 +182,15 @@ def fig6(source):
                 raise ValueError(f"Unpriced scenario has a cost in {scenario}")
             tip(mark, f"{access} | {event}: not priced")
         else:
-            tip(mark, f"{access} | {event} | {row['applicability']}\n"
-                      f"Low {values[0]} USD | Base {values[1]} USD | High {values[2]} USD "
+            tip(mark, f"{access} | {event} | {row['applicability'].replace('TLP ', 'tension-leg platform (TLP) ')}\n"
+                      f"Low USD {million(values[0])} million | Base USD {million(values[1])} million | "
+                      f"High USD {million(values[2])} million "
                       f"({dollar_year}, {row['pricing_method']})")
         y = 130 + i * 52
         label(mark, 25, y - 3, access, **{"font-size": 14})
         event_label = event.capitalize()
         if scenario in ("subsea_pa", "subsea_pa_6000_9000ft"):
-            depths = "3,000 / 6,000 ft" if scenario == "subsea_pa" else "6,000 / 9,000 ft"
+            depths = "3,000 / 6,000 ft, 914 / 1,829 m" if scenario == "subsea_pa" else "6,000 / 9,000 ft, 1,829 / 2,743 m"
             event_label = f"Permanently abandon ({depths})"
         label(mark, 25, y + 14, event_label, **{"font-size": 13, "fill": "#485765"})
         if row["pricing_method"] == "not priced":
@@ -216,13 +219,16 @@ def fig6(source):
         "are 7, 10.5 and 14 days. These are scenarios, not outcome quantiles. Spread scenarios exclude "
         "allowances. The published deepwater platform abandonment total includes allowances. "
         "Dry-tree conductor removal is separate.",
-        "The rigless shelf source case covers 50 to 400 ft of water. The casing-jack source case "
-        "covers depths above 400 ft. Published deepwater platform cases use 1,700, 3,000 and 5,000 ft. "
+        "The rigless shelf source case covers 50 to 400 ft (15 to 122 m) of water. The casing-jack source case "
+        "covers depths above 400 ft (122 m). Published deepwater platform cases use 1,700, 3,000 and 5,000 ft "
+        "(518, 914 and 1,524 m). "
         "Subsea wells have a wet tree on the seabed. The two subsea abandonment rows give water "
         "depth for the low/base case first and for the high case second. Access determines the spread.",
         f"Permanent-abandonment costs apply to {pa:,} of {total:,} abandonment approvals in {last}.",
         "Sources: BSEE TAP-738 (2015), BOEM EIS 2016-018 (2016), BOEM MAG-PLAN Alaska update "
         "(2012) and BSEE Pacific cost update, volume 2 (2015). Study table: cost_table.csv.",
+        hint="Select an event type in the legend to hide or show it. The scale stays fixed, and at least one "
+             "event type stays shown.",
     )
     return chart
 

@@ -21,6 +21,9 @@ def label(parent, x, y, text, **attrs):
     return node(parent, "text", {"x": x, "y": y, **attrs}, text)
 
 
+TOP = 46  # viewBox top: the band above it held a drawn title; the title now sits below the chart (one line)
+
+
 def figure(number, title, description, kind, width, height):
     name = f"c6-{number}"
     fig = ET.Element("figure", {"class": "fg c6-chart", "id": f"figure-{number}"})
@@ -28,7 +31,7 @@ def figure(number, title, description, kind, width, height):
     frame = node(fig, "div", {"style": "overflow-x:auto"})
     svg = node(frame, "svg", {
         "xmlns": "http://www.w3.org/2000/svg", "class": "ix", "data-kind": kind,
-        "viewBox": f"0 0 {width} {height}", "role": "group",
+        "viewBox": f"0 {TOP} {width} {height - TOP}", "role": "group",
         "aria-labelledby": f"{name}-title", "aria-describedby": f"{name}-desc",
         "style": "display:block;width:100%;min-width:700px;height:auto;background:white",
         "font-family": "'DejaVu Sans','Segoe UI',Arial,sans-serif",
@@ -37,7 +40,6 @@ def figure(number, title, description, kind, width, height):
     headline = f"Figure {number}. {title}"
     node(svg, "title", {"id": f"{name}-title"}, headline)
     node(svg, "desc", {"id": f"{name}-desc"}, description)
-    label(svg, 22, 31, headline, **{"font-size": 22, "font-weight": 600})
     return fig, svg
 
 
@@ -52,11 +54,22 @@ def group(parent, band):
     return node(parent, "g", {"class": "sr", "data-band": band})
 
 
-def footnotes(fig, *strings):
+def footnotes(fig, *strings, hint):
+    """One-line title below the chart, then every note as a numbered footnote, the interaction hint last (class
+    ix-hint: the shared script shows it once the chart is armed, so with scripts off it stays hidden)."""
     caption = node(fig, "figcaption")
+    node(caption, "p", {"class": "fig-title"}, fig.find("./div/svg/title").text)
+    notes = node(fig, "ol", {"class": "fn"})
     for note in strings:
-        node(caption, "p", {}, note)
+        node(notes, "li", {}, note)
+    node(notes, "li", {"class": "ix-hint"}, hint)
     return caption
+
+
+def span(text):
+    """'2005-2026' -> '2005 to 2026'."""
+    a, b = text.split("-")
+    return f"{a} to {b}"
 
 
 def tip(element, text):

@@ -63,7 +63,8 @@ class ChartTest(unittest.TestCase):
                     self.assertAlmostEqual(float(bar.get("height")), height, delta=.011)
                     previous[i] = previous.get(i, bottom) - height
                     self.assertAlmostEqual(float(bar.get("y")), previous[i], delta=.011)
-                    self.assertIn(f"{value} wells", bar.findtext("s:title", namespaces=NS))
+                    n = int(value)  # display: thousands separators, singular for one well
+                    self.assertIn(f"{n:,} well" + ("" if n == 1 else "s"), bar.findtext("s:title", namespaces=NS))
         self.assertEqual(seen, expected)
 
     def test_stage_marks(self):
@@ -82,7 +83,7 @@ class ChartTest(unittest.TestCase):
             stage, kind = mark.get("data-stage"), mark.get("data-type")
             row = next(r for r in reach if r["stage"] == stage and
                        r["group"] == f"{kind} wells first drilled 2005-2025")
-            self.assertIn(row["share_percent"] + "%", mark.findtext("s:title", namespaces=NS))
+            self.assertIn(f"({float(row['share_percent']):.1f}%)", mark.findtext("s:title", namespaces=NS))
             self.assertAlmostEqual(float(mark.get("width")), float(row["share_percent"]) * 2.6,
                                    delta=.011)
         age_marks = doc.findall(".//s:g[@class='age']", NS)
@@ -92,7 +93,8 @@ class ChartTest(unittest.TestCase):
         axis = doc.find(".//s:g[@id='c6-2-age-axis']", NS)
         grid = axis.findall("s:line", NS)
         origin = float(grid[0].get("x1"))
-        per_year = (float(grid[-1].get("x1")) - origin) / 40
+        top_age = int(axis.findall("s:text", NS)[-1].text)  # the axis runs to its last tick label
+        per_year = (float(grid[-1].get("x1")) - origin) / top_age
         for mark in age_marks:
             stage, kind = mark.get("data-stage"), mark.get("data-type")
             dot = mark.find("s:circle", NS)
@@ -104,7 +106,7 @@ class ChartTest(unittest.TestCase):
             line = mark.find("s:line", NS)
             for field, coord in (("q25_years", line.get("x1")), ("median_years", dot.get("cx")),
                                  ("q75_years", line.get("x2"))):
-                self.assertIn(row[field], mark.findtext("s:title", namespaces=NS))
+                self.assertIn(f"{float(row[field]):.1f} years", mark.findtext("s:title", namespaces=NS))
                 self.assertTrue(math.isclose(float(coord), origin + float(row[field]) * per_year,
                                              abs_tol=.011))
 
