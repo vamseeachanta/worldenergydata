@@ -181,6 +181,18 @@ def test_mechanism_by_outcome_uses_supplied_labels():
     assert sum(matrix["lost_time"].values()) == 2
 
 
+def test_mechanism_by_outcome_counts_each_requested_outcome_apart():
+    rows = _rows()
+    outcomes = tuple(dict.fromkeys(r.outcome for r in rows))
+    assert len(outcomes) >= 2
+    labels = {ir.record_key(r): "struck_by" for r in rows}
+    matrix = ir.mechanism_by_outcome(rows, labels, outcomes=outcomes)
+    assert set(matrix) == set(outcomes)
+    for outcome in outcomes:
+        expected = sum(r.outcome == outcome for r in rows)
+        assert matrix[outcome]["struck_by"] == expected
+
+
 def test_mechanism_by_outcome_refuses_a_missing_or_unknown_label():
     rows = _rows()
     with pytest.raises(KeyError):
