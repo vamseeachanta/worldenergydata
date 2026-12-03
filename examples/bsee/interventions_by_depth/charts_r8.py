@@ -230,7 +230,8 @@ def fig2(source):
               f"{span(period)}. A well counts once per stage reached. Drilling uses dated bores. Intervention "
               "and abandonment stages use approved permits to modify.",
               f"The age panel counts events in {span(window)} across wells of all ages, through "
-              f"{long_date(summary['file_date'])}. Dots show the median. Lines cover the 25th to 75th percentiles. "
+              f"{long_date(summary['file_date'])}. Dots show the median, and the number to the right of each line gives that "
+              "median in years. Lines cover the 25th to 75th percentiles. "
               "Drilling sets the age origin at zero. Older wells contribute only events inside the window.",
               "Light units include wireline, coiled tubing, intervention vessels, liftboats and non-rig "
               "units. Heavy units include platform rigs, hydraulic workover or snubbing units, jack-ups, "

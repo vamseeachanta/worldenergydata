@@ -154,10 +154,14 @@ def fig6(source):
     if len(dollar_years) != 1:
         raise ValueError("Cost rows do not share a dollar year")
     dollar_year = dollar_years.pop()
+    # the subsea abandonment rows carry their water depths on a third label line, so each takes 16 px more height
+    depth_lines = {"subsea_pa": "3,000 / 6,000 ft, 914 / 1,829 m",
+                   "subsea_pa_6000_9000ft": "6,000 / 9,000 ft, 1,829 / 2,743 m"}
+    extra = 16 * len(depth_lines)
     chart, svg = figure(
         6, f"Cost per event by access type in {dollar_year} dollars",
         "Ranges show low to high costs on a logarithmic scale. Diamonds mark the base scenario.",
-        "range", 1000, 642,
+        "range", 1000, 642 + extra,
     )
     for i, (event, colour) in enumerate(EVENT_COLOURS.items()):
         key(svg, event, event.capitalize(), 26 + 225 * i, 64, colour)
@@ -168,10 +172,11 @@ def fig6(source):
         return round(left + (right - left) * math.log(millions / 0.2) / math.log(25 / 0.2), 4)
 
     ticks = ("0.20", "0.50", "1.0", "2.0", "5.0", "10", "20")
-    axis(panel, [(x(float(t)), t) for t in ticks], 110, 570)
+    axis(panel, [(x(float(t)), t) for t in ticks], 110, 570 + extra)
     label(panel, 25, 96, "Access and event", **{"font-size": 13, "font-weight": "bold"})
     label(panel, 772, 96, "Low / base / high (USD million)", **{"font-size": 13, "font-weight": "bold"})
     groups = {event: group(panel, event) for event in EVENT_COLOURS}
+    shift = 0  # height added by the three-line rows above this one
     for i, (scenario, access) in enumerate(COST_ROWS.items()):
         row = lookup[scenario]
         event = row["event"]
@@ -186,13 +191,13 @@ def fig6(source):
                       f"Low USD {million(values[0])} million | Base USD {million(values[1])} million | "
                       f"High USD {million(values[2])} million "
                       f"({dollar_year}, {row['pricing_method']})")
-        y = 130 + i * 52
+        y = 130 + i * 52 + shift
         label(mark, 25, y - 3, access, **{"font-size": 14})
-        event_label = event.capitalize()
-        if scenario in ("subsea_pa", "subsea_pa_6000_9000ft"):
-            depths = "3,000 / 6,000 ft, 914 / 1,829 m" if scenario == "subsea_pa" else "6,000 / 9,000 ft, 1,829 / 2,743 m"
-            event_label = f"Permanently abandon ({depths})"
-        label(mark, 25, y + 14, event_label, **{"font-size": 13, "fill": "#485765"})
+        label(mark, 25, y + 14, event.capitalize(), **{"font-size": 13, "fill": "#485765"})
+        if scenario in depth_lines:
+            # the water depths go on a third line, so the label column stays left of the plot
+            label(mark, 25, y + 30, f"({depth_lines[scenario]})", **{"font-size": 13, "fill": "#485765"})
+            shift += 16
         if row["pricing_method"] == "not priced":
             label(mark, 772, y + 4, "not priced", **{"font-size": 14})
             continue
@@ -202,7 +207,7 @@ def fig6(source):
         points = f"{base},{y-5} {base+5:.4f},{y} {base},{y+5} {base-5:.4f},{y}"
         node(mark, "polygon", {"points": points, "fill": "#12181b", "stroke": "white", "stroke-width": 0.7})
         label(mark, 772, y + 4, " / ".join(million(v) for v in values), **{"font-size": 14})
-    label(panel, (left + right) / 2, 625, f"USD million per well / event ({dollar_year}, log scale)",
+    label(panel, (left + right) / 2, 625 + extra, f"USD million per well / event ({dollar_year}, log scale)",
           **{"text-anchor": "middle", "font-size": 14})
     summary = json.loads((source / "summary.json").read_text(encoding="utf-8"))
     last = str(summary["last_full_year"])
