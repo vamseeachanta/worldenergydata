@@ -61,8 +61,14 @@ toggles into `preview.html`; with `--head`, `article.py` also writes the article
   the five disagreements went to other or not stated where the summary gives no mechanism, and
   one to transport, which the re-read now gives. Two readings of the same 60 summaries by the same
   model agree on 58 (kappa 0.96), which measures consistency, not accuracy. Both checks were made
-  on the six-definition labels. Read the mechanism shares as approximate, to within a few
-  percentage points.
+  on the six-definition labels. A second check of the new labels, blind against the seven
+  definitions, agreed on 27 of a random 30 other recordable labels (kappa 0.87) and on 28 of the
+  52 moved lost-time labels (kappa 0.45): all 17 moves to transport, but only 9 of the 31 moves
+  from `other_or_unstated` to a named mechanism. Until a third reading settles the disputed moves,
+  lost-time `other_or_unstated` is 43 to 61 of 540 (8 % to 11 %); the build takes the upper count
+  as `--lost-time-unstated-max`. The 322 lost-time labels outside the re-read keep their
+  six-definition labels. Read the mechanism shares as approximate, to within a few percentage
+  points.
 
 ## Outputs
 

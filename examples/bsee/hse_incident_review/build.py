@@ -318,15 +318,42 @@ def fig_rates(t) -> ET.Element:
         ("Each injured person is counted once, under the most severe category reported for that person: lost-time "
          "(days away from work), restricted-work (restricted duty or job transfer), other recordable (medical "
          "treatment beyond first aid). The bars stack because the categories do not overlap."),
-        ("Work hours are the totals operators report on Form BSEE-0131; the incident workbooks cover every "
+        ("Work hours are the totals operators report on Form BSEE-0131 (the operator performance-measures "
+         "form); the incident workbooks cover every "
          "reported incident, so a rate is an approximation where an operator did not report hours."),
         (f"Work-related deaths exclude the medical and non-occupational deaths that the workbook fatality field "
          f"also counts: {recorded_total} deaths recorded against {work_total} work-related from {first} to {last}; "
-         f"in 2021, {deaths_all[2021]} recorded against {deaths[2021]} (see Section 3)."),
-        ("Source: BSEE Offshore Incident Statistics workbooks FY2013 to CY2024 and BSEE performance measures "
+         f"in 2021, {deaths_all[2021]} recorded against {deaths[2021]} (see Deaths: work-related and not)."),
+        ("Source: BSEE Offshore Incident Statistics workbooks, fiscal year (FY) 2013 to calendar year (CY) 2024, "
+         "and BSEE performance measures "
          "(work hours), read 3 Dec 2026."),
     ], "Select a legend item to hide or show that series; hover a bar or a death count for its value.")
     return fig
+
+
+REREAD = {"reread": 218, "moved": 52}  # data/mechanism_rubric.md
+
+
+def unstated_range(low: int, total: int, high: int | None) -> str:
+    """The lost-time other-or-not-stated count, or its range while disputed moves are unresolved."""
+    if high is None or high == low:
+        return f"{low}"
+    return f"{low} to {high} ({low / total * 100:.0f} % to {high / total * 100:.0f} %)"
+
+
+def unclassified_deaths() -> str:
+    """Describe the work-related deaths without a named mechanism from the hand review."""
+    rows = [r for r in read_csv(HERE / "data/fatal_review.csv")
+            if r["work_related"] == "yes" and r["mechanism"] == "other_or_unstated" and int(r["date"][:4]) in RECENT]
+    by_year = {}
+    for r in rows:
+        by_year[r["date"][:4]] = by_year.get(r["date"][:4], 0) + int(r["persons"])
+    expected = {"2020": 4, "2018": 1, "2024": 1}
+    if by_year != expected:
+        raise ValueError(f"unclassified deaths changed: {by_year}; update the description")
+    return ("four in 2020 whose public release gives no detail, one in 2018 whose summary names the activity "
+            "(firewater piping and support removal) but not the mechanism, and a diver in 2024 with whom "
+            "communication was lost during jetting")
 
 
 def fig_mechanisms(t) -> ET.Element:
@@ -399,16 +426,23 @@ def fig_mechanisms(t) -> ET.Element:
          f"Strain or overexertion takes {pct['lost_time']['overexertion']:.0f} % of lost-time incidents and no "
          f"death; personnel transfer or transport takes {pct['lost_time']['transport']:.0f} % "
          f"({lt['transport']}) and {dd['transport']} deaths."),
-        (f"Classification method: BSEE records no injury mechanism. One model labelled each of the "
-         f"{totals['lost_time']} lost-time and {totals['other_injury']} other recordable summaries blind against "
-         f"seven fixed definitions; a second model, labelling a random 30 lost-time summaries blind, agreed on 25 "
-         f"(Cohen's kappa 0.79). Deaths are a hand review of each fatal summary."),
+        (f"Classification method: BSEE records no injury mechanism. One model first labelled all "
+         f"{totals['lost_time']} lost-time summaries blind against six fixed definitions (no transport class); "
+         f"the {REREAD['reread']} first classed as fall or other or not stated were re-read blind against all seven "
+         f"definitions ({REREAD['moved']} moved), and the other {totals['lost_time'] - REREAD['reread']} keep their "
+         f"first-reading labels. All {totals['other_injury']} other recordable summaries were labelled blind once "
+         f"against the seven definitions. A second model, labelling samples blind, agreed on 25 of a random 30 "
+         f"first-reading lost-time labels (Cohen's kappa 0.79, agreement adjusted for chance), 27 of a random 30 "
+         f"other recordable labels (kappa 0.87), all 17 moves to transport and 9 of the 31 moves from other or not "
+         f"stated to a named mechanism. Deaths are a hand review of each fatal summary."),
         ("Lost-time and other recordable incidents are counted once each; deaths are counted per person. "
-         "Work-related deaths exclude the medical and non-occupational deaths recorded in the workbooks "
-         "(see Section 3)."),
-        (f"Other or not stated, shown paler below the rule, covers summaries that give no mechanism "
-         f"({orc['other_or_unstated']} other recordable, {lt['other_or_unstated']} lost-time) and "
-         f"{dd['other_or_unstated']} deaths whose public release gives no detail."),
+         "Restricted-work incidents (restricted duty or job transfer) are not classified here. Work-related deaths "
+         "exclude the medical and non-occupational deaths recorded in the workbooks (see Deaths: work-related and "
+         "not)."),
+        (f"Other or not stated, shown paler below the rule, covers summaries that state no mechanism or fall "
+         f"outside the six named classes ({orc['other_or_unstated']} other recordable, "
+         f"{unstated_range(lt['other_or_unstated'], totals['lost_time'], t.get('lt_unstated_max'))} lost-time) and "
+         f"{dd['other_or_unstated']} deaths: {unclassified_deaths()}."),
         "Source: BSEE Offshore Incident Statistics workbooks, 2015 to 2024 incidents, read 3 Dec 2026.",
     ], "Select a legend item to hide or show that panel's bars; hover a bar for its count.")
     return fig
@@ -444,6 +478,8 @@ def main(argv=None) -> None:
     parser.add_argument("--head", type=Path, help="house-style HTML head; writes src.html and post.txt")
     parser.add_argument("--code-commit", help="commit the article's code link is pinned to")
     parser.add_argument("--part1-url", help="link to Part 1 of the series, once published")
+    parser.add_argument("--lost-time-unstated-max", type=int,
+                        help="upper count of lost-time other-or-not-stated while disputed re-read moves are open")
     args = parser.parse_args(argv)
     if args.head and not args.code_commit:
         parser.error("--head needs --code-commit, so the article's code link is pinned")
@@ -451,6 +487,7 @@ def main(argv=None) -> None:
     records, files = load_records(args.raw, args.cache)
     write_csv(args.out / "sources.csv", files, ["file", "rows", "skipped_rows", "first", "last", "sha256"])
     t = tables(records, args.out)
+    t["lt_unstated_max"] = args.lost_time_unstated_max
     figures = [fig_rates(t), fig_mechanisms(t)]
     html = [ET.tostring(f, encoding="unicode", method="html") for f in figures]
     for number, text in enumerate(html, 1):
@@ -467,7 +504,7 @@ def main(argv=None) -> None:
         import article  # the article builder beside this script
 
         article.write(args.out, args.head.read_text(encoding="utf-8"), html, style, script,
-                      args.code_commit, args.part1_url)
+                      args.code_commit, args.part1_url, args.lost_time_unstated_max)
     print(f"{len(records)} incidents; outputs in {args.out}")
 
 
