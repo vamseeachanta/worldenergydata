@@ -28,6 +28,24 @@ modules:
         source_url: https://www.data.bsee.gov/Production/Files/ProductionRawData.zip
       eWellWARRawData:
         source_url: https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip
+        update_frequency: daily
+        pinned_snapshot: data/modules/bsee/series_basis/2026-11-23/manifest.json
+        notes: "Pinned 23 Nov 2026 snapshot (one sitting, BSEE file date 23 Nov 2026) is the single source of truth for well counts in the article series; BSEE rebuilds this file daily, so the pinned bytes are kept outside Git with a verified second copy and listed in the pinned manifest."
+      BoreholeRawData:
+        source_url: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
+        update_frequency: daily
+        pinned_snapshot: data/modules/bsee/series_basis/2026-11-23/manifest.json
+        notes: "Pinned 23 Nov 2026 snapshot (one sitting, BSEE file date 23 Nov 2026) is the single source of truth for well counts in the article series; BSEE rebuilds this file daily, so the pinned bytes are kept outside Git with a verified second copy and listed in the pinned manifest."
+      eWellEORRawData:
+        source_url: https://www.data.bsee.gov/Well/Files/eWellEORRawData.zip
+        update_frequency: daily
+        pinned_snapshot: data/modules/bsee/series_basis/2026-11-23/manifest.json
+        notes: "Pinned 23 Nov 2026 snapshot (one sitting, BSEE file date 23 Nov 2026) is the single source of truth for well counts in the article series; BSEE rebuilds this file daily, so the pinned bytes are kept outside Git with a verified second copy and listed in the pinned manifest."
+      eWellAPMRawData:
+        source_url: https://www.data.bsee.gov/Well/Files/eWellAPMRawData.zip
+        update_frequency: daily
+        pinned_snapshot: data/modules/bsee/series_basis/2026-11-23/manifest.json
+        notes: "Pinned 23 Nov 2026 snapshot (one sitting, BSEE file date 23 Nov 2026) is the single source of truth for well counts in the article series; BSEE rebuilds this file daily, so the pinned bytes are kept outside Git with a verified second copy and listed in the pinned manifest."
       PlatStrucRawData:
         source_url: https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip
       PipePermRawData:
@@ -45,6 +63,10 @@ modules:
       DeepQualRawData:
         source_url: https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip
         update_frequency: weekly
+      bsee_pub61121024711_well_samples:
+        source_url: https://www.data.bsee.gov/Main/RawData.aspx
+        update_frequency: static
+        notes: "BSEE File Request System delivery PUB61121024711 (custom set fielddev-7f-wd-20261121: Well Data Only, 4 Gulf fields, 46 wells; 331 zip members including Geochem, Core, and PVT samples plus Index.txt/Index.html; 24,038,248,664 bytes; SHA-256 4d4abed9c356532c460c120f41bde4565df0e3937ab5198496320e3d59fb07aa; retrieved 2026-11-23). Stored externally in managed data storage; never committed. See data/modules/bsee/pub61121024711-manifest.yml."
 
   boem:
     source_base_url: https://www.data.boem.gov
@@ -247,3 +269,15 @@ modules:
       boem_gom_bathymetry:
         source_url: https://www.boem.gov/oil-gas-energy/mapping-and-data/map-gallery/northern-gom-deepwater-bathymetry-grid-3d-seismic
         update_frequency: static
+
+  west_africa:
+    datasets:
+      angola_field_development_evidence:
+        update_frequency: on_demand
+        license: >-
+          Public facts and links only. No license to reproduce source documents is asserted.
+        notes: >-
+          Metadata only for angola-field-development-evidence. The manifest is unpublished.
+          The ANPG homepage (https://anpg.co.ao) is a discovery link for source research.
+          Verification of the partial historical observations requires a public, revision-pinned
+          manifest. Current as-built conditions and suitability for engineering use are unverified.

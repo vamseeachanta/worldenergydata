@@ -1,10 +1,10 @@
 {
   "module": "offshore_assets",
-  "generated_at": "2026-11-06T14:57:29.699648+00:00",
+  "generated_at": "2026-11-30T23:36:22.865350+00:00",
   "last_refresh": null,
   "record_count": null,
   "file_count": 19,
-  "total_size_bytes": 40074,
+  "total_size_bytes": 40396,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -14,8 +14,8 @@
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 2432,
-      "modified": "2026-11-06"
+      "size_bytes": 2754,
+      "modified": "2026-11-30"
     },
     {
       "name": "catalog_integration_schema.json",

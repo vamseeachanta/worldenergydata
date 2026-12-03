@@ -39,6 +39,9 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
+      - name: Set temp directory for the full suite
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -322,7 +325,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Run bandit security scan
-        run: uvx bandit -r src/ -ll -ii -x tests/ || true
+        run: uvx bandit==1.9.4 -r src/ -ll -ii -x tests/
 
       - name: Check for secrets with gitleaks
         uses: gitleaks/gitleaks-action@v3

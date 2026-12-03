@@ -34,13 +34,18 @@ def build_from_arguments(args):
     from worldenergydata.field_development.data_availability import (
         require_available_source,
     )
+    from worldenergydata.private_data import offshore_assets_dir
 
-    require_available_source(args.legacy)
+    legacy = (
+        require_available_source(args.legacy)
+        if args.legacy is not None
+        else offshore_assets_dir() / "curated" / "fields.csv"
+    )
     decisions, decision_digest = gate_input(args.match_decisions)
     eligibility, eligibility_digest = gate_input(args.eligibility)
     bundle = API.build_integration(
         args.snapshot,
-        args.legacy,
+        legacy,
         args.parent_costs,
         decisions=decisions,
         eligibility=eligibility,
@@ -63,11 +68,7 @@ def build_from_arguments(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, required=True)
-    parser.add_argument(
-        "--legacy",
-        type=Path,
-        default=ROOT / "data/modules/offshore_assets/curated/fields.csv",
-    )
+    parser.add_argument("--legacy", type=Path)
     parser.add_argument(
         "--parent-costs",
         type=Path,

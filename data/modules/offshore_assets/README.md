@@ -10,10 +10,17 @@ field-level extraction records and redistribution clearance are not established.
 Publicly accessible pages alone do not establish redistribution permission.
 
 `worldenergydata.field_development.data_availability.load_withheld_dataset(name)`
-raises `DatasetUnavailableError` for each withheld dataset. Existing field,
-facility, host and crosswalk readers reject the bundled paths, including stale
-copies restored at those paths. Explicit independent inputs retain parser
-support; supplying a path does not establish source rights.
+raises `DatasetUnavailableError` for each withheld public dataset.
+
+## Loading a private copy
+
+Set `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
+to select the directory containing `curated/fields.csv`. Alternatively, set
+`WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private` to select its parent.
+The dataset-specific setting takes precedence. With neither setting, readers
+use `data/modules/offshore_assets` in the repository. A missing catalog or
+placeholder raises `PrivateDataMissing`. Existing explicit CSV inputs remain
+supported; supplying a path does not establish source rights.
 
 ## Independent regulator datasets
 
