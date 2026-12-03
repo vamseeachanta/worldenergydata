@@ -133,7 +133,7 @@ def body(f, figures: list[str], code_commit: str, part1_url: str | None) -> str:
 </section>
 
 <section class="intro" aria-label="Introduction">
-<p>This is Part 2 of the series Learning from failures and incidents. Part 1 counted the public US offshore incident record for people, the environment and equipment, and set the counts in the Swiss cheese model of defences: harm passes only where the holes in every defence line up. Part 2 asks the next question for the people slice: how often people are hurt per hour worked, and by what mechanism.</p>
+<p>This is Part 2 of the series Learning from failures and incidents. Part 1 (forthcoming) counts the public US offshore incident record for people, the environment and equipment, and sets the counts in the Swiss cheese model of defences: harm passes only where the holes in every defence line up. Part 2 asks the next question for the people slice: how often people are hurt per hour worked, and by what mechanism.</p>
 <h2>Why it matters</h2>
 <ul>
 <li>A count without hours cannot say whether offshore work is becoming safer; a rate per million hours can, within the limits stated in the conclusion.</li>
