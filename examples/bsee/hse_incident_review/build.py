@@ -331,7 +331,14 @@ def fig_rates(t) -> ET.Element:
     return fig
 
 
-REREAD = {"reread": 218, "moved": 52, "disputed": 24, "returned": 17, "final": 35}  # data/mechanism_rubric.md
+REREAD = {"reread": 218, "moved": 52}  # data/mechanism_rubric.md
+SETTLEMENT = (  # the same sentence is in article.py; a test keeps them equal
+    'A second model labelled all 52 moved summaries blind, agreeing on 28 (including all 17 moves to '
+    'transport) and disputing 24; a third model read those 24 blind, and the majority of the three '
+    'seven-definition readings (the re-read, the second model and the third model) settled each one: '
+    '17 returned to their first-reading label, 2 kept the re-read label and 5 settled on another '
+    'named mechanism (35 of the 52 differ from the first reading).'
+)
 
 
 def unclassified_deaths() -> str:
@@ -423,9 +430,7 @@ def fig_mechanisms(t) -> ET.Element:
          f"{totals['lost_time']} lost-time summaries blind against six fixed definitions (no transport class); "
          f"the {REREAD['reread']} first classed as fall or other or not stated were re-read blind against all seven "
          f"definitions ({REREAD['moved']} moved), and the other {totals['lost_time'] - REREAD['reread']} keep their "
-         f"first-reading labels. A second model confirmed all 17 moves to transport; the {REREAD['disputed']} moves "
-         f"it disputed were settled by a third model's blind reading, by majority of the three, and "
-         f"{REREAD['returned']} returned to their first label ({REREAD['final']} moves stand). All "
+         f"first-reading labels. {SETTLEMENT} All "
          f"{totals['other_injury']} other recordable summaries were labelled blind once against the seven "
          f"definitions; the second model agreed on 27 of a random 30 (Cohen's kappa 0.87, agreement adjusted for "
          f"chance). All three models read the same definitions, so agreement shows the definitions are applied "

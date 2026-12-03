@@ -148,3 +148,7 @@ def test_article_text_is_built_from_the_outputs_and_passes_the_register():
     for banned in article.BANNED:
         assert banned not in text and banned not in note
     assert f"{facts['totals']['lost_time_incidents']} lost-time" in text
+
+
+def test_settlement_sentence_is_the_same_in_figure_and_article():
+    assert _build().SETTLEMENT == _load("article").SETTLEMENT

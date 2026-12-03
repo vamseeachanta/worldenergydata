@@ -42,10 +42,8 @@ Cohen's kappa 0.96, two readings by the same model) and the second-model check (
 
 ## Moves from the first reading (final)
 
-The re-read moved 52 labels. A second model read those 52 blind against the seven definitions;
-it confirmed all 17 moves to `transport` and disputed 24. A third model read the 24 blind, and
-the majority of the three readings settled each label (no three-way split): 17 returned to the
-first-reading label, 2 kept the re-read label and 5 settled on a different named mechanism.
+The re-read moved 52 labels. A second model labelled all 52 moved summaries blind, agreeing on 28 (including all 17 moves to transport) and disputing 24; a third model read those 24 blind, and the majority of the three seven-definition readings (the re-read, the second model and the third model) settled each one: 17 returned to their first-reading label, 2 kept the re-read label and 5 settled on another named mechanism (35 of the 52 differ from the first reading).
+
 35 labels now differ from the first reading:
 
 | From (first reading) | To (final) | Labels |
