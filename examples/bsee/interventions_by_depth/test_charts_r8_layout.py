@@ -105,6 +105,18 @@ class LayoutTest(unittest.TestCase):
             width = sum(DEJAVU_SANS_ADVANCE.get(ch, 2048) for ch in t.text or "") / 2048 * size
             self.assertLessEqual(x + width, left - gap, f"{t.text!r} ends at {x + width:.1f}")
 
+    def test_cost_rows_evenly_spaced_and_inside_the_plot(self):
+        """Every Figure 6 row keeps the same gap below its last label line, and every label sits above the gridline ends."""
+        S = "{http://www.w3.org/2000/svg}"
+        svg = self.svg(6)
+        rows = sorted([float(t.get("y")) for t in g.iter(f"{S}text") if t.get("x") == "25"] for g in svg.iter(f"{S}g")
+                      if g.get("data-scenario"))  # rows sit in event groups; sort into reading order
+        self.assertEqual(len(rows), 9)
+        gaps = [nxt[0] - cur[-1] for cur, nxt in zip(rows, rows[1:])]
+        self.assertEqual(len(set(gaps)), 1, gaps)
+        bottom = max(float(line.get("y2")) for line in svg.find(".//s:g[@class='ax']", NS).findall("s:line", NS))
+        self.assertLessEqual(max(r[-1] for r in rows), bottom - 4)
+
     def test_subsea_rows_name_the_event_as_the_legend_does(self):
         labels = [t.text for t in self.svg(6).iter("{http://www.w3.org/2000/svg}text")]
         self.assertNotIn("Permanently abandon", " ".join(labels))
