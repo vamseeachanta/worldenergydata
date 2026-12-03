@@ -110,7 +110,7 @@ def body(f, figures: list[str], code_commit: str, part1_url: str | None) -> str:
         (k for k in ("equipment_failure", "human_error", "slip_trip_fall", "weather", "external_damage", "leak",
                      "upset_h2o", "overboard_fluid", "other_cause") if cc_lt[k]), key=lambda k: -cc_lt[k]))
     code = f"{REPO}/tree/{code_commit}/examples/bsee/hse_incident_review"
-    part1 = f'<a href="{html.escape(part1_url)}">{PART1}</a>' if part1_url else f"{PART1} (earlier in this series)"
+    part1 = f'<a href="{html.escape(part1_url)}">{PART1}</a>' if part1_url else f"{PART1} (forthcoming)"
     fall_struck = m["fall_slip_trip"][lt] + m["struck_by"][lt]
     rec_2021, work_2021 = c[2021]["fatalities"], c[2021]["work_related_deaths"]
     return f"""<body class="hs-doc">
