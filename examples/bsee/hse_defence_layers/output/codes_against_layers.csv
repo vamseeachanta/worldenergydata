@@ -1,0 +1,6 @@
+block_9_codes,reports,individual,team,company,equipment,none_named
+human_error_only,171,154,106,44,45,0
+equipment_failure_only,73,18,6,17,66,3
+human_error_and_equipment_failure,62,44,26,28,47,0
+other_codes,22,10,5,4,10,4
+no_code,40,16,10,8,23,10
