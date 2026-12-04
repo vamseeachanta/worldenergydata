@@ -196,4 +196,50 @@ def test_all_band_observations_match_previous_annual_tables():
                         assert (float(current) if current else None) == (
                             float(prior) if prior else None
                         )
-    assert seen == {key for key in rows if key[1] != TOTAL}
+    # The bar-figure count views restate these cells; they have no old table.
+    assert seen == {
+        key for key in rows if key[1] != TOTAL and key[0] != "completion_approvals"
+    }
+
+
+BANDS = ("Under 100 m", "100 to 500 m", "500 to 1,500 m", "1,500 m and deeper")
+
+
+def test_count_views_restate_the_counts_behind_the_rates():
+    rows = cells()
+    years = sorted({y for (m, b, y) in rows if (m, b) == ("initial", TOTAL)})
+    assert years == list(range(2005, 2027))
+
+    def n(metric, band, year, field="events"):
+        return int(rows[metric, band, year][field])
+
+    for year in years:
+        for cohort in ("exploratory", "development"):
+            share = f"{cohort}_share"
+            approved = float(rows[f"{cohort}_with_initial", TOTAL, year]["value"])
+            without = float(rows[f"{cohort}_without_initial", TOTAL, year]["value"])
+            assert approved == n(share, TOTAL, year)
+            assert approved + without == n(share, TOTAL, year, "denominator")
+        for band in BANDS:
+            value = float(rows["completion_approvals", band, year]["value"])
+            assert value == n("approvals_per_well", band, year)
+            assert value == n("initial", band, year) + n("other", band, year)
+        for flag in ("modify_perforations", "reperforation"):
+            assert float(rows[flag, TOTAL, year]["value"]) == sum(
+                n(flag, band, year) for band in BANDS
+            )
+    for (metric, band, year), row in rows.items():
+        assert int(row["partial"]) == (year == 2026)
+
+
+def test_view_refresh_reproduces_the_saved_table(tmp_path):
+    import subprocess
+    import sys
+
+    saved = EXAMPLE / "output/yearly/annual_trends.csv"
+    copy = tmp_path / "annual_trends.csv"
+    copy.write_bytes(saved.read_bytes())
+    subprocess.run(
+        [sys.executable, EXAMPLE / "comp_yearly.py", "--csv", copy], check=True
+    )
+    assert copy.read_bytes() == saved.read_bytes()
