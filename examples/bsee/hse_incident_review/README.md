@@ -122,3 +122,23 @@ supports, and marks every change of source or definition on the chart instead of
   body and all six charts (`r21/charts.py`, `r21/fig2.py`), keeping the house chrome of the r2.0 page.
 - `r21/test_r21.py --page <src.html> --post <post.txt> --template <r2.0 page>` checks the owner's edits,
   house rules and numbering, and that the chart generators reproduce the r2.0 charts byte for byte.
+
+## r2.2: fixes from the independent review of r2.1
+
+The r2.2 article ("US Offshore Injury Rates and Causes, 2013 to 2024") applies the fixes from a second-model
+review of r2.1. The data are unchanged; only the article and its charts change.
+
+- Numbers: the workbook DART-equivalent line is computed from the exact counts (2014 reads 1.57, not a
+  twice-rounded 1.56); rate changes come from unrounded rates; one work-hours source line serves Figures 1a,
+  1b, 1d and Appendix A.
+- Claims: the page states which summaries were read by hand (30 fatal) and which were model-labelled with
+  sample checks (1,527 injury); it notes the 322 lost-time labels that predate the transport class, shows the
+  2010 reporting break wherever the 1999 and 2024 DART values are paired, and dates and counts the named
+  fatal events from `data/fatal_review.csv`.
+- Figures: one comparison per figure. Figure 2 splits into 2a (lost-time against other recordable shares) and
+  2b (work-related deaths); Figure 3 into 3a (workbook deaths, work-related against medical) and 3b (BSEE
+  slide occupational deaths, 2010 to 2024). Single-series charts are static; death axes use integer ticks.
+- `r22/build_r22.py --template <r2.1 page> --out <src.html> --code-commit <sha>` builds the page
+  (`r22/charts.py` adds an explicit tick step and `data-int`; `r22/fig2_split.py` reuses the `r21/fig2.py`
+  helpers).
+- `r22/test_r22.py --page <src.html>` checks each fix and the house rules (49 checks).
