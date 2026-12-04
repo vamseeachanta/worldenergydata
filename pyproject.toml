@@ -349,6 +349,8 @@ disallow_untyped_defs = true
 # un-hidden; see the triage notes on PR #529.
 minversion = "7.0"
 testpaths = ["tests"]
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 # Make shared test helpers importable by their qualified package names.
 pythonpath = ["."]
 python_files = ["test_*.py", "*_test.py"]

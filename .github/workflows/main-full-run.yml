@@ -165,6 +165,24 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+      - name: Measure uv cache and virtual environment overlap
+        if: always()
+        shell: bash
+        run: |
+          cache=$(uv cache dir)
+          du -sh -- "$cache"
+          du -sh -- .venv
+          # Count each device/inode pair present in both trees once.
+          { find .venv -type f -links +1 -printf 'venv %D:%i\n' &&
+            find "$cache" -type f -links +1 -printf 'cache %D:%i\n'; } |
+            awk '$1 == "venv" { venv[$2] = 1; next }
+                 $2 in venv { shared++; delete venv[$2] }
+                 END { printf "Shared hardlinked files: %d\n", shared }'
+
+      - name: Remove pytest temporary directories
+        if: always()
+        run: rm -rf -- "${RUNNER_TEMP:?}"/pytest-of-*
+
   lockfile:
     name: Lockfile currency
     runs-on: [self-hosted, Linux]
