@@ -68,6 +68,7 @@ def make_figure(
     bands=None,
     dashed=(),
     colors=None,
+    legend="series",
 ):
     """Describe one main overlay. Series are ordered (group key, legend label) pairs.
 
@@ -78,9 +79,15 @@ def make_figure(
     it by that band unless ``colors`` gives one hex colour per series.
     ``dashed`` names group keys drawn dashed in this figure only, or maps each
     to its own SVG dash pattern. A figure with ``own_scale=True`` keeps its own
-    axis but stays in the scale notes.
+    axis but stays in the scale notes. ``legend="split"`` gives a line figure
+    with annual values and means one legend entry per line type ("<label>,
+    yearly" and "<label>, 5 year trailing mean"), each switching its own line.
     """
     _validate_measure(measure)
+    if legend not in ("series", "split"):
+        raise ValueError(f"Unknown legend layout: {legend!r}")
+    if legend == "split" and (kind != "line" or not means or not annual):
+        raise ValueError("A split legend needs a line figure with annual values and means")
     series = list(series)
     if not series or len(series) > len(MEASURE_COLORS):
         raise ValueError("A figure needs one to nine named series")
@@ -151,6 +158,8 @@ def make_figure(
         figure["dashed"] = dashed
     if colors is not None:
         figure["colors"] = colors
+    if legend == "split":
+        figure["legend"] = "split"
     if window_definitions is not None:
         groups, labels = figure["groups"], figure["labels"]
         if (
@@ -350,11 +359,18 @@ def render(
     }
     if partial and partial != {years[-1]}:
         raise ValueError("Only the final calendar year may be partial")
-    # Lay out the legend above the plot; each entry toggles its data and trend together.
+    # Lay out the legend above the plot; each entry toggles its data and trend together,
+    # or, with a split legend, one entry per line type toggles that line alone.
+    split = figure.get("legend") == "split"
+    entries = (
+        [f"{name}, {part}" for name in labels for part in _SPLIT_PARTS]
+        if split
+        else labels
+    )
     legend = []
     left, right = 68, 764
     x, y = left, 88
-    for name in labels:
+    for name in entries:
         width = 66 + 9 * len(name)
         if x + width > 786:
             x, y = left, y + 30
@@ -400,9 +416,7 @@ def render(
     dashed_groups = set(dashed_groups).union(figure.get("dashed", ()))
     patterns = figure["dashed"] if isinstance(figure.get("dashed"), dict) else {}
     styles = []
-    for index, (name, group, (x, y)) in enumerate(
-        zip(labels, figure["groups"], legend)
-    ):
+    for index, (name, group) in enumerate(zip(labels, figure["groups"])):
         color = colors[index]
         if (
             "windows" in figure
@@ -422,6 +436,10 @@ def render(
             else {}
         )
         styles.append((color, dash))
+        if split:
+            _split_legend(root, index, entries, legend, color, dash)
+            continue
+        x, y = legend[index]
         key = element(root, "g", data_legend=index)
         element(
             key,
@@ -510,7 +528,12 @@ def render(
             slot,
             coordinate_decimals,
         )
-    lines = [] if bars else list(zip(series, labels, styles))
+    if split:
+        _split_lines(
+            root, figure, series, labels, styles, years, partial, xpos, ypos,
+            coordinate_decimals,
+        )
+    lines = [] if bars or split else list(zip(series, labels, styles))
     for index, (cells, name, (color, dash)) in enumerate(lines):
         group = element(root, "g", data_series=index, data_label=name)
         for key, line_kind, stroke, width in (
@@ -607,6 +630,93 @@ def _subtitle(kind, means, annual):
         "Markers and thin lines show annual values. "
         "Thick, lighter lines show the 5 year trailing mean."
     )
+
+
+_SPLIT_PARTS = ("yearly", "5 year trailing mean")
+
+
+def _split_legend(root, index, entries, positions, color, dash):
+    """Two legend entries for series ``index``: its yearly line, then its mean."""
+    for part in range(2):
+        number = 2 * index + part
+        x, y = positions[number]
+        name = entries[number]
+        key = element(root, "g", data_legend=number)
+        element(
+            key, "rect", x=x - 6, y=y - 18, height=27, width=55 + 9 * len(name),
+            fill="white",
+        )
+        if part == 0:
+            element(
+                key, "line", x1=x, y1=y - 5, x2=x + 32, y2=y - 5, stroke=color,
+                stroke_width=2, **dash,
+            )
+            element(
+                key, "circle", cx=x + 16, cy=y - 5, r=5, stroke=color, stroke_width=2,
+                fill=color,
+            )
+        else:
+            element(
+                key, "line", x1=x, y1=y - 5, x2=x + 32, y2=y - 5, stroke=tint(color),
+                stroke_width=4.5, stroke_linecap="round", **dash,
+            )
+        label(key, x + 38, y, name)
+
+
+def _path_d(cells, key, years, xpos, ypos, decimals):
+    points = []
+    connected = False
+    for yr in years:
+        value = cells[yr][key]
+        if value is None:
+            connected = False
+            continue
+        vertex = f"{xpos(yr):.{decimals}f},{ypos(value):.{decimals}f}"
+        points.append("L" + vertex if connected else "M" + vertex + "l0,0")
+        connected = True
+    return " ".join(points)
+
+
+def _split_lines(
+    root, figure, series, labels, styles, years, partial, xpos, ypos, decimals
+):
+    """One group per line type. Means are drawn first so the yearly points sit on top;
+    data-series numbers follow the legend (yearly 2i, mean 2i + 1), not drawing order."""
+    for part in ("trend", "annual"):
+        for index, (cells, name, (color, dash)) in enumerate(
+            zip(series, labels, styles)
+        ):
+            number = 2 * index + (part == "trend")
+            entry = f"{name}, {_SPLIT_PARTS[part == 'trend']}"
+            group = element(root, "g", data_series=number, data_label=entry)
+            key = "moving_average" if part == "trend" else "value"
+            d = _path_d(cells, key, years, xpos, ypos, decimals)
+            if d:
+                element(
+                    group, "path", d=d, fill="none",
+                    stroke=tint(color) if part == "trend" else color,
+                    stroke_width=4.5 if part == "trend" else 2,
+                    stroke_linecap="round", **{"class": part}, **dash,
+                )
+            for yr in years:
+                row = cells[yr]
+                _zero_denominator(figure["figure_number"], yr, row)
+                if part == "trend":
+                    _mean_target(group, name, yr, row["moving_average"], xpos, ypos)
+                    continue
+                if row["value"] is None:
+                    continue
+                point = element(
+                    group, "circle", cx=xpos(yr), cy=ypos(row["value"]), r=5,
+                    stroke=color, stroke_width=2,
+                    fill="white" if yr in partial else color, data_year=yr,
+                )
+                when = format_number(yr, grouped=False) + (
+                    " (partial)" if yr in partial else ""
+                )
+                element(point, "title").text = (
+                    f"{name}, {when}. Annual value {format_number(row['value'])}."
+                )
 
 
 def _mean_target(group, name, year, mean, xpos, ypos):
@@ -825,6 +935,18 @@ def interactive(figure, svg, groups, *, xlabel):
         ]
         for key in figure["groups"]
     ]
+    split = figure.get("legend") == "split"
+    if split:
+        # One readout row per line type, in data-series order: the yearly row shows
+        # the annual value, the mean row the 5 year trailing mean.
+        data = [
+            [
+                (*row[:5], row[5] if part == 0 else row[6] or _NO_MEAN, None)
+                for row in rows
+            ]
+            for rows in data
+            for part in (0, 1)
+        ]
     options = "".join(
         f'<option value="{year}">{format_number(year, grouped=False)}'
         f'{" (partial)" if partial else ""}</option>'
@@ -848,11 +970,29 @@ def interactive(figure, svg, groups, *, xlabel):
         ),
     }
     template = Path(__file__).with_name("chart.html").read_text(encoding="utf-8")
-    if not figure.get("means", True):
+    if not figure.get("means", True) or split:
         if template.count(_MEAN_HEAD) != 1 or template.count(_MEAN_CELL) != 1:
             raise ValueError("chart.html no longer carries one mean column")
         template = template.replace(_MEAN_HEAD, "").replace(_MEAN_CELL, "")
+    if split:
+        for old, new in _SPLIT_PAGE:
+            if template.count(old) != 1:
+                raise ValueError(f"chart.html no longer carries {old!r} once")
+            template = template.replace(old, new)
     return re.sub(r"{{([A-Z]+)}}", lambda m: substitutions[m[1]], template)
+
+
+_NO_MEAN = "No complete five year window"
+# A split page labels its one value column plainly and pairs each legend entry with
+# the group of the same data-series number, since means are drawn first.
+_SPLIT_PAGE = (
+    ('<th scope="col">Annual value</th>', '<th scope="col">Value</th>'),
+    (
+        "const groups = [...chart.querySelectorAll('[data-series]')];",
+        "const groups = [...chart.querySelectorAll('[data-series]')]"
+        ".sort((a, b) => a.dataset.series - b.dataset.series);",
+    ),
+)
 
 
 def _artifact(output, name):
@@ -1070,6 +1210,22 @@ def _appendix_svg(fig, cells, groups, xlabel, partial_label, coordinate_decimals
         y_scale=ticks,
         partial_label=partial_label,
         coordinate_decimals=coordinate_decimals,
+        **({"hover": _appendix_reading} if fig.get("hover") else {}),
+    )
+
+
+def _hover_number(value):
+    # Hover readings show three decimals at most; counts stay whole.
+    return format_number(value if float(value).is_integer() else round(value, 3))
+
+
+def _appendix_reading(name, band, year, value, mean, partial):
+    """The hover text of one appendix marker (opt in with fig["hover"])."""
+    when = format_number(year, grouped=False) + (" (partial)" if partial else "")
+    result = "unavailable" if mean is None else _hover_number(mean)
+    return (
+        f"{name} ({band}), {when}. Annual value {_hover_number(value)}. "
+        f"Five year mean {result}."
     )
 
 
