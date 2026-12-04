@@ -167,14 +167,16 @@ jobs:
 
       - name: Measure uv cache and virtual environment overlap
         if: always()
+        continue-on-error: true
+        timeout-minutes: 1
         shell: bash
         run: |
           cache=$(uv cache dir)
-          du -sh -- "$cache"
-          du -sh -- .venv
+          timeout -k 2s 10s du -sh -- "$cache"
+          timeout -k 2s 10s du -sh -- .venv
           # Count each device/inode pair present in both trees once.
-          { find .venv -type f -links +1 -printf 'venv %D:%i\n' &&
-            find "$cache" -type f -links +1 -printf 'cache %D:%i\n'; } |
+          { timeout -k 2s 10s find .venv -type f -links +1 -printf 'venv %D:%i\n' &&
+            timeout -k 2s 10s find "$cache" -type f -links +1 -printf 'cache %D:%i\n'; } |
             awk '$1 == "venv" { venv[$2] = 1; next }
                  $2 in venv { shared++; delete venv[$2] }
                  END { printf "Shared hardlinked files: %d\n", shared }'
