@@ -95,3 +95,30 @@ toggles into `preview.html`; with `--head`, `article.py` also writes the article
    for an appendix; the types overlap, so they cannot be stacked.
 5. A Pareto of coded causes: not used, because 88 % of incidents carry no coded cause and the
    chart would show the gap more than the causes.
+
+## r2.1: series extended to each source's first public year
+
+The r2.1 article ("Offshore (US) incidents") starts each series at the earliest year its public source
+supports, and marks every change of source or definition on the chart instead of joining across it.
+
+| Series | First year | Source | Break |
+|---|---|---|---|
+| DART rate, Form BSEE-0131 | 1999 | 2015 Index Charts (1999 to 2009), CY2024 performance slides (2010 to 2024) | 2010: filing mandatory from the CY2010 data year (75 FR 63610); 2020 to 2022 exclude COVID-19 illnesses |
+| Work hours | 2007 | Summary of Results 2007-2017, performance data table 2010-2021, CY2024 slides | 2010, as above |
+| Deaths | 2010 | CY2024 slides, slide 12 (2010 to 2012); hand review of the workbooks (2013 on) | 2013: change of source |
+| Injury rates, mechanisms, coded causes | 2013 | the 13 incident workbooks (FY2013 is the earliest row-level file) | none |
+
+- `data/lost_time_mechanism_labels_2013_2014.csv`, `data/other_recordable_mechanism_labels_2013_2014.csv`:
+  190 lost-time and 151 other recordable summaries from 2013 and 2014, labelled blind once by one model
+  against the seven definitions in `data/mechanism_rubric.md`. `data/mechanism_check_2013_2014.csv`: a
+  second model's blind labels for a random 30 of each (52 of 60 agree; Cohen's kappa 0.75 lost-time, 0.91
+  other recordable).
+- `data/sources_r21.csv`: every performance-measure and Federal Register document used, with URL and SHA-256.
+- `r21/tables.py --raw <workbooks> [--cache <records.json>]` writes `output/series_1999_2024.csv`,
+  `output/mechanism_counts.json`, `output/mechanism_by_outcome_2013_2024.csv` and `output/coded_causes.json`.
+  The performance-measure values are typed in with the slide or table each was read from; the 2007 to 2017
+  DART rates are checked against the published case counts divided by hours.
+- `r21/build_r21.py --template <r2.0 page> --out <src.html> --code-commit <sha>` regenerates the article
+  body and all six charts (`r21/charts.py`, `r21/fig2.py`), keeping the house chrome of the r2.0 page.
+- `r21/test_r21.py --page <src.html> --post <post.txt> --template <r2.0 page>` checks the owner's edits,
+  house rules and numbering, and that the chart generators reproduce the r2.0 charts byte for byte.

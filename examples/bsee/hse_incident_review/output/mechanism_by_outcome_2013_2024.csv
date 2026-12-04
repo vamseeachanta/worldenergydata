@@ -1,0 +1,22 @@
+window,mechanism,other_recordable_incidents,lost_time_incidents,work_related_deaths
+2013 to 2014,fall_slip_trip,13,23,1
+2013 to 2014,struck_by,37,45,0
+2013 to 2014,caught_between,29,17,0
+2013 to 2014,overexertion,6,13,0
+2013 to 2014,burn_exposure,7,12,2
+2013 to 2014,transport,1,6,1
+2013 to 2014,other_or_unstated,58,74,0
+2015 to 2024,fall_slip_trip,89,125,5
+2015 to 2024,struck_by,152,120,4
+2015 to 2024,caught_between,103,93,1
+2015 to 2024,overexertion,58,92,0
+2015 to 2024,burn_exposure,45,34,1
+2015 to 2024,transport,33,17,2
+2015 to 2024,other_or_unstated,166,59,6
+2013 to 2024,fall_slip_trip,102,148,6
+2013 to 2024,struck_by,189,165,4
+2013 to 2024,caught_between,132,110,1
+2013 to 2024,overexertion,64,105,0
+2013 to 2024,burn_exposure,52,46,3
+2013 to 2024,transport,34,23,3
+2013 to 2024,other_or_unstated,224,133,6
