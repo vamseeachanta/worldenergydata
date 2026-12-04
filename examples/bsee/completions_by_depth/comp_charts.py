@@ -12,6 +12,11 @@ from worldenergydata.bsee.series import write_figures as write_series_figures
 
 ALL = "All water depths"
 CUTOFF = "Hollow markers show partial 2026 through 23 November 2026. Means end in 2025."
+BAR_CUTOFF = "Hollow bars show partial 2026 through 23 November 2026."
+MEAN_CUTOFF = "Partial 2026 through 23 November 2026 enters no mean. Means end in 2025."
+WELLS = "Wells first drilled per year"
+WITH_APPROVAL = "With an initial completion approval"
+WITHOUT_APPROVAL = "Without one by the file date"
 APPROVAL_YEAR = "Calendar year of approval"
 SPUD_YEAR = "Calendar year of first drilling (spud year)"
 PERMITS = "Approved permits per year"
@@ -43,6 +48,8 @@ def specifications():
         *,
         bands=False,
         appendix=False,
+        cutoff=CUTOFF,
+        **options,
     ):
         series = [
             (f"{metric}|{band}", band if bands and not appendix else label)
@@ -55,8 +62,9 @@ def specifications():
             ylabel,
             measure,
             series,
-            note + " " + CUTOFF,
+            note + " " + cutoff,
             by_depth=bands and not appendix,
+            **options,
         )
         fig["xlabel"] = xlabel
         if measure == "share_of_drilled_wells":
@@ -91,6 +99,8 @@ def specifications():
         [initial],
         "Each approved completion permit carrying INITCOMP counts once.",
         bands=True,
+        # Owner note N3: the depth chart keeps its own 500 axis (peak 429).
+        own_scale=True,
     )
     add(
         "1C",
@@ -102,6 +112,19 @@ def specifications():
         "Each approved permit for other completion work without a change of zone "
         "counts once.",
         bands=True,
+    )
+    add(
+        "1D",
+        "Initial and other completion approvals per year",
+        PERMITS,
+        APPROVAL_YEAR,
+        approval,
+        [initial, other],
+        "All water depths. Each approved permit counts once, so the two segments add to "
+        "all completion "
+        "approvals without a change of zone. Figure 1A shows the same counts as lines.",
+        cutoff=BAR_CUTOFF,
+        kind="stacked_bar",
     )
     zone = "Each approved permit classed as a change of zone counts once."
     add(
@@ -123,17 +146,30 @@ def specifications():
         zone,
         bands=True,
     )
+    add(
+        "2C",
+        "Recompletion approvals stacked by water depth",
+        PERMITS,
+        APPROVAL_YEAR,
+        approval,
+        [recompletion],
+        zone + " Every counted permit has a depth band, so the bands add to the "
+        "all depth count in Figure 2A.",
+        bands=True,
+        cutoff=BAR_CUTOFF,
+        kind="stacked_bar",
+    )
     wells = "share_of_drilled_wells"
     exploration = ("exploratory_share", EXPLORATORY)
     development = ("development_share", DEVELOPMENT)
     add(
         "3A",
-        "Drilled wells with an initial approval across all water depths",
+        "Percentage of drilled wells with an initial completion approval",
         SHARE,
         SPUD_YEAR,
         wells,
         [exploration, development],
-        "Solid lines show exploratory wells. Dashed lines "
+        "All water depths. Solid lines show exploratory wells. Dashed lines "
         "show development wells. " + SHARE_NOTE,
     )
     add(
@@ -153,9 +189,68 @@ def specifications():
         SPUD_YEAR,
         wells,
         [development],
-        SHARE_NOTE,
+        SHARE_NOTE + " Figure 3F shows the 5 year trailing means.",
         bands=True,
+        cutoff="Hollow markers show partial 2026 through 23 November 2026.",
+        means=False,
     )
+    drilled = (
+        "Each well counts once in its first spud year, including wells with an "
+        "unresolved depth. The lower segment counts wells with an initial "
+        "completion approval by the file date; the two segments add to the wells "
+        "first drilled. Recent cohorts have shorter follow up."
+    )
+    for number, cohort, title in (
+        (
+            "3D",
+            "exploratory",
+            "Exploratory wells first drilled across all water depths",
+        ),
+        (
+            "3E",
+            "development",
+            "Development wells first drilled across all water depths",
+        ),
+    ):
+        add(
+            number,
+            title,
+            WELLS,
+            SPUD_YEAR,
+            "wells_first_drilled_per_year",
+            [
+                (f"{cohort}_with_initial", WITH_APPROVAL),
+                (f"{cohort}_without_initial", WITHOUT_APPROVAL),
+            ],
+            drilled,
+            cutoff=BAR_CUTOFF,
+            kind="stacked_bar",
+        )
+    cohorts = (
+        ("exploratory_share", "Exploratory"),
+        ("development_share", "Development"),
+    )
+    means = make_figure(
+        "3F",
+        "Five year mean percentages by water depth",
+        SHARE,
+        wells,
+        [
+            (f"{metric}|{band}", f"{name}, {band}")
+            for metric, name in cohorts
+            for band in BANDS
+        ],
+        "Each line is the 5 year trailing mean of the annual shares in Figures 3B and "
+        "3C. Solid lines show exploratory wells. Dashed lines show development wells. "
+        + SHARE_NOTE
+        + " "
+        + MEAN_CUTOFF,
+        annual=False,
+        bands=[*BANDS, *BANDS],
+        dashed=[f"development_share|{band}" for band in BANDS],
+    )
+    means.update(xlabel=SPUD_YEAR, empty_denominator_label="No wells first drilled")
+    figures.append(means)
     add(
         "E3",
         "Completion approvals per January standing well",
@@ -182,6 +277,36 @@ def specifications():
         "A permit may carry both flags.",
         bands=True,
         appendix=True,
+    )
+    add(
+        "E5",
+        "Completion approvals stacked by water depth",
+        PERMITS,
+        APPROVAL_YEAR,
+        approval,
+        [("completion_approvals", "Completion approvals")],
+        "These are the numerators of Figure E3: initial and other completion approvals "
+        "in each band. No counted approval lacks a band, so each bar equals the bar "
+        "in Figure 1D.",
+        bands=True,
+        cutoff=BAR_CUTOFF,
+        kind="stacked_bar",
+    )
+    add(
+        "E6",
+        "Perforation flags on other completion approvals",
+        PERMITS,
+        APPROVAL_YEAR,
+        approval,
+        [
+            ("modify_perforations", "Modify Perforations"),
+            ("reperforation", "Reperforation"),
+        ],
+        "Each bar counts the permits carrying one flag, summed over the four bands of "
+        "Figure E4. A permit may carry both flags, so the two bars do not add to a "
+        "permit count.",
+        cutoff=BAR_CUTOFF,
+        kind="grouped_bar",
     )
     return figures
 

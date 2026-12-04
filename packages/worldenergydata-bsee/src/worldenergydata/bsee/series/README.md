@@ -36,6 +36,17 @@ rate, set `empty_denominator_label` to the year-table text for an empty
 population and include the numeric `denominator` in each observation.
 The writer distinguishes a known zero denominator from missing source data.
 
+`make_figure` also takes these options; every default leaves a line figure byte-identical:
+
+- `kind="stacked_bar"` draws one bar per year whose segments add to the bar total. A year with a blank segment draws no bar. The scale covers the bar totals, and the year table gives each segment's share of the total. Stack only series that add: each event belongs to exactly one segment.
+- `kind="grouped_bar"` draws the series side by side for values that do not add, such as flags that one permit can carry together. The scale covers the tallest single bar.
+- `means=False` draws annual values only. The manifest records `"trend": "none"`.
+- `annual=False` draws the trailing means only, in full colour, with hover targets and no markers.
+- `bands` gives each series a depth-band colour, and `dashed` names the group keys this figure draws dashed.
+- `own_scale=True` keeps a figure on its own smallest covering scale. It stays in its measure's scale notes.
+
+Bar figures draw no trailing mean and record `"trend": "none"`; a partial year is drawn as a hollow bar.
+
 For a static four-panel appendix, set `role="appendix"`, `layout="4x1_shared_x"`
 and `panel_by="depth_band"`, and omit `interactive`. Each selected group
 supplies one `band`; its legend label names the measure in that panel.
