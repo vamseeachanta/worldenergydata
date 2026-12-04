@@ -3,6 +3,8 @@
 import csv
 import importlib.util
 import json
+import re
+import subprocess
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -357,3 +359,85 @@ def test_3a_title_names_the_percentage():
     assert _manifest()["3A"]["title"].startswith(
         "Percentage of drilled wells with an initial completion approval"
     )
+
+
+def test_3f_uses_four_categorical_colours_and_four_distinct_dashes():
+    from worldenergydata.bsee.series import BAND_COLORS
+    from worldenergydata.bsee.series.charts import MEASURE_COLORS
+
+    root = ET.parse(YEARLY / _manifest()["3F"]["svg"]).getroot()
+    trends = root.findall(".//{*}path[@class='trend']")
+    keys = root.findall(".//{*}g[@data-legend]/{*}line")
+    for lines in (trends, keys):
+        strokes = [line.get("stroke") for line in lines]
+        dashes = [line.get("stroke-dasharray") for line in lines]
+        assert strokes == [*MEASURE_COLORS[:4], *MEASURE_COLORS[:4]]
+        # The house categorical palette, not the depth-band blue ramp (the two
+        # share one blue, so compare the ordered four).
+        assert len(set(strokes[:4])) == 4
+        assert strokes[:4] != [BAND_COLORS[band] for band in BANDS]
+        assert dashes[:4] == [None] * 4
+        assert None not in dashes[4:] and len(set(dashes[4:])) == 4
+        assert len(set(zip(strokes, dashes))) == 8
+
+
+def test_3f_legend_toggles_each_of_the_eight_series():
+    page = (YEARLY / _manifest()["3F"]["interactive"]).read_text(encoding="utf-8")
+    svg = ET.fromstring(re.search(r'<div class="plot">(.*?)</div>', page, re.S)[1])
+    legends = svg.findall(".//{*}g[@data-legend]")
+    groups = svg.findall(".//{*}g[@data-series]")
+    assert len(legends) == len(groups) == 8
+    labels = [g.get("data-label") for g in groups]
+    assert [lg.findtext("{*}text") for lg in legends] == labels
+    (script,) = re.findall(r"<script>(.*?)</script>", page, re.S)
+    # Run the page's own script on a stand-in DOM, then click each legend entry
+    # twice and record which series it hid and showed.
+    dom = """
+    const make = () => ({attrs: {}, handlers: {}, style: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      getAttribute(k) { return this.attrs[k]; },
+      addEventListener(t, f) { this.handlers[t] = f; }});
+    const LABELS = %s;
+    const fakeGroups = LABELS.map(label => Object.assign(make(), {dataset: {label}}));
+    const fakeLegends = LABELS.map(make);
+    const selectElement = Object.assign(make(), {selectedIndex: 0,
+      selectedOptions: [{textContent: '2005'}]});
+    const svgElement = Object.assign(make(), {querySelectorAll(selector) {
+      return selector === '[data-series]' ? fakeGroups
+        : selector === '[data-legend]' ? fakeLegends : []; }});
+    const table = {replaceChildren() {}, insertRow() { return {append() {},
+      insertCell() { return {}; }}; }};
+    const elements = {'#year': selectElement, 'svg': svgElement, '#readout': table,
+      '#caption': {}};
+    const document = {querySelector: s => elements[s], createElement: () => ({})};
+    """ % json.dumps(
+        labels
+    )
+    probe = """
+    const log = [];
+    for (const [i, legend] of fakeLegends.entries()) {
+      legend.handlers.click();
+      log.push([i, fakeGroups.map(g => g.style.display === 'none'), legend.attrs['aria-pressed']]);
+      legend.handlers.click();
+      log.push([i, fakeGroups.map(g => g.style.display === 'none'), legend.attrs['aria-pressed']]);
+    }
+    console.log(JSON.stringify({log, roles: fakeLegends.map(l => l.attrs.role)}));
+    """
+    result = subprocess.run(
+        ["node", "-"],
+        input=dom + script + probe,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    out = json.loads(result.stdout)
+    assert out["roles"] == ["button"] * 8
+    for step, (index, hidden, pressed) in enumerate(out["log"]):
+        off = step % 2 == 0
+        assert hidden == [off and j == index for j in range(8)]
+        assert pressed == ("false" if off else "true")
+
+
+def test_3f_caption_says_series_can_be_switched_off():
+    assert "switch" in _manifest()["3F"]["caption"].lower()
+    assert "interactive chart" in _manifest()["3F"]["caption"]

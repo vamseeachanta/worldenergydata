@@ -456,7 +456,7 @@
     "title": "Five year mean percentages by water depth",
     "ylabel": "Share of drilled wells (%)",
     "measure": "share_of_drilled_wells",
-    "note": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Dashed lines show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank means no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025.",
+    "note": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Broken lines, one pattern per band, show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank means no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025. Select a legend entry in the interactive chart to switch that series off or on.",
     "role": "main",
     "x_unit": "year",
     "trend": "moving_average_5y_trailing",
@@ -498,11 +498,21 @@
       "500 to 1,500 m",
       "1,500 m and deeper"
     ],
-    "dashed": [
-      "development_share|Under 100 m",
-      "development_share|100 to 500 m",
-      "development_share|500 to 1,500 m",
-      "development_share|1,500 m and deeper"
+    "dashed": {
+      "development_share|Under 100 m": "10 6",
+      "development_share|100 to 500 m": "1 7",
+      "development_share|500 to 1,500 m": "12 5 2 5",
+      "development_share|1,500 m and deeper": "4 4"
+    },
+    "colors": [
+      "#245476",
+      "#ac501e",
+      "#00796e",
+      "#924975",
+      "#245476",
+      "#ac501e",
+      "#00796e",
+      "#924975"
     ],
     "xlabel": "Calendar year of first drilling (spud year)",
     "empty_denominator_label": "No wells first drilled",
@@ -527,7 +537,7 @@
     ],
     "empty_denominator_cells": 12,
     "coverage_note": "A zero denominator leaves 12 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series.",
-    "caption": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Dashed lines show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank means no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025. A zero denominator leaves 12 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series."
+    "caption": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Broken lines, one pattern per band, show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank means no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025. Select a legend entry in the interactive chart to switch that series off or on. A zero denominator leaves 12 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series."
   },
   {
     "figure_number": "E3",

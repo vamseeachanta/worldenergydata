@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parents[2] / "packages/worldenergydata-bsee/src"))
 from worldenergydata.bsee.series import BANDS, make_figure
 from worldenergydata.bsee.series import write_figures as write_series_figures
+from worldenergydata.bsee.series.charts import MEASURE_COLORS
 
 ALL = "All water depths"
 CUTOFF = "Hollow markers show partial 2026 through 23 November 2026. Means end in 2025."
@@ -241,13 +242,24 @@ def specifications():
             for band in BANDS
         ],
         "Each line is the 5 year trailing mean of the annual shares in Figures 3B and "
-        "3C. Solid lines show exploratory wells. Dashed lines show development wells. "
+        "3C. Solid lines show exploratory wells. Broken lines, one pattern per band, "
+        "show development wells. "
         + SHARE_NOTE
         + " "
-        + MEAN_CUTOFF,
+        + MEAN_CUTOFF
+        + " Select a legend entry in the interactive chart to switch that series "
+        "off or on.",
         annual=False,
         bands=[*BANDS, *BANDS],
-        dashed=[f"development_share|{band}" for band in BANDS],
+        # Eight series in one panel: four categorical colours, one per band, solid
+        # for exploratory wells and a distinct dash pattern for each development band.
+        colors=[*MEASURE_COLORS[:4], *MEASURE_COLORS[:4]],
+        dashed=dict(
+            zip(
+                (f"development_share|{band}" for band in BANDS),
+                ("10 6", "1 7", "12 5 2 5", "4 4"),
+            )
+        ),
     )
     means.update(xlabel=SPUD_YEAR, empty_denominator_label="No wells first drilled")
     figures.append(means)

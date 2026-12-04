@@ -1298,3 +1298,41 @@ def test_own_scale_leaves_pooling_but_stays_in_the_notes():
         figs[0]["scale_note"]
         == "Y maximum 800, against 500 in Figure B, 800 in Figure C."
     )
+
+
+def test_explicit_colours_and_dash_patterns_reach_lines_and_legend(tmp_path):
+    rows = _bar_rows({"e": [1, 2, 3, 4, 5, 6], "d": [9, 9, 9, 9, 9, 9]})
+    figure = make_figure(
+        "3F",
+        "Means",
+        "Share (%)",
+        "share",
+        [("e", "Exploratory"), ("d", "Development")],
+        "",
+        annual=False,
+        colors=["#245476", "#245476"],
+        dashed={"d": "1 7"},
+    )
+    write_figures(tmp_path, [figure], rows, xlabel="Year")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert fig["colors"] == ["#245476", "#245476"] and fig["dashed"] == {"d": "1 7"}
+    root = ET.parse(tmp_path / fig["svg"]).getroot()
+    trends = root.findall(".//{*}path[@class='trend']")
+    keys = root.findall(".//{*}g[@data-legend]/{*}line")
+    for line in (trends, keys):
+        assert [x.get("stroke") for x in line] == ["#245476", "#245476"]
+        assert [x.get("stroke-dasharray") for x in line] == [None, "1 7"]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        dict(colors=["blue"]),
+        dict(colors=["#245476", "#245476"]),
+        dict(dashed={"a": " "}),
+        dict(dashed={"z": "2 2"}),
+    ],
+)
+def test_invalid_colours_or_dash_patterns_are_rejected(options):
+    with pytest.raises(ValueError):
+        make_figure("1", "T", "Y", "count", [("a", "A")], "", **options)

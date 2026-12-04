@@ -42,7 +42,8 @@ The writer distinguishes a known zero denominator from missing source data.
 - `kind="grouped_bar"` draws the series side by side for values that do not add, such as flags that one permit can carry together. The scale covers the tallest single bar.
 - `means=False` draws annual values only. The manifest records `"trend": "none"`.
 - `annual=False` draws the trailing means only, in full colour, with hover targets and no markers.
-- `bands` gives each series a depth-band colour, and `dashed` names the group keys this figure draws dashed.
+- `bands` records a depth band per series and colours it by that band. `colors` overrides that with one `#rrggbb` colour per series, for example from `MEASURE_COLORS` when more than four lines share a panel.
+- `dashed` names the group keys this figure draws dashed, or maps each key to its own SVG dash pattern such as `"1 7"`.
 - `own_scale=True` keeps a figure on its own smallest covering scale. It stays in its measure's scale notes.
 
 Bar figures draw no trailing mean and record `"trend": "none"`; a partial year is drawn as a hollow bar.

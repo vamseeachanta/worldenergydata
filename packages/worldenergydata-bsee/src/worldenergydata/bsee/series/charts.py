@@ -67,15 +67,18 @@ def make_figure(
     own_scale=False,
     bands=None,
     dashed=(),
+    colors=None,
 ):
     """Describe one main overlay. Series are ordered (group key, legend label) pairs.
 
     ``kind`` is "line" (default), "stacked_bar" (segments add to the bar
     total) or "grouped_bar" (side-by-side bars that do not add). A line figure
     may omit its trailing means (``means=False``) or its annual values
-    (``annual=False``). ``bands`` colours each series by a depth band, and
-    ``dashed`` names group keys drawn dashed in this figure only. A figure
-    with ``own_scale=True`` keeps its own axis but stays in the scale notes.
+    (``annual=False``). ``bands`` records a depth band per series and colours
+    it by that band unless ``colors`` gives one hex colour per series.
+    ``dashed`` names group keys drawn dashed in this figure only, or maps each
+    to its own SVG dash pattern. A figure with ``own_scale=True`` keeps its own
+    axis but stays in the scale notes.
     """
     _validate_measure(measure)
     series = list(series)
@@ -93,9 +96,24 @@ def make_figure(
         bands = list(bands)
         if by_depth or len(bands) != len(series) or not set(bands) <= set(BANDS):
             raise ValueError("bands needs one standard depth band per series")
-    dashed = list(dashed)
+    if isinstance(dashed, dict):
+        dashed = dict(dashed)
+        if not all(
+            isinstance(pattern, str)
+            and re.fullmatch(r"\d+(?:\.\d+)?(?: \d+(?:\.\d+)?)+", pattern)
+            for pattern in dashed.values()
+        ):
+            raise ValueError("A dash pattern is space separated lengths")
+    else:
+        dashed = list(dashed)
     if not set(dashed) <= {group for group, _ in series}:
         raise ValueError("dashed names a group outside the figure")
+    if colors is not None:
+        colors = list(colors)
+        if len(colors) != len(series) or not all(
+            isinstance(c, str) and re.fullmatch(r"#[0-9a-f]{6}", c) for c in colors
+        ):
+            raise ValueError("colors needs one lower-case #rrggbb colour per series")
     stem = f"figure-{number.lower()}"
     figure = {
         "figure_number": number,
@@ -131,6 +149,8 @@ def make_figure(
         figure["bands"] = bands
     if dashed:
         figure["dashed"] = dashed
+    if colors is not None:
+        figure["colors"] = colors
     if window_definitions is not None:
         groups, labels = figure["groups"], figure["labels"]
         if (
@@ -335,13 +355,16 @@ def render(
     element(root, "rect", width="800", height=height, fill="white")
     label(root, 22, 32, figure["title"], font_size=22, font_weight="bold")
     label(root, 22, 58, _subtitle(kind, means, annual))
-    if "bands" in figure:
+    if "colors" in figure:
+        colors = figure["colors"]
+    elif "bands" in figure:
         colors = [BAND_COLORS[band] for band in figure["bands"]]
     elif figure["series_by"] == "depth_band":
         colors = [BAND_COLORS[name] for name in labels]
     else:
         colors = MEASURE_COLORS
     dashed_groups = set(dashed_groups).union(figure.get("dashed", ()))
+    patterns = figure["dashed"] if isinstance(figure.get("dashed"), dict) else {}
     styles = []
     for index, (name, group, (x, y)) in enumerate(
         zip(labels, figure["groups"], legend)
@@ -354,7 +377,7 @@ def render(
         ):
             raise ValueError(f"Solid window {name} conflicts with dashed_groups")
         dash = (
-            {"stroke_dasharray": "9 6"}
+            {"stroke_dasharray": patterns.get(group, "9 6")}
             if not bars
             and (
                 group in dashed_groups
