@@ -1,0 +1,89 @@
+{
+ "2013_2014": {
+  "lost_time": {
+   "fall_slip_trip": 23,
+   "struck_by": 45,
+   "caught_between": 17,
+   "overexertion": 13,
+   "burn_exposure": 12,
+   "transport": 6,
+   "other_or_unstated": 74
+  },
+  "other_injury": {
+   "fall_slip_trip": 13,
+   "struck_by": 37,
+   "caught_between": 29,
+   "overexertion": 6,
+   "burn_exposure": 7,
+   "transport": 1,
+   "other_or_unstated": 58
+  },
+  "deaths": {
+   "fall_slip_trip": 1,
+   "struck_by": 0,
+   "caught_between": 0,
+   "overexertion": 0,
+   "burn_exposure": 2,
+   "transport": 1,
+   "other_or_unstated": 0
+  }
+ },
+ "2015_2024": {
+  "lost_time": {
+   "fall_slip_trip": 125,
+   "struck_by": 120,
+   "caught_between": 93,
+   "overexertion": 92,
+   "burn_exposure": 34,
+   "transport": 17,
+   "other_or_unstated": 59
+  },
+  "other_injury": {
+   "fall_slip_trip": 89,
+   "struck_by": 152,
+   "caught_between": 103,
+   "overexertion": 58,
+   "burn_exposure": 45,
+   "transport": 33,
+   "other_or_unstated": 166
+  },
+  "deaths": {
+   "fall_slip_trip": 5,
+   "struck_by": 4,
+   "caught_between": 1,
+   "overexertion": 0,
+   "burn_exposure": 1,
+   "transport": 2,
+   "other_or_unstated": 6
+  }
+ },
+ "2013_2024": {
+  "lost_time": {
+   "fall_slip_trip": 148,
+   "struck_by": 165,
+   "caught_between": 110,
+   "overexertion": 105,
+   "burn_exposure": 46,
+   "transport": 23,
+   "other_or_unstated": 133
+  },
+  "other_injury": {
+   "fall_slip_trip": 102,
+   "struck_by": 189,
+   "caught_between": 132,
+   "overexertion": 64,
+   "burn_exposure": 52,
+   "transport": 34,
+   "other_or_unstated": 224
+  },
+  "deaths": {
+   "fall_slip_trip": 6,
+   "struck_by": 4,
+   "caught_between": 1,
+   "overexertion": 0,
+   "burn_exposure": 3,
+   "transport": 3,
+   "other_or_unstated": 6
+  }
+ }
+}
