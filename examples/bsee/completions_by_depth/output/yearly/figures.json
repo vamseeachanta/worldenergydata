@@ -29,9 +29,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800.",
+    "scale_note": "Y maximum 800, against 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved permit counts once. Solid lines show initial completion (INITCOMP). Dashed lines show other completion work without a change of zone. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800."
+    "caption": "Each approved permit counts once. Solid lines show initial completion (INITCOMP). Dashed lines show other completion work without a change of zone. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800, against 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "1B",
@@ -68,9 +68,9 @@
       "step": 100.0,
       "shared": "panels"
     },
-    "scale_note": "Y maximum 500.",
+    "scale_note": "Y maximum 500, against 800 in Figure 1A, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved completion permit carrying INITCOMP counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 500."
+    "caption": "Each approved completion permit carrying INITCOMP counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 500, against 800 in Figure 1A, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "1C",
@@ -106,9 +106,9 @@
       "step": 50.0,
       "shared": "panels"
     },
-    "scale_note": "Y maximum 150.",
+    "scale_note": "Y maximum 150, against 800 in Figure 1A, 500 in Figure 1B, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved permit for other completion work without a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 150."
+    "caption": "Each approved permit for other completion work without a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 150, against 800 in Figure 1A, 500 in Figure 1B, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "1D",
@@ -141,9 +141,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800, shared with Figure 2A.",
+    "scale_note": "Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "All water depths. Each approved permit counts once, so the two segments add to all completion approvals without a change of zone. Figure 1A shows the same counts as lines. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800, shared with Figure 2A."
+    "caption": "All water depths. Each approved permit counts once, so the two segments add to all completion approvals without a change of zone. Figure 1A shows the same counts as lines. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "2A",
@@ -173,9 +173,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800, shared with Figures 1D and 2B.",
+    "scale_note": "Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved permit classed as a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800, shared with Figures 1D and 2B."
+    "caption": "Each approved permit classed as a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "2B",
@@ -211,9 +211,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800, shared with Figures 2A and 2C.",
+    "scale_note": "Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved permit classed as a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800, shared with Figures 2A and 2C."
+    "caption": "Each approved permit classed as a change of zone counts once. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "2C",
@@ -250,9 +250,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800, shared with Figure 2B.",
+    "scale_note": "Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Each approved permit classed as a change of zone counts once. Every counted permit has a depth band, so the bands add to the all depth count in Figure 2A. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800, shared with Figure 2B."
+    "caption": "Each approved permit classed as a change of zone counts once. Every counted permit has a depth band, so the bands add to the all depth count in Figure 2A. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 80 in Figure E4, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "3A",
@@ -285,9 +285,8 @@
       "step": 20.0,
       "shared": "measure:share_of_drilled_wells"
     },
-    "scale_note": "Y maximum 100, shared with Figure 3B.",
     "blank_cells": [],
-    "caption": "All water depths. Solid lines show exploratory wells. Dashed lines show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 100, shared with Figure 3B."
+    "caption": "All water depths. Solid lines show exploratory wells. Dashed lines show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025."
   },
   {
     "figure_number": "3B",
@@ -324,7 +323,6 @@
       "step": 20.0,
       "shared": "measure:share_of_drilled_wells"
     },
-    "scale_note": "Y maximum 100, shared with Figures 3A and 3C.",
     "blank_cells": [
       "2021 Under 100 m",
       "2023 Under 100 m",
@@ -336,7 +334,7 @@
     ],
     "empty_denominator_cells": 7,
     "coverage_note": "A zero denominator leaves 7 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series.",
-    "caption": "Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Blank annual values: 2021 Under 100 m, 2023 Under 100 m, 2025 Under 100 m, 2026 Under 100 m, 2018 100 to 500 m, 2023 100 to 500 m, 2026 100 to 500 m. A zero denominator leaves 7 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series. Y maximum 100, shared with Figures 3A and 3C."
+    "caption": "Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Blank annual values: 2021 Under 100 m, 2023 Under 100 m, 2025 Under 100 m, 2026 Under 100 m, 2018 100 to 500 m, 2023 100 to 500 m, 2026 100 to 500 m. A zero denominator leaves 7 annual values blank. The chart omits those points and any mean requiring them. The interactive year table identifies the affected series."
   },
   {
     "figure_number": "3C",
@@ -374,7 +372,6 @@
       "step": 20.0,
       "shared": "measure:share_of_drilled_wells"
     },
-    "scale_note": "Y maximum 100, shared with Figure 3B.",
     "blank_cells": [
       "2021 100 to 500 m",
       "2024 100 to 500 m",
@@ -384,7 +381,7 @@
     ],
     "empty_denominator_cells": 5,
     "coverage_note": "A zero denominator leaves 5 annual values blank. The chart omits those points. The interactive year table identifies the affected series.",
-    "caption": "Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Figure 3F shows the trend in each band. Hollow markers show partial 2026 through 23 November 2026. Blank annual values: 2021 100 to 500 m, 2024 100 to 500 m, 2026 100 to 500 m, 2026 500 to 1,500 m, 2005 1,500 m and deeper. A zero denominator leaves 5 annual values blank. The chart omits those points. The interactive year table identifies the affected series. Y maximum 100, shared with Figure 3B."
+    "caption": "Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Figure 3F shows the trend in each band. Hollow markers show partial 2026 through 23 November 2026. Blank annual values: 2021 100 to 500 m, 2024 100 to 500 m, 2026 100 to 500 m, 2026 500 to 1,500 m, 2005 1,500 m and deeper. A zero denominator leaves 5 annual values blank. The chart omits those points. The interactive year table identifies the affected series."
   },
   {
     "figure_number": "3D",
@@ -417,9 +414,8 @@
       "step": 100.0,
       "shared": "measure:wells_first_drilled_per_year"
     },
-    "scale_note": "Y maximum 300, shared with Figure 3E.",
     "blank_cells": [],
-    "caption": "Each well counts once in its first spud year, including wells with an unresolved depth. The lower segment counts wells with an initial completion approval by the file date; the two segments add to the wells first drilled. Recent cohorts have shorter follow up. Hollow bars show partial 2026 through 23 November 2026. Y maximum 300, shared with Figure 3E."
+    "caption": "Each well counts once in its first spud year, including wells with an unresolved depth. The lower segment counts wells with an initial completion approval by the file date; the two segments add to the wells first drilled. Recent cohorts have shorter follow up. Hollow bars show partial 2026 through 23 November 2026."
   },
   {
     "figure_number": "3E",
@@ -452,9 +448,8 @@
       "step": 100.0,
       "shared": "measure:wells_first_drilled_per_year"
     },
-    "scale_note": "Y maximum 300, shared with Figure 3D.",
     "blank_cells": [],
-    "caption": "Each well counts once in its first spud year, including wells with an unresolved depth. The lower segment counts wells with an initial completion approval by the file date; the two segments add to the wells first drilled. Recent cohorts have shorter follow up. Hollow bars show partial 2026 through 23 November 2026. Y maximum 300, shared with Figure 3D."
+    "caption": "Each well counts once in its first spud year, including wells with an unresolved depth. The lower segment counts wells with an initial completion approval by the file date; the two segments add to the wells first drilled. Recent cohorts have shorter follow up. Hollow bars show partial 2026 through 23 November 2026."
   },
   {
     "figure_number": "3F",
@@ -526,7 +521,6 @@
       "step": 20.0,
       "shared": "measure:share_of_drilled_wells"
     },
-    "scale_note": "Y maximum 100.",
     "blank_cells": [
       "2021 Exploratory, Under 100 m",
       "2023 Exploratory, Under 100 m",
@@ -540,7 +534,7 @@
     "empty_denominator_cells": 8,
     "means_left_out": 19,
     "coverage_note": "19 five year means are left out because a year in their window is blank. The interactive year table identifies the affected series.",
-    "caption": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Broken lines, one pattern per band, show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025. Select a legend entry in the interactive chart to switch that series off or on. 19 five year means are left out because a year in their window is blank. The interactive year table identifies the affected series. Y maximum 100."
+    "caption": "Each line is the 5 year trailing mean of the annual shares in Figures 3B and 3C. Solid lines show exploratory wells. Broken lines, one pattern per band, show development wells. Each well counts in its first spud year. The numerator counts wells with an initial completion approval by the file date. Recent cohorts have shorter follow up. A blank shows that no wells of this type were first drilled in that band and year. Partial 2026 through 23 November 2026 enters no mean. Means end in 2025. Select a legend entry in the interactive chart to switch that series off or on. 19 five year means are left out because a year in their window is blank. The interactive year table identifies the affected series."
   },
   {
     "figure_number": "E3",
@@ -620,9 +614,9 @@
       "step": 20.0,
       "shared": "panels"
     },
-    "scale_note": "Y maximum 80.",
+    "scale_note": "Y maximum 80, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 800 in Figure E5, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "Flags are counted on permits for other completion work without a change of zone. A permit may carry both flags. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 80."
+    "caption": "Flags are counted on permits for other completion work without a change of zone. A permit may carry both flags. Hollow markers show partial 2026 through 23 November 2026. Means end in 2025. Y maximum 80, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 800 in Figure E5, 100 in Figure E6."
   },
   {
     "figure_number": "E5",
@@ -659,9 +653,9 @@
       "step": 200.0,
       "shared": "measure:approvals_per_year"
     },
-    "scale_note": "Y maximum 800.",
+    "scale_note": "Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 100 in Figure E6.",
     "blank_cells": [],
-    "caption": "These are the numerators of Figure E3: initial and other completion approvals in each band. No counted approval lacks a band, so each bar equals the bar in Figure 1D. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800."
+    "caption": "These are the numerators of Figure E3: initial and other completion approvals in each band. No counted approval lacks a band, so each bar equals the bar in Figure 1D. Hollow bars show partial 2026 through 23 November 2026. Y maximum 800, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 100 in Figure E6."
   },
   {
     "figure_number": "E6",
@@ -694,8 +688,8 @@
       "step": 20.0,
       "shared": "panels"
     },
-    "scale_note": "Y maximum 100.",
+    "scale_note": "Y maximum 100, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5.",
     "blank_cells": [],
-    "caption": "Each bar counts the permits carrying one flag, summed over the four bands of Figure E4. A permit may carry both flags, so the two bars do not add to a permit count. Hollow bars show partial 2026 through 23 November 2026. Y maximum 100."
+    "caption": "Each bar counts the permits carrying one flag, summed over the four bands of Figure E4. A permit may carry both flags, so the two bars do not add to a permit count. Hollow bars show partial 2026 through 23 November 2026. Y maximum 100, against 800 in Figure 1A, 500 in Figure 1B, 150 in Figure 1C, 800 in Figure 1D, 800 in Figure 2A, 800 in Figure 2B, 800 in Figure 2C, 80 in Figure E4, 800 in Figure E5."
   }
 ]

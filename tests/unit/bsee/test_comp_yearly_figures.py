@@ -154,30 +154,26 @@ def test_round_trip_from_one_csv(charts, tmp_path):
     assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
 
-def test_scale_notes_state_own_scale_and_adjacent_shares():
+def test_scale_notes_give_every_peer_maximum_per_the_chart_standard():
     figures = json.loads((EXAMPLE / "output/yearly/figures.json").read_bytes())
-    assert {f["figure_number"]: f.get("scale_note") for f in figures} == {
-        "1A": "Y maximum 800.",
-        "1B": "Y maximum 500.",
-        "1C": "Y maximum 150.",
-        "1D": "Y maximum 800, shared with Figure 2A.",
-        "2A": "Y maximum 800, shared with Figures 1D and 2B.",
-        "2B": "Y maximum 800, shared with Figures 2A and 2C.",
-        "2C": "Y maximum 800, shared with Figure 2B.",
-        "3A": "Y maximum 100, shared with Figure 3B.",
-        "3B": "Y maximum 100, shared with Figures 3A and 3C.",
-        "3C": "Y maximum 100, shared with Figure 3B.",
-        "3D": "Y maximum 300, shared with Figure 3E.",
-        "3E": "Y maximum 300, shared with Figure 3D.",
-        "3F": "Y maximum 100.",
-        "E3": None,
-        "E4": "Y maximum 80.",
-        "E5": "Y maximum 800.",
-        "E6": "Y maximum 100.",
-    }
+    by_measure = {}
     for fig in figures:
-        if fig.get("scale_note"):
-            assert fig["caption"].endswith(fig["scale_note"])
+        by_measure.setdefault(fig["measure"], []).append(fig)
+    # Only the permit measure mixes maxima; one-scale groups carry no note.
+    assert len(by_measure["approvals_per_year"]) == 10
+    for measure, members in by_measure.items():
+        if len({f["y_scale"]["max"] for f in members}) == 1:
+            assert all("scale_note" not in f for f in members), measure
+            continue
+        for fig in members:
+            peers = ", ".join(
+                f"{peer['y_scale']['max']:g} in Figure {peer['figure_number']}"
+                for peer in members
+                if peer is not fig
+            )
+            note = f"Y maximum {fig['y_scale']['max']:g}, against {peers}."
+            assert fig["scale_note"] == note
+            assert fig["caption"].endswith(note)
 
 
 def test_retained_manifest_uses_chart_standard_maxima():

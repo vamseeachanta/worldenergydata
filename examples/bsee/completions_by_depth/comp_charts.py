@@ -336,7 +336,7 @@ def write_figures(output):
                 or row["band"] not in (ALL, *BANDS)
             ):
                 raise ValueError(f"Invalid COMP series identity: {row['group']}")
-    write_series_figures(output, figures, xlabel=APPROVAL_YEAR, scale_notes="adjacent")
+    write_series_figures(output, figures, xlabel=APPROVAL_YEAR)
 
 
 if __name__ == "__main__":
