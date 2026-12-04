@@ -12,14 +12,19 @@ import pytest
 
 EXAMPLE = Path(__file__).resolve().parents[3] / "examples/bsee/completions_by_depth"
 BANDS = ("Under 100 m", "100 to 500 m", "500 to 1,500 m", "1,500 m and deeper")
+# r5.8 (owner save 4 Dec 19:14Z): a depth figure with more than four line types
+# becomes a yearly figure and a 5 year mean figure; the stacked bars follow them.
 INVENTORY = {
     "1A": ("initial", "other"),
     "1B": ("initial",),
-    "1C": ("other",),
-    "1D": ("initial", "other"),
+    "1C": ("initial",),
+    "1D": ("other",),
+    "1E": ("other",),
+    "1F": ("initial", "other"),
     "2A": ("recompletion",),
     "2B": ("recompletion",),
     "2C": ("recompletion",),
+    "2D": ("recompletion",),
     "3A": ("exploratory_share", "development_share"),
     "3B": ("exploratory_share",),
     "3C": ("development_share",),
@@ -31,7 +36,15 @@ INVENTORY = {
     "E5": ("completion_approvals",),
     "E6": ("modify_perforations", "reperforation"),
 }
-BAR_FIGURES = {"1D", "2C", "3D", "3E", "E5", "E6"}
+BAR_FIGURES = {"1F", "2D", "3D", "3E", "E5", "E6"}
+YEARLY_ONLY = {"1B", "1D", "2B", "3B", "3C"}
+MEANS_ONLY = {"1C", "1E", "2C", "3F"}
+SPLIT_LEGEND = [
+    "Initial completion, yearly",
+    "Initial completion, 5 year trailing mean",
+    "Other completion work, yearly",
+    "Other completion work, 5 year trailing mean",
+]
 
 
 @pytest.fixture
@@ -124,12 +137,40 @@ def test_round_trip_from_one_csv(charts, tmp_path):
             continue
         for control in ("pointerover", "click", "aria-pressed", 'id="year"'):
             assert control in html
-        if number == "3F":
+        if number in MEANS_ONLY:
             assert root.findall(".//{*}path[@class='annual']") == []
-            assert len(root.findall(".//{*}path[@class='trend']")) == 8
+            trend = root.findall(".//{*}path[@class='trend']")
+            assert len(trend) == len(fig["groups"]) == (8 if number == "3F" else 4)
+            if number != "3F":
+                assert [
+                    g.get("data-label") for g in root.findall(".//{*}g[@data-series]")
+                ] == list(BANDS)
             continue
         data = json.loads(html.split("const series = ", 1)[1].split(";", 1)[0])
         groups = root.findall(".//{*}g[@data-series]")
+        if number == "1A":
+            # Owner note 1: four legend entries, one per line type, each its own group.
+            legends = root.findall(".//{*}g[@data-legend]")
+            assert [lg.findtext("{*}text") for lg in legends] == SPLIT_LEGEND
+            groups = sorted(groups, key=lambda g: int(g.get("data-series")))
+            assert [g.get("data-label") for g in groups] == SPLIT_LEGEND
+            assert len(data) == 4
+            for index, g in enumerate(groups):
+                dashed = index >= 2  # other completion work is dashed
+                for line in g.findall("{*}path"):
+                    assert bool(line.get("stroke-dasharray")) == dashed
+                kinds = [p.get("class") for p in g.findall("{*}path")]
+                assert kinds == (["annual"] if index % 2 == 0 else ["trend"])
+                if index % 2:
+                    assert [c.get("data-year") for c in g.findall("{*}circle")] == [
+                        "2020"
+                    ]
+                    assert data[index][4][5] == ("79" if index == 1 else "12")
+                    assert data[index][3][5] == "No complete five year window"
+                    continue
+                dots = g.findall("{*}circle")
+                assert len(dots) == 10 and dots[-1].get("fill") == "white"
+            continue
         if fig["series_by"] == "depth_band":
             assert [g.get("data-label") for g in groups] == list(BANDS)
         for index, g in enumerate(groups):
@@ -144,12 +185,9 @@ def test_round_trip_from_one_csv(charts, tmp_path):
                 assert "Source records are unavailable" not in fig["coverage_note"]
             path = g.find("{*}path[@class='annual']")
             assert path.get("d").count("M") == 2
-            if number == "3C":
+            if number in YEARLY_ONLY:
                 assert g.find("{*}path[@class='trend']") is None
-            if number == "1A":
-                for line in g.findall("{*}path"):
-                    assert bool(line.get("stroke-dasharray")) == bool(index)
-    first = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    first ={p.name: p.read_bytes() for p in tmp_path.iterdir()}
     charts.write_figures(tmp_path)
     assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
@@ -160,7 +198,7 @@ def test_scale_notes_give_every_peer_maximum_per_the_chart_standard():
     for fig in figures:
         by_measure.setdefault(fig["measure"], []).append(fig)
     # Only the permit measure mixes maxima; one-scale groups carry no note.
-    assert len(by_measure["approvals_per_year"]) == 10
+    assert len(by_measure["approvals_per_year"]) == 13
     for measure, members in by_measure.items():
         if len({f["y_scale"]["max"] for f in members}) == 1:
             assert all("scale_note" not in f for f in members), measure
@@ -180,14 +218,19 @@ def test_retained_manifest_uses_chart_standard_maxima():
     figures = json.loads((EXAMPLE / "output/yearly/figures.json").read_bytes())
     # Independent desk-gate tops for the pinned COMP observations, in article order.
     # 1B keeps its own 500 top at the owner's request (N3); bars scale on totals.
+    # r5.8 tops by hand: 1C own axis, peak mean 301.6 -> 4 x 100 = 400; 1D peak
+    # 125 -> 3 x 50 = 150; 1E peak mean 104.6 -> 150; 2C peak mean 615.2 -> 800.
     assert {f["figure_number"]: f["y_scale"]["max"] for f in figures} == {
         "1A": 800,
         "1B": 500,
-        "1C": 150,
-        "1D": 800,
+        "1C": 400,
+        "1D": 150,
+        "1E": 150,
+        "1F": 800,
         "2A": 800,
         "2B": 800,
         "2C": 800,
+        "2D": 800,
         "3A": 100,
         "3B": 100,
         "3C": 100,
@@ -245,15 +288,15 @@ def _drawn(number):
     return bars
 
 
-def test_manifest_lists_seventeen_figures_in_article_order():
+def test_manifest_lists_twenty_figures_in_article_order():
     assert list(_manifest()) == [
-        "1A", "1B", "1C", "1D", "2A", "2B", "2C", "3A", "3B",
+        "1A", "1B", "1C", "1D", "1E", "1F", "2A", "2B", "2C", "2D", "3A", "3B",
         "3C", "3D", "3E", "3F", "E3", "E4", "E5", "E6",
     ]  # fmt: skip
 
 
-def test_1d_bars_add_initial_and_other_approvals():
-    rows, bars = _counts(), _drawn("1D")
+def test_1f_bars_add_initial_and_other_approvals():
+    rows, bars = _counts(), _drawn("1F")
     assert sorted(bars) == list(range(2005, 2027))
     for year, segments in bars.items():
         assert segments == [
@@ -264,8 +307,8 @@ def test_1d_bars_add_initial_and_other_approvals():
         assert sum(value for _, value in bars[year]) == initial + other
 
 
-def test_2c_bars_add_to_the_all_depth_recompletion_count():
-    rows, bars = _counts(), _drawn("2C")
+def test_2d_bars_add_to_the_all_depth_recompletion_count():
+    rows, bars = _counts(), _drawn("2D")
     for year, segments in bars.items():
         assert segments == [(b, _events(rows, "recompletion", b, year)) for b in BANDS]
         assert sum(v for _, v in segments) == _events(rows, "recompletion", ALL, year)
@@ -289,7 +332,7 @@ def test_drilled_bars_split_the_wells_first_drilled(number, cohort):
 
 
 def test_e5_segments_are_the_standing_well_rate_numerators():
-    rows, bars, totals = _counts(), _drawn("E5"), _drawn("1D")
+    rows, bars, totals = _counts(), _drawn("E5"), _drawn("1F")
     for year, segments in bars.items():
         assert [label for label, _ in segments] == list(BANDS)
         for band, value in segments:
@@ -342,12 +385,41 @@ def test_1b_axis_stops_at_500():
     assert figure["own_scale"] is True
 
 
-def test_3c_draws_annual_values_and_3f_carries_the_means():
+@pytest.mark.parametrize(
+    "yearly,means,metric",
+    [("1B", "1C", "initial"), ("1D", "1E", "other"), ("2B", "2C", "recompletion")],
+)
+def test_depth_pairs_split_yearly_values_from_their_means(yearly, means, metric):
+    """Owner notes 2, 3 and 5: one figure of yearly values, one of 5 year means."""
+    figures, rows = _manifest(), _counts()
+    for number, kind, other in ((yearly, "annual", "trend"), (means, "trend", "annual")):
+        fig = figures[number]
+        assert fig["groups"] == [f"{metric}|{band}" for band in BANDS]
+        root = ET.parse(YEARLY / fig["svg"]).getroot()
+        assert root.findall(f".//{{*}}path[@class='{other}']") == []
+        assert len(root.findall(f".//{{*}}path[@class='{kind}']")) == 4
+        # Every hover reading matches the CSV cell of its band and year.
+        field = "value" if kind == "annual" else "moving_average"
+        for g in root.findall(".//{*}g[@data-series]"):
+            band = g.get("data-label")
+            for c in g.findall("{*}circle"):
+                cell = rows[metric, band, int(c.get("data-year"))][field]
+                text = c.findtext("{*}title")
+                shown = re.search(r"(?:Annual value|Five year mean) ([0-9,.]+)\.", text)
+                assert float(shown.group(1).replace(",", "")) == pytest.approx(
+                    float(cell)
+                )
+    assert f"Figure {means}" in figures[yearly]["caption"]
+    assert f"Figure {yearly}" in figures[means]["caption"]
+
+
+def test_3b_and_3c_draw_annual_values_and_3f_carries_the_means():
     figures = _manifest()
-    root = ET.parse(YEARLY / figures["3C"]["svg"]).getroot()
-    assert root.findall(".//{*}path[@class='trend']") == []
-    assert len(root.findall(".//{*}path[@class='annual']")) == 4
-    assert "Figure 3F" in figures["3C"]["caption"]
+    for number in ("3B", "3C"):
+        root = ET.parse(YEARLY / figures[number]["svg"]).getroot()
+        assert root.findall(".//{*}path[@class='trend']") == []
+        assert len(root.findall(".//{*}path[@class='annual']")) == 4
+        assert "Figure 3F" in figures[number]["caption"]
     means = figures["3F"]
     assert means["groups"] == [
         f"{cohort}_share|{band}"
@@ -485,3 +557,31 @@ def test_3f_counts_the_means_left_out_by_blank_years():
         "is blank."
     ) in figure["caption"]
     assert "annual values blank" not in figure["caption"]
+
+
+@pytest.mark.parametrize("number", ["E3", "E4"])
+def test_appendix_markers_carry_their_csv_values_on_hover(number):
+    """Owner general note: every chart interactive, the appendix panels included."""
+    fig, rows = _manifest()[number], _counts()
+    assert fig.get("hover") is True
+    root = ET.parse(YEARLY / fig["svg"]).getroot()
+    markers = [c for c in root.iter("{http://www.w3.org/2000/svg}circle") if c.get("data-year")]
+    # Each (legend label, band) pair names exactly one plotted group.
+    keys = {(lab, g.split("|")[1]): g for lab, g in zip(fig["labels"], fig["groups"])}
+    assert len(keys) == len(fig["groups"])
+    expected = sum(
+        1
+        for key in fig["groups"]
+        for (metric, band, _), row in rows.items()
+        if f"{metric}|{band}" == key and row["value"] != ""
+    )
+    assert len(markers) == expected > 0
+    for m in markers:
+        text = m.findtext("{*}title")
+        name_band, _ = text.split("), ", 1)
+        name, band = name_band.rsplit(" (", 1)
+        key = keys[name, band]
+        cell = rows[(*key.split("|"), int(m.get("data-year")))]
+        shown = float(re.search(r"Annual value ([0-9,.]+)\.", text).group(1).replace(",", ""))
+        # Three decimals: within half a unit of the third place (0.3325 shows 0.333).
+        assert abs(shown - float(cell["value"])) <= 5e-4 + 1e-12
