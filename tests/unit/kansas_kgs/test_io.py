@@ -192,3 +192,29 @@ def test_manifest_uses_package_revision_from_unrelated_repository(
     payload = json.loads(manifest.manifest_path.read_text())
     assert (payload["code_revision"], payload["code_dirty"]) == (revision, dirty)
     assert dict(os.environ) == caller_env
+
+
+def test_git_probes_allow_a_slow_status_on_a_large_busy_checkout(monkeypatch) -> None:
+    """The manifest's Git probes must not give up on a large tree under load.
+
+    A full-suite run on 3 Dec 2026 recorded ``code_dirty`` as None: ``git status``
+    over the whole repository did not finish within the old 5 s limit while many
+    test workers ran, although ``git rev-parse`` had just succeeded.
+    """
+    import subprocess
+
+    from worldenergydata.kansas_kgs import io
+
+    seen = []
+
+    def fake_run(args, **kwargs):
+        seen.append((args[1], kwargs.get("timeout")))
+        return subprocess.CompletedProcess(
+            args, 0, stdout="abc\n" if args[1] == "rev-parse" else ""
+        )
+
+    monkeypatch.setattr(io.subprocess, "run", fake_run)
+    assert io._git_revision() == "abc"
+    assert io._git_dirty() is False
+    assert [cmd for cmd, _ in seen] == ["rev-parse", "status"]
+    assert all(timeout is not None and timeout >= 30 for _, timeout in seen), seen
