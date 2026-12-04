@@ -1336,3 +1336,85 @@ def test_explicit_colours_and_dash_patterns_reach_lines_and_legend(tmp_path):
 def test_invalid_colours_or_dash_patterns_are_rejected(options):
     with pytest.raises(ValueError):
         make_figure("1", "T", "Y", "count", [("a", "A")], "", **options)
+
+
+def test_caption_of_a_figure_without_means_never_mentions_means(tmp_path):
+    rows = [dict(group="a", year=y, value=5, denominator=10) for y in range(2018, 2025)]
+    rows[2].update(value=None, denominator=0)
+    figure = make_figure(
+        "3C", "Shares", "Share (%)", "share", [("a", "A")], "", means=False
+    )
+    write_figures(tmp_path, [figure], with_trends(rows).to_dict("records"), xlabel="Y")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert "The chart omits those points. " in fig["coverage_note"]
+    assert "mean" not in fig["caption"].lower()
+    svg = (tmp_path / fig["svg"]).read_text(encoding="utf-8")
+    assert "mean" not in " ".join(ET.fromstring(svg).itertext()).lower()
+
+
+@pytest.fixture
+def trend_only(tmp_path):
+    # 2018 is blank, so the 2020, 2021 and 2022 windows lack a year. 2025 is partial.
+    values = {"e": [1, 2, None, 4, 5, 6, 7, 8, 9, 10], "d": [9] * 10}
+    figure = make_figure(
+        "3F",
+        "Means",
+        "Share (%)",
+        "share",
+        [("e", "Exploratory"), ("d", "Development")],
+        "",
+        annual=False,
+    )
+    write_figures(
+        tmp_path,
+        [figure],
+        _bar_rows(values, first=2016, partial_year=2025),
+        xlabel="Year",
+    )
+    return tmp_path
+
+
+def test_trend_only_axis_ends_at_the_last_complete_year(trend_only):
+    (fig,) = json.loads((trend_only / "figures.json").read_bytes())
+    root = ET.parse(trend_only / fig["svg"]).getroot()
+    text = [t.text for t in root.findall("{*}text")]
+    assert [t for t in text if t and t.isdigit() and len(t) == 4] == [
+        "2016",
+        "2020",
+        "2024",
+    ]
+    assert "partial" not in " ".join(root.itertext())
+    page = (trend_only / fig["interactive"]).read_text(encoding="utf-8")
+    assert 'value="2025"' not in page and 'value="2024"' in page
+
+
+def test_trend_only_caption_counts_means_left_out(trend_only):
+    (fig,) = json.loads((trend_only / "figures.json").read_bytes())
+    assert fig["means_left_out"] == 3
+    assert fig["coverage_note"] == (
+        "3 five year means are left out because a year in their window is blank. "
+        "The interactive year table identifies the affected series."
+    )
+    assert "annual" not in fig["caption"]
+
+
+def test_adjacent_scale_notes_state_own_scale_and_neighbouring_shares():
+    figs = [make_figure(k, k, "Count", "count", [(k, k)], "") for k in "ABCD"]
+    figs[1] = make_figure("B", "B", "Count", "count", [("B", "B")], "", own_scale=True)
+    figs.append(make_figure("E", "E", "Rate", "rate", [("E", "E")], ""))
+    assign_scales(
+        figs, {"A": 751, "B": 429, "C": 667, "D": 700, "E": 1}, notes="adjacent"
+    )
+    assert [f.get("scale_note") for f in figs] == [
+        "Y maximum 800.",
+        "Y maximum 500.",
+        "Y maximum 800, shared with Figure D.",
+        "Y maximum 800, shared with Figure C.",
+        None,
+    ]
+
+
+def test_scale_note_style_is_validated():
+    figs = [make_figure("A", "A", "Count", "count", [("A", "A")], "")]
+    with pytest.raises(ValueError, match="notes"):
+        assign_scales(figs, {"A": 1}, notes="nearby")

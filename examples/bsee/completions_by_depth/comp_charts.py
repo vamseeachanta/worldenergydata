@@ -30,7 +30,7 @@ DEVELOPMENT = "Development wells"
 SHARE_NOTE = (
     "Each well counts in its first spud year. The numerator counts wells with an initial "
     "completion approval by the file date. Recent cohorts have shorter follow up. A blank "
-    "means no wells of this type were first drilled in that band and year."
+    "shows that no wells of this type were first drilled in that band and year."
 )
 
 
@@ -190,7 +190,7 @@ def specifications():
         SPUD_YEAR,
         wells,
         [development],
-        SHARE_NOTE + " Figure 3F shows the 5 year trailing means.",
+        SHARE_NOTE + " Figure 3F shows the trend in each band.",
         bands=True,
         cutoff="Hollow markers show partial 2026 through 23 November 2026.",
         means=False,
@@ -336,7 +336,7 @@ def write_figures(output):
                 or row["band"] not in (ALL, *BANDS)
             ):
                 raise ValueError(f"Invalid COMP series identity: {row['group']}")
-    write_series_figures(output, figures, xlabel=APPROVAL_YEAR)
+    write_series_figures(output, figures, xlabel=APPROVAL_YEAR, scale_notes="adjacent")
 
 
 if __name__ == "__main__":

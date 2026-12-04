@@ -154,20 +154,30 @@ def test_round_trip_from_one_csv(charts, tmp_path):
     assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
 
-def test_scale_notes_match_the_other_permit_figures():
+def test_scale_notes_state_own_scale_and_adjacent_shares():
     figures = json.loads((EXAMPLE / "output/yearly/figures.json").read_bytes())
-    permits = [fig for fig in figures if fig["measure"] == "approvals_per_year"]
-    assert len(permits) == 10
-    for fig in permits:
-        peers = ", ".join(
-            f"{peer['y_scale']['max']:g} in Figure {peer['figure_number']}"
-            for peer in permits
-            if peer is not fig
-        )
-        assert (
-            fig["scale_note"]
-            == f"Y maximum {fig['y_scale']['max']:g}, against {peers}."
-        )
+    assert {f["figure_number"]: f.get("scale_note") for f in figures} == {
+        "1A": "Y maximum 800.",
+        "1B": "Y maximum 500.",
+        "1C": "Y maximum 150.",
+        "1D": "Y maximum 800, shared with Figure 2A.",
+        "2A": "Y maximum 800, shared with Figures 1D and 2B.",
+        "2B": "Y maximum 800, shared with Figures 2A and 2C.",
+        "2C": "Y maximum 800, shared with Figure 2B.",
+        "3A": "Y maximum 100, shared with Figure 3B.",
+        "3B": "Y maximum 100, shared with Figures 3A and 3C.",
+        "3C": "Y maximum 100, shared with Figure 3B.",
+        "3D": "Y maximum 300, shared with Figure 3E.",
+        "3E": "Y maximum 300, shared with Figure 3D.",
+        "3F": "Y maximum 100.",
+        "E3": None,
+        "E4": "Y maximum 80.",
+        "E5": "Y maximum 800.",
+        "E6": "Y maximum 100.",
+    }
+    for fig in figures:
+        if fig.get("scale_note"):
+            assert fig["caption"].endswith(fig["scale_note"])
 
 
 def test_retained_manifest_uses_chart_standard_maxima():
@@ -441,3 +451,41 @@ def test_3f_legend_toggles_each_of_the_eight_series():
 def test_3f_caption_says_series_can_be_switched_off():
     assert "switch" in _manifest()["3F"]["caption"].lower()
     assert "interactive chart" in _manifest()["3F"]["caption"]
+
+
+def test_3c_caption_never_mentions_means():
+    figure = _manifest()["3C"]
+    assert "mean" not in figure["caption"].lower()
+    root = ET.parse(YEARLY / figure["svg"]).getroot()
+    assert "mean" not in " ".join(root.itertext()).lower()
+
+
+def test_3f_axis_ends_at_2025():
+    figure = _manifest()["3F"]
+    root = ET.parse(YEARLY / figure["svg"]).getroot()
+    labels = [t.text for t in root.findall("{*}text")]
+    years = [t for t in labels if t and t.isdigit() and len(t) == 4]
+    assert years == ["2005", "2010", "2015", "2020", "2025"]
+    assert "partial" not in labels
+    page = (YEARLY / figure["interactive"]).read_text(encoding="utf-8")
+    assert 'value="2026"' not in page
+
+
+def test_3f_counts_the_means_left_out_by_blank_years():
+    """Count, from the annual table, each 2009 to 2025 window with a blank year."""
+    figure = _manifest()["3F"]
+    rows = _counts()
+    left_out = 0
+    for group in figure["groups"]:
+        metric, band = group.split("|")
+        for year in range(2009, 2026):
+            window = [rows[metric, band, y]["value"] for y in range(year - 4, year + 1)]
+            left_out += "" in window
+            # Every mean the table carries has five values behind it, and no other.
+            assert (rows[metric, band, year]["moving_average"] == "") == ("" in window)
+    assert figure["means_left_out"] == left_out
+    assert (
+        f"{left_out} five year means are left out because a year in their window "
+        "is blank."
+    ) in figure["caption"]
+    assert "annual values blank" not in figure["caption"]

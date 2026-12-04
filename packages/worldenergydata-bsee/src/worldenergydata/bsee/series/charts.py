@@ -207,8 +207,19 @@ def format_number(value, *, grouped=True):
     return format(decimal.normalize(Context(prec=15)), ",f" if grouped else "f")
 
 
-def assign_scales(figures, peaks, figure_peaks=None):
-    """Assign y scales. ``figure_peaks`` overrides a figure's peak by figure number."""
+SCALE_NOTES = ("peers", "adjacent")
+
+
+def assign_scales(figures, peaks, figure_peaks=None, notes="peers"):
+    """Assign y scales. ``figure_peaks`` overrides a figure's peak by figure number.
+
+    With ``notes="peers"`` (default), every member of a measure whose figures
+    differ in scale names each peer's maximum. With ``notes="adjacent"``, each
+    member of a measure with two or more figures states its own maximum and
+    names only the figures beside it, in the given order, that share its scale.
+    """
+    if notes not in SCALE_NOTES:
+        raise ValueError(f"Unknown scale notes style: {notes!r}")
     figure_peaks = figure_peaks or {}
     measures = defaultdict(list)
     for fig in figures:
@@ -240,7 +251,7 @@ def assign_scales(figures, peaks, figure_peaks=None):
                 "step": step,
                 "shared": f"measure:{measure}" if shared else "panels",
             }
-        if len({f["y_scale"]["max"] for f in members}) > 1:
+        if notes == "peers" and len({f["y_scale"]["max"] for f in members}) > 1:
             for fig in members:
                 peers = [
                     f"{format_number(f['y_scale']['max'])} in Figure {f['figure_number']}"
@@ -252,6 +263,29 @@ def assign_scales(figures, peaks, figure_peaks=None):
                     + ", ".join(peers)
                     + "."
                 )
+    if notes == "adjacent":
+        _adjacent_scale_notes(figures, measures)
+
+
+def _adjacent_scale_notes(figures, measures):
+    for index, fig in enumerate(figures):
+        if len(measures[fig["measure"]]) < 2:
+            continue
+        axis = fig["y_scale"]
+        beside = [figures[i] for i in (index - 1, index + 1) if 0 <= i < len(figures)]
+        shared = [
+            f["figure_number"]
+            for f in beside
+            if axis["shared"] != "panels"
+            and f["measure"] == fig["measure"]
+            and f["y_scale"] == axis
+        ]
+        note = f"Y maximum {format_number(axis['max'])}"
+        if shared:
+            note += ", shared with Figure" + (
+                f"s {' and '.join(shared)}" if len(shared) > 1 else f" {shared[0]}"
+            )
+        fig["scale_note"] = note + "."
 
 
 def element(parent, tag, **attrs):
@@ -916,6 +950,23 @@ def _calendar(figure, groups):
     return result
 
 
+def _means_left_out(fig, cells):
+    """Count trailing means a blank year removes from windows inside the calendar."""
+    left = 0
+    for key in fig["groups"]:
+        series = cells[key]
+        years = sorted(series)
+        for year in years:
+            if year - 4 < years[0] or series[year]["partial"]:
+                continue
+            window = [series[y]["value"] for y in range(year - 4, year + 1)]
+            blank = None in window
+            if blank != (series[year]["moving_average"] is None):
+                raise ValueError(f"Inconsistent trailing mean at {key}, {year}")
+            left += blank
+    return left
+
+
 def _describe_coverage(fig, cells, labels):
     """Name selected blank observations and distinguish known empty populations."""
     blank_cells = []
@@ -932,6 +983,28 @@ def _describe_coverage(fig, cells, labels):
     fig.pop("coverage_note", None)
     fig.pop("unavailable_cells", None)
     fig.pop("empty_denominator_cells", None)
+    fig.pop("means_left_out", None)
+    if not fig.get("annual", True):
+        # A trend-only figure draws no annual value; its note counts the means.
+        if empty:
+            fig["empty_denominator_cells"] = empty
+        if missing:
+            fig["unavailable_cells"] = missing
+        left = _means_left_out(fig, cells)
+        if left:
+            fig["means_left_out"] = left
+            one = left == 1
+            clauses = [
+                f"{format_number(left)} five year {'mean is' if one else 'means are'} "
+                f"left out because a year in {'its' if one else 'their'} window is blank."
+            ]
+            if "interactive" in fig:
+                clauses.append(
+                    "The interactive year table identifies the affected series."
+                )
+            fig["coverage_note"] = " ".join(clauses)
+        fig["caption"] = _caption(fig)
+        return
     if missing or empty:
         clauses = []
         if empty:
@@ -947,7 +1020,11 @@ def _describe_coverage(fig, cells, labels):
                 f"Source records are unavailable for {format_number(missing)} "
                 f"annual series {noun}."
             )
-        clauses.append("The chart omits those points and any mean requiring them.")
+        clauses.append(
+            "The chart omits those points and any mean requiring them."
+            if fig.get("means", True)
+            else "The chart omits those points."
+        )
         if "interactive" in fig:
             clauses.append("The interactive year table identifies the affected series.")
         fig["coverage_note"] = " ".join(clauses)
@@ -1037,12 +1114,14 @@ def write_figures(
     previous=None,
     next_part=None,
     coordinate_decimals=2,
+    scale_notes="peers",
 ):
     """Write each SVG/page pair and their manifest from one annual table.
 
     Pass row mappings to write their CSV, or omit rows to read the existing CSV
     declared by the figures. Each part link is a (title, href) pair. The static
     depth appendix rejects part links, window definitions and dash overrides.
+    ``scale_notes`` selects the caption scale sentence (see ``assign_scales``).
     """
     output = Path(output)
     validate_coordinate_decimals(coordinate_decimals)
@@ -1084,11 +1163,17 @@ def write_figures(
     if missing := expected.difference(groups):
         raise ValueError(f"Missing annual chart series: {sorted(missing)}")
     _verify_trends(groups, expected)
-    assign_scales(figures, peaks, _drawn_peaks(figures, groups))
+    assign_scales(figures, peaks, _drawn_peaks(figures, groups), notes=scale_notes)
     dashed_groups = set(dashed_groups)
     artifacts = {}
     for fig in figures:
         cells = _calendar(fig, groups)
+        if not fig.get("annual", True):
+            # A partial year carries no mean, so a trend-only axis stops before it.
+            for series in cells.values():
+                last = max(series)
+                if series[last]["partial"]:
+                    del series[last]
         axis_label = fig.get("xlabel", xlabel)
         if fig.get("layout") == "4x1_shared_x":
             if dashed_groups.intersection(fig["groups"]) or "windows" in fig:
