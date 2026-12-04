@@ -156,6 +156,9 @@ def test_bsee_retrieve_documents_cli_writes_manifest(
         "download_document_queue",
         fake_download_document_queue,
     )
+    # The command module builds its rich Console at import time; pin a wide
+    # width so the manifest path is not folded in narrow non-TTY CI terminals.
+    monkeypatch.setenv("COLUMNS", "500")
 
     # Rich folds a long manifest path at the terminal width; on a runner with a
     # long temporary directory the fold can split the file name. The command

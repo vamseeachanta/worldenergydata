@@ -405,7 +405,13 @@ def build_shared_assets() -> dict[str, bool]:
     # --- copy the self-contained viz HTML as assets ---
     # Prefer the committed site_assets/ copy (what CI publishes); fall back to the
     # gitignored reports/bsee/ scratch output for local-only rebuilds.
-    viz_names = ["julia_well_path_plotly.html", "julia_well_path_threejs.html"]
+    viz_names = [
+        "julia_well_path_plotly.html",
+        "julia_well_path_threejs.html",
+        "mars_ursa_field_architecture_3d.html",
+        "phoenix_typhoon_field_architecture_3d.html",
+        "shenandoah_field_architecture_3d.html",
+    ]
     available_viz: dict[str, bool] = {}
     for name in viz_names:
         for src in (SITE_ASSETS / name, REPORTS / "bsee" / name):

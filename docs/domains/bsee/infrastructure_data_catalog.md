@@ -57,19 +57,25 @@ All platform structures installed on the Outer Continental Shelf (OCS).
 
 ### Structure Type Codes
 
-| Code | Description |
-|------|-------------|
-| FP | Fixed Platform |
-| CT | Caisson / Caisson-type |
-| WP | Well Protector |
-| SP | Single Pile |
-| TLP | Tension Leg Platform |
-| SPAR | Spar Platform |
-| FPS | Floating Production System |
-| FPSO | Floating Production, Storage, Offloading |
-| SS | Subsea Structure |
-| MOPU | Mobile Offshore Production Unit |
-| MIN | Minimal Structure |
+Codes and counts measured in the live file published 2026-11-29 (7,091 rows).
+BSEE publishes no value list for this column. The same list is held in code in
+`worldenergydata.bsee.data.models.structure_types`.
+
+| Code | Description | Rows |
+|------|-------------|------|
+| FIXED | Fixed Platform | 3,796 |
+| CAIS | Caisson | 2,584 |
+| WP | Well Protector | 642 |
+| SEMI | Semisubmersible | 21 |
+| SPAR | Spar | 19 |
+| TLP | Tension Leg Platform | 14 |
+| MTLP | Mini Tension Leg Platform | 5 |
+| MOPU | Mobile Offshore Production Unit | 5 |
+| CT | Compliant Tower | 3 |
+| FPSO | FPSO | 2 |
+
+The slot, deck and completion count columns listed above are not present in
+`mv_platstruc_structures.txt`.
 
 ---
 
