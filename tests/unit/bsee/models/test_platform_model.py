@@ -59,9 +59,18 @@ class TestPlatformStructure:
             area_code="EI",
             block_number="330",
             structure_number="A001",
-            struc_type_code="CT",
+            struc_type_code="CAIS",
         )
         assert ps.structure_type == "Caisson"
+
+    def test_structure_type_ct_is_compliant_tower(self):
+        ps = PlatformStructure(
+            area_code="VK",
+            block_number="786",
+            structure_number="A001",
+            struc_type_code="CT",
+        )
+        assert ps.structure_type == "Compliant Tower"
 
     def test_structure_type_tlp(self):
         ps = PlatformStructure(
@@ -72,14 +81,14 @@ class TestPlatformStructure:
         )
         assert ps.structure_type == "Tension Leg Platform"
 
-    def test_structure_type_subsea(self):
+    def test_structure_type_code_absent_from_the_live_file(self):
         ps = PlatformStructure(
             area_code="EI",
             block_number="330",
             structure_number="A001",
             struc_type_code="SS",
         )
-        assert ps.structure_type == "Subsea Structure"
+        assert ps.structure_type == "Unknown"
 
     def test_structure_type_unknown(self):
         ps = PlatformStructure(
