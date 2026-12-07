@@ -51,7 +51,7 @@ safety-ml = [
 ]
 safety-bert = [
     "torch>=2.0.0",
-    "transformers>=4.35.0",
+    "transformers>=5.20.2",
     "sentencepiece>=0.1.99",
 ]
 

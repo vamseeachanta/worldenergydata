@@ -229,6 +229,44 @@ class TestBertConfig:
 
 
 class TestBertEmbedder:
+    @pytest.mark.parametrize("pooling_strategy", ["cls", "mean"])
+    @pytest.mark.parametrize("dtype_name", ["float32", "float16", "bfloat16"])
+    def test_embedding_dtype_conversion(
+        self, monkeypatch, pooling_strategy, dtype_name
+    ):
+        """Checkpoint dtypes produce finite float32 arrays with pooled values."""
+        dtype = getattr(torch, dtype_name)
+
+        class TypedModel(_FakeModel):
+            def __call__(self, **inputs):
+                output = super().__call__(**inputs)
+                output.last_hidden_state = output.last_hidden_state.to(dtype)
+                return output
+
+        monkeypatch.setattr(
+            "worldenergydata.safety_analysis.nlp.bert_pipeline.AutoModel.from_pretrained",
+            lambda model_name: TypedModel(),
+        )
+        embedder = BertEmbedder(
+            BertConfig(batch_size=2, pooling_strategy=pooling_strategy)
+        )
+        texts = ["safety equipment worn", "helmet", "proper lifting technique"]
+
+        result = embedder.embed_texts(texts)
+
+        expected = []
+        for text in texts:
+            inputs = _FakeTokenizer()([text], "pt", True, 512, True)
+            hidden = TypedModel()(**inputs).last_hidden_state.float()
+            pooled = (
+                hidden[:, 0, :] if pooling_strategy == "cls" else hidden.mean(dim=1)
+            )
+            expected.append(pooled.numpy())
+        assert result.shape == (len(texts), embedder.embedding_dim)
+        assert result.dtype == np.float32
+        assert np.isfinite(result).all()
+        np.testing.assert_allclose(result, np.vstack(expected), rtol=1e-6, atol=1e-7)
+
     def test_embed_texts_returns_numpy(self, embedder):
         """embed_texts() should return a numpy ndarray."""
         texts = ["safety equipment worn correctly"]
