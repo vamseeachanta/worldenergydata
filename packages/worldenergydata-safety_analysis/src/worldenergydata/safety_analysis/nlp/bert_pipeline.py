@@ -162,7 +162,7 @@ class BertEmbedder:
                 outputs = self._model(**inputs)
 
             if self.config.pooling_strategy == "cls":
-                embeddings = outputs.last_hidden_state[:, 0, :].cpu().numpy()
+                embeddings = outputs.last_hidden_state[:, 0, :].float().cpu().numpy()
             else:  # mean pooling
                 mask = inputs["attention_mask"].unsqueeze(-1).float()
                 token_embeddings = outputs.last_hidden_state
@@ -170,7 +170,7 @@ class BertEmbedder:
                     mask = mask.cuda()
                 summed = (token_embeddings * mask).sum(dim=1)
                 counts = mask.sum(dim=1).clamp(min=1e-9)
-                embeddings = (summed / counts).cpu().numpy()
+                embeddings = (summed / counts).float().cpu().numpy()
 
             all_embeddings.append(embeddings)
 

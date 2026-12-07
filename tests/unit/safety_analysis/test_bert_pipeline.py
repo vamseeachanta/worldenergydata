@@ -254,6 +254,39 @@ class TestBertEmbedder:
 
         assert result.shape == (10, embedder.embedding_dim)
 
+    @pytest.mark.parametrize("output_dtype", ["float16", "bfloat16"])
+    @pytest.mark.parametrize("pooling_strategy", ["cls", "mean"])
+    def test_reduced_precision_embeddings_are_float32(
+        self, monkeypatch, output_dtype, pooling_strategy
+    ):
+        """Reduced-precision checkpoints produce NumPy-compatible embeddings."""
+        dtype = getattr(torch, output_dtype)
+
+        class ReducedPrecisionModel(_FakeModel):
+            def __call__(self, **inputs):
+                outputs = super().__call__(**inputs)
+                outputs.last_hidden_state = outputs.last_hidden_state.to(dtype)
+                return outputs
+
+        embedder = BertEmbedder(BertConfig(pooling_strategy=pooling_strategy))
+        monkeypatch.setattr(embedder, "_model", ReducedPrecisionModel())
+        texts = ["safety equipment worn", "safe"]
+
+        result = embedder.embed_texts(texts)
+
+        inputs = embedder._tokenizer(
+            texts, return_tensors="pt", truncation=True, max_length=512, padding=True
+        )
+        hidden = embedder._model(**inputs).last_hidden_state.float()
+        if pooling_strategy == "cls":
+            expected = hidden[:, 0, :]
+        else:
+            mask = inputs["attention_mask"].unsqueeze(-1).float()
+            expected = (hidden * mask).sum(dim=1) / mask.sum(dim=1)
+        assert result.dtype == np.float32
+        assert result.shape == (len(texts), embedder.embedding_dim)
+        np.testing.assert_allclose(result, expected.numpy())
+
     def test_mean_pooling(self):
         """Mean pooling strategy should produce different embeddings than CLS."""
         config_cls = BertConfig(

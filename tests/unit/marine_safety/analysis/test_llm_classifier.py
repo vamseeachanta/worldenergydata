@@ -45,6 +45,47 @@ EDGE_CASE_TEXTS = [
 ]
 
 
+def test_zero_shot_pipeline_accepts_cpu_device():
+    """Exercise the installed pipeline API with local weights and no download."""
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+    from transformers import (
+        BertConfig,
+        BertForSequenceClassification,
+        PreTrainedTokenizerFast,
+        pipeline,
+    )
+
+    backend = Tokenizer(WordLevel({"[UNK]": 0, "[PAD]": 1}, unk_token="[UNK]"))
+    backend.pre_tokenizer = Whitespace()
+    tokenizer = PreTrainedTokenizerFast(
+        tokenizer_object=backend, unk_token="[UNK]", pad_token="[PAD]"
+    )
+    config = BertConfig(
+        vocab_size=2,
+        hidden_size=8,
+        intermediate_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        label2id={"contradiction": 0, "neutral": 1, "entailment": 2},
+        id2label={0: "contradiction", 1: "neutral", 2: "entailment"},
+    )
+    classifier = pipeline(
+        "zero-shot-classification",
+        model=BertForSequenceClassification(config),
+        tokenizer=tokenizer,
+        device=-1,
+    )
+
+    result = classifier("hatch left open", ["hatch incident", "other"])
+
+    assert classifier.device.type == "cpu"
+    assert set(result["labels"]) == {"hatch incident", "other"}
+    assert all(0.0 <= score <= 1.0 for score in result["scores"])
+    assert sum(result["scores"]) == pytest.approx(1.0)
+
+
 class TestLLMClassifierInitialization:
     """Test suite for LLM classifier initialization and model loading."""
 
