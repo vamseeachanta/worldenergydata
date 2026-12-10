@@ -7,7 +7,7 @@ from typing import Any
 
 import pandas as pd
 
-from worldenergydata.fdas.adapters.field_concept_normalizer import (
+from worldenergydata.fieldecon.adapters.field_concept_normalizer import (
     FieldMapEntry,
     FieldMetaMapping,
     to_field_concept,

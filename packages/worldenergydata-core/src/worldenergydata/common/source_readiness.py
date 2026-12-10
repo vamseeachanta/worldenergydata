@@ -1,4 +1,4 @@
-"""Read-only BSEE/FDAS CSV readiness evidence for well-operations runs.
+"""Read-only BSEE/FieldEcon CSV readiness evidence for well-operations runs.
 
 Contract: https://github.com/vamseeachanta/worldenergydata/issues/451
 This bounded slice inspects explicitly selected catalog entries, never refreshes
@@ -20,8 +20,8 @@ Example::
 Freshness is elapsed time <= the caller's maximum age, with future vintages
 rejected. No standard prescribes a default age here; the intended-use criterion
 is a required input. Entity mappings are explicit caller assertions about column
-semantics, confirmed only for columns with observed nonblank values. For FDAS
-column names see fdas/adapters/bsee_adapter.py (WellDataAdapter and
+semantics, confirmed only for columns with observed nonblank values. For FieldEcon
+column names see fieldecon/adapters/bsee_adapter.py (WellDataAdapter and
 ProductionDataAdapter); other source schemas require their own mappings.
 """
 
@@ -121,8 +121,8 @@ def probe_source(
     supplied data root are rejected. External roots require ``local_only=True``
     from the caller and ``allow_local=True`` for consumption eligibility.
     """
-    if source not in {"bsee", "fdas"}:
-        raise ValueError("source must be bsee or fdas")
+    if source not in {"bsee", "fieldecon"}:
+        raise ValueError("source must be bsee or fieldecon")
     if any(type(flag) is not bool for flag in (sampled, local_only, allow_local)):
         raise ValueError("scope flags must be explicit booleans")
     if max_age < timedelta(0):

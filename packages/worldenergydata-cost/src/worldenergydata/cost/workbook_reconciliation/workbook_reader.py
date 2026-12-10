@@ -198,7 +198,7 @@ def _project(summary, row, assumptions, project_sheet):
     return {
         "project": project,
         "system": system,
-        "vintage": "FDAS_V30",
+        "vintage": "CLIENT_A_V30",
         "provenance": "workbook_assumption",
         "unit": "USD",
         "currency": "USD",
@@ -225,7 +225,7 @@ def _project(summary, row, assumptions, project_sheet):
 
 def reconcile_workbooks(root, contract):
     inventory = freeze_inventory(root, contract)
-    if contract["vintage"] != "FDAS_V30":
+    if contract["vintage"] != "CLIENT_A_V30":
         raise ValueError("V50 adoption is outside this reconciliation")
     snapshots = {name: (root / name).read_bytes() for name in inventory["workbooks"]}
     if any(

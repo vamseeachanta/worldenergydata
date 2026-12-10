@@ -8,13 +8,13 @@
 
 ## Summary
 
-Reproduced Roy's FDAS V30 lower tertiary financial results using raw BSEE OGOR production data. Production totals match the V30 golden baseline within ±0.1% tolerance for all 7 producing developments.
+Reproduced client-a's V30 lower tertiary financial results using raw BSEE OGOR production data. Production totals match the V30 golden baseline within ±0.1% tolerance for all 7 producing developments.
 
 ## Phase A: V30 Determinism
 
 **Result: PASS (21/21 tests)**
 
-Verified that Roy's V30 output (`financial_project_summary.xlsx`) matches the captured golden baseline (`golden_baseline_v30.yml`). The baseline is stable and correctly captured.
+Verified that client-a's V30 output (`financial_project_summary.xlsx`) matches the captured golden baseline (`golden_baseline_v30.yml`). The baseline is stable and correctly captured.
 
 | Test Class | Tests | Result |
 |---|---|---|
@@ -40,7 +40,7 @@ Reproduced V30 production totals from raw BSEE OGOR zip files using V30 lease ma
 
 ### Residual Deltas Explained
 
-- **Jack St Malo (+0.03%)**: Minor well-test production (2006/2012/2013) included in OGOR but excluded by Roy at the well level. Within tolerance.
+- **Jack St Malo (+0.03%)**: Minor well-test production (2006/2012/2013) included in OGOR but excluded by client-a at the well level. Within tolerance.
 - **Julia (-0.001%)**: Rounding difference at the well aggregation level. Within tolerance.
 - **All others**: Exact match (0.00%).
 
@@ -50,7 +50,7 @@ Reproduced V30 production totals from raw BSEE OGOR zip files using V30 lease ma
 |---|---|---|
 | BSEE OGOR-A zips | `data/modules/bsee/zip/historical_production_yearly/` | 2026-01-30 |
 | V30 Golden Baseline | `config/analysis/lower_tertiary/golden_baseline_v30.yml` | 2026-01-30 |
-| V30 Source Files | `docs/modules/bsee/analysis/production/FDAS_V30/` | FDAS V30 (Oct 2024) |
+| V30 Source Files | `docs/modules/bsee/analysis/production/CLIENT_A_V30/` | client-a V30 (Oct 2024) |
 
 ## Tolerances Applied
 
@@ -58,15 +58,15 @@ Reproduced V30 production totals from raw BSEE OGOR zip files using V30 lease ma
 |---|---|---|
 | Production | ±0.1% | golden_baseline_v30.yml |
 | Revenue | ±0.1% | golden_baseline_v30.yml |
-| NPV | ±1.0% | FDAS spec |
-| MIRR | ±0.1% abs | FDAS spec |
+| NPV | ±1.0% | FieldEcon spec |
+| MIRR | ±0.1% abs | FieldEcon spec |
 | Cashflow | ±0.5% | golden_baseline_v30.yml |
 
 ## Test Artifacts
 
 | File | Purpose |
 |---|---|
-| `tests/modules/fdas/validation/test_v30_determinism.py` | Phase A: 21 determinism tests |
+| `tests/modules/fieldecon/validation/test_v30_determinism.py` | Phase A: 21 determinism tests |
 | `tests/modules/lower_tertiary/test_repeatability_v30.py` | Phase B: 12 repeatability tests |
 | `src/worldenergydata/analysis/lower_tertiary/v30_reproducer.py` | V30-aligned production reproducer |
 | `config/analysis/lower_tertiary/golden_baseline_v30.yml` | Structured golden baseline |

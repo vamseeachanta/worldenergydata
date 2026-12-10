@@ -1,8 +1,17 @@
 #!/bin/bash
 # Download IMO GISIS data year by year to avoid timeouts
 
-USERNAME="vamseeachanta"
-PASSWORD="rose109@Gudda"
+# Login: IMO_USERNAME and IMO_PASSWORD, from the environment or the git-ignored
+# private settings file (docs/private-settings.md).
+SETTINGS="${WED_PRIVATE_SETTINGS:-config/private/settings.env}"
+if [ -f "$SETTINGS" ]; then
+    set -a
+    . "$SETTINGS"
+    set +a
+fi
+: "${IMO_USERNAME:?set it in $SETTINGS (docs/private-settings.md)}"
+: "${IMO_PASSWORD:?set it in $SETTINGS (docs/private-settings.md)}"
+export IMO_USERNAME IMO_PASSWORD
 
 echo "=========================================="
 echo "IMO GISIS Year-by-Year Download"
@@ -22,8 +31,7 @@ for YEAR in $(seq $START_YEAR $END_YEAR); do
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
     # Run download for single year with timeout
-    IMO_USERNAME="$USERNAME" IMO_PASSWORD="$PASSWORD" \
-        timeout 120 python3 scripts/download_imo_gisis_authenticated.py \
+    timeout 120 python3 scripts/download_imo_gisis_authenticated.py \
         --start-year $YEAR \
         --end-year $YEAR \
         2>&1 | tee -a /tmp/imo_download_$YEAR.log

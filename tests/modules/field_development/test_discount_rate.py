@@ -20,8 +20,8 @@ Exact assertions target pack E4's one-decimal output, not an extra tolerance.
 import pandas as pd
 import pytest
 
-from worldenergydata.fdas.core import config
 from worldenergydata.field_development import FieldConcept, estimate_economics
+from worldenergydata.fieldecon.core import config
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 # # Operator cost benchmarking from annual disclosures
 #
 # ## What this is
-# Historical operator CAPEX seed data, derived through the FDAS disclosure API,
+# Historical operator CAPEX seed data, derived through the FieldEcon disclosure API,
 # and nominal sanction-cost cohorts. The HTML needs no external assets.
 #
 # ## What this is not yet
@@ -29,7 +29,7 @@ from worldenergydata.cost.reporting.benchmark_report import (
     build_report_facts,
     write_report,
 )
-from worldenergydata.fdas.api import DisclosureAnalyticsQuery
+from worldenergydata.fieldecon.api import DisclosureAnalyticsQuery
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # Report edition is pinned to the seed retrieval date; no wall-clock calls.
@@ -62,7 +62,7 @@ for row in operator_view:
 # %% [markdown]
 # ## Annual operator profiles
 # Illustrative seed — not yet ingested. These tabular views use the same
-# FDAS-derived facts as the HTML. Raw YoY changes remain ungated; qualified
+# FieldEcon-derived facts as the HTML. Raw YoY changes remain ungated; qualified
 # changes and restatement status retain their explicit pending indicators.
 
 # %%

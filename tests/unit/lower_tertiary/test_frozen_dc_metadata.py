@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-VINTAGE = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+VINTAGE = REPO / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
 SIDECAR = VINTAGE / "drilling_and_completion_days.provenance.json"
 
 

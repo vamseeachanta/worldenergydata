@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from worldenergydata.fdas.adapters.contract import to_fdas_production
+from worldenergydata.fieldecon.adapters.contract import to_fieldecon_production
 from worldenergydata.production.unified.adapters.ukcs_adapter import UkcsAdapter
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
 from worldenergydata.ukcs.production.field_production import UKCSFieldProductionLoader
@@ -90,15 +90,15 @@ def test_fetch_transforms_nsta_loader_output_to_standard_columns():
     assert "field" not in out.columns
 
 
-def test_fetch_output_is_accepted_by_fdas_production_contract():
+def test_fetch_output_is_accepted_by_fieldecon_production_contract():
     adapter = UkcsAdapter(loader=FixtureNstaLoader())
 
     unified = adapter.fetch(ProductionQuery(regions=["ukcs"], fields=["Forties"]))
-    fdas = to_fdas_production(unified)
+    fieldecon = to_fieldecon_production(unified)
 
-    assert list(fdas["DEV_NAME"].unique()) == ["Forties"]
-    assert list(fdas["YEAR_MONTH"]) == ["1975-09", "1975-10"]
-    assert fdas["MONTHLY_WATER_BBL"].notna().all()
+    assert list(fieldecon["DEV_NAME"].unique()) == ["Forties"]
+    assert list(fieldecon["YEAR_MONTH"]) == ["1975-09", "1975-10"]
+    assert fieldecon["MONTHLY_WATER_BBL"].notna().all()
 
 
 def test_fetch_all_uses_loader_all_path_when_no_field_filter():
@@ -129,12 +129,12 @@ def test_default_synthetic_surface_still_lists_benchmark_fields():
 
 
 @pytest.mark.parametrize("condensate", [62.898, 0.0, None])
-def test_loader_condensate_reaches_standard_columns_and_fdas(condensate):
+def test_loader_condensate_reaches_standard_columns_and_fieldecon(condensate):
     """Hand calculation: synthetic 10 m3 * 6.2898 = 62.898 bbl.
 
     NIST SP 811 Appendix B.8 petroleum-barrel entry supports the shared
     rounded volume factor. Explicit zero and unknown remain distinct.
-    FDAS has no condensate column; oil remains unmodified by condensate.
+    FieldEcon has no condensate column; oil remains unmodified by condensate.
     """
 
     class ComponentLoader:
@@ -158,17 +158,17 @@ def test_loader_condensate_reaches_standard_columns_and_fdas(condensate):
         assert pd.isna(out.loc[0, "condensate_bbl"])
     else:
         assert out.loc[0, "condensate_bbl"] == condensate
-    fdas = to_fdas_production(out)
-    assert fdas.loc[0, "MONTHLY_OIL_BBL"] == 0
-    assert pd.isna(fdas.loc[0, "MONTHLY_GAS_MCF"])
-    assert pd.isna(fdas.loc[0, "MONTHLY_WATER_BBL"])
+    fieldecon = to_fieldecon_production(out)
+    assert fieldecon.loc[0, "MONTHLY_OIL_BBL"] == 0
+    assert pd.isna(fieldecon.loc[0, "MONTHLY_GAS_MCF"])
+    assert pd.isna(fieldecon.loc[0, "MONTHLY_WATER_BBL"])
 
 
-def test_raw_condensate_survives_loader_to_fdas_bridge():
+def test_raw_condensate_survives_loader_to_fieldecon_bridge():
     """Hand calculation: 10 m3 * 6.2898 = 62.898 bbl (NIST SP 811 B.8).
 
     Only the source volume supports condensate; absent oil/gas/water stay
-    unknown in both unified and FDAS frames. A non-default index is retained
+    unknown in both unified and FieldEcon frames. A non-default index is retained
     correctly through normalization.
     """
 
@@ -188,9 +188,9 @@ def test_raw_condensate_survives_loader_to_fdas_bridge():
     out = UkcsAdapter(loader=RawLoader()).fetch(ProductionQuery(regions=["ukcs"]))
     assert out.loc[0, "condensate_bbl"] == pytest.approx(62.898)
     assert list(out) == list(STANDARD_COLUMNS)
-    fdas = to_fdas_production(out)
+    fieldecon = to_fieldecon_production(out)
     assert (
-        fdas[["MONTHLY_OIL_BBL", "MONTHLY_GAS_MCF", "MONTHLY_WATER_BBL"]]
+        fieldecon[["MONTHLY_OIL_BBL", "MONTHLY_GAS_MCF", "MONTHLY_WATER_BBL"]]
         .isna()
         .all()
         .all()

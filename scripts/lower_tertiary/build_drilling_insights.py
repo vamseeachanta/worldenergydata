@@ -30,7 +30,7 @@ from lower_tertiary.war_methodology import methodology_html
 
 DEFAULT_SOURCE = (
     PROJECT_ROOT
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
     / "drilling_and_completion_days.xlsx"
 )
 REPORTS_DIR = PROJECT_ROOT / "reports/lower_tertiary"

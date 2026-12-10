@@ -1,6 +1,6 @@
 # Fiscal revenue and discounted cashflow
 
-The FDAS cashflow engine uses fiscal-deck oil markers and annual discount rates
+The FieldEcon cashflow engine uses fiscal-deck oil markers and annual discount rates
 for pre-tax economics. A fiscal run requires explicit prices in USD/BBL;
 missing observations and incompatible currencies raise `CashflowError`.
 Income-tax terms remain metadata, so after-tax country parity is not established.

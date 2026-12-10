@@ -1,6 +1,6 @@
 # Shared decline and NPV calculations
 
-Production forecasts, FDAS, economics schedules and dashboard metrics share the
+Production forecasts, FieldEcon, economics schedules and dashboard metrics share the
 numerical equations in `worldenergydata.common.decline` and
 `worldenergydata.common.finance`. Existing domain entry points retain their
 fitting, calendar conversion, trimming and result formats.
@@ -38,17 +38,17 @@ existing input validation and policies for invalid rates or arrays.
 | Entry point | Convention retained |
 | --- | --- |
 | `economics.dcf.calculate_npv` | Schedule labels do not change equally spaced discount indices; returns `NPVResult` and components. |
-| `fdas.core.financial.calculate_npv` | Annual effective discount input; monthly conversion by compounding; first flow at time zero. |
-| `fdas.core.financial.calculate_trimmed_npv` | Explicitly trims and re-bases the existing significant-flow range. |
+| `fieldecon.core.financial.calculate_npv` | Annual effective discount input; monthly conversion by compounding; first flow at time zero. |
+| `fieldecon.core.financial.calculate_trimmed_npv` | Explicitly trims and re-bases the existing significant-flow range. |
 | `bsee.analysis.financial.cash_flow_calculator.calculate_npv` | Input rate is already monthly. |
 | Dashboard NPV helpers | Input rate is per cash-flow period; field capex is deducted at time zero. |
 | `production.forecast.ArpsDeclineCurve` | Existing fitting, bounds, EUR and result schema; forecast begins at month one. |
-| `fdas.data.production.ProductionForecaster` | Exponential accepts effective annual decline; hyperbolic accepts nominal annual decline and begins at time zero. |
+| `fieldecon.data.production.ProductionForecaster` | Exponential accepts effective annual decline; hyperbolic accepts nominal annual decline and begins at time zero. |
 | Dashboard `DeclineCurveAnalyzer` | Nominal annual decline converted to monthly; fitted curve begins at zero and forecast at month one. |
 
 For effective annual decline `d`, the exponential adapter obtains
 `D = -ln(1-d)` by evaluating the sourced exponential equation at one year.
-The calendar conversion uses twelve months per year, as in the existing FDAS
+The calendar conversion uses twelve months per year, as in the existing FieldEcon
 adapter. Complete depletion retains the initial rate at time zero and gives
 zero thereafter. A dashboard hyperbolic forecast with `b=0` now uses the
 exponential limit rather than dividing by zero.

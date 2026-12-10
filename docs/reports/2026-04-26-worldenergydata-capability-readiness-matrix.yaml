@@ -46,7 +46,7 @@ modules:
     docs_examples:
       - notebooks/quickstart_bsee.py
       - docs/modules/bsee/
-      - examples/fdas_complete_workflow.py (consumer)
+      - examples/fieldecon_complete_workflow.py (consumer)
     related_issues: [266, 267, 326, 313, 327, 328, 124, 128]
     readiness_lane: execution-ready
     evidence_notes: "Largest test count in repo. CLI most fully fleshed out (28 KB). Catalog data is mostly samples — full BSEE drop requires `make data`."
@@ -227,13 +227,13 @@ modules:
       test_file_count_on_disk: 10
     data_catalog:
       module_present: false
-      notes: "Consumes BSEE/FDAS-derived enhanced well data."
+      notes: "Consumes BSEE/FieldEcon-derived enhanced well data."
     scheduler:
       manifest_in_scheduler: false
     docs_examples: []
     related_issues: []
     readiness_lane: planning-needed
-    evidence_notes: "Programmatic only; downstream consumer of bsee + fdas."
+    evidence_notes: "Programmatic only; downstream consumer of bsee + fieldecon."
 
   - module: hse
     source_paths:
@@ -349,19 +349,19 @@ modules:
     related_issues: []
     readiness_lane: execution-ready
 
-  - module: fdas
+  - module: fieldecon
     source_paths:
-      - src/worldenergydata/fdas/
-      - src/worldenergydata/fdas/core/
-      - src/worldenergydata/fdas/analysis/
-      - src/worldenergydata/fdas/adapters/
-      - src/worldenergydata/fdas/data/
-      - src/worldenergydata/fdas/reports/
+      - src/worldenergydata/fieldecon/
+      - src/worldenergydata/fieldecon/core/
+      - src/worldenergydata/fieldecon/analysis/
+      - src/worldenergydata/fieldecon/adapters/
+      - src/worldenergydata/fieldecon/data/
+      - src/worldenergydata/fieldecon/reports/
     cli_entrypoints:
-      - "worldenergydata fdas (registered)"
-      - file: src/worldenergydata/cli/commands/fdas.py
+      - "worldenergydata fieldecon (registered)"
+      - file: src/worldenergydata/cli/commands/fieldecon.py
     tests:
-      directory: tests/unit/fdas/
+      directory: tests/unit/fieldecon/
       test_file_count_on_disk: 13
     data_catalog:
       module_present: true
@@ -371,8 +371,8 @@ modules:
       manifest_in_scheduler: false
       notes: "Consumes bsee output."
     docs_examples:
-      - notebooks/quickstart_fdas.py
-      - examples/fdas_complete_workflow.py
+      - notebooks/quickstart_fieldecon.py
+      - examples/fieldecon_complete_workflow.py
     related_issues: []
     readiness_lane: execution-ready
 

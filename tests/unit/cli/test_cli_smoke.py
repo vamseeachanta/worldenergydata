@@ -49,7 +49,7 @@ def test_root_help_info_and_version_are_bounded_safe():
         ("info",),
         ("version",),
         ("landman", "--help"),
-        ("fdas", "--help"),
+        ("fieldecon", "--help"),
     ]
 
     for command in commands:
@@ -71,7 +71,7 @@ def test_info_lists_all_registered_public_subapps():
         "dashboard",
         "eia",
         "marine-safety",
-        "fdas",
+        "fieldecon",
         "lower-tertiary",
         "forecast",
         "sodir",

@@ -16,14 +16,14 @@ from worldenergydata.canada.development_wells import (
     DevelopmentWell,
     summarize_field_wells,
 )
-from worldenergydata.fdas.adapters.field_concept_normalizer import (
+from worldenergydata.fieldecon.adapters.field_concept_normalizer import (
     FieldMapEntry,
     FieldMetaMapping,
     dev_system_from_water_depth_m,
     number_from,
     to_field_concept,
 )
-from worldenergydata.fdas.core.config import DEFAULT_ASSUMPTIONS
+from worldenergydata.fieldecon.core.config import DEFAULT_ASSUMPTIONS
 
 # Representative water depth (m) per NL offshore field (C-NLOER / public record).
 # Legacy fallback only: assumed, based on previous experience; not a measured

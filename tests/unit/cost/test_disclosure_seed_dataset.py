@@ -3,10 +3,10 @@
 from worldenergydata.cost.data_collection.disclosure_seed_dataset import (
     load_seed_disclosure_records,
 )
-from worldenergydata.fdas.api import DisclosureAnalyticsQuery
+from worldenergydata.fieldecon.api import DisclosureAnalyticsQuery
 
 
-def test_seed_has_cited_series_and_flows_through_fdas():
+def test_seed_has_cited_series_and_flows_through_fieldecon():
     """Chevron 2023 annual report, Financial Highlights (USD million).
 
     CAPEX 2022 = 11,974; 2023 = 15,829. Independent subtraction gives

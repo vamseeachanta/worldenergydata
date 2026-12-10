@@ -656,8 +656,29 @@ def _load_quarantine(path: Path = _QUARANTINE_FILE) -> Dict[str, tuple]:
     return entries
 
 
+_CLIENT_A_V30 = (
+    Path(__file__).parent.parent / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
+)
+
+
+def _tests_needing_absent_workbooks():
+    """Entries of requires_client_a_v30.txt, or nothing when the folder is present."""
+    if _CLIENT_A_V30.is_dir():
+        return frozenset()
+    lines = (Path(__file__).parent / "requires_client_a_v30.txt").read_text(
+        encoding="utf-8"
+    )
+    return frozenset(
+        line for line in lines.splitlines() if line and not line.startswith("#")
+    )
+
+
 def pytest_collection_modifyitems(config, items):
-    """Apply the quarantine list and the fast-gate artifact-currency skip."""
+    """Apply the quarantine list, the private-workbook skip and the fast-gate skip."""
+    needs_workbooks = _tests_needing_absent_workbooks()
+    workbook_skip = pytest.mark.skip(
+        reason="needs the private client-a V30 workbooks (docs/private-settings.md)"
+    )
     quarantine = _load_quarantine()
     fast_gate = os.environ.get(_FAST_GATE_ENV) == "1"
     currency_skip = pytest.mark.skip(
@@ -672,6 +693,9 @@ def pytest_collection_modifyitems(config, items):
                 dropped.append(item)
                 continue
             item.add_marker(pytest.mark.xfail(reason=reason, strict=False))
+        node = item.nodeid.split("[", 1)[0].replace("\\", "/")
+        if node in needs_workbooks or node.split("::", 1)[0] in needs_workbooks:
+            item.add_marker(workbook_skip)
         if fast_gate and item.get_closest_marker("artifact_currency"):
             item.add_marker(currency_skip)
         kept.append(item)
@@ -688,7 +712,7 @@ def pytest_ignore_collect(collection_path, config):
         tests/
         ├── unit/           # Module-grouped unit tests
         │   ├── bsee/
-        │   ├── fdas/
+        │   ├── fieldecon/
         │   ├── marine_safety/
         │   ├── hse/
         │   ├── reporting/

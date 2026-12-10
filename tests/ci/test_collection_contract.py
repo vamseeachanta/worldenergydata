@@ -43,7 +43,7 @@ def test_duplicate_basenames_collect(pytester):
 @pytest.mark.parametrize(
     "relative_path",
     [
-        "tests/modules/fdas/integration/test_end_to_end.py",
+        "tests/modules/fieldecon/integration/test_end_to_end.py",
         "tests/modules/sodir-integration/test_api_client.py",
         "tests/modules/sodir-integration/test_cross_regional_validation.py",
         "tests/modules/sodir-integration/test_integration.py",
@@ -108,7 +108,7 @@ def test_type_curve_implementations_are_available(name):
 
 
 def test_financial_dependency_is_required_at_runtime():
-    """The root requires FDAS, which requires numpy-financial without extras."""
+    """The root requires FieldEcon, which requires numpy-financial without extras."""
     try:
         import tomllib
     except ModuleNotFoundError:
@@ -119,10 +119,10 @@ def test_financial_dependency_is_required_at_runtime():
             requirements = tomllib.load(stream)["project"]["dependencies"]
         return {requirement.split(">=")[0] for requirement in requirements}
 
-    assert "worldenergydata-fdas" in dependencies(REPO_ROOT / "pyproject.toml")
+    assert "worldenergydata-fieldecon" in dependencies(REPO_ROOT / "pyproject.toml")
     assert "numpy-financial" in dependencies(
-        REPO_ROOT / "packages/worldenergydata-fdas/pyproject.toml"
+        REPO_ROOT / "packages/worldenergydata-fieldecon/pyproject.toml"
     )
-    from worldenergydata.fdas.core import financial
+    from worldenergydata.fieldecon.core import financial
 
     assert financial.npf.__name__ == "numpy_financial"

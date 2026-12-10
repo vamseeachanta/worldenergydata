@@ -2861,7 +2861,7 @@
     "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged.",
     "sources": [
       {
-        "path": "docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx",
+        "path": "docs/modules/bsee/analysis/production/CLIENT_A_V30/drilling_and_completion_days.xlsx",
         "rows_used": 217,
         "sha256": "3ecfa1128b33edf73db3a793f8839c98c50bc27184487a8af579c5ef22795e7f"
       },

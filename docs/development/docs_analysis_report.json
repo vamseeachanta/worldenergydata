@@ -86,8 +86,8 @@
       "docs\\raw_data\\bsee\\data_exploration.md",
       "docs\\raw_data\\wa\\intro.md",
       "tests\\modules\\bsee\\analysis\\README_GitHub_Issue_39.md",
-      "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
-      "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt",
+      "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
+      "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt",
       "docs\\modules\\bsee\\_legacy\\code\\mitra\\calculations\\Datatypes file.txt",
       "docs\\modules\\bsee\\_legacy\\code\\mitra\\calculations\\PaleogeneEpochs.txt",
       "docs\\modules\\bsee\\_legacy\\code\\mitra\\data\\BoreholeRawData\\mv_boreholes.txt",
@@ -146,7 +146,7 @@
       "docs\\modules\\equipment\\anchor\\calculation.md",
       "docs\\modules\\equipment\\x_tree\\x_tree.md",
       "docs\\reference\\index.md",
-      "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt"
+      "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt"
     ],
     "data-sources/onshore": [
       "docs\\modules\\marketing\\marketing.md",
@@ -766,22 +766,22 @@
       "confidence": 6.75,
       "action": "migrate"
     },
-    "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt": {
-      "old_path": "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
+    "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt": {
+      "old_path": "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
       "new_path": "docs/data-sources/bsee/mv_war_boreholes_view.lease.txt",
       "category": "data-sources/bsee",
       "confidence": 2.25,
       "action": "migrate"
     },
-    "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt": {
-      "old_path": "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt",
+    "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt": {
+      "old_path": "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt",
       "new_path": "docs/data-sources/bsee/mv_war_main.txt",
       "category": "data-sources/bsee",
       "confidence": 3.75,
       "action": "migrate"
     },
-    "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt": {
-      "old_path": "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt",
+    "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt": {
+      "old_path": "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main_prop_remark.lease.txt",
       "new_path": "docs/data-sources/equipment/mv_war_main_prop_remark.lease.txt",
       "category": "data-sources/equipment",
       "confidence": 10.5,

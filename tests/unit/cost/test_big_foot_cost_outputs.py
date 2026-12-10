@@ -131,7 +131,7 @@ def test_big_foot_output_contains_all_required_accounting_lanes(
         "aggregate_reconciliation",
         "scenario_allocation",
         "implied_project_total",
-        "fdas_total",
+        "fieldecon_total",
         "trace_event",
     } <= kinds
     assert all(
@@ -210,23 +210,25 @@ def test_report_trace_has_no_interpolated_years(source_repo, tmp_path) -> None:
     assert all(row["source_locator"] for row in trace)
 
 
-def test_fdas_bridge_and_opex_separation_render_exactly(source_repo, tmp_path) -> None:
+def test_fieldecon_bridge_and_opex_separation_render_exactly(
+    source_repo, tmp_path
+) -> None:
     output, _, _ = _build(source_repo, tmp_path)
     text, rows = (output / HTML_REL).read_text(encoding="utf-8"), _rows(output)
     assert "2,730.0 + 965.6 + 821.7 = 4,517.3 USD MM" in text
     assert "267,482,624 USD" in text and "790,000,000 USD" in text
-    total = [row for row in rows if row["row_kind"] == "fdas_total"]
+    total = [row for row in rows if row["row_kind"] == "fieldecon_total"]
     assert len(total) == 1 and total[0]["total_mm"] == "4517.3"
-    fdas = [row for row in rows if row["row_kind"] == "fdas_assumption"]
-    assert {row["source_locator"] for row in fdas} == {
+    fieldecon = [row for row in rows if row["row_kind"] == "client_a_assumption"]
+    assert {row["source_locator"] for row in fieldecon} == {
         "Project_Summary!J3",
         "Project_Summary!K3",
         "Project_Summary!L3",
     }
-    assert {row["assumption_vintage"] for row in fdas} == {"FDAS_V30"}
-    assert {row["comparison_eligibility"] for row in fdas} == {"ineligible"}
+    assert {row["assumption_vintage"] for row in fieldecon} == {"CLIENT_A_V30"}
+    assert {row["comparison_eligibility"] for row in fieldecon} == {"ineligible"}
     assert all(
-        row["rounding_policy"] == "native_USD_divided_by_1000000" for row in fdas
+        row["rounding_policy"] == "native_USD_divided_by_1000000" for row in fieldecon
     )
 
 
@@ -338,7 +340,7 @@ def test_big_foot_outputs_are_byte_deterministic(source_repo, tmp_path) -> None:
 def test_source_workbooks_are_byte_unchanged_after_build(source_repo, tmp_path) -> None:
     output, root, _ = _build(source_repo, tmp_path)
     assert output.exists()
-    prefix = root / "docs/modules/bsee/analysis/production/FDAS_V30"
+    prefix = root / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
     assert {name: _digest(prefix / name) for name in WORKBOOK_HASHES} == WORKBOOK_HASHES
 
 

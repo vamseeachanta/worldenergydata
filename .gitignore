@@ -265,7 +265,7 @@ data/bsee/
 # Large docs (regenerable or legacy)
 docs/data_science/*.pdf
 docs/data_science/ref/*.pdf
-docs/modules/bsee/data/SME_Roy_attachments/
+docs/modules/bsee/data/SME_attachments/
 docs/modules/bsee/_legacy/
 docs/modules/bsee/legacy/
 docs/modules/bsee/superseded/
@@ -358,3 +358,8 @@ public/
 examples/workflows/ukcs-reference-report/outputs/*
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_report.html
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_facts.json
+
+# Private material: never tracked here (docs/private-settings.md)
+config/private/
+docs/modules/bsee/analysis/production/CLIENT_A_V30/
+docs/modules/bsee/communications/email-review/

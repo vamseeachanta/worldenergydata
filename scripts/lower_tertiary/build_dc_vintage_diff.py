@@ -33,7 +33,7 @@ from lower_tertiary.dc_provenance import (
 from lower_tertiary.frozen_dc_metadata import load_frozen
 
 REPO = Path(__file__).resolve().parents[2]
-V30_DIR = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+V30_DIR = REPO / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
 FROZEN_XLSX = V30_DIR / "drilling_and_completion_days.xlsx"
 CANDIDATE_CSV = V30_DIR / "drilling_and_completion_days_v21_kc.csv"
 OUT_CSV = REPO / "reports/lower_tertiary/data/dc_vintage_diff.csv"

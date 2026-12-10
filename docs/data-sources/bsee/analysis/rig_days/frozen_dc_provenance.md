@@ -22,7 +22,7 @@ in repository revision `7493f54316cc1d1ee5b5813afe69c90c873c04e7`. The archived
 source can be inspected without changing the worktree:
 
 ```bash
-git show 7493f54316cc1d1ee5b5813afe69c90c873c04e7:docs/modules/bsee/analysis/production/FDAS_V30/extract_drilling_completion_days.py
+git show 7493f54316cc1d1ee5b5813afe69c90c873c04e7:docs/modules/bsee/analysis/production/CLIENT_A_V30/extract_drilling_completion_days.py
 ```
 
 This revision is the source edition for the following rules and constants:
@@ -88,7 +88,7 @@ The builder defaults to the JSON sidecar beside the frozen workbook. An explicit
 metadata path is also supported:
 
 ```bash
-python scripts/lower_tertiary/build_dc_vintage_diff.py --frozen-metadata docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.provenance.json
+python scripts/lower_tertiary/build_dc_vintage_diff.py --frozen-metadata docs/modules/bsee/analysis/production/CLIENT_A_V30/drilling_and_completion_days.provenance.json
 ```
 
 In Python, `lower_tertiary.frozen_dc_metadata.load_frozen(workbook, metadata_path)`

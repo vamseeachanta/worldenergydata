@@ -281,7 +281,7 @@ The additional search covered tracked Python files across the whole repository, 
 | Candidate / classification | Source evidence |
 | --- | --- |
 | Independent hyperbolic rate function: `ArpsDeclineCurve._rate_fn` returns its own formula | [packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py:L260-L277] |
-| Independent rate computation: `ProductionForecaster.hyperbolic_decline`; time converted to years | [packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py:L327-L353] |
+| Independent rate computation: `ProductionForecaster.hyperbolic_decline`; time converted to years | [packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/data/production.py:L327-L353] |
 | Independent fit: `DeclineCurveAnalyzer._fit_hyperbolic` in the two country packages | [packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/decline_curves.py:L163-L179] [packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/decline_curves.py:L134-L150] |
 | Independent fit: `ProductionForecaster._fit_hyperbolic_decline` in the source-data package | [packages/worldenergydata-sodir/src/worldenergydata/sodir/forecasting.py:L195-L218] |
 | Independent forecast formulas in the dashboard and its legacy implementation | [packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard/views_decline.py:L93-L110] [src/worldenergydata/modules/well_production_dashboard/well_detail_views.py:L633-L652] |

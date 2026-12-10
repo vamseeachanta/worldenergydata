@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from worldenergydata.bsee.analysis.production_api12 import ProductionAPI12Analysis
-from worldenergydata.fdas.core.citations import (
+from worldenergydata.fieldecon.core.citations import (
     Citation,
     CitationResolutionError,
     CitedRoyalty,
@@ -118,7 +118,7 @@ def test_monthly_period_is_preserved(inputs, royalty, tmp_path):
 def test_monthly_compounding(inputs, royalty, tmp_path):
     """Hand calculation uses r_month=(1+1/10)^(1/12)-1, then
     -1000 + 675/(1+r_month) + 2225/(1+r_month)^2 USD.
-    Decimal arithmetic provides an independent evaluation of the FDAS formula.
+    Decimal arithmetic provides an independent evaluation of the FieldEcon formula.
     """
     from decimal import Decimal
 

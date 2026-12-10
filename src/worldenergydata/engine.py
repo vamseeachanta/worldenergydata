@@ -155,11 +155,11 @@ def engine(
         landman_app = Landman()
         cfg_base = landman_app.router(cfg_base)
 
-    elif basename in ["fdas"]:
-        from worldenergydata.fdas.fdas import FDAS
+    elif basename in ["fieldecon"]:
+        from worldenergydata.fieldecon.fieldecon import FieldEcon
 
-        fdas_app = FDAS()
-        cfg_base = fdas_app.router(cfg_base)
+        fieldecon_app = FieldEcon()
+        cfg_base = fieldecon_app.router(cfg_base)
 
     elif basename in ["pipeline_safety"]:
         from worldenergydata.pipeline_safety.pipeline_safety import PipelineSafety

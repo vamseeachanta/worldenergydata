@@ -1,4 +1,4 @@
-"""Observed SENER production to the shared country and FDAS contracts."""
+"""Observed SENER production to the shared country and FieldEcon contracts."""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ from numbers import Real
 
 import numpy as np
 
-from worldenergydata.fdas.adapters.contract import FdasInputs, to_fdas_production
+from worldenergydata.fieldecon.adapters.contract import (
+    FieldEconInputs,
+    to_fieldecon_production,
+)
 from worldenergydata.production.unified.adapters.base import AbstractProductionAdapter
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
 
@@ -62,7 +65,7 @@ class SenerProductionAdapter(AbstractProductionAdapter):
         dates = self._data.date
         return dates.min().strftime("%Y-%m"), dates.max().strftime("%Y-%m")
 
-    def fdas_inputs(self, *, water_bbl: dict | None = None) -> FdasInputs:
+    def fieldecon_inputs(self, *, water_bbl: dict | None = None) -> FieldEconInputs:
         """Require explicit field-month water measurements; never assume zero.
 
         ``water_bbl`` keys are (field_name, year, month). Supplied water values
@@ -89,8 +92,8 @@ class SenerProductionAdapter(AbstractProductionAdapter):
             raise ValueError(
                 "oil, gas and water must be complete, finite and non-negative"
             )
-        return FdasInputs(
-            production=to_fdas_production(frame),
+        return FieldEconInputs(
+            production=to_fieldecon_production(frame),
             region=self.region,
             metadata={
                 "sha256": self.workbook.sha256,

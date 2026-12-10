@@ -1,7 +1,7 @@
 # API12 NPV discount-rate sensitivity CSV
 
 The opt-in `export_npv_sensitivity` function writes one CSV row per requested
-annual effective discount rate using the existing API12 valuation and FDAS
+annual effective discount rate using the existing API12 valuation and FieldEcon
 monthly discounting. It delivers the discount-rate export slice of #46.
 Existing scalar callers are unchanged; the wider issue remains open.
 
@@ -77,7 +77,7 @@ exporter. Missing royalty evidence stays visible; this is not a net valuation.
 CAPEX and OPEX must be explicitly supplied and finite. A supplied original
 annual rate must also be finite, even though it is replaced for each case.
 Rates must be nonempty, finite, unique and greater than -1 and at most 1.
-The stricter lower bound than FDAS deliberately excludes the zero discount
+The stricter lower bound than FieldEcon deliberately excludes the zero discount
 denominator at an annual rate of -100%.
 Operating revenue and production must be present, numeric and finite; they
 are never silently replaced with zero. Missing columns or months and a table

@@ -1,12 +1,12 @@
 # Consolidated Financial Analysis Methodology
 
-> Document: SME Roy's Financial Analysis Methodology Consolidation
+> Document: the SME's Financial Analysis Methodology Consolidation
 > Created: 2025-08-21
 > Based on: Analysis of 2025-07-29, 2025-07-30, 2025-08-15, and 2025-08-20 implementations
 
 ## Executive Summary
 
-This document consolidates the financial analysis methodology developed by SME Roy across four implementation versions, culminating in the V20 comprehensive financial analysis system for BSEE oil and gas lease data.
+This document consolidates the financial analysis methodology developed by SME across four implementation versions, culminating in the V20 comprehensive financial analysis system for BSEE oil and gas lease data.
 
 ## Evolution of Approach
 

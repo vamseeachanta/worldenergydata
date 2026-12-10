@@ -62,12 +62,12 @@ scripts/
 
 **What it does:**
 - Analyzes production data for all BSEE wells
-- Enhances BSEE data with FDAS (Field and Development Area System) information
+- Enhances BSEE data with FieldEcon (Field and Development Area System) information
 - Generates comprehensive production reports with interactive visualizations
 
 **Outputs:**
 - Production analysis reports (HTML)
-- FDAS-enhanced datasets
+- FieldEcon-enhanced datasets
 - Time-series production charts
 - Well performance metrics
 
@@ -195,7 +195,7 @@ reports/complete_analysis_YYYYMMDD_HHMMSS/
 ├── bsee/
 │   ├── all_wells/
 │   │   ├── production_analysis/
-│   │   ├── fdas_enhanced/
+│   │   ├── fieldecon_enhanced/
 │   │   └── production_reports/
 │   └── lower_tertiary/
 │       ├── field_analysis/
@@ -217,7 +217,7 @@ reports/complete_analysis_YYYYMMDD_HHMMSS/
 │   ├── llm_classification/
 │   └── imports/
 └── production/
-    └── fdas/
+    └── fieldecon/
 ```
 
 ---
@@ -342,7 +342,7 @@ chmod +x scripts/marine_safety/*.sh
 Scripts process data from:
 
 - **BSEE** - Bureau of Safety and Environmental Enforcement
-- **FDAS** - Field and Development Area System
+- **FieldEcon** - Field and Development Area System
 - **USCG MISLE** - US Coast Guard Marine Information
 - **NOAA** - National Oceanic and Atmospheric Administration
 - **MAIB** - UK Marine Accident Investigation Branch

@@ -1,6 +1,6 @@
 # UKCS reference-chain report
 
-This workflow runs the existing UKCS adapter, FDAS production bridge, sparse
+This workflow runs the existing UKCS adapter, FieldEcon production bridge, sparse
 concept screening and pre-tax cashflow chain. The registered workflow uses only
 a bundled synthetic CSV and requires no network, credentials or licensed solver.
 The report is self-contained HTML with inline CSS and Python-generated SVG.

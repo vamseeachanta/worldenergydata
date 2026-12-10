@@ -111,7 +111,7 @@ def test_asset_templates_are_not_published(lifecycle_builder):
 
 def test_revision_comparison_publishes_resolving_assumptions_links(lifecycle_builder):
     builder, lifecycle = lifecycle_builder
-    source = builder.ROOT / "reports/lower_tertiary/fdas_revision_comparison.md"
+    source = builder.ROOT / "reports/lower_tertiary/client_a_revision_comparison.md"
     (lifecycle.parent / source.name).write_bytes(source.read_bytes())
     log = (
         builder.ROOT / "config/analysis/lower_tertiary/v50_assumptions_change_log.html"
@@ -120,7 +120,7 @@ def test_revision_comparison_publishes_resolving_assumptions_links(lifecycle_bui
 
     builder.build_lower_tertiary({})
 
-    comparison = builder.PUBLIC / "fdas-revision-comparison.html"
+    comparison = builder.PUBLIC / "client-a-revision-comparison.html"
     published = builder.PUBLIC / "v50-assumptions-change-log.html"
     assert published.is_file()
     comparison_links = re.findall(
@@ -128,7 +128,7 @@ def test_revision_comparison_publishes_resolving_assumptions_links(lifecycle_bui
     )
     assert "v50-assumptions-change-log.html" in comparison_links
     links = re.findall(r'href="([^"]+)"', published.read_text(encoding="utf-8"))
-    assert "fdas-revision-comparison.html" in links
+    assert "client-a-revision-comparison.html" in links
     source_prefix = f"https://github.com/{builder.REPO}/blob/main/"
     assert any(link.startswith(source_prefix) for link in links)
     for link in links:
@@ -146,7 +146,7 @@ def test_revision_comparison_refuses_missing_assumptions_log(
     lifecycle_builder, tmp_path, monkeypatch
 ):
     builder, lifecycle = lifecycle_builder
-    comparison = lifecycle.parent / "fdas_revision_comparison.md"
+    comparison = lifecycle.parent / "client_a_revision_comparison.md"
     comparison.write_bytes(b"# Revision comparison\n")
     monkeypatch.setattr(builder, "ROOT", tmp_path)
 

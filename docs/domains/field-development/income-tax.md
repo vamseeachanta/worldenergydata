@@ -69,7 +69,7 @@ year), using one consistent ownership share. The helper performs no inflation
 adjustment or discounting.
 
 ```python
-from worldenergydata.fdas.fiscal.income_tax import (
+from worldenergydata.fieldecon.fiscal.income_tax import (
     AnnualTaxInput,
     IncomeTaxPolicy,
     calculate_annual_income_tax,

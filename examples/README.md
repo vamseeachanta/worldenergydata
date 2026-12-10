@@ -5,7 +5,7 @@
 | File | Safety Class | Notes |
 |------|-------------|-------|
 | `decline_npv.py` | `bounded-safe` | Synthetic decline and NPV calculations; no data, network, or credentials required |
-| `fdas_complete_workflow.py` | `fixture-only` | Pure financial calculations, no data or network |
+| `fieldecon_complete_workflow.py` | `fixture-only` | Pure financial calculations, no data or network |
 | `validation_examples.py` | `fixture-only` | Validation logic only, no external I/O |
 | `metocean/endpoint_station_day.py` | `fixture-only` | Replays bundled station-day responses offline; `--live` makes outbound requests and requires `--user-agent` and `--timeout` |
 | `marine_safety_cause_visualization_demo.py` | `data-required` | Requires local marine safety DB |
@@ -43,7 +43,7 @@ Without the variable set, these scripts print a skip message and exit 0.
 
 ```bash
 # Safe — no prerequisites
-uv run python examples/fdas_complete_workflow.py
+uv run python examples/fieldecon_complete_workflow.py
 uv run python examples/validation_examples.py
 
 # Requires local data (run `make data` first)

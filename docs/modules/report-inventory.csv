@@ -191,7 +191,7 @@ reports/field_development/region_devtype_comparison.html,current,scripts/build_p
 reports/field_development/showcase/index.html,current,scripts/build_pages.py:748-791 (build_field_development)
 reports/field_development/spain_cores.html,current,scripts/build_pages.py:748-791 (build_field_development)
 reports/gtm/2026-05-04-bsee-field-analysis-comprehensive.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/gtm/2026-05-04-fdas-field-development-economics.html,undetermined,no decisive publication or replacement evidence under these rules
+reports/gtm/2026-05-04-fieldecon-field-development-economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-05-04-gtm-production-decline-forecast.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-06-17-julia-field-economics-by-well-block-field.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-06-17-lower-tertiary-field-deepdive.html,undetermined,no decisive publication or replacement evidence under these rules
@@ -288,7 +288,7 @@ reports/lower_tertiary/lifecycle/wells/stones_SN216_well.html,current,scripts/bu
 reports/lower_tertiary/lifecycle/wells/stones_SN219_well.html,current,scripts/build_pages.py:426-745 (build_lower_tertiary)
 reports/lower_tertiary/lifecycle/wells/well_lifecycle_template.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/portfolio_economics.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/lower_tertiary/roy-rig-days-validation.html,current,scripts/build_pages.py:426-745 (build_lower_tertiary)
+reports/lower_tertiary/client-a-rig-days-validation.html,current,scripts/build_pages.py:426-745 (build_lower_tertiary)
 reports/lower_tertiary/shenandoah_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/stones_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/v30_v50_brief.html,undetermined,no decisive publication or replacement evidence under these rules

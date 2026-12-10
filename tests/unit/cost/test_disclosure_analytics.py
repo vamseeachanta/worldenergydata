@@ -511,7 +511,7 @@ def test_immutable_provenance_is_copied_for_each_result(
             )
         )
     if consumer in ("operator_capex", "project_revision"):
-        from worldenergydata.fdas import disclosure_analytics
+        from worldenergydata.fieldecon import disclosure_analytics
 
         load = getattr(disclosure_analytics, consumer)
     else:

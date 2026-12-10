@@ -7,7 +7,7 @@
 <h2>Summary</h2>
 <p>The SENER field-production workbook can be ingested over HTTP without a browser.
 Monthly petroleum, condensate and gas volumes are normalized with source digests.
-FDAS input readiness is checked separately from economic viability. Economic
+FieldEcon input readiness is checked separately from economic viability. Economic
 viability and development screening remain NOT_EVALUATED until the required
 contract, forecast and development inputs are supplied.</p>
 <h2>Revision history</h2>
@@ -64,7 +64,7 @@ be logged and omitted by the existing router; use <code>continue_on_error=False<
 when failure must propagate.</p>
 <p><code>SenerProductionAdapter</code> implements the shared production contract.
 It accepts basin/location scoping and preserves field-month provenance in the
-FDAS bundle. Duplicate source identities are rejected. Ambiguous field labels
+FieldEcon bundle. Duplicate source identities are rejected. Ambiguous field labels
 across basin/location identities require scoping or a reviewed crosswalk.
 Operator contributions are summed only if every component is known.
 The existing illustrative Mexico adapter is not automatically replaced.</p>
@@ -81,7 +81,7 @@ directory. No public-server request is made.</p>
 </table>
 <p>Table 2. Synthetic hand calculation; none of these rates is a measured field value.</p>
 <p>The executable checks its answer against this independent calculation,
-retains its synthetic workbook and writes a readiness report. FDAS conversion
+retains its synthetic workbook and writes a readiness report. FieldEcon conversion
 requires finite, non-negative oil, gas and explicitly supplied field-month water.
 Supplying water does not qualify a fiscal deck or establish economic viability.</p>
 <h2>Limitations and way forward</h2>

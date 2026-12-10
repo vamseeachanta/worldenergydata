@@ -5,7 +5,7 @@
 
 Builds the structured inventory the subsea-intervention/maintenance database
 (epic #582) needs: existing Gulf-of-Mexico subsea wells bucketed into the
-water-depth bands that decide *what asset can service them*, per Chuck White's
+water-depth bands that decide *what asset can service them*, per the client's
 "well maintenance" request:
 
     < 500 ft        shelf (jack-up / platform serviceable — not MODU-required)
@@ -53,7 +53,7 @@ FEET_PER_METRE = 3.280839895
 
 # Ordered (upper_edge_ft, band_key). A depth belongs to the first band whose
 # upper edge it does not exceed; anything above the last edge is the open top
-# band. Edges match Chuck's email exactly.
+# band. Edges match the client's request exactly.
 _BAND_EDGES: tuple[tuple[float, str], ...] = (
     (500.0, "shelf_lt_500"),
     (3000.0, "band_500_3000"),

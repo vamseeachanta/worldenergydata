@@ -796,7 +796,7 @@
             "classification": "in_package"
           },
           {
-            "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
+            "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/data/production.py",
             "classification": "candidate_requires_review"
           },
           {
@@ -828,7 +828,7 @@
             "classification": "candidate_requires_review"
           },
           {
-            "path": "scripts/gtm/generate_fdas_gtm_report.py",
+            "path": "scripts/gtm/generate_fieldecon_gtm_report.py",
             "classification": "candidate_requires_review"
           },
           {
@@ -852,7 +852,7 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/fdas/data/test_production.py",
+            "path": "tests/unit/fieldecon/data/test_production.py",
             "classification": "test_consumer"
           },
           {
@@ -950,7 +950,7 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/fdas/fiscal/test_deck_parity.py",
+            "path": "tests/unit/fieldecon/fiscal/test_deck_parity.py",
             "classification": "test_consumer"
           }
         ],
@@ -1022,7 +1022,7 @@
       "targets": []
     },
     {
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/data/production.py",
       "symbol": "ProductionForecaster.hyperbolic_decline",
       "line": 327,
       "end_line": 353,

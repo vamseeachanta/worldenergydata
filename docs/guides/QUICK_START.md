@@ -27,7 +27,7 @@ cd /mnt/github/workspace-hub/worldenergydata
 - **All wells** production data analysis
 - **Lower Tertiary** deepwater fields (Anchor, Julia, Jack, St. Malo)
 - **NPV calculations** with economic modeling
-- **FDAS enhancement** with field-level data
+- **FieldEcon enhancement** with field-level data
 
 ### 2. Marine Safety Analysis
 - **Comprehensive** incident database analysis
@@ -36,7 +36,7 @@ cd /mnt/github/workspace-hub/worldenergydata
 - **AI classification** (optional)
 
 ### 3. Production Analysis
-- **FDAS production** data retrieval
+- **FieldEcon production** data retrieval
 - **Historical trends** and forecasting
 - **Economic metrics**
 

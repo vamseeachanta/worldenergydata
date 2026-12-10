@@ -69,21 +69,21 @@
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py",
-      "sha256": "504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165",
+      "sha256": "d195c8ac8c7c94736399a579b134065fc20cbf670778c6a64c6f5afd864da8f9",
       "size_bytes": 20660
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py",
-      "sha256": "1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32",
+      "sha256": "d4aa32df6dc77d03627655136232d2b3a08099e935cb34417ffbb4542929ddde",
       "size_bytes": 19173
     },
     {
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/api.py",
-      "sha256": "897cc3ff9ee63b57ee5017fa79389016f5d496bb1b98c8a576d7402900afcdf0",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/api.py",
+      "sha256": "8e4caec99820f50fce33bf6eb3ea054e584442a6eb534d10b01070236f946947",
       "size_bytes": 10934
     },
     {
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/core/financial.py",
       "sha256": "3fa582e62b82abc05dfb45ae67ffa532dc292bfa8ee71d87feed4fa7ec020c84",
       "size_bytes": 12733
     },
@@ -94,7 +94,7 @@
     },
     {
       "path": "reports/lower_tertiary_field_summary.md",
-      "sha256": "1dfd622a38adc326ff79c5685b3c12b12bae34aff13d506e0a29f22553cc80bd",
+      "sha256": "96f9b488f496178756439a50c4f8647be1c166c264dc5ee9122c212afa473882",
       "size_bytes": 4588
     },
     {
@@ -123,12 +123,12 @@
   "outputs": [
     {
       "path": "reports/lower_tertiary/comprehensive_2026.html",
-      "sha256": "3c0d82af425e7e0263e9674aca9d7295b77bd6c9cc8df84c945886a69b525e3c",
+      "sha256": "bd69540c6065a41ad61356c85e243152ce17d6315e4c479f3e8dcbb15cdce02e",
       "size_bytes": 165008
     },
     {
       "path": "reports/lower_tertiary/comprehensive_2026.md",
-      "sha256": "0f955f16a03748742300cf567ea536b585352116d2ad9dde6d17eeb4dd60674e",
+      "sha256": "3a3dc0b184db7c3d051976b6b04c5d79f30b36b1d46465610e6af70c3ac7699b",
       "size_bytes": 113612
     }
   ],

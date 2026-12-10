@@ -167,7 +167,7 @@
   "cashflow_basis": {
     "development_system": "dry",
     "development_system_basis": "classified from water_depth_m",
-    "assumptions_source": "FDAS DEFAULT_ASSUMPTIONS",
+    "assumptions_source": "FieldEcon DEFAULT_ASSUMPTIONS",
     "oil_price_usd_bbl": 75.0,
     "variable_opex_usd_per_bbl": 8.0,
     "assumed_first_oil": "2024-01",

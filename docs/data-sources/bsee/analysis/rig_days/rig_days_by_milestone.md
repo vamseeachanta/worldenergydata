@@ -2,7 +2,7 @@
 
 ## Way forward:
 
-- Utilize database numbers or add Roy's Calculation
+- Utilize database numbers or add client-a's Calculation
 
 ### 2025-05-15
 

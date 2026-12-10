@@ -1,4 +1,4 @@
-"""Read-only FDAS workbook reconciliation and integrated report generation."""
+"""Read-only client-a workbook reconciliation and integrated report generation."""
 
 from .models import Basis, CostValue, Interval, compare
 from .report import render_report, write_outputs

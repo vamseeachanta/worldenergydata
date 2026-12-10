@@ -18,9 +18,11 @@ from loguru import logger
 
 from worldenergydata.bsee.data.bsee_data import BSEEData
 from worldenergydata.common.legacy.data import DateTimeUtility
-from worldenergydata.fdas.core.citations import CitedRoyalty
-from worldenergydata.fdas.core.config import AssumptionsManager
-from worldenergydata.fdas.core.financial import calculate_npv as fdas_calculate_npv
+from worldenergydata.fieldecon.core.citations import CitedRoyalty
+from worldenergydata.fieldecon.core.config import AssumptionsManager
+from worldenergydata.fieldecon.core.financial import (
+    calculate_npv as fieldecon_calculate_npv,
+)
 from worldenergydata.lower_tertiary.wti_prices import load_extended_wti_prices
 
 # Backward-compatible module-level handle used by legacy tests and callers that
@@ -777,8 +779,8 @@ class ProductionAPI12Analysis:
         return df
 
     def _economic_assumptions(self, cfg, dev_system="default"):
-        """Resolve FDAS assumptions plus legacy config overrides."""
-        assumptions_df = cfg.get("fdas_assumptions")
+        """Resolve FieldEcon assumptions plus legacy config overrides."""
+        assumptions_df = cfg.get("client_a_assumptions")
         assumptions = (
             AssumptionsManager.from_dict(assumptions_df)
             if assumptions_df is not None
@@ -806,7 +808,7 @@ class ProductionAPI12Analysis:
         return capex, opex, discount_rate
 
     def calculate_npv(self, cfg, revenue_df, dev_system="default", period="monthly"):
-        """Calculate API12 NPV through the FDAS financial layer."""
+        """Calculate API12 NPV through the FieldEcon financial layer."""
         capex, opex_per_bbl, discount_rate = self._economic_assumptions(
             cfg, dev_system=dev_system
         )
@@ -826,10 +828,10 @@ class ProductionAPI12Analysis:
         cashflows = np.concatenate(
             (np.array([-capex], dtype=float), operating_cashflows)
         )
-        return fdas_calculate_npv(cashflows, discount_rate, period=period)
+        return fieldecon_calculate_npv(cashflows, discount_rate, period=period)
 
     def perform_npv_calculation(self, cfg, revenue_df):
-        """Backward-compatible wrapper around the FDAS API12 NPV path."""
+        """Backward-compatible wrapper around the FieldEcon API12 NPV path."""
         return self.calculate_npv(cfg, revenue_df)
 
     def calculate_npv_with_citations(
@@ -845,7 +847,7 @@ class ProductionAPI12Analysis:
         """Return NPV and an optional royalty sidecar without changing scalar callers.
 
         The input table contains gross oil revenue. An explicit cited royalty
-        will be deducted once before the existing OPEX and FDAS discounting.
+        will be deducted once before the existing OPEX and FieldEcon discounting.
         Without royalty evidence the original gross calculation is returned,
         with royalty marked NOT_EVALUATED rather than assumed zero. Root and
         rate applicability are caller responsibilities; no lease rate is inferred.
@@ -868,7 +870,7 @@ class ProductionAPI12Analysis:
         }
 
     def perform_excel_aligned_npv_calculation(self, cfg, revenue_df):
-        """Backward-compatible wrapper around the FDAS API12 NPV path."""
+        """Backward-compatible wrapper around the FieldEcon API12 NPV path."""
         return self.calculate_npv(cfg, revenue_df)
 
     def perform_decline_analysis_api12(self, cfg, api12_df):

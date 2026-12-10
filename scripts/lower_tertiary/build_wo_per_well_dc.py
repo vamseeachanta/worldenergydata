@@ -6,7 +6,7 @@ Companion drill-down to the field-level reconciliation matrix in
 wellbore so each development's D&C total can be audited bore by bore against
 the article's Table 1.
 
-Source of truth: ``docs/modules/bsee/analysis/production/FDAS_V30/
+Source of truth: ``docs/modules/bsee/analysis/production/CLIENT_A_V30/
 drilling_and_completion_days_v21_kc.csv`` — the canonical extractor output on
 the V50/wed basis (253 wellbores, 25,404 D&C days). Producer markers come from
 the OGOR-A well benchmark CSV (api12 match only; its day columns are calendar
@@ -39,7 +39,7 @@ from lower_tertiary.war_methodology import WAR_METHODOLOGY
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_CSV = (
     REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    / "docs/modules/bsee/analysis/production/CLIENT_A_V30"
     / "drilling_and_completion_days_v21_kc.csv"
 )
 BENCHMARK_CSV = (
@@ -56,7 +56,7 @@ DEV_OF_LEASE = {
     "St Malo": "Jack St Malo",
 }
 
-# Frozen from the article's Table 1 as tabulated by Roy Shilling
+# Frozen from the article's Table 1 as tabulated by client-a
 # (email 2026-07-05, "GLOBAL NEED for DRY TREES" thread): bores incl.
 # sidetracks, producer wells, total D&C days. Big Foot was excluded there.
 WO_ARTICLE = {

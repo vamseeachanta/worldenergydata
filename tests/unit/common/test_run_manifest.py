@@ -117,7 +117,7 @@ def test_unavailable_evidence(record, key):
     [
         ("source_class", "unknown"),
         ("license", "unknown"),
-        ("domain", "fdas"),
+        ("domain", "fieldecon"),
         ("source_authority", "unknown"),
         ("source_url", "https://example.org/"),
     ],

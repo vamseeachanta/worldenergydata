@@ -21,7 +21,7 @@ class TestDrillingScriptValidation:
         # Get the test directory
         self.test_dir = Path(__file__).parent
         self.script_path = self.test_dir / "extract_drilling_and_completion_days.py"
-        self.input_dir = Path("docs/modules/bsee/data/SME_Roy_attachments/2025-08-01")
+        self.input_dir = Path("docs/modules/bsee/data/SME_attachments/2025-08-01")
         self.output_file = (
             self.test_dir
             / "results"

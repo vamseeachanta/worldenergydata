@@ -143,7 +143,7 @@ def build_bundle(
             ),
         ],
         "checks": dict.fromkeys(
-            ["production", "fdas", "hse", "duration", "population_coverage"],
+            ["production", "fieldecon", "hse", "duration", "population_coverage"],
             "NOT_EVALUATED",
         ),
         "limitations": [
@@ -152,14 +152,14 @@ def build_bundle(
             "Year buckets use supplied YEAR labels; absent or invalid years remain undated.",
             "No all-available-data coverage, risk rate or causal conclusion is established.",
             "Classification and readiness are caller attestations, not independently verified.",
-            "No production, FDAS or HSE inputs are consumed or joined.",
+            "No production, FieldEcon or HSE inputs are consumed or joined.",
             "Operator and raw record fields are excluded; no operator-level HSE cuts are emitted.",
             "Upstream manifest/history integration and publication review remain required.",
         ],
         "next_probes": [
             "Verify snapshot coverage and freshness against the source-readiness contract.",
             "Reconcile enriched categories with the pinned raw WAR derivation.",
-            "Classify production and FDAS sources before joining production context.",
+            "Classify production and FieldEcon sources before joining production context.",
             "Establish HSE provenance and aggregation rules before evaluating risk signals.",
         ],
     }

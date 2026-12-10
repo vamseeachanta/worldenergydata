@@ -25,7 +25,7 @@ def _attach_crosswalk(result, curated):
             for r in csv.DictReader(stream)
             if r["ACTIVE"] == "true" and r["STATE"] == "active"
         }
-    with (curated / "fdas_project_cost_crosswalk.csv").open(
+    with (curated / "client_a_project_cost_crosswalk.csv").open(
         encoding="utf-8", newline=""
     ) as stream:
         records = list(csv.DictReader(stream))

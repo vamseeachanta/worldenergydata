@@ -591,9 +591,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         shutil.copy2(drill_html, PUBLIC / "dc-drilldown.html")
 
     # --- Rig-day basis validation against owner anchors (self-contained) ---
-    roy_qa_html = REPORTS / "lower_tertiary" / "roy-rig-days-validation.html"
-    if roy_qa_html.exists():
-        shutil.copy2(roy_qa_html, PUBLIC / "roy-rig-days-validation.html")
+    rig_days_qa_html = REPORTS / "lower_tertiary" / "client-a-rig-days-validation.html"
+    if rig_days_qa_html.exists():
+        shutil.copy2(rig_days_qa_html, PUBLIC / "client-a-rig-days-validation.html")
 
     # --- BSEE WAR activity-code definitions (self-contained, #1065) ---
     codes_html = REPORTS / "lower_tertiary" / "war-activity-codes.html"
@@ -632,8 +632,8 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
             newline="\n",
         )
 
-    # --- FDAS revision comparison (V30 -> V50 -> wed) page ---
-    rev_md = REPORTS / "lower_tertiary" / "fdas_revision_comparison.md"
+    # --- FieldEcon revision comparison (V30 -> V50 -> wed) page ---
+    rev_md = REPORTS / "lower_tertiary" / "client_a_revision_comparison.md"
     if rev_md.exists():
         assumptions_log = (
             ROOT / "config/analysis/lower_tertiary/v50_assumptions_change_log.html"
@@ -642,8 +642,8 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         source_prefix = f"https://github.com/{REPO}/blob/main/"
         assumptions_html = (
             assumptions_html.replace(
-                'href="../../../reports/lower_tertiary/fdas_revision_comparison.md"',
-                'href="fdas-revision-comparison.html"',
+                'href="../../../reports/lower_tertiary/client_a_revision_comparison.md"',
+                'href="client-a-revision-comparison.html"',
             )
             .replace('href="../../../packages/', f'href="{source_prefix}packages/')
             .replace(
@@ -658,9 +658,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
             "../../config/analysis/lower_tertiary/v50_assumptions_change_log.html",
             "v50-assumptions-change-log.html",
         )
-        (PUBLIC / "fdas-revision-comparison.html").write_text(
+        (PUBLIC / "client-a-revision-comparison.html").write_text(
             page(
-                "FDAS Revision Comparison — V30 &rarr; V50 &rarr; wed",
+                "FieldEcon Revision Comparison — V30 &rarr; V50 &rarr; wed",
                 "Three-way comparison of the Lower-Tertiary economics pipeline: "
                 "scripts, inputs, BSEE-data months, result tables, script differences, "
                 "missed files, and a bug review — the basis for adopting wed as canonical.",
@@ -1181,9 +1181,9 @@ def build_index() -> None:
             "reconciliation matrix &mdash; 253 wellbores across 11 "
             "developments.</p></a>"
         )
-    if (PUBLIC / "roy-rig-days-validation.html").exists():
+    if (PUBLIC / "client-a-rig-days-validation.html").exists():
         cards.append(
-            '<a class="card" href="roy-rig-days-validation.html">'
+            '<a class="card" href="client-a-rig-days-validation.html">'
             "<h3>Rig-Day Basis Validation &rarr;</h3>"
             "<p>The WAR activity-code basis checked against the domain owner's "
             "own hand-worked figures &mdash; every anchor found, its delta, and "
@@ -1198,10 +1198,10 @@ def build_index() -> None:
             "definitions page, with no meaning shown for an undocumented "
             "code.</p></a>"
         )
-    if (PUBLIC / "fdas-revision-comparison.html").exists():
+    if (PUBLIC / "client-a-revision-comparison.html").exists():
         cards.append(
-            '<a class="card" href="fdas-revision-comparison.html">'
-            "<h3>FDAS Revision Comparison &rarr;</h3>"
+            '<a class="card" href="client-a-revision-comparison.html">'
+            "<h3>FieldEcon Revision Comparison &rarr;</h3>"
             "<p>V30 &rarr; V50 &rarr; wed: scripts, inputs, BSEE-data months, result "
             "tables, script differences, missed files, and a bug review &mdash; the "
             "case for wed as the canonical toolset.</p></a>"

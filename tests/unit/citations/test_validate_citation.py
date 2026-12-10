@@ -9,9 +9,9 @@ from worldenergydata.citations import CitationResolutionError, validate_citation
 
 PUBLISHERS = {
     "boem-gom-royalty": "BOEM",
-    "fdas-dev-system-depth-breakpoints": "WorldEnergyData",
+    "fieldecon-dev-system-depth-breakpoints": "WorldEnergyData",
     "wti-price-deck-sources": "EIA/FRED",
-    "fdas-npv-methodology": "WorldEnergyData",
+    "fieldecon-npv-methodology": "WorldEnergyData",
 }
 
 

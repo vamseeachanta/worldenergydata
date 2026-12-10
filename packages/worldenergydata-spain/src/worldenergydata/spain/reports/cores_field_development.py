@@ -143,7 +143,7 @@ def _summary(
             "Gas-only revenue is deferred to issue #808.",
             "Missing quantities are unknown; incomplete product totals are null.",
             *oil_conversion_limitations(source.oil_conversion_audit),
-            "Ayoluengo uses offshore FDAS plumbing as a wiring check; mismatch is flagged.",
+            "Ayoluengo uses offshore FieldEcon plumbing as a wiring check; mismatch is flagged.",
         ],
     }
     if source.oil_conversion_audit is not None:

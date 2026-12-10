@@ -43,13 +43,13 @@ python "$PROJECT_ROOT/scripts/analyze_production_by_lease.py" \
 echo -e "${GREEN}✓ Production analysis complete${NC}"
 echo ""
 
-# Run FDAS enhanced BSEE data analysis
-echo -e "${YELLOW}Step 2: Enhancing BSEE data with FDAS information...${NC}"
-python "$PROJECT_ROOT/scripts/fdas_enhance_bsee_data.py" \
-    --output "$OUTPUT_DIR/fdas_enhanced" \
+# Run FieldEcon enhanced BSEE data analysis
+echo -e "${YELLOW}Step 2: Enhancing BSEE data with FieldEcon information...${NC}"
+python "$PROJECT_ROOT/scripts/fieldecon_enhance_bsee_data.py" \
+    --output "$OUTPUT_DIR/fieldecon_enhanced" \
     --format html
 
-echo -e "${GREEN}✓ FDAS enhancement complete${NC}"
+echo -e "${GREEN}✓ FieldEcon enhancement complete${NC}"
 echo ""
 
 # Run production report generation
@@ -71,7 +71,7 @@ echo -e "${GREEN}Results saved to: $OUTPUT_DIR${NC}"
 echo ""
 echo "Reports generated:"
 echo "  • Production Analysis: $OUTPUT_DIR/production_analysis/"
-echo "  • FDAS Enhanced Data: $OUTPUT_DIR/fdas_enhanced/"
+echo "  • FieldEcon Enhanced Data: $OUTPUT_DIR/fieldecon_enhanced/"
 echo "  • Production Reports: $OUTPUT_DIR/production_reports/"
 echo ""
 echo -e "${BLUE}View reports in your browser:${NC}"

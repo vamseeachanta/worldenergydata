@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Consolidated Financial Analysis Script
-Based on SME Roy's V20 implementation
+Based on the SME's V20 implementation
 Unified approach for BSEE financial analysis
 """
 
@@ -14,7 +14,7 @@ import pandas as pd
 
 # Version tracking
 VERSION = "Consolidated_V1.0"
-BASED_ON = "SME_Roy_V20"
+BASED_ON = "SME_V20"
 
 # Standard lease grouping map
 LEASE_GROUP_MAP = {

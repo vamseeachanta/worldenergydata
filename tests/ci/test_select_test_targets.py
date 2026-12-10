@@ -98,17 +98,19 @@ def test_bsee_cluster_member_routes_each_subpackage_to_its_own_shard():
         assert all(t in r["xdist"] for t in ALWAYS_XDIST), subpkg
 
 
-def test_fdas_own_member_routes_to_fdas_shard():
-    """fdas was carved out of the bsee cluster into its own member
-    (packages/worldenergydata-fdas/, #714). Its distribution name equals its
-    subpackage name (fdas), so _PACKAGE_MEMBER_RE routes it automatically to
-    tests/unit/fdas — WITHOUT a _CLUSTER_MEMBER_RE entry."""
+def test_fieldecon_own_member_routes_to_fieldecon_shard():
+    """fieldecon was carved out of the bsee cluster into its own member
+    (packages/worldenergydata-fieldecon/, #714). Its distribution name equals its
+    subpackage name (fieldecon), so _PACKAGE_MEMBER_RE routes it automatically to
+    tests/unit/fieldecon — WITHOUT a _CLUSTER_MEMBER_RE entry."""
     r = select(
-        ["packages/worldenergydata-fdas/src/worldenergydata/fdas/analysis/cashflow.py"],
+        [
+            "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/analysis/cashflow.py"
+        ],
         REPO_ROOT,
     )
     assert r["scope"] == "modules"
-    assert "tests/unit/fdas" in r["xdist"]
+    assert "tests/unit/fieldecon" in r["xdist"]
     assert all(t in r["xdist"] for t in ALWAYS_XDIST)
 
 
@@ -338,7 +340,7 @@ CATALOG_CONTRACTS = (
             "config/analysis/lower_tertiary/v50_assumptions_change_log.html",
             PAGES_CONTRACTS,
         ),
-        ("reports/lower_tertiary/fdas_revision_comparison.md", PAGES_CONTRACTS),
+        ("reports/lower_tertiary/client_a_revision_comparison.md", PAGES_CONTRACTS),
         (
             "src/worldenergydata/field_development/catalog_integration.py",
             CATALOG_CONTRACTS,

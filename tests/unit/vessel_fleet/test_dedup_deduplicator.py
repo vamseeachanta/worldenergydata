@@ -183,7 +183,7 @@ class TestImoConflictReconciliation:
         offrepo = {
             "VESSEL_NAME": "Thialf",
             "IMO_NUMBER": "8757740",
-            "DATA_SOURCE": "frontier_heavy_lift_csv",
+            "DATA_SOURCE": "client_a_heavy_lift_csv",
             "DECK_LOAD_CAPACITY_T": 12000.0,
         }
         merged, conflicts = deduplicate_fleet_with_report([wed, offrepo])
@@ -207,7 +207,7 @@ class TestImoConflictReconciliation:
         b = {
             "VESSEL_NAME": "SLEIPNIR",
             "IMO_NUMBER": "9781425",
-            "DATA_SOURCE": "frontier_heavy_lift_csv",
+            "DATA_SOURCE": "client_a_heavy_lift_csv",
         }
         merged, conflicts = deduplicate_fleet_with_report([a, b])
         assert len(merged) == 1
@@ -221,7 +221,11 @@ class TestImoConflictReconciliation:
             "IMO_NUMBER": "9275234",
             "DATA_SOURCE": "mcdermott_fleet",
         }
-        msiv = {"VESSEL_NAME": "Amazon", "DATA_SOURCE": "acma_msiv_md", "LOA_M": 156.0}
+        msiv = {
+            "VESSEL_NAME": "Amazon",
+            "DATA_SOURCE": "offrepo_msiv_md",
+            "LOA_M": 156.0,
+        }
         merged, conflicts = deduplicate_fleet_with_report([wed, msiv])
         assert len(merged) == 1
         assert merged[0]["IMO_NUMBER"] == "9275234"

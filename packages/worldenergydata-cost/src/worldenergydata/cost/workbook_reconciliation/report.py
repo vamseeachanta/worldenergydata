@@ -53,13 +53,13 @@ def render_report(result):
     parts = [
         """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FDAS workbook reconciliation and integrated cost-map analysis</title>
+<title>client-a workbook reconciliation and integrated cost-map analysis</title>
 <style>body{font:16px system-ui;max-width:1200px;margin:2rem auto;padding:1rem;color:#172b3a}
 table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{padding:.5rem;border:1px solid #ccd5dd;text-align:left}
 th{background:#eaf0f4}details{margin:1rem 0}summary{cursor:pointer;font-weight:bold}
 .limit{padding:1rem;border-left:5px solid #b77b15;background:#fff6e5}code{overflow-wrap:anywhere}</style>
-<h1>FDAS workbook reconciliation and integrated cost-map analysis</h1><h2>Summary</h2>""",
-        f"<p>{len(projects)} workbook projects are inventoried. Values retain their FDAS_V30 assumption provenance. "
+<h1>client-a workbook reconciliation and integrated cost-map analysis</h1><h2>Summary</h2>""",
+        f"<p>{len(projects)} workbook projects are inventoried. Values retain their CLIENT_A_V30 assumption provenance. "
         "External cost equivalence is NOT_EVALUATED until project/component/time and economic bases are evidenced.</p>",
         "<h2>Revision history</h2>",
         _table(
@@ -262,7 +262,7 @@ th{background:#eaf0f4}details{margin:1rem 0}summary{cursor:pointer;font-weight:b
                 [
                     (
                         "workbook_assumption",
-                        "Frozen FDAS_V30 input or result; not independent disclosure",
+                        "Frozen CLIENT_A_V30 input or result; not independent disclosure",
                     ),
                     ("disclosed", "Independently sourced public cost"),
                     ("mapped", "Evidence crosswalk; not a new disclosure"),
@@ -372,13 +372,13 @@ def write_outputs(result, output):
                 {**{k: p[k] for k in ("project", "vintage", "provenance")}, **row}
             )
     contents = {
-        "fdas_reconciliation.json": _json(result),
-        "fdas_reconciliation.csv": stream.getvalue(),
-        "fdas_reconciliation.html": render_report(result),
+        "client_a_reconciliation.json": _json(result),
+        "client_a_reconciliation.csv": stream.getvalue(),
+        "client_a_reconciliation.html": render_report(result),
     }
     if any(
         (output / name).exists()
-        for name in (*contents, "fdas_reconciliation_manifest.json")
+        for name in (*contents, "client_a_reconciliation_manifest.json")
     ):
         raise FileExistsError("output already exists; use a fresh output directory")
     outputs = {}
@@ -403,12 +403,12 @@ def write_outputs(result, output):
         "evidence_input_hashes": result.get("evidence_input_hashes", {}),
         "producer_hashes": result.get("producer_hashes", {}),
     }
-    with (output / "fdas_reconciliation_manifest.json").open(
+    with (output / "client_a_reconciliation_manifest.json").open(
         "x", encoding="utf-8"
     ) as handle:
         handle.write(_json(manifest))
     if (
-        json.loads((output / "fdas_reconciliation_manifest.json").read_text())
+        json.loads((output / "client_a_reconciliation_manifest.json").read_text())
         != manifest
     ):
         raise OSError("manifest readback mismatch")

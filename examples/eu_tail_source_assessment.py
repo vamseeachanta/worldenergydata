@@ -8,7 +8,7 @@ Rebuild the accompanying research note:
         --output-html docs/data/eu-tail-source-assessment.html
 
 Inputs are the dated observations in docs/data/eu-tail-source-assessment.json.
-No production values are downloaded, converted, or supplied to FDAS.
+No production values are downloaded, converted, or supplied to FieldEcon.
 """
 
 import argparse
@@ -84,7 +84,7 @@ def render_report(evidence_path: Path) -> str:
             f"<td>{escape(results[source['key']][column])}</td>"
             for column in (
                 "decision",
-                "fdas_production",
+                "fieldecon_production",
                 "field_concept",
                 "raw_redistribution",
             )
@@ -134,7 +134,7 @@ and reuse are separated to prevent unsupported chain-readiness claims.</td></tr>
 <p>{escape(evidence['criteria'])}</p>
 <p>The Boolean gate is: verified field/well production OR verified usable field metadata.
 A concession satisfies the production branch only with a verified field mapping.
-Monthly FDAS fit additionally requires verified monthly resolution. These are logical
+Monthly FieldEcon fit additionally requires verified monthly resolution. These are logical
 criteria from the linked issue, not engineering equations; no physical constants,
 volume conversions, economic assumptions or numeric acceptance limits are introduced.</p>
 <p>A PROMOTE disposition identifies a capability candidate. Adapter conformance,
@@ -142,7 +142,7 @@ full-data completeness, freshness, units and lawful intended use remain prerequi
 NOT_EVALUATED exposes missing evidence; it does not mean a true zero or a country-wide
 absence of production. ATTRIBUTION_REQUIRED describes the stated licence condition,
 not a completed reuse-compliance check. No automated enrolment is performed.</p>
-<table><thead><tr><th>Selected source</th><th>Chain decision</th><th>Monthly FDAS input</th>
+<table><thead><tr><th>Selected source</th><th>Chain decision</th><th>Monthly FieldEcon input</th>
 <th>FieldConcept input</th><th>Raw redistribution</th></tr></thead><tbody>{table}</tbody>
 <caption>Table 2. Dispositions for the inspected sources only.</caption></table>
 <h2>Source characterization and evidence</h2>{sections}

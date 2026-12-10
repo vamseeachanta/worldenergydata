@@ -132,7 +132,7 @@ Table 2. Largest self-time contributors in each captured import-time profile.
 
 `tests/unit/cli/test_lazy_dispatch.py` uses isolated Python subprocesses and
 forbids network connection and name-resolution attempts. Bare import, root help,
-Landman help and FDAS help load none of:
+Landman help and FieldEcon help load none of:
 
 - `pandas`, `numpy`, `pydantic`;
 - `worldenergydata.common`, `worldenergydata.safety_analysis`;
@@ -141,7 +141,7 @@ Landman help and FDAS help load none of:
 Each family probe additionally requires its selected command module and rejects
 all other command-family modules. Bare import and root help load no families.
 No unit assertion depends on wall-clock performance. Installed-console smoke
-checks retain their existing 20-second bound and include Landman and FDAS help.
+checks retain their existing 20-second bound and include Landman and FieldEcon help.
 Their node, `test_root_help_info_and_version_are_bounded_safe`, is listed in
 `scripts/ci/quarantine.txt` and deselected by the PR gate. These smoke additions
 therefore provide local coverage only. Gated lazy-dispatch coverage comes from

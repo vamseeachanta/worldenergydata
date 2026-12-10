@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>API12 NPV with explicit royalty evidence</h1>
-<p>The existing API12 scalar calculation uses FDAS discounting, WTI-derived gross
+<p>The existing API12 scalar calculation uses FieldEcon discounting, WTI-derived gross
 revenue and assumptions-manager costs. The optional
 <code>calculate_npv_with_citations</code> method deducts a caller-supplied royalty
 fraction and emits its citation beside the numeric NPV. Without that input,
@@ -39,9 +39,9 @@ CF[t] = gross_revenue[t] * (1 - royalty_rate) - production[t] * OPEX
 NPV = sum(CF[t] / (1 + r_period)**t)
 r_month = (1 + r_annual)**(1/12) - 1</pre>
 <p>The NPV reference is <a href="https://openstax.org/books/principles-finance/pages/16-2-net-present-value-npv-method">OpenStax, Principles of Finance (2022), Section 16.2, Net Present Value Method</a>.
-The implemented discounting source is the repository's FDAS financial module
+The implemented discounting source is the repository's FieldEcon financial module
 (2025 implementation), <code>calculate_npv</code> in
-<code>packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py</code>.
+<code>packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/core/financial.py</code>.
 The twelve-period conversion is the calendar convention for monthly cashflows.
 The citation identity and direct-resolution method follow the calculation-output
 citation contract v1 (2026). Costs and discount rates continue to resolve through
@@ -82,7 +82,7 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 
 from worldenergydata.bsee.analysis.production_api12 import ProductionAPI12Analysis
-from worldenergydata.fdas.core.citations import Citation, CitedRoyalty
+from worldenergydata.fieldecon.core.citations import Citation, CitedRoyalty
 
 cfg = {"economics": {"cost": {
     "CAPEX": 1000, "OPEX": 2, "discount_rate_annual": 0.1
@@ -140,6 +140,6 @@ remains tracked separately in issue 361; issue 367 remains open for qualified
 lease evidence. No archived calculator is imported or reinstated.</p>
 <p>The executable regression suites are
 <code>tests/unit/bsee/analysis/test_production_api12_royalty.py</code> and
-<code>tests/unit/fdas/core/test_citations.py</code>.</p>
+<code>tests/unit/fieldecon/core/test_citations.py</code>.</p>
 </body>
 </html>

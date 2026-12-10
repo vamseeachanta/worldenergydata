@@ -218,8 +218,8 @@ uv run worldenergydata info
 uv run worldenergydata version
 
 # Financial calculations (no data required)
-uv run worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
-uv run worldenergydata fdas calculate-all --cashflows "[-5000,1000,1500,2000]"
+uv run worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
+uv run worldenergydata fieldecon calculate-all --cashflows "[-5000,1000,1500,2000]"
 uv run worldenergydata forecast --help
 ```
 
@@ -286,18 +286,18 @@ worldenergydata marine-safety export csv --output incidents.csv
 worldenergydata marine-safety stats --verbose
 ```
 
-### FDAS Module (`worldenergydata fdas`)
-Field Development Analysis System for deepwater project economics:
+### FieldEcon Module (`worldenergydata fieldecon`)
+Field Economics for deepwater project economics:
 - Excel-compatible MIRR calculations
 - NPV with customizable discount rates
 - IRR calculations (monthly/annual)
 - Water depth classification
 
 ```bash
-worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300,400,500]"
-worldenergydata fdas calculate-mirr --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
-worldenergydata fdas analyze --field "Thunder Horse" --discount-rate 0.10
-worldenergydata fdas classify 5000
+worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300,400,500]"
+worldenergydata fieldecon calculate-mirr --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
+worldenergydata fieldecon analyze --field "Thunder Horse" --discount-rate 0.10
+worldenergydata fieldecon classify 5000
 ```
 
 ## Project Structure
@@ -322,7 +322,7 @@ worldenergydata/
 │       │   ├── scrapers/       # Data scrapers
 │       │   ├── database/       # Database operations
 │       │   └── analysis/       # Incident analysis
-│       └── fdas/               # Field Development Analysis
+│       └── fieldecon/               # Field Development Analysis
 │           ├── core/           # Financial calculations
 │           ├── adapters/       # BSEE integration
 │           └── analysis/       # Cashflow modeling

@@ -48,7 +48,7 @@ tests/drilling/test_batch_economics.py # reason: test path has no self route
 tests/hse/test_hse_api.py # reason: test path has no self route
 tests/hse/test_query_completion.py # reason: test path has no self route
 tests/integration/cli/test_bsee_cli.py # reason: test path has no self route
-tests/integration/cli/test_fdas_cli.py # reason: test path has no self route
+tests/integration/cli/test_fieldecon_cli.py # reason: test path has no self route
 tests/integration/cli/test_main_cli.py # reason: test path has no self route
 tests/integration/cli/test_marine_safety_cli.py # reason: test path has no self route
 tests/integration/core/test_engine_integration.py # reason: test path has no self route
@@ -194,7 +194,7 @@ tests/modules/bsee/data/legacy_2025/test_query_lease_production_data.py # reason
 tests/modules/bsee/data/legacy_2025/test_quickfire.py # reason: archived
 tests/modules/bsee/data/refresh/data_refresh_enhanced_test.py # reason: archived
 tests/modules/bsee/data/refresh/data_refresh_test.py # reason: archived
-tests/modules/fdas/integration/test_end_to_end.py # reason: excluded by pytest at 254c0c1d; not ignored at 841cb7d4
+tests/modules/fieldecon/integration/test_end_to_end.py # reason: excluded by pytest at 254c0c1d; not ignored at 841cb7d4
 tests/modules/field_development/test_analogs.py # reason: test path has no self route
 tests/modules/field_development/test_assembly_3d.py # reason: test path has no self route
 tests/modules/field_development/test_audit_economics.py # reason: test path has no self route

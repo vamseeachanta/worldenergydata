@@ -34,13 +34,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-from worldenergydata.vessel_fleet.collectors.acma_msiv_collector import (
+from worldenergydata.vessel_fleet.collectors.offrepo_msiv_collector import (
     _find_spec_table_with_header,
     _parse_crane,
     _parse_dp,
     _parse_draft,
 )
-from worldenergydata.vessel_fleet.collectors.frontier_csv_collector import (
+from worldenergydata.vessel_fleet.collectors.client_a_csv_collector import (
     _map_heavy_lift_row,
     _read_csv,
 )
@@ -99,7 +99,7 @@ def _map_heavy_lift_snapshot(
 ) -> dict[str, Any] | None:
     """Map one heavy-lift CSV row, stamping snapshot provenance.
 
-    Reuses the shared Frontier row mapper for the spec columns, then overrides
+    Reuses the shared client-a row mapper for the spec columns, then overrides
     ``DATA_SOURCE`` and ``COLLECTION_DATE`` for this snapshot. Returns ``None``
     for rows without a vessel name.
     """

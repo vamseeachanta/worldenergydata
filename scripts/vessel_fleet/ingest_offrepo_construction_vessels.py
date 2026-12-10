@@ -3,8 +3,8 @@
 
 Reads the existing committed ``construction_vessels.csv`` (the source of
 truth for the 17 curated vessels), collects additional vessel particulars
-from off-repo brochure-digitized sources (Frontier heavy-lift & pipelay
-CSVs, ACMA MSIV markdown), deduplicates by IMO + normalized name, and
+from off-repo brochure-digitized sources (client-a heavy-lift & pipelay
+CSVs, off-repo MSIV markdown), deduplicates by IMO + normalized name, and
 rewrites the curated CSV + Parquet.
 
 Confidentiality: only public vessel particulars are read from the off-repo
@@ -12,8 +12,8 @@ sources. No cost / day-rate / recommendation / PII content is ingested, and
 no raw client file is copied into the repository. Source directories are
 resolved via environment variables:
 
-    FRONTIER_VESSEL_FLEET_DIR   ->  Frontier heavy-lift + pipelay CSVs
-    ACMA_MSIV_DIR               ->  ACMA MSIV markdown
+    CLIENT_A_VESSEL_FLEET_DIR   ->  client-a heavy-lift + pipelay CSVs
+    OFFREPO_MSIV_DIR               ->  off-repo MSIV markdown
 
 Both default to no-op (empty collection + warning) when unset, so the script
 and CI run without the off-repo share mounted.
@@ -62,11 +62,11 @@ def _load_curated_csv(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
 def main() -> int:
     # Load the namespace after configuring the source-checkout import paths.
     from worldenergydata import vessel_fleet
-    from worldenergydata.vessel_fleet.collectors.acma_msiv_collector import (
+    from worldenergydata.vessel_fleet.collectors.offrepo_msiv_collector import (
         collect_msiv_vessels,
     )
-    from worldenergydata.vessel_fleet.collectors.frontier_csv_collector import (
-        collect_frontier_vessels,
+    from worldenergydata.vessel_fleet.collectors.client_a_csv_collector import (
+        collect_client_a_vessels,
     )
     from worldenergydata.vessel_fleet.dedup.deduplicator import (
         deduplicate_fleet_with_report,
@@ -106,7 +106,7 @@ def main() -> int:
     fieldnames, existing = _load_curated_csv(curated_csv)
     logger.info("Loaded %d existing curated vessels", len(existing))
 
-    frontier = collect_frontier_vessels()
+    frontier = collect_client_a_vessels()
     msiv = collect_msiv_vessels(args.msiv_dir)
     logger.info("Off-repo: %d construction + %d MSIV records", len(frontier), len(msiv))
 

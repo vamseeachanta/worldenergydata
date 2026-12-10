@@ -28,7 +28,7 @@ and `models.py`. The compatibility redirect supports the old
 `worldenergydata.modules.bsee` imports. Tests exercise the canonical modules
 and confirm that the compatibility imports resolve to the same objects.
 
-The root distribution requires the FDAS member, whose runtime dependencies
+The root distribution requires the FieldEcon member, whose runtime dependencies
 include `numpy-financial`. This dependency is available without development
 extras; a regression checks the dependency chain and imports the financial module.
 

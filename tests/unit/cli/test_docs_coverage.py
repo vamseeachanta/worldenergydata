@@ -37,7 +37,7 @@ _EXPECTED_CLI_SUBAPPS = {
     "dashboard",
     "eia",
     "marine-safety",
-    "fdas",
+    "fieldecon",
     "lower-tertiary",
     "sodir",
     "metocean",

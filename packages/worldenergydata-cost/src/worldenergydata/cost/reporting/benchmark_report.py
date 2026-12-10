@@ -11,7 +11,7 @@ from statistics import median, quantiles
 from string import Template
 from urllib.parse import urlsplit
 
-from worldenergydata.fdas.api import DisclosureAnalyticsQuery
+from worldenergydata.fieldecon.api import DisclosureAnalyticsQuery
 
 SEED_BADGE = "Illustrative seed — not yet ingested"
 METHOD_SOURCE = "https://www.itl.nist.gov/div898/handbook/eda/section3/boxplot.htm"
@@ -174,10 +174,10 @@ def _cohorts(cost_points):
 
 
 def build_report_facts(records, cost_points, report_date: str) -> dict:
-    """Build pure facts via FDAS, keeping nominal cohorts separate from totals.
+    """Build pure facts via FieldEcon, keeping nominal cohorts separate from totals.
 
     Report date is a caller-supplied edition date, not a freshness guarantee.
-    Provenance is copied through FDAS. Empty inputs produce empty views.
+    Provenance is copied through FieldEcon. Empty inputs produce empty views.
     """
     date.fromisoformat(report_date)
     operator_rows = _operator_rows(records)
