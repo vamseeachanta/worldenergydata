@@ -161,7 +161,7 @@ docs = [
     "mkdocs-material>=9.5.0",
 ]
 llm = [
-    "transformers>=4.35.0",
+    "transformers>=5.20.2",
     "torch>=2.14.1",
     "sentencepiece>=0.1.99",
     "accelerate>=1.15.0",
@@ -174,7 +174,7 @@ safety-ml = [
 ]
 safety-bert = [
     "torch>=2.14.1",
-    "transformers>=4.35.0",
+    "transformers>=5.20.2",
     "sentencepiece>=0.1.99",
 ]
 cad = [
