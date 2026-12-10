@@ -50,6 +50,10 @@
       "sha256": "2064ee7b514613b87d2e67aa6eb2e8eba6e7261a7b29cd7e2d57ffc150a7c70f"
     },
     {
+      "path": "data/modules/cost/curated/client_a_project_cost_crosswalk.csv",
+      "sha256": "43c3a83622d80200badcc5eee0603d802b425d71b9a099aef1f0a1b667847719"
+    },
+    {
       "path": "data/modules/cost/curated/contract_awards.csv",
       "sha256": "7a5769b36f87a3d5a4290d165f338ce829d13d00b83cacdc81e8a639b5496dc1"
     },
@@ -72,10 +76,6 @@
     {
       "path": "data/modules/cost/curated/cost_revision_trails.csv",
       "sha256": "9120526da1bd74a0896fd28d827dbd91790451bccb9e9a361aae5c02c22fa4b3"
-    },
-    {
-      "path": "data/modules/cost/curated/client_a_project_cost_crosswalk.csv",
-      "sha256": "43c3a83622d80200badcc5eee0603d802b425d71b9a099aef1f0a1b667847719"
     },
     {
       "path": "data/modules/cost/curated/project_asset_requirements.csv",
@@ -107,7 +107,7 @@
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack.py",
-      "sha256": "aca519dffafcadaf16acdc1bc9fda4db20c8b98e6c6fe125cc372414c1925119"
+      "sha256": "6dc31fd2890b16976945afd4288ad1ed7fa45e194e8098923e8f4426ee8d8134"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack_render.py",
@@ -150,7 +150,7 @@
   "producer": {
     "builder_path": "scripts/cost/build_big_foot_cost_map.py",
     "builder_sha256": "d0c29e88d49efb69bf936bae7830052204827fda6af57e667b3c83766728c238",
-    "commit": "4896175b44b54a166c33aa746073d257b496da9e",
+    "commit": "f01b2f91e594c011ef9450d589dd55939a2714d7",
     "commit_policy": "exact_builder_containing_commit",
     "tool_version": "1.2.0"
   },
