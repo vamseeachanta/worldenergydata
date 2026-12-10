@@ -8,14 +8,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from .structure_types import STRUCTURE_TYPE_LABELS
+
+# The shared list of codes in the live Platform Structures file comes first in
+# authority. The three older codes are kept only because the code values of the
+# permanent deepwater structures table have not been measured yet.
 _STRUCTURE_TYPE_MAP: dict[str, str] = {
     "FP": "Fixed Platform",
-    "CT": "Caisson",
-    "TLP": "Tension Leg Platform",
-    "SPAR": "Spar",
     "FPS": "Floating Production System",
-    "FPSO": "FPSO",
     "SS": "Subsea Structure",
+    **STRUCTURE_TYPE_LABELS,
 }
 
 

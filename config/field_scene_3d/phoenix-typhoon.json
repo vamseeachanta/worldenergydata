@@ -1,0 +1,8 @@
+{
+  "slug": "phoenix-typhoon",
+  "title": "Phoenix field (former Typhoon) architecture in 3D",
+  "bsee_field_code": "GC236",
+  "extra_blocks": [],
+  "margin_m": 2500,
+  "output": "site_assets/phoenix_typhoon_field_architecture_3d.html"
+}

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --bg:#0b1620; --panel:rgba(12,24,36,.88); --ink:#e8eef3; --mute:#9fb2c1; --line:#27404f; --accent:#f2b701; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  #scene { position:fixed; inset:0; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-width:340px; }
+  #head { top:10px; left:10px; }
+  #head h1 { font-size:16px; margin:0 0 2px; }
+  #head p { margin:0; color:var(--mute); }
+  #legend { top:10px; right:10px; max-height:calc(100% - 40px); overflow:auto; width:300px; }
+  #legend h2, #sources h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:8px 0 4px; color:var(--mute); }
+  #legend h2:first-child { margin-top:0; }
+  .row { display:flex; align-items:center; gap:8px; margin:2px 0; cursor:pointer; user-select:none; }
+  .row input { margin:0; }
+  .sw { width:22px; height:4px; border-radius:2px; flex:none; }
+  .sw.dash { background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 9px); height:3px; }
+  .sw.box { height:12px; width:12px; }
+  .n { color:var(--mute); margin-left:auto; font-variant-numeric:tabular-nums; }
+  #ctrl { bottom:10px; left:10px; width:300px; }
+  #ctrl label { display:flex; justify-content:space-between; }
+  #ctrl input[type=range] { width:100%; }
+  #scalebar { margin-top:8px; }
+  #scalebar .bar { height:6px; border:1px solid var(--ink); border-top:none; }
+  #scalebar .txt { text-align:center; color:var(--mute); }
+  #compass { position:fixed; bottom:14px; left:352px; width:74px; height:74px; }
+  #tip { position:fixed; pointer-events:none; display:none; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:6px 8px; max-width:320px; z-index:5; }
+  #sources { bottom:10px; right:10px; width:420px; max-width:calc(100% - 430px); max-height:38%; overflow:auto; display:none; }
+  #sources ol { margin:0; padding-left:18px; }
+  #sources li { margin-bottom:5px; }
+  #sources a { color:#7fd1ff; word-break:break-all; }
+  #srcbtn { position:fixed; bottom:10px; right:10px; z-index:4; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; font:inherit; }
+  .note { color:var(--mute); font-size:12px; margin-top:6px; }
+  .est { color:var(--accent); }
+  #empty { position:fixed; inset:0; display:none; align-items:center; justify-content:center; font-size:18px; }
+  @media (max-width: 820px) { #legend { width:210px; } #sources { max-width:calc(100% - 20px); } #compass { left:auto; right:14px; bottom:60px; } }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="empty">No scene data.</div>
+
+<div id="head" class="panel">
+  <h1 id="h-title"></h1>
+  <p id="h-sub"></p>
+  <p class="note" id="h-note"></p>
+</div>
+
+<div id="legend" class="panel"></div>
+
+<div id="ctrl" class="panel">
+  <label for="vx"><span>Vertical exaggeration</span><span id="vxv">1.0 x</span></label>
+  <input id="vx" type="range" min="1" max="10" step="0.5" value="1">
+  <div id="scalebar"><div class="bar" id="sb-bar"></div><div class="txt" id="sb-txt"></div></div>
+  <div class="note">Drag to orbit, wheel to zoom, right-drag to pan. The scale bar is horizontal distance at the orbit centre. The depth ruler measures metres below sea level.</div>
+</div>
+
+<svg id="compass" viewBox="-37 -37 74 74" aria-label="North arrow">
+  <circle r="34" fill="rgba(12,24,36,.88)" stroke="#27404f"/>
+  <g id="needle">
+    <polygon points="0,-28 8,6 0,0 -8,6" fill="#e45756"/>
+    <text y="-12" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" dy="-18">N</text>
+  </g>
+</svg>
+
+<button id="srcbtn" type="button">Sources and data fidelity</button>
+<div id="sources" class="panel"></div>
+<div id="tip"></div>
+
+<script id="scene-data" type="application/json">__SCENE_JSON__</script>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const S = JSON.parse(document.getElementById('scene-data').textContent);
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ft = (m) => Math.round(m / 0.3048).toLocaleString('en-US');
+const fm = (m) => Math.round(m).toLocaleString('en-US');
+
+if (!S || !S.wells) { $('empty').style.display = 'flex'; throw new Error('no scene'); }
+
+$('h-title').textContent = S.title;
+$('h-sub').textContent = S.subtitle;
+$('h-note').textContent = S.headline_note;
+
+// Scene frame: data is x east, y north, z up in metres. Three.js is Y-up, so
+// world = (x, z * exaggeration, -y). North points toward -Z.
+const K = 0.001; // metres to scene units (km)
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+$('scene').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1620);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 2000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.98;
+
+const root = new THREE.Group();   // scaled in Y by the exaggeration control
+scene.add(root);
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(-8, 14, 6);
+scene.add(sun);
+
+const V = (p) => new THREE.Vector3(p[0] * K, p[2] * K, -p[1] * K);
+const layers = {};   // key -> {group, label, color, count, style}
+function layer(key, label, color, style) {
+  if (!layers[key]) {
+    const g = new THREE.Group(); root.add(g);
+    layers[key] = { group: g, label, color, style: style || 'line', count: 0 };
+  }
+  return layers[key];
+}
+const pickables = [];
+
+function textSprite(text, color) {
+  const c = document.createElement('canvas');
+  const x = c.getContext('2d');
+  const f = '600 44px system-ui, sans-serif';
+  x.font = f;
+  c.width = Math.ceil(x.measureText(text).width) + 24; c.height = 64;
+  x.font = f; x.textBaseline = 'middle';
+  x.lineWidth = 8; x.strokeStyle = 'rgba(8,16,24,.9)'; x.strokeText(text, 12, 32);
+  x.fillStyle = color || '#ffffff'; x.fillText(text, 12, 32);
+  const t = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.userData.aspect = c.width / c.height;
+  s.renderOrder = 10;
+  labels.push(s);
+  return s;
+}
+const labels = [];
+
+// ---- seabed -------------------------------------------------------------
+const sb = S.seabed;
+let seabedMesh = null;
+if (sb && sb.z && sb.nx > 1 && sb.ny > 1) {
+  const L = layer('seabed', sb.legend, '#6b5a45', 'box');
+  const pos = new Float32Array(sb.nx * sb.ny * 3);
+  const col = new Float32Array(sb.nx * sb.ny * 3);
+  let zmin = Infinity, zmax = -Infinity;
+  for (const z of sb.z) { if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
+  const cA = new THREE.Color(0x8a7355), cB = new THREE.Color(0x3d3327);
+  for (let j = 0; j < sb.ny; j++) for (let i = 0; i < sb.nx; i++) {
+    const k = j * sb.nx + i, z = sb.z[k];
+    pos.set([(sb.x0 + i * sb.dx) * K, z * K, -(sb.y0 + j * sb.dy) * K], k * 3);
+    const t = zmax > zmin ? (zmax - z) / (zmax - zmin) : 0;
+    const c = cA.clone().lerp(cB, t);
+    col.set([c.r, c.g, c.b], k * 3);
+  }
+  const idx = [];
+  for (let j = 0; j < sb.ny - 1; j++) for (let i = 0; i < sb.nx - 1; i++) {
+    const a = j * sb.nx + i, b = a + 1, c = a + sb.nx, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  seabedMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false }));
+  L.group.add(seabedMesh);
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.12 }));
+  L.group.add(wire);
+  L.count = '';
+}
+
+// ---- sea surface --------------------------------------------------------
+{
+  const e = S.extent;
+  const L = layer('sea', 'Sea surface (0 m)', '#3b86b8', 'box');
+  const w = (e.x[1] - e.x[0]) * K, h = (e.y[1] - e.y[0]) * K;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x3b86b8, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set((e.x[0] + e.x[1]) / 2 * K, 0, -(e.y[0] + e.y[1]) / 2 * K);
+  L.group.add(m);
+  const b = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+    V([e.x[0], e.y[0], 0]), V([e.x[1], e.y[0], 0]), V([e.x[1], e.y[1], 0]), V([e.x[0], e.y[1], 0])]),
+    new THREE.LineBasicMaterial({ color: 0x3b86b8, transparent: true, opacity: 0.6 }));
+  L.group.add(b);
+  L.count = '';
+}
+
+// ---- depth ruler at the south-west corner -------------------------------
+{
+  const e = S.extent;
+  const L = layer('depth', 'Depth ruler (m below sea level)', '#8fa6b7');
+  const step = e.z[0] < -6000 ? 2000 : 1000;
+  const x = e.x[0], y = e.y[0];
+  L.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V([x, y, 0]), V([x, y, e.z[0]])]), new THREE.LineBasicMaterial({ color: 0x8fa6b7 })));
+  for (let z = 0; z >= e.z[0]; z -= step) {
+    L.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V([x, y, z]), V([x + 400, y, z])]), new THREE.LineBasicMaterial({ color: 0x8fa6b7 })));
+    const s = textSprite(Math.abs(z).toLocaleString('en-US') + ' m', '#8fa6b7'); s.userData.size = 0.6;
+    s.position.copy(V([x + 900, y, z])); L.group.add(s);
+  }
+  L.count = '';
+}
+
+// ---- wells --------------------------------------------------------------
+const WELL_STYLES = S.well_styles;
+for (const w of S.wells) {
+  const st = WELL_STYLES[w.style];
+  const L = layer('well:' + w.style, st.label, st.color, st.dashed ? 'dash' : 'line');
+  const pts = w.points.map(V);
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  let line;
+  if (st.dashed) {
+    line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: st.color, dashSize: 0.12, gapSize: 0.08 }));
+    line.computeLineDistances();
+  } else {
+    line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: st.color }));
+  }
+  line.userData = { kind: 'well', d: w };
+  L.group.add(line); pickables.push(line); L.count++;
+}
+
+// ---- pipelines ----------------------------------------------------------
+const PIPE_STYLES = S.pipeline_styles;
+for (const p of (S.pipelines || [])) {
+  const st = PIPE_STYLES[p.style];
+  const L = layer('pipe:' + p.style, st.label, st.color);
+  const pts = p.points.map(V);
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.0);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(8, pts.length * 2), st.radius_km || 0.035, 6, false), new THREE.MeshLambertMaterial({ color: st.color }));
+  tube.userData = { kind: 'pipeline', d: p };
+  L.group.add(tube); pickables.push(tube); L.count++;
+}
+
+// ---- hosts and other structures ----------------------------------------
+const hostMarks = [];
+
+// ---- subsea components named in the pipeline records --------------------
+// Add ?component=plet (or plem, manifold, subsea_well, ...) to the address to
+// label every marker of one type and state what it is under the title.
+const COMP = S.component_types || {};
+const spotlight = new URLSearchParams(location.search).get('component');
+for (const c of (S.components || [])) {
+  const st = COMP[c.type];
+  const L = layer('comp:' + c.type, st.label, st.color, 'box');
+  L.title = st.plain;
+  const k = st.size_km;
+  const geo = st.shape === 'cone' ? new THREE.ConeGeometry(k * 0.5, k * 1.3, 10)
+    : st.shape === 'sphere' ? new THREE.SphereGeometry(k * 0.5, 12, 8)
+    : new THREE.BoxGeometry(k, k * 0.5, k);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: st.color, emissive: st.color, emissiveIntensity: 0.25 }));
+  m.position.copy(V([c.x, c.y, c.z]));
+  m.userData = { kind: 'component', d: c };
+  L.group.add(m); pickables.push(m); hostMarks.push(m); L.count++;
+  if (spotlight === c.type) {
+    const s = textSprite(c.name, st.color); s.userData.size = 0.6; s.userData.lift = 0.3;
+    s.position.copy(m.position); s.userData.base = s.position.clone(); L.group.add(s);
+  }
+}
+if (spotlight && COMP[spotlight]) {
+  $('h-note').textContent = COMP[spotlight].label + ': ' + COMP[spotlight].plain;
+  $('h-note').style.color = '#ffd65a';
+}
+for (const h of (S.structures || [])) {
+  const isHost = h.role === 'host';
+  const L = layer(isHost ? 'host' : 'struct', isHost ? 'Host facility (BSEE structure record)' : 'Other or removed surface structures', isHost ? '#f2b701' : '#c9d3da', 'box');
+  const g = new THREE.Group();
+  const size = isHost ? 0.22 : 0.10;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(size, size * 0.35, size), new THREE.MeshLambertMaterial({ color: isHost ? 0xf2b701 : 0xc9d3da }));
+  deck.position.y = size * 0.3; g.add(deck);
+  deck.userData = { kind: 'structure', d: h }; pickables.push(deck);
+  g.position.copy(V([h.x, h.y, 0]));
+  g.userData.noExag = true;
+  L.group.add(g); hostMarks.push(g);
+  if (isHost) {
+    const s = textSprite(h.label, '#ffd65a'); s.userData.size = 0.9; s.userData.lift = 0.55;
+    s.position.copy(V([h.x, h.y, 0])); s.userData.base = s.position.clone(); L.group.add(s);
+  }
+  L.count++;
+}
+
+// ---- legend -------------------------------------------------------------
+const lg = $('legend');
+function section(title, keys) {
+  const ks = keys.filter((k) => layers[k]);
+  if (!ks.length) return;
+  const h = document.createElement('h2'); h.textContent = title; lg.appendChild(h);
+  for (const k of ks) {
+    const L = layers[k];
+    const r = document.createElement('label'); r.className = 'row';
+    const cls = L.style === 'dash' ? 'sw dash' : (L.style === 'box' ? 'sw box' : 'sw');
+    const swStyle = L.style === 'dash' ? `color:${L.color}` : `background:${L.color}`;
+    r.innerHTML = `<input type="checkbox" checked><span class="${cls}" style="${swStyle}"></span><span>${esc(L.label)}</span><span class="n">${L.count === '' ? '' : L.count}</span>`;
+    if (L.title) r.title = L.title;
+    r.querySelector('input').addEventListener('change', (e) => { L.group.visible = e.target.checked; });
+    lg.appendChild(r);
+  }
+}
+section('Facilities', ['host', 'struct']);
+section('Well paths', Object.keys(WELL_STYLES).map((k) => 'well:' + k));
+section('Pipelines (BSEE route points)', Object.keys(PIPE_STYLES).map((k) => 'pipe:' + k));
+section('Subsea components (named in pipeline records)', Object.keys(COMP).map((k) => 'comp:' + k));
+section('Setting', ['seabed', 'sea', 'depth']);
+{
+  const n = document.createElement('div'); n.className = 'note'; n.innerHTML = S.legend_note_html; lg.appendChild(n);
+}
+
+// ---- sources ------------------------------------------------------------
+{
+  const el = $('sources');
+  let h = '<h2>Data fidelity</h2><ul style="margin:0;padding-left:18px">';
+  for (const f of S.fidelity) h += `<li><b>${esc(f.item)}:</b> ${esc(f.statement)}</li>`;
+  h += '</ul><h2>Sources</h2><ol>';
+  for (const s of S.sources) {
+    h += `<li>${esc(s.publisher)}, <i>${esc(s.title)}</i>. <a href="${esc(s.url)}" rel="noopener">${esc(s.url)}</a>. Retrieved ${esc(s.retrieved_utc)}. Used for: ${esc(s.used_for)}.` +
+         (s.sha256 ? ` <span style="color:#9fb2c1">SHA-256 ${esc(s.sha256.slice(0, 16))}...</span>` : '') + '</li>';
+  }
+  h += `</ol><div class="note">${esc(S.generated_note)}</div>`;
+  el.innerHTML = h;
+  $('srcbtn').addEventListener('click', () => {
+    const on = el.style.display !== 'block';
+    el.style.display = on ? 'block' : 'none';
+    $('srcbtn').style.display = on ? 'none' : 'block';
+  });
+  el.addEventListener('dblclick', () => { el.style.display = 'none'; $('srcbtn').style.display = 'block'; });
+  const close = document.createElement('button');
+  close.textContent = 'Close'; close.type = 'button';
+  close.style.cssText = 'float:right;background:none;color:inherit;border:1px solid #27404f;border-radius:4px;cursor:pointer';
+  close.addEventListener('click', () => { el.style.display = 'none'; $('srcbtn').style.display = 'block'; });
+  el.prepend(close);
+}
+
+// ---- camera framing -----------------------------------------------------
+const e = S.extent;
+const cx = (e.x[0] + e.x[1]) / 2 * K, cz = -(e.y[0] + e.y[1]) / 2 * K;
+const span = Math.max(e.x[1] - e.x[0], e.y[1] - e.y[0]) * K;
+const focus = S.focus ? V([S.focus.x, S.focus.y, S.focus.z]) : new THREE.Vector3(cx, e.z[0] * K / 2, cz);
+controls.target.copy(focus);
+const r0 = S.focus && S.focus.radius_m ? S.focus.radius_m * K : span * 0.9;
+camera.position.set(focus.x - r0 * 0.9, focus.y + r0 * 0.42, focus.z + r0 * 1.25);
+controls.update();
+
+// ---- vertical exaggeration ----------------------------------------------
+function setVX(v) {
+  root.scale.y = v;
+  $('vxv').textContent = v.toFixed(1) + ' x';
+  for (const g of hostMarks) g.scale.y = 1 / v;       // keep facility markers undistorted
+}
+$('vx').addEventListener('input', (ev) => setVX(parseFloat(ev.target.value)));
+setVX(S.default_vertical_exaggeration || 1);
+$('vx').value = S.default_vertical_exaggeration || 1;
+
+// ---- hover --------------------------------------------------------------
+const ray = new THREE.Raycaster();
+ray.params.Line.threshold = 0.06;
+const mouse = new THREE.Vector2();
+const tip = $('tip');
+let hot = null;
+function describe(o) {
+  const d = o.userData.d;
+  if (o.userData.kind === 'well') {
+    const st = WELL_STYLES[d.style];
+    const depth = m => m == null ? 'not stated' : `${fm(m)} m (${ft(m)} ft)`;
+    return `<b>${esc(d.name)}</b> &nbsp;API ${esc(d.api12)}<br>` +
+      `${esc(d.status_label)}${d.spud_year ? ', spud ' + d.spud_year : ''}<br>` +
+      `Borehole total MD from rig floor: ${depth(d.md_m)}<br>` +
+      `Borehole TVD below sea level: ${depth(d.tvd_ss_m)}<br>Borehole TVD from rig floor: ${depth(d.tvd_rig_m)}<br>` +
+      (d.survey_md_rig_m == null ? '' : `Last survey station (rig floor): MD ${depth(d.survey_md_rig_m)}, TVD ${depth(d.survey_tvd_rig_m)}<br>`) +
+      `Surface location to nearest present host: ${fm(d.nearest_host_m)} m<br>` +
+      `Water depth ${fm(d.water_depth_m)} m; horizontal reach ${fm(d.reach_m)} m<br>` +
+      `<span class="${st.dashed ? 'est' : ''}">Path: ${esc(d.path_basis)}</span>`;
+  }
+  if (o.userData.kind === 'pipeline') {
+    return `<b>Pipeline segment ${esc(d.segment)}</b><br>${esc(d.product_label)}${d.size_label ? ', ' + esc(d.size_label) : ''}<br>` +
+      `Status: ${esc(d.status_label)}<br>` + (d.operator ? `Operator: ${esc(d.operator)}<br>` : '') +
+      (d.from_to ? `${esc(d.from_to)}<br>` : '') +
+      `BSEE plan route clipped to the map boundary; depth draped on the interpolated seabed`;
+  }
+  if (o.userData.kind === 'component') {
+    return `<b>${esc(d.type_label)}</b><br>${esc(d.plain)}<br>` +
+      `Named in the record: ${esc(d.name)}<br>` +
+      `Placed at the end of pipeline segment ${esc(d.segments.join(', '))}; type read from the name the operator gave`;
+  }
+  return `<b>${esc(d.label)}</b><br>${esc(d.type_label)} (BSEE code ${esc(d.struc_type_code)})<br>` +
+    `Complex ${esc(d.complex_id)}, ${esc(d.area_block)}<br>Water depth ${fm(d.water_depth_m)} m (${ft(d.water_depth_m)} ft)` +
+    (d.install_date ? `<br>Installed ${esc(d.install_date)}` : '') + (d.removal_date ? `<br>Removed ${esc(d.removal_date)}` : '');
+}
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(pickables.filter((o) => o.parent.visible && (o.parent.parent ? o.parent.parent.visible : true)), false);
+  const o = hits.length ? hits[0].object : null;
+  if (hot && hot !== o && hot.userData.kind === 'well') hot.material.color.set(WELL_STYLES[hot.userData.d.style].color);
+  hot = o;
+  if (!o) { tip.style.display = 'none'; return; }
+  if (o.userData.kind === 'well') o.material.color.set('#ffffff');
+  tip.innerHTML = describe(o);
+  tip.style.display = 'block';
+  tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - 340) + 'px';
+  tip.style.top = (ev.clientY + 14) + 'px';
+});
+
+// ---- scale bar, compass, label sizing -----------------------------------
+function niceLength(m) {
+  const p = Math.pow(10, Math.floor(Math.log10(m)));
+  const f = m / p;
+  return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p;
+}
+function updateHud() {
+  const dist = camera.position.distanceTo(controls.target);            // km
+  const h = renderer.domElement.clientHeight;
+  const kmPerPx = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / h;
+  const m = niceLength(kmPerPx * 160 * 1000);
+  $('sb-bar').style.width = (m / 1000 / kmPerPx) + 'px';
+  $('sb-txt').textContent = m >= 1000 ? (m / 1000) + ' km (' + (m / 1609.344).toFixed(1) + ' mi)' : m + ' m (' + ft(m) + ' ft)';
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const ang = Math.atan2(dir.x, -dir.z);       // heading of the view, clockwise from north
+  $('needle').setAttribute('transform', `rotate(${-THREE.MathUtils.radToDeg(ang)})`);
+  for (const s of labels) {
+    const d = camera.position.distanceTo(s.getWorldPosition(new THREE.Vector3()));
+    const k = d * 0.022 * (s.userData.size || 1);
+    s.scale.set(k * s.userData.aspect, k / root.scale.y, 1);
+    if (s.userData.base) s.position.y = s.userData.base.y + (s.userData.lift || 0) * (d * 0.06) / root.scale.y;
+  }
+}
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); updateHud(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

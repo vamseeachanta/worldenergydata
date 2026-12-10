@@ -9,15 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-_STRUCTURE_TYPE_MAP: dict[str, str] = {
-    "FP": "Fixed Platform",
-    "CT": "Caisson",
-    "TLP": "Tension Leg Platform",
-    "SPAR": "Spar",
-    "FPS": "Floating Production System",
-    "FPSO": "FPSO",
-    "SS": "Subsea Structure",
-}
+from .structure_types import STRUCTURE_TYPE_LABELS
+
+# One shared list of the codes in the live BSEE file; see structure_types.py.
+_STRUCTURE_TYPE_MAP: dict[str, str] = STRUCTURE_TYPE_LABELS
 
 
 @dataclass
