@@ -253,6 +253,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Run Black, isort and flake8 (versions pinned by uv.lock)

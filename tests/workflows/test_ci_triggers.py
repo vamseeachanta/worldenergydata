@@ -50,7 +50,7 @@ def _evaluate_expression(expression: str, context: dict) -> object:
     import ast
 
     expression = re.sub(
-        r"(?:github|needs)\.[\w.-]+",
+        r"(?:github|needs|runner)\.[\w.-]+",
         lambda match: repr(context.get(match[0])),
         expression,
     )
