@@ -1,7 +1,7 @@
 """
 Phase A: V30 Determinism Tests
 
-Verify that Roy's FDAS V30 golden baseline output (financial_project_summary.xlsx)
+Verify that FDAS's V30 golden baseline output (financial_project_summary.xlsx)
 matches the captured reference values in golden_baseline_v30.yml.
 
 This confirms the baseline is stable and correctly captured before
@@ -15,9 +15,10 @@ from pathlib import Path
 import openpyxl
 import pytest
 import yaml
+from worldenergydata.private_data import fdas_v30_dir
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
-FDAS_V30_DIR = PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS_V30_DIR = fdas_v30_dir()
 GOLDEN_BASELINE_PATH = (
     PROJECT_ROOT / "config/analysis/lower_tertiary/golden_baseline_v30.yml"
 )
@@ -32,7 +33,7 @@ def golden_baseline():
 
 @pytest.fixture(scope="module")
 def v30_output():
-    """Load Roy's V30 financial_project_summary.xlsx Project_Summary sheet."""
+    """Load FDAS's V30 financial_project_summary.xlsx Project_Summary sheet."""
     xlsx_path = FDAS_V30_DIR / "financial_project_summary.xlsx"
     if not xlsx_path.exists():
         pytest.skip(f"V30 output not found: {xlsx_path}")

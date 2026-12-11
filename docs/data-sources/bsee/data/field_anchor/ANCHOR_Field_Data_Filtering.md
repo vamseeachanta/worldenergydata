@@ -2,17 +2,17 @@
 
 ## Overview
 
-This document outlines the solution for filtering ANCHOR field production data based on Chuck's feedback regarding incorrect well allocation in the original dataset.
+This document outlines the solution for filtering ANCHOR field production data based on the client's feedback regarding incorrect well allocation in the original dataset.
 
 ## Problem Statement
 
-### Issue Identified by Chuck
+### Issue Identified by the client
 
 - **Timeline Mismatch**: CHEVRON announced ANCHOR production started on **August 12, 2024**
 - **Data Contamination**: Original spreadsheet included wells producing before August 31, 2024
 - **Incorrect Attribution**: Non-ANCHOR wells were incorrectly included in ANCHOR field analysis
 
-### Chuck's Key Points
+### the client's Key Points
 
 1. API# `608114075000` is ANCHOR's first well
 
@@ -149,12 +149,12 @@ PRODUCTION_DATETIME,608114075000,608114075100,608114076100,608114076900
 
 ## Conclusion
 
-The filtered ANCHOR dataset now provides an accurate representation of the field's performance, removing historical wells that were incorrectly attributed to ANCHOR. This solution addresses Chuck's concerns and ensures data integrity for future analysis and reporting.
+The filtered ANCHOR dataset now provides an accurate representation of the field's performance, removing historical wells that were incorrectly attributed to ANCHOR. This solution addresses the client's concerns and ensures data integrity for future analysis and reporting.
 
 ---
 *Generated: July 9, 2025*
 *Author: Data Analysis Team*
-*Based on feedback from Chuck regarding ANCHOR field data accuracy*
+*Based on feedback from the client regarding ANCHOR field data accuracy*
 
 ---
 

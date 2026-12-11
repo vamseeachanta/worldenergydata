@@ -46,6 +46,7 @@ from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
     load_ogor_bin,
 )
 from worldenergydata.common.data_resolver import get_module_data_safe
+from worldenergydata.private_data import fdas_v30_dir
 
 logger = logging.getLogger(__name__)
 
@@ -57,9 +58,7 @@ _DEFAULT_SUBDIR = "historical_production_yearly"
 # ``packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/field_revenue.py``
 # -> 7 parents (parents[6]) to the repo root (was parents[4] pre-carve).
 _REPO_ROOT = Path(__file__).resolve().parents[6]
-_FDAS_V30_DIR = (
-    _REPO_ROOT / "docs" / "modules" / "bsee" / "analysis" / "production" / "FDAS_V30"
-)
+_FDAS_V30_DIR = fdas_v30_dir()
 _DEFAULT_WTI_PATH = _FDAS_V30_DIR / "wti_monthly.xlsx"
 _DEFAULT_HH_PATH = _FDAS_V30_DIR / "henry_hub_monthly.xlsx"
 

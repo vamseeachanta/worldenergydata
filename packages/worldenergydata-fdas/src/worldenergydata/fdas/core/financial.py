@@ -2,7 +2,7 @@
 FDAS Financial Calculations Module
 
 Provides Excel-compatible NPV and MIRR calculations for deepwater field development
-economic analysis. All functions maintain compatibility with Roy's original FDAS
+economic analysis. All functions maintain compatibility with the original FDAS
 algorithms while adding comprehensive type hints, validation, and testing support.
 
 Author: WorldEnergyData Team

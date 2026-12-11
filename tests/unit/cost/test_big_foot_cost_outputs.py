@@ -14,6 +14,7 @@ from unittest.mock import Mock
 import pytest
 
 from tests.unit.cost import test_big_foot_cost_output_hardening as hardening
+from worldenergydata.private_data import fdas_v30_dir
 
 ROOT = Path(__file__).resolve().parents[3]
 BUILDER_PATH = ROOT / "scripts/cost/build_big_foot_cost_map.py"
@@ -338,7 +339,7 @@ def test_big_foot_outputs_are_byte_deterministic(source_repo, tmp_path) -> None:
 def test_source_workbooks_are_byte_unchanged_after_build(source_repo, tmp_path) -> None:
     output, root, _ = _build(source_repo, tmp_path)
     assert output.exists()
-    prefix = root / "docs/modules/bsee/analysis/production/FDAS_V30"
+    prefix = fdas_v30_dir()
     assert {name: _digest(prefix / name) for name in WORKBOOK_HASHES} == WORKBOOK_HASHES
 
 

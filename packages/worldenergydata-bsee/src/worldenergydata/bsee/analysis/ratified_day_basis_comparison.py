@@ -22,13 +22,14 @@ from worldenergydata.bsee.analysis.war_rig_days import (
     rig_days_by_bore,
     union_days,
 )
+from worldenergydata.private_data import fdas_v30_dir
 
 NOTES = Path("docs/data-sources/bsee/analysis/rig_days")
 WEEKLY = Path("docs/modules/bsee/analysis/rig_days")
-TABLES = Path("docs/modules/bsee/analysis/production/FDAS_V30")
+TABLES = fdas_v30_dir()
 EXPORT = TABLES / "drilling_and_completion_days_v21_kc.csv"
 WORKBOOK = TABLES / "drilling_and_completion_days.xlsx"
-QA = Path("reports/lower_tertiary/data/roy_rig_days_qa.csv")
+QA = Path("reports/lower_tertiary/data/fdas_rig_days_qa.csv")
 BENCHMARK = Path(
     "reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
 )

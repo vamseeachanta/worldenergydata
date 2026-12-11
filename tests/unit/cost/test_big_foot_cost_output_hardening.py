@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from worldenergydata.private_data import fdas_v30_dir
 
 ROOT = Path(__file__).resolve().parents[3]
 HTML = Path("reports/cost/big_foot_cost_map.html")
@@ -135,15 +136,14 @@ def test_input_fingerprints_fail_closed_on_workbook_and_toctou(
 ) -> None:
     root, commit = source_repo
     workbook = (
-        root / "docs/modules/bsee/analysis/production/FDAS_V30/lease_assumptions.xlsx"
+        fdas_v30_dir() / "lease_assumptions.xlsx"
     )
     workbook.write_bytes(workbook.read_bytes() + b"appended")
     with pytest.raises(ValueError, match="workbook fingerprint"):
         _generate(root, tmp_path / "bad", commit)
     workbook.write_bytes(
         (
-            ROOT
-            / "docs/modules/bsee/analysis/production/FDAS_V30/lease_assumptions.xlsx"
+            fdas_v30_dir() / "lease_assumptions.xlsx"
         ).read_bytes()
     )
     source = root / "data/modules/cost/curated/project_asset_requirements.csv"

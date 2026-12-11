@@ -265,7 +265,7 @@ data/bsee/
 # Large docs (regenerable or legacy)
 docs/data_science/*.pdf
 docs/data_science/ref/*.pdf
-docs/modules/bsee/data/SME_Roy_attachments/
+docs/modules/bsee/data/SME_*attachments/
 docs/modules/bsee/_legacy/
 docs/modules/bsee/legacy/
 docs/modules/bsee/superseded/
@@ -358,3 +358,8 @@ public/
 examples/workflows/ukcs-reference-report/outputs/*
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_report.html
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_facts.json
+
+# FDAS client material lives in the private llm-wiki-fdas repository
+# (worldenergydata.private_data.fdas_v30_dir). Keep local copies out of git.
+docs/modules/bsee/analysis/production/FDAS_V30/
+docs/modules/bsee/communications/email-review/

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ABOUTME: Extracts golden baseline numbers from Roy's FDAS V30 financial_project_summary.xlsx
+ABOUTME: Extracts golden baseline numbers from FDAS's V30 financial_project_summary.xlsx
 ABOUTME: Outputs structured YAML for use in repeatability tests (WRK-009)
 """
 from __future__ import annotations
@@ -8,9 +8,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import openpyxl
+from worldenergydata.private_data import fdas_v30_dir
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-FDAS_V30_DIR = PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS_V30_DIR = fdas_v30_dir()
 OUTPUT_PATH = PROJECT_ROOT / "config/analysis/lower_tertiary/golden_baseline_v30.yml"
 
 

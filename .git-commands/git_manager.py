@@ -32,12 +32,12 @@ class GitManager:
         repos = [
             "doris", "aceengineer-admin", "aceengineer-website", 
             "aceengineercode", "achantas-data", "achantas-media",
-            "acma-projects", "ai-native-traditional-eng", "assethold",
-            "assetutilities", "client_projects", "digitalmodel",
+            "mkt-a", "ai-native-traditional-eng", "assethold",
+            "assetutilities", "client-c", "digitalmodel",
             "energy", "frontierdeepwater", "hobbies", "investments",
-            "OGManufacturing", "pyproject-starter", "rock-oil-field",
-            "sabithaandkrishnaestates", "saipem", "sd-work",
-            "seanation", "teamresumes", "worldenergydata"
+            "OGManufacturing", "pyproject-starter", "client-b",
+            "sabithaandkrishnaestates", "client-d", "sd-work",
+            "client-f", "teamresumes", "worldenergydata"
         ]
         return [r for r in repos if (self.base_path / r).exists()]
     

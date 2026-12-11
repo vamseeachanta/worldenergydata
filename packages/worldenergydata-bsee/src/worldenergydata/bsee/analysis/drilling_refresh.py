@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from worldenergydata.bsee.analysis.war_rig_days import MAX_PLAUSIBLE_SPAN_DAYS
+from worldenergydata.private_data import fdas_v30_path
 
 
 class QualityError(ValueError):
@@ -723,7 +724,7 @@ def _products(
         "receipt": "qa.json",
         "synthetic": config.get("synthetic", False),
         "sources": sources,
-        "population_sha256": _digest(Path(config["population_csv"])),
+        "population_sha256": _digest(fdas_v30_path(config["population_csv"])),
         "basis": BASIS_DRL_COM.describe(),
         "public_data_quality": quality["public_data_quality"],
         "coverage": coverage,
@@ -855,7 +856,7 @@ def analyse(config: dict) -> dict:
             name: _read_table(paths[spec["file"]], spec)
             for name, spec in config["tables"].items()
         }
-        with Path(config["population_csv"]).open(
+        with fdas_v30_path(config["population_csv"]).open(
             encoding="utf-8", newline=""
         ) as stream:
             population_rows = list(csv.DictReader(stream))
@@ -870,7 +871,7 @@ def analyse(config: dict) -> dict:
         if qa["status"] == "pass":
             qa["status"] = "pending-products"
         qa["sources"] = manifest["files"]
-        qa["population_sha256"] = _digest(Path(config["population_csv"]))
+        qa["population_sha256"] = _digest(fdas_v30_path(config["population_csv"]))
         qa["workflow_sha256"] = _workflow_digest(Path(__file__))
         qa["workflow_digest_basis"] = "UTF-8 source text with LF line endings"
         qa["scope"] = (

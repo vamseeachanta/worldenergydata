@@ -38,8 +38,8 @@
 
 **Changes Made:**
 ```markdown
-BEFORE: "FDAS (Field Development Analysis System) V30 is Roy's latest..."
-AFTER:  "FDAS (Field Development Analysis System) is Roy's financial..."
+BEFORE: "FDAS (Field Development Analysis System) V30 is FDAS's latest..."
+AFTER:  "FDAS (Field Development Analysis System) is FDAS's financial..."
 
 BEFORE: "**ROI:** > 250x in first year (if decision quality benefit realized)"
 AFTER:  "**ROI:** 25-250x in first year (conservative to optimistic scenarios)"
@@ -109,7 +109,7 @@ AFTER:  "**Decision quality:** Improved investment decisions on $100M+ portfolio
 1. **Line 6: Title Still Says V30** 🔴
    ```markdown
    # FDAS Code Comparison & Analysis
-   **Comparing Roy's Latest Code to Repository Requirements**
+   **Comparing FDAS's Latest Code to Repository Requirements**
    ```
    Currently says "V30" in some sections - needs global find/replace
 

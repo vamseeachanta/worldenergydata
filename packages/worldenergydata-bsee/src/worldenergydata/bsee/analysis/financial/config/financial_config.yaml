@@ -1,5 +1,5 @@
 # SME Financial Analysis Configuration
-# Based on SME Roy's V20 Analysis Parameters
+# Based on the SME's V20 Analysis Parameters
 
 financial:
   # Lease grouping based on V20 group_as_map
@@ -149,4 +149,4 @@ logging:
 # Version information
 version: "1.0.0"
 last_updated: "2024-12-19"
-based_on: "SME Roy V20 Analysis"
+based_on: "SME V20 Analysis"

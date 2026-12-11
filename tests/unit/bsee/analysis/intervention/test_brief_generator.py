@@ -1,4 +1,4 @@
-# ABOUTME: Unit tests for the generated Chuck-facing intervention stats brief (worldenergydata #588).
+# ABOUTME: Unit tests for the generated client-facing intervention stats brief (worldenergydata #588).
 # ABOUTME: Synthetic-fixture tests prove numbers are pulled from the YAMLs (not hard-coded), plus one real-YAML smoke check for the 114/209/270 band counts and the GoM-resident fleet section.
 
 """Unit tests for worldenergydata.bsee.analysis.intervention.brief_generator."""

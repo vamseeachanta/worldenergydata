@@ -316,7 +316,7 @@ class OutputComparison:
 def main():
     """Main execution function"""
     # Define file paths
-    original_file = "docs/modules/bsee/data/SME_Roy_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx"
+    original_file = "docs/modules/bsee/data/SME_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx"
     test_file = "tests/modules/bsee/analysis/2025-08-02-drilling-completion-output-validation/results/drilling_and_completion_days_by_api_validation.xlsx"
 
     # Get absolute paths

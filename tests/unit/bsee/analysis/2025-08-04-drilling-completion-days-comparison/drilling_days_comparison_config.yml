@@ -13,7 +13,7 @@ method1:
   name: "Lease Number Method"
   config_file: "drilling_n_completion_days.yml"
   test_file: "drilling_n_completion_days_test.py"
-  implementation_path: "src/worldenergydata/modules/bsee/analysis/custom_scripts/Roy/july/extract_drilling_and_completion_days.py"
+  implementation_path: "src/worldenergydata/modules/bsee/analysis/custom_scripts/sme/july/extract_drilling_and_completion_days.py"
   expected_output_file: "results/drilling_and_completion_days_by_api.xlsx"
   output_format: "excel"
   key_columns:

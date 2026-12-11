@@ -4,7 +4,7 @@ This directory contains the analysis and planning artifacts created during Task 
 
 ## Files
 
-- **consolidated_methodology.md** - Consolidation of SME Roy's financial analysis methodology across all versions
+- **consolidated_methodology.md** - Consolidation of the SME's financial analysis methodology across all versions
 - **consolidated_analysis.py** - Unified analysis script based on 2025-08-20 implementation
 - **bsee_integration_plan.md** - Plan for integrating with BSEE data in `data/modules/bsee/`
 - **implementation_strategy.md** - Strategy for integrating code into main source in `src/`

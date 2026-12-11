@@ -21,7 +21,7 @@
 6. Documentation Review Summary (Quality assessment) - 7.6KB
 
 **Key Findings:**
-- Roy's FDAS code: 1,749 lines of proven financial analysis
+- FDAS's code: 1,749 lines of proven financial analysis
 - Integration timeline: 6 weeks with 1 developer
 - Development cost: $38,400
 - Expected ROI: 25-250x (conservative to optimistic)

@@ -232,7 +232,7 @@ The index exists in this tree; the one-pagers therefore meet the current rule.
 | `reports/lower_tertiary/lifecycle/norms/*.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/norms` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/drilling_insights.html` | `reports/lower_tertiary/drilling_insights.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/dc-drilldown.html` | `reports/lower_tertiary/dc-drilldown.html` | `scripts/build_pages.py::build_lower_tertiary` |
-| `reports/lower_tertiary/roy-rig-days-validation.html` | `reports/lower_tertiary/roy-rig-days-validation.html` | `scripts/build_pages.py::build_lower_tertiary` |
+| `reports/lower_tertiary/fdas-rig-days-validation.html` | `reports/lower_tertiary/fdas-rig-days-validation.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/war-activity-codes.html` | `reports/lower_tertiary/war-activity-codes.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/wo-april-2026-qaqc-hub.html` | `reports/lower_tertiary/wo-april-2026-qaqc-hub.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/field_development/showcase/index.html` | `reports/field_development/showcase/index.html` | `scripts/build_pages.py::build_field_development` |

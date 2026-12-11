@@ -1,5 +1,5 @@
 # FDAS Code Comparison & Analysis
-**Comparing Roy's Latest Code to Repository Requirements**
+**Comparing FDAS's Latest Code to Repository Requirements**
 
 ## Code Quality Assessment
 

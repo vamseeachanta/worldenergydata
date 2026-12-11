@@ -407,12 +407,12 @@ class TestConfigurationLoading:
 
 
 class TestSampleDataExecution:
-    """Test with SME Roy's sample data"""
+    """Test with the SME's sample data"""
 
     def test_with_sme_sample_data(self, tmp_path):
         """Test pipeline with actual SME sample data structure"""
-        # This would use actual sample data from SME Roy's examples
-        sample_dir = Path("docs/modules/bsee/data/SME_Roy_attachments/2025-08-20")
+        # This would use actual sample data from the SME's examples
+        sample_dir = Path("docs/modules/bsee/data/SME_attachments/2025-08-20")
 
         if sample_dir.exists():
             config = AnalysisConfig(

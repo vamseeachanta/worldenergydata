@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-26
 **Scope:** `worldenergydata` BSEE module — Lower Tertiary financial baselines
-**Trigger:** Roy Shilling's "leases rerun with the latest ogora files and mv_war …
+**Trigger:** FDAS's "leases rerun with the latest ogora files and mv_war …
 do some qa/qc compared to before" → establish a new gold standard (**V50**) from
 the latest BSEE OGOR-A, reproduce V30 first, and reconcile the analysis code.
 
@@ -36,7 +36,7 @@ agree, because they were written for different purposes at different times:
    the frozen V30 NPV. Path B is the only engine that produces full economics.
 
 3. **Jack St Malo D&C timing (a tolerance, not a bug).** Path B allocates D&C
-   spend **monthly from raw OGOR**, whereas Roy's V30 Excel used pre-processed
+   spend **monthly from raw OGOR**, whereas FDAS's V30 Excel used pre-processed
    D&C timing. This yields a **known ~7.3% NPV deviation** for JSM
    (`test_jsm_npv_within_known_deviation`, `rel=0.08`). All other producing
    fields reproduce within ±1% NPV and ±0.1% production.
@@ -48,13 +48,13 @@ agree, because they were written for different purposes at different times:
 | Question | Decision | Rationale |
 |---|---|---|
 | Cascade first-oil for the **new standard**? | **2012-09-01 (corrected)** | Verified against raw OGOR + WRK-010 report; 2014-01 is an error. |
-| Cascade first-oil for **frozen V30**? | **2014-01-01 (unchanged)** | V30 must keep matching Roy's sanctioned Excel so the reproduction gate stays valid. |
+| Cascade first-oil for **frozen V30**? | **2014-01-01 (unchanged)** | V30 must keep matching FDAS's sanctioned Excel so the reproduction gate stays valid. |
 | Canonical economics engine? | **`reproduce_v30_financials`** | Only path with full financials; now the single engine for both vintages. |
-| JSM D&C timing? | **raw-OGOR monthly allocation** | Fully reproducible from public source; Roy's Excel pre-processing is not. 7.3% offset documented, not "fixed". |
+| JSM D&C timing? | **raw-OGOR monthly allocation** | Fully reproducible from public source; FDAS's Excel pre-processing is not. 7.3% offset documented, not "fixed". |
 | Two lanes? | **Unify** | `reproduce_v30_financials` now accepts `first_oil_overrides`; V50 passes `latest_runner.FIRST_OIL_CORRECTIONS`, so V50 == `latest_baseline` on oil/revenue **and** adds NPV/MIRR. |
 
 **Net:** there is now **one** financial engine. V30 = engine with no overrides
-(frozen, matches Roy). V50 = same engine, latest window, **plus the verified
+(frozen, matches FDAS). V50 = same engine, latest window, **plus the verified
 first-oil corrections**. Every V30→V50 delta is therefore attributable to (a)
 new production data, (b) the longer window, and (c) the one verified Cascade fix —
 never to an unexplained methodology change.

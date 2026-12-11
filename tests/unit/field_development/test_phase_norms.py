@@ -7,6 +7,7 @@ import openpyxl
 import pytest
 
 from worldenergydata.field_development import phase_norms as pn
+from worldenergydata.private_data import fdas_v30_path
 
 # ---------------------------------------------------------------------------
 # fixtures
@@ -277,7 +278,7 @@ def test_norms_json_schema_complete_and_deterministic(xlsx_path, bench_csv, tmp_
 
 def test_golden_reconciliation_against_drilling_insights():
     cfg = pn.load_config(pn.DEFAULT_CONFIG_PATH)
-    rows, _ = pn.load_lt_population(pn.repo_root() / cfg["sources"]["lt_dc_xlsx"], cfg)
+    rows, _ = pn.load_lt_population(fdas_v30_path(cfg["sources"]["lt_dc_xlsx"]), cfg)
     drill = [r["drill_days"] for r in rows if r["drill_days"] is not None]
     med = pn.median(drill)
     assert len(drill) == cfg["golden"]["drill_population_n"]

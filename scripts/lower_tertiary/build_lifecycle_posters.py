@@ -55,6 +55,7 @@ import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 from lower_tertiary.lifecycle_reference_date import reference_marker  # noqa: E402
 
 from worldenergydata.common.fields_registry import load_fields  # noqa: E402
+from worldenergydata.private_data import fdas_v30_dir  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/lower_tertiary/lifecycle"
 TEMPLATE = HERE / "lifecycle_template.html"
@@ -113,10 +114,7 @@ def _architecture_for(field_id: str) -> dict:
     }
 
 
-_V30_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
-)
+_V30_DIR = fdas_v30_dir()
 
 
 def _load_lease_rows() -> dict:

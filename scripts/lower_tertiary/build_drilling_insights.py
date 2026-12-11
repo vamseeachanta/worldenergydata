@@ -27,10 +27,10 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 import site_nav  # noqa: E402
 from lower_tertiary.war_methodology import methodology_html
+from worldenergydata.private_data import fdas_v30_dir
 
 DEFAULT_SOURCE = (
-    PROJECT_ROOT
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    fdas_v30_dir()
     / "drilling_and_completion_days.xlsx"
 )
 REPORTS_DIR = PROJECT_ROOT / "reports/lower_tertiary"

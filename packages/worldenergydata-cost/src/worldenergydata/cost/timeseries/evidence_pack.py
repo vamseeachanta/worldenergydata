@@ -23,6 +23,7 @@ from worldenergydata.cost.timeseries.cost_map import (
     reconcile_big_foot_targets,
 )
 from worldenergydata.cost.timeseries.project_trace import build_big_foot_trace
+from worldenergydata.private_data import FDAS_V30_LEGACY_PATH, fdas_v30_path
 
 HTML_REL = Path("reports/cost/big_foot_cost_map.html")
 CSV_REL = Path("reports/cost/big_foot_cost_map_reconciliation.csv")
@@ -113,7 +114,14 @@ def safe_url(value: str) -> str | None:
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
-    return {path: (root / path).read_bytes() for path in INPUT_PATHS}
+    # The FDAS V30 workbooks keep their old repository path as the manifest key;
+    # the files themselves are read from the private llm-wiki-fdas checkout.
+    return {
+        path: (
+            fdas_v30_path(path) if path.startswith(FDAS_V30_LEGACY_PATH) else root / path
+        ).read_bytes()
+        for path in INPUT_PATHS
+    }
 
 
 def _git_output(root: Path, arguments: list[str], message: str) -> bytes:
