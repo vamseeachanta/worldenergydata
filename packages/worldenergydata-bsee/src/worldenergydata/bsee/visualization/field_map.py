@@ -8,6 +8,8 @@ from dataclasses import dataclass
 import pandas as pd
 import plotly.graph_objects as go
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
 VALID_GEOLOGICAL_ERAS = frozenset(
     ["oligocene", "eocene", "paleocene", "miocene", "pliocene", "unknown"]
 )
@@ -724,10 +726,26 @@ class GomFieldMap:
         self,
         field_name: str,
         production_df: pd.DataFrame = None,
+        *,
+        synthetic: bool = False,
     ) -> go.Figure:
-        """Return Plotly time-series for a single field's production history."""
-        if production_df is None:
-            # Build a synthetic decline curve from catalog data
+        """Return Plotly time-series for a single field's production history.
+
+        ``production_df`` (columns ``year`` and ``oil_bbl``) is required.
+        Without it this raises ``DataSourceNotConfiguredError`` unless the
+        caller opts in with ``synthetic=True``; the invented decline curve is
+        then titled "SYNTHETIC ILLUSTRATION" and its trace named as synthetic.
+        """
+        is_synthetic = production_df is None
+        if is_synthetic and not synthetic:
+            raise DataSourceNotConfiguredError(
+                source="bsee.field_production_timeline",
+                reason=f"no production_df supplied for field {field_name!r}",
+                configure="plot_production_timeline(field_name, production_df=<DataFrame with year, oil_bbl>)",
+                opt_in="plot_production_timeline(field_name, synthetic=True)",
+            )
+        if is_synthetic:
+            # Explicit opt-in: invented decline curve from catalog metadata.
             fields = self.load_fields()
             match = next((f for f in fields if f.field_name == field_name), None)
             if match and match.first_production_year < 2050:
@@ -745,13 +763,17 @@ class GomFieldMap:
                 x=production_df["year"],
                 y=production_df["oil_bbl"],
                 mode="lines+markers",
-                name=field_name,
+                name=f"{field_name} (synthetic)" if is_synthetic else field_name,
                 line=dict(width=2, color="#2E86AB"),
                 marker=dict(size=6),
             )
         )
         fig.update_layout(
-            title=f"{field_name} — Annual Production History",
+            title=(
+                f"{field_name} — SYNTHETIC ILLUSTRATION (not production data)"
+                if is_synthetic
+                else f"{field_name} — Annual Production History"
+            ),
             xaxis_title="Year",
             yaxis_title="Oil Production (bbl/year)",
             height=400,

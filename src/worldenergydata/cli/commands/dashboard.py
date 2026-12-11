@@ -28,9 +28,25 @@ def dashboard(
         "127.0.0.1", "--host", help="Bind address (default: localhost)"
     ),
     debug: bool = typer.Option(False, "--debug", help="Enable Dash debug mode"),
+    synthetic: bool = typer.Option(
+        False,
+        "--synthetic",
+        help="Show labelled synthetic sample data where real data files are missing",
+    ),
 ) -> None:
     """Start the interactive GOM dashboard (BSEE production + FDAS incidents)."""
-    from worldenergydata.dashboard.app import run_server
+    import os
+
+    from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+    from worldenergydata.dashboard.data_loader import SYNTHETIC_ENV_VAR
+
+    if synthetic:
+        os.environ[SYNTHETIC_ENV_VAR] = "1"
+    try:
+        from worldenergydata.dashboard.app import run_server
+    except DataSourceNotConfiguredError as exc:
+        console.print(f"[bold red]Dashboard data missing:[/bold red] {exc.message}")
+        raise typer.Exit(code=1) from None
 
     console.print(
         Panel(

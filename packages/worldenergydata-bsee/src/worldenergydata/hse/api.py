@@ -1,11 +1,14 @@
 # ABOUTME: HSE query API on the shared TypedQuery base (wed#363 / workspace-hub#3286).
-# ABOUTME: incidents/penalties/statistics/epa_tri query surfaces with an offline synthetic fallback.
+# ABOUTME: incidents/penalties/statistics/epa_tri query surfaces; synthetic demo only on opt-in.
 
 """Validated HSE query surfaces with pandas results and async database access.
 
-``HSEApi(HSEQueryConfig(database_url=...))`` reads an existing database.
-Module singletons retain the offline demonstration for compatibility and label
-all frames ``data_kind=synthetic``. No configured query falls back to samples.
+``HSEApi(HSEQueryConfig(database_url=...))`` reads an existing database, and
+each query class also accepts an injected SQLAlchemy ``session``. A query with
+neither raises :class:`DataSourceNotConfiguredError`; it never falls back to
+samples. The offline demonstration database is used only when the caller asks
+for it with ``synthetic=True`` (e.g. ``IncidentsQuery(synthetic=True)``), and
+every frame it returns is labelled ``attrs["data_kind"] == "synthetic"``.
 See ``docs/modules/hse/query-api.html`` for schema-dependent limitations.
 """
 
@@ -17,6 +20,7 @@ from typing import ClassVar
 import pandas as pd
 from sqlalchemy import extract, func, select
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 from worldenergydata.common.query_api import FilterSpec, TypedQuery
 from worldenergydata.hse.database.models import (
     HSEIncident,
@@ -28,11 +32,18 @@ from worldenergydata.hse.query_config import HSEBackend, HSEQueryConfig, QueryFi
 
 
 # ---------------------------------------------------------------------------
-# Offline synthetic session (mirrors marine_safety's synthetic default)
+# Offline synthetic session (explicit opt-in only)
 # ---------------------------------------------------------------------------
+SYNTHETIC_DATA_KIND = "synthetic"
+
+
 def build_synthetic_session():
     """Return a SQLAlchemy session over an in-memory SQLite DB seeded with a
-    small, deterministic synthetic HSE sample. Used as the offline default."""
+    small, deterministic synthetic HSE sample.
+
+    Used only when a caller opts in (``synthetic=True``) or passes this
+    session explicitly. The session is tagged ``info["data_kind"] =
+    "synthetic"`` so every frame queried through it is labelled synthetic."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -168,6 +179,7 @@ def build_synthetic_session():
     ]
     session.add_all(releases)
     session.commit()
+    session.info["data_kind"] = SYNTHETIC_DATA_KIND
     return session
 
 
@@ -180,12 +192,23 @@ class _HSEQuery(TypedQuery):
     _year_is_int = False
     extra_filters: ClassVar[set[str]] = set()
 
-    def __init__(self, session=None, *, backend=None):
+    def __init__(self, session=None, *, backend=None, synthetic: bool = False):
+        """Bind the query to one data source.
+
+        Args:
+            session: Caller-owned SQLAlchemy session over an HSE database.
+            backend: Configured :class:`HSEBackend` (normally via ``HSEApi``).
+            synthetic: Opt in to the built-in demonstration database. Off by
+                default; without a session or backend, queries then raise
+                :class:`DataSourceNotConfiguredError` instead.
+        """
         if session is not None and backend is not None:
             raise ValueError("Supply a session or a backend, not both")
+        if synthetic and (session is not None or backend is not None):
+            raise ValueError("synthetic=True cannot be combined with a session or backend")
         self._session = session
         self._backend = backend
-        self._synthetic = session is None and backend is None
+        self._synthetic = bool(synthetic)
 
     def _normalize(self, **kwargs):
         allowed = {"year", "start_year", "end_year", "limit", "offset"}
@@ -248,31 +271,51 @@ class _HSEQuery(TypedQuery):
             self.model.id
         )
 
-    def _frame(self, result, statement):
+    def _frame(self, result, statement, session=None):
         frame = pd.DataFrame(
             result.mappings().all(), columns=statement.selected_columns.keys()
         )
-        frame.attrs["data_kind"] = "synthetic" if self._synthetic else "database"
+        info = getattr(session, "info", None) or {}
+        synthetic = self._synthetic or info.get("data_kind") == SYNTHETIC_DATA_KIND
+        frame.attrs["data_kind"] = SYNTHETIC_DATA_KIND if synthetic else "database"
         frame.attrs["workflow_id"] = self.query_id
         return frame
+
+    def _missing_source_error(self):
+        return DataSourceNotConfiguredError(
+            source=self.query_id,
+            reason="no database session or backend configured",
+            configure=(
+                "HSEApi(HSEQueryConfig(database_url=...)) "
+                "(the CLI reads HSE_DATABASE_URL), or pass a SQLAlchemy session "
+                f"to {type(self).__name__}(session)"
+            ),
+            opt_in=f"{type(self).__name__}(synthetic=True)",
+        )
 
     def _execute(self, normalized):
         statement = self._statement(normalized)
         if self._backend is not None:
             with self._backend.session() as session:
-                return self._frame(session.execute(statement), statement)
+                return self._frame(session.execute(statement), statement, session)
         if self._session is None:
+            if not self._synthetic:
+                raise self._missing_source_error()
             self._session = build_synthetic_session()
-        return self._frame(self._session.execute(statement), statement)
+        return self._frame(
+            self._session.execute(statement), statement, self._session
+        )
 
     async def aquery(self, **kwargs) -> pd.DataFrame:
         """Run the same SQL using a pooled async engine and a fresh session."""
         normalized = self._normalize(**kwargs)
         if self._backend is None:
+            if self._session is None and not self._synthetic:
+                raise self._missing_source_error()
             raise ValueError("Async queries require an explicitly configured HSEApi")
         statement = self._statement(normalized)
         async with self._backend.async_session() as session:
-            return self._frame(await session.execute(statement), statement)
+            return self._frame(await session.execute(statement), statement, session)
 
     def close(self):
         """Release a demonstration session; injected sessions remain caller-owned."""
@@ -499,7 +542,9 @@ class HSEApi:
         await self.aclose()
 
 
-# Compatibility demonstration surfaces; configured use goes through HSEApi.
+# Unconfigured module surfaces: querying them raises DataSourceNotConfiguredError
+# naming what to configure. Configured use goes through HSEApi; the offline
+# demonstration needs an explicit IncidentsQuery(synthetic=True) and the like.
 incidents = IncidentsQuery()
 penalties = PenaltiesQuery()
 statistics = StatisticsQuery()

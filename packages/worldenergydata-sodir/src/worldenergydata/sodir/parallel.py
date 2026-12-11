@@ -13,6 +13,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,6 +47,8 @@ class SodirParallelProcessor:
         max_workers: Optional[int] = None,
         use_threads: bool = True,
         api_client: Optional[Any] = None,
+        *,
+        allow_synthetic: bool = False,
     ):
         """
         Initialize parallel processor.
@@ -53,10 +57,15 @@ class SodirParallelProcessor:
             max_workers: Maximum number of workers (default: CPU count)
             use_threads: Use threads instead of processes (True for I/O bound operations)
             api_client: Configured SODIR API client instance
+            allow_synthetic: Opt in to mock endpoint payloads when no
+                ``api_client`` is configured (off by default; API fetches then
+                raise DataSourceNotConfiguredError). Mock payloads carry
+                ``{"mock": True, "data_kind": "synthetic"}``.
         """
         self.max_workers = max_workers or mp.cpu_count()
         self.use_threads = use_threads
         self.api_client = api_client
+        self.allow_synthetic = bool(allow_synthetic)
         self._executor = None
 
         # Statistics tracking
@@ -97,7 +106,12 @@ class SodirParallelProcessor:
 
         Returns:
             List of ProcessingResult objects
+
+        Raises:
+            DataSourceNotConfiguredError: no ``api_client`` and no
+                ``allow_synthetic`` opt-in.
         """
+        self._require_api_client()
         results = []
 
         with self.get_executor(use_threads=True) as executor:
@@ -295,6 +309,16 @@ class SodirParallelProcessor:
             return reduce_func(map_results)
         return None
 
+    def _require_api_client(self) -> None:
+        """Fail loudly when no API client is configured and mocks were not asked for."""
+        if self.api_client is None and not self.allow_synthetic:
+            raise DataSourceNotConfiguredError(
+                source="sodir.api",
+                reason="no api_client configured",
+                configure="SodirParallelProcessor(api_client=<configured SODIR API client>)",
+                opt_in="SodirParallelProcessor(allow_synthetic=True)",
+            )
+
     def _fetch_single_endpoint(
         self, endpoint: str, params: Dict[str, Any], use_cache: bool
     ) -> ProcessingResult:
@@ -309,6 +333,7 @@ class SodirParallelProcessor:
         Returns:
             ProcessingResult with fetched data
         """
+        self._require_api_client()
         start_time = time.time()
         entity_id = f"{endpoint}_{json.dumps(params)}"
 
@@ -352,11 +377,11 @@ class SodirParallelProcessor:
                     processing_time=time.time() - start_time,
                 )
             else:
-                # Mock data for testing
+                # Explicit opt-in only (see _require_api_client): labelled mock.
                 return ProcessingResult(
                     entity_id=entity_id,
                     entity_type=endpoint,
-                    data={"mock": True, "endpoint": endpoint},
+                    data={"mock": True, "data_kind": "synthetic", "endpoint": endpoint},
                     processing_time=time.time() - start_time,
                 )
 

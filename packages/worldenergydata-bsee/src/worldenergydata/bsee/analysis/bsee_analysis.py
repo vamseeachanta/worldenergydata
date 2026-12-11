@@ -12,6 +12,7 @@ from worldenergydata.bsee.analysis.production_api12 import (
 from worldenergydata.bsee.analysis.well_api10 import WellAPI10
 from worldenergydata.bsee.analysis.well_api12 import WellAPI12
 from worldenergydata.bsee.data.bsee_data import BSEEData
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 
 # Module-level analysis components retained for backward-compatible test patching.
 bsee_data = BSEEData()
@@ -138,15 +139,40 @@ class BSEEAnalysis:
             f"Total matches found: {matches_found} out of {len(production_summary_df)} production records"  # noqa: E501
         )
 
-        # If no matches were found, add some test production dates to demonstrate
-        # the timeline functionality
+        # No API12 match: fail loudly. Invented demonstration dates are written
+        # only on explicit opt-in (cfg["analysis"]["allow_synthetic_production_dates"])
+        # and the affected rows are labelled PRODUCTION_DATES_KIND="synthetic".
         if matches_found == 0:
-            logger.info(
-                "No API12 matches found. Adding test production dates to first few wells for timeline demonstration..."  # noqa: E501
+            analysis_cfg = cfg.get("analysis", {}) if hasattr(cfg, "get") else {}
+            allow_synthetic = bool(
+                hasattr(analysis_cfg, "get")
+                and analysis_cfg.get("allow_synthetic_production_dates", False)
             )
+            if not allow_synthetic:
+                raise DataSourceNotConfiguredError(
+                    source="bsee.production_dates",
+                    reason=(
+                        f"none of {len(production_summary_df)} production API12 "
+                        "values matches a well in the well summary"
+                    ),
+                    configure=(
+                        "production data whose API12 values cover the analysed wells "
+                        "(check the API12 normalisation of both inputs)"
+                    ),
+                    opt_in="cfg['analysis']['allow_synthetic_production_dates'] = True",
+                )
+            logger.warning(
+                "No API12 matches found. Writing SYNTHETIC demonstration production "
+                "dates to the first wells (opted in via allow_synthetic_production_dates)."
+            )
+            if "PRODUCTION_DATES_KIND" not in well_summary_df.columns:
+                well_summary_df["PRODUCTION_DATES_KIND"] = ""
 
-            # Add test production dates to the first few wells
+            # Add demonstration production dates to the first few wells
             if len(well_summary_df) > 0:
+                # Same row labels (0, 1, 2) that receive the invented dates below.
+                for label in range(min(3, len(well_summary_df))):
+                    well_summary_df.loc[label, "PRODUCTION_DATES_KIND"] = "synthetic"
                 # Add production dates to the first well
                 well_summary_df.loc[0, "START_PRODUCTION_DATE"] = "2024-01-15"
                 well_summary_df.loc[0, "LAST_PRODUCTION_DATE"] = "2024-12-31"
