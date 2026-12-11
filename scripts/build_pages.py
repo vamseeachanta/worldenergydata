@@ -591,9 +591,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         shutil.copy2(drill_html, PUBLIC / "dc-drilldown.html")
 
     # --- Rig-day basis validation against owner anchors (self-contained) ---
-    roy_qa_html = REPORTS / "lower_tertiary" / "roy-rig-days-validation.html"
-    if roy_qa_html.exists():
-        shutil.copy2(roy_qa_html, PUBLIC / "roy-rig-days-validation.html")
+    rig_days_qa_html = REPORTS / "lower_tertiary" / "fdas-rig-days-validation.html"
+    if rig_days_qa_html.exists():
+        shutil.copy2(rig_days_qa_html, PUBLIC / "fdas-rig-days-validation.html")
 
     # --- BSEE WAR activity-code definitions (self-contained, #1065) ---
     codes_html = REPORTS / "lower_tertiary" / "war-activity-codes.html"
@@ -1181,9 +1181,9 @@ def build_index() -> None:
             "reconciliation matrix &mdash; 253 wellbores across 11 "
             "developments.</p></a>"
         )
-    if (PUBLIC / "roy-rig-days-validation.html").exists():
+    if (PUBLIC / "fdas-rig-days-validation.html").exists():
         cards.append(
-            '<a class="card" href="roy-rig-days-validation.html">'
+            '<a class="card" href="fdas-rig-days-validation.html">'
             "<h3>Rig-Day Basis Validation &rarr;</h3>"
             "<p>The WAR activity-code basis checked against the domain owner's "
             "own hand-worked figures &mdash; every anchor found, its delta, and "

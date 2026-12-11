@@ -6,7 +6,7 @@
 
 ## Overview
 
-This document outlines the integration strategy for connecting SME Roy's financial analysis methodology with the existing BSEE data repository structure in the worldenergydata module.
+This document outlines the integration strategy for connecting the SME's financial analysis methodology with the existing BSEE data repository structure in the worldenergydata module.
 
 ## Current BSEE Data Structure
 
@@ -109,7 +109,7 @@ graph LR
 ## File Mapping
 
 ### Input File Mappings
-| SME Roy File | BSEE Data Source | Adapter Function |
+| SME File | BSEE Data Source | Adapter Function |
 |--------------|------------------|------------------|
 | leases.xlsx | data/modules/bsee/leases/ | adapt_lease_config() |
 | multi_year_lease_matrix_with_charts.xlsx | data/modules/bsee/production/ | adapt_production_data() |
@@ -204,7 +204,7 @@ def test_full_pipeline():
 ```
 
 ### Validation Tests
-- Compare adapted data with original SME Roy inputs
+- Compare adapted data with original SME inputs
 - Verify financial calculations match V20 outputs
 - Validate against known benchmark results
 

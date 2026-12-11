@@ -7,10 +7,11 @@ import hashlib
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+from worldenergydata.private_data import fdas_v30_dir
 
 ROOT = Path(__file__).resolve().parents[3]
 CURATED = ROOT / "data/modules/cost/curated"
-FDAS = ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS = fdas_v30_dir()
 CROSSWALK = CURATED / "fdas_project_cost_crosswalk.csv"
 ABSOLUTE_PATH_PREFIXES = ("/home/", "/mnt/")  # abs-path-allowed
 EXPECTED_COLUMNS = (

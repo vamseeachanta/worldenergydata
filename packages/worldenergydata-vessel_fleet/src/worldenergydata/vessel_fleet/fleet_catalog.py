@@ -1,6 +1,6 @@
 """Unified intervention-fleet catalog (#598, child of epic #591).
 
-The supply-side deliverable that feeds Chuck's brief (#588). It folds together
+The supply-side deliverable that feeds the client's brief (#588). It folds together
 three populations into one asset-class taxonomy:
 
 1. The named, dedicated well-intervention fleet (``intervention_vessels_seed.yml``)
@@ -77,7 +77,7 @@ _CONSTRUCTION_VESSELS_FILE = "construction_vessels.csv"
 
 _FT_PER_M = 1.0 / 0.3048
 
-# --- Research reconciliation targets (Chuck's brief #588) -------------------
+# --- Research reconciliation targets (the client's brief #588) -------------------
 
 _RECONCILIATION = {
     "gom_resident_dedicated_intervention_vessels": {
@@ -372,7 +372,7 @@ def build_fleet_catalog(
         "catalog": "unified_intervention_fleet",
         "issue": 598,
         "epic": 591,
-        "feeds": "Chuck brief #588",
+        "feeds": "client brief #588",
         "asset_class_taxonomy": list(ASSET_CLASSES),
         "totals": {
             "units_classified": total_units,

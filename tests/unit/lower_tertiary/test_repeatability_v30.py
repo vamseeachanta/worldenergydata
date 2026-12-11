@@ -1,10 +1,10 @@
 """
 ABOUTME: Phase B V30 repeatability tests for lower tertiary BSEE field analysis
-ABOUTME: Verifies OGOR production totals match Roy's V30 golden baseline (WRK-009)
+ABOUTME: Verifies OGOR production totals match FDAS's V30 golden baseline (WRK-009)
 
 Phase B: V30 Repeatability Tests
 
-Verify that production totals from BSEE OGOR data match Roy's V30 golden baseline.
+Verify that production totals from BSEE OGOR data match FDAS's V30 golden baseline.
 This is the first stage of repeatability -- production agreement is prerequisite
 for financial calculation agreement.
 

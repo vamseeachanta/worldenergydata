@@ -31,9 +31,10 @@ from lower_tertiary.dc_provenance import (
     vintage_labels,
 )
 from lower_tertiary.frozen_dc_metadata import load_frozen
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[2]
-V30_DIR = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+V30_DIR = fdas_v30_dir()
 FROZEN_XLSX = V30_DIR / "drilling_and_completion_days.xlsx"
 CANDIDATE_CSV = V30_DIR / "drilling_and_completion_days_v21_kc.csv"
 OUT_CSV = REPO / "reports/lower_tertiary/data/dc_vintage_diff.csv"

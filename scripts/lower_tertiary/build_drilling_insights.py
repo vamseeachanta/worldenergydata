@@ -27,10 +27,10 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 import site_nav  # noqa: E402
 from lower_tertiary.war_methodology import methodology_html
+from worldenergydata.private_data import FDAS_V30_LEGACY_PATH, fdas_v30_dir  # noqa: E402
 
 DEFAULT_SOURCE = (
-    PROJECT_ROOT
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    fdas_v30_dir()
     / "drilling_and_completion_days.xlsx"
 )
 REPORTS_DIR = PROJECT_ROOT / "reports/lower_tertiary"
@@ -283,7 +283,13 @@ def render_html(s: dict, source: Path, population: dict | None = None) -> str:
     try:
         src = source.relative_to(PROJECT_ROOT).as_posix()
     except ValueError:
-        src = "supplied workbook"
+        # The default workbook is read from the private llm-wiki-fdas copy but is
+        # still cited by its repository path.
+        src = (
+            f"{FDAS_V30_LEGACY_PATH}/{source.name}"
+            if source == DEFAULT_SOURCE
+            else "supplied workbook"
+        )
     revisions = "".join(
         f"<tr><td>{rev}</td><td>{esc(issued)}</td><td>{esc(reason)}</td></tr>"
         for rev, issued, reason in REVISION_HISTORY

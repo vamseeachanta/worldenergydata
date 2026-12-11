@@ -240,7 +240,7 @@ def test_relative_links_point_at_published_pages(page):
         "index.html",
         "wo-april-2026-qaqc-hub.html",
         "wo-april-2026-validation.html",
-        "roy-rig-days-validation.html",
+        "fdas-rig-days-validation.html",
     }
 
 

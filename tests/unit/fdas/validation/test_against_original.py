@@ -1,7 +1,7 @@
 """
 Validation Tests Against Original FDAS Code
 
-Compares new implementation against Roy's original FDAS V30 code
+Compares new implementation against the original FDAS V30 code
 using the same input data and validating outputs match within tolerance.
 
 Author: WorldEnergyData Team
@@ -9,17 +9,15 @@ Date: 2025-10-03
 """
 
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from worldenergydata.private_data import fdas_v30_dir
+
 # Add FDAS source to path for comparison
-FDAS_SOURCE_DIR = (
-    Path(__file__).resolve().parents[4]
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
-)
+FDAS_SOURCE_DIR = fdas_v30_dir()
 sys.path.insert(0, str(FDAS_SOURCE_DIR))
 
 # Import original FDAS functions for comparison

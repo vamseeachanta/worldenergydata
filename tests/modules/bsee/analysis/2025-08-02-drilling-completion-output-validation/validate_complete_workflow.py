@@ -130,7 +130,7 @@ def check_original_file_access():
     )
     original_file = os.path.join(
         project_root,
-        "docs/modules/bsee/data/SME_Roy_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx",
+        "docs/modules/bsee/data/SME_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx",
     )
 
     if os.path.exists(original_file):

@@ -2,7 +2,7 @@
 SME Financial Analysis Module for BSEE Data
 
 This module provides comprehensive financial analysis capabilities for BSEE oil and gas lease data,
-implementing SME Roy's financial analysis V20 methodology.
+implementing the SME's financial analysis V20 methodology.
 
 Main Components:
 - SMEAnalyzer: Main orchestrator for financial analysis

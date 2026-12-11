@@ -34,11 +34,11 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lower_tertiary.war_methodology import WAR_REVISION_HTML, methodology_html
+from worldenergydata.private_data import fdas_v30_dir
 
 _REPO = Path(__file__).resolve().parents[2]
 _SRC = (
-    _REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx"
+    fdas_v30_dir() / "drilling_and_completion_days.xlsx"
 )
 _OUT = _REPO / "reports" / "completion" / "index.html"
 _OUT_VERIFY = _REPO / "reports" / "completion" / "verification.html"

@@ -10,6 +10,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from worldenergydata.private_data import resolve_input
+
 REPO = Path(__file__).resolve().parents[3]
 
 
@@ -201,7 +203,7 @@ def test_saved_benchmark_rejects_conflicting_aliases(tmp_path):
 )
 def test_phase_norm_source_digests_match_committed_bytes(source):
     assert (
-        hashlib.sha256((REPO / source["path"]).read_bytes()).hexdigest()
+        hashlib.sha256(resolve_input(REPO, source["path"]).read_bytes()).hexdigest()
         == source["sha256"]
     )
 

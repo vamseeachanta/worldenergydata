@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[3]
-VINTAGE = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+VINTAGE = fdas_v30_dir()
 SIDECAR = VINTAGE / "drilling_and_completion_days.provenance.json"
 
 

@@ -35,11 +35,11 @@ from lower_tertiary.dc_provenance import (
     validate_vintage_row,
 )
 from lower_tertiary.war_methodology import WAR_METHODOLOGY
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_CSV = (
-    REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    fdas_v30_dir()
     / "drilling_and_completion_days_v21_kc.csv"
 )
 BENCHMARK_CSV = (
@@ -56,7 +56,7 @@ DEV_OF_LEASE = {
     "St Malo": "Jack St Malo",
 }
 
-# Frozen from the article's Table 1 as tabulated by Roy Shilling
+# Frozen from the article's Table 1 as tabulated by FDAS
 # (email 2026-07-05, "GLOBAL NEED for DRY TREES" thread): bores incl.
 # sidetracks, producer wells, total D&C days. Big Foot was excluded there.
 WO_ARTICLE = {

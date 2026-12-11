@@ -1,7 +1,7 @@
-"""Collector for off-repo ACMA MSIV markdown vessel particulars.
+"""Collector for off-repo MSIV markdown vessel particulars.
 
 Reads Multi-Service Installation Vessel (MSIV) particulars from a local
-directory resolved via the ``ACMA_MSIV_DIR`` environment variable.
+directory resolved via the ``OFFREPO_MSIV_DIR`` environment variable.
 
 Confidentiality: only *vessel particulars* are extracted (name, dimensions,
 crane SWL, DP class, accommodation, pipelay capability). Cost / day-rate /
@@ -34,10 +34,10 @@ from worldenergydata.vessel_fleet.schemas.construction_vessel import (
 logger = logging.getLogger(__name__)
 
 #: Environment variable holding the off-repo MSIV source directory.
-ACMA_ENV_VAR = "ACMA_MSIV_DIR"
+MSIV_ENV_VAR = "OFFREPO_MSIV_DIR"
 
 #: Provenance tag written to ``DATA_SOURCE`` for MSIV records.
-DATA_SOURCE_MSIV = "acma_msiv_md"
+DATA_SOURCE_MSIV = "offrepo_msiv_md"
 
 _MATRIX_FILE = "vessel-specifications-matrix.md"
 
@@ -269,20 +269,20 @@ def _map_spec_row(header: list[str], cells: list[str]) -> dict[str, Any] | None:
 def collect_msiv_vessels(
     source_dir: str | Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Collect ACMA MSIV vessels as schema-mapped dicts.
+    """Collect off-repo MSIV vessels as schema-mapped dicts.
 
     Args:
         source_dir: Override for the source directory. When ``None`` the
-            ``ACMA_MSIV_DIR`` environment variable is used.
+            ``OFFREPO_MSIV_DIR`` environment variable is used.
 
     Returns:
         A list of construction-vessel record dicts (vessel particulars only).
         Returns an empty list and logs a warning if the directory/file is
         unset or missing (graceful degradation without the off-repo share).
     """
-    resolved = source_dir or os.environ.get(ACMA_ENV_VAR)
+    resolved = source_dir or os.environ.get(MSIV_ENV_VAR)
     if not resolved:
-        logger.warning("%s not set; skipping MSIV vessel collection", ACMA_ENV_VAR)
+        logger.warning("%s not set; skipping MSIV vessel collection", MSIV_ENV_VAR)
         return []
 
     base = Path(resolved)

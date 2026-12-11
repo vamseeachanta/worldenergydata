@@ -22,7 +22,7 @@ _SOURCE_PRIORITY: dict[str, int] = {
     # Off-repo brochure-digitized sources: trusted for specs, but their IMOs
     # are lower-trust than the curated WED contractor-fleet records, so they
     # sit *below* the contractor_*_fleet curated tags on IMO conflicts.
-    "acma_msiv_md": 4,
+    "offrepo_msiv_md": 4,
     "frontier_heavy_lift_csv": 4,
     "frontier_pipelay_csv": 4,
     "contractor_fleet_page": 5,

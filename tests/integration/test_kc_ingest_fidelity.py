@@ -43,11 +43,10 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-FDAS_DIR = (
-    REPO_ROOT / "docs" / "modules" / "bsee" / "analysis" / "production" / "FDAS_V30"
-)
+FDAS_DIR = fdas_v30_dir()
 SCRIPT = FDAS_DIR / "extract_drilling_completion_days.py"
 LEASES = FDAS_DIR / "leases_v21_kc.csv"
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from worldenergydata.vessel_fleet.collectors import acma_msiv_collector as collector
+from worldenergydata.vessel_fleet.collectors import offrepo_msiv_collector as collector
 
 
 def matrix(**overrides):
@@ -87,7 +87,7 @@ def test_explicit_source_directory_wins_over_environment(tmp_path, monkeypatch):
     source = tmp_path / "source"
     source.mkdir()
     (source / "vessel-specifications-matrix.md").write_text(matrix(), encoding="utf-8")
-    monkeypatch.setenv(collector.ACMA_ENV_VAR, str(tmp_path / "unused"))
+    monkeypatch.setenv(collector.MSIV_ENV_VAR, str(tmp_path / "unused"))
     (record,) = collector.collect_msiv_vessels(source)
     assert record["DECK_AREA_M2"] == 2400.0
 
@@ -300,7 +300,7 @@ def test_command_fuses_and_round_trips_curated_outputs(
 
     data, source = write_ingestion_inputs(tmp_path)
     monkeypatch.delenv("FRONTIER_VESSEL_FLEET_DIR", raising=False)
-    monkeypatch.setenv(collector.ACMA_ENV_VAR, str(tmp_path / "unused"))
+    monkeypatch.setenv(collector.MSIV_ENV_VAR, str(tmp_path / "unused"))
     monkeypatch.setattr(
         "sys.argv", ["ingest", "--data-dir", str(data), "--msiv-dir", str(source)]
     )

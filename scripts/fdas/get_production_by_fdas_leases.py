@@ -19,6 +19,7 @@ sys.path.insert(0, str(project_root / 'src'))
 
 from worldenergydata.modules.bsee.data._from_bin.lease_data import LeaseData
 from worldenergydata.modules.bsee.data._from_zip.production_data import GetProdDataFromZip
+from worldenergydata.private_data import fdas_v30_dir
 
 
 class FDASProductionRetriever:
@@ -694,7 +695,7 @@ def main():
     
     # Set paths
     project_root = Path(__file__).parent.parent
-    leases_file = project_root / 'docs' / 'modules' / 'bsee' / 'analysis' / 'production' / 'FDAS_V30' / 'leases.xlsx'
+    leases_file = fdas_v30_dir() / 'leases.xlsx'
     output_dir = project_root / 'results' / 'fdas_production'
     
     # Check if leases file exists

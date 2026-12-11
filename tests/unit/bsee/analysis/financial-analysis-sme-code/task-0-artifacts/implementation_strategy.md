@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-This document outlines the strategy for implementing SME Roy's consolidated financial analysis methodology into the worldenergydata source code, ensuring clean architecture, maintainability, and full test coverage.
+This document outlines the strategy for implementing the SME's consolidated financial analysis methodology into the worldenergydata source code, ensuring clean architecture, maintainability, and full test coverage.
 
 ## Architecture Overview
 

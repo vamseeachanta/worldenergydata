@@ -1,4 +1,4 @@
-"""Pins for the owner-anchor validation page (roy-rig-days-validation.html).
+"""Pins for the owner-anchor validation page (fdas-rig-days-validation.html).
 
 The page exists to state honestly how much of the domain owner's own reference
 material the WAR activity-code rig-day basis reproduces.  Two failure modes
@@ -9,7 +9,7 @@ would quietly destroy that:
   as validated, or counting a derived figure as an independent owner anchor.
 
 These pins lock both.  They read the committed cache
-(``reports/lower_tertiary/data/roy_rig_days_qa.csv``), so they never need the
+(``reports/lower_tertiary/data/fdas_rig_days_qa.csv``), so they never need the
 370 MB raw WAR tables.
 """
 
@@ -20,9 +20,9 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "lower_tertiary" / "build_roy_rig_days_qa.py"
-PAGE = REPO / "reports" / "lower_tertiary" / "roy-rig-days-validation.html"
-CACHE = REPO / "reports" / "lower_tertiary" / "data" / "roy_rig_days_qa.csv"
+SCRIPT = REPO / "scripts" / "lower_tertiary" / "build_fdas_rig_days_qa.py"
+PAGE = REPO / "reports" / "lower_tertiary" / "fdas-rig-days-validation.html"
+CACHE = REPO / "reports" / "lower_tertiary" / "data" / "fdas_rig_days_qa.csv"
 
 ANCHOR_API12 = "608124009500"
 
@@ -45,7 +45,7 @@ STONES_TOTALS = {"drilling": 1105, "completion": 574, "pnd": 366, "ta": 183}
 
 @pytest.fixture(scope="module")
 def mod():
-    spec = importlib.util.spec_from_file_location("build_roy_rig_days_qa", SCRIPT)
+    spec = importlib.util.spec_from_file_location("build_fdas_rig_days_qa", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

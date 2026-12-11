@@ -250,7 +250,6 @@ Markdown documentation mentioning FDAS was indexed across `docs/`; broader histo
 | [docs/modules/bsee/analysis/production/FDAS_V30/QUICKSTART.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/bsee/analysis/production/FDAS_V30/README_PRODUCTION_RETRIEVAL.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/bsee/analysis/production/lt_v30_v50_code_reconciliation.md:L110-L112] | INDEXED; broader review deferred, issue pending (3) |
-| [docs/modules/bsee/communications/email-review/reviewed/2026-07-08-fdas-canonicalization.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/cost/REFRESH_PROCEDURE.md:L8-L10] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/fdas/DEPLOYMENT-CHECKLIST.md:L1-L3] | READ |
 | [docs/modules/fdas/USER-GUIDE.md:L1-L3] | READ |

@@ -36,11 +36,11 @@ from lower_tertiary.dc_provenance import (
     validate_vintage_row,
 )
 from lower_tertiary.war_methodology import methodology_html
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_CSV = (
-    REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    fdas_v30_dir()
     / "drilling_and_completion_days_v21_kc.csv"
 )
 BENCHMARK_CSV = (

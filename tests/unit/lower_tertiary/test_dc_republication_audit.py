@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from lower_tertiary import build_dc_republication_audit as audit
+from worldenergydata.private_data import resolve_input
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -286,7 +287,7 @@ def test_committed_reference_and_population_are_audited_without_republishing():
         "completion_days": 152,
         "dc_days": 307,
     }
-    with (REPO / audit.SOURCE).open(encoding="utf-8", newline="") as stream:
+    with resolve_input(REPO, audit.SOURCE).open(encoding="utf-8", newline="") as stream:
         published = list(csv.DictReader(stream))
     assert {b["api12"] for b in result["bores"]} == {
         row["API_WELL_NUMBER"] for row in published

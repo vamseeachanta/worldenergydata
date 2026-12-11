@@ -9,9 +9,11 @@ import json
 from pathlib import Path
 import pandas as pd
 
+from worldenergydata.private_data import fdas_v30_dir
+
 REPO = Path(__file__).resolve().parents[1]
 MAIN = Path("/mnt/local-analysis/worldenergydata")
-V30 = MAIN / "docs/modules/bsee/analysis/production/FDAS_V30"
+V30 = fdas_v30_dir()
 MODU_RATE_MM = {"subsea15": 0.8, "subsea20": 1.1, "dry": 0.8, "tieback15": 0.8, "tieback20": 1.1}
 
 registry = (REPO / "config/ong_field_development/fields_registry.yml")

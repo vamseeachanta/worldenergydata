@@ -105,7 +105,7 @@ class Provenance(str, Enum):
     """How this cell came to hold the number it holds.
 
     This is the column the report colour-codes. It is the difference between a
-    dataset you can defend to Frontier / Roy Shilling / Chuck White and one you
+    dataset you can defend to a client reviewer and one you
     cannot.
     """
 
