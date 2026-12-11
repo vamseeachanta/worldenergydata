@@ -22,11 +22,12 @@ from worldenergydata.bsee.analysis.war_rig_days import (
     rig_days_by_bore,
     union_days,
 )
-from worldenergydata.private_data import fdas_v30_dir
+from worldenergydata.private_data import FDAS_V30_LEGACY_PATH, resolve_input
 
 NOTES = Path("docs/data-sources/bsee/analysis/rig_days")
 WEEKLY = Path("docs/modules/bsee/analysis/rig_days")
-TABLES = fdas_v30_dir()
+# Repository-relative identifier; the files are read from the private llm-wiki-fdas copy.
+TABLES = Path(FDAS_V30_LEGACY_PATH)
 EXPORT = TABLES / "drilling_and_completion_days_v21_kc.csv"
 WORKBOOK = TABLES / "drilling_and_completion_days.xlsx"
 QA = Path("reports/lower_tertiary/data/fdas_rig_days_qa.csv")
@@ -158,7 +159,7 @@ def count_milestone_days(records, spud, total_depth) -> dict:
 
 
 def _read_csv(root, path):
-    frame = pd.read_csv(root / path, dtype=str, encoding="utf-8")
+    frame = pd.read_csv(resolve_input(root, path), dtype=str, encoding="utf-8")
     return frame.where(frame.notna(), None)
 
 
@@ -210,7 +211,7 @@ def _number(value):
 
 def load_publications(root: Path) -> list:
     export = _read_csv(root, EXPORT)
-    book = pd.read_excel(root / WORKBOOK, sheet_name="Sheet1", dtype=str)
+    book = pd.read_excel(resolve_input(root, WORKBOOK), sheet_name="Sheet1", dtype=str)
     qa = _read_csv(root, QA)
     qa = qa[qa.grain.eq("bore")]
     benchmark = _read_csv(root, BENCHMARK)

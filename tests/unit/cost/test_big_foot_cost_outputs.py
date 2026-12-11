@@ -14,7 +14,7 @@ from unittest.mock import Mock
 import pytest
 
 from tests.unit.cost import test_big_foot_cost_output_hardening as hardening
-from worldenergydata.private_data import fdas_v30_dir
+from worldenergydata.private_data import fdas_v30_dir, resolve_input
 
 ROOT = Path(__file__).resolve().parents[3]
 BUILDER_PATH = ROOT / "scripts/cost/build_big_foot_cost_map.py"
@@ -49,7 +49,7 @@ def source_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     for relative in builder.INPUT_PATHS:
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, target)
+        shutil.copy2(resolve_input(ROOT, relative), target)
     _run(["git", "init", "-q"], root)
     _run(["git", "config", "user.email", "test@example.com"], root)
     _run(["git", "config", "user.name", "Test"], root)

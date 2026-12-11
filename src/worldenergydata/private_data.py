@@ -46,6 +46,20 @@ def fdas_v30_path(path: str | Path) -> Path:
     return Path(path)
 
 
+def resolve_input(root: str | Path, relative: str | Path) -> Path:
+    """``root / relative``, or the private copy of a V30 file that is not under root.
+
+    Modules that record inputs by repository-relative path keep that path as the
+    identifier; only the read goes to the private llm-wiki-fdas copy.
+    """
+    candidate = Path(root) / relative
+    if not candidate.exists():
+        mapped = fdas_v30_path(relative)
+        if mapped != Path(relative):
+            return mapped
+    return candidate
+
+
 def offshore_assets_dir() -> Path:
     """Return the selected dataset directory after checking the fields CSV."""
     direct = os.environ.get("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR")

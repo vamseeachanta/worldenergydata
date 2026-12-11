@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from worldenergydata.private_data import fdas_v30_dir
+from worldenergydata.private_data import resolve_input
 
 ROOT = Path(__file__).resolve().parents[3]
 HTML = Path("reports/cost/big_foot_cost_map.html")
@@ -64,7 +64,7 @@ def source_repo(tmp_path: Path) -> tuple[Path, str]:
     for relative in _builder().INPUT_PATHS:
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, target)
+        shutil.copy2(resolve_input(ROOT, relative), target)
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "Test")
@@ -135,17 +135,13 @@ def test_input_fingerprints_fail_closed_on_workbook_and_toctou(
     source_repo, tmp_path
 ) -> None:
     root, commit = source_repo
-    workbook = (
-        fdas_v30_dir() / "lease_assumptions.xlsx"
-    )
+    # Mutate the copy inside the temporary repository, never the source workbook.
+    relative = "docs/modules/bsee/analysis/production/FDAS_V30/lease_assumptions.xlsx"
+    workbook = root / relative
     workbook.write_bytes(workbook.read_bytes() + b"appended")
     with pytest.raises(ValueError, match="workbook fingerprint"):
         _generate(root, tmp_path / "bad", commit)
-    workbook.write_bytes(
-        (
-            fdas_v30_dir() / "lease_assumptions.xlsx"
-        ).read_bytes()
-    )
+    workbook.write_bytes(resolve_input(ROOT, relative).read_bytes())
     source = root / "data/modules/cost/curated/project_asset_requirements.csv"
 
     def mutate():
