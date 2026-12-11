@@ -45,6 +45,17 @@ class TestAppLayout:
 
         assert find_id(app.layout, "main-tabs"), "main-tabs component not found"
 
+    def test_synthetic_panels_show_banner(self):
+        """When a panel uses opted-in synthetic data, the layout says so."""
+        from worldenergydata.dashboard import app as app_module
+
+        if not app_module._SYNTHETIC_PANELS:
+            pytest.skip("real dashboard data present; no synthetic panel")
+        children = app_module.app.layout.children
+        banners = [c for c in children if getattr(c, "id", None) == "synthetic-data-banner"]
+        assert len(banners) == 1
+        assert "SYNTHETIC" in banners[0].children
+
     def test_layout_has_production_tab_id(self):
         """A component with value='tab-production' must exist."""
         from worldenergydata.dashboard.app import app

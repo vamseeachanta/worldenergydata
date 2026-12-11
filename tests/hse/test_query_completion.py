@@ -246,13 +246,20 @@ def test_unknown_statistics_remain_missing(database):
     assert frame.fatality_count.isna().all()
 
 
-def test_default_sample_is_labeled():
-    query = api.IncidentsQuery()
+def test_opt_in_sample_is_labeled():
+    query = api.IncidentsQuery(synthetic=True)
     try:
         frame = query.query()
         assert frame.attrs["data_kind"] == "synthetic"
     finally:
         query.close()
+
+
+def test_unconfigured_default_raises():
+    from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
+    with pytest.raises(DataSourceNotConfiguredError, match="synthetic=True"):
+        api.IncidentsQuery().query()
 
 
 def test_configuration_and_missing_database(tmp_path):
@@ -363,6 +370,9 @@ def test_cli_demo_and_environment(database, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "Synthetic" in result.stderr
     assert result.stdout.startswith("bsee_incident_id,")
+    header, *rows = result.stdout.strip().splitlines()
+    assert header.endswith(",data_kind")
+    assert rows and all(row.endswith(",synthetic") for row in rows)
     assert runner.invoke(app, ["incidents", "query"]).exit_code != 0
 
 

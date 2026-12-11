@@ -33,11 +33,13 @@ def query_incidents(
     }
     try:
         if demo:
-            query = IncidentsQuery()
+            query = IncidentsQuery(synthetic=True)
             try:
                 frame = query.query(**filters)
             finally:
                 query.close()
+            # Label every synthetic row in the emitted JSON/CSV, not only stderr.
+            frame["data_kind"] = frame.attrs.get("data_kind", "synthetic")
             typer.echo("Synthetic demonstration data.", err=True)
         else:
             with HSEApi(HSEQueryConfig(database_url=database_url)) as client:

@@ -10,17 +10,21 @@ Usage::
 
     import worldenergydata as wed
 
-    # Query marine safety incidents
-    df = wed.marine_safety_api.incidents.query(source="maib", year=2022)
-    df = wed.marine_safety_api.incidents.query(
-        vessel_type="tanker", start_year=2020, end_year=2023
+    # Query marine safety incidents from configured importer files
+    iq = wed.marine_safety_api.IncidentsQuery(
+        importer_config={"maib": {"occurrences_file": "maib_occurrences.csv"}}
     )
+    df = iq.query(source="maib", year=2022)
 
-    # Get trend analysis
-    trends = wed.marine_safety_api.incidents.trends(df)
+    # Get trend analysis / top incident types
+    trends = iq.trends(df)
+    top = iq.top_types(df, n=5)
 
-    # Get top incident types
-    top = wed.marine_safety_api.incidents.top_types(df, n=5)
+    # The unconfigured singleton ``wed.marine_safety_api.incidents.query()``
+    # raises DataSourceNotConfiguredError. Built-in synthetic demo records
+    # need an explicit opt-in and come back labelled:
+    demo = wed.marine_safety_api.IncidentsQuery(allow_synthetic=True).query()
+    assert demo.attrs["data_kind"] == "synthetic"
 """
 
 from __future__ import annotations
@@ -36,8 +40,12 @@ class IncidentsQuery(TypedQuery):
     """Query marine safety incidents across multiple databases.
 
     Wraps :class:`~worldenergydata.marine_safety.cross_database.CrossDatabaseAnalyzer`
-    with a simpler, filter-oriented interface. Uses built-in synthetic data
-    by default; pass ``importer_config`` for live data.
+    with a simpler, filter-oriented interface. Pass ``importer_config`` for
+    live data; without it :meth:`query` raises
+    :class:`~worldenergydata.common.exceptions.DataSourceNotConfiguredError`.
+    Built-in synthetic records are used only with ``allow_synthetic=True``
+    and the returned frame is then labelled ``attrs["data_kind"]``
+    (``"synthetic"`` or ``"mixed"``) with ``attrs["synthetic_sources"]``.
 
     Re-expressed on :class:`~worldenergydata.common.query_api.TypedQuery`
     (workspace-hub#3286): the singular/plural collapse + single-year shorthand
@@ -48,9 +56,11 @@ class IncidentsQuery(TypedQuery):
     Examples
     --------
     >>> from worldenergydata.marine_safety.api import IncidentsQuery
-    >>> iq = IncidentsQuery()
+    >>> iq = IncidentsQuery(importer_config={"maib": {"occurrences_file": path}})
     >>> df = iq.query(source="maib")
-    >>> df = iq.query(vessel_type="tanker", start_year=2020)
+    >>> demo = IncidentsQuery(allow_synthetic=True).query(vessel_type="tanker")
+    >>> demo.attrs["data_kind"]
+    'synthetic'
     """
 
     query_id = "marine_safety.incidents"
@@ -77,6 +87,8 @@ class IncidentsQuery(TypedQuery):
     def __init__(
         self,
         importer_config: Optional[Dict[str, Any]] = None,
+        *,
+        allow_synthetic: bool = False,
     ) -> None:
         """Initialize the incidents query interface.
 
@@ -85,8 +97,12 @@ class IncidentsQuery(TypedQuery):
         importer_config : dict, optional
             Configuration for live data importers. Keys are source names
             (``"maib"``, ``"imo"``, ``"tsb"``); values are dicts of
-            importer kwargs. When not provided, the analyzer uses
-            built-in synthetic/sample data.
+            importer kwargs. When not provided, :meth:`query` raises
+            ``DataSourceNotConfiguredError`` naming what to configure.
+        allow_synthetic : bool, default False
+            Explicit opt-in to the built-in synthetic records for sources
+            that are not configured or fail to load. Results are labelled
+            via ``attrs["data_kind"]`` and ``attrs["synthetic_sources"]``.
 
             Example::
 
@@ -98,7 +114,9 @@ class IncidentsQuery(TypedQuery):
             CrossDatabaseAnalyzer,
         )
 
-        self._analyzer = CrossDatabaseAnalyzer(importer_config=importer_config)
+        self._analyzer = CrossDatabaseAnalyzer(
+            importer_config=importer_config, allow_synthetic=allow_synthetic
+        )
 
     def query(
         self,
@@ -159,7 +177,7 @@ class IncidentsQuery(TypedQuery):
 
         Examples
         --------
-        >>> iq = IncidentsQuery()
+        >>> iq = IncidentsQuery(allow_synthetic=True)  # demo records, labelled
         >>> df = iq.query(source="maib", year=2022)
         >>> df = iq.query(vessel_type="tanker", start_year=2020, end_year=2023)
         >>> df = iq.query(incident_types=["collision", "grounding"])
@@ -216,7 +234,7 @@ class IncidentsQuery(TypedQuery):
 
         Examples
         --------
-        >>> iq = IncidentsQuery()
+        >>> iq = IncidentsQuery(allow_synthetic=True)  # demo records, labelled
         >>> df = iq.query()
         >>> trends = iq.trends(df)
         """
@@ -239,7 +257,7 @@ class IncidentsQuery(TypedQuery):
 
         Examples
         --------
-        >>> iq = IncidentsQuery()
+        >>> iq = IncidentsQuery(allow_synthetic=True)  # demo records, labelled
         >>> df = iq.query()
         >>> top5 = iq.top_types(df, n=5)
         """
@@ -261,7 +279,7 @@ class IncidentsQuery(TypedQuery):
 
         Examples
         --------
-        >>> iq = IncidentsQuery()
+        >>> iq = IncidentsQuery(allow_synthetic=True)  # demo records, labelled
         >>> df = iq.query()
         >>> corr = iq.correlations(df)
         >>> print(f"Overlap rate: {corr['source_overlap_rate']:.1%}")
@@ -284,12 +302,14 @@ class IncidentsQuery(TypedQuery):
 
         Examples
         --------
-        >>> iq = IncidentsQuery()
+        >>> iq = IncidentsQuery(allow_synthetic=True)  # demo records, labelled
         >>> df = iq.query()
         >>> hotspots = iq.risk_hotspots(df)
         """
         return self._analyzer.risk_hotspots(data)
 
 
-# Module-level singleton instance for convenience attribute access
+# Module-level singleton for convenience attribute access. It has no importer
+# configured, so ``incidents.query()`` raises DataSourceNotConfiguredError;
+# build ``IncidentsQuery(importer_config=...)`` (or ``allow_synthetic=True``).
 incidents = IncidentsQuery()

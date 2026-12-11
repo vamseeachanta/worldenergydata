@@ -10,6 +10,7 @@ Exception Hierarchy:
     |-- ConfigError (configuration issues)
     |-- DataError (data-related issues)
     |   |-- DataSourceError (source unavailable)
+    |   |   |-- DataSourceNotConfiguredError (no real source; synthetic not opted in)
     |   |-- ValidationError (validation failures)
     |   |-- ProcessingError (processing failures)
     |-- APIError (external API issues)
@@ -195,6 +196,51 @@ class DataSourceError(DataError):
             code="SOURCE_TIMEOUT",
             context={"timeout": timeout_seconds},
         )
+
+
+class DataSourceNotConfiguredError(DataSourceError):
+    """
+    No real data source is configured (or the configured one failed to load).
+
+    Raised by query surfaces that used to fall back silently to built-in
+    synthetic data. The message names what to configure; synthetic data is
+    only returned when the caller opts in explicitly (the ``opt_in`` named
+    in the message), and is then labelled ``data_kind="synthetic"``.
+    """
+
+    default_code = "SOURCE_NOT_CONFIGURED"
+
+    def __init__(
+        self,
+        source: str,
+        configure: str,
+        opt_in: str | None = None,
+        reason: str = "",
+        cause: Exception | None = None,
+    ) -> None:
+        """
+        Args:
+            source: Name of the data source, e.g. ``"marine_safety.maib"``.
+            configure: What the caller must configure to read real data.
+            opt_in: The explicit flag that enables synthetic demo data, if any.
+            reason: Why the source is unavailable (missing, failed load, ...).
+            cause: Original exception, when a configured source failed.
+        """
+        msg = f"No real data for '{source}'"
+        if reason:
+            msg += f" ({reason})"
+        msg += f". Configure: {configure}."
+        if opt_in:
+            msg += (
+                f" For built-in synthetic demo data instead, pass {opt_in}"
+                " explicitly; such results are labelled data_kind='synthetic'."
+            )
+        context: dict[str, Any] = {"configure": configure}
+        if opt_in:
+            context["synthetic_opt_in"] = opt_in
+        super().__init__(msg, source=source, context=context, cause=cause)
+        self.configure = configure
+        self.opt_in = opt_in
 
 
 class ValidationError(DataError):

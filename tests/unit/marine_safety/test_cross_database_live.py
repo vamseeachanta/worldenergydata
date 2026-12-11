@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 from worldenergydata.marine_safety.cross_database import (
     CrossDatabaseAnalyzer,
     CrossDatabaseQuery,
@@ -54,24 +55,54 @@ def tsb_fixture() -> Path:
 # ---------------------------------------------------------------------------
 
 
-class TestDataFreshnessSynthetic:
-    def test_data_freshness_field_exists_on_result(self):
+class TestDefaultRaisesWithoutSource:
+    """Default (no opt-in): a missing real source fails loudly."""
+
+    def test_no_importer_config_raises(self):
+        with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+            CrossDatabaseAnalyzer().query(CrossDatabaseQuery())
+        message = str(excinfo.value)
+        for hint in ("occurrences_file", "source_path", "occurrence_file"):
+            assert hint in message
+        assert "allow_synthetic=True" in message
+
+    def test_empty_importer_config_raises(self):
+        with pytest.raises(DataSourceNotConfiguredError):
+            CrossDatabaseAnalyzer(importer_config={}).query(CrossDatabaseQuery())
+
+    def test_construction_and_analysis_helpers_do_not_raise(self):
+        """Only loading needs a source; helpers on caller data still work."""
         analyzer = CrossDatabaseAnalyzer()
+        frame = pd.DataFrame(
+            {"incident_type": ["fire", "fire", "collision"], "date": ["2020-01-01"] * 3,
+             "source": ["maib"] * 3}
+        )
+        assert analyzer.top_incident_types(frame).iloc[0]["incident_type"] == "fire"
+
+
+class TestDataFreshnessSynthetic:
+    """Explicit opt-in: synthetic records, labelled as such."""
+
+    def test_data_freshness_field_exists_on_result(self):
+        analyzer = CrossDatabaseAnalyzer(allow_synthetic=True)
         result = analyzer.query(CrossDatabaseQuery())
         assert hasattr(result, "data_freshness")
 
-    def test_data_freshness_synthetic_by_default(self):
-        analyzer = CrossDatabaseAnalyzer()
+    def test_data_freshness_synthetic_with_opt_in(self):
+        analyzer = CrossDatabaseAnalyzer(allow_synthetic=True)
         result = analyzer.query(CrossDatabaseQuery())
         assert result.data_freshness == "synthetic"
+        assert result.data.attrs["data_kind"] == "synthetic"
+        assert result.synthetic_sources == ["emsa", "imo", "maib", "tsb"]
+        assert result.unavailable_sources == []
 
     def test_data_freshness_synthetic_when_no_importer_config(self):
-        analyzer = CrossDatabaseAnalyzer(importer_config={})
+        analyzer = CrossDatabaseAnalyzer(importer_config={}, allow_synthetic=True)
         result = analyzer.query(CrossDatabaseQuery())
         assert result.data_freshness == "synthetic"
 
     def test_synthetic_result_has_at_least_200_incidents(self):
-        analyzer = CrossDatabaseAnalyzer()
+        analyzer = CrossDatabaseAnalyzer(allow_synthetic=True)
         result = analyzer.query(CrossDatabaseQuery())
         assert result.total_incidents >= 200
 
@@ -88,6 +119,12 @@ class TestLiveMAIBImporter:
         )
         result = analyzer.query(CrossDatabaseQuery())
         assert result.data_freshness == "live"
+        assert result.data.attrs["data_kind"] == "live"
+        # Unconfigured sources are reported, not filled and not counted as 0.
+        assert set(result.data["source"].unique()) == {"maib"}
+        assert result.unavailable_sources == ["imo", "emsa", "tsb"]
+        assert set(result.by_source) == {"maib"}
+        assert result.synthetic_sources == []
 
     def test_live_maib_data_present_in_results(self, maib_fixture):
         analyzer = CrossDatabaseAnalyzer(
@@ -192,43 +229,91 @@ class TestLiveTSBImporter:
 # ---------------------------------------------------------------------------
 
 
-class TestGracefulFallback:
-    def test_fallback_to_synthetic_on_missing_maib_file(self):
+class TestFailedImporterRaisesByDefault:
+    def test_missing_maib_file_raises(self):
         analyzer = CrossDatabaseAnalyzer(
             importer_config={
                 "maib": {"occurrences_file": Path("/nonexistent_maib.csv")}
             }
         )
-        result = analyzer.query(CrossDatabaseQuery())
-        assert result.data_freshness == "synthetic"
+        with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+            analyzer.query(CrossDatabaseQuery())
+        assert excinfo.value.source == "marine_safety.maib"
+        assert "configured importer failed" in str(excinfo.value)
+        assert excinfo.value.__cause__ is not None
 
-    def test_fallback_synthetic_dataset_intact(self):
-        analyzer = CrossDatabaseAnalyzer(
-            importer_config={
-                "maib": {"occurrences_file": Path("/nonexistent_maib.csv")}
-            }
-        )
-        result = analyzer.query(CrossDatabaseQuery())
-        assert result.total_incidents >= 200
-
-    def test_fallback_to_synthetic_on_missing_tsb_file(self):
+    def test_missing_tsb_file_raises(self):
         analyzer = CrossDatabaseAnalyzer(
             importer_config={"tsb": {"occurrence_file": Path("/nonexistent_tsb.csv")}}
         )
-        result = analyzer.query(CrossDatabaseQuery())
-        assert result.data_freshness == "synthetic"
+        with pytest.raises(DataSourceNotConfiguredError, match="occurrence_file"):
+            analyzer.query(CrossDatabaseQuery())
 
-    def test_partial_fallback_single_bad_source(self, maib_fixture):
-        """Good MAIB + bad TSB path → freshness still 'live' from MAIB."""
+    def test_partial_bad_source_raises(self, maib_fixture):
+        """Good MAIB + bad TSB path: the TSB failure is not swallowed."""
         analyzer = CrossDatabaseAnalyzer(
             importer_config={
                 "maib": {"occurrences_file": maib_fixture},
                 "tsb": {"occurrence_file": Path("/nonexistent_tsb.csv")},
             }
         )
+        with pytest.raises(DataSourceNotConfiguredError, match="marine_safety.tsb"):
+            analyzer.query(CrossDatabaseQuery())
+
+    def test_requesting_only_unconfigured_source_raises(self, maib_fixture):
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={"maib": {"occurrences_file": maib_fixture}}
+        )
+        with pytest.raises(DataSourceNotConfiguredError, match="no EMSA importer"):
+            analyzer.query(CrossDatabaseQuery(sources=["emsa"]))
+
+
+class TestGracefulFallbackOptIn:
+    """With allow_synthetic=True the old fallback remains, labelled."""
+
+    def test_fallback_to_synthetic_on_missing_maib_file(self):
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={
+                "maib": {"occurrences_file": Path("/nonexistent_maib.csv")}
+            },
+            allow_synthetic=True,
+        )
         result = analyzer.query(CrossDatabaseQuery())
-        # MAIB loaded live, so freshness is 'live' even though TSB fell back
-        assert result.data_freshness == "live"
+        assert result.data_freshness == "synthetic"
+        assert result.data.attrs["data_kind"] == "synthetic"
+
+    def test_fallback_synthetic_dataset_intact(self):
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={
+                "maib": {"occurrences_file": Path("/nonexistent_maib.csv")}
+            },
+            allow_synthetic=True,
+        )
+        result = analyzer.query(CrossDatabaseQuery())
+        assert result.total_incidents >= 200
+
+    def test_fallback_to_synthetic_on_missing_tsb_file(self):
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={"tsb": {"occurrence_file": Path("/nonexistent_tsb.csv")}},
+            allow_synthetic=True,
+        )
+        result = analyzer.query(CrossDatabaseQuery())
+        assert result.data_freshness == "synthetic"
+
+    def test_partial_fallback_single_bad_source(self, maib_fixture):
+        """Good MAIB + bad TSB path → labelled 'mixed', TSB named synthetic."""
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={
+                "maib": {"occurrences_file": maib_fixture},
+                "tsb": {"occurrence_file": Path("/nonexistent_tsb.csv")},
+            },
+            allow_synthetic=True,
+        )
+        result = analyzer.query(CrossDatabaseQuery())
+        assert result.data_freshness == "mixed"
+        assert "tsb" in result.synthetic_sources
+        assert "maib" not in result.synthetic_sources
+        assert result.data.attrs["synthetic_sources"] == result.synthetic_sources
 
 
 # ---------------------------------------------------------------------------
@@ -238,9 +323,10 @@ class TestGracefulFallback:
 
 class TestMixedLiveAndSynthetic:
     def test_mixed_all_four_sources_present(self, maib_fixture):
-        """MAIB live, others synthetic — all four sources still in result."""
+        """MAIB live, others synthetic (opt-in) — all four sources in result."""
         analyzer = CrossDatabaseAnalyzer(
-            importer_config={"maib": {"occurrences_file": maib_fixture}}
+            importer_config={"maib": {"occurrences_file": maib_fixture}},
+            allow_synthetic=True,
         )
         result = analyzer.query(CrossDatabaseQuery())
         sources = set(result.data["source"].unique())
@@ -248,9 +334,36 @@ class TestMixedLiveAndSynthetic:
         assert "imo" in sources
         assert "emsa" in sources
         assert "tsb" in sources
+        assert result.data_freshness == "mixed"
+        assert result.synthetic_sources == ["emsa", "imo", "tsb"]
 
     def test_mixed_maib_live_tsb_live(self, maib_fixture, tsb_fixture):
-        """Both MAIB and TSB live, IMO and EMSA synthetic."""
+        """Both MAIB and TSB live, IMO and EMSA synthetic (opt-in)."""
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={
+                "maib": {"occurrences_file": maib_fixture},
+                "tsb": {"occurrence_file": tsb_fixture},
+            },
+            allow_synthetic=True,
+        )
+        result = analyzer.query(CrossDatabaseQuery())
+        sources = set(result.data["source"].unique())
+        assert {"maib", "tsb", "imo", "emsa"}.issubset(sources)
+        assert result.data_freshness == "mixed"
+        assert result.synthetic_sources == ["emsa", "imo"]
+
+    def test_live_only_filter_on_mixed_is_labelled_live(self, maib_fixture):
+        analyzer = CrossDatabaseAnalyzer(
+            importer_config={"maib": {"occurrences_file": maib_fixture}},
+            allow_synthetic=True,
+        )
+        result = analyzer.query(CrossDatabaseQuery(sources=["maib"]))
+        assert result.data_freshness == "live"
+        assert result.synthetic_sources == []
+
+    def test_maib_tsb_live_without_opt_in_has_no_synthetic_rows(
+        self, maib_fixture, tsb_fixture
+    ):
         analyzer = CrossDatabaseAnalyzer(
             importer_config={
                 "maib": {"occurrences_file": maib_fixture},
@@ -258,25 +371,29 @@ class TestMixedLiveAndSynthetic:
             }
         )
         result = analyzer.query(CrossDatabaseQuery())
-        sources = set(result.data["source"].unique())
-        assert {"maib", "tsb", "imo", "emsa"}.issubset(sources)
+        assert set(result.data["source"].unique()) == {"maib", "tsb"}
         assert result.data_freshness == "live"
+        assert result.unavailable_sources == ["imo", "emsa"]
 
-    def test_emsa_always_synthetic_even_with_importer_config(self, maib_fixture):
-        """EMSA should always come from synthetic data."""
+    def test_emsa_synthetic_only_with_opt_in(self, maib_fixture):
+        """EMSA has no importer: its rows exist only as labelled synthetic."""
         analyzer = CrossDatabaseAnalyzer(
-            importer_config={"maib": {"occurrences_file": maib_fixture}}
+            importer_config={"maib": {"occurrences_file": maib_fixture}},
+            allow_synthetic=True,
         )
         result = analyzer.query(CrossDatabaseQuery(sources=["emsa"]))
         assert len(result.data) > 0
         assert set(result.data["source"].unique()) == {"emsa"}
+        assert result.data_freshness == "synthetic"
+        assert result.synthetic_sources == ["emsa"]
 
     def test_live_maib_replaces_synthetic_maib(self, maib_fixture):
         """When MAIB is live, live records replace the synthetic MAIB set."""
         analyzer_live = CrossDatabaseAnalyzer(
-            importer_config={"maib": {"occurrences_file": maib_fixture}}
+            importer_config={"maib": {"occurrences_file": maib_fixture}},
+            allow_synthetic=True,
         )
-        analyzer_syn = CrossDatabaseAnalyzer()
+        analyzer_syn = CrossDatabaseAnalyzer(allow_synthetic=True)
 
         result_live = analyzer_live.query(CrossDatabaseQuery(sources=["maib"]))
         result_syn = analyzer_syn.query(CrossDatabaseQuery(sources=["maib"]))
