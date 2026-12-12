@@ -24,6 +24,15 @@ def catalog(folder):
     return folder
 
 
+def test_relative_v30_overrides_are_absolute(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LLM_WIKI_FDAS_DIR", "wiki")
+    monkeypatch.setenv("FDAS_V30_DIR", "inputs/v30")
+    assert private_data.fdas_v30_dir() == tmp_path / "inputs/v30"
+    monkeypatch.delenv("FDAS_V30_DIR")
+    assert private_data.fdas_v30_dir() == tmp_path / "wiki" / private_data.FDAS_V30_IN_WIKI
+
+
 def test_dataset_directory_wins(tmp_path, monkeypatch):
     direct = catalog(tmp_path / "catalog")
     monkeypatch.setenv(ROOT, str(tmp_path / "unused"))
@@ -42,7 +51,8 @@ def test_private_root(tmp_path, monkeypatch):
 def test_repository_fallback(tmp_path, monkeypatch):
     folder = catalog(tmp_path / "data/modules/offshore_assets")
     monkeypatch.setattr(
-        private_data, "__file__", tmp_path / "src/worldenergydata/private_data.py"
+        private_data, "__file__",
+        tmp_path / "packages/worldenergydata-core/src/worldenergydata/private_data/__init__.py",
     )
     assert private_data.offshore_assets_dir() == folder
     assert load_subseaiq_fields()[0].name == "Synthetic field"

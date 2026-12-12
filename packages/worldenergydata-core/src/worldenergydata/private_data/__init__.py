@@ -16,6 +16,12 @@ FDAS_V30_IN_WIKI = Path("sources/worldenergydata/FDAS_V30")
 FDAS_V30_LEGACY_PATH = "docs/modules/bsee/analysis/production/FDAS_V30"
 
 
+def _repo_root() -> Path:
+    # packages/worldenergydata-core/src/worldenergydata/private_data/__init__.py
+    member = Path(__file__).resolve().parents[3]
+    return member.parent.parent if member.name == "worldenergydata-core" else Path.cwd()
+
+
 def fdas_v30_dir() -> Path:
     """Return the FDAS V30 workbook folder, held in the private llm-wiki-fdas repository.
 
@@ -26,11 +32,11 @@ def fdas_v30_dir() -> Path:
     """
     direct = os.environ.get("FDAS_V30_DIR")
     if direct:
-        return Path(direct)
+        return Path(direct).resolve()
     wiki = os.environ.get("LLM_WIKI_FDAS_DIR")
     if wiki:
-        return Path(wiki) / FDAS_V30_IN_WIKI
-    return Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+        return Path(wiki).resolve() / FDAS_V30_IN_WIKI
+    return _repo_root().parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
 
 
 def fdas_v30_path(path: str | Path) -> Path:
@@ -69,7 +75,7 @@ def offshore_assets_dir() -> Path:
     elif root:
         directory = Path(root) / "offshore_assets"
     else:
-        directory = Path(__file__).resolve().parents[2] / "data/modules/offshore_assets"
+        directory = _repo_root() / "data/modules/offshore_assets"
 
     fields = directory / "curated" / "fields.csv"
     if fields.is_file():

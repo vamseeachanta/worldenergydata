@@ -192,7 +192,7 @@ def manifest_payload(
             "scenarios": scenarios,
             "workbooks": workbook_manifest(context, openpyxl_version),
             "outputs": [
-                {"path": str(path), "sha256": digest((output / path).read_bytes())}
+                {"path": path.as_posix(), "sha256": digest((output / path).read_bytes())}
                 for path in (HTML_REL, CSV_REL)
             ],
             "policies": {

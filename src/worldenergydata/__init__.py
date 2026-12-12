@@ -58,6 +58,14 @@ __version__ = "0.1.0"
 # This is a no-op today (single distribution) and introduces no behavior change.
 __path__ = __import__("pkgutil").extend_path(__path__, __name__)
 
+# Source-only scripts add just src/ and still need the private data resolver.
+from pathlib import Path as _Path
+
+_core = _Path(__file__).resolve().parents[2] / "packages/worldenergydata-core/src/worldenergydata"
+if _core.is_dir() and str(_core) not in __path__:
+    __path__.append(str(_core))
+del _core, _Path
+
 # Activate backward-compatibility redirect for worldenergydata.X imports
 from worldenergydata._compat import install_redirect as _install_redirect
 

@@ -14,7 +14,7 @@ from unittest.mock import Mock
 import pytest
 
 from tests.unit.cost import test_big_foot_cost_output_hardening as hardening
-from worldenergydata.private_data import fdas_v30_dir, resolve_input
+from worldenergydata.private_data import FDAS_V30_LEGACY_PATH, resolve_input
 
 ROOT = Path(__file__).resolve().parents[3]
 BUILDER_PATH = ROOT / "scripts/cost/build_big_foot_cost_map.py"
@@ -273,7 +273,9 @@ def test_manifest_pins_schema_inputs_ids_scenarios_and_workbook_fields(
 def test_manifest_avoids_self_referential_hash(source_repo, tmp_path) -> None:
     output, _, _ = _build(source_repo, tmp_path)
     manifest = _manifest(output)
-    assert [row["path"] for row in manifest["outputs"]] == [str(HTML_REL), str(CSV_REL)]
+    assert [row["path"] for row in manifest["outputs"]] == [
+        HTML_REL.as_posix(), CSV_REL.as_posix()
+    ]
     assert all(
         row["sha256"] == _digest(output / row["path"]) for row in manifest["outputs"]
     )
@@ -336,10 +338,14 @@ def test_big_foot_outputs_are_byte_deterministic(source_repo, tmp_path) -> None:
     }
 
 
-def test_source_workbooks_are_byte_unchanged_after_build(source_repo, tmp_path) -> None:
+def test_source_workbooks_are_byte_unchanged_after_build(
+    source_repo, tmp_path, monkeypatch
+) -> None:
     output, root, _ = _build(source_repo, tmp_path)
     assert output.exists()
-    prefix = fdas_v30_dir()
+    # Only the fixture copies are inputs to this build.
+    monkeypatch.setenv("FDAS_V30_DIR", str(tmp_path / "absent"))
+    prefix = root / FDAS_V30_LEGACY_PATH
     assert {name: _digest(prefix / name) for name in WORKBOOK_HASHES} == WORKBOOK_HASHES
 
 
@@ -377,6 +383,14 @@ def test_producer_commit_must_contain_exact_builder(source_repo, tmp_path) -> No
     builder.write_bytes(builder.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="blob does not match"):
         _generate(root, tmp_path / "mismatch", commit)
+
+
+def test_checked_in_producer_matches_executables_without_workbooks():
+    builder = _builder()
+    commit = _manifest(ROOT)["producer"]["commit"]
+    hardening.hydrate_trusted_producer_history(ROOT, commit)
+    scripts = {p: (ROOT / p).read_bytes() for p in builder.INPUT_PATHS if p.endswith(".py")}
+    builder.validate_producer(ROOT, commit, scripts)
 
 
 def test_checked_in_outputs_regenerate_from_manifest_producer() -> None:

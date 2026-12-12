@@ -15,6 +15,8 @@ These pins lock both.  They read the committed cache
 
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -41,6 +43,15 @@ ANCHOR_PINS = {
 
 # Stones, 22 bores, DRL_COM basis: drilling, completion, PND, TA.
 STONES_TOTALS = {"drilling": 1105, "completion": 574, "pnd": 366, "ta": 183}
+
+
+def test_help_from_uninstalled_checkout(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", str(SCRIPT), "--help"],
+        cwd=tmp_path, capture_output=True, text=True, check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    assert "usage:" in result.stdout
 
 
 @pytest.fixture(scope="module")

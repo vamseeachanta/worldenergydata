@@ -47,13 +47,13 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(REPO / "scripts"))
+    sys.path.insert(0, str(REPO / "packages/worldenergydata-core/src"))
 
 from lower_tertiary.war_methodology import methodology_html
 from worldenergydata.private_data import fdas_v30_dir
-
-REPO = Path(__file__).resolve().parents[2]
 
 STONES_POP_CSV = (
     REPO / "docs/modules/bsee/analysis/rig_days/attachments/stones_producing_wells.csv"

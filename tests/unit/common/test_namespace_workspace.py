@@ -17,6 +17,8 @@ import-transparency of the move.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import warnings
 from pathlib import Path
 
@@ -58,6 +60,35 @@ def test_core_member_is_pep420_namespace_dir():
         "worldenergydata-core must NOT ship a root worldenergydata/__init__.py "
         "(it is a PEP 420 namespace contributor; the root distribution owns the "
         "namespace root)."
+    )
+
+
+def test_member_imports_without_root_distribution():
+    subprocess.run(
+        [
+            sys.executable, "-I", "-c",
+            "import sys, types; from pathlib import Path; "
+            "wed = sys.modules['worldenergydata'] = types.ModuleType('worldenergydata'); "
+            "wed.__path__ = [str(p) for p in Path('packages').glob('*/src/worldenergydata')]; "
+            "from worldenergydata.bsee.analysis.field_revenue import load_wti_monthly; "
+            "from worldenergydata.cost.timeseries.evidence_pack import snapshot",
+        ],
+        cwd=_REPO_ROOT,
+        check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def test_private_data_from_src_only_checkout():
+    subprocess.run(
+        [
+            sys.executable, "-I", "-S", "-c",
+            "import sys; sys.path.insert(0, 'src'); "
+            "from worldenergydata.private_data import fdas_v30_dir",
+        ],
+        cwd=_REPO_ROOT,
+        check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 
