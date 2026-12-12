@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class PrivateDataMissing(FileNotFoundError):
-    """The selected offshore catalog is missing or contains only a notice."""
+    """A selected private input is missing or contains only a notice."""
 
 
 #: Where the FDAS V30 workbook set sits inside the private llm-wiki-fdas repository.
@@ -30,7 +30,9 @@ def fdas_v30_dir() -> Path:
     wiki = os.environ.get("LLM_WIKI_FDAS_DIR")
     if wiki:
         return Path(wiki) / FDAS_V30_IN_WIKI
-    return Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    return (
+        Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    )
 
 
 def fdas_v30_path(path: str | Path) -> Path:
@@ -42,7 +44,7 @@ def fdas_v30_path(path: str | Path) -> Path:
     text = str(path).replace("\\", "/")
     prefix = FDAS_V30_LEGACY_PATH + "/"
     if text.startswith(prefix):
-        return fdas_v30_dir() / text[len(prefix):]
+        return fdas_v30_dir() / text[len(prefix) :]
     return Path(path)
 
 
@@ -50,12 +52,18 @@ def resolve_input(root: str | Path, relative: str | Path) -> Path:
     """``root / relative``, or the private copy of a V30 file that is not under root.
 
     Modules that record inputs by repository-relative path keep that path as the
-    identifier; only the read goes to the private llm-wiki-fdas copy.
+    identifier; only the read goes to the private llm-wiki-fdas copy. A missing
+    private file raises PrivateDataMissing with configuration guidance.
     """
     candidate = Path(root) / relative
     if not candidate.exists():
         mapped = fdas_v30_path(relative)
         if mapped != Path(relative):
+            if not mapped.is_file():
+                raise PrivateDataMissing(
+                    "Private V30 input is unavailable. Set FDAS_V30_DIR to the "
+                    "workbook directory or LLM_WIKI_FDAS_DIR to the private checkout."
+                )
             return mapped
     return candidate
 

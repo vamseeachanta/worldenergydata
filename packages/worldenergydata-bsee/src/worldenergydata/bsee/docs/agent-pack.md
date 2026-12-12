@@ -112,7 +112,39 @@ Applicable family set: AQG r0, section 10, Python calculations; G0 inputs/units/
 G5.1 depends on the `scripts/bsee` row and checks output traceability only; a signed analytical QA appendix is not established by this test; issue pending (1). [tests/unit/bsee/data/test_lease_ingest.py:L164-L186]
 
 ## 6. Known failure modes and pitfalls
-sweep: not run (legacy pack)
+sweep: 17 found
+
+The supplemental sweep at `40e114b534977725cf2a51314ae425ea3c3627e3` records 17 newly inspected source-risk groups; equivalent sites are grouped with each location cited. The 12 historical rows below remain separate, retain their original pin and are not included in this count. These are source risks, not proven calculation defects. Supplemental paths are relative to `packages/worldenergydata-bsee/src/worldenergydata/bsee`.
+
+The following whole-package scan returned 2,238 candidate lines across 337 Python files; the error-path subset returned 760 lines. Comments, re-raised exceptions, counters and explicit missing-value states are among the candidates. Inspection concentrated on ingestion, cache, refresh and reporting. Full semantic clearance remains unestablished; the remaining candidate triage is issue pending (1). No executed detection or package-wide qualification is inferred from these scans. Detection gaps below refer to the checks listed in section 5.
+
+```sh
+rg -n --glob '*.py' 'except|\bcontinue\b|return (None|\[\]|\{\})|= (0(\.0)?|1970)\b|\b(int|float)\(|\b(unit|units|cache)\b' packages/worldenergydata-bsee/src/worldenergydata/bsee
+rg -n --glob '*.py' 'except|return (None|\[\]|\{\})|\bcontinue\b' packages/worldenergydata-bsee/src/worldenergydata/bsee
+```
+
+| Symptom / cause | Detection and incident | Evidence |
+| --- | --- | --- |
+| Archive download or ZIP-open failures return without a result state; a malformed member is logged and skipped, leaving partial output | no detection check exists; issue pending (1) | `zip_data_dwnld/dwnld_from_zipurl.py:45-50,81-83` at the inspected revision |
+| A member that cannot be decoded is omitted, per-member exceptions continue, and invalid archives return an empty mapping | no detection check exists; issue pending (1) | `data/processors/in_memory.py:115-124,131-138,152-157` at the inspected revision |
+| Enhanced-config loading failure selects the complete default configuration, potentially hiding a malformed or unreadable supplied configuration | no detection check exists; issue pending (1) | `data/config/config_router.py:94-96` at the inspected revision |
+| Download failure returns `None`; extraction failure returns the entries accumulated before the error; incremental processing failure returns a newly parsed frame or an empty frame | no detection check exists; issue pending (1) | `data/cache/chunk_manager.py:358-360,385-387,428-430,444-447` at the inspected revision |
+| Metadata-load failure returns an empty mapping; malformed metadata can therefore be treated as absent metadata | no detection check exists; issue pending (1) | `data/cache/chunk_manager.py:516-519` at the inspected revision |
+| Chunk-cache and whole-file-cache writes catch errors without propagating failure, while readers turn errors into `None` | no detection check exists; issue pending (1) | `data/cache/chunk_manager.py:583-584,605-607,615-616,637-639` at the inspected revision |
+| Cache files are written without rejecting empty byte payloads, allowing an empty response to become a cache artifact | no detection check exists; issue pending (1) | `data/cache/chunk_manager.py:578-584,609-616` at the inspected revision |
+| Corrupt cached binaries and previous-dataframe reads return `None`, indistinguishable from an absent cache at this interface | no detection check exists; issue pending (1) | `data/enhanced/data_refresh_chunked.py:405-407,438-440` at the inspected revision |
+| Enhanced well refresh logs its enclosing exception and returns normally, so failure does not establish an unsuccessful return state | no detection check exists; issue pending (1) | `data/refresh/data_refresh_enhanced.py:280-281` at the inspected revision |
+| CSV publication failure is logged while the data-return path continues and reports completion | no detection check exists; issue pending (1) | `data/sources/zip/production_data.py:180-188` at the inspected revision |
+| Production-summary or activity-analysis exceptions become an empty frame or mapping; lazy import failure becomes `None` | no detection check exists; issue pending (1) | `pipeline/pipeline_runner.py:242-245,258-260,280-283` at the inspected revision |
+| Missing trajectory values receive numeric zero and display labels assume feet and angular units without independent source-unit validation at these sites | no detection check exists; issue pending (1) | `visualization/well_path_export.py:130-136`; `visualization/well_path_plotly.py:60-64` at the inspected revision |
+| Missing production quantities become zero in report-model construction, masking absent input as a measured zero | no detection check exists; issue pending (1) | `reports/comprehensive/models.py:371-374` at the inspected revision |
+| Report rollups substitute zero for missing quantities and use fixed economic multipliers, without a source qualification at these sites | no detection check exists; issue pending (1) | `reports/comprehensive/aggregators/block_aggregator_enhanced.py:378-386` at the inspected revision |
+| The cost structure supplies a default percentage and revenue reads supply missing quantities as zero; their defaults alone do not establish fiscal or production applicability | no detection check exists; issue pending (1) | `reports/comprehensive/hierarchical_aggregator.py:44,102-104` at the inspected revision |
+| External Content-Length text is converted directly to integer; formatted or malformed numeric headers can fail rather than yield a qualified size | no detection check exists; issue pending (1) | `paleowells/data_downloader.py:105`; `data/scrapers/bsee_web.py:135,329` at the inspected revision |
+| A plotting dependency import failure returns `None`, so unavailable rendering and no requested output share a value | no detection check exists; issue pending (1) | `visualization/folium_map.py:40-41` at the inspected revision |
+
+
+### Historical findings
 
 | Symptom / cause | Detection and incident | Evidence |
 | --- | --- | --- |

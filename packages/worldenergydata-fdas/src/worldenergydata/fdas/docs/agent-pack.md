@@ -137,7 +137,59 @@ Gate applicability: AQG r0 §10, Python calculations row; G5 applies to every fa
 G2 is not cleared for complete economic use: H3 and H4 remain failed checks with scoped issue drafts. V1 and V2 test isolated primitives and must not be used to qualify the defective generator or aggregate annual-MIRR path. [packages/worldenergydata-fdas/src/worldenergydata/fdas/analysis/cashflow.py:L562-L586] [packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py:L378-L386]
 
 ## 6. Known failure modes and pitfalls
-sweep: not run (legacy pack)
+sweep: 30 found
+
+The source sweep at `40e114b534977725cf2a51314ae425ea3c3627e3` covers all 27 Python files below `packages/worldenergydata-fdas/src/worldenergydata/fdas`. The count is 30 source-site groups in the supplemental table, with equivalent sites in one function cited together; it is not a count of proven calculation defects. Existing historical rows below retain their original evidence and dispositions. No calculation qualification or test rerun is claimed by this source inspection.
+
+Supplemental-table paths are relative to `packages/worldenergydata-fdas/src/worldenergydata/fdas`; every supplemental location refers to this source pin.
+
+Commands run, with `P=packages/worldenergydata-fdas/src/worldenergydata/fdas`:
+
+```bash
+rg -n --glob '*.py' 'except|\bcontinue\b|return None|return \[\]|return \{\}|= 0(\.0)?\b|1970|\b(int|float)\(|[Uu]nit|[Cc]ache' "$P"
+rg -n --glob '*.py' '\.get\(|fillna|errors=.coerce|dropna|drop_duplicates|to_dict|astype\(|default|DEFAULT|nan|NaN|np\.inf|3\.280|0\.3048' "$P"
+```
+
+The commands returned 142 and 244 candidate lines respectively; these overlapping text matches include docstrings, explicit rejection paths, internal numeric casts, empty accumulators, calendar constants and deliberate not-applicable branches. Source context was inspected to distinguish them from the following fallback, omission, conversion and unit risks. No `1970` default or empty-result cache writer was located in this package. The sole `continue` skips an explicitly validated `NotApplicable` workbook cell, not a source record (`reports/v50_workbook.py:131–143`). Exceptions in file readers, deck validators and numeric validators re-raise; the metric collector below retains per-metric errors rather than raising.
+
+| Site at the source pin | Symptom / limit | Detection or absence |
+| --- | --- | --- |
+| `core/config.py:30–40,148–152` | Missing assumption input selects built-in costs, fiscal rates and discount assumptions; input provenance must establish whether those defaults apply | No detection check exists for intended-use qualification of the complete defaults; issue pending (1) |
+| `core/config.py:106–114` | Depth is interpreted as feet; numeric text is cast directly, with no thousands/decimal-locale normalization or finite-value check | I4 covers stated thresholds; no detection check exists for locale ambiguity or infinite depth; issue pending (1) |
+| `core/config.py:238,269–292` | Unknown systems select the default row; absent parameters or null values become the supplied scalar, normally zero; string numerics use direct float conversion | No detection check exists for rejecting missing assumptions or ambiguous locale text; issue pending (1) |
+| `core/config.py:304–317` | An absent system/default row returns an empty map; null assumption columns disappear from the returned map | No detection check exists for downstream completeness of the returned map; issue pending (1) |
+| `core/config.py:412–432` | Missing deck, month or price silently selects the supplied default price; text conversion does not normalize separators | I5 proposes completeness reconciliation; no detection check exists in this reader for rejecting fallback pricing; issue pending (1) |
+| `core/config.py:455–468` | An existing configuration directory with absent workbooks silently selects built-in assumptions and an empty price manager | No detection check exists for rejecting missing configuration inputs; issue pending (1) |
+| `adapters/field_concept_normalizer.py:48–55,153–159` | Every comma is removed from numeric text, so decimal commas can change magnitude; conversion failure becomes None and the mapped attribute is omitted | I4 covers comma-formatted depth only; no detection check exists for decimal-comma ambiguity or omission accounting; issue pending (1) |
+| `adapters/field_concept_normalizer.py:58–61` | The first matching year in free text is selected; unmatched text becomes None | No detection check exists for ambiguous multi-year input or rejection of unmatched required dates; issue pending (1) |
+| `adapters/field_concept_normalizer.py:64–75` | Mixed-fluid text selects oil as the primary fluid; unknown text becomes None | No detection check exists for source-specific fluid precedence qualification; issue pending (1) |
+| `adapters/field_concept_normalizer.py:38,78–87` | Caller-supplied water depth is assumed to be metres before feet conversion; unparsed input becomes an unknown system | I4 covers five metre-input cases; no detection check exists for mislabeled caller units; issue pending (1) |
+| `adapters/field_concept_normalizer.py:105–118` | Unranked facility types are excluded and no ranked types yields None; the fixed priority selects a single concept | No detection check exists for omitted-concept accounting or source-specific priority qualification; issue pending (1) |
+| `adapters/contract.py:96–97,109–125` | None or empty source returns an empty schema; invalid production volumes are coerced to NaN without the explicit rejection used for invalid month fields | I1 covers columns and invalid months; no detection check exists for rejected corrupt volumes or distinguishing absent coverage from zero-row input; issue pending (1) |
+| `adapters/bsee_adapter.py:129–151` | Lease groups keep the first complex identifier, average depth and modal system; depth is directly cast and conflicting membership is not reported | No detection check exists for conflicting lease membership or invalid-depth reconciliation; issue pending (1) |
+| `adapters/bsee_adapter.py:230–248,289–300` | Unmapped leases acquire null development names; default groupby drops null group keys, potentially excluding their production | No detection check exists for reconciliation of unmapped production into aggregate totals; issue pending (1) |
+| `adapters/bsee_adapter.py:264–268,294–307` | Raw oil/water values are assumed to be barrels and gas values Mcf; aggregation applies no conversion; all-null groups may sum to zero | No detection check exists for source-unit evidence or all-null-volume rejection; issue pending (1) |
+| `data/production.py:79–98,127–132` | Null grouping/date keys can disappear during monthly aggregation; first-oil selection excludes volumes below its threshold | No detection check exists for accounting for excluded input rows against full source coverage; issue pending (1) |
+| `data/production.py:163–166,234–236` | Nonpositive total liquid yields zero water cut, and missing pivot months become zero production | No detection check exists for distinguishing absent measurements from true zero in these outputs; issue pending (1) |
+| `analysis/cashflow.py:65–73,108–109,130,138` | Default cashflow-model quantity and cost fields are zero, permitting omitted values to look measured or calculated | No detection check exists for provenance/completeness of every populated model field; issue pending (1) |
+| `analysis/cashflow.py:196–200,238–242,264–268` | Zero host cost returns an empty schedule; empty drilling/completion inputs produce empty cost schedules; component costs remain in million USD | H3 identifies dimensional/completeness failure in the downstream generator; no detection check exists for distinguishing absent input from intentional zero in every component; issue pending (1) |
+| `analysis/cashflow.py:307–311,500–502,529–532,561–566` | Deckless missing prices, royalty, variable cost or fixed cost choose scalar assumptions; fixed costs remain in million USD | I5 covers proposed oil-price reconciliation and I6 source-note rates; no detection check exists for complete economic-input provenance; issue pending (1) |
+| `analysis/cashflow.py:415–416` | Missing calendar months between supplied cashflow rows are inserted as zero before discounting | No detection check exists in section 5 for distinguishing missing-period data from intentional zero cashflow; issue pending (1) |
+| `analysis/cashflow.py:617–619,631–640` | Assumption lookup can supply zero capital; absent drilling timeline produces a warning and zero drilling cost | Existing section-6 warning regression detects the timeline warning; no detection check exists for rejecting incomplete capital inputs; issue pending (1) |
+| `analysis/cashflow.py:643–651` | Fiscal/marker paths reject duplicate months, but the deckless oil-only dict conversion overwrites repeated month keys | I2 rejects duplicates for the gas route; no detection check exists for oil-only duplicate-volume loss; issue pending (1) |
+| `analysis/cashflow.py:697–710` | Missing monthly component entries become zero; fixed/facilities costs stay zero and million-USD host/drilling amounts enter USD fields | H3 records failed dimensional/completeness criteria; no end-to-end detection check exists; issue pending (1) |
+| `analysis/cashflow.py:755–757` | Convenience generation defaults absent timeline/prices to empty maps and absent first-oil date to the current clock | No detection check exists for rejecting missing date/economic inputs or assuring reproducibility of this route; issue pending (1) |
+| `core/financial.py:77–84,108–109,188–191,260–261` | Unsolvable MIRR returns NaN; below-threshold flows can produce zero trimmed NPV; no-payback returns infinity | Existing single-sign MIRR checks cover NaN; no detection check exists in section 5 for downstream qualification of every nonfinite/threshold result; issue pending (1) |
+| `core/financial.py:334,362–401; fdas.py:34,172–180` | Metric exceptions become None plus error strings, nonfinite values become JSON null and the workflow still records completion; annual aggregate MIRR uses the monthly routine | H4 records failed annual-MIRR arithmetic; E3 proposes output status accounting; no implemented end-to-end detection check exists; issue pending (2) and issue pending (3) |
+| `fdas.py:41–42,87–94,101–103` | Missing period/rate selects economic defaults; configuration text uses direct numeric casts, while integer periods may truncate numeric fractions | No detection check exists for explicit period/rate provenance or locale/fractional-period rejection; issue pending (1) |
+| `fiscal/schema.py:195–214; fiscal/terms.py:91–108` | Omitted marker/currency select defaults, unknown systems select default royalty and the none model yields zero royalty | I3 validates shape/provenance and I6 rates; no detection check exists for intended-use qualification of default market/currency/system selection; issue pending (1) |
+| `reports/excel_generator.py:96–99,124–127` | Missing metadata is displayed as N/A and absent metric keys as numeric zero; fixed discount/currency scale labels can misrepresent supplied metrics | E3 proposes output qualification; no implemented label/missing-metric detection check exists; issue pending (3) |
+
+### Review limitations
+
+These are source-inspection records, not executed tests or proof that each risk is triggered in the current callers. Internal validated fiscal numeric casts, accumulator initializers, guarded workbook not-applicable handling and explicit unknown well-date/depth handling were excluded from the hazard count because their state is represented or rejection is explicit. The historical source coordinates below retain their original pin. Only the supplemental rows above refer to the current source pin.
+
+### Historical findings
 
 | Symptom / cause | Detection or absence | Record / disposition |
 | --- | --- | --- |
