@@ -8,50 +8,62 @@ Author: WorldEnergyData Team
 Date: 2025-10-03
 """
 
+import hashlib
 import sys
+from types import ModuleType
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from worldenergydata.private_data import fdas_v30_dir
-
-# Add FDAS source to path for comparison
-FDAS_SOURCE_DIR = fdas_v30_dir()
-sys.path.insert(0, str(FDAS_SOURCE_DIR))
-
-# Import original FDAS functions for comparison
-try:
-    from generate_financial_summary_V30 import Aget as original_Aget
-    from generate_financial_summary_V30 import (
-        excel_like_mirr as original_excel_like_mirr,
-    )
-    from generate_financial_summary_V30 import (
-        load_assumptions_fixed as original_load_assumptions,
-    )
-
-    ORIGINAL_AVAILABLE = True
-except ImportError:
-    ORIGINAL_AVAILABLE = False
-    print("Warning: Original FDAS code not available for comparison")
-
-from worldenergydata.fdas.core.config import (  # noqa: E402
+from worldenergydata.fdas.core.config import (
     AssumptionsManager,
     classify_dev_system_by_depth,
 )
 
 # Import our implementation
-from worldenergydata.fdas.core.financial import (  # noqa: E402
+from worldenergydata.fdas.core.financial import (
     calculate_npv,
     excel_like_mirr,
 )
+from worldenergydata.private_data import fdas_v30_dir
+
+FDAS_SOURCE_DIR = fdas_v30_dir()
+# generate_financial_summary_V30.py at 795db469f, before the private move.
+REFERENCE_SHA256 = "2b0873d10b8c4186c264f2416527b1178fd5c13237d7be1bb9e47f064a5fd0c8"
 
 
-@pytest.mark.skipif(not ORIGINAL_AVAILABLE, reason="Original FDAS code not available")
+def _load_reference(path):
+    source = path.read_bytes()
+    if hashlib.sha256(source).hexdigest() != REFERENCE_SHA256:
+        raise ValueError("FDAS reference script SHA-256 mismatch")
+    module = ModuleType("generate_financial_summary_V30")
+    module.__file__ = str(path)
+    # Execute exactly the checked bytes without a second read or cached bytecode.
+    exec(compile(source, str(path), "exec"), vars(module))
+    return module
+
+
+@pytest.fixture(scope="module")
+def original():
+    path = FDAS_SOURCE_DIR / "generate_financial_summary_V30.py"
+    if not path.is_file():
+        pytest.skip("Original FDAS code not available")
+    return _load_reference(path)
+
+
+def test_unpinned_reference_is_never_executed(tmp_path):
+    assert str(FDAS_SOURCE_DIR) not in sys.path
+    script = tmp_path / "generate_financial_summary_V30.py"
+    script.write_text("raise AssertionError('untrusted script ran')", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256"):
+        _load_reference(script)
+
+
 class TestMIRRAgainstOriginal:
     """Validate MIRR calculation against original implementation"""
 
-    def test_mirr_simple_cashflow(self):
+    def test_mirr_simple_cashflow(self, original):
         """Test MIRR matches original for simple cashflow"""
         cashflows = np.array([-1000.0, 100, 200, 300, 400, 500])
         discount_rate = 0.10
@@ -60,24 +72,24 @@ class TestMIRRAgainstOriginal:
         our_mirr_m, our_mirr_a = excel_like_mirr(cashflows, discount_rate)
 
         # Original implementation
-        orig_mirr_m = original_excel_like_mirr(cashflows, discount_rate)
+        orig_mirr_m = original.excel_like_mirr(cashflows, discount_rate)
 
         # Should match within floating point tolerance
         assert np.isclose(
             our_mirr_m, orig_mirr_m, rtol=1e-6
         ), f"Monthly MIRR mismatch: ours={our_mirr_m}, original={orig_mirr_m}"
 
-    def test_mirr_with_zero_padding(self):
+    def test_mirr_with_zero_padding(self, original):
         """Test MIRR with leading/trailing zeros matches original"""
         cashflows = np.array([0, 0, -1000, 100, 200, 300, 400, 0, 0])
         discount_rate = 0.10
 
         our_mirr_m, our_mirr_a = excel_like_mirr(cashflows, discount_rate)
-        orig_mirr_m = original_excel_like_mirr(cashflows, discount_rate)
+        orig_mirr_m = original.excel_like_mirr(cashflows, discount_rate)
 
         assert np.isclose(our_mirr_m, orig_mirr_m, rtol=1e-6)
 
-    def test_mirr_complex_cashflow(self):
+    def test_mirr_complex_cashflow(self, original):
         """Test MIRR with realistic field development cashflow"""
         # Simulate Anchor field-like cashflow
         cashflows = np.array(
@@ -97,7 +109,7 @@ class TestMIRRAgainstOriginal:
         discount_rate = 0.10
 
         our_mirr_m, our_mirr_a = excel_like_mirr(cashflows, discount_rate)
-        orig_mirr_m = original_excel_like_mirr(cashflows, discount_rate)
+        orig_mirr_m = original.excel_like_mirr(cashflows, discount_rate)
 
         assert np.isclose(our_mirr_m, orig_mirr_m, rtol=1e-6)
 
@@ -113,11 +125,10 @@ class TestMIRRAgainstOriginal:
         assert np.isclose(our_mirr_a, expected_annual, rtol=1e-10)
 
 
-@pytest.mark.skipif(not ORIGINAL_AVAILABLE, reason="Original FDAS code not available")
 class TestAssumptionsAgainstOriginal:
     """Validate assumptions loading against original"""
 
-    def test_aget_function_equivalence(self):
+    def test_aget_function_equivalence(self, original):
         """Test that our AssumptionsManager.get() matches original Aget()"""
         # Load original assumptions
         assumptions_file = FDAS_SOURCE_DIR / "lease_assumptions.xlsx"
@@ -125,7 +136,7 @@ class TestAssumptionsAgainstOriginal:
             pytest.skip("lease_assumptions.xlsx not found")
 
         # Load with original
-        orig_df = original_load_assumptions(str(assumptions_file))
+        orig_df = original.load_assumptions_fixed(str(assumptions_file))
 
         # Load with ours
         our_mgr = AssumptionsManager.from_excel(assumptions_file)
@@ -139,7 +150,7 @@ class TestAssumptionsAgainstOriginal:
         ]
 
         for system, param in test_cases:
-            orig_value = original_Aget(orig_df, system, param, 0.0)
+            orig_value = original.Aget(orig_df, system, param, 0.0)
             our_value = our_mgr.get(system, param, 0.0)
 
             assert np.isclose(

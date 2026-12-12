@@ -203,6 +203,32 @@ def test_missing_browser_does_not_write_a_fake_pdf(tmp_path, monkeypatch):
     assert not output.exists()
 
 
+def test_checked_in_economics_citations_match_source_and_manifest():
+    import hashlib
+    import json
+
+    root = builder.repository_root()
+    base = root / "reports/lower_tertiary/comprehensive_2026"
+    manifest = json.loads(base.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+    source = next(
+        item for item in manifest["inputs"]
+        if item["path"].endswith("/portfolio_economics.py")
+    )
+    digest = hashlib.sha256((root / source["path"]).read_bytes()).hexdigest()
+    assert source["sha256"] == digest
+    outputs = {item["path"]: item["sha256"] for item in manifest["outputs"]}
+    for suffix in (".md", ".html"):
+        path = base.with_suffix(suffix)
+        data = path.read_bytes()
+        revisions = re.findall(
+            r"portfolio_economics\.py#[\w.]+(?: \| |</td>\s*<td>)sha256:([a-f0-9]{64})",
+            data.decode("utf-8"),
+        )
+        assert set(revisions) == {digest}
+        locator = path.relative_to(root).as_posix()
+        assert outputs[locator] == hashlib.sha256(data).hexdigest()
+
+
 def test_manifest_matches_files_and_inputs(report, tmp_path):
     import hashlib
     import json

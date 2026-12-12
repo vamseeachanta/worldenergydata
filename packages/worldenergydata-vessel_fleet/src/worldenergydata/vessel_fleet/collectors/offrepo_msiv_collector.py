@@ -273,14 +273,15 @@ def collect_msiv_vessels(
 
     Args:
         source_dir: Override for the source directory. When ``None`` the
-            ``OFFREPO_MSIV_DIR`` environment variable is used.
+            ``OFFREPO_MSIV_DIR`` environment variable is used, falling back
+            to the legacy ``ACMA_MSIV_DIR``.
 
     Returns:
         A list of construction-vessel record dicts (vessel particulars only).
         Returns an empty list and logs a warning if the directory/file is
         unset or missing (graceful degradation without the off-repo share).
     """
-    resolved = source_dir or os.environ.get(MSIV_ENV_VAR)
+    resolved = source_dir or os.getenv(MSIV_ENV_VAR) or os.getenv("ACMA_MSIV_DIR")
     if not resolved:
         logger.warning("%s not set; skipping MSIV vessel collection", MSIV_ENV_VAR)
         return []

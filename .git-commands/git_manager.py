@@ -4,6 +4,7 @@ Comprehensive Git Management System with Slash Commands
 MANDATORY for all repositories in the folder
 """
 
+import hashlib
 import os
 import sys
 import subprocess
@@ -18,6 +19,17 @@ import json
 MAX_PARALLEL_REPOS = 5  # Process 5 repos at a time
 DEFAULT_COMMIT_MESSAGE = "feat: Sync and standardize repository"
 DEFAULT_PR_TITLE = "Auto-sync: Standardization and updates"
+
+# Match directory names by digest to keep private names out of the public
+# map and status output. This is a lookup, not an access control.
+CHECKOUT_ALIASES = {
+    "31b960011c93c08cc9982a9dce95613c8bb64057836a930ed40a196eecbab288": "mkt-a",
+    "9ffb23929177c8c260a272abfaa05353bf9cc43ecb46be8684eb66ee430b9f5b": "client-c",
+    "bfd3f79a629296147efdb6a2d7e72eb92887c3fba243746d3ad50b76b2cf0f4b": "client-b",
+    "020d5bb790f5e376d43eea4204202594d07f2f6f67764aad35b8e40dfdac6057": "client-d",
+    "b25c931deb8b02345d2dd3c35c6df27bb5c79a3713de702caca74db1dd34571b": "client-f",
+}
+
 
 class GitManager:
     """Manages Git operations across all repositories"""
@@ -39,7 +51,16 @@ class GitManager:
             "sabithaandkrishnaestates", "client-d", "sd-work",
             "client-f", "teamresumes", "worldenergydata"
         ]
-        return [r for r in repos if (self.base_path / r).exists()]
+        self.checkout_paths = {}
+        if self.base_path.is_dir():
+            for path in self.base_path.iterdir():
+                alias = CHECKOUT_ALIASES.get(hashlib.sha256(path.name.encode()).hexdigest())
+                if alias and path.is_dir():
+                    self.checkout_paths[alias] = path
+        return [r for r in repos if self.repo_path(r).is_dir()]
+
+    def repo_path(self, repo: str) -> Path:
+        return self.checkout_paths.get(repo, self.base_path / repo)
     
     def run_command(self, cmd: str, repo_path: Path) -> Tuple[bool, str]:
         """Run a shell command in the given repository"""
@@ -70,7 +91,7 @@ class GitManager:
     
     def commit_all_changes(self, repo: str, message: str = None) -> Dict:
         """Commit all changes in a repository"""
-        repo_path = self.base_path / repo
+        repo_path = self.repo_path(repo)
         if not (repo_path / ".git").exists():
             return {"repo": repo, "status": "error", "message": "Not a git repository"}
         
@@ -115,7 +136,7 @@ class GitManager:
     
     def create_pull_request(self, repo: str, title: str = None, body: str = None) -> Dict:
         """Create a pull request using GitHub CLI"""
-        repo_path = self.base_path / repo
+        repo_path = self.repo_path(repo)
         result = {"repo": repo, "status": "processing"}
         
         # Get current branch
@@ -187,7 +208,7 @@ Automated synchronization and standardization of repository.
     
     def merge_pull_request(self, repo: str, pr_number: Optional[int] = None) -> Dict:
         """Merge a pull request"""
-        repo_path = self.base_path / repo
+        repo_path = self.repo_path(repo)
         result = {"repo": repo, "status": "processing"}
         
         if pr_number:
@@ -209,7 +230,7 @@ Automated synchronization and standardization of repository.
     
     def sync_repository(self, repo: str) -> Dict:
         """Sync repository with remote"""
-        repo_path = self.base_path / repo
+        repo_path = self.repo_path(repo)
         result = {"repo": repo, "status": "processing"}
         
         if not (repo_path / ".git").exists():
@@ -250,7 +271,7 @@ Automated synchronization and standardization of repository.
     
     def clean_stale_branches(self, repo: str) -> Dict:
         """Delete merged and stale branches"""
-        repo_path = self.base_path / repo
+        repo_path = self.repo_path(repo)
         result = {"repo": repo, "status": "processing", "deleted_branches": []}
         
         if not (repo_path / ".git").exists():
@@ -494,7 +515,7 @@ class SlashCommands:
         print("=" * 60)
         
         for repo in self.manager.repos:
-            repo_path = self.manager.base_path / repo
+            repo_path = self.manager.repo_path(repo)
             
             # Get current branch
             success, branch = self.manager.run_command(

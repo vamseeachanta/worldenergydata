@@ -2,6 +2,7 @@
 
 import pytest
 
+from worldenergydata.vessel_fleet import ConstructionVesselLoader
 from worldenergydata.vessel_fleet.dedup.deduplicator import (
     _SOURCE_PRIORITY,
     _merge_records,
@@ -28,6 +29,21 @@ class TestSourcePriority:
 
     def test_dnv_and_abs_same_priority(self):
         assert _SOURCE_PRIORITY["dnv_register"] == _SOURCE_PRIORITY["abs_register"]
+
+    def test_msiv_legacy_priority(self):
+        assert _SOURCE_PRIORITY["acma_msiv_md"] == _SOURCE_PRIORITY["offrepo_msiv_md"]
+
+    def test_packaged_msiv_draft_wins_over_war(self):
+        ship = ConstructionVesselLoader().get_by_name("Castoro Sei")
+        assert ship is not None
+        assert ship["DATA_SOURCE"] == "offrepo_msiv_md"
+        war = {
+            "IMO_NUMBER": ship["IMO_NUMBER"],
+            "DATA_SOURCE": "bsee_war",
+            "DRAFT_M": 5.0,
+        }
+        (merged,) = deduplicate_fleet([ship, war])
+        assert merged["DRAFT_M"] == 6.5
 
 
 # ---------------------------------------------------------------------------

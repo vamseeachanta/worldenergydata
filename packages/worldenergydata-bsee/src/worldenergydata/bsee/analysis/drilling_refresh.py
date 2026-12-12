@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from worldenergydata.bsee.analysis.war_rig_days import MAX_PLAUSIBLE_SPAN_DAYS
+from worldenergydata.private_data import fdas_v30_dir
 
 
 class QualityError(ValueError):
@@ -855,6 +856,10 @@ def analyse(config: dict) -> dict:
             name: _read_table(paths[spec["file"]], spec)
             for name, spec in config["tables"].items()
         }
+        if "population_csv" not in config:
+            config = dict(
+                config, population_csv=fdas_v30_dir() / "drilling_and_completion_days_v21_kc.csv"
+            )
         with Path(config["population_csv"]).open(
             encoding="utf-8", newline=""
         ) as stream:

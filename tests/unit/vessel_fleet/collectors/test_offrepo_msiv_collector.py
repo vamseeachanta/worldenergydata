@@ -82,6 +82,17 @@ class TestParseMsivMatrix:
 class TestCollectMsivVessels:
     def test_env_unset_returns_empty(self, monkeypatch):
         monkeypatch.delenv(ac.MSIV_ENV_VAR, raising=False)
+        monkeypatch.delenv("ACMA_MSIV_DIR", raising=False)
+        assert ac.collect_msiv_vessels() == []
+
+    def test_legacy_env_is_fallback_only(self, tmp_path, monkeypatch):
+        (tmp_path / "vessel-specifications-matrix.md").write_text(
+            _MATRIX_MD, encoding="utf-8"
+        )
+        monkeypatch.delenv(ac.MSIV_ENV_VAR, raising=False)
+        monkeypatch.setenv("ACMA_MSIV_DIR", str(tmp_path))
+        assert len(ac.collect_msiv_vessels()) == 3
+        monkeypatch.setenv(ac.MSIV_ENV_VAR, str(tmp_path / "missing"))
         assert ac.collect_msiv_vessels() == []
 
     def test_missing_dir_returns_empty(self, tmp_path):

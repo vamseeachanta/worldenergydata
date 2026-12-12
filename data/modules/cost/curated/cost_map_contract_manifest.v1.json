@@ -107,11 +107,11 @@
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack.py",
-      "sha256": "bbef7d50ff8ba90c5b2b1af9b3e2bcfd3998308d720a77978f4b2c09799371f5"
+      "sha256": "bc6d3b4816fdab37902c3c554270a74ce4ec5b468c3c750cc69751f0102b8e80"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack_render.py",
-      "sha256": "6f29fae7a443d8d8ff19927da6f0c8743895ee14dd4da5500de0dbbbbf7d59af"
+      "sha256": "2a0996de19fa0b0d1b333ffea7a091cc127266b449cc6eb0c81535c5fd9e676e"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/project_trace.py",
@@ -150,7 +150,7 @@
   "producer": {
     "builder_path": "scripts/cost/build_big_foot_cost_map.py",
     "builder_sha256": "1c97155bca9a57aadc0e1dd51feb8ba4986340df286fc69cd3aff014e92dc2fa",
-    "commit": "4896175b44b54a166c33aa746073d257b496da9e",
+    "commit": "b3630e33e69d85fdeef2c85c1beddc8f8fa3fd71",
     "commit_policy": "exact_builder_containing_commit",
     "tool_version": "1.2.0"
   },

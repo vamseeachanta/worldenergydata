@@ -27,7 +27,9 @@ python -m worldenergydata.bsee.analysis.drilling_refresh \
 ```
 
 The configuration names archive members, columns, keys, units, date bounds and
-the historical API12 population CSV. Relative paths resolve from the working
+an optional `population_csv` override. By default the historical API12 population
+comes from `drilling_and_completion_days_v21_kc.csv` in the private V30 directory
+resolved by `fdas_v30_dir()`. Relative overrides resolve from the working
 directory. The population file selects bores; its historical durations are not
 analysis inputs. Its digest is recorded in the receipt and product JSON.
 

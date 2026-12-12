@@ -68,6 +68,22 @@ def rewrite_table(config, table, change):
     record_download(config, source, path, "2026-01-01T00:00:00Z", 200)
 
 
+@pytest.mark.parametrize("explicit", [False, True])
+def test_population_source_and_digest(setup_run, tmp_path, monkeypatch, explicit):
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    config.update({k: v for k, v in setup_run.items() if k != "population_csv"})
+    monkeypatch.setenv("FDAS_V30_DIR", str(tmp_path))
+    population = tmp_path / "drilling_and_completion_days_v21_kc.csv"
+    population.write_bytes((FIXTURE / "boreholes.csv").read_bytes() + b"\n")
+    if explicit:
+        config["population_csv"] = setup_run["population_csv"]
+        population = Path(config["population_csv"])
+    expected = hashlib.sha256(population.read_bytes()).hexdigest()
+    assert analyse(config)["population_sha256"] == expected
+    qa = Path(config["output_dir"]) / "qa.json"
+    assert json.loads(qa.read_text(encoding="utf-8"))["population_sha256"] == expected
+
+
 def test_synthetic_headlines_and_overlap_basis(setup_run):
     result = analyse(setup_run)
     assert result["synthetic"] is True
