@@ -30,7 +30,9 @@ def fdas_v30_dir() -> Path:
     wiki = os.environ.get("LLM_WIKI_FDAS_DIR")
     if wiki:
         return Path(wiki) / FDAS_V30_IN_WIKI
-    return Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    return (
+        Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    )
 
 
 def fdas_v30_path(path: str | Path) -> Path:
@@ -42,7 +44,7 @@ def fdas_v30_path(path: str | Path) -> Path:
     text = str(path).replace("\\", "/")
     prefix = FDAS_V30_LEGACY_PATH + "/"
     if text.startswith(prefix):
-        return fdas_v30_dir() / text[len(prefix):]
+        return fdas_v30_dir() / text[len(prefix) :]
     return Path(path)
 
 
@@ -56,6 +58,12 @@ def resolve_input(root: str | Path, relative: str | Path) -> Path:
     if not candidate.exists():
         mapped = fdas_v30_path(relative)
         if mapped != Path(relative):
+            if not mapped.is_file():
+                raise PrivateDataMissing(
+                    "The private V30 input file is missing. "
+                    "Set FDAS_V30_DIR to the workbook directory or "
+                    "LLM_WIKI_FDAS_DIR to its private repository."
+                )
             return mapped
     return candidate
 
