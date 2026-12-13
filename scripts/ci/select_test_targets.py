@@ -155,6 +155,7 @@ CONTRACT_ROUTES = {
     "reports/capabilities/pdf/sec-validation.html": "tests/test_capability_onepagers.py",
     "reports/capabilities/pdf/sec-wells.html": "tests/test_capability_onepagers.py",
     "reports/capabilities/pdf/well-path.html": "tests/test_capability_onepagers.py",
+    "reports/gtm/decommissioning_market_outlook.py": "tests/unit/gtm",
 }
 
 # Prefix routes: any change under the prefix selects the suite. Report evals

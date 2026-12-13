@@ -177,6 +177,25 @@ def test_integration_module_adds_seq_target():
         assert "tests/integration/modules/bsee" in r["seq"]
 
 
+def test_decommissioning_report_routes_to_gtm_regressions():
+    changed = ["reports/gtm/decommissioning_market_outlook.py"]
+    target = "tests/unit/gtm"
+    result = select(changed, REPO_ROOT)
+    assert result["scope"] == "modules"
+    assert result["xdist"].count(target) == 1
+    assert all(t in result["xdist"] for t in ALWAYS_XDIST)
+
+    matrix = to_matrix(changed, REPO_ROOT)
+    assert matrix["scope"] == "modules"
+    assert sum(s["targets"] == target for s in matrix["include"]) == 1
+    assert {
+        "name": "unit-gtm",
+        "targets": target,
+        "mode": "xdist",
+    } in matrix["include"]
+    assert "_always" in _names(matrix)
+
+
 # --- Matrix-emitter (domain fan-out) tests ---
 
 
