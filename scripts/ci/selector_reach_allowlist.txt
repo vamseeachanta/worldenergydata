@@ -288,7 +288,6 @@ tests/unit/test_compliance_standalone.py # reason: root-level unit test has no m
 tests/unit/test_engine_comprehensive.py # reason: root-level unit test has no module route
 tests/unit/test_engine_simple.py # reason: root-level unit test has no module route
 tests/unit/test_field_atlas_build.py # reason: root-level unit test has no module route
-tests/unit/test_infrastructure_smoke.py # reason: root-level unit test has no module route
 tests/unit/test_marine_safety_collection.py # reason: root-level unit test has no module route
 tests/unit/test_marine_safety_pack_audit.py # reason: root-level unit test has no module route
 tests/unit/test_markers.py # reason: root-level unit test has no module route

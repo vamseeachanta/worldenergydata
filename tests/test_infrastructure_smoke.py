@@ -130,7 +130,10 @@ class TestInfrastructureSmoke:
 
     def test_parallel_execution_config(self):
         """Verify optional parallel execution configuration when xdist is installed."""
-        pytest.importorskip("xdist", reason="pytest-xdist is optional for this CI lane")
+        xdist = pytest.importorskip(
+            "xdist", reason="pytest-xdist is optional for this CI lane"
+        )
+        assert xdist.__version__
 
     def test_coverage_configured(self):
         """Verify coverage is configured."""
@@ -149,6 +152,8 @@ class TestInfrastructureSmoke:
         coverage_config = pyproject_path.read_text()
         assert "--cov=" in coverage_config
         assert "coverage" in coverage_config
+        assert "[tool.coverage.run]" in coverage_config
+        assert "src/worldenergydata" in coverage_config
 
     def test_environment_isolation(self, reset_environment):
         """Verify environment isolation fixture works."""
@@ -215,20 +220,37 @@ class TestInfrastructureIntegration:
 
 
 @smoke
-def test_smoke_suite_executable():
-    """Verify smoke test suite can be executed."""
+def test_smoke_suite_executable(monkeypatch):
+    """Verify the smoke marker selects a known infrastructure test."""
     import subprocess
     import sys
 
-    # Run smoke tests in subprocess
+    # Give the child its own selection even if the outer run uses -k or -m.
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-m", "smoke", "--co", "-q"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-m",
+            "smoke",
+            "--no-cov",
+            "-p",
+            "no:cacheprovider",
+            __file__,
+        ],
+        cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
     )
 
-    # Should find smoke tests
-    assert "test session starts" in result.stdout or "collected" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (
+        "tests/test_infrastructure_smoke.py::TestInfrastructureSmoke::test_pytest_installed"
+        in result.stdout.splitlines()
+    ), result.stdout
 
 
 if __name__ == "__main__":
