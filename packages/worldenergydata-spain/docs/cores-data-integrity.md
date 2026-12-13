@@ -20,7 +20,7 @@ records a comma decimal symbol and a period grouping symbol in
 `common/main/root.xml` decimal pattern `#,##0.###` supplies grouping in threes.
 These files were read from the public CLDR release source. The
 [Spain agent pack](../src/worldenergydata/spain/docs/agent-pack.md), section 6,
-SF1–SF5 and SF7–SF10, records the affected input and output contracts.
+SF1 to SF5 and SF7 to SF10, records the affected input and output contracts.
 
 Only ASCII digits in text cells follow this convention: `1.234` means one thousand two hundred
 and thirty-four, `1.234,5` means that quantity plus one half, and `1,234` means
