@@ -336,7 +336,7 @@ integration:
       - geojson
 
 # Operator screen policy: required caller decisions, not regulator acceptance limits.
-# See docs/data-sources/onshore/texas-rrc/operator-screen.md, method M1–M5.
+# See docs/data-sources/onshore/texas-rrc/operator-screen.md, method M1 to M5.
 # Copy this section to a local configuration and supply every value before use.
 operator_screen:
   min_wells: null

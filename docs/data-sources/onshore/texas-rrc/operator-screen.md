@@ -33,7 +33,7 @@ Indiana ingestion and the shared fetcher remain later slices. Their checks are
 The [RRC PDQ Dump Manual](https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf),
 current public edition accessed 2026-10-20, identifies `OG_LEASE_CYCLE` as
 production reported by lease and month (table descriptions, printed page 5;
-columns, pages 12–13). It separately defines `OG_WELL_COMPLETION` as completion
+columns, pages 12 to 13). It separately defines `OG_WELL_COMPLETION` as completion
 identity. A completion/API join does not create per-well production.
 
 `normalize_pdq_rows()` accepts records from the existing PDQ member reader's

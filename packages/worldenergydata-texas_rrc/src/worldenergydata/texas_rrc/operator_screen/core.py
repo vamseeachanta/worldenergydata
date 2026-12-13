@@ -1,7 +1,7 @@
 """Grain-preserving operator roll-up and descriptive peer screen.
 
 Source definitions: RRC, Production Data Query Dump Manual, tables
-OG_LEASE_CYCLE and OG_WELL_COMPLETION, pp. 12–13 and 19 (current public copy).
+OG_LEASE_CYCLE and OG_WELL_COMPLETION, pp. 12 to 13 and 19 (current public copy).
 Statistics: NIST/SEMATECH e-Handbook (online edition, accessed 2026), §1.3.5.1, median definition.
 All acceptance thresholds are required policy inputs, not physical constants.
 """

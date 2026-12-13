@@ -92,7 +92,7 @@ def write_outputs(result: dict, output: Path | str, operator_no: str | None = No
 def normalize_pdq_rows(rows) -> list[dict]:
     """Adapt OG_LEASE_CYCLE rows from the existing PDQ member reader.
 
-    Source: RRC PDQ Dump Manual, OG_LEASE_CYCLE, pp. 12–13 and field
+    Source: RRC PDQ Dump Manual, OG_LEASE_CYCLE, pp. 12 to 13 and field
     descriptions LEASE_GAS_PROD_VOL / LEASE_CSGD_PROD_VOL. Gas total combines
     gas-well and casinghead Mcf. Oil excludes condensate. No water is in this
     table. O/G IDs remain regulator reporting units, never API allocations.
