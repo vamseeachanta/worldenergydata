@@ -107,9 +107,10 @@ def test_code_events_keep_checks(filename, action, changes, attempt):
         assert "push" not in triggers
         return
     if action != "push":
-        assert triggers["pull_request"] == {
-            "types": ["opened", "synchronize", "reopened", "edited"]
-        }
+        types = ["opened", "synchronize", "reopened", "edited"]
+        if filename == "ci.yml":
+            types.append("ready_for_review")
+        assert triggers["pull_request"] == {"types": types}
     else:
         assert triggers["push"] == {"branches": ["main", "develop"]}
     assert job_states(filename, context) == {
