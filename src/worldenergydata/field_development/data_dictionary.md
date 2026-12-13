@@ -38,7 +38,7 @@ lower_snake_case string `value`s shown below.
 ### Optional geological context
 
 Both context strings must contain at least one character outside Python's
-`str.isspace()` set, including the U+001C–U+001F separators. The model and JSON
+`str.isspace()` set, including the U+001C to U+001F separators. The model and JSON
 Schema use the same explicit pattern; padded nonblank strings are retained.
 
 `schema_version` remains `1.0.0`, which has gained the two optional properties
