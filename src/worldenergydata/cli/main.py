@@ -45,6 +45,8 @@ See Also:
     - src/worldenergydata/cli/commands/: Module-specific command implementations
 """
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -65,6 +67,7 @@ app = typer.Typer(
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
+
 
 
 @app.command()
@@ -233,6 +236,23 @@ def status() -> None:
     console.print(
         "\n[dim]Regenerate metadata: python3 scripts/generate_metadata.py[/dim]"
     )
+
+
+@app.command("cost-check")
+def cost_check_command(
+    scope_file: Path = typer.Argument(..., help="JSON scope file"),
+    benchmarks: Path = typer.Option(
+        Path("reports/cost/unit_cost_benchmarks.csv"),
+        "--benchmarks",
+        help="Project unit-cost benchmark CSV",
+    ),
+) -> None:
+    """Return comparable-based scope ranges and quote positions as JSON."""
+    # Imported on call: the root CLI loads no command module at startup.
+    from worldenergydata.cli.commands.cost_check import cost_check
+
+    cost_check(scope_file, benchmarks)
+
 
 
 @app.callback(invoke_without_command=True)

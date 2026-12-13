@@ -162,7 +162,7 @@ def test_help_and_completion_do_not_duplicate_cached_names():
 
     root = get_command(app)
     with root.make_context("worldenergydata", [], resilient_parsing=True) as ctx:
-        expected = ["version", "info", "status", *EXPECTED_FAMILIES]
+        expected = ["version", "info", "status", "cost-check", *EXPECTED_FAMILIES]
         assert root.list_commands(ctx) == expected
         root.get_help(ctx)
         assert root.list_commands(ctx) == expected
