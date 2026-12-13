@@ -29,7 +29,7 @@
 #      scripts/review/results/**, scripts/review/prompts/**} is exempted
 #     entirely (Gemini r2 #1). Bounds Claude r1 #3 blanket-backdoor concern.
 # - Both sentinel and marker reads come from the SAME staged blob via
-#   `git show <index-object-id>` — eliminates working-tree-vs-staged-blob TOCTOU
+#   `git show <index-object-id>`, which eliminates working-tree-vs-staged-blob TOCTOU
 #   bypass surfaced by Codex r2 #2 + Claude r1 #4.
 # - Binary policy: scan raw staged bytes as text, including NUL-containing
 #   blobs; do not decompress archives. Keep bytes in a temporary file, never
