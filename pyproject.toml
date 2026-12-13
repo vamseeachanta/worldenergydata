@@ -100,7 +100,7 @@ dependencies = [
     "pandas>=2.3.3,<3.0",
     "scipy>=1.11.0,<2.0",
     # Visualization
-    "plotly>=5.18.0,<6.0",
+    "plotly>=7.2.0,<8.0",
     "dash>=4.5.1,<5.0",
     "seaborn>=0.13.2,<1.0",
     # HTTP client
