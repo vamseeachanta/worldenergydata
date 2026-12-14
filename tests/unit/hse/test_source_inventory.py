@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -28,6 +29,8 @@ REQUIRED = {
     "decision",
 }
 OPTIONAL = {
+    "checked",
+    "latest_report_date",
     "held_where",
     "held_records",
     "held_records_basis",
@@ -81,6 +84,38 @@ def test_every_entry_has_the_required_fields_and_controlled_values() -> None:
 
 def test_named_candidate_sources_are_all_present() -> None:
     assert CANDIDATES <= {s["id"] for s in _sources()}
+
+
+def test_australian_report_listings_have_dated_evidence() -> None:
+    sources = {s["id"]: s for s in _sources()}
+    assert "performance-reports" in sources["nopsema"]["url"]
+    assert "transport_mode=609" in sources["atsb_marine"]["url"]
+    for source_id, terms_url in {
+        "nopsema": "https://www.nopsema.gov.au/copyright",
+        "atsb_marine": "https://www.atsb.gov.au/copyright-statement",
+    }.items():
+        source = sources[source_id]
+        assert terms_url in source["terms"]
+        assert "PDF" in source["format"]
+        assert "not confirmed" not in str(source).lower()
+        released = dt.date.fromisoformat(source["latest_report_date"])
+        assert released <= dt.date.fromisoformat(source["checked"])
+        assert "held_latest_date" not in source
+
+
+def test_australian_reports_stay_manual_while_robots_is_unavailable() -> None:
+    config = yaml.safe_load(MONTHLY.read_text(encoding="utf-8"))
+    automated_hosts = {
+        urlsplit(url).hostname
+        for row in config["sources"]
+        if row["enabled"] and row["kind"] != "manual"
+        for url in row["urls"]
+    }
+    sources = {s["id"]: s for s in _sources()}
+    for source in (sources["nopsema"], sources["atsb_marine"]):
+        assert source["refresh"] == "manual"
+        assert "robots.txt" in source["refresh_script"]
+        assert urlsplit(source["url"]).hostname not in automated_hosts
 
 
 def test_login_and_paid_sources_wait_for_the_owner_and_are_not_refreshed() -> None:

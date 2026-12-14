@@ -2,13 +2,14 @@
 
 ## Summary
 
-The inventory lists 38 health, safety and environment data sources: what each is, its terms and format, whether it is held, and how it is refreshed. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links; 11 are pulled by the monthly runner, 7 need a manual download and 11 wait for a decision on an account, a payment or the terms.
+The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 |---|---|---|
 | Initial | 2026-11-12 | Inventory written so every source, its terms and its refresh state are recorded in one place. |
+| [#1939](https://github.com/vamseeachanta/worldenergydata/issues/1939) | 2026-12-14 | Checked NOPSEMA and ATSB marine report listings, formats and licences in a browser. Both require manual collection because the runner timed out reading each site's `robots.txt`. |
 
 ## Record
 
@@ -16,6 +17,8 @@ The record is [`data/modules/hse/source_inventory.yml`](../../data/modules/hse/s
 
 | Field | Meaning |
 |---|---|
+| `checked` | Date of the source check. A date on an individual entry overrides the inventory date for that source. |
+| `latest_report_date` | Most recent publication date seen on the source site. The table's `Latest date held` refers only to records in storage. |
 | `access` | `public_bulk` machine-readable download; `public_docs` public PDF or HTML only; `blocked` public, but the site refused non-browser clients on the check date; `login` free registration; `paid` paywall, membership or internal-use-only terms |
 | `held` | `yes`, `partial`, `links_only` or `no`, with `held_where`, `held_records` and `held_latest_date` where known |
 | `held_records_basis` | How each count was obtained and when. Held files are on external storage, not in git, so a count can be repeated only there |
@@ -52,8 +55,8 @@ The record is [`data/modules/hse/source_inventory.yml`](../../data/modules/hse/s
 | [`eu_offshore_safety_reports`](https://energy.ec.europa.eu/topics/energy-security/safety-offshore-oil-and-gas-operations_en) | European Commission | public_docs | no | - | - | none | none | none |
 | [`dmaib`](https://dmaib.com/reports/) | Danish Maritime Accident Investigation Board | public_docs | no | - | - | none | none | none |
 | [`helcom`](https://helcom.fi/baltic-sea-trends/maritime/accidents/) | Baltic Marine Environment Protection Commission (HELCOM) | public_docs | no | - | - | none | none | owner |
-| [`nopsema`](https://www.nopsema.gov.au/about/planning-and-reporting/industry-and-nopsema-performance-reports) | NOPSEMA | public_docs | no | - | - | none | none | none |
-| [`atsb_marine`](https://www.atsb.gov.au/) | Australian Transport Safety Bureau | public_docs | no | - | - | none | none | none |
+| [`nopsema`](https://www.nopsema.gov.au/about/planning-and-reporting/industry-and-nopsema-performance-reports) | NOPSEMA | public_docs | no | - | - | manual | none | none |
+| [`atsb_marine`](https://www.atsb.gov.au/investigations?atsb_sort=occurrence_date_desc&transport_mode=609) | Australian Transport Safety Bureau | public_docs | no | - | - | manual | none | none |
 | [`tsb_canada_marsis`](https://www.tsb.gc.ca/eng/stats/marine/data-6.html) | Transportation Safety Board of Canada | blocked | no | - | - | manual | 2026-11-12 | none |
 | [`cnloer`](https://www.cnlopb.ca/incidents/) | Canada-Newfoundland and Labrador Offshore Energy Regulator | public_docs | no | - | - | none | none | none |
 | [`brazil_anp_incidents`](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/incidentes-seguranca-operacional) | Brazil ANP | public_bulk | no | - | - | none | none | owner |
