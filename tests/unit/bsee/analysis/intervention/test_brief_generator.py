@@ -375,7 +375,7 @@ class TestWriteOut:
 
 
 class TestRealCommittedYamls:
-    """One end-to-end check against the real committed YAMLs (no /mnt/ace dep)."""
+    """One end-to-end check against the real committed YAMLs (no external-data dep)."""
 
     def test_real_band_counts_and_gom_fleet_section(self):
         # Sanity: the committed inventory really carries the headline counts.

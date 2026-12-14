@@ -130,7 +130,7 @@ class TestGitBashCompatibility:
     def test_path_handling_in_git_bash_context(self):
         """Test 7.3: Write tests for path handling in git bash context."""
         # Test Windows vs Unix path handling
-        test_windows_path = r"C:\Users\test\file.txt"
+        test_windows_path = r".\file.txt"
         test_unix_path = "/c/Users/test/file.txt"
 
         # Test Path object handles both formats

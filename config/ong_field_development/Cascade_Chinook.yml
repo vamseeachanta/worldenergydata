@@ -1,5 +1,5 @@
 # Auto-generated field input — scripts/gen_field_inputs.py
-# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.
+# BOEM blocks mirror example-engineering config/ong_field_development; enriched with BSEE leases + validated economics.
 field:
   nickname: Cascade/Chinook
   id: cascade_chinook
@@ -46,6 +46,6 @@ public_metadata:
   reported_capex_usd: null
   plateau_bopd: 80000
 provenance:
-  boem_source: aceengineercode/config/ong_field_development/Cascade.yml + Chinook.yml
+  boem_source: example-engineering/config/ong_field_development/Cascade.yml + Chinook.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
   economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

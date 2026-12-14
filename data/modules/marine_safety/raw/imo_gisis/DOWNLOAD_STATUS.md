@@ -65,7 +65,7 @@ Since automated download isn't possible without browser installation, please fol
 4. **Move Files to Project:**
    ```bash
    # After downloading all CSVs
-   mv ~/Downloads/imo_casualties_*.csv /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/
+   mv ~/Downloads/imo_casualties_*.csv ./data/modules/marine_safety/raw/imo_gisis/
    ```
 
 ---
@@ -116,7 +116,7 @@ Try downloading all at once:
 ### 1. Verify Files
 
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis
+cd ./data/modules/marine_safety/raw/imo_gisis
 
 # List downloaded files
 ls -lh imo_casualties_*.csv
@@ -179,7 +179,7 @@ sudo apt update
 sudo apt install chromium-browser chromium-chromedriver
 
 # Then run automated download
-cd /mnt/github/workspace-hub/worldenergydata
+cd .
 ./scripts/download_imo_year_by_year.sh
 ```
 
@@ -217,7 +217,7 @@ Based on IMO GISIS coverage:
 **Recommended Action:**
 1. Try **Option 1** (bulk 5-year ranges) - fastest manual method
 2. If that fails, do year-by-year downloads
-3. Move CSVs to: `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/`
+3. Move CSVs to: `./data/modules/marine_safety/raw/imo_gisis/`
 4. Run verification and import scripts
 
 **Time Estimate:**

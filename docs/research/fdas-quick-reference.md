@@ -9,7 +9,7 @@ Financial analysis system for deepwater field development:
 - **Development economics** (CAPEX, OPEX, revenue)
 
 ## Location
-📂 `/home/vamsee/Downloads/FDAS_V30/`
+📂 `docs/modules/bsee/analysis/production/FDAS_V30/`
 
 ## Core Files (4 scripts, 1,749 lines)
 
@@ -243,7 +243,7 @@ src/worldenergydata/modules/fdas/
 - Code Comparison: `fdas-code-comparison.md`
 - Executive Summary: `fdas-executive-summary.md`
 
-**Source Code:** `/home/vamsee/Downloads/FDAS_V30/`
+**Source Code:** `docs/modules/bsee/analysis/production/FDAS_V30/`
 
 ---
 

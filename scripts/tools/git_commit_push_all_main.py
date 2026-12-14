@@ -166,7 +166,7 @@ def commit_and_push_to_main(repo_path: Path) -> Tuple[str, Dict]:
 
 def main():
     """Main execution"""
-    base_dir = Path("/mnt/github/github")
+    base_dir = Path("..")
     
     # Get all repository directories (excluding hidden and system directories)
     repos = [

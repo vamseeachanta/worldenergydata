@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/665
 **Status:** plan-approved
-**Tier:** T2 (official GIS fanout, shapefile normalization, spatial metrics, `/mnt/ace` output contract, CLI, tests)
+**Tier:** T2 (official GIS fanout, shapefile normalization, spatial metrics, `external-data` output contract, CLI, tests)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -24,7 +24,7 @@ source of record:
 
 | Source | Official evidence | Planned use |
 |---|---|---|
-| RRC data downloads | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/` lists `Pipeline Layers by County` and `Well Layers by County` as ArcView shapefiles refreshed twice weekly. | Raw county shapefile ZIPs will be refreshed into `/mnt/ace` using the existing GoDrive directory refresh machinery. |
+| RRC data downloads | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/` lists `Pipeline Layers by County` and `Well Layers by County` as ArcView shapefiles refreshed twice weekly. | Raw county shapefile ZIPs will be refreshed into `external-data` using the existing GoDrive directory refresh machinery. |
 | RRC GIS viewer | `https://www.rrc.texas.gov/resource-center/research/gis-viewer/` says the viewer shows oil, gas, and pipeline data and is updated nightly. | Viewer behavior will be a manual/validation surface only; it will not become the durable input. |
 | RRC pipeline mapping | `https://www.rrc.texas.gov/pipeline-safety/permitting-and-mapping/mapping/` says the Texas Pipeline Mapping System is continuously updated from operator-provided shapefiles and includes active, inactive, and abandoned lines not removed from the ground. | Pipeline proximity metrics will preserve caveats that mapped pipeline presence is not a definitive commercial tie-in route or active-service confirmation. |
 | RRC GIS disclaimer | `https://www.rrc.texas.gov/about-us/faqs/general-faq/digital-map-information-gis-data/` says RRC GIS data is continually updated/refined and exported in `.SHP` format, with users responsible for suitability. | Output quality reports will label the infrastructure metrics as planning-screening metrics, not legal/survey-grade engineering deliverables. |
@@ -39,14 +39,14 @@ PatchOps required for repeatable builds.
 Implementation will treat these merged prerequisites as required source code:
 
 - [#660](https://github.com/vamseeachanta/worldenergydata/issues/660) for the
-  Texas RRC source catalog and `/mnt/ace` storage contract.
+  Texas RRC source catalog and `external-data` storage contract.
 - [#661](https://github.com/vamseeachanta/worldenergydata/issues/661) and
   [#669](https://github.com/vamseeachanta/worldenergydata/issues/669) for
   official GoDrive raw refresh support, including directory fanout.
 - [#664](https://github.com/vamseeachanta/worldenergydata/issues/664) for the
   field-development metrics output that #665 will join against.
 
-Implementation will verify the actual `/mnt/ace` filesystem at runtime. It will
+Implementation will verify the actual `external-data` filesystem at runtime. It will
 fail closed with actionable source gaps when GIS raw layers or #664 field
 metrics are absent unless the CLI is explicitly asked to refresh/build missing
 inputs.
@@ -87,7 +87,7 @@ The deliverable will materialize official RRC GIS-derived infrastructure access
 metrics under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/
+external-data/modules/texas_rrc/curated/infrastructure/access/
   field_infrastructure_access.csv
   field_infrastructure_access.parquet
   field_infrastructure_access_quality.json
@@ -130,7 +130,7 @@ feasibility. Those will remain follow-on architecture and market-access work.
 
 Write failing tests that prove `well_gis_layers` and `pipeline_gis_layers`
 directory refreshes can be requested by the #665 CLI path without writing
-outside the Texas RRC `/mnt/ace` root. The tests will use fake GoDrive directory
+outside the Texas RRC `external-data` root. The tests will use fake GoDrive directory
 transport and will assert source manifests include per-file checksum, byte size,
 RRC modified label, and source URL.
 
@@ -274,7 +274,7 @@ uv run --no-sync pytest tests/unit/texas_rrc/test_infrastructure_access_metrics.
 ### Task 5 - Persist outputs and quality metadata
 
 Write failing tests for CSV/Parquet output, JSON quality report, manifest,
-atomic staging, and `/mnt/ace` root enforcement.
+atomic staging, and `external-data` root enforcement.
 
 Create `infrastructure/io.py` and `infrastructure/quality.py`. The manifest
 will include:
@@ -330,7 +330,7 @@ uv run --no-sync isort --check-only --diff src/ tests/ packages/worldenergydata-
 uv run --no-sync flake8 src/ packages/worldenergydata-texas_rrc/src/ --max-line-length=100 --extend-ignore=E203,W503 --exclude=__pycache__,*.egg-info,.git,.venv
 ```
 
-### Task 7 - Build direct-source `/mnt/ace` artifacts
+### Task 7 - Build direct-source `external-data` artifacts
 
 After tests pass, implementation will run:
 
@@ -338,7 +338,7 @@ After tests pass, implementation will run:
 uv run --no-sync worldenergydata texas-rrc build-infrastructure-access-metrics --refresh-gis --require-sources
 ```
 
-The run will write the curated infrastructure access outputs under `/mnt/ace`.
+The run will write the curated infrastructure access outputs under `external-data`.
 The manifest `code_revision` will match the final implementation commit before
 the PR is merged.
 
@@ -346,7 +346,7 @@ the PR is merged.
 
 | Issue acceptance criterion | Planned evidence |
 |---|---|
-| Well and pipeline GIS inputs are materialized or staged under the Texas RRC `/mnt/ace` tree with source manifests. | Task 1 raw refresh tests, `/mnt/ace/raw/gis/*` manifests, and Task 7 direct-source run. |
+| Well and pipeline GIS inputs are materialized or staged under the Texas RRC `external-data` tree with source manifests. | Task 1 raw refresh tests, `external-data/raw/gis/*` manifests, and Task 7 direct-source run. |
 | Field-level metrics include nearest pipeline distance, nearby pipeline count, well spatial extent, and infrastructure access score. | Task 4 metrics tests and Task 5 output schema. |
 | PatchOps RRC tool coverage is mapped to equivalent internal query functions for validation where practical. | Docs will map PatchOps-style nearest pipeline and well/area queries to internal functions; PatchOps will stay validation-only. |
 | Tests cover spatial joins with small fixtures, no-pipeline cases, and deterministic access scoring. | Tasks 2-4 fixture and scoring tests. |

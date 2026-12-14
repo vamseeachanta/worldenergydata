@@ -5,7 +5,7 @@ Verdict: APPROVE after inline fix.
 Scope reviewed:
 - Texas RRC infrastructure access metrics package.
 - Official RRC GIS ZIP loading and quality reporting.
-- CLI build path and `/mnt/ace` output persistence.
+- CLI build path and `external-data` output persistence.
 - Regression tests and documentation.
 
 Findings:

@@ -182,10 +182,10 @@ PYTHONPATH='packages/worldenergydata-bsee/src:packages/worldenergydata-core/src'
 
 # Website (repo-native Node; permitted Python interpreter for sync tests)
 npm test -- --runInBand tests/js/demo-links.test.js
-/mnt/local-analysis/digitalmodel/.venv/bin/python -m pytest \
+../digitalmodel/.venv/bin/python -m pytest \
   tests/python/test_content_sync.py -q
 npm run build
-/mnt/local-analysis/digitalmodel/.venv/bin/python scripts/content_sync.py
+../digitalmodel/.venv/bin/python scripts/content_sync.py
 
 # Both repos
 scripts/legal/legal-sanity-scan.sh

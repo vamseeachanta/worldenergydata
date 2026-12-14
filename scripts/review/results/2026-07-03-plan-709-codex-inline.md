@@ -40,10 +40,10 @@ Minor implementation cautions:
 - Read the existing Texas RRC source catalog, raw manifest model, lifecycle
   source loader, completion packet parser, API key normalization, output writer
   patterns, and CLI command patterns.
-- Inspected `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/completions/06-29-2026.zip`
+- Inspected `external-data/modules/texas_rrc/raw/completions/06-29-2026.zip`
   and confirmed structured records for G-1, G-1 Field Data, G-1 Measurement
   Data, G-10, W-2, production intervals, and formation data.
-- Inspected `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query/OG_WELLBORE_EWA_Report.csv`
+- Inspected `external-data/modules/texas_rrc/raw/wellbore/query/OG_WELLBORE_EWA_Report.csv`
   and confirmed existing lifecycle code maps total depth, field, lease,
   operator, status, and completion date fields.
 - Used the official RRC data-download page and completion-data subscription

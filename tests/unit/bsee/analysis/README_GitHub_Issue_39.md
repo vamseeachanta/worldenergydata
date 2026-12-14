@@ -6,7 +6,7 @@ This implementation addresses GitHub issue #39 by creating a comprehensive test 
 ## Changes Made
 
 ### 1. Configuration File: `query_field_anchor.yml`
-- **Location**: `k:\github\worldenergydata\tests\modules\bsee\analysis\query_field_anchor.yml`
+- **Location**: `.\worldenergydata\tests\modules\bsee\analysis\query_field_anchor.yml`
 - **Field**: Anchor field operated by Chevron (CVX)
 - **Block**: GC807 (Green Canyon 807)
 - **Features**:
@@ -16,7 +16,7 @@ This implementation addresses GitHub issue #39 by creating a comprehensive test 
   - Proper logging configuration
 
 ### 2. Test File: `query_field_anchor_test.py`
-- **Location**: `k:\github\worldenergydata\tests\modules\bsee\analysis\query_field_anchor_test.py`
+- **Location**: `.\worldenergydata\tests\modules\bsee\analysis\query_field_anchor_test.py`
 - **Improvements over basic template**:
   - Enhanced error handling with try-catch blocks
   - Configuration validation functions

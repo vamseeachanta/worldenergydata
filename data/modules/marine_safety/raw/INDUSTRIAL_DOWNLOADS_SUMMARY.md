@@ -2,7 +2,7 @@
 
 **Download Date:** 2025-10-06
 **Execution:** Automated download script + manual interventions
-**Base Directory:** `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/`
+**Base Directory:** `./data/modules/marine_safety/raw/`
 
 ---
 

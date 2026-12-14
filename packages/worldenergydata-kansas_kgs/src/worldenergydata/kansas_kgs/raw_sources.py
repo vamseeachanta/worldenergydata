@@ -14,7 +14,7 @@ from typing import Callable, Mapping
 
 import yaml
 
-DEFAULT_KANSAS_KGS_ROOT = Path("/mnt/ace/worldenergydata/data/modules/kansas_kgs")
+DEFAULT_KANSAS_KGS_ROOT = Path("external-data/modules/kansas_kgs")
 
 
 @dataclass(frozen=True)

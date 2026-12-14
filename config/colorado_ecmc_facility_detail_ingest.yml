@@ -1,12 +1,12 @@
 # Colorado ECMC FacilityDetail/Form 5A direct-source ingest (#751).
-# Heavy raw/parsed/curated outputs stay under /mnt/ace.
+# Heavy raw/parsed/curated outputs stay under external-data.
 module: colorado_ecmc_facility_detail_ingest
 
 storage:
-  base_dir: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/facility_detail_ingest
+  base_dir: external-data/modules/colorado_ecmc/facility_detail_ingest
 
 source_list:
-  path: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/raw/wells/WELLS_SHP.ZIP
+  path: external-data/modules/colorado_ecmc/raw/wells/WELLS_SHP.ZIP
   source_type: wells_shapefile
   refresh: daily
 

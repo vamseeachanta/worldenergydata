@@ -23,7 +23,7 @@ documentation:
 name: orcaflex
 repositories:
   - digitalmodel
-  - frontierdeepwater
+  - example-offshore
 specialization:
   domain: offshore-engineering
   tools:

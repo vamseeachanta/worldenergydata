@@ -68,13 +68,13 @@ documentation. It will not infer cadence solely from the issue body's
 "frozen 2013" wording because the direct-source HTTP metadata shows a 2025
 `Last-Modified` timestamp for the pressure file.
 
-### `/mnt/ace` storage inventory
+### `external-data` storage inventory
 
 Planning-time local probes found the Kansas module root already exists under
 the storage-contract extension:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/kansas_kgs/
+external-data/modules/kansas_kgs/
   raw/pressure/kansas_proration_pressures.txt  14017158 bytes
   raw/wells/ks_wells.zip                       43773721 bytes
 ```
@@ -220,7 +220,7 @@ The implementation will not:
 The deliverable will publish a Kansas KGS pressure-observation packet under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/kansas_kgs/
+external-data/modules/kansas_kgs/
   raw/
     manifest.json
     pressure/kansas_proration_pressures.txt
@@ -242,10 +242,10 @@ The CLI will expose:
 
 ```bash
 worldenergydata kansas-kgs build-pressure-observations \
-  --root /mnt/ace/worldenergydata/data/modules/kansas_kgs
+  --root external-data/modules/kansas_kgs
 ```
 
-The default root will be `/mnt/ace/worldenergydata/data/modules/kansas_kgs`.
+The default root will be `external-data/modules/kansas_kgs`.
 Writes outside that root will be rejected unless a test-only
 `allow_non_ace_root` code path is used.
 
@@ -311,7 +311,7 @@ def build_pressure_observations(proration, wells):
 
 ```python
 def write_outputs(root, normalized_tables, curated_tables, quality):
-    enforce root is /mnt/ace/.../kansas_kgs unless allow_non_ace_root
+    enforce root is external-data/.../kansas_kgs unless allow_non_ace_root
     write parquet and CSV through staged temp paths
     write quality.json and manifest.json with inputs, outputs, sha256, row counts,
     parser repairs, source metadata, command, code revision, and limitations
@@ -351,7 +351,7 @@ PYTHONPATH="$(printf '%s:' packages/*/src)src" \
 
 Write failing tests for:
 
-- hashing existing raw files under `/mnt/ace`
+- hashing existing raw files under `external-data`
 - manifest entries with source URL, size, sha256, fetched/observed timestamp,
   and HTTP metadata
 - staged writes for `raw/manifest.json`
@@ -463,7 +463,7 @@ PYTHONPATH="$(printf '%s:' packages/*/src)src" \
     tests/unit/kansas_kgs/test_cli.py -q
 ```
 
-### Task 6 - Documentation and `/mnt/ace` smoke
+### Task 6 - Documentation and `external-data` smoke
 
 Write `docs/data-sources/onshore/kansas-kgs/pressure-observations.md` with:
 
@@ -477,7 +477,7 @@ Write `docs/data-sources/onshore/kansas-kgs/pressure-observations.md` with:
   [#709](https://github.com/vamseeachanta/worldenergydata/issues/709), and
   [#710](https://github.com/vamseeachanta/worldenergydata/issues/710)
 
-Run the CLI against `/mnt/ace/worldenergydata/data/modules/kansas_kgs` and
+Run the CLI against `external-data/modules/kansas_kgs` and
 record row counts, parser repairs, join coverage, and quality gaps in the issue
 closeout comment. Generated data remains outside git.
 
@@ -501,7 +501,7 @@ closeout comment. Generated data remains outside git.
 
 | Test name | What it verifies | Expected input | Expected output |
 |---|---|---|---|
-| `test_source_catalog_paths_stay_under_kansas_ace_root` | storage contract guard | package source catalog | all paths below `/mnt/ace/.../kansas_kgs` |
+| `test_source_catalog_paths_stay_under_kansas_ace_root` | storage contract guard | package source catalog | all paths below `external-data/.../kansas_kgs` |
 | `test_source_catalog_rejects_out_of_root_path` | fail-closed path validation | catalog with bad path | `ValueError` |
 | `test_existing_raw_files_are_hashed_into_manifest` | raw manifest from present files | temp raw pressure/wells files | sha256, size, URL metadata |
 | `test_refresh_not_called_when_raw_files_present` | no unnecessary network use | present raw files, mocked fetcher | fetcher not called |
@@ -534,12 +534,12 @@ closeout comment. Generated data remains outside git.
 
 - [ ] A new `worldenergydata-kansas_kgs` workspace package imports cleanly.
 - [ ] Official KGS raw pressure and wells sources are represented in a package
-      source catalog with `/mnt/ace` path validation.
+      source catalog with `external-data` path validation.
 - [ ] Existing or refreshed raw files are hashed into `raw/manifest.json`.
 - [ ] Normalized pressure and wells parquet outputs are written under
-      `/mnt/ace/worldenergydata/data/modules/kansas_kgs/normalized/`.
+      `external-data/modules/kansas_kgs/normalized/`.
 - [ ] Curated pressure observations are written under
-      `/mnt/ace/worldenergydata/data/modules/kansas_kgs/curated/pressure/well_pressure_observations/`.
+      `external-data/modules/kansas_kgs/curated/pressure/well_pressure_observations/`.
 - [ ] Curated rows preserve `pressure_kind=WHP_shut_in` and do not represent
       KGS shut-in wellhead pressure as measured BHP.
 - [ ] Curated rows carry both raw gauge-pressure provenance and converted
@@ -575,7 +575,7 @@ closeout comment. Generated data remains outside git.
       and `uv run --no-sync isort --check-only --diff src tests packages/worldenergydata-kansas_kgs/src`
       and `uv run --no-sync ruff check packages/worldenergydata-kansas_kgs/src src/worldenergydata/cli/commands/kansas_kgs.py tests/unit/kansas_kgs`
 - [ ] `scripts/legal/legal-sanity-scan.sh` passes before commit.
-- [ ] Heavy raw, normalized, and curated data stays under `/mnt/ace` and is not
+- [ ] Heavy raw, normalized, and curated data stays under `external-data` and is not
       committed to git.
 
 ## Adversarial Review Summary
@@ -587,7 +587,7 @@ approval moves the issue to `status:plan-approved`.
 | Provider | Verdict | Key findings |
 |---|---|---|
 | Claude | MAJOR initial; r2 unavailable; r3 MINOR | Initial review found blockers: missing virgin proxy flag, psig/psia unit ambiguity, ambiguous depth/gradient join, county-code verification, package-data config, annual test-date policy, parser robustness, CLI edit sites, dependency pins. The plan was patched to address these. Two focused r2 attempts timed out with no verdict. Focused r3 verified the prior MAJOR findings were remediated and returned only non-blocking documentation/test-scope cautions, which are now patched into this plan. |
-| Codex | APPROVE with minor implementation cautions | Verified the revised plan addresses the Claude MAJOR classes. Remaining cautions are implementation evidence items: preserve KGS unit metadata search, county-code verification evidence, and `/mnt/ace` raw hash/length comparison. |
+| Codex | APPROVE with minor implementation cautions | Verified the revised plan addresses the Claude MAJOR classes. Remaining cautions are implementation evidence items: preserve KGS unit metadata search, county-code verification evidence, and `external-data` raw hash/length comparison. |
 | Gemini | UNAVAILABLE | Gemini CLI failed before review with `IneligibleTierError`; no verdict produced. |
 
 **Overall result:** PLAN-REVIEW READY - no MAJOR review findings remain.
@@ -627,7 +627,7 @@ Revisions made based on review:
   current pressure coverage beyond parsed observations.
 - **Risk:** `ks_wells.txt` is about 203 MB uncompressed. Parser tests should
   use tiny zip fixtures; production parsing should support chunking if memory
-  pressure appears during the `/mnt/ace` smoke.
+  pressure appears during the `external-data` smoke.
 - **Open:** Whether `ks_tops.zip` should be pulled into v1 depends on the
   measured depth-join coverage from `ks_wells.DEPTH`. The plan treats tops as
   optional and out of v1 unless depth quality blocks acceptance.

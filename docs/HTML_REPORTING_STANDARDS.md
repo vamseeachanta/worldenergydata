@@ -239,10 +239,10 @@ d3.csv('../data/processed/results.csv').then(data => {
 df = pd.read_csv('../data/processed/results.csv')
 
 # ❌ WRONG: Absolute path
-df = pd.read_csv('/mnt/github/workspace-hub/repo/data/results.csv')
+df = pd.read_csv('../workspace-hub/repo/data/results.csv')
 
 # ❌ WRONG: Hardcoded path
-df = pd.read_csv('C:/Users/user/data/results.csv')
+df = pd.read_csv('./data/results.csv')
 ```
 
 ### 2. **Repository-Relative CSV Paths**

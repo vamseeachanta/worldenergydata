@@ -3,7 +3,7 @@
 Validates: job registration -> run_once -> status.json -> staleness -> alerting.
 All external HTTP calls are mocked. This tests the wiring, not the data sources.
 
-Note: D-04 symlink (data/modules/ -> /mnt/ace/worldenergydata/data/modules/)
+Note: D-04 symlink (data/modules/ -> external-data/modules/)
 is set up at deployment time, not during tests. Tests use tmp_path.
 """
 

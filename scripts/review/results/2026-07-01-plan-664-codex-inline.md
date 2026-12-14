@@ -12,7 +12,7 @@
 Severity: Major if omitted; addressed in plan.
 
 The plan correctly treats merged prerequisite code as insufficient proof that
-the `/mnt/ace` lifecycle spine exists. It includes fail-closed source loading
+the `external-data` lifecycle spine exists. It includes fail-closed source loading
 and a direct-source hardening task before the lifecycle-production join. This is
 required because #664 depends on actual local curated inputs, not only source
 code availability.

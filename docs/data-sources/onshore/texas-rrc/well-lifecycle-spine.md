@@ -2,7 +2,7 @@
 
 The Texas RRC well lifecycle spine is the first onshore analog to the BSEE
 field-development workflow. It centers official Texas RRC raw snapshots on the
-API14/API10 well identity, then writes a curated spine under `/mnt/ace` for
+API14/API10 well identity, then writes a curated spine under `external-data` for
 production analysis, lease/field rollups, and later field architecture work.
 
 ## Source Of Record
@@ -25,13 +25,13 @@ spot-checking official joins but are not durable storage inputs for this repo.
 Raw refreshes land under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/
+external-data/modules/texas_rrc/raw/
 ```
 
 The lifecycle command writes curated outputs under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine/
+external-data/modules/texas_rrc/curated/well_lifecycle/spine/
 +-- well_lifecycle_spine.csv
 +-- well_lifecycle_quality.json
 +-- manifest.json
@@ -39,7 +39,7 @@ The lifecycle command writes curated outputs under:
 
 Writes are staged under `.staging-well-lifecycle-spine-*` and then promoted into
 the final curated directory. By default, lifecycle writes are rejected outside
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`; the test/sandbox override is
+`external-data/modules/texas_rrc`; the test/sandbox override is
 explicit so local runs do not weaken the durable storage contract.
 
 ## Command

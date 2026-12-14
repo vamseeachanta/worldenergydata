@@ -1,9 +1,9 @@
 # Colorado ECMC direct-source ingest (#745).
-# Heavy raw/normalized/curated data stays under /mnt/ace.
+# Heavy raw/normalized/curated data stays under external-data.
 module: colorado_ecmc
 
 storage:
-  base_dir: /mnt/ace/worldenergydata/data/modules/colorado_ecmc
+  base_dir: external-data/modules/colorado_ecmc
   raw_dir: raw
   normalized_dir: normalized
   curated_dir: curated

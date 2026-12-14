@@ -2,7 +2,7 @@
 
 **Issue:** [#351](https://github.com/vamseeachanta/worldenergydata/issues/351).
 **Companion:** `docs/reports/2026-04-26-worldenergydata-scheduler-runtime-readiness.md`.
-**Working directory for every command below:** `/mnt/local-analysis/workspace-hub/worldenergydata`.
+**Working directory for every command below:** `.`.
 
 ## Risk legend
 

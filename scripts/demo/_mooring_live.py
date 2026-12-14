@@ -33,7 +33,7 @@ from worldenergydata.hse.grounding_card import AnalysisSummary
 
 REPO = Path(__file__).resolve().parents[2]
 COMPONENTS = REPO / "data/modules/subsea/curated/mooring_components.csv"
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "../digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0

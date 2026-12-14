@@ -94,7 +94,7 @@ def example_with_assumptions():
     print("="*80)
 
     # Load assumptions from FDAS source
-    assumptions_file = Path('/home/vamsee/Downloads/FDAS_V30/lease_assumptions.xlsx')
+    assumptions_file = Path('docs/modules/bsee/analysis/production/FDAS_V30/lease_assumptions.xlsx')
 
     if assumptions_file.exists():
         mgr = AssumptionsManager.from_excel(assumptions_file)

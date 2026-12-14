@@ -199,7 +199,7 @@ def test_render_html_is_self_contained_escaped_and_has_provenance(tmp_path):
     assert "sha256" in html
     assert "spain_cores.json" not in html
     assert "src=" not in html
-    assert "/mnt/ace" not in html
+    assert "external-data" not in html
 
 
 def test_build_report_outputs_strict_json_for_sparse_product_rows(tmp_path):

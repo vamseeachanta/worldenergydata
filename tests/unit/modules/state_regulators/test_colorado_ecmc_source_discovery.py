@@ -28,7 +28,7 @@ def test_source_discovery_config_is_capped_and_direct_source():
     scout = config["facility_detail"]
 
     assert config["storage"]["base_dir"] == (
-        "/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery"
+        "external-data/modules/colorado_ecmc/source_discovery"
     )
     assert scout["base_url"] == (
         "https://ecmc.state.co.us/cogisdb/Facility/FacilityDetail.aspx"

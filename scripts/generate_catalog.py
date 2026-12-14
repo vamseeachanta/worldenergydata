@@ -4,14 +4,14 @@ Scans ``data/modules/`` for CSV, Parquet, JSON, binary, and zip data files,
 infers column schemas (name, type, unit), and writes per-module and
 aggregated catalogs.
 
-Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
+Supports external data roots (e.g. ``external-data/``)
 via ``--external-data-root`` or the ``WED_DATA_ROOT`` env var.
 
 Usage:
     python scripts/generate_catalog.py
     python scripts/generate_catalog.py --module bsee
     python scripts/generate_catalog.py --dry-run
-    python scripts/generate_catalog.py --external-data-root /mnt/ace/worldenergydata/data
+    python scripts/generate_catalog.py --external-data-root external-data
 """
 
 from __future__ import annotations
@@ -539,7 +539,7 @@ def _resolve_external_root(cli_value: str | None) -> Path | None:
     """Resolve external data root from CLI arg, env var, or auto-detect."""
     path_str = cli_value or os.environ.get("WED_DATA_ROOT")
     if not path_str:
-        default = Path("/mnt/ace/worldenergydata/data")
+        default = Path("external-data")
         if default.is_dir():
             return default
         return None
@@ -722,8 +722,8 @@ def main() -> None:
     ap.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
+        help="Path to external data directory (e.g. external-data). "
+        "Also reads WED_DATA_ROOT env var. Auto-detects external-data if present.",
     )
     ap.add_argument(
         "--follow-symlinks",

@@ -160,7 +160,7 @@ coordination/orchestration/*
 # ============================================================
 
 # Per-host relocation symlinks created by scripts/setup-data-link.sh (#359).
-# These point to /mnt/ace bulk data and are host-specific — never commit.
+# These point to external-data bulk data and are host-specific — never commit.
 /data/modules/bsee/bin
 /data/modules/bsee/zip
 /data/modules/hse/raw
@@ -298,7 +298,7 @@ reports/coverage/
 results/modules/marine_safety/
 
 # Nested clones (not submodules)
-frontierdeepwater/
+example-offshore/
 
 # Claude Flow artifacts (transient)
 **/.claude-flow/
@@ -358,3 +358,8 @@ public/
 examples/workflows/ukcs-reference-report/outputs/*
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_report.html
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_facts.json
+
+# Local datasets and legacy source links
+/external-data/
+/data/raw/legacy_production/source
+/data/raw/legacy_safety/source

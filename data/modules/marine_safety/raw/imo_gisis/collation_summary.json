@@ -70,6 +70,6 @@
     "Marine casualty": 5088,
     "Marine incident": 2817
   },
-  "output_file": "/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/imo_gisis_collated.csv",
+  "output_file": "./data/modules/marine_safety/raw/imo_gisis/imo_gisis_collated.csv",
   "output_size_mb": 2.38
 }

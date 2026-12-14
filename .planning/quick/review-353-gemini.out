@@ -1,6 +1,6 @@
-Agent loading error: Failed to load agent from /mnt/local-analysis/workspace-hub/.gemini/agents/gsd-debugger.md: Validation failed: Agent Definition:
-Unrecognized key(s) in object: 'permissionMode'Agent loading error: Failed to load agent from /mnt/local-analysis/workspace-hub/.gemini/agents/gsd-executor.md: Validation failed: Agent Definition:
-Unrecognized key(s) in object: 'permissionMode'Error executing tool read_file: File path '/mnt/local-analysis/workspace-hub/src/worldenergydata/scheduler/cli.py' is ignored by configured ignore patterns.
+Agent loading error: Failed to load agent from ../workspace-hub/.gemini/agents/gsd-debugger.md: Validation failed: Agent Definition:
+Unrecognized key(s) in object: 'permissionMode'Agent loading error: Failed to load agent from ../workspace-hub/.gemini/agents/gsd-executor.md: Validation failed: Agent Definition:
+Unrecognized key(s) in object: 'permissionMode'Error executing tool read_file: File path '../workspace-hub/src/worldenergydata/scheduler/cli.py' is ignored by configured ignore patterns.
 Error executing tool run_shell_command: Tool "run_shell_command" not found. Did you mean one of: "grep_search", "invoke_agent", "read_file"?
 ```markdown
 # Adversarial Plan Review — worldenergydata Issue #353

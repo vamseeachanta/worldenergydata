@@ -46,7 +46,7 @@ python - <<'PY'
 from pathlib import Path
 import json
 import pandas as pd
-root = Path('/mnt/ace/worldenergydata/data/spain/cores')
+root = Path('external-data/spain/cores')
 all_df = pd.read_csv(root / 'normalized' / 'cores_all_production.csv')
 oil_df = pd.read_csv(root / 'normalized' / 'cores_oil_production.csv')
 gas_df = pd.read_csv(root / 'normalized' / 'cores_gas_production.csv')
@@ -113,14 +113,14 @@ ModuleNotFoundError: No module named 'plotly'
 `plotly` is declared by `packages/worldenergydata-production/pyproject.toml`,
 so implementation verification will use the repo-managed environment. The
 report code will keep routine data-shape tests fixture-backed and will not
-require `/mnt/ace` or a live dependency sync in CI.
+require `external-data` or a live dependency sync in CI.
 
 ### Resource-intel commands
 
 - `gh pr list --repo vamseeachanta/worldenergydata --state open` returned an
   empty list, so no active PR is competing with this report slice.
 - The clean planning worktree is
-  `/mnt/local-analysis/wt-wed-810-spain-report-plan` at `0906342b`
+  `.` at `0906342b`
   (`docs: add #809 Spain CORES scheduler exit handoff`) on branch
   `plan/spain-810-report`.
 - `docs/plans/_template-issue-plan.md` is absent in this repo snapshot, so this
@@ -153,7 +153,7 @@ require `/mnt/ace` or a live dependency sync in CI.
   Existing field-development reports are self-contained generated HTML. This
   slice will follow the self-contained field-development publishing pattern and
   will explicitly test that the public HTML has no runtime dependency on
-  `/mnt/ace` or an uncopied JSON file.
+  `external-data` or an uncopied JSON file.
 - `config/repo_structure.yml` explicitly allowlists tracked report and script
   artifacts, so new tracked report/script/test paths must be added there if the
   structure check requires exact paths.
@@ -163,7 +163,7 @@ require `/mnt/ace` or a live dependency sync in CI.
 - The implementation will use direct CORES data refreshed by [#806](https://github.com/vamseeachanta/worldenergydata/issues/806)
   and [#809](https://github.com/vamseeachanta/worldenergydata/issues/809);
   it will not scrape or copy third-party data.
-- Durable raw and normalized source outputs will stay under `/mnt/ace`.
+- Durable raw and normalized source outputs will stay under `external-data`.
   Tracked repo artifacts will be generated report HTML/JSON summaries only.
 - The report will read `normalized/cores_*_production.csv` directly through a
   report-specific normalized-CSV loader. It will not instantiate
@@ -187,7 +187,7 @@ require `/mnt/ace` or a live dependency sync in CI.
   workbook/source metadata from `metadata/cores_refresh_metadata.json`, and the
   open limitations from [#807](https://github.com/vamseeachanta/worldenergydata/issues/807)
   and [#808](https://github.com/vamseeachanta/worldenergydata/issues/808).
-- The tracked HTML will not embed `/mnt/ace` absolute paths and will not require
+- The tracked HTML will not embed `external-data` absolute paths and will not require
   a runtime fetch of `spain_cores.json`. The HTML will embed the compact browser
   payload inline; `spain_cores.json` will be an audit/provenance sidecar only.
 - `manifest.json` will be a hard prerequisite. The report command will be
@@ -230,7 +230,7 @@ require `/mnt/ace` or a live dependency sync in CI.
 Operational input root for report generation:
 
 ```text
-/mnt/ace/worldenergydata/data/spain/cores/
+external-data/spain/cores/
   normalized/
     cores_oil_production.csv
     cores_gas_production.csv
@@ -258,7 +258,7 @@ CSV files, detailed workbook metadata, `_metadata.json`, and scheduler
 
 ```bash
 uv run python scripts/spain/build_cores_field_development_report.py \
-  --cache-root /mnt/ace/worldenergydata/data/spain/cores \
+  --cache-root external-data/spain/cores \
   --output-html reports/field_development/spain_cores.html \
   --output-json reports/field_development/spain_cores.json
 ```
@@ -344,7 +344,7 @@ def render_spain_cores_html(summary: ReportSummary) -> str:
   will render the interactive HTML shell with escaped inline JSON payloads,
   inline SVG/JavaScript interactions, and visible source/caveat sections.
 - `scripts/spain/build_cores_field_development_report.py` will provide the
-  operator CLI and default paths without hardcoding `/mnt/ace` inside library
+  operator CLI and default paths without hardcoding `external-data` inside library
   code.
 - `reports/field_development/spain_cores.html` will be the tracked report.
 - `reports/field_development/spain_cores.json` will be the tracked summary and
@@ -415,7 +415,7 @@ def render_spain_cores_html(summary: ReportSummary) -> str:
     will be visible;
   - embedded JSON will escape `</script>`-style content and browser-visible text
     will escape field names;
-  - the tracked HTML will not contain `/mnt/ace`, local user paths, secrets, or
+  - the tracked HTML will not contain `external-data`, local user paths, secrets, or
     client identifiers.
   - the tracked HTML will not fetch `spain_cores.json`; it will be
     self-contained with inline CSS/JS;
@@ -458,7 +458,7 @@ def render_spain_cores_html(summary: ReportSummary) -> str:
   and a future field-environment metadata slice.
 - The `onshore_model_mismatch` caveat is prominent for the Ayoluengo economics
   slice.
-- The tracked HTML/JSON does not contain `/mnt/ace` absolute paths, secrets, or
+- The tracked HTML/JSON does not contain `external-data` absolute paths, secrets, or
   client identifiers.
 - `scripts/build_pages.py` publishes the report to
   `public/field-development/spain-cores.html` without labeling Spain CORES as a
@@ -478,12 +478,12 @@ def render_spain_cores_html(summary: ReportSummary) -> str:
 | Sparse Spain metadata weakens concept screening | Keep concept output labeled as sparse/wiring-oriented and show the `onshore_model_mismatch` caveat prominently. |
 | No live environment field exists for most CORES fields | Run economics only for fields in explicit `FIELD_METADATA`; render all others as production-only until metadata is curated. |
 | Report build re-downloads or rewrites CORES cache | Use `NormalizedCoresReportLoader` over normalized CSVs; test that report generation does not instantiate the live/raw loader or touch downloader paths. |
-| `/mnt/ace` leaks into tracked report artifacts | Accept `/mnt/ace` only as an operator CLI argument; test tracked output for absence of absolute local paths. |
+| `external-data` leaks into tracked report artifacts | Accept `external-data` only as an operator CLI argument; test tracked output for absence of absolute local paths. |
 | Report misses workbook-level provenance | Require `metadata/cores_refresh_metadata.json`, surface workbook URLs/status/hashes/last-modified values, and test failure when detailed metadata is missing. |
 | Inline template braces break rendering | Use sentinel replacement or `string.Template`; include a test with CSS/JS braces. |
 | Spain reference-chain dependencies stay implicit | Declare `worldenergydata-production` and `worldenergydata-fdas` in the Spain package and test the declaration. |
 | Report generator becomes hard to review | Split source assembly, economics summary, HTML rendering, and CLI into focused files under the repo line-size guardrails. |
-| First-run dependency setup is slow | Keep CI tests fixture-backed and reserve live `/mnt/ace` report generation for the operator command. |
+| First-run dependency setup is slow | Keep CI tests fixture-backed and reserve live `external-data` report generation for the operator command. |
 | Public page index drifts | Add a build-pages test that proves the Spain report is copied and linked only when present. |
 
 ## Adversarial Review Summary

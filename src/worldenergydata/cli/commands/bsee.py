@@ -571,7 +571,7 @@ def infrastructure_bundle(
         "--data-root",
         help=(
             "BSEE bin root. Defaults to "
-            "/mnt/ace/worldenergydata/data/modules/bsee/bin when present."
+            "external-data/modules/bsee/bin when present."
         ),
     ),
     verbose: bool = typer.Option(  # noqa: B008

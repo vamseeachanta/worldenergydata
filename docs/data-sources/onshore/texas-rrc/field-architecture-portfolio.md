@@ -3,7 +3,7 @@
 The field architecture portfolio is the final onshore screening packet in the
 Texas RRC pilot. It consumes the field-architecture dossier index and publishes a
 portfolio-level action queue, rollups, quality metadata, and an HTML report under
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`.
+`external-data/modules/texas_rrc`.
 
 The durable source of record is official Texas RRC data. LinkedIn posts,
 PatchOps, and scraper examples are discovery or validation context only; they are
@@ -13,7 +13,7 @@ not persisted as authoritative source data.
 
 The full onshore lifecycle is:
 
-1. Official Texas RRC raw snapshots refresh into `/mnt/ace`.
+1. Official Texas RRC raw snapshots refresh into `external-data`.
 2. Well lifecycle, production atlas, and GIS infrastructure metrics are curated.
 3. Field-development metrics combine well, field, production, and infrastructure
    signals.
@@ -55,7 +55,7 @@ partial source evidence.
 The default output directory is:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/
+external-data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/
 ```
 
 The packet contains:

@@ -67,7 +67,7 @@ def test_write_infrastructure_access_outputs_rejects_non_ace_root_by_default(tmp
         assess_infrastructure_access_quality,
     )
 
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match="external-data"):
         write_infrastructure_access_outputs(
             _metrics(),
             assess_infrastructure_access_quality(_metrics()),

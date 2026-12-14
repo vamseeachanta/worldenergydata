@@ -213,15 +213,15 @@ output:
     part1:
       filename: "lt_performance_report.html"
       title: "Lower Tertiary Performance Analysis"
-      output_dir: "frontierdeepwater/Mktg/World Oil/2025-10"
+      output_dir: "reports/world-oil/2025-10"
     part2:
       filename: "lt_options_report.html"
       title: "Architecture Options Analysis"
-      output_dir: "frontierdeepwater/Mktg/World Oil/2026-01"
+      output_dir: "reports/world-oil/2026-01"
     executive:
       filename: "lt_executive_summary.html"
       title: "Lower Tertiary Executive Summary"
-      output_dir: "frontierdeepwater/Mktg/World Oil"
+      output_dir: "reports/world-oil"
   copy_to: "reports/bsee/lower_tertiary"
 
 execution:

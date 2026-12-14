@@ -46,7 +46,7 @@
    Required tests include default package registry loading, invalid/out-of-range
    API and bbl/tonne values, unsupported source class/confidence, accent and
    punctuation alias normalization, malformed report sidecar, and preservation of
-   no-`/mnt/ace` HTML output.
+   no-`external-data` HTML output.
 
 ## Patch Response
 

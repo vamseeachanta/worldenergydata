@@ -29,7 +29,7 @@
    After the priority fix, the live ranked-field parquet changed Briscoe Ranch
    median estimated gradient from 0.0918 to 0.1361 psi/ft.
 
-   **Fix:** Reran the live `/mnt/ace` screen and updated the report table and
+   **Fix:** Reran the live `external-data` screen and updated the report table and
    narrative to match the regenerated parquet.
 
 3. **MINOR - Markdown caveat indentation drifted during report rewrite.**

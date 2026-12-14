@@ -12,8 +12,8 @@ The command uses direct Texas RRC source-derived artifacts only.
 
 | Input | Upstream source | Refresh cycle | Curated path |
 | --- | --- | --- | --- |
-| Lifecycle spine | `wellbore_query`, `drilling_permits`, `completion_data` | Monthly for wellbore query; nightly for permits and completions | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine` |
-| Production atlas | `production_pdq` | Monthly, after the last Saturday | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas` |
+| Lifecycle spine | `wellbore_query`, `drilling_permits`, `completion_data` | Monthly for wellbore query; nightly for permits and completions | `external-data/modules/texas_rrc/curated/well_lifecycle/spine` |
+| Production atlas | `production_pdq` | Monthly, after the last Saturday | `external-data/modules/texas_rrc/curated/production/field_atlas` |
 
 PatchOps, EWA web forms, and third-party scraper code remain validation
 surfaces only. They are not durable inputs for this output.
@@ -68,7 +68,7 @@ uv run worldenergydata texas-rrc build-field-development-metrics \
 The command writes:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/
+external-data/modules/texas_rrc/curated/field_development/metrics/
 +-- field_development_metrics.csv
 +-- field_development_metrics.parquet
 +-- field_development_metrics_quality.json
@@ -77,7 +77,7 @@ The command writes:
 
 Writes are staged under `.staging-field-development-metrics-*` before
 promotion. By default, writes outside
-`/mnt/ace/worldenergydata/data/modules/texas_rrc` are rejected.
+`external-data/modules/texas_rrc` are rejected.
 
 ## Metrics
 

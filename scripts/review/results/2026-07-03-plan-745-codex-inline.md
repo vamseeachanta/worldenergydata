@@ -31,7 +31,7 @@ No blocking findings remain.
   wellhead/casing/tubing screening observations, not measured BHP.
 - The plan requires unique well/depth joins and positive reference depth before
   computing screen-ready gradients.
-- TDD, live `/mnt/ace` refresh, screen integration, docs, legal scan, and
+- TDD, live `external-data` refresh, screen integration, docs, legal scan, and
   CI-equivalent formatting checks are included before PR closeout.
 
 ## Residual Risks

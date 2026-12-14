@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
-MAIN = Path("/mnt/local-analysis/worldenergydata")
+MAIN = Path(".")
 V30 = MAIN / "docs/modules/bsee/analysis/production/FDAS_V30"
 MODU_RATE_MM = {"subsea15": 0.8, "subsea20": 1.1, "dry": 0.8, "tieback15": 0.8, "tieback20": 1.1}
 

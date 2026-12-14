@@ -33,7 +33,7 @@
 
 ## 📂 All Data Locations
 
-Base: `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/`
+Base: `./data/modules/marine_safety/raw/`
 
 - `doe_pipelines/` - Offshore pipeline infrastructure
 - `emsa_reports/` - European marine casualties

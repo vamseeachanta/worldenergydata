@@ -8,7 +8,7 @@ Review time: 2026-07-03
 MINOR after remediation - implementation is acceptable for the approved #709
 scope.
 
-No blocking defects remain after the live `/mnt/ace` smoke, parser/coverage
+No blocking defects remain after the live `external-data` smoke, parser/coverage
 performance fixes, and the T2 adversarial review remediation pass.
 
 ## Findings
@@ -33,7 +33,7 @@ Minor residual caveats:
 1. The command-line console script path imports the broader `worldenergydata`
    CLI and stalled in an unrelated `torch` import path from `safety_analysis`
    during smoke. The pressure build support layer itself completed and wrote
-   `/mnt/ace` outputs. A separate CLI-startup issue should handle lazy-loading
+   `external-data` outputs. A separate CLI-startup issue should handle lazy-loading
    unrelated heavy modules.
 2. The live run still reads the full Wellbore Query CSV before filtering to
    pressure-candidate API14s. The post-load filter prevents statewide groupby
@@ -47,7 +47,7 @@ Minor residual caveats:
 
 - Reviewed pressure classification, W-2 non-BHP handling, unit-basis fields,
   source warning propagation, depth priority, gradient gating, earliest-proxy
-  selection, coverage aggregation, `/mnt/ace` output guard, staged writes, and
+  selection, coverage aggregation, `external-data` output guard, staged writes, and
   manifest payloads.
 - Ran focused tests:
   `PYTHONPATH="$(printf '%s:' packages/*/src)src" uv run --no-sync pytest --no-cov tests/unit/texas_rrc/test_pressure_observation*.py -q`
@@ -66,10 +66,10 @@ Minor residual caveats:
   against the local 50-line rule -> all pressure-related additions are <= 50
   lines per function.
 - Ran live support-layer build against
-  `/mnt/ace/worldenergydata/data/modules/texas_rrc` -> 360 candidates, 48
+  `external-data/modules/texas_rrc` -> 360 candidates, 48
   curated observations, no source gaps, 2 hashed input artifacts, expected
   `raw_manifest_warning:completion_data:error:2026-07-01T00:36:55Z`.
-- Wrote live `/mnt/ace` outputs:
+- Wrote live `external-data` outputs:
   - `curated/pressure/well_pressure_observations/texas_rrc_well_pressure_observations.csv`
   - `curated/pressure/well_pressure_observations/texas_rrc_well_pressure_observations.parquet`
   - `normalized/pressure/texas_rrc_pressure_candidates.csv`

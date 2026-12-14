@@ -1,6 +1,6 @@
 """Generate per-field input files for all Lower Tertiary fields.
 
-Mirrors the aceengineercode `config/ong_field_development` pattern (field_nickname,
+Mirrors the example-engineering `config/ong_field_development` pattern (field_nickname,
 boem_fields, well_type) and enriches with worldenergydata data: BSEE leases
 (lease_mapping_fdas.yml), dev_system / first_oil / status / validated economics
 (golden_baseline_v30.yml). Writes:
@@ -16,7 +16,7 @@ LT = REPO / "config/analysis/lower_tertiary"
 OUT = REPO / "config/ong_field_development"
 OUT.mkdir(parents=True, exist_ok=True)
 
-# BOEM area-block codes per field (source: aceengineercode config/ong_field_development)
+# BOEM area-block codes per field (source: example-engineering config/ong_field_development)
 BOEM = {
     "julia": ["WR627"],
     "jack_st_malo": ["WR758", "WR759", "WR678"],
@@ -35,7 +35,7 @@ FILE_NAME = {  # tidy per-field filename
     "kaskida": "Kaskida", "tiber": "Tiber", "shenandoah": "Shenandoah",
     "north_platte": "North_Platte",
 }
-ACE_REF = {  # source file in aceengineercode/config/ong_field_development
+ACE_REF = {  # source file in example-engineering/config/ong_field_development
     "julia": "XOM_Julia.yml", "jack_st_malo": "Jack.yml + StMalo.yml", "stones": "RDS_Stones.yml",
     "big_foot": "BigFoot.yml", "cascade_chinook": "Cascade.yml + Chinook.yml", "anchor": "CVX_Anchor.yml",
     "kaskida": "Kaskida.yml", "tiber": "Tiber.yml", "shenandoah": "Shenandoah.yml",
@@ -74,7 +74,7 @@ base_by_id = baseline["projects"]
 
 producing = set(lease_map.get("producing_fields", []))
 
-registry = {"meta": {"source": "aceengineercode boem_fields + worldenergydata lease_mapping_fdas + golden_baseline_v30",
+registry = {"meta": {"source": "example-engineering boem_fields + worldenergydata lease_mapping_fdas + golden_baseline_v30",
                      "discount_rate_annual": 0.10, "price_basis": "EIA WTI historical deck",
                      "validation": "field economics reproduce golden_baseline_v30.yml to ~0.001%"},
             "fields": {}}
@@ -121,7 +121,7 @@ for fid, fdata in lease_map["fields"].items():
             "first_oil": b.get("first_oil"),
         },
         "location": {
-            "boem_fields": BOEM[fid],          # BOEM area-block (aceengineercode)
+            "boem_fields": BOEM[fid],          # BOEM area-block (example-engineering)
             "leases": leases,                  # BSEE lease numbers (worldenergydata)
             "well_type": ["E", "D"],           # Exploration + Development
         },
@@ -132,14 +132,14 @@ for fid, fdata in lease_map["fields"].items():
         "validated_economics": e,              # from golden_baseline_v30.yml (~0.001% repro)
         "public_metadata": ENRICH.get(fid, {}),  # operator press releases + offshore trade press
         "provenance": {
-            "boem_source": "aceengineercode/config/ong_field_development/" + ACE_REF[fid],
+            "boem_source": "example-engineering/config/ong_field_development/" + ACE_REF[fid],
             "lease_source": "config/analysis/lower_tertiary/lease_mapping_fdas.yml",
             "economics_source": "config/analysis/lower_tertiary/golden_baseline_v30.yml",
         },
     }
     fpath = OUT / f"{FILE_NAME[fid]}.yml"
     fpath.write_text("# Auto-generated field input — scripts/gen_field_inputs.py\n"
-                     "# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.\n"
+                     "# BOEM blocks mirror example-engineering config/ong_field_development; enriched with BSEE leases + validated economics.\n"
                      + yaml.safe_dump(per, sort_keys=False, default_flow_style=False, width=100))
 
 (OUT / "fields_registry.yml").write_text(

@@ -14,7 +14,7 @@ engineered facility design.
 ## Source Lifecycle
 
 The ranking consumes curated outputs produced from official Texas RRC direct
-sources under `/mnt/ace/worldenergydata/data/modules/texas_rrc`:
+sources under `external-data/modules/texas_rrc`:
 
 1. Raw Texas RRC snapshots are refreshed with `worldenergydata texas-rrc refresh`.
 2. Lifecycle, production, and GIS-derived infrastructure artifacts are built
@@ -42,8 +42,8 @@ commands:
 
 ```bash
 uv run --no-sync worldenergydata texas-rrc build-field-opportunities \
-  --root /mnt/ace/worldenergydata/data/modules/texas_rrc \
-  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
+  --root external-data/modules/texas_rrc \
+  --output-root external-data/modules/texas_rrc \
   --require-sources
 ```
 
@@ -51,8 +51,8 @@ For bounded smoke runs:
 
 ```bash
 uv run --no-sync worldenergydata texas-rrc build-field-opportunities \
-  --root /mnt/ace/worldenergydata/data/modules/texas_rrc \
-  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
+  --root external-data/modules/texas_rrc \
+  --output-root external-data/modules/texas_rrc \
   --require-sources \
   --max-fields 100
 ```
@@ -62,7 +62,7 @@ uv run --no-sync worldenergydata texas-rrc build-field-opportunities \
 Outputs are written to:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/
+external-data/modules/texas_rrc/curated/analysis/field_opportunities/
   field_opportunity_rankings.csv
   field_opportunity_rankings.parquet
   field_opportunity_summary.html

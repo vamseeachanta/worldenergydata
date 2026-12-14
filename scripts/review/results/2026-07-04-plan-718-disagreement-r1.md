@@ -5,7 +5,7 @@
 | Provider | Verdict |
 |---|---|
 | claude | MAJOR |
-| codex | UNAVAILABLE (codex CLI failed, rc=124: Reading additional input from stdin... OpenAI Codex v0.142.5 -------- workdir: /mnt/local-analysis/wt-wed-718-brazil-plan model: gpt-5.5 provider: openai approval: on-request sandbox: workspace-write [workdir, /tmp, $TMPDIR] (network access enabled) reasoning effort: xhigh reasoning summaries: none session id: 019f2d95-788b-73b0-b832-162060792a38 -------- user # Adversarial plan review  You are an) |
+| codex | UNAVAILABLE (codex CLI failed, rc=124: Reading additional input from stdin... OpenAI Codex v0.142.5 -------- workdir: . model: gpt-5.5 provider: openai approval: on-request sandbox: workspace-write [workdir, /tmp, $TMPDIR] (network access enabled) reasoning effort: xhigh reasoning summaries: none session id: 019f2d95-788b-73b0-b832-162060792a38 -------- user # Adversarial plan review  You are an) |
 | gemini | UNAVAILABLE (gemini CLI failed, rc=1: Warning: Basic terminal detected (TERM=dumb). Visual rendering will be limited. For the best experience, use a terminal emulator with truecolor support. Warning: 256-color support not detected. Using a terminal with at least 256-color support is recommended for a better visual experience. Error authenticating: IneligibleTierError: This client is no longer supported for Gemini Code Assist for indiv) |
 
 ## Findings unique to each provider

@@ -22,7 +22,7 @@ DEFAULT_PR_TITLE = "Auto-sync: Standardization and updates"
 class GitManager:
     """Manages Git operations across all repositories"""
     
-    def __init__(self, base_path: str = "/mnt/github/github"):
+    def __init__(self, base_path: str = ".."):
         self.base_path = Path(base_path)
         self.repos = self.get_all_repos()
         self.results = {}
@@ -30,14 +30,8 @@ class GitManager:
     def get_all_repos(self) -> List[str]:
         """Get list of all repository directories"""
         repos = [
-            "doris", "aceengineer-admin", "aceengineer-website", 
-            "aceengineercode", "achantas-data", "achantas-media",
-            "acma-projects", "ai-native-traditional-eng", "assethold",
-            "assetutilities", "client_projects", "digitalmodel",
-            "energy", "frontierdeepwater", "hobbies", "investments",
-            "OGManufacturing", "pyproject-starter", "rock-oil-field",
-            "sabithaandkrishnaestates", "saipem", "sd-work",
-            "seanation", "teamresumes", "worldenergydata"
+            "aceengineer-website", "assethold", "assetutilities",
+            "digitalmodel", "worldenergydata",
         ]
         return [r for r in repos if (self.base_path / r).exists()]
     

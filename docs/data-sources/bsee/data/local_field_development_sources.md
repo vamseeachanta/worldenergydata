@@ -3,7 +3,7 @@
 Verified: 2026-06-19
 
 This page documents local field-development data sources found under
-`/mnt/ace`. These sources support Gulf of Mexico field, lease, well,
+`external-data`. These sources support Gulf of Mexico field, lease, well,
 production, reserves, and development-plan analysis.
 
 No durable SubseaIQ export, SubseaIQ file name, or obvious SubseaIQ ID
@@ -16,14 +16,14 @@ first production year, and lease number.
 
 The large BSEE data tier is outside git:
 
-`/mnt/ace/worldenergydata/data/modules/bsee/`
+`external-data/modules/bsee/`
 
-`/mnt/ace/worldenergydata/RELOCATION-LOG.md` records that:
+`external-data/RELOCATION-LOG.md` records that:
 
 - `data/modules/bsee/bin/` was relocated to
-  `/mnt/ace/worldenergydata/data/modules/bsee/bin/`.
+  `external-data/modules/bsee/bin/`.
 - `data/modules/bsee/zip/` was relocated to
-  `/mnt/ace/worldenergydata/data/modules/bsee/zip/`.
+  `external-data/modules/bsee/zip/`.
 
 For implementation details and refresh behavior, see
 [`docs/data/bsee-source-catalog.md`](../../../data/bsee-source-catalog.md).
@@ -35,7 +35,7 @@ For the product-facing export contract, see
 ## Primary BSEE DataFrames
 
 These files are pandas-pickled DataFrames under
-`/mnt/ace/worldenergydata/data/modules/bsee/bin/`.
+`external-data/modules/bsee/bin/`.
 
 | Source file | Role | Key fields | Notes |
 |---|---|---|---|
@@ -143,54 +143,3 @@ Riser, jumper, and umbilical status:
   context, not a permanent subsea anchor geometry table.
 - BSEE's Other Available Resources page lists a Concrete Anchors ZIP,
   but that file is not currently registered in `url_registry.py`.
-
-## Project-Derived Field Bundles
-
-`/mnt/ace/aceengineercode/config/ong_field_development/results/*.json`
-contains named field-development result bundles, including `Julia`,
-`St Malo`, `Jack`, `Stones`, `Cascade-Chinook`, and `Anchor`.
-
-Common keys:
-
-- `field_summary_df_dict`
-- `well_high_level_df_dict`
-- `well_location_df_dict`
-- `well_drill_info_df_dict`
-- `well_production_summary_df_dict`
-- `reserves_dict`
-- `oilReserves`
-- `fieldReserves`
-
-Treat these as derived/report artifacts rather than raw source-of-record
-tables.
-
-## Project Raw Extracts
-
-`/mnt/ace/client_projects/energy_bsee/raw_data/` contains older or
-project-scoped BSEE-style extracts:
-
-| Source file | Data type |
-|---|---|
-| `ExplDevPlans.csv` | Development plans, bottom/surface lease/area/block, operator, water depth |
-| `2017 Hist.csv` | Field reserves and cumulative oil/gas history |
-| `BHPS_00s.csv`, `BHPS_05s.csv`, `BHPS_10s.csv` | Field, lease, API well, reservoir, pressure-test data |
-| `EOR.csv` | End-of-operations well, company, lease, area, and block data |
-| `ProdData_*.csv` | Lease production by month/year |
-| `LeaseAreaBlock.csv` | Lease/area/block status and water depth |
-| `LeaseLiabilities.csv` | Lease decom liability and water depth |
-| `PipelinePermitsSegments.csv` | Pipeline segment, lease, operator, ROW, and water-depth metadata |
-
-## Project Excel and SQL Sources
-
-`/mnt/ace/client_projects/energy_bsee/data/O&G/` contains field-specific
-Excel workbooks:
-
-- `Stones APDs.xls`
-- `jack/CVX APD for jack st malo.xls`
-- `woodmac/buckskin_(kc_872).xls`
-- `woodmac/shenandoah_(wr_52).xls`
-- `stones/Stones_location_data.csv`
-
-`/mnt/ace/aceengineercode/data_manager/sql/bsee.*.sql` contains
-API10-focused query definitions for well, production, WAR, directional
-survey, and all-wells workflows.

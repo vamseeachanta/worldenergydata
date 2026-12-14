@@ -16,11 +16,11 @@ this product.
 
 | Input | Official source | Refresh cycle | Local path |
 | --- | --- | --- | --- |
-| `completion_data` | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#completion-data-table` | Nightly | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/completions/` |
-| `wellbore_query` | `https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip` | Monthly, beginning of month | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query/` |
+| `completion_data` | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#completion-data-table` | Nightly | `external-data/modules/texas_rrc/raw/completions/` |
+| `wellbore_query` | `https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip` | Monthly, beginning of month | `external-data/modules/texas_rrc/raw/wellbore/query/` |
 
 The loader also reads raw refresh manifests under
-`/mnt/ace/worldenergydata/data/modules/texas_rrc/manifests/`. If a completion
+`external-data/modules/texas_rrc/manifests/`. If a completion
 ZIP exists but the newest `completion_data-*` manifest has `status=error`, the
 run proceeds and records a `raw_manifest_warning` in quality and manifest JSON.
 
@@ -37,8 +37,8 @@ Build the pressure outputs:
 
 ```bash
 uv run worldenergydata texas-rrc build-pressure-observations \
-  --raw-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
-  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
+  --raw-root external-data/modules/texas_rrc \
+  --output-root external-data/modules/texas_rrc \
   --require-sources
 ```
 
@@ -62,7 +62,7 @@ uv run worldenergydata texas-rrc build-pressure-observations \
 The command writes normalized candidates and curated pressure observations:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/
+external-data/modules/texas_rrc/
 +-- normalized/pressure/
 |   +-- texas_rrc_pressure_candidates.csv
 |   +-- texas_rrc_pressure_candidates.parquet
@@ -78,7 +78,7 @@ The command writes normalized candidates and curated pressure observations:
 ```
 
 Writes are staged under `.staging-pressure-*` directories before promotion. By
-default, writes outside `/mnt/ace/worldenergydata/data/modules/texas_rrc` are
+default, writes outside `external-data/modules/texas_rrc` are
 rejected.
 
 ## Curated Schema
@@ -135,7 +135,7 @@ counts, source gaps, and raw manifest warnings.
 
 ## Known Caveats
 
-- The structured completion ZIP available in `/mnt/ace` is a daily packet, not
+- The structured completion ZIP available in `external-data` is a daily packet, not
   a full historical pressure archive.
 - Some G-10/W-10 status and historical pressure evidence lives only in PDFs or
   imaged records; that extraction is outside this structured bulk-data scope.

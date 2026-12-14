@@ -265,7 +265,7 @@ Week 6: Validation & Documentation
 
 ## Source Code Location
 
-**Original FDAS Code:** `/home/vamsee/Downloads/FDAS_V30/`
+**Original FDAS Code:** `docs/modules/bsee/analysis/production/FDAS_V30/`
 
 **Core Files:**
 - `generate_financial_summary.py` (474 lines) - Financial engine

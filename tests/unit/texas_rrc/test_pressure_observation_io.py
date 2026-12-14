@@ -132,7 +132,7 @@ def test_write_pressure_observation_outputs_persists_tables_quality_and_manifest
 def test_write_pressure_observation_outputs_rejects_non_ace_root_without_override(
     tmp_path,
 ) -> None:
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match="external-data"):
         write_pressure_observation_outputs(
             pd.DataFrame(),
             pd.DataFrame(),

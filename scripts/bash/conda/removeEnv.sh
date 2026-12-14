@@ -7,7 +7,7 @@
 # 3. miniconda 
 
 # hardcoded. fix this soon. 
-proj_home="$HOME/Desktop/client-a/personal/2024-odd-projects/assetutilities"
+proj_home="$(git rev-parse --show-toplevel)" || exit 1
 env_file_path="${proj_home}/dev_tools"
 env_file=${env_file_path}"/environment.yml"
 

@@ -295,14 +295,14 @@ def _run_overlay_checker(manifest):
     if not checker:
         fleet = next(
             (
-                parent / "fleet-ops"
+                parent / "local-operations"
                 for parent in Path(__file__).resolve().parents
-                if (parent / "fleet-ops" / ".git").exists()
+                if (parent / "local-operations" / ".git").exists()
             ),
             None,
         )
         if fleet is None:
-            pytest.skip("Set BSEE_CHART_CHECKER to the merged fleet-ops chart checker")
+            pytest.skip("Set BSEE_CHART_CHECKER to the merged local-operations chart checker")
         ref = "origin/intake/ledger:intake/well-series/check_chart_standard.py"
         source = subprocess.check_output(
             ["git", "-C", str(fleet), "show", ref],

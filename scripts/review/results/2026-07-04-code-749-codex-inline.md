@@ -56,12 +56,12 @@ The production ingest has been split into follow-up
 
 ### Finding 4: Live output could be unverifiable local residue
 
-**Risk:** Source discovery needs `/mnt/ace` evidence, but raw HTML and parsed
+**Risk:** Source discovery needs `external-data` evidence, but raw HTML and parsed
 heavy artifacts should not be committed to the repo or left without provenance.
 
 **Disposition:** Controlled. The live run writes raw HTML, parsed JSON/parquet,
 and manifest/report JSON under
-`/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/`.
+`external-data/modules/colorado_ecmc/source_discovery/`.
 The repo carries only config, parser/scout code, tests, and docs.
 
 ### Finding 5: Interpreter mismatch can break parquet output
@@ -83,5 +83,5 @@ Oklahoma pipelines that also write parquet.
   `formation_code == Details`.
 - GREEN: focused Colorado source-discovery and existing Colorado tests passed
   after implementation.
-- Live scout: one official ECMC FacilityDetail request wrote `/mnt/ace` outputs
+- Live scout: one official ECMC FacilityDetail request wrote `external-data` outputs
   with `parsed_row_count: 11` and `candidate_pressure_count: 2`.

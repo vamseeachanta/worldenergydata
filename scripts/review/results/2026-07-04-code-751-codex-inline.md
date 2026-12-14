@@ -13,7 +13,7 @@ APPROVE after inline fix.
 
 Multi-agent dispatch was not used because the available subagent tool requires
 explicit user authorization for subagents/delegation. This review was performed
-inline against the code diff, tests, tracked config, docs, and live `/mnt/ace`
+inline against the code diff, tests, tracked config, docs, and live `external-data`
 run evidence.
 
 ## Findings

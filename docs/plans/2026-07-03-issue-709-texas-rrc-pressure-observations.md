@@ -12,7 +12,7 @@
 ### Execution mode
 
 Planning will use direct-source resource intelligence from official Texas RRC
-datasets, the existing Texas RRC package, and local `/mnt/ace` raw snapshots.
+datasets, the existing Texas RRC package, and local `external-data` raw snapshots.
 Implementation will use single-lane development from `origin/main` after this
 plan is reviewed, pushed, marked `status:plan-review`, and explicitly approved
 by the user. The approved implementation will use TDD: tests will be written
@@ -67,15 +67,15 @@ Existing package catalog entries will supply:
 | `wellbore_query` | `https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip` with official GoDrive file URL | monthly beginning | API/depth/field/lease/operator reference |
 | `production_pdq` | official PDQ dump | monthly last Saturday | Downstream coverage context only; not required to build raw pressure rows |
 
-### `/mnt/ace` storage inventory
+### `external-data` storage inventory
 
 Planning-time local probes show these relevant files under the Texas RRC
 storage contract:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/completions/06-29-2026.zip
+external-data/modules/texas_rrc/raw/completions/06-29-2026.zip
   174415 bytes
-/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query/OG_WELLBORE_EWA_Report.csv
+external-data/modules/texas_rrc/raw/wellbore/query/OG_WELLBORE_EWA_Report.csv
   479101960 bytes
 ```
 
@@ -114,7 +114,7 @@ W-2 Production Interval Data 78
 
 - The Texas RRC package already exists at
   `packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc`.
-- `source_catalog.py` enforces official RRC hosts and `/mnt/ace` storage paths.
+- `source_catalog.py` enforces official RRC hosts and `external-data` storage paths.
 - `raw_refresh.py` and `raw_directory.py` implement official GoDrive refresh
   and manifest writing.
 - `lifecycle/sources.py` reads local raw snapshots and already recognizes
@@ -125,7 +125,7 @@ W-2 Production Interval Data 78
   formation records needed by #709.
 - `lifecycle/keys.py` normalizes 8-, 10-, 12-, and 14-digit Texas API values to
   API14 and API10.
-- Existing output writers use staged writes under `/mnt/ace`, CSV/Parquet,
+- Existing output writers use staged writes under `external-data`, CSV/Parquet,
   quality JSON, manifests, command text, and code revision metadata.
 - `src/worldenergydata/cli/commands/texas_rrc.py` already contains the Typer
   command group for Texas RRC raw refresh, lifecycle, production atlas, field
@@ -186,7 +186,7 @@ Unit policy:
   `pressure_raw_psi + atmospheric_pressure_psi`, with
   `atmospheric_pressure_psi=14.7` and a screening limitation. If official RRC
   documentation contradicts this assumption, implementation will update tests
-  and docs before publishing `/mnt/ace` outputs.
+  and docs before publishing `external-data` outputs.
 - For bottom-hole pressure fields where official units remain unspecified,
   implementation will either find source-unit evidence or mark
   `pressure_psia` as source-reported psi with a limitation. It will not drop
@@ -277,7 +277,7 @@ The implementation will not:
 The deliverable will publish Texas RRC pressure-observation artifacts under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/
+external-data/modules/texas_rrc/
   normalized/
     pressure/
       packet_pressure_candidates.csv
@@ -299,11 +299,11 @@ The CLI will expose:
 
 ```bash
 worldenergydata texas-rrc build-pressure-observations \
-  --raw-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
-  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc
+  --raw-root external-data/modules/texas_rrc \
+  --output-root external-data/modules/texas_rrc
 ```
 
-Writes outside the Texas RRC `/mnt/ace` module root will be rejected unless a
+Writes outside the Texas RRC `external-data` module root will be rejected unless a
 test-only `--allow-non-ace-output` path is used.
 
 ## Pseudocode
@@ -357,7 +357,7 @@ def build_pressure_observations(candidates, wellbore):
 
 ```python
 def write_pressure_outputs(root, candidates, observations, coverage, quality):
-    enforce /mnt/ace root unless allow_non_ace_root
+    enforce external-data root unless allow_non_ace_root
     write normalized candidates and curated observations as CSV and Parquet
     write quality.json and manifest.json through staged paths
     include input manifests, hashes, row counts, command, code revision, and
@@ -504,7 +504,7 @@ PYTHONPATH="$(printf '%s:' packages/*/src)src" \
     tests/unit/texas_rrc/test_pressure_observation_cli.py -q
 ```
 
-### Task 6 - Documentation and `/mnt/ace` smoke
+### Task 6 - Documentation and `external-data` smoke
 
 Write `docs/data-sources/onshore/texas-rrc/pressure-observations.md` with:
 
@@ -519,7 +519,7 @@ Write `docs/data-sources/onshore/texas-rrc/pressure-observations.md` with:
   [#710](https://github.com/vamseeachanta/worldenergydata/issues/710), and
   completed [#725](https://github.com/vamseeachanta/worldenergydata/issues/725)
 
-Run the CLI against `/mnt/ace/worldenergydata/data/modules/texas_rrc` and
+Run the CLI against `external-data/modules/texas_rrc` and
 record candidate rows, curated rows, district/decade coverage, field/decade
 coverage, and quality warnings in the issue closeout comment. Generated data
 will remain outside git.
@@ -550,7 +550,7 @@ will remain outside git.
 | `test_packet_parser_links_g10_rows_to_packet_context` | G-10 linkage | tiny G-10 packet | date, SIWH, API linked |
 | `test_packet_parser_counts_malformed_rows` | parser fail-soft | bad brace row | quality count, no crash |
 | `test_sources_discover_completion_zip_and_wellbore_csv` | local official source discovery | temp raw tree | source inputs returned |
-| `test_sources_report_manifest_warning_for_error_manifest_with_present_zip` | current `/mnt/ace` hazard | present ZIP plus error manifest | non-blocking warning |
+| `test_sources_report_manifest_warning_for_error_manifest_with_present_zip` | current `external-data` hazard | present ZIP plus error manifest | non-blocking warning |
 | `test_g1_bottom_hole_pressure_builds_reported_bhp_row` | reported BHP mapping | G-1 BHP fixture | curated BHP row |
 | `test_g1_shut_in_field_data_builds_whp_row` | shut-in WHP mapping | G-1 Field Data fixture | WHP row with source field |
 | `test_g10_siwh_builds_whp_row` | G-10 shut-in mapping | G-10 fixture | WHP row |
@@ -572,16 +572,16 @@ will remain outside git.
 
 - [x] `worldenergydata.texas_rrc.pressure_observations` imports cleanly.
 - [x] Official RRC completion packet and wellbore sources are loaded from the
-      existing `/mnt/ace` storage contract.
+      existing `external-data` storage contract.
 - [x] Completion raw manifest warnings are surfaced when a ZIP exists but the
       latest manifest status is `error`.
 - [x] Structured G-1, G-1 Field Data, G-1 Measurement Data, G-10, W-2,
       production interval, and formation rows are parsed into normalized
       pressure candidates.
 - [x] Curated pressure observations are written under
-      `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/pressure/well_pressure_observations/`.
+      `external-data/modules/texas_rrc/curated/pressure/well_pressure_observations/`.
 - [x] Normalized pressure candidates are written under
-      `/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/pressure/`.
+      `external-data/modules/texas_rrc/normalized/pressure/`.
 - [x] Curated rows preserve raw pressure, source pressure field, unit basis,
       pressure kind, pressure method, and limitations.
 - [x] Wellhead/casing gauge-pressure conversions to `pressure_psia` use an
@@ -607,7 +607,7 @@ will remain outside git.
       and
       `uv run --no-sync ruff check packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc/pressure_observations src/worldenergydata/cli/commands/texas_rrc.py tests/unit/texas_rrc/test_pressure_observation*.py`
 - [x] `scripts/legal/legal-sanity-scan.sh` passes before commit.
-- [x] Heavy raw, normalized, and curated data stays under `/mnt/ace` and is not
+- [x] Heavy raw, normalized, and curated data stays under `external-data` and is not
       committed to git.
 - [x] Code-stage adversarial review is recorded before closeout.
 
@@ -626,7 +626,7 @@ Code-stage review is recorded at
 ## Implementation Evidence
 
 The implemented slice wrote direct-source Texas RRC pressure outputs under
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`:
+`external-data/modules/texas_rrc`:
 
 - 360 normalized pressure candidates
 - 48 curated pressure observations

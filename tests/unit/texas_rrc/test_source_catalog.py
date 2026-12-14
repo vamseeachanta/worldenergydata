@@ -118,8 +118,8 @@ def test_source_catalog_paths_stay_under_texas_rrc_ace_root():
     catalog = load_source_catalog()
 
     assert SOURCE_CATALOG_ROOT == Path(
-        "/mnt/ace/worldenergydata/data/modules/texas_rrc"
-    )
+        "external-data/modules/texas_rrc"
+    ).resolve()
     for entry in catalog.values():
         for field in ("raw_path", "normalized_path", "curated_path"):
             path = Path(entry[field])
@@ -136,8 +136,8 @@ def test_source_catalog_rejects_paths_outside_texas_rrc_ace_root():
             "format": "csv",
             "refresh_cadence": "nightly",
             "raw_path": "/tmp/raw",
-            "normalized_path": "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/bad",
-            "curated_path": "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/bad",
+            "normalized_path": "external-data/modules/texas_rrc/normalized/bad",
+            "curated_path": "external-data/modules/texas_rrc/curated/bad",
             "availability_status": "available",
             "download_strategy": "unsupported_live_refresh",
             "source_of_record": True,
@@ -205,4 +205,4 @@ def test_source_catalog_docs_exist_and_label_partial_sources():
     assert "PDF" in source_text
     assert "PatchOps" in source_text
     assert "RRC EWA" in source_text
-    assert "/mnt/ace/worldenergydata/data/modules/texas_rrc" in storage_text
+    assert "external-data/modules/texas_rrc" in storage_text

@@ -263,8 +263,8 @@ $ git log --format="%ai" --reverse | head -1
 
 ### ⚠️ Contact Information Discrepancy
 
-**Brochures show:** vamsee.achanta@aceengineer.com
-**Git config shows:** achantav@gmail.com
+**Brochures show:** support@aceengineer.com
+**Git config shows:** support@aceengineer.com
 
 **Action Required:** Verify which email should be used for marketing materials. The brochures currently use the aceengineer.com email.
 
@@ -339,7 +339,7 @@ $ git log --format="%ai" --reverse | head -1
    - [ ] Option C: Prioritize wind module development
 
 2. **Contact Email Verification:**
-   - [ ] Confirm which email to use: vamsee.achanta@aceengineer.com (currently in brochures) OR achantav@gmail.com (in git config)
+   - [ ] Confirm which email to use: support@aceengineer.com (currently in brochures) OR support@aceengineer.com (in git config)
    - [ ] Update all 8 brochures if email needs to change
 
 3. **Distribution:**

@@ -13,7 +13,7 @@ FDAS (Field Development Analysis System) is Roy's financial analysis codebase fo
 ## Current State
 
 ### Code Location
-`/home/vamsee/Downloads/FDAS_V30/` (source directory - 4 Python files, 1,749 total lines)
+`docs/modules/bsee/analysis/production/FDAS_V30/` (source directory - 4 Python files, 1,749 total lines)
 
 ### Key Files
 1. `generate_financial_summary.py` - Main financial engine

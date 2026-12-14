@@ -221,7 +221,7 @@ class TestImoConflictReconciliation:
             "IMO_NUMBER": "9275234",
             "DATA_SOURCE": "mcdermott_fleet",
         }
-        msiv = {"VESSEL_NAME": "Amazon", "DATA_SOURCE": "acma_msiv_md", "LOA_M": 156.0}
+        msiv = {"VESSEL_NAME": "Amazon", "DATA_SOURCE": "msiv_md", "LOA_M": 156.0}
         merged, conflicts = deduplicate_fleet_with_report([wed, msiv])
         assert len(merged) == 1
         assert merged[0]["IMO_NUMBER"] == "9275234"

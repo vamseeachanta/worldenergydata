@@ -29,7 +29,7 @@ import yaml
 
 from worldenergydata.hse.grounding_card import AnalysisSummary
 
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "../digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0

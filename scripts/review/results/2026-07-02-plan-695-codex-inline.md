@@ -78,7 +78,7 @@ revision while treating it as provenance rather than a missing-source condition.
 ## Required implementation watchpoints
 
 - Keep all publication output under
-  `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/`.
+  `external-data/modules/texas_rrc/curated/analysis/field_opportunities/`.
 - Add tests before implementation for scoring, architecture classes, quality
   penalties, output persistence, HTML rendering, and CLI wiring.
 - Ensure the CLI does not fetch PatchOps or network sources.

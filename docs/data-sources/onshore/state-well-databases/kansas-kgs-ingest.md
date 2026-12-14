@@ -26,7 +26,7 @@ Inputs (downloaded once — the proration file is frozen at 2013-10-08):
 | `kansas_proration_pressures.txt` | KCC gas proration program: per-well annual shut-in pressure, working pressure, open flow, adjusted deliverability | 14 MB |
 | `ks_wells.zip` → `ks_wells.txt` | Statewide wells master: KID, API, field, total depth, formation at TD, dates, status (516,206 wells) | 44 MB |
 
-Outputs under `/mnt/ace/worldenergydata/data/modules/kansas_kgs/`:
+Outputs under `external-data/modules/kansas_kgs/`:
 
 ```text
 raw/        manifest.json (sha256, source URL, size) + verbatim downloads

@@ -237,7 +237,7 @@ def convert_master_to_main(repo_path: Path) -> Tuple[str, Dict]:
 
 def main():
     """Main execution"""
-    base_dir = Path("/mnt/github/github")
+    base_dir = Path("..")
     
     # Get all repository directories
     repos = [d for d in base_dir.iterdir() 

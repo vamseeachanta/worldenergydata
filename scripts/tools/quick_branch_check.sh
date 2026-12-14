@@ -3,7 +3,7 @@
 echo "Checking branch status for all repositories..."
 echo "==========================================="
 
-cd /mnt/github/github
+cd ..
 
 for dir in */; do
     if [ -d "$dir/.git" ]; then

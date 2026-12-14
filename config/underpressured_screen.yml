@@ -9,32 +9,32 @@ inputs:
   # observations are virgin-era or depleted-era pressures — carried through to
   # outputs so the screen never silently conflates the two.
   - name: kansas_kgs_proration
-    path: /mnt/ace/worldenergydata/data/modules/kansas_kgs/curated/pressure/well_pressure_observations.parquet
+    path: external-data/modules/kansas_kgs/curated/pressure/well_pressure_observations.parquet
     schema: screen_v1
     state: KS
     era: depleted  # program starts 1996; Hugoton discovered 1922
   - name: texas_rrc_completion_packets
-    path: /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_well_pressure_observations.parquet
-    quality_path: /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_pressure_observation_quality.json
+    path: external-data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_well_pressure_observations.parquet
+    quality_path: external-data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_pressure_observation_quality.json
     schema: texas_rrc_pressure_v1
     state: TX
     era: completion_packet_screening
     require_usable_proxy: true
   - name: oklahoma_occ_completions
-    path: /mnt/ace/worldenergydata/data/modules/oklahoma_occ/curated/pressure/well_pressure_observations.parquet
-    quality_path: /mnt/ace/worldenergydata/data/modules/oklahoma_occ/curated/pressure/oklahoma_occ_pressure_observation_quality.json
+    path: external-data/modules/oklahoma_occ/curated/pressure/well_pressure_observations.parquet
+    quality_path: external-data/modules/oklahoma_occ/curated/pressure/oklahoma_occ_pressure_observation_quality.json
     schema: oklahoma_occ_completion_v1
     state: OK
     era: completion_test_2010_present
   - name: colorado_ecmc_production
-    path: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/curated/pressure/well_pressure_observations.parquet
-    quality_path: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/curated/pressure/colorado_ecmc_pressure_observation_quality.json
+    path: external-data/modules/colorado_ecmc/curated/pressure/well_pressure_observations.parquet
+    quality_path: external-data/modules/colorado_ecmc/curated/pressure/colorado_ecmc_pressure_observation_quality.json
     schema: colorado_ecmc_production_v1
     state: CO
     era: production_report_late_life
 
 output:
-  base_dir: /mnt/ace/worldenergydata/data/modules/pressure_screen/curated
+  base_dir: external-data/modules/pressure_screen/curated
 
 bhp_estimate:
   # Static gas-column correction for wellhead shut-in observations:

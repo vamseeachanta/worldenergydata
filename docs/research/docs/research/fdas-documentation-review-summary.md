@@ -63,7 +63,7 @@ AFTER:  "**Decision quality:** Improved investment decisions on $100M+ portfolio
 
 1. **Line 4: Path Reference** 🟡
    ```markdown
-   **Source:** `/home/vamsee/Downloads/FDAS_V30`
+   **Source:** `docs/modules/bsee/analysis/production/FDAS_V30`
    ```
    **Fix:** Add note: `(source directory - not renamed)`
 

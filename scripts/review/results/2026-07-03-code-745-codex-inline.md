@@ -4,7 +4,7 @@
 **Reviewer:** Codex inline
 **Date:** 2026-07-03
 **Scope:** Implementation diff for Colorado ECMC direct-source ingest,
-underpressured-screen integration, docs, live `/mnt/ace` refresh evidence, and
+underpressured-screen integration, docs, live `external-data` refresh evidence, and
 focused tests.
 
 ## Verdict
@@ -38,14 +38,14 @@ production fields.
 
 - `config/colorado_ecmc.yml` uses direct official ECMC download URLs only.
 - `src/worldenergydata/modules/state_regulators/colorado_ecmc/` writes raw,
-  manifest, normalized, curated, and quality artifacts under `/mnt/ace`.
+  manifest, normalized, curated, and quality artifacts under `external-data`.
 - `src/worldenergydata/analysis/underpressured_screen/observations.py` supports
   `colorado_ecmc_production_v1` and avoids `pd.concat` warnings for empty
   warned sources.
 - Unit tests cover source expansion, manifesting, production parsing, wells
   shapefile parsing, API normalization, deduplication, quality warnings,
   Colorado screen normalization, and empty-source loading.
-- Live run refreshed `/mnt/ace/worldenergydata/data/modules/colorado_ecmc` and
+- Live run refreshed `external-data/modules/colorado_ecmc` and
   produced:
   - `normalized_production_rows: 1060209`
   - `normalized_wells: 124332`

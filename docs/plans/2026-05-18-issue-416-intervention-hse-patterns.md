@@ -32,7 +32,7 @@ Not applicable — this is a synthesis/analysis memo, not standards implementati
 - Issue [#416](https://github.com/vamseeachanta/worldenergydata/issues/416) — created 2026-05-18T19:36:58Z; this is the implementation-tracking issue.
 - Issue [#403](https://github.com/vamseeachanta/worldenergydata/issues/403) — `feat(marketing): hurricane mooring risk-avoidance infographic from incident data` — status:working — closest pattern analog (same shape: incident-data-derived public artifact). Plan at `docs/plans/2026-05-12-issue-403-hurricane-mooring-risk-infographic.md` provides the metric-contract / matched-IDs / caveats template used here.
 - Issue [#363](https://github.com/vamseeachanta/worldenergydata/issues/363) — `feat(api): public Python query API for HSE module — parity with marine_safety surface` — plan-approved. Upstream of this work but NOT blocking — Phase 1 reads from current DB schema directly.
-- Issue [#366](https://github.com/vamseeachanta/worldenergydata/issues/366) — `feat(data): HSE bulk deduplication + ingest pipeline (unlocks 6.8 GB at /mnt/ace)` — plan-approved. When #366 ships, Phase 2 can re-run against expanded dataset; Phase 1 ships with current data and a "data-as-of" caveat.
+- Issue [#366](https://github.com/vamseeachanta/worldenergydata/issues/366) — `feat(data): HSE bulk deduplication + ingest pipeline (unlocks 6.8 GB at external-data)` — plan-approved. When #366 ships, Phase 2 can re-run against expanded dataset; Phase 1 ships with current data and a "data-as-of" caveat.
 - `data/modules/bsee/DATA_DICTIONARY.md` and `schema.yaml` — BSEE table/column conventions.
 - WRK-013 mishap analysis (above) — taxonomy definitions used in this memo.
 

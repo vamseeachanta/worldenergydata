@@ -47,7 +47,7 @@ ran inline in the Codex session rather than as a spawned cross-provider review.
 
 ## Verification
 
-- `PYTHONPATH="$(printf '%s:' packages/*/src)src" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 timeout 360 /mnt/local-analysis/worldenergydata/.venv/bin/python -m pytest -o addopts='' --noconftest tests/unit/texas_rrc -q`:
+- `PYTHONPATH="$(printf '%s:' packages/*/src)src" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 timeout 360 ./.venv/bin/python -m pytest -o addopts='' --noconftest tests/unit/texas_rrc -q`:
   `395 passed`.
 - `uv run ruff check ...`: `All checks passed!`
 - `uv run ruff format --check ...`: `11 files already formatted`.

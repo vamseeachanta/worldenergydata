@@ -56,12 +56,12 @@ tests, structured HTML parsing, source URL lineage, parser row counts, and a
 fail-closed decision report. Production-scale resilience is deferred to a
 follow-up ingest issue if the endpoint proves viable.
 
-### Finding 5: `/mnt/ace` output could become untracked residue
+### Finding 5: `external-data` output could become untracked residue
 
-**Risk:** Live source-scout data belongs under `/mnt/ace`, but the closeout must
+**Risk:** Live source-scout data belongs under `external-data`, but the closeout must
 not imply repository artifacts include raw HTML samples.
 
-**Disposition:** Controlled. The plan separates repo docs/tests from `/mnt/ace`
+**Disposition:** Controlled. The plan separates repo docs/tests from `external-data`
 raw/parsed/report outputs and requires manifesting.
 
 ## Required Review-State Checks

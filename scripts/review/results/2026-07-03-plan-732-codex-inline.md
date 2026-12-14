@@ -41,7 +41,7 @@
 5. **MINOR - Plan-time exact output counts must not become hardcoded tests.**
 
    The plan uses current counts as resource intelligence but requires tests on
-   structure and participation, not fixed live counts. Live `/mnt/ace` counts
+   structure and participation, not fixed live counts. Live `external-data` counts
    may change if direct-source snapshots are refreshed.
 
 ## Required Constraints For Implementation
@@ -51,7 +51,7 @@
   without requiring any specific Texas field tier.
 - Normalize source-specific schemas before BHP estimation or field ranking.
 - Propagate #709 quality warnings into the screen summary.
-- Keep generated `/mnt/ace` outputs out of git.
+- Keep generated `external-data` outputs out of git.
 
 ## Review Result
 

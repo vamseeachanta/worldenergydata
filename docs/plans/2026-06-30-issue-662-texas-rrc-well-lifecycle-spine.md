@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/662
 **Status:** plan-review
-**Tier:** T2 (multi-source normalization, CLI, `/mnt/ace` output contract, tests)
+**Tier:** T2 (multi-source normalization, CLI, `external-data` output contract, tests)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -21,7 +21,7 @@ written before production code.
 Issue dependencies [#660](https://github.com/vamseeachanta/worldenergydata/issues/660)
 and [#661](https://github.com/vamseeachanta/worldenergydata/issues/661) are closed
 as completed. The implementation will consume only official Texas RRC raw
-snapshots refreshed into `/mnt/ace/worldenergydata/data/modules/texas_rrc`; it
+snapshots refreshed into `external-data/modules/texas_rrc`; it
 will not depend on PatchOps, EWA scraping, LinkedIn content, or third-party
 scraper code for durable outputs.
 
@@ -46,7 +46,7 @@ capture these lifecycle signals without joining production volumes.
 ### Current code shape
 
 - `source_catalog.yml` already defines official source IDs, refresh cadence,
-  raw paths, normalized paths, and curated paths under `/mnt/ace`.
+  raw paths, normalized paths, and curated paths under `external-data`.
 - `raw_refresh.py`, `raw_directory.py`, `godrive.py`, and the Texas RRC CLI
   already refresh official single-file and directory snapshots.
 - `WellProcessor` and `PermitProcessor` already contain useful API, date,
@@ -66,7 +66,7 @@ capture these lifecycle signals without joining production volumes.
 - Report duplicate APIs, missing field/lease/operator IDs, invalid coordinates,
   impossible date ordering, and partial-source gaps.
 - Write offline-loadable curated CSV and JSON manifest outputs under the Texas
-  RRC `/mnt/ace` tree.
+  RRC `external-data` tree.
 - Add a CLI command that normalizes already-refreshed raw snapshots without
   touching the network.
 
@@ -99,7 +99,7 @@ The deliverable will produce a deterministic Texas RRC well lifecycle spine
 from local official raw snapshots, centered on `api14`, written under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine/
+external-data/modules/texas_rrc/curated/well_lifecycle/spine/
   well_lifecycle_spine.csv
   well_lifecycle_quality.json
   manifest.json
@@ -190,7 +190,7 @@ containing `wellbores: pd.DataFrame`, `permits: pd.DataFrame`,
 `completions: pd.DataFrame`, and `source_gaps: Sequence[str]`, plus the public
 function `load_lifecycle_inputs(raw_root: Path) -> LifecycleInputFrames`.
 
-The readers will only inspect local files under the configured `/mnt/ace`
+The readers will only inspect local files under the configured `external-data`
 root. They will reject network URLs and paths outside the configured root. ZIP
 readers will process CSV, TXT, DAT, and tabular ASCII members with delimiter
 sniffing; unknown non-tabular members will be skipped and reported in the
@@ -276,14 +276,14 @@ written. The task will pass with:
 uv run pytest tests/unit/texas_rrc/test_lifecycle_quality.py -q
 ```
 
-### Task 6 - Write curated `/mnt/ace` outputs atomically
+### Task 6 - Write curated `external-data` outputs atomically
 
 Create `tests/unit/texas_rrc/test_lifecycle_io.py` with failing tests that
 assert:
 
 - outputs are written under
   `curated/well_lifecycle/spine/` relative to the configured Texas RRC root.
-- a root outside `/mnt/ace/worldenergydata/data/modules/texas_rrc` is rejected
+- a root outside `external-data/modules/texas_rrc` is rejected
   unless tests pass an explicit temporary root override.
 - writes stage into `.staging-lifecycle-spine-*` and promote only after CSV,
   quality JSON, and manifest JSON are all complete.
@@ -323,7 +323,7 @@ Add `docs/data-sources/onshore/texas-rrc/well-lifecycle-spine.md` documenting:
 - lifecycle refresh order: `refresh` raw snapshots first, then
   `normalize-lifecycle`
 - official source families and refresh cycles
-- `/mnt/ace` output paths
+- `external-data` output paths
 - offline loading command
 - quality JSON meaning
 - known exclusions for production allocation, GIS/pipeline metrics, and
@@ -362,7 +362,7 @@ Run the package import smoke:
 uv run python -c "from worldenergydata.texas_rrc.lifecycle import build_lifecycle_spine; print(build_lifecycle_spine)"
 ```
 
-Run the lifecycle dry-run against the configured `/mnt/ace` root when raw
+Run the lifecycle dry-run against the configured `external-data` root when raw
 snapshots are available:
 
 ```bash

@@ -15,8 +15,8 @@ set -uo pipefail
 # Central state: always save to workspace-hub for unified RAGS analysis
 # Auto-detect workspace-hub path (WSL vs Windows Git Bash)
 if [[ -z "${WORKSPACE_HUB:-}" ]]; then
-    if [[ -d "/mnt/github/workspace-hub" ]]; then
-        WORKSPACE_HUB="/mnt/github/workspace-hub"
+    if [[ -d "../workspace-hub" ]]; then
+        WORKSPACE_HUB="../workspace-hub"
     elif [[ -d "/d/workspace-hub" ]]; then
         WORKSPACE_HUB="/d/workspace-hub"
     else

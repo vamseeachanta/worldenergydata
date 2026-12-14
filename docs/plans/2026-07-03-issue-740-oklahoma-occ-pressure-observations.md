@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/740
 **Status:** implemented
-**Tier:** T2 (new direct-source state ingest, `/mnt/ace` raw snapshot, curated pressure observations, screen integration, docs)
+**Tier:** T2 (new direct-source state ingest, `external-data` raw snapshot, curated pressure observations, screen integration, docs)
 **Client:** N/A
 **Project:** worldenergydata onshore pressure screen
 **Lane:** codex
@@ -50,7 +50,7 @@ Official OCC evidence checked on 2026-07-03:
 | Source | Planning-time evidence | Implementation use |
 |---|---|---|
 | OCC Oil and Gas Data Files | https://oklahoma.gov/occ/divisions/oil-gas/oil-gas-data.html lists the "Monthly Well Completions Report" as daily `.xlsx` and links production records to Oklahoma Tax Commission | Source catalog and refresh metadata |
-| Completion workbook | `https://oklahoma.gov/content/dam/ok/en/occ/documents/og/ogdatafiles/completions-wells-formations-base.xlsx`; HEAD 200, `content-length: 76131895`, `last-modified: Tue, 30 Jun 2026 00:34:55 GMT` | `/mnt/ace/.../oklahoma_occ/raw/` snapshot |
+| Completion workbook | `https://oklahoma.gov/content/dam/ok/en/occ/documents/og/ogdatafiles/completions-wells-formations-base.xlsx`; HEAD 200, `content-length: 76131895`, `last-modified: Tue, 30 Jun 2026 00:34:55 GMT` | `external-data/.../oklahoma_occ/raw/` snapshot |
 | Completion dictionary | `https://oklahoma.gov/content/dam/ok/en/occ/documents/og/ogdatafiles/completions-wells-formations-data-dictionary.xlsx`; HEAD 200, `content-length: 43286`, `last-modified: Tue, 26 Aug 2025 15:33:40 GMT` | Schema validation and provenance |
 
 The implementation will use the official OCC direct URLs only. It will not use
@@ -74,7 +74,7 @@ tracked outside #740.
 Relevant existing patterns:
 
 - `src/worldenergydata/modules/state_regulators/kansas_kgs/pipeline.py`
-  writes `/mnt/ace` raw manifests, normalized parquet, curated pressure
+  writes `external-data` raw manifests, normalized parquet, curated pressure
   observations, and coverage stats.
 - `src/worldenergydata/modules/state_regulators/kansas_kgs/parsers.py`
   isolates source-format parsing from pipeline orchestration.
@@ -107,7 +107,7 @@ Relevant existing patterns:
 The approved implementation will create or refresh:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/oklahoma_occ/
+external-data/modules/oklahoma_occ/
   raw/
     completions-wells-formations-base.xlsx
     completions-wells-formations-data-dictionary.xlsx
@@ -124,7 +124,7 @@ The approved implementation will create or refresh:
 The approved screen run will refresh:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/pressure_screen/curated/
+external-data/modules/pressure_screen/curated/
   well_screen_earliest.parquet
   underpressured_field_ranking.parquet
   screen_summary.json
@@ -231,7 +231,7 @@ for Oklahoma until pre-2010/Form 1016 pressure evidence is available.
    participation gate with `min_wells: 1`.
 4. Re-run the focused screen tests and commit only adapter/config/test changes.
 
-### Task 4: Refresh live `/mnt/ace` outputs and documentation
+### Task 4: Refresh live `external-data` outputs and documentation
 
 **Files:**
 
@@ -247,7 +247,7 @@ for Oklahoma until pre-2010/Form 1016 pressure evidence is available.
      --config config/oklahoma_occ.yml
    ```
 
-2. Verify the `/mnt/ace` outputs exist and quality stats are internally
+2. Verify the `external-data` outputs exist and quality stats are internally
    consistent:
 
    ```bash
@@ -256,7 +256,7 @@ for Oklahoma until pre-2010/Form 1016 pressure evidence is available.
    import json
    import pandas as pd
 
-   base = Path('/mnt/ace/worldenergydata/data/modules/oklahoma_occ')
+   base = Path('external-data/modules/oklahoma_occ')
    obs = pd.read_parquet(base / 'curated/pressure/well_pressure_observations.parquet')
    quality = json.loads((base / 'curated/pressure/oklahoma_occ_pressure_observation_quality.json').read_text())
    assert len(obs) == quality['curated_count']
@@ -274,7 +274,7 @@ for Oklahoma until pre-2010/Form 1016 pressure evidence is available.
      --config config/underpressured_screen.yml
    ```
 
-4. Update docs with live counts, refresh cadence, `/mnt/ace` paths, and source
+4. Update docs with live counts, refresh cadence, `external-data` paths, and source
    limitations. The docs will explicitly say that Oklahoma production remains
    at OTC and that Form 1016 is deferred to an OCR/imaging issue.
 5. Run focused tests, formatting, legal scan, and commit docs plus any live-run
@@ -303,7 +303,7 @@ bash scripts/legal/legal-sanity-scan.sh
 ```
 
 PR closeout will also include GitHub Actions status and an issue comment with
-live row counts, files refreshed under `/mnt/ace`, residual source limitations,
+live row counts, files refreshed under `external-data`, residual source limitations,
 and follow-on recommendations.
 
 ## Risks and Controls

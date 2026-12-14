@@ -12,7 +12,7 @@ RED='\033[0;31m'
 PURPLE='\033[0;35m'
 NC='\033[0m'
 
-WORKSPACE_ROOT="/mnt/github/workspace-hub"
+WORKSPACE_ROOT="../workspace-hub"
 REGISTRY_FILE="$WORKSPACE_ROOT/config/ai_agents/ai-agents-registry.json"
 
 # Usage function

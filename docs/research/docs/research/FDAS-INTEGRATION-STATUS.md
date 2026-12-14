@@ -33,7 +33,7 @@
 
 ### Source Code Analysis ✅
 
-**Location:** `/home/vamsee/Downloads/FDAS_V30/`
+**Location:** `docs/modules/bsee/analysis/production/FDAS_V30/`
 
 **4 Core Python Files Analyzed:**
 1. `generate_financial_summary.py` (474 lines) - NPV/MIRR engine
@@ -300,7 +300,7 @@ docs/research/
 
 ### Source Code
 ```
-/home/vamsee/Downloads/FDAS_V30/
+docs/modules/bsee/analysis/production/FDAS_V30/
 ├── generate_financial_summary.py      # Financial engine
 ├── build_multi_year_lease_matrix1.py  # Production processing
 ├── ogora_to_chronological.py          # Chronological analysis

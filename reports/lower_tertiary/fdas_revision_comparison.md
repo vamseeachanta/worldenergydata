@@ -12,7 +12,7 @@
 | **V50** | 2026-06-26 | Roy's refreshed scripts + inputs (file vintage 2026-06-26; coincides with World Oil Part 3). Scripts + inputs **only** — no result workbooks shipped. |
 | **wed** | 2026-07-06 | This repository — the canonical target. Reproduces V30 and carries the extended V50 window on one code path. |
 
-Both source archives are backed up at `/mnt/ace/worldenergydata/reference/fdas_revisions/{v30,v50}/` (zips + extracted).
+Both source archives are backed up at `external-data/reference/fdas_revisions/{v30,v50}/` (zips + extracted).
 
 ---
 
@@ -407,6 +407,6 @@ The D&C layer needs nothing — it is already identical and version-independent,
 
 ## 8. Provenance
 
-- Source archives: `/mnt/ace/worldenergydata/reference/fdas_revisions/{v30,v50}/` (original zips + extracted).
+- Source archives: `external-data/reference/fdas_revisions/{v30,v50}/` (original zips + extracted).
 - Revision dates confirmed against Gmail (Roy Shilling threads, Sept 2025 and June 2026) and file vintages.
 - Every reconciliation number above is drawn from the shipped V30 workbook and the wed reports (`v30_vs_v50_comparison.md`, `v30_repeatability_report.md`, `field_economics_*_v50.md`); the 13-cell assumptions diff was recomputed cell-by-cell from the two `lease_assumptions.xlsx` files.

@@ -8,7 +8,8 @@ from urllib.parse import urlparse
 
 import yaml
 
-SOURCE_CATALOG_ROOT = Path("/mnt/ace/worldenergydata/data/modules/texas_rrc")
+_CATALOG_PREFIX = Path("external-data/modules/texas_rrc")
+SOURCE_CATALOG_ROOT = _CATALOG_PREFIX.resolve()
 SOURCE_CATALOG_PATH = Path(__file__).parent / "data" / "source_catalog.yml"
 
 REQUIRED_SOURCE_FIELDS = {
@@ -47,6 +48,13 @@ def load_source_catalog(path: Path | None = None) -> dict[str, dict[str, Any]]:
     if not isinstance(catalog, dict):
         raise ValueError("Texas RRC source catalog must contain a 'sources' mapping")
 
+    # Resolve the bundled portable references before enforcing containment.
+    for entry in catalog.values():
+        if isinstance(entry, dict):
+            for field in ("raw_path", "normalized_path", "curated_path"):
+                value = entry.get(field)
+                if isinstance(value, str) and Path(value).is_relative_to(_CATALOG_PREFIX):
+                    entry[field] = str(Path(value).resolve())
     validate_source_catalog(catalog)
     return catalog
 

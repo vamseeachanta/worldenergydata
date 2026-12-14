@@ -15,7 +15,7 @@ This guide explains how to retrieve production data for all leases in the FDAS V
 
 ```bash
 # From project root
-cd /mnt/github/workspace-hub/worldenergydata
+cd .
 
 # Run the production retrieval script
 python3 scripts/get_production_by_fdas_leases.py

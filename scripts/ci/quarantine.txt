@@ -56,7 +56,7 @@ tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[
 tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[annotate-declared-annotate]
 tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[None-None]
 
-# per-subtree data symlinks missing where /mnt/ace/worldenergydata exists (self-hosted hosts) — issue #1804
+# per-subtree data symlinks missing where external-data exists (self-hosted hosts) — issue #1804
 tests/integration/test_data_symlink.py::test_relocated_subtrees_resolve_to_ace
 tests/integration/test_data_symlink.py::test_bsee_bin_accessible_via_symlink
 tests/integration/test_data_symlink.py::test_hse_raw_accessible_via_symlink

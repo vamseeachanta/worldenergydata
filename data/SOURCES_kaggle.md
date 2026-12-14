@@ -6,9 +6,9 @@
 
 | # | Kaggle slug | Module | Files | Total size | License | Stored in git? |
 |---|---|---|---|---|---|---|
-| 1 | [ihmstefanini/industrial-safety-and-health-analytics-database](https://www.kaggle.com/datasets/ihmstefanini/industrial-safety-and-health-analytics-database) | hse | 3 (1 PNG + 2 CSV) | ~338 KB | CC0-1.0 | No (`/mnt/ace` via symlink) |
-| 2 | [jaimeshaker/osha-work-related-fatalities](https://www.kaggle.com/datasets/jaimeshaker/osha-work-related-fatalities) | hse | 1 CSV | ~1.7 MB | CC0-1.0 | No (`/mnt/ace` via symlink) |
-| 3 | [energysafetystat/oil-facility-accidents-2010-present](https://www.kaggle.com/datasets/energysafetystat/oil-facility-accidents-2010-present) | hse | 1 CSV | ~3.2 MB | CC0-1.0 | No (`/mnt/ace` via symlink) |
+| 1 | [ihmstefanini/industrial-safety-and-health-analytics-database](https://www.kaggle.com/datasets/ihmstefanini/industrial-safety-and-health-analytics-database) | hse | 3 (1 PNG + 2 CSV) | ~338 KB | CC0-1.0 | No (`external-data` via symlink) |
+| 2 | [jaimeshaker/osha-work-related-fatalities](https://www.kaggle.com/datasets/jaimeshaker/osha-work-related-fatalities) | hse | 1 CSV | ~1.7 MB | CC0-1.0 | No (`external-data` via symlink) |
+| 3 | [energysafetystat/oil-facility-accidents-2010-present](https://www.kaggle.com/datasets/energysafetystat/oil-facility-accidents-2010-present) | hse | 1 CSV | ~3.2 MB | CC0-1.0 | No (`external-data` via symlink) |
 | 4 | [usdot/pipeline-accidents](https://www.kaggle.com/datasets/usdot/pipeline-accidents) | pipeline_safety | 1 CSV | ~887 KB | CC0-1.0 | **Yes** (committed) |
 | 5 | [muhammadwaqas023/predictive-maintenance-oil-and-gas-pipeline-data](https://www.kaggle.com/datasets/muhammadwaqas023/predictive-maintenance-oil-and-gas-pipeline-data) | pipeline | 1 CSV | ~70 KB | **MIT** (attribution) | **Yes** (committed) |
 
@@ -22,7 +22,7 @@ Per-dataset details:
 ## Placement rule
 
 Driven by repo plumbing, not raw size:
-- `data/modules/hse/raw/` is a **symlink to `/mnt/ace/...`** and gitignored — anything written under it auto-routes to `/mnt/ace` and stays out of git
+- `data/modules/hse/raw/` is a **symlink to `external-data/...`** and gitignored — anything written under it auto-routes to `external-data` and stays out of git
 - `data/modules/pipeline_safety/raw/` is a real directory, only `phmsa/extracted/*.{xlsx,pdf}` are gitignored — small CSVs land in-repo and are committed
 
 For datasets >100 MB the `LOCAL_DATA_PATTERN.md` deterministic-refresh-script pattern applies; none of the 2026-05-05 batch hit that threshold.
@@ -59,7 +59,7 @@ kaggle datasets list -s "oil and gas" --sort-by votes -p 1 --csv | head -40
 
 | Slug | Size | Module fit | Why it's interesting |
 |---|---|---|---|
-| `afrniomelo/3w-dataset` | **1.8 GB** | new (drilling/operational) | Petrobras-released *3W* — real-world undesirable events in oil wells; ML/anomaly-detection corpus. Needs `/mnt/ace` per `LOCAL_DATA_PATTERN.md`. |
+| `afrniomelo/3w-dataset` | **1.8 GB** | new (drilling/operational) | Petrobras-released *3W* — real-world undesirable events in oil wells; ML/anomaly-detection corpus. Needs `external-data` per `LOCAL_DATA_PATTERN.md`. |
 | `garystafford/environmental-sensor-data-132k` | 7 MB | hse / iot | IoT sensor telemetry, 132k rows; predictive-maintenance training. |
 | `mabusalah/brent-oil-prices` | 40 KB | oil_price | Brent crude historical price series. |
 | `mruanova/us-gasoline-and-diesel-retail-prices-19952021` | 39 KB | oil_price | US retail gasoline/diesel prices 1995–2021. |
@@ -68,14 +68,14 @@ kaggle datasets list -s "oil and gas" --sort-by votes -p 1 --csv | head -40
 | `jordancarlen/100-years-oil-production` | 5 KB | eia_us | Historical US oil production, 100+ years. |
 | `ahmedelbashir99/drilling-log-dataset` | 6 KB | drilling | Drilling logs (small, demo-scale). |
 | `sobhanmohammadids/drilling-well-production-data` | 328 KB | drilling | Well production data, useful for type-curve work. |
-| `cathetorres/geospatial-environmental-and-socioeconomic-data` | **2.4 GB** | new (geospatial) | Cross-domain environmental/socioeconomic geospatial layer. Needs `/mnt/ace`. |
-| `mauriciy/daily-spanish-gas-prices` | **1.7 GB** | oil_price | Daily prices across Spanish gas stations 2007–2023. Needs `/mnt/ace`. |
+| `cathetorres/geospatial-environmental-and-socioeconomic-data` | **2.4 GB** | new (geospatial) | Cross-domain environmental/socioeconomic geospatial layer. Needs `external-data`. |
+| `mauriciy/daily-spanish-gas-prices` | **1.7 GB** | oil_price | Daily prices across Spanish gas stations 2007–2023. Needs `external-data`. |
 | `umerhaddii/exxon-mobil-stock-price-data` | 421 KB | financial / cost | Exxon stock 2025; useful for E&P-cost benchmarking. |
 
 **Triage rule** before ingesting any of the above:
 1. Confirm a downstream consumer exists (a module, a notebook, a planned analysis). Don't ingest "because it's there".
 2. Check license — CC0/MIT/Apache → fine; CC-BY → preserves attribution; CC-BY-NC / "Other" / unspecified → review per `.claude/rules/calc-citation-contract.md` deny-list.
-3. Apply the size routing rule: `<100 MB` + non-symlinked module dir → repo; `>100 MB` or symlinked module → `/mnt/ace` with refresh-script + `.gitkeep`.
+3. Apply the size routing rule: `<100 MB` + non-symlinked module dir → repo; `>100 MB` or symlinked module → `external-data` with refresh-script + `.gitkeep`.
 
 ## License notes
 

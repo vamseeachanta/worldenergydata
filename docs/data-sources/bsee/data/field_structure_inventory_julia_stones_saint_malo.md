@@ -14,7 +14,7 @@ where the joins are strong or weak.
 
 All inspected tables are pandas-pickled DataFrames under:
 
-`/mnt/ace/worldenergydata/data/modules/bsee/bin/`
+`external-data/modules/bsee/bin/`
 
 Primary join anchor:
 

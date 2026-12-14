@@ -39,7 +39,7 @@ def test_default_root(monkeypatch):
 
     monkeypatch.delenv("WORLDENERGYDATA_SPEC_PDF_ROOT", raising=False)
     assert resolve_spec_pdf_root() == Path(
-        "/mnt/ace/worldenergydata/data/modules/vessel_fleet/raw/spec_pdfs"
+        "external-data/modules/vessel_fleet/raw/spec_pdfs"
     )
 
 
@@ -190,7 +190,7 @@ def test_empty_env_uses_default(monkeypatch):
 
     monkeypatch.setenv("WORLDENERGYDATA_SPEC_PDF_ROOT", "")
     assert resolve_spec_pdf_root() == Path(
-        "/mnt/ace/worldenergydata/data/modules/vessel_fleet/raw/spec_pdfs"
+        "external-data/modules/vessel_fleet/raw/spec_pdfs"
     )
 
 

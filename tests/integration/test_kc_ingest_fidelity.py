@@ -31,7 +31,7 @@ Two fidelity anchors pin that ingest:
    ``tests/unit/bsee/analysis/test_war_rig_days.py`` against the domain
    owner's hand-worked numbers.
 
-Runs the real extractor against the real share; skipped when /mnt/ace is not
+Runs the real extractor against the real share; skipped when external-data is not
 mounted (e.g., CI).
 """
 
@@ -51,7 +51,7 @@ FDAS_DIR = (
 SCRIPT = FDAS_DIR / "extract_drilling_completion_days.py"
 LEASES = FDAS_DIR / "leases_v21_kc.csv"
 
-WAR_BIN_DIR = Path("/mnt/ace/worldenergydata/data/modules/bsee/bin/war")
+WAR_BIN_DIR = Path("external-data/modules/bsee/bin/war")
 WAR_MAIN = WAR_BIN_DIR / "mv_war_main.bin"
 WAR_BOREHOLES = WAR_BIN_DIR / "mv_war_boreholes_view.bin"
 WAR_REMARKS = WAR_BIN_DIR / "mv_war_main_prop_remark.bin"
@@ -59,10 +59,10 @@ WAR_REMARKS = WAR_BIN_DIR / "mv_war_main_prop_remark.bin"
 pytestmark = pytest.mark.slow
 
 # Only the extraction tests need the share; the leases-CSV integrity test
-# must keep running in CI where /mnt/ace is absent.
+# must keep running in CI where external-data is absent.
 requires_share = pytest.mark.skipif(
     not WAR_MAIN.exists(),
-    reason="raw WAR .bin share not mounted at /mnt/ace",
+    reason="raw WAR .bin share not mounted at external-data",
 )
 
 BUCKSKIN_LEASES = {"G25806", "G25813", "G25814", "G25815", "G25823", "G32650"}

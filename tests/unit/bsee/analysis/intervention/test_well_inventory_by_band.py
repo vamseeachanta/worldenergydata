@@ -20,7 +20,7 @@ from worldenergydata.bsee.analysis.intervention.well_inventory_by_band import (
 )
 
 _REAL_REGISTRY = Path(
-    "/mnt/ace/worldenergydata/data/modules/bsee/bin/permstruc/mv_subsea_boreholes.bin"
+    "external-data/modules/bsee/bin/permstruc/mv_subsea_boreholes.bin"
 )
 
 
@@ -111,7 +111,7 @@ class TestModuServicingBands:
 
 @pytest.mark.skipif(
     not _REAL_REGISTRY.exists(),
-    reason="BSEE subsea-borehole registry not available (no /mnt/ace data)",
+    reason="BSEE subsea-borehole registry not available (no external-data data)",
 )
 class TestRealData:
     def test_known_on_record_band_counts(self):

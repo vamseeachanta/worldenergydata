@@ -1,10 +1,10 @@
 # AI Guidelines
 
-Please follow [AI Guidelines directory](https://github.com/vamseeachanta/pyproject-starter/tree/master/.ai)
+Please follow [AI Guidelines directory](https://github.com/vamseeachanta/example-starter/tree/master/.ai)
 for all development work.
 
 ## Specific Sections
-- [Python programming](https://github.com/vamseeachanta/pyproject-starter/blob/master/.ai/code-guidance/AI_ASSISTANT-PYTHON-BASIC.md)
+- [Python programming](https://github.com/vamseeachanta/example-starter/blob/master/.ai/code-guidance/AI_ASSISTANT-PYTHON-BASIC.md)
 
 
 ## AI Assistant Configuration

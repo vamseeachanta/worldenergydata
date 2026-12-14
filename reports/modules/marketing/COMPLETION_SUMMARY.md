@@ -224,8 +224,8 @@ The worldenergydata marketing brochure project has been completed successfully a
 **Decision:** Keep aceengineer.com (Option A - RECOMMENDED)
 
 **Current State:**
-- All 7 brochures use: `vamsee.achanta@aceengineer.com`
-- Git config uses: `achantav@gmail.com`
+- All 7 brochures use: `support@aceengineer.com`
+- Git config uses: `support@aceengineer.com`
 - All brochures are consistent with each other
 
 **Rationale:**
@@ -300,7 +300,7 @@ python scripts/reporting/generate_marketing_brochures.py --pdf
 ### Code Review Standards Met
 - ✅ All brochures 2,974 - 3,344 bytes (adequate size)
 - ✅ Required sections present (Overview, Key Capabilities, Key Benefits)
-- ✅ Email consistency (vamsee.achanta@aceengineer.com across all)
+- ✅ Email consistency (support@aceengineer.com across all)
 - ✅ Repository statistics included (3 years, 4 modules, 258 tests, 816 files)
 - ✅ About WorldEnergyData section in all brochures
 - ✅ Git working tree clean
@@ -548,7 +548,7 @@ Lines: 1 insertion(+), 89 deletions(-)
 ## Contact Information
 
 **For Questions or Improvements:**
-- **Email:** vamsee.achanta@aceengineer.com
+- **Email:** support@aceengineer.com
 - **Repository:** github.com/vamseeachanta/worldenergydata
 
 ---

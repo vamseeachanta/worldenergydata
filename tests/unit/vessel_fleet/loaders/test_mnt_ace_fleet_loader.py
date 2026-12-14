@@ -1,14 +1,15 @@
-# ABOUTME: Tests for the /mnt/ace fleet loader (heavy-lift CSV snapshots +
+# ABOUTME: Tests for the external-data fleet loader (heavy-lift CSV snapshots +
 # ABOUTME: MSIV markdown DB ingestion into the vessel-fleet schema, issue #595.
 """Tests for ``mnt_ace_fleet_loader``.
 
 CI-safe: synthetic CSV/markdown fixtures written to ``tmp_path`` exercise the
 normalisation, reconciliation, and markdown-table parsing. One skip-if-missing
-test runs against the real off-repo data under ``/mnt/ace``.
+test runs against the real off-repo data under ``external-data``.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -241,19 +242,19 @@ class TestCombine:
         assert ld.combine() == []
 
 
-# --- Real-data integration (skipped when /mnt/ace is not mounted) -----------
+# --- Real-data integration (skipped when external-data is not mounted) -----------
 
-_REAL_HL_DIR = Path("/mnt/ace/frontierdeepwater/data/processed/vessel-fleet")
-_REAL_MSIV_DIR = Path("/mnt/ace/acma-projects/B1535/data/vessels/msiv")
+_REAL_HL_DIR = Path("external-data/processed/vessel-fleet")
+_REAL_MSIV_DIR = Path(os.environ.get("WED_MSIV_DIR") or "external-data/vessels/msiv")
 
 
 @pytest.mark.skipif(
     not (_REAL_HL_DIR.is_dir() and _REAL_MSIV_DIR.is_dir()),
-    reason="off-repo /mnt/ace fleet data not mounted",
+    reason="off-repo external-data fleet data not mounted",
 )
 def test_real_mnt_ace_data_combines():
     out = ld.combine(heavy_lift_dir=_REAL_HL_DIR, msiv_dir=_REAL_MSIV_DIR)
-    assert out, "expected records from real /mnt/ace fleet data"
+    assert out, "expected records from real external-data fleet data"
     # every record has the required name + provenance
     for rec in out:
         assert rec["VESSEL_NAME"]

@@ -5,7 +5,7 @@ every CSV, parquet, Excel, binary, and zip file it finds.  Metadata such
 as column names, row counts, file sizes, and inferred business domains
 are extracted without loading entire files into memory.
 
-Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
+Supports external data roots (e.g. ``external-data/``)
 via the ``--external-data-root`` flag or the ``WED_DATA_ROOT`` env var.
 When an external root is provided, its ``modules/`` subtree is merged
 with the in-repo ``data/modules/`` so that large binary and raw data
@@ -15,8 +15,8 @@ Usage:
     uv run python scripts/generate_data_catalog.py
     uv run python scripts/generate_data_catalog.py --module bsee
     uv run python scripts/generate_data_catalog.py --format json
-    uv run python scripts/generate_data_catalog.py --external-data-root /mnt/ace/worldenergydata/data
-    WED_DATA_ROOT=/mnt/ace/worldenergydata/data uv run python scripts/generate_data_catalog.py
+    uv run python scripts/generate_data_catalog.py --external-data-root external-data
+    WED_DATA_ROOT=external-data uv run python scripts/generate_data_catalog.py
 """
 
 from __future__ import annotations
@@ -156,7 +156,7 @@ class DataCatalogGenerator:
     Args:
         project_root: Path to the worldenergydata project root.
         external_data_root: Optional path to an external data directory
-            (e.g. ``/mnt/ace/worldenergydata/data/``).  When provided,
+            (e.g. ``external-data/``).  When provided,
             its ``modules/`` subtree is merged into the scan.
         follow_symlinks: Whether to follow symlinks during directory
             traversal (default ``True``).
@@ -768,7 +768,7 @@ def _resolve_external_root(cli_value: str | None) -> Path | None:
     path_str = cli_value or os.environ.get("WED_DATA_ROOT")
     if not path_str:
         # Auto-detect common locations
-        default = Path("/mnt/ace/worldenergydata/data")
+        default = Path("external-data")
         if default.is_dir():
             return default
         return None
@@ -788,8 +788,8 @@ def main() -> None:
     parser.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
+        help="Path to external data directory (e.g. external-data). "
+        "Also reads WED_DATA_ROOT env var. Auto-detects external-data if present.",
     )
     parser.add_argument(
         "--follow-symlinks",

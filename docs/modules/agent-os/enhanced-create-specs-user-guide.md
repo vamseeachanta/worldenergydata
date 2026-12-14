@@ -211,11 +211,11 @@ The enhanced workflow integrates with the AssetUtilities hub to share components
 
 #### Supported Repositories
 
-**Engineering:** aceengineer-website, aceengineercode, digitalmodel, energy, rock-oil-field, saipem
-**Project Management:** acma-projects, client_projects, investments, teamresumes
-**Infrastructure:** assethold, pyproject-starter, worldenergydata
-**Development:** ai-native-traditional-eng
-**Documentation:** frontierdeepwater, OGManufacturing
+**Engineering:** aceengineer-website, example-engineering, digitalmodel, energy, example-field, example-contractor
+**Project Management:** example-project, example-projects, example-finance, example-profiles
+**Infrastructure:** assethold, example-starter, worldenergydata
+**Development:** example-research
+**Documentation:** example-offshore, example-manufacturing
 
 #### Reference Patterns
 

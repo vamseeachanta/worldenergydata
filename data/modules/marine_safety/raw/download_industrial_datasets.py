@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 import time
 
-BASE_DIR = Path("/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw")
+BASE_DIR = Path("./data/modules/marine_safety/raw")
 DOWNLOAD_LOG = []
 
 def log_download(source, status, details):

@@ -76,7 +76,7 @@ def test_write_field_development_outputs_rejects_non_ace_root_by_default(tmp_pat
         assess_field_development_quality,
     )
 
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match="external-data"):
         write_field_development_outputs(
             _metrics(),
             assess_field_development_quality(_metrics(), _inputs()),

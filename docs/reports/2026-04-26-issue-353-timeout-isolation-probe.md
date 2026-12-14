@@ -5,7 +5,7 @@ Read-only diagnostic probe. No implementation changes.
 ## venv print
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'print('"'"'hello'"'"')'
+./.venv/bin/python -c 'print('"'"'hello'"'"')'
 ```
 
 - exit_code: 0
@@ -31,7 +31,7 @@ uv run python -c 'print('"'"'hello'"'"')'
 ## import pandas
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import pandas; print("pandas ok")'
+./.venv/bin/python -c 'import pandas; print("pandas ok")'
 ```
 
 - exit_code: 0
@@ -44,7 +44,7 @@ pandas ok
 ## import requests
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import requests; print("requests ok")'
+./.venv/bin/python -c 'import requests; print("requests ok")'
 ```
 
 - exit_code: 0
@@ -57,7 +57,7 @@ requests ok
 ## import package
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata; print("wed ok")'
+./.venv/bin/python -c 'import worldenergydata; print("wed ok")'
 ```
 
 - exit_code: 0
@@ -70,7 +70,7 @@ wed ok
 ## import scheduler package
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata.scheduler; print("scheduler package ok")'
+./.venv/bin/python -c 'import worldenergydata.scheduler; print("scheduler package ok")'
 ```
 
 - exit_code: 0
@@ -83,7 +83,7 @@ scheduler package ok
 ## import scheduler config
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata.scheduler.config; print("config ok")'
+./.venv/bin/python -c 'import worldenergydata.scheduler.config; print("config ok")'
 ```
 
 - TIMEOUT after 15s
@@ -96,7 +96,7 @@ scheduler package ok
 ## import scheduler scheduler
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata.scheduler.scheduler; print("scheduler class ok")'
+./.venv/bin/python -c 'import worldenergydata.scheduler.scheduler; print("scheduler class ok")'
 ```
 
 - exit_code: 0
@@ -109,7 +109,7 @@ scheduler class ok
 ## import scheduler cli
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata.scheduler.cli; print("cli ok")'
+./.venv/bin/python -c 'import worldenergydata.scheduler.cli; print("cli ok")'
 ```
 
 - exit_code: 0
@@ -122,7 +122,7 @@ cli ok
 ## import BSEE job
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'import worldenergydata.scheduler.jobs.bsee_refresh; print("bsee job ok")'
+./.venv/bin/python -c 'import worldenergydata.scheduler.jobs.bsee_refresh; print("bsee job ok")'
 ```
 
 - exit_code: 0
@@ -135,7 +135,7 @@ bsee job ok
 ## import BSEEWebScraper
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper; print("scraper ok")'
+./.venv/bin/python -c 'from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper; print("scraper ok")'
 ```
 
 - exit_code: 0
@@ -148,20 +148,20 @@ scraper ok
 ## import common data_resolver
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -c 'from worldenergydata.common.data_resolver import get_module_data_safe; print(get_module_data_safe("bsee"))'
+./.venv/bin/python -c 'from worldenergydata.common.data_resolver import get_module_data_safe; print(get_module_data_safe("bsee"))'
 ```
 
 - exit_code: 0
 - duration_s: 2.81
 
 ```
-/mnt/local-analysis/workspace-hub/worldenergydata/data/modules/bsee
+./data/modules/bsee
 ```
 
 ## scheduler module no args
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -m worldenergydata.scheduler
+./.venv/bin/python -m worldenergydata.scheduler
 ```
 
 - exit_code: 0
@@ -185,7 +185,7 @@ scraper ok
 ## scheduler status minimal
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python -m worldenergydata.scheduler status --config config/scheduler/scheduler_config.yml
+./.venv/bin/python -m worldenergydata.scheduler status --config config/scheduler/scheduler_config.yml
 ```
 
 - exit_code: 0
@@ -272,7 +272,7 @@ scraper ok
 ## refresh_bsee_all help
 
 ```bash
-/mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python scripts/refresh_bsee_all.py --help
+./.venv/bin/python scripts/refresh_bsee_all.py --help
 ```
 
 - TIMEOUT after 20s

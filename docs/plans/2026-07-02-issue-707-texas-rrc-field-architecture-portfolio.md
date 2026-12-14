@@ -23,13 +23,13 @@ rendering, output persistence, quality reporting, and CLI behavior.
 N/A. Issue #707 proposes a new portfolio report product and does not allege a
 runtime failure, regression, missing method, or incorrect numeric output. The
 implementation worker will still re-run the source-inventory probes below
-before coding because portfolio output will depend on live `/mnt/ace`
+before coding because portfolio output will depend on live `external-data`
 artifacts.
 
 ### Direct-source artifact inventory
 
 The portfolio builder will consume direct Texas RRC-derived curated artifacts
-already published under `/mnt/ace/worldenergydata/data/modules/texas_rrc`. It
+already published under `external-data/modules/texas_rrc`. It
 will not call PatchOps, scrape LinkedIn, use third-party scraper output, or
 fetch new network data during portfolio publication.
 
@@ -37,10 +37,10 @@ Planning-time probes from 2026-07-02 report these current #702 dossier inputs:
 
 | Input | Current rows | Current source gaps | Current generated_at | Expected path | Planned use |
 |---|---:|---|---|---|---|
-| Dossier index | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/field_architecture_dossier_index.csv` | Field action queue, architecture class rollups, source links, caveats |
-| Dossier manifest | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/manifest.json` | Input provenance, upstream manifest list, source gaps, selection policy, code revision |
-| Dossier quality JSON | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/quality.json` | Caveat and quality-flag counts, selection quality context |
-| Dossier HTML pages | 37 pages | none blocking | 2026-07-02T16:21:20Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/fields/` | Link targets for portfolio report rows |
+| Dossier index | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/field_architecture_dossier_index.csv` | Field action queue, architecture class rollups, source links, caveats |
+| Dossier manifest | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/manifest.json` | Input provenance, upstream manifest list, source gaps, selection policy, code revision |
+| Dossier quality JSON | 37 | none blocking; `water_bbl`, `well_count` informational | 2026-07-02T16:21:20Z | `external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/quality.json` | Caveat and quality-flag counts, selection quality context |
+| Dossier HTML pages | 37 pages | none blocking | 2026-07-02T16:21:20Z | `external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/fields/` | Link targets for portfolio report rows |
 
 Planning-time class distribution in the dossier index is:
 
@@ -87,7 +87,7 @@ opportunity ranking publisher.
 ### Source-loading contract
 
 The portfolio source loader will treat `root` as the Texas RRC module root,
-normally `/mnt/ace/worldenergydata/data/modules/texas_rrc`, and will resolve the
+normally `external-data/modules/texas_rrc`, and will resolve the
 input dossier directory as:
 
 ```text
@@ -148,7 +148,7 @@ The implementation will not:
 - estimate reserves, economics, NPV, tariffs, pipeline capacity, product
   compatibility, ownership, right-of-way status, route feasibility, or
   engineered facility layout
-- publish outside `/mnt/ace` except through the explicit non-ACE test/sandbox
+- publish outside `external-data` except through the explicit non-ACE test/sandbox
   override described below
 
 ## Artifact Map
@@ -189,7 +189,7 @@ The deliverable will publish a Texas RRC field architecture portfolio packet
 under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/
+external-data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/
   field_architecture_action_queue.csv
   field_architecture_action_queue.parquet
   field_architecture_class_summary.csv
@@ -409,7 +409,7 @@ run_build_field_architecture_portfolio(
 The IO writer will use `allow_non_ace_root: bool = False`. The Typer command
 will expose `--root`, `--output-root`, `--dry-run`, `--require-sources`, and
 `--allow-non-ace-output`, matching the existing dossier command convention.
-Publication writes to non-`/mnt/ace` output roots will raise unless
+Publication writes to non-`external-data` output roots will raise unless
 `allow_non_ace_output` reaches the IO writer as `allow_non_ace_root=True`.
 Dry-run mode will not write outputs.
 
@@ -445,9 +445,9 @@ The implementation will modify:
    implemented.
 3. HTML tests will be written next, then self-contained report rendering and
    fail-closed dossier links will be implemented.
-4. IO and CLI tests will be written next, then staged writes, `/mnt/ace`
+4. IO and CLI tests will be written next, then staged writes, `external-data`
    guardrails, dry-run behavior, and the Typer command will be implemented.
-5. Documentation, live `/mnt/ace` smoke output, legal/security scan, and
+5. Documentation, live `external-data` smoke output, legal/security scan, and
    code-stage adversarial review will complete the closeout sequence.
 
 ## TDD Test List
@@ -504,7 +504,7 @@ The implementation will add tests before production code for:
 21. CLI publication raises on blocking source gaps even when `--require-sources`
     is not set.
 22. CLI publication rejects an empty action queue before writing outputs.
-23. CLI publication writes outputs under `/mnt/ace` by default and supports
+23. CLI publication writes outputs under `external-data` by default and supports
     non-ACE roots only through the `--allow-non-ace-output` flag,
     `allow_non_ace_output` support parameter, and `allow_non_ace_root` IO
     parameter chain.
@@ -555,7 +555,7 @@ waived by the user.
 ## Acceptance Criteria
 
 - A new `worldenergydata texas-rrc build-field-architecture-portfolio` command
-  will publish portfolio outputs under `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/`.
+  will publish portfolio outputs under `external-data/modules/texas_rrc/curated/analysis/field_architecture_portfolio/`.
 - The command will consume direct curated #702 dossier artifacts only.
 - Dry-run mode will report source health without writing outputs.
 - The action queue, class summary, follow-up summary, HTML report, quality
@@ -568,7 +568,7 @@ waived by the user.
   is valid.
 - Unit tests will cover source loading, action models, rollups, HTML, output
   persistence, quality reporting, and CLI behavior.
-- The live `/mnt/ace` command will be run after implementation and its row
+- The live `external-data` command will be run after implementation and its row
   counts, class counts, source gaps, and output paths will be reported.
 - `scripts/legal/legal-sanity-scan.sh`, Black, isort, flake8, ruff, targeted
   tests, and PR CI will pass before closeout.
@@ -589,7 +589,7 @@ waived by the user.
   The report will mitigate this with explicit screening language and repeated
   limitations.
 - Relative links to dossier pages may become unsafe if users publish portfolio
-  outputs outside the same `/mnt/ace` Texas RRC root. The implementation will
+  outputs outside the same `external-data` Texas RRC root. The implementation will
   fail closed to escaped text and visible caveats.
 
 ## Implementation Stop

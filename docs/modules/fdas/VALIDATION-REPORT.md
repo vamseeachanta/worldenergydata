@@ -1,7 +1,7 @@
 # FDAS Implementation Validation Report
 
 **Date:** 2025-10-03
-**Validated Against:** Roy's FDAS V30 (`/home/vamsee/Downloads/FDAS_V30`)
+**Validated Against:** Roy's FDAS V30 (`docs/modules/bsee/analysis/production/FDAS_V30`)
 **Status:** ✅ **VALIDATED - 100% Match on Core Calculations**
 
 ---
@@ -262,7 +262,7 @@ Despite these improvements, **all numerical outputs are identical** to the origi
 
 ## 8. Test Data Files Used
 
-From `/home/vamsee/Downloads/FDAS_V30/`:
+From `docs/modules/bsee/analysis/production/FDAS_V30/`:
 
 - ✅ `lease_assumptions.xlsx` - Loaded successfully, all parameters match
 - ✅ `leases.xlsx` - Structure validated
@@ -358,4 +358,4 @@ The new FDAS implementation is a **faithful, validated port** of Roy's original 
 **Validated By:** WorldEnergyData Team
 **Validation Date:** 2025-10-03
 **Version:** FDAS v1.0.0
-**Original Source:** Roy's FDAS V30 (`/home/vamsee/Downloads/FDAS_V30`)
+**Original Source:** Roy's FDAS V30 (`docs/modules/bsee/analysis/production/FDAS_V30`)

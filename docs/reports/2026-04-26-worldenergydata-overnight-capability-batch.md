@@ -77,7 +77,7 @@ Use four planning/audit workers only. Do not run implementation or unbounded dow
 ### Worker A — Capability Matrix (#349)
 
 ```text
-Repo: /mnt/local-analysis/workspace-hub/worldenergydata
+Repo: .
 Issue: #349 https://github.com/vamseeachanta/worldenergydata/issues/349
 Mode: planning/audit only; docs/reports output only; no implementation.
 
@@ -100,7 +100,7 @@ Rules:
 ### Worker B — Data Completeness Scorecard (#350)
 
 ```text
-Repo: /mnt/local-analysis/workspace-hub/worldenergydata
+Repo: .
 Issue: #350 https://github.com/vamseeachanta/worldenergydata/issues/350
 Mode: planning/audit only; bounded metadata inspection; no unbounded downloads.
 
@@ -122,7 +122,7 @@ Rules:
 ### Worker C — Scheduler Runtime Readiness (#351)
 
 ```text
-Repo: /mnt/local-analysis/workspace-hub/worldenergydata
+Repo: .
 Issue: #351 https://github.com/vamseeachanta/worldenergydata/issues/351
 Mode: planning/audit and dry-run classification only.
 
@@ -143,7 +143,7 @@ Rules:
 ### Worker D — CLI/Examples Smoke Matrix (#352)
 
 ```text
-Repo: /mnt/local-analysis/workspace-hub/worldenergydata
+Repo: .
 Issue: #352 https://github.com/vamseeachanta/worldenergydata/issues/352
 Mode: smoke verification only; no implementation.
 

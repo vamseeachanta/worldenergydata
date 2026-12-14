@@ -35,10 +35,10 @@ _REAL_CSV = (
     / "ST_BP_and_tree_height.csv"
 )
 _REAL_REGISTRY = Path(
-    "/mnt/ace/worldenergydata/data/modules/bsee/bin/permstruc/mv_subsea_boreholes.bin"
+    "external-data/modules/bsee/bin/permstruc/mv_subsea_boreholes.bin"
 )
 _REAL_STRUCTURES = Path(
-    "/mnt/ace/worldenergydata/data/modules/bsee/bin/platstruc/mv_platstruc_structures.bin"
+    "external-data/modules/bsee/bin/platstruc/mv_platstruc_structures.bin"
 )
 
 

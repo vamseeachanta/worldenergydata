@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/751
 **Status:** plan-approved
-**Tier:** T3 (production-grade direct-source HTML ingest, resumable `/mnt/ace` writes, pressure-screen contract risk)
+**Tier:** T3 (production-grade direct-source HTML ingest, resumable `external-data` writes, pressure-screen contract risk)
 **Client:** N/A
 **Project:** worldenergydata onshore pressure screen
 **Lane:** codex
@@ -14,7 +14,7 @@
 The planning stage will use `parallel-readonly` evidence gathering where
 possible. The implementation stage will use `single-lane` because it will touch
 shared Colorado ECMC modules, underpressured-screen normalization contracts, and
-large `/mnt/ace` data outputs that should not race across workers.
+large `external-data` data outputs that should not race across workers.
 
 Implementation will not begin until this plan is reviewed, pushed, moved to
 `status:plan-review`, and explicitly approved by the user as
@@ -40,7 +40,7 @@ Form 7 pressure columns as usable Colorado pressure evidence.
 
 Active process checks on 2026-07-04 showed unrelated Claude work in other
 worktrees, including `worldenergydata-autorun`, and no active job using
-`/mnt/local-analysis/wt-wed-669`. This plan branch is
+`.`. This plan branch is
 `plan/colorado-ecmc-form5a-ingest-751`.
 
 Implementation will avoid unrelated Texas RRC, FDAS, pages, and field-portfolio
@@ -71,20 +71,20 @@ Result: HTTP status 200, 50,740 bytes,
 ```
 
 ```text
-Command: jq . /mnt/ace/.../source_discovery/reports/colorado_ecmc_pressure_source_discovery.json
+Command: jq . external-data/.../source_discovery/reports/colorado_ecmc_pressure_source_discovery.json
 Result: request_count=1, parsed_row_count=11,
         candidate_pressure_count=2,
         decision=facility_detail_candidate_for_follow_up
 ```
 
 ```text
-Command: /usr/bin/python3 read_parquet /mnt/ace/.../colorado_ecmc/normalized/wells/wells.parquet
+Command: /usr/bin/python3 read_parquet external-data/.../colorado_ecmc/normalized/wells/wells.parquet
 Result: 124,332 wells; columns include api12, api10, api_label,
         facility_id, field, max_md_ft, max_tvd_ft, latitude, longitude
 ```
 
 ```text
-Command: /usr/bin/python3 read_parquet /mnt/ace/.../colorado_ecmc/normalized/production/production_pressure_rows.parquet
+Command: /usr/bin/python3 read_parquet external-data/.../colorado_ecmc/normalized/production/production_pressure_rows.parquet
 Result: 1,060,209 production rows
 Quality: zero positive GasPressureTubing/GasPressureCasing/
          WaterPressureTubing/WaterPressureCasing values
@@ -103,7 +103,7 @@ proved that `api=12339345` renders Form 5A-like Initial Test Data. The raw
 HTML and parsed output remain under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/
+external-data/modules/colorado_ecmc/source_discovery/
 ```
 
 The raw WELLS shapefile is the approved source-list spine. Planning probes
@@ -132,7 +132,7 @@ identifier without validation.
 Current Colorado modules provide:
 
 - `pipeline.py`: direct-source downloads, raw manifesting, production/wells
-  normalization, and `/mnt/ace` output for [#745](https://github.com/vamseeachanta/worldenergydata/issues/745).
+  normalization, and `external-data` output for [#745](https://github.com/vamseeachanta/worldenergydata/issues/745).
 - `facility_detail.py`: fixture-backed parser and candidate-pressure
   classifier for Initial Test Data.
 - `source_discovery.py`: capped one-page scout that writes raw HTML, parsed
@@ -173,12 +173,12 @@ Current gaps for [#751](https://github.com/vamseeachanta/worldenergydata/issues/
 
 The approved implementation will add a production-grade but controlled
 FacilityDetail/Form 5A ingest lane. Heavy source data will remain under
-`/mnt/ace`, with repo-tracked code, config, tests, and docs only.
+`external-data`, with repo-tracked code, config, tests, and docs only.
 
-Planned `/mnt/ace` layout:
+Planned `external-data` layout:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/colorado_ecmc/facility_detail_ingest/
+external-data/modules/colorado_ecmc/facility_detail_ingest/
   source_lists/
     facility_detail_source_list.parquet
     facility_detail_source_list_quality.json
@@ -232,7 +232,7 @@ operator explicitly supplies an approved full source list and cap settings.
    - validate `API_Label` against the derived API;
    - deduplicate by `api_fragment`;
    - preserve `facility_id`, field, depth, and coordinates for later joins;
-   - write source-list quality counts under `/mnt/ace`.
+   - write source-list quality counts under `external-data`.
 3. Add guardrails that fail closed when the source list is empty, identifiers
    cannot be validated, or `max_requests` exceeds an explicitly approved list
    size without `allow_full_source_list: true`.
@@ -246,7 +246,7 @@ operator explicitly supplies an approved full source list and cap settings.
 
 **TDD tests:**
 
-- config requires direct ECMC URL, `/mnt/ace` output root, throttle, retry, and
+- config requires direct ECMC URL, `external-data` output root, throttle, retry, and
   cap fields;
 - source-list builder derives `12332498` and `0512332498` correctly from raw
   WELLS rows;
@@ -417,7 +417,7 @@ operator explicitly supplies an approved full source list and cap settings.
      cadence, not a blind daily statewide crawl;
    - production pressure columns remain monthly/annual but are not the Form 5A
      target.
-3. Document `/mnt/ace` outputs and expected report fields.
+3. Document `external-data` outputs and expected report fields.
 4. Add a short operational note that local Miniforge `python3` may lack parquet
    support; verified test/runtime commands should use `/usr/bin/python3` or the
    repo CI environment when writing parquet.
@@ -508,7 +508,7 @@ PYTHONPATH=src:packages/worldenergydata-core/src /usr/bin/python3 -m pytest \
   will not start from a hidden full-population scrape.
 - The default config will include throttle, retry/backoff, timeout, resume, and
   hard-cap controls.
-- Raw/source data will be written under `/mnt/ace`; the repo will carry only
+- Raw/source data will be written under `external-data`; the repo will carry only
   code, tests, config, docs, and review artifacts.
 - The downloader will be resumable and will preserve per-page status/provenance.
 - Parser drift will fail closed and will be counted in a quality sidecar.
@@ -539,7 +539,7 @@ PYTHONPATH=src:packages/worldenergydata-core/src /usr/bin/python3 -m pytest \
 | Multiple completion blocks mispaired to one interval | Enumerate Initial Test Data blocks and pair each to nearest interval context, or exclude and count ambiguous pages |
 | Parser drift silently emits bad pressure rows | Required marker checks, parser status sidecars, fail-closed drift classification |
 | Treatment/MIT/bradenhead pressures contaminate screen | Explicit classification/exclusion tests |
-| Large `/mnt/ace` run leaves unverifiable data | Raw manifest JSONL, sha256, status files, summary report, no raw data committed |
+| Large `external-data` run leaves unverifiable data | Raw manifest JSONL, sha256, status files, summary report, no raw data committed |
 | Local interpreter lacks parquet support | Use `/usr/bin/python3` or CI environment for parquet-producing verification |
 | Colorado screen participation over-claims source maturity | Candidate output and promotion report separate from `underpressured_screen.yml` activation |
 

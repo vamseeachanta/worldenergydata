@@ -28,7 +28,7 @@ def test_facility_detail_ingest_config_is_capped_and_direct_source():
         "config/colorado_ecmc_facility_detail_ingest.yml"
     )
 
-    assert config["storage"]["base_dir"].startswith("/mnt/ace/")
+    assert config["storage"]["base_dir"].startswith("external-data/")
     assert config["source_list"]["path"].endswith("raw/wells/WELLS_SHP.ZIP")
     assert config["source_list"]["refresh"] == "daily"
     assert config["facility_detail"]["base_url"].endswith(

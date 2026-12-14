@@ -1,10 +1,10 @@
 OpenAI Codex v0.122.0 (research preview)
 --------
-workdir: /mnt/local-analysis/workspace-hub/worldenergydata
+workdir: .
 model: gpt-5.4
 provider: openai
 approval: never
-sandbox: workspace-write [workdir, /tmp, $TMPDIR, /home/vamsee/.codex/memories]
+sandbox: workspace-write [workdir, /tmp, $TMPDIR, ~/.codex/memories]
 reasoning effort: medium
 reasoning summaries: none
 session id: 019db73b-d392-74c3-88cb-d34a46e54f02

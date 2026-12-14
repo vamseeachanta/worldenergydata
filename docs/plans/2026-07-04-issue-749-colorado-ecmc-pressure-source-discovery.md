@@ -15,7 +15,7 @@ Implementation will start from `origin/main` only after this plan is reviewed,
 pushed, marked `status:plan-review`, and explicitly approved by the user. The
 approved implementation will use TDD for any code path: HTML fixture parsing,
 source-probe manifesting, API normalization, pressure-kind classification, and
-`/mnt/ace` output contracts will receive failing tests before production code.
+`external-data` output contracts will receive failing tests before production code.
 
 This issue will not implement a statewide Colorado pressure ingest. It will
 identify and prove the official source path needed for a later ingest decision.
@@ -136,7 +136,7 @@ The approved implementation will produce a source decision report and, if the
 bounded scout is implemented, a small reproducible sample under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/
+external-data/modules/colorado_ecmc/source_discovery/
   raw/
     facility_detail/
       manifest.json
@@ -215,7 +215,7 @@ git diff --check -- docs/data-sources/onshore/state-well-databases
 5. Re-run the focused test and keep the parser output source-lineage rich
    enough to audit pressure-kind decisions.
 
-### Task 3: Add a capped live source scout that writes `/mnt/ace` evidence
+### Task 3: Add a capped live source scout that writes `external-data` evidence
 
 **Files:**
 
@@ -234,7 +234,7 @@ git diff --check -- docs/data-sources/onshore/state-well-databases
 
 1. Write a failing config test that enforces a small `sample_apis` list, a hard
    `max_requests` cap, a `request_delay_seconds` throttle, direct ECMC URLs, and
-   `/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery` as the
+   `external-data/modules/colorado_ecmc/source_discovery` as the
    default output root.
 2. Write a failing manifest test using mocked HTTP responses that expects
    `source_url`, `raw_path`, `sha256`, `size_bytes`, `status_code`,
@@ -249,7 +249,7 @@ git diff --check -- docs/data-sources/onshore/state-well-databases
    Expected: fail before the source scout exists.
 4. Implement the capped scout with no statewide iteration mode.
 5. Run the focused tests, then run the live scout only if network access is
-   available and write the sample/raw evidence under `/mnt/ace`.
+   available and write the sample/raw evidence under `external-data`.
 
 ### Task 4: Publish the source decision and next implementation issue
 
@@ -286,7 +286,7 @@ git diff --check -- docs/data-sources/onshore/state-well-databases
   implementation if code is added.
 - Any live FacilityDetail source scout will be capped, throttled, manifesting,
   and limited to the configured sample APIs.
-- Any live source-scout data will be written under `/mnt/ace`, with raw HTML,
+- Any live source-scout data will be written under `external-data`, with raw HTML,
   parsed sample output, and a manifest/report.
 - The implementation closeout will either create a follow-up automated-ingest
   issue or document why ECMC data request/manual acquisition is the correct
@@ -298,7 +298,7 @@ git diff --check -- docs/data-sources/onshore/state-well-databases
 
 - The approved implementation will avoid any full-population scrape. The hard
   request cap and sample list will be required in config and tested.
-- Raw live HTML samples will be stored only under `/mnt/ace`; the repository
+- Raw live HTML samples will be stored only under `external-data`; the repository
   will carry fixtures that are small enough for tests and scrubbed of any
   machine-specific paths.
 - The scout will use official ECMC endpoints only. Third-party source text will

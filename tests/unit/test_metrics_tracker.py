@@ -344,7 +344,7 @@ class TestMetricsTracker:
 
 def track_all_repos():
     """Track metrics for all repos in the github directory."""
-    github_dir = Path("/mnt/github/github")
+    github_dir = Path("..")
 
     all_metrics = {}
 

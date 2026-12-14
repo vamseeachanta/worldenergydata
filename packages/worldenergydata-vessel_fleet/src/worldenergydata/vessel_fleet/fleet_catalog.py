@@ -66,7 +66,7 @@ ASSET_CLASSES = (
 
 # Curated CSVs are gitignored; default to the main checkout that mounts them.
 DEFAULT_CURATED_DIR = Path(
-    "/mnt/local-analysis/worldenergydata/data/modules/vessel_fleet/curated"
+    "./data/modules/vessel_fleet/curated"
 )
 _PKG_DATA_DIR = Path(__file__).resolve().parent / "data"
 DEFAULT_SEED_PATH = _PKG_DATA_DIR / "intervention_vessels_seed.yml"

@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "last_updated": "2025-08-12T06:26:31.239606",
-  "source": "/mnt/github/github/assetutilities",
+  "source": "../assetutilities",
   "commands": {
     "/git-trunk-flow": {
       "description": "Git Trunk-Based Development Flow Command",

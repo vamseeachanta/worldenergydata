@@ -5,7 +5,7 @@ docs/modules/report-inventory.csv text eol=lf
 reports/capabilities/pdf/*.html text eol=lf
 
 # Guard rails — prevent large binary re-introduction (WRK-1341)
-# These file types were relocated to /mnt/ace/<repo>/
+# These file types were relocated to external-data/<repo>/
 # Mark as binary so git does not attempt diff/merge
 *.pdf binary
 *.sim binary

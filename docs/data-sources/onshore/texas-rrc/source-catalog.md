@@ -1,7 +1,7 @@
 # Texas RRC Source Catalog
 
 This catalog defines the first onshore pilot for `worldenergydata`: Texas RRC
-field-development data stored under `/mnt/ace`. Official Texas RRC datasets are
+field-development data stored under `external-data`. Official Texas RRC datasets are
 the durable source of record. PatchOps and RRC EWA web-form queries are
 validation and query-prototyping surfaces.
 

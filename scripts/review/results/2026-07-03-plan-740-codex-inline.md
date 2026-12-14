@@ -44,7 +44,7 @@ The official workbook is roughly 76 MB, which would be inappropriate for the
 repository and could also create CI churn.
 
 **Resolution:** The plan requires raw, normalized, and curated heavy artifacts
-under `/mnt/ace/worldenergydata/data/modules/oklahoma_occ/` only. Git will carry
+under `external-data/modules/oklahoma_occ/` only. Git will carry
 loaders, tests, config, and docs.
 
 ### Finding 4 - Schema drift and XLSX parser fragility

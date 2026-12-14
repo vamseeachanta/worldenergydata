@@ -1,10 +1,10 @@
 OpenAI Codex v0.122.0 (research preview)
 --------
-workdir: /mnt/local-analysis/workspace-hub/worldenergydata
+workdir: .
 model: gpt-5.4
 provider: openai
 approval: never
-sandbox: workspace-write [workdir, /tmp, $TMPDIR, /home/vamsee/.codex/memories]
+sandbox: workspace-write [workdir, /tmp, $TMPDIR, ~/.codex/memories]
 reasoning effort: medium
 reasoning summaries: none
 session id: 019db62d-07c3-71e2-8087-89d9af7cdb20
@@ -185,7 +185,7 @@ The shell wrapper is hitting a sandbox setup error, so I’m retrying with a non
 codex
 I can still read the workspace through the Node REPL, so I’m switching to that path and pulling the relevant `cost` modules and unit tests.
 exec
-js_repl in /mnt/local-analysis/workspace-hub/worldenergydata
+js_repl in .
 2026-04-22T17:12:02.029795Z ERROR codex_core::tools::router: error=js_repl kernel exited unexpectedly
 
 js_repl diagnostics: {"reason":"stdout_eof","stream_error":null,"kernel_pid":889332,"kernel_status":"exited(code=1)","kernel_stderr_tail":"bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted"}

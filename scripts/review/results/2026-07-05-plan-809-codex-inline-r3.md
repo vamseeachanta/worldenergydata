@@ -16,7 +16,7 @@ None remaining at plan-content level.
   a relative committed-fixture output path.
 - Confirmed the plan aligns the canonical Spain CORES output root to
   `data/spain/cores`, matching the [#806](https://github.com/vamseeachanta/worldenergydata/issues/806)
-  live refresh lane and `/mnt/ace/worldenergydata/data/spain/cores` operational
+  live refresh lane and `external-data/spain/cores` operational
   target.
 - Confirmed the plan uses `get_data_root_safe() / "spain" / "cores"` for the
   job default output directory and does not instruct use of

@@ -259,4 +259,4 @@ When adding new tests:
 For more information:
 - [Pytest Documentation](https://docs.pytest.org/)
 - [Transformers Testing Guide](https://huggingface.co/docs/transformers/testing)
-- [Marine Safety Analysis Spec](/mnt/github/workspace-hub/worldenergydata/specs/modules/analysis/marine/)
+- [Marine Safety Analysis Spec](./specs/modules/analysis/marine/)

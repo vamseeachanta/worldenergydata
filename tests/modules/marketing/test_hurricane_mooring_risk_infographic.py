@@ -295,9 +295,9 @@ def test_reference_stats_sanitizes_absolute_paths(tmp_path: Path):
     original_stats.write_text(
         json.dumps(
             {
-                "output": "/mnt/local-analysis/workspace-hub/worldenergydata/reports/modules/marketing/hurricane_mooring_safety_infographic.html",
+                "output": "/tmp/example/worldenergydata/reports/modules/marketing/hurricane_mooring_safety_infographic.html",
                 "source_files": [
-                    "/mnt/local-analysis/workspace-hub/worldenergydata/data/modules/marine_safety/input/fatality_incidents.csv"
+                    "/tmp/example/worldenergydata/data/modules/marine_safety/input/fatality_incidents.csv"
                 ],
             }
         ),

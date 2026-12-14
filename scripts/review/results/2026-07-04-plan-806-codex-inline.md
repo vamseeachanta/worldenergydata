@@ -29,9 +29,9 @@ live workbook reads and a regression workbook fixture with `Start` plus
   statistics page as a drift check, not third-party mirrors.
 - Parser duplication: acceptable. The plan requires the live lane to reuse
   `CoresProductionLoader`/`parse_cores_frame`.
-- `/mnt/ace` writes: acceptable. The plan requires caller-supplied cache roots
+- `external-data` writes: acceptable. The plan requires caller-supplied cache roots
   and avoids hardcoded absolute paths in library code.
-- Fixture scope: acceptable. Full live outputs stay under `/mnt/ace`; only the
+- Fixture scope: acceptable. Full live outputs stay under `external-data`; only the
   small conformance fixture and metadata are repo-tracked.
 - Scheduler scope: acceptable. Scheduling remains deferred to #809.
 

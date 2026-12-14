@@ -3,7 +3,7 @@
 module: kansas_kgs
 
 storage:
-  base_dir: /mnt/ace/worldenergydata/data/modules/kansas_kgs
+  base_dir: external-data/modules/kansas_kgs
   raw_dir: raw
   normalized_dir: normalized
   curated_dir: curated

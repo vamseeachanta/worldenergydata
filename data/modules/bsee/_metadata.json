@@ -43,7 +43,7 @@
     }
   },
   "has_external_data": true,
-  "external_data_root": "/mnt/ace/worldenergydata/data/modules/bsee",
+  "external_data_root": "external-data/modules/bsee",
   "files": [
     {
       "name": "DATA_DICTIONARY.md",

@@ -15,7 +15,7 @@ import pandas as pd
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]            # worktree: config + outputs
-MAIN = Path("/mnt/local-analysis/worldenergydata")    # main checkout: gitignored .bin OGOR data
+MAIN = Path(".")    # main checkout: gitignored .bin OGOR data
 import sys; sys.path.insert(0, str(MAIN / "src"))
 BIN_DIR = MAIN / "data/modules/bsee/bin/historical_production_yearly"
 COLS = ["LEASE_NUMBER","COMPLETION_NAME","PRODUCTION_DATE","DAYS_ON_PROD","PRODUCT_CODE",

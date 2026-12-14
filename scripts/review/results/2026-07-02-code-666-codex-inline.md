@@ -12,7 +12,7 @@
 - `src/worldenergydata/cli/commands/texas_rrc.py`
 - `tests/unit/texas_rrc/test_field_atlas_report_*.py`
 - `docs/data-sources/onshore/texas-rrc/field-atlas-reports.md`
-- Published artifacts under `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/`
+- Published artifacts under `external-data/modules/texas_rrc/curated/reports/field_atlas/`
 
 ## Findings
 
@@ -42,7 +42,7 @@ Regression coverage:
 
 - The full report publication writes 67,082 HTML files. This is accepted by the
   issue scope, but operators should expect a non-trivial file count under
-  `/mnt/ace`.
+  `external-data`.
 - Some source rows lack district values; those reports use `unknown` in the
   page filename while preserving the source field number and caveat trail.
 
@@ -52,7 +52,7 @@ Regression coverage:
   `ModuleNotFoundError: No module named 'worldenergydata.texas_rrc.reports'`.
 - Focused #666 tests: `14 passed`.
 - Texas RRC unit suite: `505 passed in 166.96s`.
-- Dry run against `/mnt/ace`: 67,082 summary rows, 67,082 field pages, no source
+- Dry run against `external-data`: 67,082 summary rows, 67,082 field pages, no source
   gaps.
 - Full publish: 67,082 field HTML pages; manifest row/page count 67,082; no
   source gaps.

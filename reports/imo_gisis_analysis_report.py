@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.marine_safety.report_notice import NOTICE_STYLE, unverified_notice
 
 # Configuration
-DATA_FILE = Path("/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/imo_gisis_collated.csv")
-OUTPUT_FILE = Path("/mnt/github/workspace-hub/worldenergydata/reports/IMO_GISIS_Executive_Report.html")
+DATA_FILE = Path("./data/modules/marine_safety/raw/imo_gisis/imo_gisis_collated.csv")
+OUTPUT_FILE = Path("./reports/IMO_GISIS_Executive_Report.html")
 
 print("="*80)
 print("IMO GISIS MARINE CASUALTIES - EXECUTIVE REPORT GENERATOR")

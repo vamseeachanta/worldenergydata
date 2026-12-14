@@ -4,7 +4,7 @@ Raw Texas RRC snapshots are refreshed from official RRC source URLs only. The
 refresh implementation supports official GoDrive single-file datasets and
 official GoDrive directory datasets. The default storage root is:
 
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`
+`external-data/modules/texas_rrc`
 
 Validation surfaces such as PatchOps and RRC EWA lease-query pages are excluded
 from raw refresh. They remain useful for query validation, but curated outputs

@@ -35,7 +35,7 @@ coverage gaps that downstream analysis needs to understand.
 Resolution in plan: Task 4 requires outer joins and source-presence flags, and
 Task 5 requires explicit partial-source gap counts.
 
-### 4. `/mnt/ace` writes need the same atomicity discipline as raw refresh
+### 4. `external-data` writes need the same atomicity discipline as raw refresh
 
 Curated outputs will become downstream inputs for production and field atlas
 work. A failed write that leaves only the CSV or only the quality JSON would be
@@ -52,9 +52,9 @@ quality JSON, and manifest JSON are complete.
   need one source-specific parser for `drilling_permits`.
 - Directional survey and imaged completion PDFs will remain source gaps until a
   separate document-extraction issue handles them.
-- A local `/mnt/ace` Texas RRC payload may not exist in every development
+- A local `external-data` Texas RRC payload may not exist in every development
   environment. Unit tests therefore must use fixtures and CLI dry-run against
-  live `/mnt/ace` should remain an optional smoke.
+  live `external-data` should remain an optional smoke.
 
 ## Required Constraints For Implementation
 

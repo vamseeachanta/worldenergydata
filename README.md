@@ -445,3 +445,13 @@ MIT License - see [LICENSE](LICENSE) for details.
 ---
 
 **Note**: This project is for analysis of public energy data sources. Verify data accuracy and comply with source provider terms.
+
+### Local input directories
+
+Run examples from the repository root. The portable default for large external
+datasets is `external-data/`, which Git ignores. Use a local directory or a
+link to your data store. To connect the bulk BSEE and HSE datasets, run
+`bash scripts/setup-data-link.sh "$WED_DATA_ROOT"` with the dataset root set.
+Provide vessel specification PDFs through `WORLDENERGYDATA_SPEC_PDF_ROOT` and
+an optional directory of Markdown vessel particulars through `WED_MSIV_DIR`.
+Only publish data with documented redistribution rights.

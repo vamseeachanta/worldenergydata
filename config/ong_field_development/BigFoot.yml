@@ -1,5 +1,5 @@
 # Auto-generated field input — scripts/gen_field_inputs.py
-# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.
+# BOEM blocks mirror example-engineering config/ong_field_development; enriched with BSEE leases + validated economics.
 field:
   nickname: Big Foot
   id: big_foot
@@ -42,6 +42,6 @@ public_metadata:
   reported_capex_usd: 4000000000.0
   plateau_bopd: 75000
 provenance:
-  boem_source: aceengineercode/config/ong_field_development/BigFoot.yml
+  boem_source: example-engineering/config/ong_field_development/BigFoot.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
   economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

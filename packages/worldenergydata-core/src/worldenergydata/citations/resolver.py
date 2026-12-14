@@ -37,8 +37,8 @@ def resolve_wiki_base(*, override: Path | str | None = None) -> Path:
         code_id="<resolver>",
         wiki_path="<base>",
         reason=(
-            "resolver_unconfigured: cannot find an llm-wiki clone. "
-            "Obtain access to the private llm-wiki repository and set "
+            "resolver_unconfigured: cannot find a reference-wiki directory. "
+            "Set "
             "LLM_WIKI_PATH to its root, or pass an explicit override. "
             "The root must contain wikis/ or knowledge/wikis/."
         ),
@@ -72,7 +72,7 @@ def _configured_base(base: Path, reason: str) -> Path:
 def _sibling_candidates() -> tuple[Path, ...]:
     """Bound discovery across nested source and workspace-member layouts."""
     return tuple(
-        parent / "llm-wiki"
+        parent / "reference-wiki"
         for parent in list(Path(__file__).resolve().parents)[:_WALK_HARD_CAP]
     )
 

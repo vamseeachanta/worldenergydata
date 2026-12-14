@@ -3,7 +3,7 @@ Adversarial re-review of revised GitHub issue plan #353 for worldenergydata.
 You are reviewing ONLY the plan, not implementing it. Be adversarial and concise.
 
 Context:
-- Repo: /mnt/local-analysis/workspace-hub/worldenergydata
+- Repo: .
 - Issue: https://github.com/vamseeachanta/worldenergydata/issues/353
 - This is a planning-gated workflow. Do not implement. Do not edit files. Do not change labels.
 - The revised plan already incorporated initial MAJOR feedback: deterministic import-sentinel tests instead of flaky timing-only unit tests; explicit lazy factory design constraints; concrete uv probes; and status-scope guardrails.

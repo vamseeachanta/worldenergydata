@@ -21,7 +21,7 @@ repeatable builds.
 Resolution in plan: Task 3 requires county and grid/bounding-box prefilters
 before exact point-to-segment checks. Task 4 requires repeatable sorting and
 small fixture coverage. Implementation should add a modest performance fixture
-before full `/mnt/ace` execution if real fanout proves large.
+before full `external-data` execution if real fanout proves large.
 
 ### Finding 2 - MAJOR - Field geometry cannot be derived from production alone
 
@@ -73,9 +73,9 @@ from claiming capacity, product compatibility, or tie-in feasibility.
 
 ## Required implementation watchpoints
 
-- Fail closed when `/mnt/ace` lacks GIS raw source manifests and
+- Fail closed when `external-data` lacks GIS raw source manifests and
   `--refresh-gis` is not passed.
-- Keep all output under `/mnt/ace/worldenergydata/data/modules/texas_rrc`.
+- Keep all output under `external-data/modules/texas_rrc`.
 - Preserve source filenames and checksums in manifests so field metrics can be
   traced to official county shapefile ZIPs.
 - Add a code review checkpoint before merging because this implementation will

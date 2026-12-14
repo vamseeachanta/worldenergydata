@@ -10,7 +10,7 @@ The atlas uses the direct Texas RRC PDQ dump from the source catalog:
 
 | Source | Refresh cycle | Raw path | Curated path |
 | --- | --- | --- | --- |
-| `production_pdq` | Monthly, after the last Saturday | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/production/pdq` | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas` |
+| `production_pdq` | Monthly, after the last Saturday | `external-data/modules/texas_rrc/raw/production/pdq` | `external-data/modules/texas_rrc/curated/production/field_atlas` |
 
 PatchOps and EWA remain validation surfaces only. They are not durable atlas
 inputs.
@@ -49,7 +49,7 @@ uv run worldenergydata texas-rrc build-production-atlas \
 The command writes:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/
+external-data/modules/texas_rrc/curated/production/field_atlas/
 +-- production_field_atlas.csv
 +-- production_field_atlas.parquet
 +-- production_field_atlas_quality.json

@@ -83,7 +83,7 @@ Official direct-source evidence:
 
 Runtime baseline:
 
-- `PYTHONPATH=packages/worldenergydata-brazil_anp/src:packages/worldenergydata-production/src:packages/worldenergydata-common/src /mnt/local-analysis/worldenergydata/.venv/bin/python -m pytest tests/unit/brazil_anp tests/unit/production/unified/test_adapters.py --noconftest -o addopts=''`
+- `PYTHONPATH=packages/worldenergydata-brazil_anp/src:packages/worldenergydata-production/src:packages/worldenergydata-common/src ./.venv/bin/python -m pytest tests/unit/brazil_anp tests/unit/production/unified/test_adapters.py --noconftest -o addopts=''`
   reports `155 passed`.
 
 ## Artifact Map

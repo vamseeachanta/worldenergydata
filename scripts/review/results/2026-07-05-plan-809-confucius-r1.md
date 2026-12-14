@@ -45,7 +45,7 @@
   `refresh_fixture: false`.
 - The canonical scheduler output root is `data/spain/cores`, matching the
   [#806](https://github.com/vamseeachanta/worldenergydata/issues/806) live lane
-  and `/mnt/ace/worldenergydata/data/spain/cores` operational target.
+  and `external-data/spain/cores` operational target.
 - The plan adds a `DataScheduler.run_once(...)` change to pass
   `_scheduler_repo_root` into job config and requires tests proving job outputs
   and manifest share one root from a non-repo cwd.

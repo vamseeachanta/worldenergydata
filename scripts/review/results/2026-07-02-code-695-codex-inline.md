@@ -12,7 +12,7 @@ APPROVE after fixes below.
 
 ### MAJOR - Fractional infrastructure scores were treated as 0..1 component scores
 
-Evidence: live `/mnt/ace` publication showed top-ranked direct-access fields with
+Evidence: live `external-data` publication showed top-ranked direct-access fields with
 `infrastructure_access_score=1.0` but `infrastructure_component_score` near `1`
 instead of `100`, suppressing total opportunity scores.
 
@@ -23,7 +23,7 @@ Mitigation:
 
 ### MAJOR - Fractional remaining-activity scores were treated as 0..1 component scores
 
-Evidence: corrected live `/mnt/ace` publication still showed
+Evidence: corrected live `external-data` publication still showed
 `remaining_activity_score=0.98` becoming `remaining_activity_component_score=0.98`,
 which made top scores peak near `45` despite strong remaining-activity signals.
 
@@ -34,7 +34,7 @@ Mitigation:
 
 ### MAJOR - Routine caveats forced every field to `low_confidence`
 
-Evidence: first full `/mnt/ace` publication after infrastructure scaling produced
+Evidence: first full `external-data` publication after infrastructure scaling produced
 67,082 rows all classified as `low_confidence`, because routine caveats such as
 lease-level production allocation counted the same as missing core evidence.
 
@@ -61,10 +61,10 @@ Mitigation:
 - `uv run --no-sync isort --check-only packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc/opportunities src/worldenergydata/cli/commands/texas_rrc.py tests/unit/texas_rrc/test_field_opportunity_*.py`
 - `uv run --no-sync pytest --noconftest -o addopts='' tests/unit/texas_rrc/test_field_opportunity_*.py -q` -> 21 passed
 - `uv run --no-sync pytest --noconftest -o addopts='' tests/unit/texas_rrc -q` -> 526 passed
-- `uv run --no-sync worldenergydata texas-rrc build-field-opportunities --root /mnt/ace/worldenergydata/data/modules/texas_rrc --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc --require-sources --max-fields 100`
-- `uv run --no-sync worldenergydata texas-rrc build-field-opportunities --root /mnt/ace/worldenergydata/data/modules/texas_rrc --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc --require-sources`
+- `uv run --no-sync worldenergydata texas-rrc build-field-opportunities --root external-data/modules/texas_rrc --output-root external-data/modules/texas_rrc --require-sources --max-fields 100`
+- `uv run --no-sync worldenergydata texas-rrc build-field-opportunities --root external-data/modules/texas_rrc --output-root external-data/modules/texas_rrc --require-sources`
 
-Latest pre-commit `/mnt/ace` quality summary:
+Latest pre-commit `external-data` quality summary:
 
 ```json
 {

@@ -2,16 +2,16 @@
 
 Texas RRC heavy data belongs outside git under:
 
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`
+`external-data/modules/texas_rrc`
 
 The repository stores source catalogs, loaders, validators, tests, and report
 builders. Raw downloads, normalized outputs, curated field-atlas outputs, and
-manifests live under `/mnt/ace`.
+manifests live under `external-data`.
 
 ## Directory Layout
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/
+external-data/modules/texas_rrc/
   raw/
     production/pdq/
     wellbore/query/
@@ -51,7 +51,7 @@ manifests live under `/mnt/ace`.
 
 All raw, normalized, and curated paths in the machine-readable source catalog
 must be absolute and must remain under
-`/mnt/ace/worldenergydata/data/modules/texas_rrc`.
+`external-data/modules/texas_rrc`.
 
 The source catalog is a contract, not a downloader. Later refresh code will use
 the catalog to decide where source snapshots and manifests are written.
@@ -61,4 +61,4 @@ the catalog to decide where source snapshots and manifests are written.
 Official Texas RRC public bulk datasets are the durable source of record.
 PatchOps and RRC EWA web-form queries may be used to validate joins, inspect
 nearby pipelines, and prototype geometry or production lookups, but curated
-outputs must be reproducible from official RRC snapshots stored under `/mnt/ace`.
+outputs must be reproducible from official RRC snapshots stored under `external-data`.

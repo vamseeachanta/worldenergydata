@@ -23,12 +23,12 @@ persistence, quality reporting, and CLI behavior.
 N/A. Issue #702 proposes a new report product and does not allege a runtime
 failure, regression, missing method, or incorrect numeric output. The
 implementation worker will still re-run the source-inventory probes below before
-coding because dossier output depends on live `/mnt/ace` artifacts.
+coding because dossier output depends on live `external-data` artifacts.
 
 ### Direct-source artifact inventory
 
 The dossier builder will consume direct Texas RRC-derived curated artifacts
-already published under `/mnt/ace/worldenergydata/data/modules/texas_rrc`. It
+already published under `external-data/modules/texas_rrc`. It
 will not call PatchOps, scrape LinkedIn, use third-party scraper output, or
 fetch new network data during dossier publication.
 
@@ -36,14 +36,14 @@ Planning-time probes from 2026-07-02 report these current inputs:
 
 | Input | Current rows | Current source gaps | Current generated_at | Expected path | Planned use |
 |---|---:|---|---|---|---|
-| Field opportunity ranking | 67,082 | none | 2026-07-02T10:31:17Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.csv` | Candidate selection, opportunity score, architecture signal, follow-up reason, caveats |
-| Opportunity manifest | 67,082 | none | 2026-07-02T10:31:17Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/manifest.json` | Input provenance, scoring version, upstream manifest list, source gaps, code revision |
-| Field atlas summary | 67,082 | none | 2026-07-02T02:27:21Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.parquet` | Field report links, lifecycle, production, operator, and infrastructure context |
-| Field atlas pages | 67,082 pages | none | 2026-07-02T02:27:21Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/fields/` | Link target for each selected dossier |
-| Field-development metrics | 67,082 | none | 2026-07-01T04:59:00Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Upstream fallback and source provenance for lifecycle/development metrics |
-| Infrastructure access metrics | 61,518 | none | 2026-07-01T22:29:46Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Upstream provenance only in v1; field-level access signals are consumed through #695 and #666 outputs |
-| Production atlas | 470,505 | water and well-count metric gaps | 2026-06-30T23:20:41Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Upstream provenance only in v1; production/operator context is consumed through #666 and #664 outputs |
-| Well lifecycle spine | 1,007,517 | source gaps not emitted in current manifest | 2026-07-01T04:18:58Z | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine/` | Provenance for lifecycle rollups; not a direct row-level input unless required by a later approved scope |
+| Field opportunity ranking | 67,082 | none | 2026-07-02T10:31:17Z | `external-data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.csv` | Candidate selection, opportunity score, architecture signal, follow-up reason, caveats |
+| Opportunity manifest | 67,082 | none | 2026-07-02T10:31:17Z | `external-data/modules/texas_rrc/curated/analysis/field_opportunities/manifest.json` | Input provenance, scoring version, upstream manifest list, source gaps, code revision |
+| Field atlas summary | 67,082 | none | 2026-07-02T02:27:21Z | `external-data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.parquet` | Field report links, lifecycle, production, operator, and infrastructure context |
+| Field atlas pages | 67,082 pages | none | 2026-07-02T02:27:21Z | `external-data/modules/texas_rrc/curated/reports/field_atlas/fields/` | Link target for each selected dossier |
+| Field-development metrics | 67,082 | none | 2026-07-01T04:59:00Z | `external-data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Upstream fallback and source provenance for lifecycle/development metrics |
+| Infrastructure access metrics | 61,518 | none | 2026-07-01T22:29:46Z | `external-data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Upstream provenance only in v1; field-level access signals are consumed through #695 and #666 outputs |
+| Production atlas | 470,505 | water and well-count metric gaps | 2026-06-30T23:20:41Z | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Upstream provenance only in v1; production/operator context is consumed through #666 and #664 outputs |
+| Well lifecycle spine | 1,007,517 | source gaps not emitted in current manifest | 2026-07-01T04:18:58Z | `external-data/modules/texas_rrc/curated/well_lifecycle/spine/` | Provenance for lifecycle rollups; not a direct row-level input unless required by a later approved scope |
 
 Top planning-time opportunity candidates include:
 
@@ -151,7 +151,7 @@ county pipeline filtering, missing well GIS, and PDQ water/well-count gaps.
 The deliverable will publish Texas RRC field architecture dossiers under:
 
 ```text
-/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/
+external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/
   field_architecture_dossier_index.csv
   field_architecture_dossier_index.parquet
   field_architecture_dossier_summary.html
@@ -802,7 +802,7 @@ waived by the user.
 ## Acceptance Criteria
 
 1. The CLI will publish a deterministic dossier packet under
-   `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/`.
+   `external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/`.
 2. The default selection will include top-ranked opportunity candidates and
    bounded architecture-class coverage rows with stable `selection_reason`
    values.
@@ -848,4 +848,4 @@ waived by the user.
 - Per-well production allocation.
 - Reserves, economics, tariffs, capacity, right-of-way, route engineering, or
   facility-design calculations.
-- Public web publishing outside `/mnt/ace` curated outputs.
+- Public web publishing outside `external-data` curated outputs.

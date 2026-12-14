@@ -5,7 +5,7 @@ Verdict: APPROVE for `status:plan-review`.
 Scope reviewed:
 - Issue #666 acceptance criteria.
 - Merged Texas RRC prerequisites from #663, #664, and #665.
-- Current `/mnt/ace` curated artifact inventory.
+- Current `external-data` curated artifact inventory.
 - Existing BSEE all-fields and field deep-dive report patterns.
 
 Findings:
@@ -30,5 +30,5 @@ Findings:
 
 Residual risk:
 - The report fanout may produce many pages. The implementation plan includes a
-  `--max-fields` option for bounded smoke runs, but the full `/mnt/ace`
+  `--max-fields` option for bounded smoke runs, but the full `external-data`
   publication run will still need runtime and output-size verification.

@@ -44,7 +44,7 @@ def build_pressure_observations_command(
     allow_non_ace_root: bool = typer.Option(
         False,
         "--allow-non-ace-root",
-        help="Allow non-/mnt/ace roots for isolated tests or sandboxes",
+        help="Allow non-external-data roots for isolated tests or sandboxes",
     ),
 ) -> None:
     """Build KGS per-well pressure observations from official bulk files."""

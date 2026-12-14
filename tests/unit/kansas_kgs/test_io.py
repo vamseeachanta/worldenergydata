@@ -14,7 +14,7 @@ import pytest
 def test_output_writer_enforces_ace_root(tmp_path) -> None:
     from worldenergydata.kansas_kgs.io import write_pressure_observation_outputs
 
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match="external-data"):
         write_pressure_observation_outputs(
             normalized_pressure=pd.DataFrame(),
             normalized_wells=pd.DataFrame(),
