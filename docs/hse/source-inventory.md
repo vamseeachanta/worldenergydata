@@ -11,6 +11,7 @@ The inventory lists 38 health, safety and environment data sources. On 2026-11-1
 | Initial | 2026-11-12 | Inventory written so every source, its terms and its refresh state are recorded in one place. |
 | [#1939](https://github.com/vamseeachanta/worldenergydata/issues/1939) | 2026-12-14 | Checked NOPSEMA and ATSB marine report listings, formats and licences in a browser. Both require manual collection because the runner timed out reading each site's `robots.txt`. |
 | Clarification | 2026-12-14 | Added the licence restriction to NOPSEMA's manual collection reason and limited the ATSB release date to the occurrence-sorted listing. The original browser method was not recorded; a curl recheck received no HTTP response, so the source claims remain unconfirmed by that recheck. |
+| Evidence recheck | 2026-12-14 | Retried the four cited publisher pages; each request failed before an HTTP response. The two licence summaries and three dates remain unconfirmed, so the change references #1939 without claiming closure. |
 
 ## Record
 
@@ -35,6 +36,13 @@ was read. A curl recheck of both listings, both copyright pages and the linked
 ATSB investigation page on 2026-12-14 failed before receiving an HTTP response
 (HTTP/2 stream error). These references and the licence summaries therefore
 remain recorded claims requiring confirmation from the publisher pages.
+
+A further curl recheck on 2026-12-14 requested the NOPSEMA performance listing,
+both copyright pages and the linked ATSB investigation page. All four requests
+failed with an HTTP/2 stream error before receiving an HTTP response. Neither
+licence summary nor any of the three dates was independently confirmed. The
+change therefore uses `Refs #1939` pending confirmation of all five values by
+a maintainer in a browser.
 
 ## Sources
 
