@@ -53,6 +53,7 @@ def test_shared_project_costs_agree_or_explain_scope():
         if not (record.scope_reason or "").strip():
             conflicts.append(f"{name} ({record.cost_usd_mm} vs {gross} USD MM)")
     assert {"Mad Dog Phase 2 (Argos)", "Shenandoah"} <= compared
+    assert len(compared) == 22, f"Expected 22 matched projects, found {len(compared)}"
     assert not conflicts, f"Missing scope reasons for {', '.join(conflicts)}"
 
 
