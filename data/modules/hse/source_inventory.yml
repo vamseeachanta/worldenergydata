@@ -1,7 +1,7 @@
 # HSE source inventory: every incident and safety data source held or to be held.
 # A source's checked date overrides the inventory date for that source alone.
 # "not confirmed" means the check could not be made.
-# latest_report_date: most recent report release seen on the publisher's site.
+# latest_report_date: newest release found within the scope stated in what.
 # held_latest_date: latest date in the local holdings.
 #
 # access:  public_bulk   machine-readable download, no login
@@ -433,7 +433,10 @@ sources:
     access: public_docs
     held: "no"
     refresh: manual
-    refresh_script: Browser download only. The runner timed out reading https://www.nopsema.gov.au/robots.txt on 2026-12-14.
+    refresh_script: >-
+      Manual: default licence is internal non-commercial use without redistribution;
+      check each publication's licence. The runner also timed out reading
+      https://www.nopsema.gov.au/robots.txt on 2026-12-14.
     last_run: none
     decision: none
   - id: atsb_marine
@@ -442,7 +445,8 @@ sources:
     checked: "2026-12-14"
     what: >-
       Marine occurrence investigations. The listing sorts by occurrence date.
-      The latest report release found was the final report for MO-2025-006
+      The newest release found on this occurrence-sorted listing was the final
+      report for MO-2025-006
       (https://www.atsb.gov.au/investigations/mo-2025-006).
     url: https://www.atsb.gov.au/investigations?atsb_sort=occurrence_date_desc&transport_mode=609
     latest_report_date: "2026-10-16"

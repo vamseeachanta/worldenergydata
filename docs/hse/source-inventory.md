@@ -10,6 +10,7 @@ The inventory lists 38 health, safety and environment data sources. On 2026-11-1
 |---|---|---|
 | Initial | 2026-11-12 | Inventory written so every source, its terms and its refresh state are recorded in one place. |
 | [#1939](https://github.com/vamseeachanta/worldenergydata/issues/1939) | 2026-12-14 | Checked NOPSEMA and ATSB marine report listings, formats and licences in a browser. Both require manual collection because the runner timed out reading each site's `robots.txt`. |
+| Clarification | 2026-12-14 | Added the licence restriction to NOPSEMA's manual collection reason and limited the ATSB release date to the occurrence-sorted listing. The original browser method was not recorded; a curl recheck received no HTTP response, so the source claims remain unconfirmed by that recheck. |
 
 ## Record
 
@@ -18,13 +19,22 @@ The record is [`data/modules/hse/source_inventory.yml`](../../data/modules/hse/s
 | Field | Meaning |
 |---|---|
 | `checked` | Date of the source check. A date on an individual entry overrides the inventory date for that source. |
-| `latest_report_date` | Most recent publication date seen on the source site. The table's `Latest date held` refers only to records in storage. |
+| `latest_report_date` | Newest publication date found within the listing scope stated in `what`; not necessarily the newest release site-wide. The table's `Latest date held` refers only to records in storage. |
 | `access` | `public_bulk` machine-readable download; `public_docs` public PDF or HTML only; `blocked` public, but the site refused non-browser clients on the check date; `login` free registration; `paid` paywall, membership or internal-use-only terms |
 | `held` | `yes`, `partial`, `links_only` or `no`, with `held_where`, `held_records` and `held_latest_date` where known |
 | `held_records_basis` | How each count was obtained and when. Held files are on external storage, not in git, so a count can be repeated only there |
 | `held_records_status` | `repeatable_from_repository`: the count can be repeated from files committed here. `unverified`: counted once on files outside git, with no retained audit record; in the table such a count is marked (u) |
 | `refresh` | `monthly` (in `config/hse/monthly_sources.yml`), `manual` or `none`, with the script and the date of the last pull |
 | `decision` | `owner` when the source needs an account, a payment or a terms decision; nothing is signed up for or scraped until then |
+
+The recorded date references are the NOPSEMA performance listing for 2026-10-30
+(and the annual report date, 2026-05-25) and the linked ATSB investigation page
+for 2026-10-16. The original check records a browser read on 2026-12-14 but does
+not identify the browser or retain page evidence establishing where each date
+was read. A curl recheck of both listings, both copyright pages and the linked
+ATSB investigation page on 2026-12-14 failed before receiving an HTTP response
+(HTTP/2 stream error). These references and the licence summaries therefore
+remain recorded claims requiring confirmation from the publisher pages.
 
 ## Sources
 

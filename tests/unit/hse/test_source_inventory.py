@@ -118,6 +118,23 @@ def test_australian_reports_stay_manual_while_robots_is_unavailable() -> None:
         assert urlsplit(source["url"]).hostname not in automated_hosts
 
 
+def test_nopsema_manual_collection_reason_includes_licence_restrictions() -> None:
+    source = next(s for s in _sources() if s["id"] == "nopsema")
+    reason = source["refresh_script"].lower()
+    assert "non-commercial" in reason
+    assert "redistribution" in reason
+    assert "each publication's licence" in reason
+
+
+def test_atsb_release_date_is_limited_to_the_listing_scope() -> None:
+    source = next(s for s in _sources() if s["id"] == "atsb_marine")
+    release_statement = next(
+        sentence for sentence in source["what"].split(". ") if "release" in sentence
+    )
+    assert "found" in release_statement
+    assert "occurrence-sorted listing" in release_statement
+
+
 def test_login_and_paid_sources_wait_for_the_owner_and_are_not_refreshed() -> None:
     for s in _sources():
         if s["access"] in {"login", "paid"}:
