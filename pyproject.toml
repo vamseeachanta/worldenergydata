@@ -98,7 +98,7 @@ dependencies = [
     # Data processing and analysis
     "numpy>=2.2.6,<3.0",
     "pandas>=2.3.3,<3.0",
-    "scipy>=1.11.0,<2.0",
+    "scipy>=1.15.3,<2.0",
     # Visualization
     "plotly>=7.2.0,<8.0",
     "dash>=4.5.1,<5.0",
