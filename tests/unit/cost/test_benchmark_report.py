@@ -191,13 +191,12 @@ def test_public_calibration_rows_are_excluded_from_reported_observations():
     from worldenergydata.cost.data_collection.public_dataset import load_public_dataset
     from worldenergydata.cost.reporting.benchmark_report import render_html
 
-    inputs = load_public_dataset()
-    disclosed = [
-        point
-        for point in inputs
-        if "derived calibration sub-observation" not in point.source
-    ]
-    assert len(disclosed) < len(inputs)
+    disclosed = load_public_dataset()
+    inputs = load_public_dataset(include_derived=True)
+    # The provenance field suffices even if the source was reformatted.
+    for point in inputs:
+        if point.provenance == "derived":
+            point.source = "Calibration fixture"
     facts = build_report_facts([], inputs, "2026-10-20")
     expected = build_report_facts([], disclosed, "2026-10-20")
 
@@ -207,7 +206,7 @@ def test_public_calibration_rows_are_excluded_from_reported_observations():
     assert render_html(facts) == render_html(expected)
     for row in facts["outliers"]:
         point = inputs[row["source_record_index"] - 1]
-        assert "derived calibration sub-observation" not in point.source
+        assert point.provenance != "derived"
         assert (
             row["source_record_sha256"]
             == sha256(

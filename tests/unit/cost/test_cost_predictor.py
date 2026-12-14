@@ -13,14 +13,8 @@ from worldenergydata.cost.calibration.cost_predictor import (
     PredictionResult,
 )
 from worldenergydata.cost.data_collection.calibration_schema import (
-    ActivityType,
-    Confidence,
     CostDataPoint,
-    CostType,
-    RigType,
-    SubseaType,
     WaterDepthBand,
-    WellDepthBand,
 )
 from worldenergydata.cost.data_collection.public_dataset import load_public_dataset
 
@@ -131,12 +125,7 @@ class TestCostPredictorPredict:
         assert len(results) == 5
 
     def test_deeper_water_predicts_higher_cost(self, trained_predictor, public_dataset):
-        """Ultra-deep water record from dataset predicts higher cost than a shallow record.
-
-        Compares the Liza Phase 1 (ultra-deep, West Africa, $3.2B) prediction against
-        the Solveig Phase 1 (shallow NCS, $400M) prediction.  Both are in-sample records
-        so the model should reproduce the broad ordering from the training data.
-        """
+        """The model should retain the broad cost ordering of two training records."""
         # Find shallow and deep records from the public dataset
         shallow = next(
             r

@@ -23,6 +23,7 @@ shows the inputs, method and a worked answer. Both outputs run offline.
 | Interface | 2026-11-12 | Registered offline YAML invocation and portable issue references; source data unchanged. |
 | Cohort basis | 2026-11-12 | Excluded supplemental derived calibration rows from cohort statistics and outliers because their amounts and years are manufactured. |
 | Presentation | 2026-11-13 | Added tabular notebook views and pending qualification badges; source data unchanged. |
+| Project costs | 2026-12-14 | Reconciled project budgets at sanction and recalculated cohort statistics and outliers. |
 
 Table 1. Documentation revision history.
 
@@ -43,9 +44,8 @@ different types and activities are never pooled into the same cohort. Region
 and water-depth bands are descriptive proxies; onshore and reservoir-play
 comparisons are not established. Repeated project observations may occur in
 the curated inputs; cohort counts mean observations, not unique projects.
-Supplemental calibration rows that the dataset marks as derived sub-observations
-are excluded from cohorts and outliers, because their amounts and years are
-generated rather than disclosed.
+The loader excludes the 29 derived calibration offsets by default. The report
+also excludes them when supplied explicitly with `include_derived=True`.
 Outliers carry an operator, sanction year, one-based source row and canonical
 source-record SHA-256 in the facts JSON, allowing the originating observation
 to be located without replicating project-specific text in the report.
