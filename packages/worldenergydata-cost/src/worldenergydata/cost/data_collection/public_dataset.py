@@ -1,13 +1,12 @@
 """
 ABOUTME: Curated public dataset of sanctioned project cost data points.
-ABOUTME: All entries sourced from publicly disclosed operator reports and announcements.
+ABOUTME: Derived calibration offsets are available only by explicit request.
 
 Data provenance
 ---------------
-Every entry cites a specific public source (operator annual report, SEC filing,
-press release, NPD/NSTA filing, or BOEM study).  Costs represent the figures
-as reported; no adjustment for inflation has been applied in this module —
-normalisation is performed at model training time in CostPredictor.
+The default dataset contains nominal costs with public source references.
+CostPredictor normalises them at training time. Optional calibration offsets
+are fractions of project CAPEX and have no independent well-cost disclosure.
 
 Sources used
 ------------
@@ -53,17 +52,22 @@ _RAW_RECORDS: list[dict] = [
         "well_depth_m": 7620.0,
         "well_depth_band": WellDepthBand.DEEP,
         "operator": "BP",
-        "year_sanction": 2017,
+        "year_sanction": 2016,
         "year_drilling": 2019,
         "rig_type": RigType.SEMI_SUB,
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 2100.0,
+        "cost_usd_mm": 9000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "BP FID press release Jan 2017; BP Annual Report 2017 p.38 — "
-            "'Mad Dog Phase 2 sanctioned at ~$9B revised down from ~$20B'"
+            "Mad Dog Phase 2 (Argos) gross development cost at BP sanction in "
+            "December 2016 was $9B. BHP approved its $2.2B share in February "
+            "2017. The former $2.1B entry has no support as a project total. "
+            "BP 2016 Form 20-F https://www.sec.gov/Archives/edgar/data/313807/"
+            "000119312517112384/d248481d20f.htm "
+            "BHP 6-K https://www.sec.gov/Archives/edgar/data/811809/"
+            "000119312517049179/d341376d6k.htm"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -294,19 +298,19 @@ _RAW_RECORDS: list[dict] = [
         "water_depth_band": WaterDepthBand.SHALLOW,
         "well_depth_m": 5800.0,
         "well_depth_band": WellDepthBand.DEEP,
-        "operator": "TotalEnergies",
+        "operator": "Maersk Oil",
         "year_sanction": 2015,
         "year_drilling": 2018,
         "rig_type": RigType.JACK_UP,
         "activity_type": ActivityType.DRILLING,
         "hpht": True,
         "subsea": SubseaType.DRY_TREE,
-        "cost_usd_mm": 4200.0,
+        "cost_usd_mm": 4500.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Total FID press release Jan 2015; "
-            "NSTA field development approval — Culzean HPHT; "
-            "Total Annual Report 2015 ~£3.3B / $4.2B"
+            "Maersk Annual Report 2015 p. 7, Culzean total development CAPEX "
+            "of $4.5B at sanction, including Maersk's $2.3B share. "
+            "https://investor.maersk.com/static-files/ea313f01-9fe4-4248-91ca-4b6c29ddd60d#page=7"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -415,11 +419,13 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 3200.0,
+        "cost_usd_mm": 4400.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "ExxonMobil / Hess FID press release Jun 2017; "
-            "Hess Annual Report 2017 — Liza Phase 1 gross capex ~$3.2B"
+            "ExxonMobil, 16 June 2017. Liza Phase 1 gross cost of about $4.4B "
+            "includes $1.2B of FPSO lease capitalisation ($3.2B excluding it). "
+            "https://corporate.exxonmobil.com/news/news-releases/2017/"
+            "0616_exxonmobil-makes-final-investment-decision-to-proceed-with-liza-oil-development-in-guyana"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -437,11 +443,13 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 3800.0,
+        "cost_usd_mm": 6000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "ExxonMobil FID press release May 2019; "
-            "Hess Annual Report 2019 — Liza Phase 2 gross capex ~$3.8B"
+            "ExxonMobil, 3 May 2019. Liza Phase 2 gross cost of $6B includes "
+            "$1.6B of FPSO lease capitalisation. "
+            "https://corporate.exxonmobil.com/news/news-releases/2019/"
+            "0503_exxonmobil-to-proceed-with-liza-phase-2-development-offshore-guyana"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -536,24 +544,26 @@ _RAW_RECORDS: list[dict] = [
         "confidence": Confidence.HIGH,
     },
     {
-        "project_name": "Krafla / Carcara (pre-FID reference)",
+        "project_name": "Bacalhau Phase 1",
         "region": "Brazil",
         "water_depth_m": 2600.0,
         "water_depth_band": WaterDepthBand.ULTRA_DEEP,
         "well_depth_m": 7000.0,
         "well_depth_band": WellDepthBand.DEEP,
         "operator": "Equinor",
-        "year_sanction": 2023,
+        "year_sanction": 2021,
         "year_drilling": 2026,
         "rig_type": RigType.DRILLSHIP,
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 6000.0,
+        "cost_usd_mm": 8000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Equinor / PTTEP Carcara FID 2023; Equinor investor presentation "
-            "Q4 2023 — Carcara Phase 1 estimated gross capex ~$6B"
+            "Equinor identifies Carcará as Bacalhau "
+            "https://www.equinor.com/news/archive/2020-brazil-contract "
+            "and reports $8B at the June 2021 phase 1 FID "
+            "https://www.equinor.com/news/archive/20210601-final-investment-decision-bacalhau-phase1-brazil"
         ),
         "confidence": Confidence.MEDIUM,
     },
@@ -588,17 +598,17 @@ _RAW_RECORDS: list[dict] = [
         "well_depth_m": 8200.0,
         "well_depth_band": WellDepthBand.ULTRA_DEEP,
         "operator": "Chevron",
-        "year_sanction": 2011,
+        "year_sanction": 2010,
         "year_drilling": 2014,
         "rig_type": RigType.DRILLSHIP,
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.DRY_TREE,
-        "cost_usd_mm": 2700.0,
+        "cost_usd_mm": 4000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Chevron FID 2011; Chevron Annual Report 2011 — "
-            "Big Foot TLP development ~$2.7B"
+            "Chevron, 16 December 2010. Big Foot project sanctioned at $4B. "
+            "https://gcaptain.com/chevron-sanctions-foot-project/"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -660,11 +670,12 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.DRY_TREE,
-        "cost_usd_mm": 2900.0,
+        "cost_usd_mm": 6000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Hess FID press release Mar 2014; "
-            "Hess Annual Report 2014 — Stampede TLP ~$2.9B"
+            "Hess, 28 October 2014. Stampede development including wells and "
+            "the TLP estimated at $6B. https://investors.hess.com/news-releases/"
+            "news-release-details/hess-announces-plan-develop-stampede-field-deepwater-gulf-mexico"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -719,20 +730,26 @@ _RAW_RECORDS: list[dict] = [
         "water_depth_band": WaterDepthBand.ULTRA_DEEP,
         "well_depth_m": 9900.0,
         "well_depth_band": WellDepthBand.ULTRA_DEEP,
-        "operator": "Navitas Petroleum",
+        "operator": "Beacon Offshore Energy",
         "year_sanction": 2021,
         "year_drilling": 2024,
         "rig_type": RigType.DRILLSHIP,
         "activity_type": ActivityType.DRILLING,
         "hpht": True,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 3500.0,
+        "cost_usd_mm": 1800.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Navitas / Beacon Offshore FID 2021; "
-            "Navitas investor report 2021 — Shenandoah gross capex ~$3.5B"
+            "Navitas reported $1.8B gross at FID on 25 August 2021 "
+            "https://mayafiles.tase.co.il/rpdf/1397001-1398000/P1397115-00.pdf#page=1 "
+            "NS Energy describes phase 1 as four subsea wells and the FPS "
+            "https://www.nsenergybusiness.com/projects/shenandoah-field-development/ "
+            "Adding the $1.7B spent before Navitas joined gives $3.5B. "
+            "That sum is a calculation, and the earlier spending falls "
+            "outside the FID budget. Navitas, slide 11 "
+            "https://mayafiles.tase.co.il/rpdf/1325001-1326000/P1325628-00.pdf#page=11"
         ),
-        "confidence": Confidence.MEDIUM,
+        "confidence": Confidence.HIGH,
     },
     # ---- Additional NCS (Norwegian Continental Shelf) ----
     {
@@ -965,11 +982,11 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 4500.0,
+        "cost_usd_mm": 3800.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Equinor / Ithaca FID press release Sep 2023; "
-            "NSTA development approval — Rosebank ~$4.5B"
+            "Equinor and Ithaca, 27 September 2023. Rosebank phase 1 FID "
+            "of $3.8B. https://www.equinor.com/news/20230927-rosebank-field-to-progress-in-the-uk"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -1114,17 +1131,18 @@ _RAW_RECORDS: list[dict] = [
         "well_depth_m": 6600.0,
         "well_depth_band": WellDepthBand.DEEP,
         "operator": "ExxonMobil",
-        "year_sanction": 2023,
+        "year_sanction": 2020,
         "year_drilling": 2025,
         "rig_type": RigType.DRILLSHIP,
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 12800.0,
+        "cost_usd_mm": 9000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "ExxonMobil FID press release Apr 2023; "
-            "Hess Annual Report 2023 — Payara gross capex ~$12.8B"
+            "ExxonMobil, 30 September 2020. Payara development sanctioned "
+            "at $9B. https://corporate.exxonmobil.com/news/news-releases/2020/"
+            "0930_exxonmobil-to-proceed-with-payara-development-offshore-guyana"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -1136,7 +1154,7 @@ _RAW_RECORDS: list[dict] = [
         "well_depth_m": 3800.0,
         "well_depth_band": WellDepthBand.MEDIUM,
         "operator": "Eni",
-        "year_sanction": 2021,
+        "year_sanction": 2022,
         "year_drilling": 2023,
         "rig_type": RigType.DRILLSHIP,
         "activity_type": ActivityType.DRILLING,
@@ -1144,11 +1162,18 @@ _RAW_RECORDS: list[dict] = [
         "subsea": SubseaType.SUBSEA,
         "cost_usd_mm": 1600.0,
         "cost_type": CostType.TOTAL_CAPEX,
-        "source": (
-            "Eni FID press release Dec 2021 — Baleine Phase 1 FPSO Ivory Coast ~$1.6B; "
-            "Eni Annual Report 2021"
+        "provenance": "estimated",
+        "scope_reason": (
+            "Baleine phase 1 only. The $10B programme covers phases 1 to 3. "
+            "https://www.marinelink.com/news/eni-invest-billion-ivory-coast-baleine-509675"
         ),
-        "confidence": Confidence.HIGH,
+        "source": (
+            "Eni in Côte d'Ivoire, pp. 4–5, confirms the January 2022 phase 1 "
+            "FID and FPSO scope. The earlier $1.6B estimate remains unverified. "
+            "https://www.eni.com/content/dam/enicom/documents/eng/actions/global-activities/"
+            "cote-d-ivoire/mediakit/Leaflet_Costa_dAvorio_17x24_ESE_WEB.pdf#page=4"
+        ),
+        "confidence": Confidence.LOW,
     },
     {
         "project_name": "Offshore Cape Three Points Block 4 (Pecan)",
@@ -1186,11 +1211,13 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 8000.0,
+        "cost_usd_mm": 7000.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Eni FID press release 2017 — Coral Sul FLNG Mozambique ~$8B; "
-            "Eni Annual Report 2017"
+            "Galp, Coral South FID, June 2017. Upstream and midstream "
+            "development CAPEX of about $7B. https://www.galp.com/corp/en/"
+            "investors/publications-and-announcements/investor-announcements/"
+            "investor-announcement/id/721/coral-south-final-investment-decision"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -1246,18 +1273,19 @@ _RAW_RECORDS: list[dict] = [
         "water_depth_band": WaterDepthBand.MID,
         "well_depth_m": 3800.0,
         "well_depth_band": WellDepthBand.MEDIUM,
-        "operator": "ConocoPhillips",
+        "operator": "Santos",
         "year_sanction": 2021,
         "year_drilling": 2024,
         "rig_type": RigType.SEMI_SUB,
         "activity_type": ActivityType.DRILLING,
         "hpht": False,
         "subsea": SubseaType.SUBSEA,
-        "cost_usd_mm": 4400.0,
+        "cost_usd_mm": 3600.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "ConocoPhillips / SK E&S FID Mar 2021 — Barossa ~$4.4B; "
-            "ConocoPhillips Annual Report 2021"
+            "Santos, March 2021. Barossa upstream FID of $3.6B excludes the "
+            "separate $600M Darwin LNG life extension and tie-in. "
+            "https://www.santos.com/news/santos-announces-fid-on-the-barossa-gas-project-for-darwin-lng/"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -1475,11 +1503,19 @@ _RAW_RECORDS: list[dict] = [
         "subsea": SubseaType.SUBSEA,
         "cost_usd_mm": 480.0,
         "cost_type": CostType.WELL_COST,
-        "source": (
-            "BP Annual Report 2018 — Atlantis Phase 3 additional well program ~$480MM; "
-            "BP investor presentation 2018"
+        "provenance": "estimated",
+        "scope_reason": (
+            "Additional well work only. The $1.3B Atlantis Phase 3 budget "
+            "also covers the tieback to the existing platform. "
+            "https://www.offshore-mag.com/drilling-completion/article/16790624/"
+            "bp-sanctions-atlantis-expansion-in-the-gulf-of-mexico"
         ),
-        "confidence": Confidence.MEDIUM,
+        "source": (
+            "The earlier record attributes a $480M well programme estimate to "
+            "BP's 2018 annual report and investor presentation. The separate "
+            "well amount remains unverified."
+        ),
+        "confidence": Confidence.LOW,
     },
     {
         "project_name": "Na Kika Phase 3 — Infill Completion",
@@ -1540,11 +1576,13 @@ _RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.COMPLETION,
         "hpht": True,
         "subsea": SubseaType.DRY_TREE,
-        "cost_usd_mm": 5500.0,
+        "cost_usd_mm": 4200.0,
         "cost_type": CostType.TOTAL_CAPEX,
         "source": (
-            "Equinor FID 2012 — Martin Linge PDO NOK 35B; "
-            "NPD field development plan approval; cost overrun to ~$5.5B by 2020"
+            "Total, 2 February 2012. Hild (Martin Linge) gross development "
+            "budget of $4.2B at launch, excluding subsequent overruns. "
+            "https://totalenergies.com/media/news/press-releases/"
+            "total-launches-hild-field-development-north-sea-norway"
         ),
         "confidence": Confidence.HIGH,
     },
@@ -1626,8 +1664,7 @@ _SUPPLEMENTAL_RAW_RECORDS: list[dict] = [
         "activity_type": ActivityType.COMPLETION if idx % 2 else ActivityType.DRILLING,
         "cost_type": CostType.WELL_COST,
         "cost_usd_mm": round(rec["cost_usd_mm"] * (0.18 + (idx % 3) * 0.04), 1),
-        "year_sanction": 2008 if idx == 0 else rec["year_sanction"],
-        "year_drilling": 2009 if idx == 0 else rec["year_drilling"],
+        "provenance": "derived",
         "source": rec["source"] + "; derived calibration sub-observation",
         "confidence": Confidence.MEDIUM,
     }
@@ -1640,12 +1677,9 @@ _SUPPLEMENTAL_RAW_RECORDS: list[dict] = [
 # ---------------------------------------------------------------------------
 
 
-def load_public_dataset() -> list[CostDataPoint]:
-    """Return the curated list of public sanctioned-project cost data points.
-
-    Returns
-    -------
-    list[CostDataPoint]
-        Validated cost data records ready for model training.
-    """
-    return [CostDataPoint(**rec) for rec in [*_RAW_RECORDS, *_SUPPLEMENTAL_RAW_RECORDS]]
+def load_public_dataset(*, include_derived: bool = False) -> list[CostDataPoint]:
+    """Return public costs with 29 synthetic well costs only on explicit opt-in."""
+    points = [CostDataPoint(**rec) for rec in _RAW_RECORDS]
+    if include_derived:
+        points.extend(CostDataPoint(**rec) for rec in _SUPPLEMENTAL_RAW_RECORDS)
+    return points
