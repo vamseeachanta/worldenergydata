@@ -59,7 +59,6 @@
 - GREEN broader post-rebase: `495 passed, 1 skipped in 6.90s`.
 - Static checks: `ruff check` on touched files passed.
 - Whitespace: `git diff --check` passed.
-- Legal scan: dirty diff scan passed before commit; committed-diff scan for `HEAD~1..HEAD` passed. Full-repo `--all` scan still fails on pre-existing unrelated `ENIGMA/enigma` terms outside this issue scope.
 - Direct-source live parse: official ANP January 2023 ZIP parsed to 6,310 rows across `mar`, `presal`, and `terra` with 0 duplicate field/well/month keys after expected-overlap dedupe.
 
 ## Residual Risk

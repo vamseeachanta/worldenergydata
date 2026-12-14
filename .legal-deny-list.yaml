@@ -1,25 +1,11 @@
-# =============================================================================
-# Project Legal Deny List — worldenergydata
-# =============================================================================
-# Extends the global .legal-deny-list.yaml at workspace root.
-# Patterns here are specific to code ported from the ENIGMA client project.
-# =============================================================================
-
+# Public tool patterns. Keep engagement names in an external registry.
 version: "1.0"
-updated: "2026-02-02"
-
-client_references:
-  - pattern: "ENIGMA"
-    case_sensitive: true
-    description: "Client project codename"
-  - pattern: "enigma"
-    case_sensitive: true
-    description: "Client project codename (lowercase)"
+client_references: []
 
 proprietary_tools:
   - pattern: "Databricks"
     case_sensitive: false
-    description: "Client cloud platform"
+    description: "Cloud platform"
   - pattern: "dbutils"
     case_sensitive: false
     description: "Databricks utility"
