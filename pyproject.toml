@@ -597,7 +597,7 @@ dev = [
     "pytest-cov>=7.0.0",
     "pytest-timeout>=2.4.0",
     "responses>=0.26.3",
-    "xmltodict>=1.0.2",
+    "xmltodict>=1.0.6",
 ]
 
 [tool.bandit]
