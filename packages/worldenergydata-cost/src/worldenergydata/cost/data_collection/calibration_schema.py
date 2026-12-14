@@ -10,7 +10,7 @@ string enums to ensure downstream consistency.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -145,6 +145,12 @@ class CostDataPoint(BaseModel):
     cost_type: CostType = Field(..., description="What the reported cost covers")
 
     # Provenance
+    provenance: Literal["reported", "estimated", "derived"] = "reported"
+    scope_reason: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        description="Why this amount covers a different scope than sanctioned CAPEX",
+    )
     source: str = Field(
         ...,
         min_length=1,

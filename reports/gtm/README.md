@@ -23,6 +23,8 @@ shows the inputs, method and a worked answer. Both outputs run offline.
 | Interface | 2026-11-12 | Registered offline YAML invocation and portable issue references; source data unchanged. |
 | Cohort basis | 2026-11-12 | Excluded supplemental derived calibration rows from cohort statistics and outliers because their amounts and years are manufactured. |
 | Presentation | 2026-11-13 | Added tabular notebook views and pending qualification badges; source data unchanged. |
+| Project costs | 2026-12-14 | Reconciled project budgets at sanction and recalculated cohort statistics and outliers. |
+| Record disclosure | 2026-12-14 | Listed every corrected source row, the resulting report changes and the default training-set size. |
 
 Table 1. Documentation revision history.
 
@@ -43,12 +45,59 @@ different types and activities are never pooled into the same cohort. Region
 and water-depth bands are descriptive proxies; onshore and reservoir-play
 comparisons are not established. Repeated project observations may occur in
 the curated inputs; cohort counts mean observations, not unique projects.
-Supplemental calibration rows that the dataset marks as derived sub-observations
-are excluded from cohorts and outliers, because their amounts and years are
-generated rather than disclosed.
+The loader excludes the 29 derived calibration offsets by default. The report
+also excludes them when supplied explicitly with `include_derived=True`.
 Outliers carry an operator, sanction year, one-based source row and canonical
 source-record SHA-256 in the facts JSON, allowing the originating observation
 to be located without replicating project-specific text in the report.
+
+### Sanction record reconciliation
+
+The reconciliation for #1926 changes 15 records. Row numbers below are
+one-based positions in `_RAW_RECORDS` in
+`packages/worldenergydata-cost/src/worldenergydata/cost/data_collection/public_dataset.py`.
+They identify the records without repeating their names. Before values refer
+to the parent of the reconciliation commit; after values refer to the
+reconciled dataset. Each row's `source` field contains its supporting citation.
+Amounts are nominal USD billions unless stated otherwise.
+
+| Row | Before | After | Reason and recorded source basis |
+| --- | --- | --- | --- |
+| 1 | 2.1; sanction 2017 | 9.0; sanction 2016 | Gross December 2016 sanction budget in the operator's Form 20-F; the partner's 2017 approval covers its share. The old total was unsupported. |
+| 12 | 4.2; TotalEnergies | 4.5; Maersk Oil | Total development CAPEX and operator at 2015 sanction, from the 2015 annual report, page 7. |
+| 17 | 3.2 | 4.4 | June 2017 FID release includes 1.2 of FPSO lease capitalisation. |
+| 18 | 3.8 | 6.0 | May 2019 FID release includes 1.6 of FPSO lease capitalisation. |
+| 23 | 6.0; sanction 2023; pre-FID identity | 8.0; sanction 2021; renamed phase 1 identity | Operator's June 2021 FID release and 2020 naming announcement resolve the earlier discovery reference to the sanctioned development. |
+| 25 | 2.7; sanction 2011 | 4.0; sanction 2010 | December 2010 sanction budget, cited through a secondary shipping-news source. |
+| 28 | 2.9 | 6.0 | October 2014 operator release covers wells and the tension-leg platform. |
+| 31 | 3.5; Navitas Petroleum; MEDIUM | 1.8; Beacon Offshore Energy; HIGH | August 2021 FID disclosure; excludes 1.7 of earlier spending, with phase 1 scope supported by a secondary industry source. |
+| 42 | 4.5 | 3.8 | September 2023 phase 1 FID release. |
+| 49 | 12.8; sanction 2023 | 9.0; sanction 2020 | September 2020 operator sanction release. |
+| 50 | Sanction 2021; HIGH; no provenance field | Sanction 2022; LOW; estimated | Operator's country leaflet, pages 4-5, confirms phase 1 timing and scope; 1.6 remains unverified and is narrower than the 10.0 programme. |
+| 52 | 8.0 | 7.0 | June 2017 FID release covers upstream and midstream development. |
+| 55 | 4.4; ConocoPhillips | 3.6; Santos | March 2021 upstream FID release excludes the separate 0.6 LNG life extension and tie-in. |
+| 65 | MEDIUM; no provenance field | LOW; estimated | The 480.0 USD million well-only amount remains unverified; the cited secondary source describes a 1.3 budget including the tieback. |
+| 68 | 5.5 | 4.2 | February 2012 operator launch budget excludes subsequent overruns. |
+
+The field configuration for the third conflict in #1926 also changes from
+an 8.0 pre-FID case to a 5.0 combined phase 1 hub budget at September 2025
+sanction. Its status becomes under development and its evidence date changes
+from 2024-12-31 to 2025-09-29; the previous case remains documented as history.
+
+Both report copies reflect these corrections. The GOM deep drilling total
+CAPEX median changes from 1,850.0 to 3,650.0 USD million; the West Africa
+ultra-deep equivalent changes from 4,900.0 to 6,000.0 USD million. Outlier flags
+are removed from source rows 3 and 24 and added to row 15; row 32 remains
+flagged. These are descriptive flags, not independent validation of costs.
+
+The default loader returns 71 rows, rather than the previous 100; the 29
+derived well-cost offsets require `include_derived=True`. A predictor fitted
+with the default loader therefore uses 29 fewer training rows. The two
+unverified estimates remain labelled LOW confidence. Escalation code is
+unchanged by this reconciliation: the predictor and the BSEE sanctioned
+dataset already use `IndexAdjustment` with public-only `CostEscalator` factors.
+The overlap check covers 22 unique matched or aliased projects; other names
+remain outside that check.
 
 ### Method and worked example
 
