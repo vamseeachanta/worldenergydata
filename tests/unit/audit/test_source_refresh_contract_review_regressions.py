@@ -120,3 +120,26 @@ def test_required_high_value_source_list_cannot_drop_known_source(
 
     with pytest.raises(ValidationError, match="wind"):
         validate_contract(tmp_path)
+
+
+@pytest.mark.parametrize("reason", [None, "", "   ", 0, False, [], {}])
+def test_blocked_source_without_issue_requires_explanation(tmp_path, reason):
+    sources = _valid_sources()
+    blocked = next(row for row in sources if row["module_id"] == "brazil_anp")
+    blocked["blocker_issue"] = "none"
+    if reason is not None:
+        blocked["refresh_blocker_reason"] = reason
+    _write_project(tmp_path, _contract(sources))
+
+    with pytest.raises(ValidationError, match="refresh_blocker_reason"):
+        validate_contract(tmp_path)
+
+
+def test_blocked_source_without_issue_accepts_explanation(tmp_path):
+    sources = _valid_sources()
+    blocked = next(row for row in sources if row["module_id"] == "brazil_anp")
+    blocked["blocker_issue"] = "none"
+    blocked["refresh_blocker_reason"] = "External portal approval is pending."
+    _write_project(tmp_path, _contract(sources))
+
+    validate_contract(tmp_path)

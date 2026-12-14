@@ -16,9 +16,8 @@ connects them. Empirically ~22%+ of SubseaIQ GoM fields match the OGOR field-cod
 set (rises with more OGOR years / a fuller area map; undeveloped discoveries
 never appear in production data).
 
-The bundled data set is held privately pending redistribution-terms review.
-Default reads raise DatasetUnavailableError; explicit independent inputs retain
-the parser and crosswalk interface without establishing redistribution rights.
+The historical data set is held privately pending redistribution-terms review.
+Default reads use the configured offshore asset catalog.
 """
 
 from __future__ import annotations
@@ -32,6 +31,7 @@ from typing import Iterable, Optional
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType, FluidType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.private_data import offshore_assets_dir
 
 # BOEM Gulf-of-Mexico planning-area name → official abbreviation.
 AREA_ABBR: dict[str, str] = {
@@ -73,12 +73,12 @@ AREA_ABBR: dict[str, str] = {
 
 
 def _curated_dir() -> Path:
-    return (
-        Path(__file__).parents[3] / "data" / "modules" / "offshore_assets" / "curated"
-    )
+    return offshore_assets_dir() / "curated"
 
 
-def _curated_fields_path() -> Path:
+def _curated_fields_path(csv_path: Optional[Path] = None) -> Path:
+    if csv_path is not None:
+        return require_available_source(csv_path)
     return _curated_dir() / "fields.csv"
 
 
@@ -188,8 +188,11 @@ def _load_facility_picks(
     :data:`_CONCEPT_PRIORITY` (subsea-tieback wins — the field ties back to a host).
     Returns ``{field_id: (ConceptType|None, operator|None)}``.
     """
-    path = facilities_csv or (_curated_dir() / "production_facilities.csv")
-    require_available_source(path)
+    path = (
+        require_available_source(facilities_csv)
+        if facilities_csv is not None
+        else _curated_dir() / "production_facilities.csv"
+    )
     picks: dict[str, tuple[Optional[ConceptType], Optional[str]]] = {}
     by_field: dict[str, list[tuple[int, ConceptType, Optional[str]]]] = {}
     with open(path, newline="", encoding="utf-8") as fh:
@@ -215,7 +218,7 @@ def load_subseaiq_fields(
     """Load the normalized SubseaIQ field catalog as :class:`FieldConcept` objects.
 
     Args:
-        csv_path: Path to ``fields.csv``; defaults to the curated in-repo copy.
+        csv_path: Path to ``fields.csv``; defaults to the configured catalog.
         enrich_facilities: If True, join ``production_facilities.csv`` on the
             project id to fill ``concept_type`` (from HOST_TYPE) and ``operator``.
         facilities_csv: Override path for the facilities file.
@@ -223,8 +226,7 @@ def load_subseaiq_fields(
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
-    path = csv_path or _curated_fields_path()
-    require_available_source(path)
+    path = _curated_fields_path(csv_path)
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
     out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
@@ -259,14 +261,13 @@ def build_bsee_crosswalk(
     Args:
         bsee_field_codes: BSEE field codes (e.g. OGOR-A field-code column values
             like ``"GC254"``, ``"WD030"``). Parsed to ``(area, block)`` keys.
-        csv_path: ``fields.csv`` path; defaults to the curated in-repo copy.
+        csv_path: ``fields.csv`` path; defaults to the configured catalog.
         gom_only: If True (default), only crosswalk rows flagged US_GOM.
 
     Returns:
         One :class:`CrosswalkRow` per (GoM) SubseaIQ field.
     """
-    path = csv_path or _curated_fields_path()
-    require_available_source(path)
+    path = _curated_fields_path(csv_path)
     bsee_keys = {bsee_block_key(c) for c in bsee_field_codes}
     bsee_keys.discard(None)
 

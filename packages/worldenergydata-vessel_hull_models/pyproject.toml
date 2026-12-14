@@ -34,7 +34,7 @@ dependencies = [
     "worldenergydata-vessel_fleet",
     "numpy>=2.2.6,<3.0",
     "pandas>=2.3.3,<3.0",
-    "pyarrow>=14.0.0,<20.0",
+    "pyarrow>=25.0.1,<26.0",
     "plotly>=5.18.0,<6.0",
     "pydantic>=2.13.4,<3.0",
     "pydantic-settings>=2.1.0,<3.0",

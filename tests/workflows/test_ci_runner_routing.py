@@ -620,3 +620,33 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
     workflow = yaml.safe_load((WORKFLOWS / "pr-validation.yml").read_text())
     assert "changelog-check" not in workflow["jobs"]
     assert "code-owners" not in workflow["jobs"]
+
+
+@pytest.mark.parametrize(
+    "filename,steps",
+    [("ci.yml", 1), ("domain-matrix.yml", 1), ("main-full-run.yml", 6)],
+)
+def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
+    filename: str, steps: int
+) -> None:
+    """Self-hosted runners neither download, upload nor prune the uv cache.
+
+    They sit on metered lines and ~/.cache/uv outlives the job. ``enable-cache``
+    stays true so setup-uv still exports UV_CACHE_DIR. Hosted runners keep the
+    GitHub cache.
+    """
+    cached = [
+        step["with"]
+        for job in load_workflow(filename)["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        and "enable-cache" in step.get("with", {})
+    ]
+    assert len(cached) == steps
+    for options in cached:
+        assert options["enable-cache"] is True
+        for environment, expected in (("self-hosted", False), ("github-hosted", True)):
+            context = {"runner.environment": environment}
+            for key in ("restore-cache", "save-cache"):
+                expression = options[key].removeprefix("${{").removesuffix("}}")
+                assert _evaluate_expression(expression, context) is expected

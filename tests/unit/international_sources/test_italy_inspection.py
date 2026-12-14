@@ -146,7 +146,7 @@ def test_empty_input_cannot_claim_structure(data):
     [
         payload() + b'"unterminated',
         payload() + b"\xff",
-        payload([row(Titolo="EXAMPLE\x00")]),
+        payload([row(Titolo="EXAMPLE!")]).replace(b"!", b"\x00"),
     ],
 )
 def test_invalid_encoding_quoting_and_nulls_are_rejected(data):

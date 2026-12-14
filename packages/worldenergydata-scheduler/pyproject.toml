@@ -41,7 +41,7 @@ dependencies = [
     "worldenergydata-ukcs",
     # Third-party runtime deps measured from the import footprint.
     "pandas>=2.3.3,<3.0",
-    "pyarrow>=14.0.0,<20.0",
+    "pyarrow>=25.0.1,<26.0",
     "schedule>=1.2.0,<2.0",
     "PyYAML>=6.0,<7.0",
 ]

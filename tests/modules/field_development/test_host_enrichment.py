@@ -21,6 +21,7 @@ from worldenergydata.field_development.host_enrichment import (
     match_tieback,
 )
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.private_data import PrivateDataMissing
 
 
 def _registry() -> list[HostRecord]:
@@ -147,15 +148,17 @@ def test_unknown_field_is_returned_unchanged():
 # --------------------------------------------------------------------------- #
 # The withheld default registry
 # --------------------------------------------------------------------------- #
-def test_default_registry_is_withheld():
+def test_default_registry_is_withheld(missing_private_data):
     import pytest
 
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+    with pytest.raises(PrivateDataMissing):
         load_host_registry()
 
 
-def test_default_enrichment_cannot_silently_skip_withheld_registry():
+def test_default_enrichment_cannot_silently_skip_withheld_registry(
+    missing_private_data,
+):
     import pytest
 
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+    with pytest.raises(PrivateDataMissing):
         enrich_concepts([FieldConcept(name="Synthetic satellite", water_depth_m=1200)])

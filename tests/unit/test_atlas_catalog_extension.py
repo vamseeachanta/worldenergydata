@@ -20,19 +20,21 @@ def independent_atlas_inputs(monkeypatch, tmp_path):
     sys.path.insert(0, str(ROOT / "scripts/field_atlas"))
     import build_atlas_feed as atlas
 
-    fields = tmp_path / "fields.csv"
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    fields = curated / "fields.csv"
     fields.write_text(
         "FIELD_ID,FIELD_NAME,COUNTRY,BLOCK,CURRENT_STATUS,RESERVE_TYPE,WATER_DEPTH_FT,US_GOM_FLAG\n"
         "1,Synthetic Angola,Angola,Block 1,Discovery,Oil,100,\n"
         "2,Synthetic Brazil,Brazil,Block 2,Discovery,Oil,200,\n"
     )
-    coverage = tmp_path / "coverage.csv"
+    coverage = curated / "coverage_summary.csv"
     coverage.write_text("by_country,Angola,1,0\nby_country,Brazil,1,0\n")
     roster = tmp_path / "roster.json"
     roster.write_text(json.dumps([]))
-    monkeypatch.setattr(atlas, "FIELDS_CSV", fields)
-    monkeypatch.setattr(atlas, "COVERAGE_CSV", coverage)
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
     monkeypatch.setattr(atlas, "ROSTER", roster)
+    return fields
 
 
 def load_api():
@@ -146,7 +148,9 @@ def test_composite_relationship_never_suppresses_constituent_field():
     )
 
 
-def test_synthetic_atlas_extension_preserves_non_angola_entries():
+def test_synthetic_atlas_extension_preserves_non_angola_entries(
+    independent_atlas_inputs,
+):
     import hashlib
     import sys
 
@@ -162,7 +166,7 @@ def test_synthetic_atlas_extension_preserves_non_angola_entries():
             "schema_version": 1,
             "input_hashes": {
                 "legacy_catalog": hashlib.sha256(
-                    atlas.FIELDS_CSV.read_bytes()
+                    independent_atlas_inputs.read_bytes()
                 ).hexdigest()
             },
         },
