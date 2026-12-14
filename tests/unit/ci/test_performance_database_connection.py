@@ -355,3 +355,19 @@ def test_constructor_recovers_after_real_sqlite_lock(monkeypatch, tmp_path):
             } <= tables
     finally:
         holder.close()
+
+
+def test_connection_skips_fsync_on_each_commit(tmp_path):
+    """WAL with synchronous=NORMAL (1) syncs at checkpoints, not on every commit.
+
+    The tracker commits one row per test on every xdist worker. Under the
+    default FULL (2) each commit is an fsync, which serialises a large suite on
+    a shared slow disk. SQLite PRAGMA synchronous documentation (2026): in WAL
+    mode NORMAL is safe from corruption; a power loss may drop the last
+    transactions, which is acceptable for test timing records.
+    https://www.sqlite.org/pragma.html#pragma_synchronous
+    """
+    db = database.PerformanceDatabase(tmp_path / "metrics.db")
+    with db._get_connection() as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert conn.execute("PRAGMA synchronous").fetchone()[0] == 1

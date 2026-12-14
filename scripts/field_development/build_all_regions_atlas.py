@@ -47,14 +47,8 @@ import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 # Country badge rule shared with the field-atlas Explorer feed (#947).
 from catalog_badges import badge_for, load_scorecard  # noqa: E402
 
-from worldenergydata.field_development.data_availability import (  # noqa: E402
-    require_available_source,
-)
+from worldenergydata.private_data import offshore_assets_dir  # noqa: E402
 
-CURATED = PROJECT_ROOT / "data" / "modules" / "offshore_assets" / "curated"
-COVERAGE_CSV = CURATED / "coverage_summary.csv"
-FIELDS_CSV = CURATED / "fields.csv"
-CENTROIDS_CSV = CURATED / "country_centroids.csv"
 SCORECARD = PROJECT_ROOT / "data" / "freshness-scorecard.json"
 
 BSEE_MATCHED_DIR = PROJECT_ROOT / "reports" / "field_development" / "bsee_matched"
@@ -75,11 +69,11 @@ OUT_HTML = PROJECT_ROOT / "reports" / "field_development" / "all_regions_atlas.h
 
 def read_coverage():
     """Return (by_country list of dicts, by_region dict, totals dict)."""
-    require_available_source(COVERAGE_CSV)
+    coverage_csv = offshore_assets_dir() / "curated" / "coverage_summary.csv"
     by_country = []
     by_region = {}
     totals = {}
-    with COVERAGE_CSV.open(newline="", encoding="utf-8") as f:
+    with coverage_csv.open(newline="", encoding="utf-8") as f:
         for row in csv.reader(f):
             if not row or row[0] == "CATEGORY":
                 continue
@@ -112,7 +106,8 @@ def count_data_rows(p: Path) -> int:
 
 def distinct_field_countries() -> int:
     seen = set()
-    with FIELDS_CSV.open(newline="", encoding="utf-8", errors="replace") as f:
+    fields_csv = offshore_assets_dir() / "curated" / "fields.csv"
+    with fields_csv.open(newline="", encoding="utf-8", errors="replace") as f:
         for row in csv.DictReader(f):
             c = (row.get("COUNTRY") or "").strip()
             if c:
@@ -121,7 +116,7 @@ def distinct_field_countries() -> int:
 
 
 def centroid_country_count() -> int:
-    return count_data_rows(CENTROIDS_CSV)
+    return count_data_rows(offshore_assets_dir() / "curated" / "country_centroids.csv")
 
 
 # ---------------------------------------------------------------------------
@@ -509,7 +504,6 @@ def main():
         f"countries(roll-up)={len(rows)}  atlas={atlas_countries}  "
         f"fields.csv_countries={field_countries}"
     )
-    print(f"totals={totals}  gom={by_region.get('US Gulf of Mexico (flagged)')}")
     print(f"badges={b}  gom_proof={gom_proof}")
     print(f"wrote {OUT_CSV.as_posix()}")
     print(f"wrote {OUT_HTML.as_posix()}")

@@ -11,6 +11,7 @@ from worldenergydata.field_development import subseaiq
 from worldenergydata.field_development.data_availability import DatasetUnavailableError
 from worldenergydata.field_development.host_enrichment import load_host_registry
 from worldenergydata.field_development.portfolio_matched import load_matched_crosswalk
+from worldenergydata.private_data import PrivateDataMissing
 
 ROOT = Path(__file__).resolve().parents[3]
 CURATED = ROOT / "data/modules/offshore_assets/curated"
@@ -133,19 +134,15 @@ def test_public_inventory_covers_all_retained_files(module):
         assert coverage["modified"] >= "2026-10-29"
 
 
-def test_atlas_feed_raises_the_package_availability_exception():
+def test_atlas_feed_raises_the_package_availability_exception(missing_private_data):
     import importlib.util
-
-    from worldenergydata.field_development.data_availability import (
-        DatasetUnavailableError,
-    )
 
     spec = importlib.util.spec_from_file_location(
         "atlas_availability", ROOT / "scripts/field_atlas/build_atlas_feed.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    with pytest.raises(DatasetUnavailableError, match=REASON):
+    with pytest.raises(PrivateDataMissing):
         module.build()
 
 
@@ -166,8 +163,8 @@ def test_public_payload_is_replaced_by_notice(name):
         load_matched_crosswalk,
     ],
 )
-def test_default_readers_explain_withholding(reader):
-    with pytest.raises(RuntimeError, match=REASON):
+def test_default_readers_explain_withholding(reader, missing_private_data):
+    with pytest.raises(PrivateDataMissing, match="held privately"):
         reader()
 
 
@@ -242,20 +239,46 @@ def test_metadata_does_not_advertise_withheld_payloads():
 
 
 @pytest.mark.parametrize(
-    "script,function",
+    "script,function,error",
     [
-        ("field_atlas/build_atlas_feed.py", "build"),
-        ("field_atlas/build_field_atlas.py", "build"),
-        ("field_development/build_all_regions_atlas.py", "read_coverage"),
-        ("field_development/build_subseaiq_bsee_crosswalk.py", "main"),
-        ("field_development/build_region_devtype_comparison.py", "build_table"),
-        ("decommissioning/build_regional_liability.py", "main"),
-        ("hf_export/build_explorer_results_bundle.py", "build_bundle"),
-        ("field_development/build_contractor_jackups.py", "main"),
-        ("field_development/integrate_angola_catalog.py", "build_from_arguments"),
+        ("field_atlas/build_atlas_feed.py", "build", PrivateDataMissing),
+        ("field_atlas/build_field_atlas.py", "build", DatasetUnavailableError),
+        (
+            "field_development/build_all_regions_atlas.py",
+            "read_coverage",
+            PrivateDataMissing,
+        ),
+        (
+            "field_development/build_subseaiq_bsee_crosswalk.py",
+            "main",
+            DatasetUnavailableError,
+        ),
+        (
+            "field_development/build_region_devtype_comparison.py",
+            "build_table",
+            PrivateDataMissing,
+        ),
+        ("decommissioning/build_regional_liability.py", "main", PrivateDataMissing),
+        (
+            "hf_export/build_explorer_results_bundle.py",
+            "build_bundle",
+            DatasetUnavailableError,
+        ),
+        (
+            "field_development/build_contractor_jackups.py",
+            "main",
+            DatasetUnavailableError,
+        ),
+        (
+            "field_development/integrate_angola_catalog.py",
+            "build_from_arguments",
+            DatasetUnavailableError,
+        ),
     ],
 )
-def test_default_generators_reject_withheld_input(script, function, tmp_path):
+def test_default_generators_reject_withheld_input(
+    script, function, error, tmp_path, missing_private_data
+):
     import importlib.util
     from argparse import Namespace
 
@@ -276,7 +299,7 @@ def test_default_generators_reject_withheld_input(script, function, tmp_path):
         )
     elif script.endswith("integrate_angola_catalog.py"):
         arguments = (Namespace(legacy=CURATED / "fields.csv"),)
-    with pytest.raises(DatasetUnavailableError, match=REASON):
+    with pytest.raises(error, match="held privately"):
         getattr(module, function)(*arguments)
 
 
@@ -302,7 +325,9 @@ def test_coverage_reader_retains_its_docstring():
         "field_development/build_all_regions_atlas.py",
     ],
 )
-def test_direct_command_reaches_withholding_without_pythonpath(script, tmp_path):
+def test_direct_command_reaches_withholding_without_pythonpath(
+    script, tmp_path, missing_private_data
+):
     env = dict(os.environ)
     for key in ("PYTHONPATH", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
         env.pop(key, None)
@@ -316,6 +341,6 @@ def test_direct_command_reaches_withholding_without_pythonpath(script, tmp_path)
         timeout=60,
     )
     assert result.returncode != 0
-    assert "DatasetUnavailableError" in result.stderr
-    assert REASON in result.stderr
+    assert "PrivateDataMissing" in result.stderr
+    assert "WORLDENERGYDATA_OFFSHORE_ASSETS_DIR" in result.stderr
     assert "ModuleNotFoundError" not in result.stderr

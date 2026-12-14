@@ -47,11 +47,10 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 
-from worldenergydata.field_development.data_availability import require_available_source  # noqa: E402
 from worldenergydata.field_development.enums import ConceptType  # noqa: E402
 from worldenergydata.field_development.recommendation import _DRY_TREE  # noqa: E402
+from worldenergydata.private_data import offshore_assets_dir  # noqa: E402
 
-CURATED = PROJECT_ROOT / "data" / "modules" / "offshore_assets" / "curated"
 OUT_DIR = PROJECT_ROOT / "reports" / "field_development"
 
 # HOST_TYPE (production_facilities.csv vocabulary) -> ConceptType. Anything not
@@ -222,8 +221,7 @@ REGION_ORDER = [
 
 
 def build_table() -> pd.DataFrame:
-    require_available_source(CURATED / "production_facilities.csv")
-    pf = pd.read_csv(CURATED / "production_facilities.csv")
+    pf = pd.read_csv(offshore_assets_dir() / "curated" / "production_facilities.csv")
     rows = []
     unmapped_countries = set()
     for _, r in pf.iterrows():
@@ -250,7 +248,7 @@ def build_table() -> pd.DataFrame:
             }
         )
     if unmapped_countries:
-        print("UNMAPPED COUNTRIES ->", sorted(unmapped_countries))
+        print("Unmapped country count:", len(unmapped_countries))
     return pd.DataFrame(rows)
 
 
@@ -337,7 +335,9 @@ def compute_stats(df: pd.DataFrame) -> dict:
     }
 
     # GoM crosswalk supplementary: subsea tieback prevalence with block ground truth
-    cw = pd.read_csv(CURATED / "subseaiq_bsee_block_crosswalk.csv")
+    cw = pd.read_csv(
+        offshore_assets_dir() / "curated" / "subseaiq_bsee_block_crosswalk.csv"
+    )
     cwm = cw[cw["matched"] == 1]
     cw_concepts = cwm["host_concept"].dropna()
     stats["gom_crosswalk"] = {

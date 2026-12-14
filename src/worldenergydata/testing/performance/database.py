@@ -182,6 +182,10 @@ class PerformanceDatabase:
                 conn.row_factory = sqlite3.Row
                 # SQLite returns the effective mode if WAL is unsupported.
                 conn.execute("PRAGMA journal_mode = WAL").fetchone()
+                # One commit per test per worker; under the default FULL each
+                # is an fsync. WAL + NORMAL syncs at checkpoints and stays
+                # corruption-safe: https://www.sqlite.org/pragma.html (2026).
+                conn.execute("PRAGMA synchronous = NORMAL")
                 # Keep the original write budget after a shortened setup wait.
                 # SQLite PRAGMA busy_timeout (2026) uses milliseconds, whereas
                 # Python sqlite3.connect (3.11) uses seconds: 1000 ms per s.

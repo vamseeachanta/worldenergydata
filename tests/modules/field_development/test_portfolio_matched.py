@@ -20,6 +20,7 @@ from worldenergydata.field_development.portfolio_matched import (
     to_concept_from_crosswalk,
     top_recommendation,
 )
+from worldenergydata.private_data import PrivateDataMissing
 
 
 def _match(name="Synthetic Alpha", concept=ConceptType.TLP):
@@ -35,10 +36,10 @@ def _match(name="Synthetic Alpha", concept=ConceptType.TLP):
 # --------------------------------------------------------------------------- #
 # Crosswalk loading
 # --------------------------------------------------------------------------- #
-def test_default_matched_crosswalk_is_withheld():
+def test_default_matched_crosswalk_is_withheld(missing_private_data):
     import pytest
 
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+    with pytest.raises(PrivateDataMissing):
         load_matched_crosswalk()
 
 
@@ -155,8 +156,11 @@ def test_portfolio_row_is_match_property():
 # --------------------------------------------------------------------------- #
 # End-to-end build over the real curated data
 # --------------------------------------------------------------------------- #
-def test_default_portfolio_requires_available_source():
+def test_default_portfolio_matches_curated_crosswalk():
     import pytest
 
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
-        build_portfolio()
+    try:
+        rows = build_portfolio()
+    except PrivateDataMissing as exc:
+        pytest.skip(str(exc))
+    assert [row.match for row in rows] == load_matched_crosswalk()

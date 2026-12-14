@@ -49,18 +49,8 @@ from worldenergydata.decommissioning.cost_model import (  # noqa: E402
 from worldenergydata.decommissioning.facility_liability import (  # noqa: E402
     price_portfolio,
 )
-from worldenergydata.field_development.data_availability import (  # noqa: E402
-    require_available_source,
-)
+from worldenergydata.private_data import offshore_assets_dir  # noqa: E402
 
-SRC = (
-    PROJECT_ROOT
-    / "data"
-    / "modules"
-    / "offshore_assets"
-    / "curated"
-    / "production_facilities.csv"
-)
 OUT_CSV = PROJECT_ROOT / "reports" / "decommissioning" / "regional_liability.csv"
 OUT_HTML = PROJECT_ROOT / "reports" / "decommissioning" / "regional_liability.html"
 
@@ -94,8 +84,7 @@ def _b(musd: float) -> str:
 
 
 def main() -> None:
-    require_available_source(SRC)
-    df = pd.read_csv(SRC)
+    df = pd.read_csv(offshore_assets_dir() / "curated" / "production_facilities.csv")
     n_total = len(df)
     res = price_portfolio(df)
 
@@ -113,7 +102,7 @@ def main() -> None:
     with OUT_CSV.open("w", newline="") as fh:
         fh.write(
             "# Regional decommissioning liability (facility-level, offshore-assets)\n"
-            f"# source: {SRC.relative_to(PROJECT_ROOT)} | {n_total} facilities\n"
+            f"# source: offshore_assets/curated/production_facilities.csv | {n_total} facilities\n"
             f"# modeled={counts['modeled']} (5 regions with a cost multiplier);"
             f" unmodeled-region={counts['unmodeled_region']} excluded;"
             f" unmapped-asset={counts['unmapped_asset']} (Artificial Island) excluded\n"

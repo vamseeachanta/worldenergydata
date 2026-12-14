@@ -10,7 +10,6 @@ This module tests the SodirData router and collection workflows:
 """
 
 import json
-import os
 
 # Import modules to be tested
 import unittest
@@ -31,7 +30,7 @@ class TestSodirDataRouter(unittest.TestCase):
         from worldenergydata.sodir.data import SodirData
         from worldenergydata.sodir.endpoints import API_DEFAULTS
 
-        self.temp_directory = TemporaryDirectory(dir=os.environ["TMPDIR"])
+        self.temp_directory = TemporaryDirectory()
         self.addCleanup(self.temp_directory.cleanup)
 
         # Mock configuration
@@ -322,7 +321,7 @@ class TestDataCollectionWorkflow(unittest.TestCase):
         """Set up test fixtures."""
         from worldenergydata.sodir.workflows.collection import CollectionWorkflow
 
-        self.temp_directory = TemporaryDirectory(dir=os.environ["TMPDIR"])
+        self.temp_directory = TemporaryDirectory()
         self.addCleanup(self.temp_directory.cleanup)
 
         self.workflow_config = {
@@ -415,7 +414,7 @@ class TestDataStorage(unittest.TestCase):
         """Set up test fixtures."""
         from worldenergydata.sodir.storage import DataStorage
 
-        self.temp_directory = TemporaryDirectory(dir=os.environ["TMPDIR"])
+        self.temp_directory = TemporaryDirectory()
         self.addCleanup(self.temp_directory.cleanup)
 
         self.storage_config = {
@@ -621,7 +620,7 @@ class TestDataValidationIntegration(unittest.TestCase):
         from worldenergydata.sodir.data import SodirData
         from worldenergydata.sodir.validators import DataValidator
 
-        self.temp_directory = TemporaryDirectory(dir=os.environ["TMPDIR"])
+        self.temp_directory = TemporaryDirectory()
         self.addCleanup(self.temp_directory.cleanup)
 
         self.validator = DataValidator()

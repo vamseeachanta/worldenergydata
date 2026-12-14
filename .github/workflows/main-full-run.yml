@@ -31,7 +31,12 @@ jobs:
   full-suite:
     name: Full suite (Python ${{ matrix.python-version }})
     runs-on: [self-hosted, x64, Linux]
-    timeout-minutes: 240
+    # 360, not 240: on run 47085489847 (main a2140bab, 3 Dec 2026) setup took 10 to 15 min, but 3.10 and
+    # 3.11 were cancelled at 240 min after 3 h 45 min and 3 h 50 min of tests, on two self-hosted runners
+    # that share one disk; on run 47001216372 the 3.11 tests took 2 h 07 min on a runner of its own.
+    # Sharding would add jobs to the same disk. The run is dispatched once every 24 h, so three jobs at
+    # max-parallel 2 still fit.
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       # Leave one self-hosted runner free for pull request gates.
@@ -39,6 +44,9 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
+      - name: Set temp directory for the full suite
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -46,6 +54,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python ${{ matrix.python-version }}
@@ -157,6 +168,26 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+      - name: Measure uv cache and virtual environment overlap
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          cache=$(uv cache dir)
+          timeout -k 2s 10s du -sh -- "$cache"
+          timeout -k 2s 10s du -sh -- .venv
+          # Count each device/inode pair present in both trees once.
+          { timeout -k 2s 10s find .venv -type f -links +1 -printf 'venv %D:%i\n' &&
+            timeout -k 2s 10s find "$cache" -type f -links +1 -printf 'cache %D:%i\n'; } |
+            awk '$1 == "venv" { venv[$2] = 1; next }
+                 $2 in venv { shared++; delete venv[$2] }
+                 END { printf "Shared hardlinked files: %d\n", shared }'
+
+      - name: Remove pytest temporary directories
+        if: always()
+        run: rm -rf -- "${RUNNER_TEMP:?}"/pytest-of-*
+
   lockfile:
     name: Lockfile currency
     runs-on: [self-hosted, Linux]
@@ -205,6 +236,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python
@@ -238,6 +272,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python
@@ -265,6 +302,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python
@@ -293,6 +333,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python
@@ -370,6 +413,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Set up Python

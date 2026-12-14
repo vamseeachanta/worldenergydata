@@ -12,6 +12,7 @@ from worldenergydata.field_development import (
     load_subseaiq_fields,
 )
 from worldenergydata.field_development.subseaiq import HOST_TYPE_MAP, key_to_code
+from worldenergydata.private_data import PrivateDataMissing
 
 
 @pytest.mark.parametrize(
@@ -77,8 +78,10 @@ def test_explicit_facility_enrichment_retains_tieback_priority(sources):
     assert fields[0].operator == "Synthetic operator"
 
 
-def test_enrichment_cannot_fall_back_to_withheld_facilities(sources):
-    with pytest.raises(RuntimeError, match="redistribution-terms review"):
+def test_enrichment_cannot_fall_back_to_withheld_facilities(
+    sources, missing_private_data
+):
+    with pytest.raises(PrivateDataMissing):
         load_subseaiq_fields(sources[0], enrich_facilities=True)
 
 

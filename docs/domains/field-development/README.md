@@ -55,9 +55,15 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
 - **SubseaIQ-derived field catalog** (`data/modules/offshore_assets/curated/fields.csv`,
   ~2014 vintage) — held privately pending redistribution-terms review.
-  Default reads raise `DatasetUnavailableError`; explicit independent inputs can be
-  crosswalked to BSEE on the **BOEM block key** (area+block, e.g. `GC254`), since
+  The catalog can be crosswalked to BSEE on the **BOEM block key** (area+block, e.g. `GC254`), since
   BSEE codes deepwater fields by lease block, not name.
+
+### Loading the field catalog
+
+Set `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
+or set its parent with `WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private`.
+The first setting takes precedence. With neither setting, the loader checks the
+repository copy. The selected folder must contain a real `curated/fields.csv`.
 
 ## Roadmap
 

@@ -1,6 +1,6 @@
 # ABOUTME: Client-presentation-layer gate (issue #945) — builds the public site
 # ABOUTME: in-process and pins provenance footers, the guided-demo band, the
-# ABOUTME: page-level data-sources footer, the dual country-scope numbers, and
+# ABOUTME: page-level data-sources footer, atlas withholding notices, and
 # ABOUTME: the branding pass.
 
 import importlib.util
@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
+ATLAS_TEMPLATE = REPO / "reports/field-atlas/atlas_template.html"
 
 
 @pytest.fixture(scope="module")
@@ -29,15 +30,15 @@ def public(tmp_path_factory):
 # --- Sub-feature 1: provenance footers + page-level data-sources footer -------
 
 
-def test_xprov_line_appears_three_times(public):
+def test_xprov_line_appears_three_times():
     # field panel (renderField) + wells panel (renderWells) + well panel
     # (renderWell) each emit exactly one citation line.
-    text = (public / "field-atlas/index.html").read_text()
+    text = ATLAS_TEMPLATE.read_text(encoding="utf-8")
     assert text.count('class="xprov"') == 3
 
 
-def test_page_level_footer_present(public):
-    text = (public / "field-atlas/index.html").read_text()
+def test_page_level_footer_present():
+    text = ATLAS_TEMPLATE.read_text(encoding="utf-8")
     assert 'class="pgfoot"' in text
     assert "Data &amp; provenance" in text
     assert "data.bsee.gov" in text
@@ -45,11 +46,11 @@ def test_page_level_footer_present(public):
     assert "github.com/vamseeachanta/worldenergydata/issues" in text
 
 
-def test_footer_has_no_snake_case_or_null_leak(public):
+def test_footer_has_no_snake_case_or_null_leak():
     # QA lesson: hand-written copy only — no interpolated payload keys.
     import re
 
-    text = (public / "field-atlas/index.html").read_text()
+    text = ATLAS_TEMPLATE.read_text(encoding="utf-8")
     # isolate the footer block for the copy check
     start = text.index('class="pgfoot"')
     end = text.index("</footer>", start)
@@ -62,13 +63,13 @@ def test_footer_has_no_snake_case_or_null_leak(public):
 # --- Sub-feature 2: guided-demo default path ---------------------------------
 
 
-def test_guided_demo_band_present(public):
-    text = (public / "field-atlas/index.html").read_text()
+def test_guided_demo_band_present():
+    text = ATLAS_TEMPLATE.read_text(encoding="utf-8")
     assert 'class="guide"' in text
 
 
-def test_guided_demo_four_fragment_hrefs(public):
-    text = (public / "field-atlas/index.html").read_text()
+def test_guided_demo_four_fragment_hrefs():
+    text = ATLAS_TEMPLATE.read_text(encoding="utf-8")
     for href in (
         'href="#"',
         'href="#/field/jack_st_malo"',
@@ -86,20 +87,12 @@ def test_atlas_still_single_h1(public):
     assert text.count("<h1") == 1
 
 
-# --- Sub-feature 3: dual country-scope numbers on both data surfaces ----------
-
-DUAL_SURFACES = (
-    "capabilities/insights.html",
-    "all-regions-atlas.html",
-)
-
-
-def test_dual_country_numbers_on_both_surfaces(public):
-    """Regression pin: both country figures remain on both data surfaces."""
-    for rel in DUAL_SURFACES:
-        text = (public / rel).read_text()
-        assert "205 countries in atlas scope" in text, rel
-        assert "84 with offshore-field data" in text, rel
+def test_atlas_card_and_destination_explain_withholding(public):
+    notice = "held privately pending redistribution-terms review"
+    insights = (public / "capabilities/insights.html").read_text(encoding="utf-8")
+    _, _, card = insights.partition('href="../all-regions-atlas.html"')
+    assert notice in card.partition("</a>")[0]
+    assert notice in (public / "all-regions-atlas.html").read_text(encoding="utf-8")
 
 
 def test_capabilities_hero_repointed(public):

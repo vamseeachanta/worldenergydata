@@ -51,19 +51,28 @@ class TestPerformanceTracker:
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
 
-    def end_test(self, nodeid: str, report: pytest.TestReport):
+    def end_test(
+        self,
+        nodeid: str,
+        report: pytest.TestReport,
+        end_time: Optional[float] = None,
+    ):
         """
         Record test end metrics and save to database.
 
         Args:
             nodeid: Test node ID
             report: Pytest test report
+            end_time: time.perf_counter() value when the test ended; defaults
+                to now (callers that record later pass the original end time)
         """
         if nodeid not in self.test_start_times:
             return
 
         # Calculate duration
-        duration = time.perf_counter() - self.test_start_times[nodeid]
+        if end_time is None:
+            end_time = time.perf_counter()
+        duration = end_time - self.test_start_times[nodeid]
 
         # Calculate resource usage
         memory_usage = None

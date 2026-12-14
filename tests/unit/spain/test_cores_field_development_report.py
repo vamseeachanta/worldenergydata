@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 import re
-import tomllib
 from pathlib import Path
 
 import pandas as pd
 import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10: tomli is locked for < 3.11 via pytest
+    import tomli as tomllib
 
 from worldenergydata.spain.production.cores_live import CoresLiveProductionLoader
 

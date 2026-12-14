@@ -29,9 +29,8 @@ those inputs:
 they are currently ``None``; it never sets ``concept_type``. The distance for a
 tieback is an approximation, disclosed here, not the true measured offset.
 
-The bundled registry is held privately pending redistribution-terms review.
-Default reads raise a clear availability error; explicit independent input
-files remain supported without establishing redistribution permission.
+The registry is held privately pending redistribution-terms review. Default
+reads use the configured offshore asset catalog.
 """
 
 from __future__ import annotations
@@ -45,6 +44,7 @@ from typing import Optional
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.private_data import offshore_assets_dir
 
 # GoM subsea tiebacks typically sit within a few tens of km of their host; the
 # og_host table records no per-tieback offset, so this median stands in as a
@@ -92,14 +92,7 @@ def _norm(name: str) -> str:
 
 
 def _curated_path() -> Path:
-    return (
-        Path(__file__).parents[3]
-        / "data"
-        / "modules"
-        / "offshore_assets"
-        / "curated"
-        / "subseaiq_hosts.csv"
-    )
+    return offshore_assets_dir() / "curated" / "subseaiq_hosts.csv"
 
 
 def _int(text: str) -> Optional[int]:
@@ -136,8 +129,9 @@ def _parse_satellite(entry: str) -> tuple[str, Optional[int]]:
 
 def load_host_registry(csv_path: Optional[Path] = None) -> list[HostRecord]:
     """Load the curated host registry as :class:`HostRecord` objects."""
-    path = csv_path or _curated_path()
-    require_available_source(path)
+    path = (
+        require_available_source(csv_path) if csv_path is not None else _curated_path()
+    )
     out: list[HostRecord] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):

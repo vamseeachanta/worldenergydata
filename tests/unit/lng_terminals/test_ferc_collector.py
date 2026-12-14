@@ -1,5 +1,7 @@
 """Tests for FERC LNG terminal collector."""
 
+from unittest.mock import patch
+
 from worldenergydata.lng_terminals.collectors.ferc_collector import (
     FERCCollector,
 )
@@ -17,8 +19,9 @@ class TestFERCCollector:
     def test_fetch_data_returns_empty_without_config(self):
         """Should return empty string when FERC URL not configured."""
         collector = FERCCollector()
-        data = collector.fetch_data()
-        assert data == ""
+        with patch.object(collector, "_make_request") as request:
+            assert collector.fetch_data() == ""
+        request.assert_not_called()
 
     def test_parse_records_empty_input(self):
         """Should return empty list for empty CSV."""
