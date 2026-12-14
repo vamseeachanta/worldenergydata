@@ -1,12 +1,8 @@
 """
-ABOUTME: Tests verifying the public dataset meets the WRK-171 AC1 requirement.
-ABOUTME: AC1: Sanctioned project cost dataset with at least 100 data points
-ABOUTME: across multiple regions.
+ABOUTME: Coverage of public cost data and the optional WRK-171 calibration set.
 """
 
 from __future__ import annotations
-
-import pytest
 
 from worldenergydata.cost.data_collection.calibration_schema import (
     Confidence,
@@ -17,12 +13,17 @@ from worldenergydata.cost.data_collection.public_dataset import load_public_data
 
 
 class TestDatasetSizeRequirements:
-    """AC1: Dataset meets minimum 100-record requirement."""
+    """Measure public coverage separately from derived calibration offsets."""
 
-    def test_dataset_has_at_least_100_records(self):
-        """load_public_dataset() returns >= 100 records (WRK-171 AC1)."""
-        records = load_public_dataset()
-        assert len(records) >= 100, f"AC1 requires >= 100 records, got {len(records)}"
+    def test_derived_offsets_require_opt_in(self):
+        public = load_public_dataset()
+        calibration = load_public_dataset(include_derived=True)
+        assert len(calibration) >= 100
+        assert public == [r for r in calibration if r.provenance != "derived"]
+        offsets = [r for r in calibration if r.provenance == "derived"]
+        assert len(offsets) == 29
+        assert all("calibration offset" in r.project_name for r in offsets)
+        assert all("calibration offset" not in r.project_name for r in public)
 
     def test_all_records_are_valid_cost_data_points(self):
         """Every record is a valid CostDataPoint instance."""
@@ -46,13 +47,12 @@ class TestDatasetSizeRequirements:
             WaterDepthBand
         ), f"Missing depth bands: {set(WaterDepthBand) - bands}"
 
-    def test_dataset_spans_at_least_15_years(self):
-        """Year range spans at least 15 years for temporal coverage."""
-        records = load_public_dataset()
-        years = {r.year_sanction for r in records}
-        assert (
-            max(years) - min(years) >= 15
-        ), f"Year span too narrow: {min(years)}-{max(years)}"
+    def test_reported_sanction_year_coverage(self):
+        """The previous 2008 start came from a manufactured Mad Dog offset."""
+        years = {r.year_sanction for r in load_public_dataset()}
+        assert {2010, 2023} <= years
+        calibration = load_public_dataset(include_derived=True)
+        assert {r.year_sanction for r in calibration} == years
 
     def test_dataset_includes_hpht_records(self):
         """At least some records are HPHT (high-pressure high-temperature)."""
