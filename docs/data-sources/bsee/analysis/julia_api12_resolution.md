@@ -22,27 +22,27 @@ Missing API12 is 608124011100, which comes from 'eWELLRawData_mv_war_main.csv' ,
  - By block: ?
  - By lease: ?
 
-Roy did not got the data by lease he had just filtered downloaded war data by lease from the .csv files.
+FDAS did not got the data by lease they had just filtered downloaded war data by lease from the .csv files.
  - so we do not need to get the data by lease
  - also lease data does not have the API12s required to do analysis.
 
 The key point to consider from this analysis is ,
 
 - We are filtering the analysis data by api12 data which comes from by block online query (scrapy) and it does not include the API12 608124011100.
-- Roy is filtering his analysis data by API12s which comes from the downloaded WAR data and it includes the API12 608124011100.
+- FDAS is filtering their analysis data by API12s which comes from the downloaded WAR data and it includes the API12 608124011100.
 
 ## Way forward
 
 - The API12s missing in search by block is due to the fact that the online query (scrapy) does not include this API12, while the downloaded WAR data does.
 
-- To resolve this issue, we may need to go with what roy has doing, which is filtering the analysis data by API12s from the downloaded WAR data instead of the online query.
+- To resolve this issue, we may need to go with what FDAS is doing, which is filtering the analysis data by API12s from the downloaded WAR data instead of the online query.
 
 - Keep legacy and unsed code clean
   - Csv route (Use this going forward)
   - scrapy query route
 - Test
   - Compare Julia csv vs. scrapy.
- - proceed with CSV/bin and try to get Roy's results (done)
+ - proceed with CSV/bin and try to get FDAS's results (done)
   - convert to bin (DONE)
   - Read from bin file
 

@@ -18,7 +18,7 @@ def analyze_lease_method_implementation() -> Dict[str, Any]:
     """
     return {
         "method_name": "Lease-based Drilling and Completion Days Analysis",
-        "script_path": "src/worldenergydata/modules/bsee/analysis/custom_scripts/Roy/july/drilling_and_completion_days.py",
+        "script_path": "src/worldenergydata/modules/bsee/analysis/custom_scripts/sme/july/drilling_and_completion_days.py",
         "class_name": "DrillingCompletionDays",
         "data_sources": {
             "primary": [

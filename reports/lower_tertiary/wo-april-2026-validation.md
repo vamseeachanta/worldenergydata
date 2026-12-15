@@ -190,7 +190,7 @@ The complete per-development financial summary from the same canonical workbook,
 
 Cross-checks a reader can do immediately: the D2 duplicate row is visible here (Tiber's −275 / −228 are the values the article prints for Stones); D3's Cascade Chinook NCF is here in context; D4's OPEX columns are non-zero for Julia and Stones; Table 3's mean project NPV (−$1.19B) is the average of the NPV column. Per-field monthly cash-flow detail: the live economics pages ([Anchor](https://vamseeachanta.github.io/worldenergydata/economics-anchor.html) · [Big Foot](https://vamseeachanta.github.io/worldenergydata/economics-big_foot.html) · [Cascade–Chinook](https://vamseeachanta.github.io/worldenergydata/economics-cascade_chinook.html) · [Jack/St. Malo](https://vamseeachanta.github.io/worldenergydata/economics-jack_st_malo.html) · [Julia](https://vamseeachanta.github.io/worldenergydata/economics-julia.html) · [Shenandoah](https://vamseeachanta.github.io/worldenergydata/economics-shenandoah.html) · [Stones](https://vamseeachanta.github.io/worldenergydata/economics-stones.html)) and the [portfolio summary](https://vamseeachanta.github.io/worldenergydata/portfolio.html). Sanctioned-baseline figures are CI-guarded against `golden_baseline_v30.yml` — see [capabilities § validation](https://vamseeachanta.github.io/worldenergydata/capabilities/#validation).
 
-## 5. Open asks to Roy / Chuck (their inputs, cited as theirs)
+## 5. Open asks to FDAS (their inputs, cited as theirs)
 
 1. **STOIIP source for Table 4** *(hard gap)* — no BOEM/BSEE source exists for STOIIP/OOIP; public record is operator FID press only (Buckskin ~5 Bbbl, Julia 6 Bbbl, Stones >2 Bboe, Tiber 4–6 Bbbl; Cascade/Chinook has no clean public figure). Need their basis for a consistent column.
 2. **Cost / rate-deck vintage confirmation** — are Table 1/2 costs the V30 `lease_assumptions.xlsx` deck we hold, or a revised deck?
@@ -203,7 +203,7 @@ The free BOEM Reserves Inventory (Table 4, 31-Dec-2023 vintage) is now in the re
 | Development | BOEM original (mean) | Operator/WO announced | Verdict |
 |---|---:|---:|---|
 | Jack St Malo | 550.6 | 500 | consistent (+10%) |
-| **Stones** | **128.3** | **250** | **−48.7% — discrepancy flagged** (`lt_reserves_discrepancies.csv`); ask Roy/Chuck which basis WO intends |
+| **Stones** | **128.3** | **250** | **−48.7% — discrepancy flagged** (`lt_reserves_discrepancies.csv`); ask FDAS which basis WO intends |
 | Anchor | not booked in 2023 vintage (FO 2024) | 440 | BOEM cross-check possible from the next vintage |
 | Buckskin | 456.6 | — (WO carries no figure) | BOEM fills the gap |
 | Big Foot / Cascade Chinook / Julia | 176.9 / 74.0 / 127.6 | — | new BOEM columns |
@@ -214,7 +214,7 @@ Discovery + first-production dates now sourced from BSEE Deepwater Qualified Fie
 ## 6. Provenance and versioning
 
 - **V30** = frozen baseline (2025-09-29 workbook; production window thru 2025-05). **V50** = rerun on latest OGOR-A (2026-06-26; window thru 2026-04, +11 months). **wed** = the canonical toolset (2026-07-06) that reproduces V30 and carries the V50 window on one code path. **D&C days are WAR-derived and identical under all three** — the Table 1 reconciliation is version-independent (`reports/lower_tertiary/v30_vs_v50_comparison.md`).
-- Owner decision (2026-07-06, noted on [#842](https://github.com/vamseeachanta/worldenergydata/issues/842)): the full-raw extraction **supersedes** V30 as canonical D&C once Roy confirms this validation; consumers (`v30_reproducer`, `financial/config_loader`) migrate then.
+- Owner decision (2026-07-06, noted on [#842](https://github.com/vamseeachanta/worldenergydata/issues/842)): the full-raw extraction **supersedes** V30 as canonical D&C once FDAS confirms this validation; consumers (`v30_reproducer`, `financial/config_loader`) migrate then.
 - Every "WED" number in this report is computed by repository code from BSEE raw data (WAR + OGOR-A). Numbers we could not recompute in-session are tagged with their recorded source.
 
 ### 6.1 Revision lineage (V30 → V50 → wed) and canonical basis
@@ -231,7 +231,7 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | Result workbook | shipped .xlsx | **none shipped** | YAML + markdown reports |
 | Portfolio NPV @10 % | −$8,327.8 MM | −$7,895.3 MM (+$432.5 MM) | reproduces both |
 
-**Roy's V50 script has now been run and reconciled field-by-field against wed** (2026-07-07; full tables on the [comparison page §4.4–§4.6](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html)). Headline result, to verify D&C and financials on the latest (V50/wed) basis:
+**FDAS's V50 script has now been run and reconciled field-by-field against wed** (2026-07-07; full tables on the [comparison page §4.4–§4.6](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html)). Headline result, to verify D&C and financials on the latest (V50/wed) basis:
 
 | Check | Result |
 |---|---|
@@ -239,9 +239,9 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | **Produced oil** | V50 = wed, all fields (same OGOR-A window) |
 | **NPV @10%** | 7 producers within **−$103M…+$197M** (the 13 cost cells); 3 exploration-only fields **exact**; **Jack St Malo −$3.1B — the sole material gap** |
 | **After-tax vs pre-tax** | **small, real** — severance/ad-valorem = 0, but 21% corporate tax hits the 3 fields with positive *lifetime* cash flow: JSM −$103M NPV, Julia −$4.4M, Buckskin −$3.9M; the other 8 (negative cash flow) pay none |
-| **Article Table-2 errata** | Roy's V50 script **corrects** them (Stones≠Tiber, Cascade NCF sign, zero-OPEX) — his code agrees with §4.1–§4.5 here |
+| **Article Table-2 errata** | FDAS's V50 script **corrects** them (Stones≠Tiber, Cascade NCF sign, zero-OPEX) — their code agrees with §4.1–§4.5 here |
 
-**The one open item for the article team:** the Jack St Malo gap is **≈ $3.0B the NPV discount-reference convention** (Roy discounts "from Day 1 / first spud" (2000), wed from first cashflow; JSM's 14-year spud→first-oil gap makes it swing) **plus ~$103M corporate tax**; undiscounted cash flows reconcile. (The 13 cost cells account for only ±$100–200M per field; severance/ad-valorem are 0; the 21% corporate tax is a small real effect on the 3 fields with positive lifetime cash flow. NPV-negative does **not** imply zero tax.)
+**The one open item for the article team:** the Jack St Malo gap is **≈ $3.0B the NPV discount-reference convention** (FDAS discounts "from Day 1 / first spud" (2000), wed from first cashflow; JSM's 14-year spud→first-oil gap makes it swing) **plus ~$103M corporate tax**; undiscounted cash flows reconcile. (The 13 cost cells account for only ±$100–200M per field; severance/ad-valorem are 0; the 21% corporate tax is a small real effect on the 3 fields with positive lifetime cash flow. NPV-negative does **not** imply zero tax.)
 
 ## 7. Related work
 

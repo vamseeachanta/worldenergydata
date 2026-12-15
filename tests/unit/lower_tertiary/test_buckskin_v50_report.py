@@ -8,9 +8,10 @@ from pathlib import Path
 
 import scripts.build_pages as build_pages
 import scripts.lower_tertiary.regenerate_field_economics_v50 as regen
+from worldenergydata.private_data import fdas_v30_dir
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-FDAS_DIR = PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS_DIR = fdas_v30_dir()
 REPORTS_DIR = PROJECT_ROOT / "reports/lower_tertiary"
 CAPABILITIES_PAGE = PROJECT_ROOT / "reports/capabilities/index.html"
 

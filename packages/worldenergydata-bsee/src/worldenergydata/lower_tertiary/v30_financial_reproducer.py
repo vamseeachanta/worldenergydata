@@ -583,7 +583,7 @@ def reproduce_v30_financials(
         Mapping ``development display name -> corrected first_oil`` (YYYY-MM-DD),
         applied on top of the golden-baseline dates for BOTH the production
         window and the D&C/facilities cashflow timing. Leave *None* for the
-        frozen V30 baseline (which must match Roy's sanctioned Excel). The V50
+        frozen V30 baseline (which must match FDAS's sanctioned Excel). The V50
         vintage passes ``latest_runner.FIRST_OIL_CORRECTIONS`` — currently the
         verified Cascade Chinook 2012-09-01 fix (raw OGOR shows first production
         in 2012-09; the golden 2014-01 was a carried-over error). This is the

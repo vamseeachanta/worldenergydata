@@ -17,7 +17,7 @@ import pytest
 # worldenergydata-bsee workspace member after the Phase 2 batch-3 carve (#529),
 # so resolve it from the installed package location rather than a hard-coded
 # src/ path (which no longer exists in-tree).
-_LEASE_SCRIPT = "src/worldenergydata/modules/bsee/analysis/custom_scripts/Roy/july/drilling_and_completion_days.py"
+_LEASE_SCRIPT = "src/worldenergydata/modules/bsee/analysis/custom_scripts/sme/july/drilling_and_completion_days.py"
 
 _bsee_spec = _ilu.find_spec("worldenergydata.bsee")
 _API12_SCRIPT = (

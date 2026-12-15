@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.cost import test_big_foot_cost_output_hardening as hardening
+from worldenergydata.private_data import resolve_input
 
 
 @pytest.fixture()
@@ -12,7 +13,7 @@ def squashed_repo(tmp_path: Path) -> tuple[Path, Path, Path, str, str, str]:
     for relative in hardening._builder().INPUT_PATHS:
         target = origin / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(hardening.ROOT / relative, target)
+        shutil.copy2(resolve_input(hardening.ROOT, relative), target)
     hardening._git(origin, "init", "-q")
     hardening._git(origin, "config", "user.email", "test@example.com")
     hardening._git(origin, "config", "user.name", "Test")

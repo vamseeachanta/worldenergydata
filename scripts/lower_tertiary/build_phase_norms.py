@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 
 from worldenergydata.field_development import phase_norms as pn  # noqa: E402
+from worldenergydata.private_data import fdas_v30_path  # noqa: E402
 
 
 def _crumb(stage: str) -> str:
@@ -279,7 +280,7 @@ provenance in <a href="../_norms.json">_norms.json</a> · issue
 def main() -> int:
     cfg = pn.load_config()
     src = cfg["sources"]
-    xlsx = REPO / src["lt_dc_xlsx"]
+    xlsx = fdas_v30_path(src["lt_dc_xlsx"])
     bench_csv = REPO / src["benchmark_csv"]
     well_data = REPO / src["well_data_csv"]
     facts = json.loads((REPO / src["facts_json"]).read_text(encoding="utf-8"))

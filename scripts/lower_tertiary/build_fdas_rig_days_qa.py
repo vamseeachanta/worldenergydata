@@ -31,7 +31,7 @@ check gets presented as a validated basis:
 
 Bore-level computation needs the raw WAR tables (~370 MB, not committed), so
 the recompute path is opt-in (``--war-dir`` / ``--refresh``) and caches its
-result to ``reports/lower_tertiary/data/roy_rig_days_qa.csv``.  The default
+result to ``reports/lower_tertiary/data/fdas_rig_days_qa.csv``.  The default
 path -- and every test -- reads that committed cache, stdlib-only.
 
 Deterministic output (no timestamps).
@@ -51,6 +51,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lower_tertiary.war_methodology import methodology_html
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -60,12 +61,11 @@ STONES_POP_CSV = (
 ANCHOR_WAR_CSV = REPO / "docs/modules/bsee/analysis/rig_days/war_data_608124009500.csv"
 JULIA_WAR_CSV = REPO / "docs/modules/bsee/analysis/rig_days/war_data_608124003301.csv"
 PUBLISHED_CSV = (
-    REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
+    fdas_v30_dir()
     / "drilling_and_completion_days_v21_kc.csv"
 )
-CACHE_CSV = REPO / "reports/lower_tertiary/data/roy_rig_days_qa.csv"
-OUT_HTML = REPO / "reports/lower_tertiary/roy-rig-days-validation.html"
+CACHE_CSV = REPO / "reports/lower_tertiary/data/fdas_rig_days_qa.csv"
+OUT_HTML = REPO / "reports/lower_tertiary/fdas-rig-days-validation.html"
 
 ISSUE = "https://github.com/vamseeachanta/worldenergydata/issues"
 BLOB = "https://github.com/vamseeachanta/worldenergydata/blob/main"
@@ -1464,11 +1464,11 @@ def build_html(
         f"""  <footer class="site">
     <div class="row">
       <span>Owner-anchor validation &mdash; WAR activity-code rig days &middot; epic #1063</span>
-      <a href="{BLOB}/scripts/lower_tertiary/build_roy_rig_days_qa.py">Generator &amp; provenance &#8599;</a>
+      <a href="{BLOB}/scripts/lower_tertiary/build_fdas_rig_days_qa.py">Generator &amp; provenance &#8599;</a>
     </div>
     <p class="note">// self-contained &mdash; no external assets. Regenerate with
-    <code>build_roy_rig_days_qa.py --refresh --war-dir &lt;dir&gt;</code>; subtotals pinned by
-    tests/unit/lower_tertiary/test_roy_rig_days_qa.py</p>
+    <code>build_fdas_rig_days_qa.py --refresh --war-dir &lt;dir&gt;</code>; subtotals pinned by
+    tests/unit/lower_tertiary/test_fdas_rig_days_qa.py</p>
   </footer>
 </div>"""
     )

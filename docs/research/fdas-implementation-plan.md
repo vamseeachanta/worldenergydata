@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-Roy's latest FDAS code represents a complete financial analysis system for deepwater field development. This plan outlines integration into the WorldEnergyData repository with proper alignment to BSEE data structures.
+FDAS's latest code represents a complete financial analysis system for deepwater field development. This plan outlines integration into the WorldEnergyData repository with proper alignment to BSEE data structures.
 
 ## Source Code Analysis
 

@@ -656,8 +656,30 @@ def _load_quarantine(path: Path = _QUARANTINE_FILE) -> Dict[str, tuple]:
     return entries
 
 
+def _tests_needing_absent_workbooks():
+    """Entries of requires_fdas_v30.txt, or nothing when the V30 folder is present.
+
+    The FDAS V30 workbooks live in the private llm-wiki-fdas repository
+    (worldenergydata.private_data.fdas_v30_dir); public CI has no copy.
+    """
+    from worldenergydata.private_data import fdas_v30_dir
+
+    if fdas_v30_dir().is_dir():
+        return frozenset()
+    lines = (Path(__file__).parent / "requires_fdas_v30.txt").read_text(
+        encoding="utf-8"
+    )
+    return frozenset(
+        line for line in lines.splitlines() if line and not line.startswith("#")
+    )
+
+
 def pytest_collection_modifyitems(config, items):
-    """Apply the quarantine list and the fast-gate artifact-currency skip."""
+    """Apply the quarantine list, the private-workbook skip and the fast-gate skip."""
+    needs_workbooks = _tests_needing_absent_workbooks()
+    workbook_skip = pytest.mark.skip(
+        reason="needs the FDAS V30 workbooks from the private llm-wiki-fdas repository"
+    )
     quarantine = _load_quarantine()
     fast_gate = os.environ.get(_FAST_GATE_ENV) == "1"
     currency_skip = pytest.mark.skip(
@@ -672,6 +694,9 @@ def pytest_collection_modifyitems(config, items):
                 dropped.append(item)
                 continue
             item.add_marker(pytest.mark.xfail(reason=reason, strict=False))
+        node = item.nodeid.split("[", 1)[0].replace("\\", "/")
+        if node in needs_workbooks or node.split("::", 1)[0] in needs_workbooks:
+            item.add_marker(workbook_skip)
         if fast_gate and item.get_closest_marker("artifact_currency"):
             item.add_marker(currency_skip)
         kept.append(item)

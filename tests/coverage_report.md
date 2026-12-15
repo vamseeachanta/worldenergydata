@@ -49,7 +49,7 @@ The unit tests created are well-structured with proper mocking, but they're not 
 
 Based on source file analysis:
 - BSEE data retrieval modules
-- Custom scripts (Roy, Copilot folders)
+- Custom scripts (FDAS, Copilot folders)
 - Data processing components
 - Visualization modules
 - Well path 3D calculations

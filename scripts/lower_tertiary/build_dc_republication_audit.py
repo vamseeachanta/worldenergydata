@@ -29,6 +29,7 @@ from html import escape
 from pathlib import Path
 
 from worldenergydata.bsee.analysis import ratified_day_basis_comparison as comparison
+from worldenergydata.private_data import resolve_input
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -97,7 +98,7 @@ def _delta(before, after):
 
 
 def _published_rows(root):
-    with (root / SOURCE).open(encoding="utf-8", newline="") as stream:
+    with resolve_input(root, SOURCE).open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
         required = {
             "API_WELL_NUMBER",
@@ -268,7 +269,7 @@ def build_audit(root: Path) -> dict:
         "inputs": [
             {
                 "path": p.as_posix(),
-                "sha256": hashlib.sha256((root / p).read_bytes()).hexdigest(),
+                "sha256": hashlib.sha256(resolve_input(root, p).read_bytes()).hexdigest(),
             }
             for p in inputs
         ],

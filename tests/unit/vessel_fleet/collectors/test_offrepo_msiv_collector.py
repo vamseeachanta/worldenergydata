@@ -1,4 +1,4 @@
-"""Tests for the ACMA MSIV markdown collector.
+"""Tests for the off-repo MSIV markdown collector.
 
 Uses inline markdown -- no off-repo dependency, so these run in CI without
 the client share mounted. Also asserts the collector ignores the
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from worldenergydata.vessel_fleet.collectors import acma_msiv_collector as ac
+from worldenergydata.vessel_fleet.collectors import offrepo_msiv_collector as ac
 
 _MATRIX_MD = """# MSIV Vessel Specifications Matrix
 
@@ -81,7 +81,7 @@ class TestParseMsivMatrix:
 
 class TestCollectMsivVessels:
     def test_env_unset_returns_empty(self, monkeypatch):
-        monkeypatch.delenv(ac.ACMA_ENV_VAR, raising=False)
+        monkeypatch.delenv(ac.MSIV_ENV_VAR, raising=False)
         assert ac.collect_msiv_vessels() == []
 
     def test_missing_dir_returns_empty(self, tmp_path):

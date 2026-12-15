@@ -11,7 +11,7 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../src"))
 )
 
-from worldenergydata.modules.bsee.analysis.custom_scripts.Roy.july.drilling_and_completion_days import (
+from worldenergydata.modules.bsee.analysis.custom_scripts.sme.july.drilling_and_completion_days import (
     DrillingCompletionDays,
 )
 
@@ -38,7 +38,7 @@ class TestFilenameModification:
     def test_import_module_successful(self):
         """Test that the module can be imported successfully"""
         try:
-            from worldenergydata.modules.bsee.analysis.custom_scripts.Roy.july.drilling_and_completion_days import (
+            from worldenergydata.modules.bsee.analysis.custom_scripts.sme.july.drilling_and_completion_days import (
                 DrillingCompletionDays,
             )
 
