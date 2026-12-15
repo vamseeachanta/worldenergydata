@@ -1,9 +1,9 @@
 {
   "bsee_lease_count": 369,
-  "bsee_row_count": 2181,
+  "bsee_row_count": 2169,
   "retrieved_date": "2026-12-14",
-  "row_count": 2212,
-  "sha256": "47d75bf8d51e2d6efed1f940fb65264801da07abf23634d354b473811f9e0b04",
+  "row_count": 2200,
+  "sha256": "7c322df54576b00050676060ca6ad6c54772745d5f248a15e9b94e65a13a448e",
   "sources": {
     "decomcost": {
       "sha256": "08e08611c0bf32cc2161321dc00106eb1a1fe5bcf6d9d4188389018d1b2954e7",

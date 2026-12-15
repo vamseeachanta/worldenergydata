@@ -80,6 +80,7 @@ def _validate_bsee(row, value, retrieved, line):
         or row["ACCESSED_DATE"] != retrieved.isoformat()
         or int(row["WATER_DEPTH_M"]) <= DEEPWATER_M
         or int(row["ASSET_COUNT"]) < 1
+        or value <= int(row["ASSET_COUNT"]) / 1_000_000
         or (km and not 0 < float(km) < math.inf)
         or not 0 <= float(row["DETERMINISTIC_USD_MM"]) <= value
         or row["PERCENTILE"] not in PERCENTILES
@@ -246,7 +247,8 @@ def main(argv=None):
     except (OSError, ValueError, TypeError, KeyError, csv.Error, BadZipFile) as error:
         parser.error(str(error))
     print(
-        f"{result['row_count']} observations, {result['bsee_lease_count']} BSEE leases, retrieved {result['retrieved_date']}"
+        f"{result['row_count']} observations, {result['bsee_lease_count']} BSEE leases, "
+        f"retrieved {result['retrieved_date']}"
     )
 
 

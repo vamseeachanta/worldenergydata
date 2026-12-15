@@ -144,8 +144,10 @@ def observations(archives: dict[str, bytes], retrieved: date) -> list[dict[str, 
         if fixed < 0 or not 0 <= costs[0] <= costs[1] <= costs[2]:
             raise ValueError(f"Invalid cost distribution for {lease} {category}")
         asset, scope, _ = CATEGORIES[category]
-        if not (fixed or costs[-1]) and scope.startswith("proposed"):
-            continue  # an unpriced proposal is not a zero-dollar estimate
+        if costs[0] + fixed <= count:
+            # At most one dollar per item is unpriced. Omit the whole group
+            # when its lowest band is unpriced, retaining complete bands only.
+            continue
         types = ""
         km = ""
         if asset == "platform" and scope == "installed":

@@ -71,12 +71,25 @@ def comparison_report(rows: list[dict[str, str]]) -> str:
         "# Deepwater Gulf of Mexico abandonment costs",
         "",
         f"The model covers {matched} of {len(leases)} installed lease and asset class pairs in the "
-        f"[BSEE observations](../../data/modules/cost/curated/abex_observations.csv) dated {retrieved}.",
+        "[BSEE observations](../../data/modules/cost/curated/abex_observations.csv) "
+        f"dated {retrieved}.",
         "Values are mean USD millions per lease. Each lease counts once within a group.",
-        "The BSEE columns average individual lease estimates at each percentile, including deterministic costs.",
+        "The BSEE columns average individual lease estimates at each percentile, "
+        "including deterministic costs.",
         "Groups with fewer than five leases are indicative.",
         "",
-        "| Class | Model | Block max depth (m) | Leases | Model USD MM | BSEE P50 | BSEE P70 | BSEE P90 | Sample |",
+        "## Revision history",
+        "",
+        "| Revision | Date | Change and reason |",
+        "|---|---|---|",
+        "| 1 | 2026-12-14 | Initial comparison from the curated observations. |",
+        "| 2 | 2026-12-15 | Exclude unpriced estimates and flag missing structure "
+        "weights to prevent misleading comparisons. |",
+        "",
+        "## Comparison",
+        "",
+        "| Class | Model | Block max depth (m) | Leases | Model USD MM | "
+        "BSEE P50 | BSEE P70 | BSEE P90 | Sample |",
         "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for (asset, model, (_, band)), values in sorted(groups.items()):
@@ -85,17 +98,25 @@ def comparison_report(rows: list[dict[str, str]]) -> str:
         )
         n = len(values)
         flag = "indicative" if n < 5 else ""
+        if model in STRUCTURE_MODELS.values():
+            flag = "; ".join(
+                part for part in (flag, "weight term omitted, not comparable") if part
+            )
         lines.append(f"| {asset} | {model} | {band} | {n} | {means} | {flag} |")
     lines += [
         "",
         "## Basis and coverage",
         "",
-        "The comparison passes block maximum depth to `DecommissioningCostEstimator` as a proxy for asset depth.",
-        "Well and structure estimates use the BSEE asset count. Fixed structures use the jacket model and mini-TLPs use the TLP model.",
-        "Structure weights are unavailable, so the weight term is zero. Pipeline estimates multiply the model's one-kilometre rate by summed federal segment length.",
+        "The comparison passes block maximum depth to `DecommissioningCostEstimator` "
+        "as a proxy for asset depth.",
+        "Well and structure estimates use the BSEE asset count. Fixed structures "
+        "use the jacket model and mini-TLPs use the TLP model.",
+        "Structure weights are unavailable, so the weight term is zero. Pipeline "
+        "estimates multiply the model's one-kilometre rate by summed federal segment length.",
         "BSEE does not specify a common price year. The model applies no escalation.",
         "",
-        "The comparison excludes proposals, separate site clearance, and non-US observations with different units, currencies or scopes.",
+        "The comparison excludes proposals, separate site clearance, and non-US "
+        "observations with different units, currencies or scopes.",
         "",
     ]
     for reason, n in sorted(excluded.items()):

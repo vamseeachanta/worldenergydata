@@ -10,6 +10,9 @@ or escalation have been applied.
 
 ## Monthly refresh
 
+Refresh is manual; no scheduled refresh or freshness check is configured.
+The 45-day limit is enforced only when someone runs `--check`.
+
 Run from the repository root with the workspace packages available. Set
 `ABEX_RAW_DIR` to a directory on external storage outside the checkout.
 
@@ -40,7 +43,11 @@ for each `mv_decom_cost_totals` row. The USD estimate includes the selected
 distribution column plus `DTR_COST`, divided by one million. The separate
 deterministic column is already included. Deterministic-only costs therefore
 repeat across bands. Proposed work and site clearance have separate scopes.
-All-zero proposals have no priced estimate.
+Treat an estimate at or below USD 1 per counted item as unpriced, including
+the deterministic component. Omit the whole lease/class/scope group if its
+lowest percentile is unpriced, so all retained groups have three priced bands.
+This also excludes all-zero proposals. Inventory reconciliation precedes
+this screening; missing totals still fail validation.
 
 - Use `AUTH_TYPE_CODE=LSE` and exclude the unleased placeholder. Join
   `AUTH_NUMBER` to `LEASE_NUMBER` in `mv_decom_cost_estimates`. The depth
@@ -79,3 +86,47 @@ All-zero proposals have no priced estimate.
 - Australia's [Northern Endeavour award](https://www.minister.industry.gov.au/ministers/pitt/media-releases/northern-endeavour-decommissioning-phase-1-contract-signed)
   covers only phase 1 for [Laminaria and Corallina](https://www.industry.gov.au/mining-oil-and-gas/oil-and-gas/offshore-oil-and-gas/decommissioning-northern-endeavour).
   It excludes permanent well abandonment and later subsea removal.
+
+## Terms of use
+
+Terms checked on 2026-12-15. Source attribution is retained in each CSV row;
+these notes do not extend the repository's code licence to source data.
+
+- **BSEE:** the [bureau disclaimer](https://www.bsee.gov/bsee.gov/privacy-disclaimer)
+  permits copying and distribution of its public information and requests
+  source credit. Attribution: Bureau of Safety and Environmental Enforcement,
+  Decommissioning Cost Estimates, platform inventory and pipeline permits.
+- **BOEM:** [copyright guidance](https://www.boem.gov/about-boem/copyright-restrictions-and-permissions)
+  describes federal-agency materials as generally public domain, with exceptions
+  for third-party material. Attribution: Bureau of Ocean Energy Management,
+  Field Names Master List. This is not a blanket licence for every website item.
+- **NSTA and OGA:** the 2026 update expressly permits reuse under the
+  [NSTA User Agreement](https://www.nstauthority.co.uk/media/u51lhvio/nsta-user-agreeement-june-2023.pdf),
+  linked from [Access to Information](https://www.nstauthority.co.uk/site-tools/access-to-information/).
+  That agreement permits copying, distribution and adaptation, and specifies
+  non-commercial exploitation; it excludes logos and unauthorised third-party
+  rights and requires this attribution:
+  "Contains information provided by the North Sea Transition Authority and/or
+  other third parties."
+  The 2022 and 2021 PDFs carry copyright notices but state no explicit reuse
+  licence. Application of the current agreement to those older publications
+  remains unconfirmed. An Open Government Licence is not asserted for them.
+- **Norwegian parliamentary propositions:** official proposals relating to
+  public authority fall outside copyright protection under
+  [Copyright Act section 14](https://lovdata.no/dokument/NL/lov/2018-06-15-40/KAPITTEL_1#%C2%A714),
+  subject to its exceptions for separately created works. The downloaded
+  1999–2000 proposition states no reuse licence. The older proposition page
+  returned HTTP 403; its page-specific terms could not be inspected.
+- **Australian ministerial release:** the cited release and government
+  copyright endpoints could not be retrieved. CC BY 4.0 and its attribution
+  requirements could not be confirmed for this source; no licence is inferred
+  from its government origin. Confirm the source-specific terms before reuse.
+
+## Source review
+
+The 2022 table 2 and 2021 table 1 were checked directly against the PDFs.
+The matching platform-well values are present in both sources; no copied
+amount was found. Table 2 gives no explicit price year beside its unit costs,
+so its basis remains undisclosed rather than borrowing a year from the
+basin-wide forecast. The 2026 update does not label the cited programme and
+work-breakdown figures P50, so their percentile remains blank.

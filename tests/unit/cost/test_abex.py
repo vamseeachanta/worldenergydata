@@ -108,6 +108,67 @@ def test_missing_segment_length_is_not_zero_cost():
     assert "pipeline_km" not in report
 
 
+@pytest.mark.parametrize("scope", ["installed", "proposed"])
+@pytest.mark.parametrize("dollars,fixed", [(0, 0), (1, 0), (0, 1), (2, 0)])
+def test_pipeline_placeholders_are_unpriced(scope, dollars, fixed):
+    archives = inputs()
+    with ZipFile(io.BytesIO(archives["decomcost"])) as z:
+        tables = {
+            name.rsplit("/", 1)[-1].removesuffix(".txt"): z.read(name).decode()
+            for name in z.namelist()
+        }
+    category = "Pipelines Decom Cost"
+    if scope == "proposed":
+        tables["mv_decom_cost_estimates"] = tables["mv_decom_cost_estimates"].replace(
+            " G01,1000,2,1,1,1,0,0,0,0", " G01,1000,2,0,1,1,0,1,0,0"
+        )
+        category = "Pipelines (Proposed) Decom Cost"
+    tables["mv_decom_cost_totals"] = tables["mv_decom_cost_totals"].replace(
+        "LSE,G01,Pipelines Decom Cost,1,200000,300000,400000,0",
+        f"LSE,G01,{category},1,{dollars},{dollars},{dollars},{fixed}",
+    )
+    archives["decomcost"] = archive(**tables)
+    rows = observations(archives, DAY)
+    pipes = [r for r in rows if r["ASSET_CLASS"] == "pipeline"]
+    assert len(pipes) == (3 if dollars + fixed > 1 else 0)
+    if dollars + fixed <= 1:
+        assert "pipeline_km" not in comparison_report(rows)
+
+
+@pytest.mark.parametrize("well", ["2,2,2,2,0", "2,1,1,1,0", "2,0,0,0,2", "2,2,3,4,0"])
+def test_placeholder_floor_uses_count_and_includes_deterministic_cost(well):
+    rows = observations(inputs(well), DAY)
+    assert not any(r["ASSET_CLASS"] == "well" for r in rows)
+
+
+def test_snapshot_validation_rejects_nominal_estimates():
+    rows = observations(inputs(), DAY)
+    rows += [r for r in cli.read_table() if r["REGION"] != "GoM"]
+    for row in rows:
+        if row["REGION"] == "GoM" and row["ASSET_CLASS"] == "pipeline":
+            row["ESTIMATE_USD_MM"] = "0.000001"
+    with pytest.raises(ValueError, match="Invalid BSEE record"):
+        cli.validate(rows, DAY)
+
+
+@pytest.mark.parametrize(
+    "model,code",
+    [("jacket", "FIXED"), ("spar", "SPAR"), ("tlp", "TLP"), ("fpso", "FPSO")],
+)
+def test_structure_comparisons_warn_when_weight_is_missing(model, code):
+    rows = observations(inputs(), DAY)
+    for row in rows:
+        if row["ASSET_CLASS"] == "floating host":
+            row["STRUCTURE_TYPE"] = code
+            if code == "FIXED":
+                row["ASSET_CLASS"] = "platform"
+    lines = [
+        line for line in comparison_report(rows).splitlines() if f"| {model} |" in line
+    ]
+    assert len(lines) == 1
+    assert "indicative; weight term omitted, not comparable" in lines[0]
+
+
 @pytest.fixture
 def snapshot(tmp_path, monkeypatch):
     manual = [
@@ -201,6 +262,11 @@ def test_committed_table_and_report_reproduce_without_network(monkeypatch):
     manifest = json.loads(cli.MANIFEST.read_text())
     cli.check(date.fromisoformat(manifest["retrieved_date"]))
     rows = cli.read_table()
+    assert all(
+        float(r["ESTIMATE_USD_MM"]) * 1_000_000 > int(r["ASSET_COUNT"])
+        for r in rows
+        if r["REGION"] == "GoM"
+    )
     assert {"GoM", "UKCS", "NCS", "Australia"} <= {r["REGION"] for r in rows}
     assert any(
         r["UNIT"] == "per well"
