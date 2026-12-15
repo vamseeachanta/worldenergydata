@@ -52,7 +52,9 @@ class TestAppLayout:
         if not app_module._SYNTHETIC_PANELS:
             pytest.skip("real dashboard data present; no synthetic panel")
         children = app_module.app.layout.children
-        banners = [c for c in children if getattr(c, "id", None) == "synthetic-data-banner"]
+        banners = [
+            c for c in children if getattr(c, "id", None) == "synthetic-data-banner"
+        ]
         assert len(banners) == 1
         assert "SYNTHETIC" in banners[0].children
 

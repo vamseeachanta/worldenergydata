@@ -18,7 +18,6 @@ from worldenergydata.common.exceptions import (
     DataSourceNotConfiguredError,
 )
 
-
 # ---------------------------------------------------------------------------
 # Shared error type
 # ---------------------------------------------------------------------------

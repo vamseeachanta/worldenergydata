@@ -74,8 +74,11 @@ class TestDefaultRaisesWithoutSource:
         """Only loading needs a source; helpers on caller data still work."""
         analyzer = CrossDatabaseAnalyzer()
         frame = pd.DataFrame(
-            {"incident_type": ["fire", "fire", "collision"], "date": ["2020-01-01"] * 3,
-             "source": ["maib"] * 3}
+            {
+                "incident_type": ["fire", "fire", "collision"],
+                "date": ["2020-01-01"] * 3,
+                "source": ["maib"] * 3,
+            }
         )
         assert analyzer.top_incident_types(frame).iloc[0]["incident_type"] == "fire"
 

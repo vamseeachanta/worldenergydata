@@ -278,7 +278,9 @@ class TestOptionalKwargs:
 
     def test_start_and_end_together(self):
         """start + end together do not raise."""
-        result = bsee_field_pipeline("Atlantis", synthetic=True, start="2005-01", end="2015-12")
+        result = bsee_field_pipeline(
+            "Atlantis", synthetic=True, start="2005-01", end="2015-12"
+        )
         assert isinstance(result, BseeFieldResult)
 
 

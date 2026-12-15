@@ -86,7 +86,8 @@ def test_hse_api_lazy_attr():
 
 
 @pytest.mark.parametrize(
-    "name", ["IncidentsQuery", "PenaltiesQuery", "StatisticsQuery", "EpaTriQuery", "OshaQuery"]
+    "name",
+    ["IncidentsQuery", "PenaltiesQuery", "StatisticsQuery", "EpaTriQuery", "OshaQuery"],
 )
 def test_unconfigured_query_raises_instead_of_synthetic(name):
     """Default (no session, no backend, no opt-in) fails loudly."""
@@ -105,7 +106,13 @@ def test_module_singletons_raise_by_default():
     from worldenergydata.common.exceptions import DataSourceNotConfiguredError
     from worldenergydata.hse import api
 
-    for surface in (api.incidents, api.penalties, api.statistics, api.epa_tri, api.osha):
+    for surface in (
+        api.incidents,
+        api.penalties,
+        api.statistics,
+        api.epa_tri,
+        api.osha,
+    ):
         with pytest.raises(DataSourceNotConfiguredError):
             surface.query()
 
