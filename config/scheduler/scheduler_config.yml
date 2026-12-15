@@ -61,6 +61,14 @@ jobs:
     enabled: true
     output_dir: data/modules/brazil_anp
 
+  - name: cost_reference_refresh
+    interval: monthly
+    day: 22  # After the mid-month BLS PPI release
+    time: "05:30"
+    enabled: true
+    # The crosswalk pins the curated inputs in this checkout.
+    output_dir: data/modules/cost
+
   - name: ukcs_refresh
     interval: monthly
     day: 7

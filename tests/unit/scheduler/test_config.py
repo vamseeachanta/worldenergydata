@@ -14,6 +14,13 @@ from worldenergydata.scheduler.config import (
 )
 
 
+@pytest.mark.parametrize("day", [0, 32, "22", True])
+def test_monthly_job_rejects_invalid_day(day):
+    job = {"name": "cost_reference_refresh", "interval": "monthly", "day": day}
+    with pytest.raises(ValueError, match="monthly day"):
+        validate_config(SchedulerConfig([job], {}))
+
+
 def test_shipped_eia_output_directory():
     config_path = (
         Path(__file__).resolve().parents[3] / "config/scheduler/scheduler_config.yml"
@@ -128,6 +135,7 @@ class TestLoadConfig:
             "hse_sources_refresh",
             "sodir_refresh",
             "eia_us_refresh",
+            "cost_reference_refresh",
             "metocean_refresh",
             "brazil_anp_refresh",
             "ukcs_refresh",
@@ -141,6 +149,7 @@ class TestLoadConfig:
             "hse_sources_refresh": "data/modules/hse/sources",
             "sodir_refresh": "data/modules/sodir",
             "eia_us_refresh": "data/modules/eia",
+            "cost_reference_refresh": "data/modules/cost",
             "metocean_refresh": "data/modules/metocean",
             "brazil_anp_refresh": "data/modules/brazil_anp",
             "ukcs_refresh": "data/modules/ukcs",

@@ -143,3 +143,32 @@ def test_exact_pack_filename(merge_repo):
     result = lint_merge(repo, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "in 1 file(s)" in result.stdout
+
+
+@pytest.mark.parametrize("finding", [None, "URL"])
+def test_legacy_pack_edit_needs_no_sweep(merge_repo, finding):
+    # A pack whose base already lacks a sweep line may be edited without one;
+    # every other rule still applies to it.
+    repo, env = merge_repo
+    legacy = PASS.read_text().replace("sweep: 2 found", "sweep: not run (legacy pack)")
+    (repo / "old").mkdir()
+    (repo / "old/agent-pack.md").write_text(legacy)
+    run(repo, env, "git", "add", ".")
+    run(repo, env, "git", "commit", "-m", "legacy pack on the base")
+    run(repo, env, "git", "checkout", "main")
+    run(repo, env, "git", "merge", "--no-ff", "pr", "-m", "base gains legacy pack")
+    run(repo, env, "git", "checkout", "-B", "pr2")
+    content = legacy + "\nPR update\n"
+    if finding == "URL":
+        content += "https://example.org/example-owner/notes\n"
+    (repo / "old/agent-pack.md").write_text(content)
+    run(repo, env, "git", "add", ".")
+    run(repo, env, "git", "commit", "-m", "PR edits legacy pack")
+    run(repo, env, "git", "checkout", "main")
+    run(repo, env, "git", "merge", "--no-ff", "pr2", "-m", "PR merge ref")
+    result = lint_step(repo, env)
+    assert result.returncode == int(bool(finding)), result.stdout + result.stderr
+    assert "old/agent-pack.md" in result.stdout
+    assert ": SWEEP:" not in result.stdout
+    if finding:
+        assert ": URL:" in result.stdout
