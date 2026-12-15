@@ -13,6 +13,14 @@ logger = logging.getLogger(__name__)
 VALID_INTERVALS = {"daily", "weekly", "monthly"}
 
 
+def describe_schedule(job: dict) -> str:
+    """Use the same calendar day and local time in status and dry runs."""
+    interval = job.get("interval", "daily")
+    if interval == "monthly" and "day" in job:
+        interval += f" day {job['day']}"
+    return f"{interval} at {job.get('time', '00:00')}"
+
+
 @dataclass
 class SchedulerConfig:
     """Parsed and validated scheduler configuration."""
@@ -89,6 +97,12 @@ def validate_config(config: SchedulerConfig) -> None:
                 f"Job '{job.get('name')}' has invalid interval '{interval}'. "
                 f"Must be one of: {sorted(VALID_INTERVALS)}."
             )
+        if interval == "monthly" and "day" in job:
+            day = job["day"]
+            if type(day) is not int or not 1 <= day <= 31:
+                raise ValueError(
+                    f"Job '{job['name']}' requires a monthly day from 1 to 31"
+                )
 
     retry_max = config.monitoring.get("retry_max")
     if retry_max is not None and retry_max < 0:
