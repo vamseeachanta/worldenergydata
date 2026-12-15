@@ -11,6 +11,7 @@ frozen assumption set rather than a sourced, time-varying basis.
 
 | File | What it is |
 |---|---|
+| [`curated/abex_observations.csv`](curated/abex_observations.csv) | Deepwater BSEE lease estimates, UKCS benchmarks and field observations. See [sources and monthly refresh](curated/ABEX.md) and the [estimator comparison](../../../reports/cost/abex_comparison.md). |
 | `curated/cost_component_timeseries.csv` | `year × cost-component × band` — rig and vessel day rates, SURF lump-sum awards, and the CPI/PPI/oil reference series. One row per (year, component, source). |
 | `curated/sanctioned_projects.csv` | Deepwater projects with disclosed FID CAPEX and scope — the **top-down anchor** the bottom-up component series is cross-checked against. |
 | `curated/COST_COMPONENT_TIMESERIES.md` | Provenance doc for the component series. |

@@ -132,6 +132,7 @@ temporary_exceptions:
       - reports/completion/verification.html
       - reports/compliance/module_compliance_report.json
       - reports/cost/a1_evidence_pack.html
+      - reports/cost/abex_comparison.md
       - reports/cost/big_foot_cost_map.html
       - reports/cost/big_foot_cost_map_reconciliation.csv
       - reports/cost/cost_basis_timeseries.html
