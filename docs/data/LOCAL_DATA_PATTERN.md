@@ -14,44 +14,52 @@ from git and regenerate it locally.
 1. **Gitignore**: `data/modules/bsee/bin/**/*.bin` excludes all binary data
 2. **Refresh script**: `scripts/refresh_bsee_all.py` downloads and converts all datasets
 3. **Graceful degradation**: Loaders return empty DataFrames with a warning when data is missing
-4. **Directory placeholders**: `.gitkeep` files preserve the 30-directory structure in git
+4. **Output directories**: The refresh creates each directory as needed.
 
 ## First-Time Setup (New Clone / New Machine)
+
+Use Make, uv and Python 3.10 or newer. The Make targets set the workspace
+source paths and uv resolves the script's inline dependencies. The first run
+needs access to the Python package index. The data download also needs access
+to BSEE and BOEM.
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/vamseeachanta/worldenergydata.git
 cd worldenergydata
 
-# 2. Install dependencies
-pip install pandas requests
+# 2. Preview the plan without downloading any datasets
+make data-dry
 
 # 3. Populate BSEE data (~300 MB download, ~8 minutes)
 make data
-# or: python3 scripts/refresh_bsee_all.py
-
-# 4. Verify data is available
-make data-dry
-# Should show all directories as "already real data"
 ```
+
+Check the summary for `Failed: 0`. For drilling and completion days, the
+required tables under `data/modules/bsee/bin/` are `war/mv_war_main.bin`,
+`war/mv_war_main_prop.bin` and `borehole/mv_boreholes_all.bin`. Join the
+WAR tables on `SN_WAR` to get `WELL_ACTIVITY_CD`. The eWell WAR bulk archive
+only covers reports submitted since **April 2004**. Missing earlier reports
+do not imply zero activity.
 
 ## Common Operations
 
 ```bash
-# Full refresh (all 30 directories)
+# Full refresh
 make data
 
 # Dry run — show what would be downloaded
 make data-dry
 
-# Refresh a single dataset
-python3 scripts/refresh_bsee_all.py --dir platstruc
+# Download just the two archives needed for WAR and borehole milestones
+uv run scripts/refresh_bsee_all.py --dir war
+uv run scripts/refresh_bsee_all.py --dir borehole
 
 # Limit download parallelism
-python3 scripts/refresh_bsee_all.py --workers 2
+uv run scripts/refresh_bsee_all.py --workers 2
 
 # Skip large OGOR-A yearly production data
-python3 scripts/refresh_bsee_all.py --skip-ogor
+uv run scripts/refresh_bsee_all.py --skip-ogor
 ```
 
 ## When to Apply This Pattern
@@ -82,9 +90,11 @@ data/modules/bsee/bin/
   apichanges/          # API status changes
   apiraw/              # Raw API well list
   approvals/           # Well approvals
-  ...                  # (30 directories total)
+  borehole/            # Borehole milestones and status
+  ...
   rig_fleet/           # Rig fleet inventory
   serialreg/           # Serial registration
+  war/                 # eWell activity reports and properties
   Well_APD_Default/    # Well APD defaults
 ```
 

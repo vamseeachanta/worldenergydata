@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pandas>=2.3.3,<3", "requests>=2.32,<3", "openpyxl>=3.1.5,<4"]
+# ///
 """Standalone parallel download script to replace LFS stub .bin files
 with real pickle DataFrames downloaded from BSEE.
 
 Usage:
-    python3 scripts/refresh_bsee_all.py                    # Full refresh
-    python3 scripts/refresh_bsee_all.py --dry-run           # Show plan only
-    python3 scripts/refresh_bsee_all.py --workers 2         # Limit parallelism
-    python3 scripts/refresh_bsee_all.py --dir platstruc     # Single directory
-    python3 scripts/refresh_bsee_all.py --skip-ogor         # Skip OGOR-A yearly
-
-Dependencies: pandas, requests (no loguru — stdlib logging only).
+    make data                                         # Full refresh
+    make data-dry                                     # Show plan only
+    uv run scripts/refresh_bsee_all.py --workers 2     # Limit parallelism
+    uv run scripts/refresh_bsee_all.py --dir war       # Single directory
+    uv run scripts/refresh_bsee_all.py --skip-ogor     # Skip OGOR-A yearly
 """
 
 from __future__ import annotations

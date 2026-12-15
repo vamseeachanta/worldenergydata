@@ -18,7 +18,10 @@ from refresh_bsee_all import (
     is_lfs_stub,
 )
 
-from worldenergydata.bsee.data.refresh.url_registry import DatasetSpec
+from worldenergydata.bsee.data.refresh.url_registry import (
+    DatasetSpec,
+    get_specs_for_dir,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -133,11 +136,7 @@ class TestProcessZipToBins:
 
 @pytest.fixture
 def war_refresh(tmp_path):
-    spec = DatasetSpec(
-        "war",
-        "https://example.com/war.zip",
-        ["mv_war_main.bin", "mv_war_main_prop.bin"],
-    )
+    (spec,) = get_specs_for_dir("war")
     return BSEERefreshOrchestrator(tmp_path), spec, _make_project_tree(tmp_path, "war")
 
 
@@ -167,6 +166,23 @@ def test_war_nested_members_preserve_join_keys_and_activity(war_refresh, monkeyp
     assert prop["SN_WAR"].tolist() == ["000123", "000124"]
     joined = main.merge(prop, on="SN_WAR", validate="one_to_one")
     assert joined["WELL_ACTIVITY_CD"].tolist() == ["DRL", "PND"]
+
+
+def test_borehole_refresh_writes_milestones_to_loader_path(tmp_path, monkeypatch):
+    (spec,) = get_specs_for_dir("borehole")
+    orch = BSEERefreshOrchestrator(tmp_path)
+
+    def download(url, timeout_s):
+        assert url == "https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip"
+        return _make_csv_zip(
+            "BoreholeRawData/mv_boreholes_all.txt",
+            "WELL_SPUD_DATE,TOTAL_DEPTH_DATE,BOREHOLE_STAT_CD\n2005-01-01,2005-01-12,COM\n",
+        )
+
+    monkeypatch.setattr(orch, "_download_zip", download)
+    assert orch.refresh_single(spec).status == "success"
+    table = pd.read_pickle(orch.bin_root / "borehole" / "mv_boreholes_all.bin")
+    assert table.iloc[0].tolist() == ["2005-01-01", "2005-01-12", "COM"]
 
 
 @pytest.mark.parametrize("existing_property", [False, True], ids=["absent", "stub"])
