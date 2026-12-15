@@ -251,9 +251,7 @@ _PKG_ROOT = (
 _REAL_SEED = _PKG_ROOT / "data/intervention_vessels_seed.yml"
 # The committed, git-tracked curated CSVs (CI-available, not the main checkout).
 _PKG_CURATED = _PKG_ROOT / "_data/curated"
-_REAL_CURATED = Path(
-    "./data/modules/vessel_fleet/curated"
-)
+_REAL_CURATED = Path("./data/modules/vessel_fleet/curated")
 
 
 @pytest.mark.skipif(

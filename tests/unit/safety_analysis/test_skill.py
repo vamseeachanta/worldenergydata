@@ -261,9 +261,7 @@ def test_parameters_risk_score_override():
 
 
 def test_parameters_unknown_keys_ignored():
-    result = analyze_safety(
-        "riser", "corrosion", parameters={"unknown_key": "foo"}
-    )
+    result = analyze_safety("riser", "corrosion", parameters={"unknown_key": "foo"})
     assert isinstance(result, SafetyResult)
 
 

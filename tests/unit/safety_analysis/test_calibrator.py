@@ -393,9 +393,7 @@ class TestIntegrationWithSkill:
     def test_analyze_safety_accepts_calibrator(
         self, fitted_calibrator: SafetyCalibrator
     ) -> None:
-        result = analyze_safety(
-            "riser", "corrosion", calibrator=fitted_calibrator
-        )
+        result = analyze_safety("riser", "corrosion", calibrator=fitted_calibrator)
         assert result is not None
 
     def test_result_is_safety_analysis_result_instance(

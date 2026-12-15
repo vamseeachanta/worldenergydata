@@ -117,9 +117,7 @@ def test_source_catalog_paths_stay_under_texas_rrc_ace_root():
 
     catalog = load_source_catalog()
 
-    assert SOURCE_CATALOG_ROOT == Path(
-        "external-data/modules/texas_rrc"
-    ).resolve()
+    assert SOURCE_CATALOG_ROOT == Path("external-data/modules/texas_rrc").resolve()
     for entry in catalog.values():
         for field in ("raw_path", "normalized_path", "curated_path"):
             path = Path(entry[field])

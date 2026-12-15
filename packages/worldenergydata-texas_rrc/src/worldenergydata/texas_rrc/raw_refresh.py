@@ -355,7 +355,13 @@ class RawSnapshotRefresher:
 
     def _reject_repo_output_root(self) -> None:
         repo_root = self._find_repo_root(Path(__file__).resolve())
-        if repo_root and self.output_root.resolve().is_relative_to(repo_root):
+        if repo_root is None:
+            return
+        resolved = self.output_root.resolve()
+        # The git-ignored external-data tier is the portable off-repo store.
+        if resolved.is_relative_to((repo_root / "external-data").resolve()):
+            return
+        if resolved.is_relative_to(repo_root):
             raise ValueError("Raw refresh output_root must not be inside git worktree")
 
     @staticmethod

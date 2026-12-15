@@ -53,8 +53,11 @@ def load_source_catalog(path: Path | None = None) -> dict[str, dict[str, Any]]:
         if isinstance(entry, dict):
             for field in ("raw_path", "normalized_path", "curated_path"):
                 value = entry.get(field)
-                if isinstance(value, str) and Path(value).is_relative_to(_CATALOG_PREFIX):
-                    entry[field] = str(Path(value).resolve())
+                if isinstance(value, str) and Path(value).is_relative_to(
+                    _CATALOG_PREFIX
+                ):
+                    relative = Path(value).relative_to(_CATALOG_PREFIX)
+                    entry[field] = str(SOURCE_CATALOG_ROOT / relative)
     validate_source_catalog(catalog)
     return catalog
 

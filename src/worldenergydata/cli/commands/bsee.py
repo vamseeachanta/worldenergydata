@@ -570,8 +570,7 @@ def infrastructure_bundle(
         None,
         "--data-root",
         help=(
-            "BSEE bin root. Defaults to "
-            "external-data/modules/bsee/bin when present."
+            "BSEE bin root. Defaults to " "external-data/modules/bsee/bin when present."
         ),
     ),
     verbose: bool = typer.Option(  # noqa: B008
