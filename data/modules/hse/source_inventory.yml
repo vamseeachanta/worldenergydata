@@ -1,6 +1,8 @@
 # HSE source inventory: every incident and safety data source held or to be held.
-# One entry per source. Facts were checked on the date in `checked`; a value of
-# "not confirmed" means the check could not be made, not that the answer is no.
+# A source's checked date overrides the inventory date for that source alone.
+# "not confirmed" means the check could not be made.
+# latest_report_date: newest release found within the scope stated in what.
+# held_latest_date: latest date in the local holdings.
 #
 # access:  public_bulk   machine-readable download, no login
 #          public_docs   public PDF or HTML only
@@ -416,28 +418,48 @@ sources:
   - id: nopsema
     group: Australia
     authority: NOPSEMA
-    what: Industry performance reports and data reports
+    checked: "2026-12-14"
+    what: >-
+      Industry performance data. The latest release covers Q3 2026 and updates
+      the annual charts and tables. The 2025 annual report appeared on 2026-05-25.
     url: https://www.nopsema.gov.au/about/planning-and-reporting/industry-and-nopsema-performance-reports
-    terms: not confirmed (the site timed out on 2026-11-12)
-    format: annual PDF; spreadsheets not confirmed
+    latest_report_date: "2026-10-30"
+    terms: >-
+      Check each publication's licence. By default NOPSEMA allows personal or
+      internal non-commercial use only and prohibits redistribution. Credit NOPSEMA,
+      link prominently to the source page and retain copyright notices and logos
+      (https://www.nopsema.gov.au/copyright).
+    format: HTML listing of PDF reports, tables and charts. No spreadsheets listed.
     access: public_docs
     held: "no"
-    refresh: none
-    refresh_script: none until the site and its terms are checked from a browser
+    refresh: manual
+    refresh_script: >-
+      Manual: default licence is internal non-commercial use without redistribution;
+      check each publication's licence. The runner also timed out reading
+      https://www.nopsema.gov.au/robots.txt on 2026-12-14.
     last_run: none
     decision: none
   - id: atsb_marine
     group: Australia
     authority: Australian Transport Safety Bureau
-    what: Marine occurrence investigations
-    url: https://www.atsb.gov.au/
-    terms: not confirmed (the site timed out on 2026-11-12)
-    format: not confirmed
+    checked: "2026-12-14"
+    what: >-
+      Marine occurrence investigations. The listing sorts by occurrence date.
+      The newest release found on this occurrence-sorted listing was the final
+      report for MO-2025-006
+      (https://www.atsb.gov.au/investigations/mo-2025-006).
+    url: https://www.atsb.gov.au/investigations?atsb_sort=occurrence_date_desc&transport_mode=609
+    latest_report_date: "2026-10-16"
+    terms: >-
+      CC BY 4.0 International for site content and reports unless otherwise stated.
+      Credit the Australian Transport Safety Bureau. Excludes the Commonwealth Coat
+      of Arms, ATSB logo and third-party material (https://www.atsb.gov.au/copyright-statement).
+    format: HTML listing and investigation pages with PDF preliminary, interim and final reports.
     access: public_docs
     held: "no"
     held_note: An importer exists (importers/atsb_importer.py); no data held.
-    refresh: none
-    refresh_script: none
+    refresh: manual
+    refresh_script: Browser download only. The runner timed out reading https://www.atsb.gov.au/robots.txt on 2026-12-14.
     last_run: none
     decision: none
   - id: tsb_canada_marsis
