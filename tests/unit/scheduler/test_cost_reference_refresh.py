@@ -1,0 +1,88 @@
+"""Exercise the shipped monthly job without a network connection."""
+
+import shutil
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import pytest
+
+from worldenergydata.cost import monthly_refresh
+from worldenergydata.cost import project_field_crosswalk as crosswalk
+from worldenergydata.scheduler import cli
+from worldenergydata.scheduler.jobs import CostReferenceRefreshJob
+from worldenergydata.scheduler.scheduler import DataScheduler
+
+CONFIG = Path(__file__).resolve().parents[3] / cli.DEFAULT_CONFIG
+NAME = "cost_reference_refresh"
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    monkeypatch.delenv("WORLDENERGYDATA_DATA_DIR", raising=False)
+    monkeypatch.delenv("WED_DATA_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / cli.DEFAULT_CONFIG
+    config.parent.mkdir(parents=True)
+    config.write_bytes(CONFIG.read_bytes())
+    return tmp_path
+
+
+def test_dry_run_lists_cost_without_executing(checkout, capsys):
+    before = set(checkout.rglob("*"))
+    with patch.object(CostReferenceRefreshJob, "run") as run:
+        for args in (["start", "--dry-run"], ["run-job", NAME, "--dry-run"]):
+            cli.main(args)
+            assert f"{NAME} monthly day 22 at 05:30" in capsys.readouterr().out
+        run.assert_not_called()
+    assert set(checkout.rglob("*")) == before
+
+
+def test_calendar_day_bound_to_scheduled_job(checkout):
+    scheduler = DataScheduler(cli.DEFAULT_CONFIG)
+    scheduler.register_job(CostReferenceRefreshJob())
+    scheduler._schedule = Mock()
+    scheduler._schedule_jobs()
+    timer = scheduler._schedule.every.return_value.day.at
+    timer.assert_called_once_with("05:30")
+    callback, *args = timer.return_value.do.call_args.args
+    with (
+        patch("worldenergydata.scheduler.scheduler.datetime") as clock,
+        patch.object(scheduler, "run_once") as run,
+    ):
+        for day in (21, 22, 23):
+            clock.now.return_value = datetime(2027, 2, day)
+            callback(*args)
+        run.assert_called_once_with(NAME)
+
+
+def test_scheduler_uses_config_checkout_and_records_success(checkout, monkeypatch):
+    monkeypatch.chdir(checkout / "config")
+    config = str(checkout / cli.DEFAULT_CONFIG)
+    assert "monthly day 22" in cli.cmd_status(config)["jobs"][NAME]["next_run"]
+    with patch.object(monthly_refresh, "run_refresh", return_value=42) as refresh:
+        result = cli.cmd_run_job(NAME, config)
+    refresh.assert_called_once_with(checkout)
+    assert result.status == "success" and result.records_updated == 42
+    assert (checkout / "data/modules/cost/manifest.json").is_file()
+
+
+def test_scheduler_reports_validation_failure_without_retry(checkout):
+    root = CONFIG.parents[2]
+    shutil.copytree(root / crosswalk.COST, checkout / crosswalk.COST)
+    for path in (crosswalk.CATALOG, crosswalk.FIELD_IDENTITIES):
+        (checkout / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / path, checkout / path)
+    products = [checkout / path for path in monthly_refresh.PRODUCTS]
+    before = {path: path.read_bytes() for path in products if path.exists()}
+    with patch.object(
+        monthly_refresh.reference,
+        "fetch_fred_series",
+        return_value=[(datetime.now().date(), -1.0)],
+    ) as fetch:
+        result = cli.cmd_run_job(NAME)
+    fetch.assert_called_once()
+    assert result.status == "failure" and result.records_updated == 0
+    assert not result.retryable and "non-positive" in result.error_msg
+    assert {path: path.read_bytes() for path in products if path.exists()} == before
+    assert not (checkout / crosswalk.COST / "manifest.json").exists()
