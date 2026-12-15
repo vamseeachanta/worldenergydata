@@ -2,6 +2,7 @@
 
 Usage:
     python -m worldenergydata.scheduler start
+    python -m worldenergydata.scheduler start --dry-run
     python -m worldenergydata.scheduler stop
     python -m worldenergydata.scheduler status
     python -m worldenergydata.scheduler run-job bsee_refresh
@@ -34,6 +35,10 @@ _JOB_SPECS: tuple[tuple[str, str], ...] = (
     ),
     ("sodir_refresh", "worldenergydata.scheduler.jobs.sodir_refresh.SodirRefreshJob"),
     ("eia_us_refresh", "worldenergydata.scheduler.jobs.eia_us_refresh.EiaUsRefreshJob"),
+    (
+        "cost_reference_refresh",
+        "worldenergydata.scheduler.jobs.cost_reference_refresh.CostReferenceRefreshJob",
+    ),
     (
         "brazil_anp_refresh",
         "worldenergydata.scheduler.jobs.brazil_anp_refresh.BrazilAnpRefreshJob",
@@ -175,6 +180,25 @@ def cmd_stop(config_path: str = DEFAULT_CONFIG) -> dict:
     return {"message": "Scheduler stop signal sent (or not running in this process)."}
 
 
+def _dry_run(config_path: str, job_name: str | None) -> None:
+    """Show scheduled jobs without creating logs or importing collectors."""
+    from worldenergydata.scheduler.config import (
+        describe_schedule,
+        load_config,
+        validate_config,
+    )
+
+    config = load_config(config_path)
+    validate_config(config)
+    registered = dict(_JOB_SPECS)
+    if job_name and (job_name not in registered or not config.get_job_config(job_name)):
+        raise SystemExit(f"Unknown or unconfigured job: {job_name}")
+    for job in config.get_enabled_jobs():
+        name = job["name"]
+        if name in registered and (job_name is None or name == job_name):
+            print(f"{name} {describe_schedule(job)}")
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     """Entry point for CLI invocation.
 
@@ -190,10 +214,10 @@ def main(argv: Optional[list[str]] = None) -> None:
     if not args:
         logger.info(
             "Usage:\n"
-            "  python -m worldenergydata.scheduler start [--config PATH]\n"
+            "  python -m worldenergydata.scheduler start [--dry-run] [--config PATH]\n"
             "  python -m worldenergydata.scheduler stop [--config PATH]\n"
             "  python -m worldenergydata.scheduler status [--config PATH]\n"
-            "  python -m worldenergydata.scheduler run-job <name> [--config PATH]\n"
+            "  python -m worldenergydata.scheduler run-job <name> [--dry-run] [--config PATH]\n"
         )
         sys.exit(0)
 
@@ -206,7 +230,11 @@ def main(argv: Optional[list[str]] = None) -> None:
         if idx + 1 < len(args):
             config_path = args[idx + 1]
 
-    if command == "start":
+    if "--dry-run" in args and command in ("start", "--dry-run", "run-job"):
+        if command == "run-job" and (len(args) < 2 or args[1].startswith("-")):
+            raise SystemExit("run-job requires a job name")
+        _dry_run(config_path, args[1] if command == "run-job" else None)
+    elif command == "start":
         logger.info("Starting scheduler with config: %s", config_path)
         scheduler = _build_scheduler(config_path, get_all_jobs())
         scheduler.start()

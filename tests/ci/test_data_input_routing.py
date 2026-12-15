@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from select_test_targets import (  # noqa: E402
 )
 
 WITHHELD_CONTRACT = "tests/modules/field_development/test_withheld_data.py"
+SCHEMA_CONTRACT = "tests/modules/field_development/test_catalog_schema_contract.py"
 MODES = ("select", "select_fast", "matrix", "matrix_fast")
 INPUT_ROUTES = [
     pytest.param(
@@ -89,11 +91,38 @@ def _assert_targets(result, expected, scope="modules"):
     assert all((REPO_ROOT / target).exists() for target in targets)
 
 
+def test_input_routes_cover_tracked_curated_and_staging_directories():
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", "data", "packages", "src"],
+        cwd=REPO_ROOT,
+        encoding="utf-8",
+    ).split("\0")
+    examples = {case.values[0] for case in INPUT_ROUTES}
+    assert examples <= set(tracked)
+    directories = {
+        parent
+        for path in tracked
+        for parent in Path(path).parents
+        if parent.name in {"curated", "staging"}
+    }
+    assert directories == {Path(path).parent for path in examples}
+
+
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("input_path,expected", INPUT_ROUTES)
 def test_tracked_data_only_edit_selects_owning_tests(input_path, expected, mode):
     assert (REPO_ROOT / input_path).is_file()
     _assert_targets(_selection([input_path], mode), expected)
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("name", ["schema.yaml", "catalog_integration_schema.json"])
+def test_offshore_schema_adds_contract_to_existing_owners(name, mode):
+    path = f"data/modules/offshore_assets/{name}"
+    assert (REPO_ROOT / path).is_file()
+    owners = ("tests/unit/field_development", WITHHELD_CONTRACT)
+    _assert_targets(_selection([path], mode), (*owners, SCHEMA_CONTRACT))
+    _assert_targets(_selection([path + ".bak"], mode), owners)
 
 
 @pytest.mark.parametrize("mode", MODES)
