@@ -234,6 +234,16 @@ jobs:
             "tip=$tip event_base=$EVENT_BASE tree=$tree"
           echo "tip=$tip" >> "$GITHUB_OUTPUT"
 
+      - name: Check for merge conflict markers
+        run: |
+          status=0
+          git grep --cached -nIE '^(<<<<<<<|=======|>>>>>>>)( |$)' -- || status=$?
+          case "$status" in
+            0) echo "::error::Resolve the merge conflict markers listed above."; exit 1 ;;
+            1) exit 0 ;;  # No matches
+            *) exit "$status" ;;
+          esac
+
       - name: Install uv for scoped typing
         uses: astral-sh/setup-uv@v7
 
