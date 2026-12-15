@@ -7,6 +7,7 @@ import hashlib
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+
 from worldenergydata.private_data import fdas_v30_dir
 
 ROOT = Path(__file__).resolve().parents[3]

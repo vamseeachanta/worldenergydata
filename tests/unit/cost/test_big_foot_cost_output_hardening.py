@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from worldenergydata.private_data import resolve_input
 
 ROOT = Path(__file__).resolve().parents[3]

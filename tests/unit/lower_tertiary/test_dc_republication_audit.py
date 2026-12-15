@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from lower_tertiary import build_dc_republication_audit as audit
+
 from worldenergydata.private_data import resolve_input
 
 REPO = Path(__file__).resolve().parents[3]

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+
 from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[3]

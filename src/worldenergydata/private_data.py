@@ -30,7 +30,9 @@ def fdas_v30_dir() -> Path:
     wiki = os.environ.get("LLM_WIKI_FDAS_DIR")
     if wiki:
         return Path(wiki) / FDAS_V30_IN_WIKI
-    return Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    return (
+        Path(__file__).resolve().parents[2].parent / "llm-wiki-fdas" / FDAS_V30_IN_WIKI
+    )
 
 
 def fdas_v30_path(path: str | Path) -> Path:
@@ -42,7 +44,7 @@ def fdas_v30_path(path: str | Path) -> Path:
     text = str(path).replace("\\", "/")
     prefix = FDAS_V30_LEGACY_PATH + "/"
     if text.startswith(prefix):
-        return fdas_v30_dir() / text[len(prefix):]
+        return fdas_v30_dir() / text[len(prefix) :]
     return Path(path)
 
 
