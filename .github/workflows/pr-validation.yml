@@ -202,4 +202,28 @@ jobs:
             echo "No changed agent packs."
             exit 0
           fi
-          python scripts/pack_lint.py --account "$PACK_ACCOUNT" "${packs[@]}"
+          # A pack whose base version already lacks a sweep line is a legacy pack:
+          # its other rules still apply, but an edit is not blocked on a sweep it never had.
+          strict=()
+          legacy=()
+          base_copy=$(mktemp)
+          for pack in "${packs[@]}"; do
+            base_result=""
+            if git show "$BASE_SHA:$pack" > "$base_copy" 2> /dev/null; then
+              base_result=$(python scripts/pack_lint.py "$base_copy" 2> /dev/null || true)
+            fi
+            if [[ "$base_result" == *": SWEEP: "* ]]; then
+              legacy+=("$pack")
+            else
+              strict+=("$pack")
+            fi
+          done
+          status=0
+          if [ "${#strict[@]}" -gt 0 ]; then
+            python scripts/pack_lint.py --account "$PACK_ACCOUNT" "${strict[@]}" || status=1
+          fi
+          if [ "${#legacy[@]}" -gt 0 ]; then
+            echo "Legacy packs (base has no sweep line; SWEEP not required): ${legacy[*]}"
+            python scripts/pack_lint.py --account "$PACK_ACCOUNT" --skip SWEEP "${legacy[@]}" || status=1
+          fi
+          exit "$status"
