@@ -16,7 +16,7 @@ Decision tree (first match wins):
     the workflow itself, this selector) -> ``scope=full`` (whole tree).
   * otherwise collect the modules touched under ``src/worldenergydata/<m>/`` or
     ``tests/unit/<m>/`` (+ integration under ``tests/integration/modules/<m>/``)
-    and any contract routed by an exact path (e.g. ``config/repo_structure.yml``
+    and any contracts routed by prefix or exact path (e.g. ``config/repo_structure.yml``
     -> ``tests/repo_structure``) -> ``scope=modules``.
   * if nothing test-relevant changed (docs / reports / notebooks only)
     -> ``scope=skip`` — still runs the cheap always-on cross-cutting set so the
@@ -82,9 +82,14 @@ CATALOG_CONTRACTS = (
     "tests/modules/field_development/test_catalog_evidence.py",
     "tests/modules/field_development/test_catalog_evidence_example.py",
 )
+CATALOG_SCHEMA_CONTRACT = (
+    "tests/modules/field_development/test_catalog_schema_contract.py"
+)
 
 # Exact paths may select one contract suite or several related test files.
 CONTRACT_ROUTES = {
+    "data/modules/offshore_assets/schema.yaml": CATALOG_SCHEMA_CONTRACT,
+    "data/modules/offshore_assets/catalog_integration_schema.json": CATALOG_SCHEMA_CONTRACT,
     "scripts/career/build_semiconductor_packet.py": "tests/career/test_semiconductor_packet.py",
     "docs/career/semiconductor-packet.json": "tests/career/test_semiconductor_packet.py",
     "docs/reports/semiconductor-career-packet.html": "tests/career/test_semiconductor_packet.py",
@@ -262,16 +267,15 @@ def select(changed: list[str], root: Path) -> dict:
             contracts.add("tests/repo_structure")
             relevant = True
             continue
-        prefix_targets = [
+        # Exact contracts supplement the owning directory's targets.
+        contract_targets = [
             t for prefix, t in CONTRACT_PREFIX_ROUTES if p.startswith(prefix)
         ]
-        if prefix_targets:
-            contracts.update(prefix_targets)
-            relevant = True
-            continue
         if p in CONTRACT_ROUTES:
             targets = CONTRACT_ROUTES[p]
-            contracts.update((targets,) if isinstance(targets, str) else targets)
+            contract_targets.extend((targets,) if isinstance(targets, str) else targets)
+        if contract_targets:
+            contracts.update(contract_targets)
             relevant = True
             continue
         if p.startswith("src/worldenergydata/field_development/catalog_"):

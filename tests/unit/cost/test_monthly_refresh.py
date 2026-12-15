@@ -1,9 +1,9 @@
-"""Preparation preserves live inputs; all observations below are synthetic."""
+"""Offline tests of cost preparation, publication and rollback."""
 
 import hashlib
 import json
 import shutil
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -213,10 +213,130 @@ def test_rejects_unsafe_destinations(source, tmp_path, kind):
     assert snapshot(source) == before
 
 
-def test_cli_requires_prepare_and_stage():
+@pytest.mark.parametrize("args", [["--prepare"], ["--stage", "stage"]])
+def test_cli_requires_prepare_and_stage_together(args):
     with pytest.raises(SystemExit) as error:
-        api.main([])
+        api.main(args)
     assert error.value.code == 2
+
+
+def test_cli_refreshes_stale_checkout_and_preserves_research(source, monkeypatch):
+    # Start with the complete checkout, including existing held FRED rows.
+    for path in (INDEX, api.REPORT):
+        (source / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, source / path)
+    monkeypatch.chdir(source)
+    manifest = json.loads(api.REFERENCE.read_text())
+    retrieved = date.fromisoformat(manifest["retrieved_date"])
+    before = snapshot(source)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(
+                retrieved.year, retrieved.month, retrieved.day, tzinfo=tz
+            ) + timedelta(days=60)
+
+    class CheckDate(date):
+        @classmethod
+        def today(cls):
+            return Clock.now().date()
+
+    monkeypatch.setattr(api, "datetime", Clock)
+    monkeypatch.setattr(api.reference, "date", CheckDate)
+    assert api.reference.main(["--check"]) == 1
+    held = ds.read_timeseries_csv(INDEX)
+
+    def revision(series):
+        url = FRED_PAGE.format(series_id=series)
+        return [
+            (date(row.year, month, 1), row.value * (1.01 if row.year % 2 else 1.02))
+            for row in held
+            if row.source_url == url
+            for month in range(1, 13)
+        ]
+
+    def hand_cited_lines():
+        return [
+            line
+            for line in INDEX.read_bytes().splitlines(keepends=True)
+            if b"fred.stlouisfed.org/series/" not in line
+        ]
+
+    research = hand_cited_lines()
+    monkeypatch.setattr(api.reference, "fetch_fred_series", revision)
+    assert api.main([]) == 0
+    assert api.reference.main(["--check"]) == 0
+    assert crosswalk.validate_repository(source)["accounted_for"] > 0
+    assert research and hand_cited_lines() == research
+    after = snapshot(source)
+    assert before.keys() == after.keys()
+    assert {p for p in before if before[p] != after[p]} == {
+        p.as_posix() for p in api.PRODUCTS
+    }
+
+
+def test_changed_held_crosswalk_label_requires_review(source):
+    path = source / crosswalk.CROSSWALK
+    label = crosswalk.read_csv(path)[1][0]["PROJECT"]
+    path.write_text(path.read_text().replace(label, label + " changed"))
+    before = snapshot(source)
+    with pytest.raises(ValueError, match="review required"):
+        api.run_refresh(
+            source, fetch=lambda _: pytest.fail("fetched"), accessed_date=TODAY
+        )
+    assert snapshot(source) == before
+
+
+def test_final_validation_failure_writes_nothing(source, monkeypatch, capsys):
+    class Clock:
+        @staticmethod
+        def now(tz):
+            return datetime.combine(TODAY, datetime.min.time(), tzinfo=tz)
+
+    before = snapshot(source)
+    monkeypatch.setattr(api.reference, "fetch_fred_series", fetch)
+    monkeypatch.setattr(api, "datetime", Clock)
+    monkeypatch.setattr(api.reference, "check_freshness", lambda *_: ["bad digest"])
+    with pytest.raises(SystemExit) as error:
+        api.main(["--root", str(source)])
+    assert error.value.code == 2
+    assert "bad digest" in capsys.readouterr().err
+    assert snapshot(source) == before
+
+
+def test_publish_failure_restores_all_products(source, monkeypatch):
+    before = snapshot(source)
+    replace = api.os.replace
+
+    def fail_report(pending, target):
+        if target == source / api.REPORT:
+            raise OSError("report write failed")
+        replace(pending, target)
+
+    monkeypatch.setattr(api.os, "replace", fail_report)
+    with pytest.raises(OSError, match="report write failed"):
+        api.run_refresh(source, fetch=fetch, accessed_date=TODAY)
+    assert snapshot(source) == before
+    assert not (source / crosswalk.COST / ".monthly-refresh.lock").exists()
+
+
+@pytest.mark.parametrize("changed", ["source", "stage", "locked"])
+def test_publication_rechecks_prepared_state(source, tmp_path, changed):
+    stage = tmp_path / "stage"
+    receipt = api.prepare(source, stage, fetch, TODAY)
+    lock = source / crosswalk.COST / ".monthly-refresh.lock"
+    if changed == "source":
+        (source / crosswalk.CROSSWALK).write_text("concurrent edit")
+    elif changed == "stage":
+        (stage / api.REPORT).write_text("corrupt report")
+    else:
+        lock.mkdir()
+    before = snapshot(source)
+    with pytest.raises((ValueError, RuntimeError), match="changed|locked"):
+        api._publish(source, stage, receipt)
+    assert snapshot(source) == before
+    assert lock.exists() == (changed == "locked")
 
 
 def test_cli_uses_utc_access_date(tmp_path, monkeypatch, capsys):

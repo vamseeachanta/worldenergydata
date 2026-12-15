@@ -157,6 +157,8 @@ Modules wired into the WRK-076 automated refresh scheduler:
 | `metocean` | `metocean_refresh` | `config/scheduler/scheduler_config.yml` |
 | `lng_terminals` | `lng_terminals_refresh` | `config/scheduler/scheduler_config.yml` |
 | `hse` | `hse_refresh` | `config/scheduler/scheduler_config.yml` |
+| `hse_sources` | `hse_sources_refresh` | `config/scheduler/scheduler_config.yml` |
+| `cost_reference` | `cost_reference_refresh` | `config/scheduler/scheduler_config.yml` |
 | `spain_cores` | `spain_cores_refresh` | `config/scheduler/scheduler_config.yml` |
 
 Config-only, no active scheduler job (config present but not wired):

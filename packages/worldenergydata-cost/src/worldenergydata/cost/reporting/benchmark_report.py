@@ -75,9 +75,10 @@ def _value(value):
 def _group_cost_points(cost_points):
     groups = {}
     for index, point in enumerate(cost_points, start=1):
-        # public_dataset marks manufactured supplemental amounts in their source.
-        # Keep the original input index for retained observation provenance.
-        if "derived calibration sub-observation" in getattr(point, "source", ""):
+        # Older exports only marked the source text. Keep the original row index.
+        if getattr(point, "provenance", None) == "derived" or (
+            "derived calibration sub-observation" in getattr(point, "source", "")
+        ):
             continue
         if not isfinite(point.cost_usd_mm) or point.cost_usd_mm <= 0:
             raise ValueError("Cohort costs must be finite and positive")
@@ -447,6 +448,9 @@ Excluded supplemental derived calibration rows from cohort statistics and outlie
 because their amounts and years are manufactured.</td></tr></tbody>
 <tbody><tr><td>Presentation</td><td>2026-11-13</td><td>
 Added tabular notebook views and pending qualification badges; source data unchanged.
+</td></tr></tbody>
+<tbody><tr><td>Project costs</td><td>2026-12-14</td><td>
+Reconciled project budgets at sanction and recalculated cohort statistics and outliers.
 </td></tr></tbody></table>
 <p class="caption">Report edition history.</p></section>
 <label for="operator-selector">Operator</label> <select id="operator-selector">${slot5}</select>

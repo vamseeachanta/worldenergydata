@@ -3,13 +3,14 @@
 import logging
 import time
 from datetime import datetime
+from functools import cached_property
 from pathlib import Path
 from typing import Dict, Optional
 
-import schedule
 from worldenergydata.scheduler.alerting import AlertSender
 from worldenergydata.scheduler.config import (
     SchedulerConfig,
+    describe_schedule,
     load_config,
     validate_config,
 )
@@ -47,7 +48,6 @@ class DataScheduler:
         self._jobs: Dict[str, AbstractJob] = {}
         self._job_state: Dict[str, dict] = {}
         self._running: bool = False
-        self._schedule = schedule.Scheduler()
 
         mon = self._config.monitoring
         self._job_logger = JobLogger(
@@ -96,8 +96,7 @@ class DataScheduler:
         job_cfg = self._config.get_job_config(job_name)
         if job_cfg is None:
             return None
-        scheduled_time = job_cfg.get("time", "00:00")
-        return f"next {job_cfg.get('interval', 'daily')} at {scheduled_time}"
+        return f"next {describe_schedule(job_cfg)}"
 
     def _is_job_enabled(self, job_name: str) -> bool:
         """Return True if the job is enabled in config."""
@@ -205,6 +204,17 @@ class DataScheduler:
         base = {"jobs": jobs_status}
         return enrich_status(base)
 
+    @cached_property
+    def _schedule(self):
+        """Only the persistent loop needs the schedule runtime."""
+        import schedule
+
+        return schedule.Scheduler()
+
+    def _run_on_day(self, name: str, day: int) -> None:
+        if datetime.now().day == day:
+            self.run_once(name)
+
     def _schedule_jobs(self) -> None:
         """Register enabled jobs with the schedule library."""
         enabled_jobs = {j["name"] for j in self._config.get_enabled_jobs()}
@@ -218,26 +228,25 @@ class DataScheduler:
             interval = job_cfg.get("interval", "daily")
             run_time = job_cfg.get("time", "00:00")
 
-            def make_task(name: str) -> callable:
-                def _task():
-                    self.run_once(name)
-
-                return _task
-
-            task = make_task(job_name)
             if interval == "daily":
-                self._schedule.every().day.at(run_time).do(task)
+                self._schedule.every().day.at(run_time).do(self.run_once, job_name)
             elif interval == "weekly":
-                self._schedule.every().week.at(run_time).do(task)
+                # schedule.at() requires a specific weekday or a day interval.
+                self._schedule.every(7).days.at(run_time).do(self.run_once, job_name)
+            elif interval == "monthly" and "day" in job_cfg:
+                # A 30-day timer drifts across calendar release dates.
+                self._schedule.every().day.at(run_time).do(
+                    self._run_on_day, job_name, job_cfg["day"]
+                )
             elif interval == "monthly":
-                self._schedule.every(30).days.at(run_time).do(task)
+                self._schedule.every(30).days.at(run_time).do(self.run_once, job_name)
             else:
                 logger.warning(
                     "Unknown interval '%s' for job '%s'; defaulting to daily.",
                     interval,
                     job_name,
                 )
-                self._schedule.every().day.at(run_time).do(task)
+                self._schedule.every().day.at(run_time).do(self.run_once, job_name)
 
             logger.info(
                 "Scheduled job '%s' with interval='%s' at '%s'.",

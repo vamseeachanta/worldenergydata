@@ -556,6 +556,35 @@ def test_local_merge_behavior(
         ) in result.stdout
 
 
+@pytest.mark.parametrize("marker", ["<<<<<<< HEAD", "=======", ">>>>>>> main", None])
+def test_lint_checks_tracked_text_for_conflict_markers(tmp_path, marker):
+    """Run the workflow step against real Git text, binary and untracked files."""
+    steps = _load_workflow()["jobs"]["lint"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Check for merge conflict markers")
+    assert "if" not in step and not step.get("continue-on-error", False)
+
+    _git(tmp_path, "init", "--quiet", "--template=")
+    (tmp_path / "sample.bin").write_bytes(b"\x00\n<<<<<<< HEAD\n")
+    (tmp_path / "notes.md").write_text("=======\n", encoding="utf-8")
+    (tmp_path / "guide.md").write_text(
+        f"Example: <<<<<<< HEAD\n{marker or '========'}\n", encoding="utf-8"
+    )
+    _git(tmp_path, "add", "guide.md", "sample.bin")
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        cwd=tmp_path,
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if marker is None:
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        assert result.returncode == 1
+        assert f"guide.md:2:{marker}" in result.stdout
+
+
 @pytest.mark.parametrize("evidence", ["true", "false", ""])
 def test_mode_evidence_controls_full_gate_fallback(tmp_path, evidence):
     """Issue #1350 truth table: only all-PASS evidence can disable full jobs.

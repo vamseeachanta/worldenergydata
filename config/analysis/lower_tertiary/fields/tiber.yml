@@ -1,16 +1,26 @@
-# ABOUTME: Field-level configuration for the Tiber discovery economic cases
-# ABOUTME: Maintains modular inputs for pre-FID Tiber assessments
+# ABOUTME: Phase 1 economics for the Tiber-Guadalupe hub at BP sanction.
+# ABOUTME: The tiber key is retained for the existing field and lease lookup.
 
 field:
   field_id: tiber
-  display_name: "Tiber"
-  status: pre_fid
+  display_name: "Tiber-Guadalupe (Phase 1)"
+  status: under_development
   leases_key: tiber
   first_oil: "2030-01-01"
-  data_through: "2024-12-31"
+  data_through: "2025-09-29"
   operator: "BP"
   capex:
-    total_mm_usd: 8000
+    total_mm_usd: 5000
+    basis: >-
+      Gross at 2025 FID for phase 1 of the Tiber-Guadalupe hub, including
+      the platform, six Tiber wells and a two-well tieback from Guadalupe.
+    source: "BP, 29 September 2025"
+    source_url: "https://www.bp.com/press-and-publications/press-releases/bp-approves-tiber-guadalupe-project-in-the-us-gulf-of-america"
+    notes: >-
+      The 2024 Tiber pre-FID case in field_parameters.yml assumed $8B for a
+      proposed tieback. BP and World Oil report $5B for the combined hub.
+      Neither gives a Tiber-only allocation.
+      https://www.worldoil.com/news/2025/9/29/bp-greenlights-5-billion-tiber-guadalupe-deepwater-project-in-u-s-gulf/
   production_profile:
     plateau_rate_mbopd: 80
     gor_scf_per_bbl: 900
