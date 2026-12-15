@@ -91,6 +91,8 @@ this screening; missing totals still fail validation.
 
 Terms checked on 2026-12-15. Source attribution is retained in each CSV row;
 these notes do not extend the repository's code licence to source data.
+Retention of the restricted or unconfirmed-source rows requires a maintainer
+decision before merge; the terms below do not record that decision.
 
 - **BSEE:** the [bureau disclaimer](https://www.bsee.gov/bsee.gov/privacy-disclaimer)
   permits copying and distribution of its public information and requests
@@ -130,3 +132,10 @@ amount was found. Table 2 gives no explicit price year beside its unit costs,
 so its basis remains undisclosed rather than borrowing a year from the
 basin-wide forecast. The 2026 update does not label the cited programme and
 work-breakdown figures P50, so their percentile remains blank.
+
+The Norwegian price bases retain the source-specific transcription: one row
+records 1998 prices, while the other two have no confirmed price year and
+remain undisclosed. No common price year or escalation is inferred across
+the propositions. The older source page was unavailable during the recorded
+source review, so its price basis and issuing department metadata remain
+unverified.

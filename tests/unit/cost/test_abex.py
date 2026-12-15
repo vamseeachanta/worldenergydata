@@ -85,6 +85,19 @@ def test_totals_and_comparison_use_matching_quantities():
     assert "pipeline_km | 1000–1499 | 1 | 1.524 | 0.200 |" in report
 
 
+def test_report_separates_method_history_from_retrieval_date():
+    rows = observations(inputs(), DAY + timedelta(days=1))
+    report = comparison_report(rows)
+    assert f"dated {DAY + timedelta(days=1)}." in report
+    assert (
+        "## Revision history\n\nThis table records changes to the comparison method"
+        in report
+    )
+    assert "not individual data refreshes" in report
+    assert "| 1 | 2026-12-14 |" in report
+    assert "| 2 | 2026-12-15 |" in report
+
+
 def test_indicative_counts_leases_once_across_percentiles():
     wells = [r for r in observations(inputs(), DAY) if r["ASSET_CLASS"] == "well"]
     rows = [

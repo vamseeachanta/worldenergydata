@@ -7,6 +7,9 @@ Groups with fewer than five leases are indicative.
 
 ## Revision history
 
+This table records changes to the comparison method, not individual data refreshes.
+The observation retrieval date is stated in the summary above.
+
 | Revision | Date | Change and reason |
 |---|---|---|
 | 1 | 2026-12-14 | Initial comparison from the curated observations. |
