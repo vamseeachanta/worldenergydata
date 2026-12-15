@@ -6,8 +6,12 @@ Cross-database marine safety incident correlation analysis.
 
 Provides a unified query interface and analytical layer across four major
 marine safety investigation authorities: MAIB (UK), IMO (international),
-EMSA (European), and TSB (Canada). Supports both live importer paths (when
-configured with file paths) and synthetic fallback data.
+EMSA (European), and TSB (Canada). Reads live importer paths (configured
+with file paths). A query with no loadable source raises
+:class:`~worldenergydata.common.exceptions.DataSourceNotConfiguredError`;
+built-in synthetic records are used only with ``allow_synthetic=True`` and
+are labelled (``data_freshness``, ``synthetic_sources`` and
+``data.attrs["data_kind"]``).
 
 Public API
 ----------
@@ -22,6 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 from worldenergydata.marine_safety._cross_database_data import (
     SEVERITY_SCORES,
     SYNTHETIC_INCIDENTS,
@@ -57,7 +62,24 @@ class CrossDatabaseResult:
     total_incidents: int
     by_source: dict
     correlations: dict
-    data_freshness: str = "synthetic"  # "live" | "synthetic"
+    # "live" (every row from a configured importer), "mixed" (live rows plus
+    # synthetic rows for synthetic_sources; allow_synthetic=True only) or
+    # "synthetic" (no live source; allow_synthetic=True only).
+    data_freshness: str = "live"
+    synthetic_sources: list = field(default_factory=list)
+    # Requested sources with no configured importer (strict mode); they are
+    # absent from ``data`` and ``by_source`` rather than counted as zero.
+    unavailable_sources: list = field(default_factory=list)
+
+
+# What each source needs in ``importer_config`` to load real records.
+_IMPORTER_CONFIG_HINTS: dict[str, str] = {
+    "maib": "importer_config={'maib': {'occurrences_file': <MAIB occurrences CSV>}}",
+    "imo": "importer_config={'imo': {'source_path': <IMO GISIS CSV>}}",
+    "tsb": "importer_config={'tsb': {'occurrence_file': <TSB occurrence CSV>}}",
+    "emsa": "no EMSA importer exists (EMCIP access is restricted); drop 'emsa' from sources",
+}
+_LIVE_SOURCES = ("maib", "imo", "tsb")
 
 
 # ---------------------------------------------------------------------------
@@ -361,16 +383,26 @@ class CrossDatabaseAnalyzer:
     Unified query and analysis layer over MAIB, IMO, EMSA, and TSB incident
     datasets.
 
-    Supports live importer paths (configured via ``importer_config``) with
-    graceful fallback to built-in synthetic data when importers fail or are
-    not configured.
+    Reads live importer paths (configured via ``importer_config``). By
+    default :meth:`query` raises
+    :class:`~worldenergydata.common.exceptions.DataSourceNotConfiguredError`
+    when no source is configured, when a configured importer fails, or when
+    none of the requested sources is configured; it never substitutes
+    synthetic records. Requested sources that are not configured are listed
+    in ``result.unavailable_sources`` and left out of the data.
 
     Parameters
     ----------
     importer_config:
         Optional dict mapping source name to kwargs for the importer.
         Supported keys: ``"maib"``, ``"imo"``, ``"tsb"``.
-        EMSA is always synthetic (access-restricted).
+        EMSA has no importer (access-restricted).
+    allow_synthetic:
+        Opt in to the built-in synthetic records (off by default). Sources
+        that are not configured, or whose importer fails, are then filled
+        from the synthetic set, and the result is labelled
+        ``data_freshness="synthetic"`` or ``"mixed"``, with
+        ``synthetic_sources`` and ``data.attrs["data_kind"]`` set.
 
         Example::
 
@@ -394,8 +426,14 @@ class CrossDatabaseAnalyzer:
         "description",
     ]
 
-    def __init__(self, importer_config: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(
+        self,
+        importer_config: Optional[Dict[str, Any]] = None,
+        *,
+        allow_synthetic: bool = False,
+    ) -> None:
         self.importer_config = importer_config or {}
+        self.allow_synthetic = bool(allow_synthetic)
         self._data: Optional[pd.DataFrame] = None
 
     # ------------------------------------------------------------------
@@ -465,47 +503,78 @@ class CrossDatabaseAnalyzer:
 
         return pd.DataFrame(rows)
 
-    def _load_base(self) -> Tuple[pd.DataFrame, str]:
+    @staticmethod
+    def _not_configured(source: str, reason: str, cause: Exception | None = None):
+        hint = _IMPORTER_CONFIG_HINTS.get(source, "importer_config for this source")
+        return DataSourceNotConfiguredError(
+            source=f"marine_safety.{source}",
+            reason=reason,
+            configure=hint,
+            opt_in="CrossDatabaseAnalyzer(..., allow_synthetic=True)",
+            cause=cause,
+        )
+
+    def _load_base(self) -> Tuple[pd.DataFrame, str, List[str]]:
         """
-        Load data from live importers if configured, else synthetic fallback.
+        Load data from the configured live importers.
+
+        Without ``allow_synthetic`` a configured importer that fails raises
+        :class:`DataSourceNotConfiguredError`, and so does an analyzer with no
+        configured importer at all. With ``allow_synthetic=True`` failed or
+        unconfigured sources are filled from the built-in synthetic records.
 
         Returns
         -------
-        (DataFrame, freshness_label)
-            freshness_label is ``"live"`` if at least one live source loaded,
-            else ``"synthetic"``.
+        (DataFrame, freshness_label, synthetic_sources)
+            freshness_label is ``"live"`` (no synthetic rows), ``"mixed"``
+            or ``"synthetic"`` (no live rows).
         """
         frames: List[pd.DataFrame] = []
-        freshness = "synthetic"
 
-        # Try live importers for MAIB, IMO, TSB (EMSA always synthetic)
-        for source in ["maib", "imo", "tsb"]:
-            if source in self.importer_config:
-                try:
-                    df = self._load_from_importer(source)
-                    frames.append(df)
-                    freshness = "live"
-                except Exception:
-                    pass  # Fall through to synthetic for this source
+        for source in _LIVE_SOURCES:
+            if source not in self.importer_config:
+                continue
+            try:
+                frames.append(self._load_from_importer(source))
+            except Exception as exc:
+                if not self.allow_synthetic:
+                    raise self._not_configured(
+                        source,
+                        f"configured importer failed: {type(exc).__name__}: {exc}",
+                        cause=exc,
+                    ) from exc
+                # Explicit opt-in: this source is filled synthetically below.
 
-        if frames:
-            live_df = pd.concat(frames, ignore_index=True)
-            # Fill in synthetic data for sources not loaded live
-            live_sources = set(live_df["source"].unique())
-            synthetic_df = pd.DataFrame(SYNTHETIC_INCIDENTS)
-            missing_mask = ~synthetic_df["source"].isin(live_sources)
-            missing_df = synthetic_df[missing_mask]
-            if not missing_df.empty:
-                combined = pd.concat([live_df, missing_df], ignore_index=True)
-            else:
-                combined = live_df
-            combined = self._add_derived_columns(combined)
-            return combined, freshness
+        if not frames and not self.allow_synthetic:
+            raise DataSourceNotConfiguredError(
+                source="marine_safety",
+                reason="no importer configured",
+                configure=(
+                    "CrossDatabaseAnalyzer(importer_config={...}) with at least one "
+                    "of " + "; ".join(_IMPORTER_CONFIG_HINTS[s] for s in _LIVE_SOURCES)
+                ),
+                opt_in="CrossDatabaseAnalyzer(allow_synthetic=True)",
+            )
 
-        # Full synthetic fallback
-        df = pd.DataFrame(SYNTHETIC_INCIDENTS)
-        df = self._add_derived_columns(df)
-        return df, "synthetic"
+        live_df = (
+            pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        )
+        live_sources = set(live_df["source"].unique()) if frames else set()
+
+        if not self.allow_synthetic:
+            return self._add_derived_columns(live_df), "live", []
+
+        synthetic_df = pd.DataFrame(SYNTHETIC_INCIDENTS)
+        missing_df = synthetic_df[~synthetic_df["source"].isin(live_sources)]
+        synthetic_sources = sorted(missing_df["source"].unique().tolist())
+        if frames and not missing_df.empty:
+            combined = pd.concat([live_df, missing_df], ignore_index=True)
+            freshness = "mixed"
+        elif frames:
+            combined, freshness = live_df, "live"
+        else:
+            combined, freshness = synthetic_df, "synthetic"
+        return self._add_derived_columns(combined), freshness, synthetic_sources
 
     def _add_derived_columns(self, df: pd.DataFrame) -> pd.DataFrame:
         """Add year and severity_score columns for internal use."""
@@ -533,10 +602,29 @@ class CrossDatabaseAnalyzer:
         CrossDatabaseResult
             ``data`` contains only the canonical schema columns.
             ``by_source`` counts reflect the *filtered* dataset.
-            ``data_freshness`` is ``"live"`` when at least one source was
-            loaded from a real importer, else ``"synthetic"``.
+            ``data_freshness`` is ``"live"``, ``"mixed"`` or ``"synthetic"``
+            (the latter two only with ``allow_synthetic=True``);
+            ``data.attrs["data_kind"]`` carries the same label and
+            ``synthetic_sources`` names the sources whose rows are synthetic.
+
+        Raises
+        ------
+        DataSourceNotConfiguredError
+            Without ``allow_synthetic``: no importer configured, a configured
+            importer failed, or none of ``q.sources`` is configured.
         """
-        df, freshness = self._load_base()
+        df, freshness, synthetic_sources = self._load_base()
+
+        unavailable: List[str] = []
+        if q.sources and not self.allow_synthetic:
+            loaded = set(df["source"].unique())
+            unavailable = [s for s in q.sources if s not in loaded]
+            if len(unavailable) == len(q.sources):
+                raise self._not_configured(
+                    unavailable[0],
+                    "none of the requested sources "
+                    f"{unavailable} has a configured importer",
+                )
 
         if q.sources:
             df = df[df["source"].isin(q.sources)]
@@ -555,18 +643,33 @@ class CrossDatabaseAnalyzer:
 
         by_source: dict = {}
         for src in q.sources or df["source"].unique().tolist():
+            if src in unavailable:
+                continue  # not loaded: absent, not a count of zero
             by_source[src] = int((df["source"] == src).sum())
 
         # Only return columns that exist in the data
         available_cols = [c for c in self.SCHEMA_COLUMNS if c in df.columns]
+        data = df[available_cols].copy()
+        returned_synthetic = sorted(
+            s for s in synthetic_sources if s in set(df["source"].unique())
+        )
+        if freshness == "mixed" and not returned_synthetic:
+            freshness = "live"  # filters removed every synthetic row
+        elif freshness == "mixed" and len(returned_synthetic) == df["source"].nunique():
+            freshness = "synthetic"  # filters removed every live row
+        data.attrs["data_kind"] = freshness
+        data.attrs["synthetic_sources"] = returned_synthetic
+        data.attrs["unavailable_sources"] = unavailable
 
         return CrossDatabaseResult(
-            data=df[available_cols].copy(),
+            data=data,
             query=q,
             total_incidents=len(df),
             by_source=by_source,
             correlations={},
             data_freshness=freshness,
+            synthetic_sources=returned_synthetic,
+            unavailable_sources=unavailable,
         )
 
     def correlations(self, data: pd.DataFrame) -> dict:

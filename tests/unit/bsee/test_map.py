@@ -238,25 +238,37 @@ class TestPlot:
 
 class TestPlotProductionTimeline:
     def test_returns_figure(self, map_instance):
-        fig = map_instance.plot_production_timeline("Atlantis")
+        fig = map_instance.plot_production_timeline("Atlantis", synthetic=True)
         assert isinstance(fig, go.Figure)
 
     def test_timeline_has_trace(self, map_instance):
-        fig = map_instance.plot_production_timeline("Atlantis")
+        fig = map_instance.plot_production_timeline("Atlantis", synthetic=True)
         assert len(fig.data) >= 1
 
     def test_timeline_with_custom_df(self, map_instance):
         df = pd.DataFrame({"year": [2010, 2015, 2020], "oil_bbl": [1e6, 8e5, 6e5]})
         fig = map_instance.plot_production_timeline("Mars", production_df=df)
         assert isinstance(fig, go.Figure)
+        assert "SYNTHETIC" not in fig.layout.title.text
 
     def test_timeline_xaxis_title_set(self, map_instance):
-        fig = map_instance.plot_production_timeline("Thunder Horse")
+        fig = map_instance.plot_production_timeline("Thunder Horse", synthetic=True)
         assert fig.layout.xaxis.title.text is not None
 
     def test_timeline_unknown_field_returns_figure(self, map_instance):
-        fig = map_instance.plot_production_timeline("NonExistentField")
+        fig = map_instance.plot_production_timeline("NonExistentField", synthetic=True)
         assert isinstance(fig, go.Figure)
+
+    def test_timeline_without_data_raises_by_default(self, map_instance):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
+        with pytest.raises(DataSourceNotConfiguredError, match="production_df="):
+            map_instance.plot_production_timeline("Atlantis")
+
+    def test_synthetic_timeline_is_labelled(self, map_instance):
+        fig = map_instance.plot_production_timeline("Atlantis", synthetic=True)
+        assert "SYNTHETIC" in fig.layout.title.text
+        assert "synthetic" in fig.data[0].name
 
 
 # ---------------------------------------------------------------------------

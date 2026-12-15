@@ -344,11 +344,18 @@ class ExtremeValueAnalysis:
         metocean-stats returns a DataFrame with:
           - index named 'periods' (int or float values)
           - column 'return_levels' containing the fitted values
+
+        Raises ``ValueError`` when the output holds no numeric return levels.
+        (It previously substituted each return period for its level, e.g. a
+        100-year level of 100.0, which is an invented value, not a fit.)
         """
         rl: dict[int, float] = {}
 
         if not isinstance(rl_df, pd.DataFrame):
-            return {p: float(p) for p in periods}  # fallback
+            raise ValueError(
+                "metocean-stats return-level output is not a DataFrame "
+                f"(got {type(rl_df).__name__}); no fitted return levels to report"
+            )
 
         if "return_levels" in rl_df.columns:
             idx = rl_df.index.astype(float).values
@@ -367,7 +374,10 @@ class ExtremeValueAnalysis:
                 closest = int(np.argmin(np.abs(idx - float(p))))
                 rl[p] = float(rl_df[col].iloc[closest])
         else:
-            rl = {p: float(p) for p in periods}
+            raise ValueError(
+                "metocean-stats return-level output has no numeric column "
+                f"(columns: {list(rl_df.columns)}); no fitted return levels to report"
+            )
 
         return rl
 
