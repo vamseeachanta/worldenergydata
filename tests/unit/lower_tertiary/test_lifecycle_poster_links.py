@@ -101,7 +101,7 @@ def test_rendered_poster_has_hidden_economics_card_and_secondary_benchmark_chip(
     assert "FIELD.benchmark_href" in html
 
 
-@pytest.mark.parametrize("field_id", ["cascade_chinook", "jack_st_malo"])
+@pytest.mark.parametrize("field_id", ["anchor", "cascade_chinook", "jack_st_malo"])
 def test_unresolved_working_interests_match_canonical_status(field_id):
     """Issue 747: field YAML status governs eligibility, not entity ownership.
 
@@ -153,7 +153,7 @@ def test_established_shares_remain_visible():
     assert any(metric["k"] == "Operator WI" for metric in field["metrics"])
 
 
-@pytest.mark.parametrize("field_id", ["cascade_chinook", "jack_st_malo"])
+@pytest.mark.parametrize("field_id", ["anchor", "cascade_chinook", "jack_st_malo"])
 def test_generated_posters_and_explorer_withhold_unresolved_shares(field_id):
     """Published payloads must obey the same issue 747 eligibility rule."""
     directory = FACTS_PATH.parent

@@ -9,6 +9,8 @@ field:
   first_oil: "2024-08-01"
   data_through: "2024-12-31"
   operator: "Chevron"
+  # The undated partner split conflicts with the stored current lease records.
+  working_interest_status: contradicted
   partners:
     - name: "Chevron"
       working_interest: 0.625

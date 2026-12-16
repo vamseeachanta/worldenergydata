@@ -367,11 +367,6 @@
           "k": "OPEX",
           "v": "$15",
           "u": "/boe"
-        },
-        {
-          "k": "Operator WI",
-          "v": "62.5",
-          "u": "%"
         }
       ],
       "axis": {
@@ -430,22 +425,12 @@
           "txt": "FID→first oil ~6 yr"
         }
       ],
-      "workingInterest": [
-        {
-          "name": "Chevron",
-          "wi": 62.5,
-          "lead": true
-        },
-        {
-          "name": "Equinor",
-          "wi": 25
-        },
-        {
-          "name": "TotalEnergies",
-          "wi": 12.5
-        }
-      ],
+      "workingInterest": [],
       "hostFacts": [
+        [
+          "Working interests",
+          "NOT_EVALUATED — field allocation not verified"
+        ],
         [
           "Host type",
           "Semisubmersible FPU"
@@ -577,23 +562,7 @@
         ],
         "block_note": "Green Canyon 807",
         "operator": "Chevron",
-        "working_interest": [
-          {
-            "name": "Chevron",
-            "wi": 62.5,
-            "operator": true
-          },
-          {
-            "name": "Equinor",
-            "wi": 25,
-            "operator": false
-          },
-          {
-            "name": "TotalEnergies",
-            "wi": 12.5,
-            "operator": false
-          }
-        ],
+        "working_interest": [],
         "pending": [
           "lease_type",
           "operator_of_record_history"
@@ -616,7 +585,7 @@
         "svg": null,
         "pending_issue": 962
       },
-      "provenance": "Primary facts (operator, working interests, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests (Chevron 62.5% / Equinor 25% / TotalEnergies 12.5%) per YAML; note older Offshore Technology page still lists pre-Equinor split (Chevron 62.86% / Total 37.14%). water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
+      "provenance": "Primary facts (operator, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests NOT_EVALUATED: the undated field split conflicts with current BSEE lease assignments retrieved 2026-10-11, approved 2020-01-27. The two leases record 62.86% for the operator and 37.14% across the other two legal entities; the extract does not establish a reconciled field-level split. water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
       "norms": [
         {
           "delta_play_pct": 10.9,
