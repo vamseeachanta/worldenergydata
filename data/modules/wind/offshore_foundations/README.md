@@ -78,7 +78,7 @@ Field conventions:
 |-------|--------|
 | commissioning_year, turbine_count, foundation_type | 150 |
 | capacity_mw | 148 |
-| water_depth_min_m / water_depth_max_m | 129 / 132 |
+| water_depth_min_m / water_depth_max_m | 129 / 131 |
 | installation_method | 70 |
 | pile_or_foundation_mass_t | 65 |
 | pile_diameter_m | 62 |
