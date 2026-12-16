@@ -53,6 +53,11 @@
   /* ---- Header band ---- */
   .head { padding: clamp(18px,2.4vw,30px); border-bottom: 1px solid var(--line);
     display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; }
+  .badges { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  @media (max-width: 600px) {
+    .head { grid-template-columns: minmax(0,1fr); }
+    .badges { flex-flow: row wrap; align-items: center; }
+  }
   .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
   .title { font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -.02em;
@@ -77,7 +82,8 @@
   .devtype[data-tree="wet"] { --dc: var(--good); }        /* wet = teal/green */
   .devtype[data-tree="wet"]::before { border-radius: 50%; }
   .devtype:hover { background: color-mix(in srgb, var(--dc, var(--muted)) 20%, transparent); }
-  /* Underwriting risk chips (#949): HPHT + facility decommissioning. */
+  /* Underwriting risk chips (#949, #960). */
+  .riskchip[hidden] { display: none; }
   .riskchip { display: inline-flex; align-items: center; gap: 7px; font: 600 12px/1 var(--mono, ui-monospace,monospace);
     text-transform: uppercase; letter-spacing: .04em; text-decoration: none; padding: 6px 11px; border-radius: 999px;
     color: var(--rc, var(--muted)); background: color-mix(in srgb, var(--rc, var(--muted)) 12%, transparent);
@@ -97,7 +103,8 @@
   .metric .v small { font-size: 12px; color: var(--muted); font-weight: 500; }
 
   /* ---- Section scaffolding ---- */
-  .body { padding: clamp(18px,2.4vw,30px); display: grid; gap: 30px; }
+  /* Keep wide timeline tracks inside their scrollers so the cards fit on phones. */
+  .body { padding: clamp(18px,2.4vw,30px); display: grid; grid-template-columns: minmax(0,1fr); gap: 30px; }
   .lane-label { font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
@@ -270,10 +277,11 @@
         <h1 class="title" id="f-title">—</h1>
         <p class="sub" id="f-sub">—</p>
       </div>
-      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+      <div class="badges">
         <span class="status"><span class="dot"></span><span id="f-status">—</span></span>
         <a class="devtype" id="f-devtype" data-tree="" href="../region-devtype-comparison.html" hidden></a>
         <a class="riskchip" id="f-risk-hpht" href="../pressure-atlas/" hidden></a>
+        <a class="riskchip" id="f-risk-pa" href="#f-pa-card" hidden></a>
         <a class="riskchip" id="f-risk-decom" href="../decommissioning/pa-liability-wave.html" hidden></a>
         <span class="draft">Draft tracer · #738</span>
       </div>
@@ -326,6 +334,15 @@
           <div class="card" id="f-reservoir-card" hidden>
             <h3>Reservoir &amp; HPHT</h3>
             <dl class="kv" id="f-reservoir"></dl>
+          </div>
+          <div class="card" id="f-pa-card" hidden>
+            <h3>Underwriting signals · well plugging</h3>
+            <dl class="kv">
+              <dt>Temporarily abandoned (TA)</dt><dd id="f-pa-ta"></dd>
+              <dt>Completed (COM)</dt><dd id="f-pa-com"></dd>
+              <dt>Modeled exposure</dt><dd id="f-pa-cost"></dd>
+            </dl>
+            <small class="mut" id="f-pa-basis"></small>
           </div>
           <div class="card" id="f-performance-card" hidden>
             <h3>Field performance · BSEE life-to-date</h3>
@@ -563,6 +580,15 @@ const FIELD = {
   },
   "risk": {
     "hpht": null,
+    "well_plugging": {
+      "ta_count": 0,
+      "com_count": 9,
+      "cost_musd": 72.0,
+      "per_borehole_musd": 8.0,
+      "source_date": "2026-10-11",
+      "label": "Well P\u0026A · $72M base",
+      "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+    },
     "decommissioning_status": "withheld_pending_redistribution_review",
     "decommissioning": null
   },
@@ -712,6 +738,16 @@ if (RISK.hpht) {
   c.textContent = RISK.hpht.label;
   c.setAttribute("data-sev", RISK.hpht.severity);
   c.hidden = false;
+}
+if (RISK.well_plugging) {
+  const pa = RISK.well_plugging;
+  $("f-risk-pa").textContent = pa.label;
+  $("f-risk-pa").hidden = false;
+  $("f-pa-ta").textContent = pa.ta_count;
+  $("f-pa-com").textContent = pa.com_count;
+  $("f-pa-cost").textContent = `$${pa.cost_musd}M base`;
+  $("f-pa-basis").textContent = pa.basis;
+  $("f-pa-card").hidden = false;
 }
 if (RISK.decommissioning) {
   const c = $("f-risk-decom");

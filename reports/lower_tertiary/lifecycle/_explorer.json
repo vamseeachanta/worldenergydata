@@ -172,6 +172,15 @@
       },
       "risk": {
         "hpht": null,
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 9,
+          "cost_musd": 72.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $72M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -461,6 +470,15 @@
           "basis": "reservoir",
           "label": "ultra-HPHT · 25k vs 20k psi (+25%)"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 5,
+          "cost_musd": 40.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $40M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -722,6 +740,15 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "HPHT · 19.5k psi"
+        },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 3,
+          "cost_musd": 24.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $24M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -989,6 +1016,15 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "HPHT · 19.4k psi"
+        },
+        "well_plugging": {
+          "ta_count": 4,
+          "com_count": 23,
+          "cost_musd": 216.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $216M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -1299,6 +1335,15 @@
           "basis": "subsea_system",
           "label": "HPHT · subsea system 13.5k / 15k-psi trees"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 4,
+          "cost_musd": 32.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $32M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -1560,6 +1605,15 @@
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k vs 20k psi (0%)"
         },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 0,
+          "cost_musd": 8.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $8M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -1792,6 +1846,15 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k-psi equipment"
+        },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 0,
+          "cost_musd": 8.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $8M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -2056,6 +2119,15 @@
           "severity": "over-rating",
           "basis": "reservoir",
           "label": "ultra-HPHT · 22k vs 20k psi (+10%)"
+        },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 4,
+          "cost_musd": 40.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $40M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -2345,6 +2417,15 @@
           "basis": "reservoir",
           "label": "HPHT"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 8,
+          "cost_musd": 64.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $64M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -2591,6 +2672,15 @@
           "severity": "at-rating",
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k vs 20k psi (0%)"
+        },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 0,
+          "cost_musd": 0.0,
+          "per_borehole_musd": 8.0,
+          "source_date": "2026-10-11",
+          "label": "Well P&A · $0M base",
+          "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null

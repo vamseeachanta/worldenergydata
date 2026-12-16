@@ -22,9 +22,9 @@ Usage
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
+from functools import cache
 from pathlib import Path
 
 _SRC = Path(__file__).resolve().parents[2] / "src"
@@ -45,6 +45,9 @@ from worldenergydata.field_development.landman import (  # noqa: E402
 from worldenergydata.field_development.layout import render_layout  # noqa: E402
 from worldenergydata.field_development.portfolio_concepts import (  # noqa: E402
     concept_for,
+)
+from worldenergydata.field_development.well_plugging import (  # noqa: E402
+    well_plugging_by_field,
 )
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
@@ -77,6 +80,20 @@ def _load_decom_rows() -> list[dict]:
 _DECOM_ROWS = _load_decom_rows()
 REFERENCE_YEAR = 2026.5  # Legacy decimal-year fallback, independent of the clock.
 FIELDS_REGISTRY = load_fields()
+
+
+@cache
+def _well_plugging() -> dict[str, dict]:
+    """Read the public API12 snapshot once for the poster and Explorer build."""
+    directory = _SRC.parent / "data/modules/bsee/borehole_status"
+    if not directory.exists():
+        return {}
+    return well_plugging_by_field(
+        json.loads((directory / "attributed.json").read_text(encoding="utf-8")),
+        json.loads((directory / "summary.json").read_text(encoding="utf-8")),
+        FIELDS_REGISTRY,
+    )
+
 
 # BSEE lease attributes for the landman panel (#951). Committed source is the
 # FDAS V30 lease workbook (name/depth/dev-system only); status/dates/WI/block are
@@ -427,6 +444,7 @@ def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
         "reservoir": f.get("reservoir"),
         "risk": {
             "hpht": classify_hpht(f.get("reservoir")),
+            "well_plugging": _well_plugging().get(f["id"]),
             "decommissioning_status": "withheld_pending_redistribution_review",
             "decommissioning": classify_decommissioning(
                 f.get("decommissioning_facility"), _DECOM_ROWS
