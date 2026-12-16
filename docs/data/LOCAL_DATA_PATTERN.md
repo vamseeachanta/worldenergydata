@@ -38,9 +38,13 @@ make data
 Check the summary for `Failed: 0`. For drilling and completion days, the
 required tables under `data/modules/bsee/bin/` are `war/mv_war_main.bin`,
 `war/mv_war_main_prop.bin` and `borehole/mv_boreholes_all.bin`. Join the
-WAR tables on `SN_WAR` to get `WELL_ACTIVITY_CD`. The eWell WAR bulk archive
-only covers reports submitted since **April 2004**. Missing earlier reports
-do not imply zero activity.
+WAR tables on `SN_WAR` to get `WELL_ACTIVITY_CD`. The eWell WAR bulk archive's
+**April 2004** coverage floor is reported, not confirmed from an agency page.
+Missing earlier reports do not imply zero activity. Required tables are checked
+for rows before writing; the WAR and borehole tables also require their consumer
+key columns. Preserved bins are not revalidated. The live archive and a full
+refresh from a clean checkout remain unverified; `Failed: 0` does not establish
+value validity, historical completeness or freshness.
 
 ## Common Operations
 

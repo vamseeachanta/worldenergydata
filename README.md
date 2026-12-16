@@ -197,15 +197,21 @@ Both Make targets use the refresh script's own dependencies and the checkout's
 source directories. No workspace sync or manual `PYTHONPATH` is needed.
 Under `data/modules/bsee/bin/`, the refresh requires `war/mv_war_main.bin`,
 `war/mv_war_main_prop.bin` and `borehole/mv_boreholes_all.bin`.
-According to [issue #1066](https://github.com/vamseeachanta/worldenergydata/issues/1066),
-the eWell WAR bulk archive covers only reports submitted since April 2004.
+The eWell WAR bulk archive's April 2004 coverage floor is reported, not confirmed
+from an agency page. The coverage floor and the live archive have not been
+independently verified. A full live refresh from a clean checkout remains
+unverified; #1066 stays open pending that run.
 
 Nested archive members are extracted by filename. WAR `SN_WAR` join keys
 retain their text representation, and `WELL_ACTIVITY_CD` values are retained
 without interpreting activity meanings. A refresh reports failure if a required
 output is missing or remains an LFS pointer, including after a partial write.
+Before writing, required tables must have rows; the WAR and borehole tables must
+also have their consumer key columns. Forced refreshes require every expected
+table to be rewritten. Each pickle is written to a temporary file and renamed.
 Existing real bins are preserved unless `--force` is used. Forced replacements
-retain backups. Presence checks do not establish content integrity or freshness.
+retain backups. Preserved bins are not revalidated. These checks do not establish
+value validity, historical completeness or freshness.
 
 ### Basic Usage
 
