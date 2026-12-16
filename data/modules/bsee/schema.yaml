@@ -466,12 +466,10 @@ datasets:
 - name: well_directional_surveys.csv
   path: data/modules/bsee/current/wells/well_directional_surveys.csv
   format: csv
-  columns:
-  - name: version https://git-lfs.github.com/spec/v1
-    type: string
-    description: ''
-    unit: ''
-  row_count: 2
+  columns: []
+  row_count: null
+  is_lfs_stub: true
+  data_status: lfs_stub
   size_bytes: 129
   last_modified: '2025-07-31T11:24:19.783256+00:00'
 - name: well_tubulars.csv

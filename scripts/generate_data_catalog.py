@@ -200,6 +200,10 @@ class DataCatalogGenerator:
             with open(path, "r", newline="", errors="replace") as f:
                 reader = csv.reader(f)
                 header = next(reader, None)
+                if header == ["version https://git-lfs.github.com/spec/v1"]:
+                    entry = self.scan_binary_file(path)
+                    entry.format = "csv"
+                    return entry
                 if header:
                     columns = [c.strip() for c in header]
                 if size > 100_000_000:

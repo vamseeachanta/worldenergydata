@@ -336,6 +336,9 @@ def _rel_path(path: Path, root: Path) -> str:
 
 def scan_csv(path: Path, root: Path) -> dict[str, Any]:
     hdr, rows = _sample_csv(path)
+    pointer = hdr == ["version https://git-lfs.github.com/spec/v1"]
+    if pointer:
+        hdr = []
     cols = []
     for i, name in enumerate(hdr):
         vals = [r[i] for r in rows if i < len(r) and r[i].strip()]
@@ -345,7 +348,8 @@ def scan_csv(path: Path, root: Path) -> dict[str, Any]:
         "path": _rel_path(path, root),
         "format": "csv",
         "columns": cols,
-        "row_count": _count_rows(path),
+        "row_count": None if pointer else _count_rows(path),
+        **({"is_lfs_stub": True, "data_status": "lfs_stub"} if pointer else {}),
         "size_bytes": path.stat().st_size,
         "last_modified": _mtime_iso(path),
     }
