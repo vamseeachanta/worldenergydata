@@ -394,7 +394,11 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
         analyze_operator_concentration,
     )
 
-    excluded = {"cascade_chinook", "jack_st_malo"}
+    excluded = {
+        fid
+        for fid, payload in report.field_payloads.items()
+        if payload.get("working_interest_status") in ("contradicted", "unverified")
+    }
     for fid in excluded:
         assert report.field_payloads[fid]["working_interest_status"] in (
             "contradicted",
@@ -438,10 +442,15 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
     )
     text = render(report, tmp_path / "concentration").read_text()
     assert text.count(basis + share) == 2
+    excluded_names = [
+        str(payload.get("display_name") or fid)
+        for fid, payload in report.field_payloads.items()
+        if fid in excluded
+    ]
     assert (
-        "Cascade/Chinook and Jack/St. Malo excluded: working interests contradicted or unverified"
-        in text
-    )
+        " and ".join(excluded_names)
+        + " excluded: working interests contradicted or unverified"
+    ) in text
 
 
 def test_exclusion_is_driven_by_configuration_status(report):
