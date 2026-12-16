@@ -1,0 +1,246 @@
+"""Schema, unit, source and derivation tests for the Megaprojects reference-class tables."""
+
+from __future__ import annotations
+
+import csv
+import shutil
+from pathlib import Path
+
+import pytest
+
+from worldenergydata.cost import megaprojects as mp
+
+ROOT = Path(__file__).resolve().parents[3]
+CURATED = ROOT / "data" / "modules" / "cost" / "curated"
+SPECS = (mp.LNG, mp.DATA_CENTERS)
+
+
+def read(name: str) -> tuple[list[str], list[dict[str, str]]]:
+    with (CURATED / name).open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        return list(reader.fieldnames or []), list(reader)
+
+
+# --- committed tables -------------------------------------------------------
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_header_matches_schema(spec):
+    header, _ = read(spec.csv)
+    assert tuple(header) == spec.columns
+    header, _ = read(spec.sources_csv)
+    assert tuple(header) == (spec.key,) + mp.SOURCE_COLUMNS
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_committed_table_validates(spec):
+    rows = mp.load_table(spec, ROOT)
+    assert rows
+
+
+def test_row_counts_in_scope():
+    assert 25 <= len(mp.load_lng_export_terminals(ROOT)) <= 40
+    assert 20 <= len(mp.load_data_center_campuses(ROOT)) <= 30
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_every_row_has_a_source_and_every_source_a_row(spec):
+    _, rows = read(spec.csv)
+    _, sources = read(spec.sources_csv)
+    ids = {r[spec.key] for r in rows}
+    cited = {s[spec.key] for s in sources}
+    assert ids <= cited, f"rows without a source: {sorted(ids - cited)}"
+    assert cited <= ids, f"sources without a row: {sorted(cited - ids)}"
+    assert all(s["URL"].startswith(("https://", "http://")) for s in sources)
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_cost_figures_are_cited(spec):
+    """A row with a cost needs a source whose SUPPORTS names that cost column."""
+    _, rows = read(spec.csv)
+    _, sources = read(spec.sources_csv)
+    supported: dict[str, set[str]] = {}
+    for s in sources:
+        supported.setdefault(s[spec.key], set()).update(s["SUPPORTS"].split(";"))
+    cost_columns = (
+        ("ANNOUNCED_COST_MM", "LATEST_COST_MM") if spec is mp.LNG else ("ANNOUNCED_CAPEX_MM",)
+    )
+    for row in rows:
+        for column in cost_columns:
+            if row[column]:
+                assert column in supported[row[spec.key]], (row[spec.key], column)
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_derived_columns_recomputed(spec):
+    _, rows = read(spec.csv)
+    derive = mp.DERIVE[spec.name]
+    for row in rows:
+        for column, value in derive(row).items():
+            assert row[column] == value, (row[spec.key], column)
+
+
+def test_lng_units():
+    for row in mp.load_lng_export_terminals(ROOT):
+        if row["CAPACITY_MTPA"]:
+            assert 0 < float(row["CAPACITY_MTPA"]) <= 40
+        if row["COST_PER_TPA"] and row["COST_PER_TPA_CURRENCY"] == "USD":
+            # USD per tonne per annum: real projects sit between a few hundred and a few thousand.
+            assert 100 <= float(row["COST_PER_TPA"]) <= 10000, row["LNG_PROJECT_ID"]
+        if row["SCHEDULE_SLIP_MONTHS"]:
+            assert -36 <= int(row["SCHEDULE_SLIP_MONTHS"]) <= 180, row["LNG_PROJECT_ID"]
+
+
+def test_data_center_units():
+    for row in mp.load_data_center_campuses(ROOT):
+        if row["PLANNED_CAPACITY_MW"]:
+            assert 1 <= float(row["PLANNED_CAPACITY_MW"]) <= 20000
+        if row["COST_PER_MW_MM"] and row["CAPEX_CURRENCY"] == "USD":
+            # Millions of USD per MW: shell-only builds near 5, all-in with chips can exceed 40.
+            assert 0.5 <= float(row["COST_PER_MW_MM"]) <= 100, row["CAMPUS_ID"]
+
+
+# --- derivation rules -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "planned, actual, expected",
+    [
+        ("2015-11", "2016-02", (3, "month")),
+        ("2014", "2016-03", (24, "year")),
+        ("2020-06", "2019-12", (-6, "month")),
+        ("2020", "", (None, "")),
+        ("", "2020-01", (None, "")),
+    ],
+)
+def test_slip_months(planned, actual, expected):
+    assert mp.slip_months(planned, actual) == expected
+
+
+def lng_row(**overrides):
+    row = {c: "" for c in mp.LNG.input_columns}
+    row.update(
+        LNG_PROJECT_ID="demo",
+        LNG_PROJECT="Demo LNG",
+        COUNTRY="Nowhere",
+        OPERATOR="Demo Co",
+        CAPACITY_MTPA="10",
+        TRAINS="2",
+        DEVELOPMENT_TYPE="greenfield",
+        FID_YEAR="2015",
+        STARTUP_PLANNED="2019-01",
+        STARTUP_ACTUAL="2020-07",
+        ANNOUNCED_COST_MM="10000",
+        ANNOUNCED_COST_CURRENCY="USD",
+        ANNOUNCED_COST_MONEY_YEAR="2015",
+        ANNOUNCED_COST_IS_ESTIMATE="false",
+        COST_SCOPE_CLASS="liquefaction_plant",
+        STATUS="operating",
+    )
+    row.update(overrides)
+    row.update(mp.derive_lng(row))
+    return row
+
+
+def test_lng_cost_per_tpa_prefers_latest_cost():
+    row = lng_row(
+        LATEST_COST_MM="15000",
+        LATEST_COST_CURRENCY="USD",
+        LATEST_COST_MONEY_YEAR="2020",
+        LATEST_COST_IS_ESTIMATE="false",
+    )
+    assert row["COST_PER_TPA"] == "1500"
+    assert row["COST_PER_TPA_BASIS"] == "latest"
+    assert row["COST_GROWTH_PCT"] == "50.0"
+    assert row["SCHEDULE_SLIP_MONTHS"] == "18"
+
+
+def test_lng_no_growth_across_currencies():
+    row = lng_row(
+        LATEST_COST_MM="20000",
+        LATEST_COST_CURRENCY="AUD",
+        LATEST_COST_MONEY_YEAR="2020",
+        LATEST_COST_IS_ESTIMATE="false",
+    )
+    assert row["COST_GROWTH_PCT"] == ""
+    assert row["COST_PER_TPA_CURRENCY"] == "AUD"
+
+
+def test_lng_blank_cost_gives_blank_derivations():
+    row = lng_row(
+        ANNOUNCED_COST_MM="",
+        ANNOUNCED_COST_CURRENCY="",
+        ANNOUNCED_COST_MONEY_YEAR="",
+        ANNOUNCED_COST_IS_ESTIMATE="",
+    )
+    assert row["COST_PER_TPA"] == row["COST_PER_TPA_CURRENCY"] == row["COST_PER_TPA_BASIS"] == ""
+
+
+def test_data_center_cost_per_mw():
+    row = {"ANNOUNCED_CAPEX_MM": "10000", "PLANNED_CAPACITY_MW": "400"}
+    assert mp.derive_data_center(row) == {"COST_PER_MW_MM": "25.00"}
+    row = {"ANNOUNCED_CAPEX_MM": "10000", "PLANNED_CAPACITY_MW": ""}
+    assert mp.derive_data_center(row) == {"COST_PER_MW_MM": ""}
+
+
+# --- validator rejects bad rows --------------------------------------------
+
+
+def source(**overrides):
+    src = {
+        "LNG_PROJECT_ID": "demo",
+        "URL": "https://example.org/demo",
+        "PUBLISHER": "Example",
+        "PUBLISHED_DATE": "2015-06-01",
+        "ACCESSED_DATE": "2026-12-15",
+        "SUPPORTS": "ANNOUNCED_COST_MM",
+        "QUOTE": "",
+    }
+    src.update(overrides)
+    return src
+
+
+def test_validator_accepts_good_row():
+    mp.validate(mp.LNG, [lng_row()], [source()])
+
+
+@pytest.mark.parametrize(
+    "row, sources, message",
+    [
+        (lng_row(), [], "no source"),
+        (lng_row(), [source(URL="example.org")], "URL must be http"),
+        (lng_row(), [source(SUPPORTS="NOT_A_COLUMN")], "SUPPORTS"),
+        (lng_row(CAPACITY_MTPA="0"), [source()], "CAPACITY_MTPA"),
+        (lng_row(DEVELOPMENT_TYPE="mixed"), [source()], "DEVELOPMENT_TYPE"),
+        (lng_row(ANNOUNCED_COST_CURRENCY="usd"), [source()], "ISO code"),
+        (lng_row(NOTES="cost \u2014 high"), [source()], "em or en dash"),
+        ({**lng_row(), "COST_PER_TPA": "1"}, [source()], "recomputed"),
+        (lng_row(STARTUP_ACTUAL="2014"), [source()], "before FID"),
+    ],
+)
+def test_validator_rejects(row, sources, message):
+    with pytest.raises(ValueError, match=message):
+        mp.validate(mp.LNG, [row], sources)
+
+
+def test_write_recomputes_derived_columns(tmp_path):
+    curated = tmp_path / "data" / "modules" / "cost" / "curated"
+    curated.mkdir(parents=True)
+    for spec in SPECS:
+        shutil.copy(CURATED / spec.sources_csv, curated / spec.sources_csv)
+        header, rows = read(spec.csv)
+        for row in rows:
+            for column in spec.derived_columns:
+                row[column] = ""
+        mp._write(curated / spec.csv, spec.columns, rows)
+    assert mp.main(["--root", str(tmp_path), "--write"]) == 0
+    for spec in SPECS:
+        assert (curated / spec.csv).read_bytes() == (CURATED / spec.csv).read_bytes()
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_tables_stay_out_of_the_field_crosswalk(spec):
+    """The field crosswalk treats any curated PROJECT or PROJECT_ID column as an offshore project."""
+    for name in (spec.csv, spec.sources_csv):
+        header, _ = read(name)
+        assert not {"PROJECT", "PROJECT_ID"} & set(header), name
