@@ -23,11 +23,14 @@ def test_landman_renderer_in_poster_and_generated_explorer(page):
         "big_foot"
     ]["landman"]
     field = {"id": "big_foot", "landman": panel}
-    script = """
+    script = (
+        """
         const target = {}, PHASES = [], crumb = () => {}, esc = String, rb = String, $ = () => target;
         const loadHfVisualization = () => {}, show = html => { output = html; };
         let output;
-    """ + explorer[explorer.index(renderer) : explorer.index("function renderWells(")]
+    """
+        + explorer[explorer.index(renderer) : explorer.index("function renderWells(")]
+    )
     script += (
         """
         const field = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
@@ -70,6 +73,54 @@ def test_landman_renderer_in_poster_and_generated_explorer(page):
     ):
         assert value in html
     assert "issues/959" not in html
+    assert "not been reconciled" in html
+    assert "percentages and legal entities can differ" in html
     assert "Actual 2023-01-01" in synthetic and "Expected 2006-08-31" in synthetic
     assert "&lt;A &amp; B&gt;" in synthetic
     assert "group 2" in synthetic and "aliquot 3" in synthetic and "0%" in synthetic
+
+
+@pytest.mark.parametrize("has_partners", [True, False])
+@pytest.mark.parametrize("retrieved", ["2026-01-01", None])
+def test_field_and_lease_interests_explain_unreconciled_sources(
+    has_partners, retrieved
+):
+    panel = {
+        "operator": "Synthetic operator",
+        "blocks": ["AA101"],
+        "working_interest": (
+            [{"name": "Field partner", "wi": 62.5}] if has_partners else []
+        ),
+        "bsee_retrieved": retrieved,
+        "leases": [
+            {
+                "lease_num": "G00001",
+                "working_interest": [{"name": "Lease owner", "gwi_pct": 62.86}],
+            }
+        ],
+    }
+    renderer = (LIFECYCLE / "landman.js").read_text(encoding="utf-8")
+    result = subprocess.run(
+        [
+            "node",
+            "-e",
+            renderer
+            + '\nconsole.log(renderLandman(JSON.parse(require("node:fs").readFileSync(0, "utf8"))));',
+        ],
+        input=json.dumps(panel),
+        capture_output=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    html = result.stdout
+    assert "Lease owner" in html and "62.86%" in html
+    if has_partners:
+        assert "Field partner 62.5%" in html
+    if has_partners and retrieved:
+        assert "its ownership date is not supplied" in html
+        assert "not been reconciled" in html
+        assert "BSEE lease-owner assignments retrieved 2026-01-01" in html
+        assert "percentages and legal entities can differ" in html
+    else:
+        assert "not been reconciled" not in html

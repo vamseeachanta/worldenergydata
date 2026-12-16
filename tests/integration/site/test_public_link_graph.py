@@ -421,6 +421,12 @@ def test_landman_lease_panel(public):
             assert [o["name"] for o in owners] == [
                 o["owner_name"] for o in panel["current_owners"]
             ]
+            assignments = panel["current_owners"]
+            assert len({o["OWNER_ALIQUOT_CD"] for o in assignments}) == 1
+            assert len({o["OWNER_GROUP_CODE"] for o in assignments}) == 1
+            companies = [o["MMS_COMPANY_NUM"] for o in assignments]
+            assert len(set(companies)) == len(companies)
+            assert sum(o["gwi_pct"] for o in owners) == pytest.approx(100, abs=0.01)
             seen.append(number)
     assert len(seen) == 20
     assert sorted(seen) == sorted(leases) == sorted(panels)

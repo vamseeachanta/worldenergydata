@@ -865,6 +865,11 @@ function renderLandman(panel) {
   }).join("");
   const partners = (panel.working_interest || []).map(w =>
     `${text(w.name)} ${text(w.wi)}%${w.operator ? " (op)" : ""}`).join(" · ");
+  const interestNote = partners && panel.bsee_retrieved
+    ? `<p><small>Field WI is a field-level partner split; its ownership date is not supplied in this panel.
+       It has not been reconciled with the BSEE lease-owner assignments retrieved ${text(panel.bsee_retrieved)};
+       the percentages and legal entities can differ.</small></p>`
+    : "";
   const note = panel.block_note ? ` (${text(panel.block_note)})` : "";
   const source = panel.bsee_retrieved
     ? `<a href="https://www.data.bsee.gov/Main/Leasing.aspx">BSEE Lease Data and Lease Owner</a>
@@ -872,6 +877,7 @@ function renderLandman(panel) {
     : "BSEE lease details unavailable";
   return `<p>Field operator <b>${text(panel.operator)}</b>${partners ? " · Field WI " + partners : ""}
       · Field blocks ${text(panel.blocks.join(", "))}${note}</p>
+    ${interestNote}
     <div style="overflow-x:auto"><table>
       <thead><tr><th>Lease / block</th><th>Depth / system</th><th>Status</th>
         <th>Effective</th><th>Expiration</th><th>Gross working interest by lease owner</th>
