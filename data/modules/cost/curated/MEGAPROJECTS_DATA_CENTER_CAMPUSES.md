@@ -1,101 +1,61 @@
-# Megaprojects: large data center campuses
+# AI and large data center campuses
 
-[Table](megaprojects_data_center_campuses.csv) · [Sources](megaprojects_data_center_campuses_sources.csv) · Loader: `worldenergydata.cost.megaprojects`
+The [campus table](megaprojects_data_center_campuses.csv) contains 46 site records and one multi-site investment programme. Twelve records identify IT load explicitly. The [source register](megaprojects_data_center_campuses_sources.csv) links the observations to public releases, filings and secondary reporting.
 
-**Accessed:** 2026-12-15. **Rows:** 29 campuses. **Source rows:** 55.
+## 1. Coverage on 16 December 2026
 
-A reference class of public announcements for large data center campuses
-since 2020, mostly AI training and inference campuses. It supports the
-Megaprojects article series alongside the
-[LNG export terminal table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md).
+**Table 1. Status at the latest cited milestone**
 
-## Scope
+| Status | Campus records | Programmes |
+|---|---:|---:|
+| announced | 17 | 1 |
+| under_construction | 21 | 0 |
+| partially_operating | 7 | 0 |
+| paused | 1 | 0 |
 
-* Campuses announced in 2020 or later with a stated plan of roughly 100 MW or
-  more, or an investment of roughly 2 billion USD equivalent or more.
-* 16 rows in the United States and 13 elsewhere (UAE, Norway, United
-  Kingdom, India, Portugal, Sweden, France, Saudi Arabia, Kenya, Malaysia).
-* One row per campus. Where one campus has two names (Stargate Shackelford
-  County is Vantage Frontier; Stargate Dona Ana County is Project Jupiter) it
-  is counted once. One aggregate row (Anthropic with Fluidstack) covers a
-  multi-site pledge and is labelled as such.
-* Only public material: company releases, state and county releases,
-  regulator filings and trade press. A blank field means not public or not
-  found.
+The series tracks named AI infrastructure announcements and large comparison sites since 2020. It is a public sample. Across 47 records, 40 identify an operator, 34 give MW, 25 report investment, 25 describe power arrangements and 22 give a start or delivery target. An announcement can remain in the table after a target date passes. Check `STATUS_AS_OF` before relying on it.
 
-## Field definitions
+Site records can combine buildings or closely grouped campuses when the developer gives only combined numbers. AirTrunk JHB3 and JHB4 share a single disclosed budget and capacity. The Anthropic and Fluidstack programme is excluded from the site export. The two Abilene developments serve different customers. Stargate aliases of Vantage Frontier and Project Jupiter are each counted once.
 
-| Field | Meaning |
+## 2. Schema and interpretation
+
+**Table 2. Input and calculated fields**
+
+| Columns | Meaning |
 |---|---|
-| `CAMPUS_ID` | Stable lowercase key, joins to the sources table. |
-| `CAMPUS`, `OWNER` | As announced. Developer, tenant and partner roles are in `OWNER` or `NOTES`. |
-| `LOCATION`, `STATE_OR_REGION`, `COUNTRY` | City or county, state or region, country. |
-| `PLANNED_CAPACITY_MW` | Planned capacity as stated, in MW. |
-| `CAPACITY_BASIS` | `IT` when the source says IT or critical IT load; `facility` when it states total facility or grid supply; `unspecified` when it says only MW or GW. Blank when capacity is blank. |
-| `ANNOUNCED_CAPEX_MM` | Announced investment, millions of `CAPEX_CURRENCY`. No currency conversion anywhere. |
-| `CAPEX_MONEY_YEAR` | Year the figure was stated; nominal. |
-| `CAPEX_IS_ESTIMATE` | `true` for a third party estimate, an "up to", "more than" or "about" figure, a sum of stated parts, or a figure seen only in a summary. `false` for a specific company or government figure. |
-| `CAPEX_SCOPE` | What the figure covers, as far as the source says. Multi-site and multi-year pledges are flagged here. |
-| `POWER_SOURCE_NOTES` | Utility, on-site generation, nuclear or renewable arrangements as reported. |
-| `ANNOUNCEMENT_DATE` | First public announcement, `YYYY-MM` or `YYYY-MM-DD`. |
-| `STATUS`, `STATUS_AS_OF` | `announced`, `under_construction`, `partially_operating`, `operating`, `paused` or `cancelled`, and the month of the source that supports it. |
-| `NOTES` | Caveats and conflicts between sources. |
+| `CAMPUS_ID`, `CAMPUS`, `RECORD_TYPE` | Stable source key, public name and either `campus` or `programme`. |
+| `OWNER`, `OPERATOR` | Announced parties and operating or delivery company where identified. A tenant or investor can have a different role. |
+| `LOCATION`, `STATE_OR_REGION`, `COUNTRY` | Most specific public geography. A regional disclosure can lack a city. |
+| `PLANNED_CAPACITY_MW`, `CAPACITY_BASIS` | Reported MW on an `IT`, `facility` or `unspecified` basis. Facility includes utility supply limits. Notes flag partial phases, floors and ceilings. |
+| `IT_MW` | Derived only when the source identifies IT or critical IT load. Never estimate from facility demand, generation capacity or a power usage effectiveness assumption. |
+| `POWER_SOURCE_NOTES` | Utility, network connection, on-site supply or energy matching arrangement. A renewable matching commitment alone cannot establish physical supply. |
+| `ANNOUNCED_CAPEX_MM`, `CAPEX_CURRENCY`, `CAPEX_MONEY_YEAR` | Investment in millions of nominal reporting currency and reporting year. Revised announcements can replace earlier amounts. |
+| `CAPEX_SCOPE`, `CAPEX_IS_ESTIMATE` | Inclusions and caveats. Estimates include bounds, rounded amounts, sums, third-party figures and summaries. Keep lease revenue, bond limits and financing out of construction costs. |
+| `ANNOUNCEMENT_DATE`, `STARTUP_EXPECTED` | Public announcement or milestone used for the record, and forecast initial service or delivery. Notes distinguish subsequent phases and whole-campus completion. Keep year precision where necessary. |
+| `STATUS`, `STATUS_AS_OF`, `NOTES` | The schema also allows `operating` and `cancelled`. Month or date of the status evidence and project qualifications. |
+| `COST_PER_MW_MM` | Announced millions divided by reported MW, rounded to two decimals. Missing inputs leave a blank. |
 
-### Derived column
+Before comparing cost per MW, align currency, year, load definition and scope. A total including accelerators or several years of grid spending can dominate a construction comparison. Contracted delivery can differ from installed capacity. Applied Digital reports contracted critical IT load and lease revenues separately [1].
 
-| Field | Rule |
-|---|---|
-| `COST_PER_MW_MM` | `ANNOUNCED_CAPEX_MM / PLANNED_CAPACITY_MW`, millions of `CAPEX_CURRENCY` per MW, two decimals. Computed on whatever `CAPACITY_BASIS` the row carries. Blank when either input is blank. |
+## 3. Review and refresh
 
-Computed by `derive_data_center` in the loader and recomputed by the tests.
-Example: Vantage Lighthouse, 15,000 USD million over 902 MW of IT load gives
-16.63 USD million per MW.
+The review separated the Microsoft and Stargate sites in Abilene and recovered the earlier expansion announcement. It corrected El Paso to the joint venture development budget [2], the Susquehanna supply ceiling to 1,920 MW [3], and the AirTrunk announcement to April 2026. Milam County has a site-specific 1.2 GW lease and an identified operator [4]. The combined Lordstown and Milam announcement is excluded from individual MW values.
 
-## Reading the numbers
+Recheck the operator release, utility agreement and relevant annual filing at groundbreaking, first service, expansion or cancellation. Preserve the stable ID and update status and evidence together. Leave undisclosed fields blank. In the source register, give publisher, URL, publication date if known, access date, supported input names separated by semicolons, optional quotation and `ACCESS_RESULT`. Of 81 citations, 15 were unavailable during review. An opened page can still leave particular figures unresolved.
 
-* **Only 12 rows have a cost per MW.** Most hyperscaler announcements give
-  dollars or megawatts, rarely both for the same scope.
-* **Check `CAPEX_SCOPE` before comparing.** Some figures include servers and
-  chips (Meta Prometheus, an Epoch AI estimate; Fluidstack France), which
-  can multiply the cost per MW several times over a building and power
-  figure. Others are multi-year pledges covering several sites or energy
-  infrastructure (Google India, Brookfield Sweden).
-* **Check `CAPACITY_BASIS`.** IT load is smaller than facility or grid
-  supply, so cost per MW of IT is higher than cost per MW of grid capacity.
-  Most rows are `unspecified`.
-* **Currencies are not converted.** Six non-USD rows (GBP, EUR, SEK, MYR)
-  carry cost per MW in their own currency.
-* **Figures excluded on purpose:** Abilene's phase two financing
-  (financing, not cost), Project Jupiter's 165 billion USD bond authorization
-  (a 30 year maximum, not a build cost), the Pennsylvania 20 billion USD
-  pledge (two campuses, not split), Stargate Norway's 1 billion USD (first
-  20 MW only) and the Kenya 1 billion USD package (not only the data
-  center). Each is described in `CAPEX_SCOPE`.
+The [loader and schema](../../../../packages/worldenergydata-cost/src/worldenergydata/cost/megaprojects.py) validate both tables. Run from the repository root with the cost package available.
 
-## Known gaps
+```sh
+python -m worldenergydata.cost.megaprojects --root . --write
+python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
+python scripts/cost/export_megaprojects.py /tmp/megaprojects
+```
 
-* **No cost:** Stargate Abilene, Project Jupiter, Stargate Michigan, AWS
-  Salem Township, Stargate UAE, Stargate Norway, Nscale Loughton, Reliance
-  Jamnagar, Microsoft and G42 Kenya.
-* **No capacity:** xAI Southaven, Microsoft Fairwater, the three AWS
-  campuses in Mississippi, North Carolina and Indiana, Google West Memphis,
-  Anthropic with Fluidstack, Project Jupiter and HUMAIN with AirTrunk.
-* **Conflicting capacity:** QTS Cambois is 720, 750 or 1,100 MW depending on
-  source (the table carries the 1,100 MW planning filing); Brookfield Sweden
-  750 MW or 1 GW.
-* **Weak sourcing.** Several pages refused automated access; rows with a
-  blank `QUOTE` were confirmed only from search summaries and should be
-  re-read before a figure is quoted in print. Fluidstack France and HUMAIN
-  with AirTrunk rest on summaries of the primary release.
-* **Stale status:** Fluidstack France (2025-02), Brookfield Sweden (2025-06),
-  Kenya (2024-05), STACK Johor (2025-08) and HUMAIN (2025-10) have no later
-  status source.
-* **Not covered:** xAI Colossus in Memphis (no public cost, capacity or
-  dated announcement), Stargate Lordstown and Milam County, Empyrion Johor,
-  and most Chinese campuses.
+Use `data_center_campuses.csv` for site figures and `source_review.csv` to locate inaccessible citations by record and field. See the [LNG table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md) for the other exports.
 
-## Refresh
+## 4. References
 
-Edit the CSVs by hand, add a source row for every changed figure, then run
-`python -m worldenergydata.cost.megaprojects --write` and
-`pytest tests/unit/cost/test_megaprojects.py`.
+1. [Applied Digital, fiscal 2026 annual report](https://www.sec.gov/Archives/edgar/data/1144879/000114487926000048/apld-20260531.htm), accessed 16 December 2026.
+2. [Meta, El Paso joint venture](https://about.fb.com/news/2026/07/meta-announces-new-venture-with-blackrock-to-develop-data-center-in-el-paso/amp/), accessed 16 December 2026.
+3. [Talen Energy, first quarter 2026 filing](https://ir.talenenergy.com/static-files/bf394f2d-59cb-4396-9d59-f3cc6215eb8f#page=40), accessed 16 December 2026.
+4. [OpenAI, SB Energy partnership](https://openai.com/index/stargate-sb-energy-partnership/), accessed 16 December 2026.

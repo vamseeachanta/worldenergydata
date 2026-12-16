@@ -1,121 +1,74 @@
-# Megaprojects: LNG export terminals
+# LNG export terminals
 
-[Table](megaprojects_lng_export_terminals.csv) · [Sources](megaprojects_lng_export_terminals_sources.csv) · Loader: `worldenergydata.cost.megaprojects`
+The [project table](megaprojects_lng_export_terminals.csv) supplies the capital cost chart and the export pipeline. Its 66 records include 30 unstarted phases with a dated investment decision and five proposals with a dated target. The [source register](megaprojects_lng_export_terminals_sources.csv) links each observation to public evidence.
 
-The table covers 38 projects and 93 source records accessed on 15 and 16 December 2026.
+## 1. Coverage on 16 December 2026
 
-A reference class of public cost and schedule figures for LNG export
-(liquefaction) projects with a final investment decision (FID) in 2005 or
-later. It supports the Megaprojects article series, which covers what these
-projects cost, what goes into the cost, and what constrains them.
+**Table 1. Records by project status**
 
-## Scope
+| Status | Rows | Treatment |
+|---|---:|---|
+| operating | 26 | Historical reference |
+| partially_operating | 3 | Exclude whole-phase capacity from the pipeline |
+| under_construction | 26 | 24 with a dated decision, two without |
+| sanctioned | 6 | Decision reported, construction progress unconfirmed |
+| pre_fid | 5 | Target only |
 
-* One row per phase or stage that took its own FID: Sabine Pass Trains 1 to
-  4, Train 5 and Train 6 are three rows.
-* 19 projects in North America (United States, Canada, Mexico) and 19
-  elsewhere (Australia, Russia, Qatar, Africa, Asia, South America).
-* Onshore plants and floating LNG (FLNG) are both in scope. Import
-  (regasification) terminals are not.
-* Only public material: operator releases, SEC filings, government pages and
-  trade press. No figure is filled by assumption. A blank field means the
-  figure was not public or was not found.
+The pipeline includes all seven decisions named in the December IEA update [1]. Coverage outside that list is best effort. The construction screen also uses the IGU train inventory [2], operator announcements and filings. An export permit alone does not establish sanction. Woodfibre and Ust-Luga remain visible in the table without a verified FID date. Freeport, Elba Island and Cove Point also lack verified FID dates. Neither financial close nor regulatory approval supplies a substitute date.
 
-## Field definitions
+Each row covers a project or separately funded phase. Where reports combine trains, use the combined row once. Southern Energy reports a combined plan for two vessels. Some rows include commissioning while commercial operation is pending. See the notes before summing production by year. No import terminals are included.
 
-| Field | Meaning |
+## 2. Schema and interpretation
+
+**Table 2. Input fields**
+
+| Columns | Meaning |
 |---|---|
-| `LNG_PROJECT_ID` | Stable lowercase key, joins to the sources table. |
-| `LNG_PROJECT`, `COUNTRY`, `OPERATOR` | As named in the sources. Operator at the time of the latest source; earlier operators in `NOTES`. |
-| `CAPACITY_MTPA` | Nameplate liquefaction capacity of this phase, million tonnes per annum. |
-| `TRAINS` | Number of liquefaction trains in this phase. Small modular units count as trains. |
-| `DEVELOPMENT_TYPE` | `greenfield`, or `brownfield` for an expansion at an existing LNG site or the conversion of an import terminal. |
-| `FID_YEAR` | Year of the final investment decision. Where there was no formal FID, `NOTES` says which event is used. |
-| `STARTUP_PLANNED` | First LNG or first cargo as planned at FID, `YYYY` or `YYYY-MM`. |
-| `STARTUP_ACTUAL` | First LNG production or first cargo, whichever the source states, `YYYY` or `YYYY-MM`. `NOTES` gives both when known. |
-| `ANNOUNCED_COST_MM` | Cost stated at or near FID, millions of `ANNOUNCED_COST_CURRENCY`. |
-| `ANNOUNCED_COST_CURRENCY`, `LATEST_COST_CURRENCY` | Three-letter currency codes for each amount. Where the operator published a conversion, `NOTES` identifies the original amount and the exchange rate. |
-| `ANNOUNCED_COST_MONEY_YEAR` | Year the figure was stated. Figures are nominal (money of that year). Blank when the statement date is unknown. |
-| `ANNOUNCED_COST_IS_ESTIMATE` | `true` for a third party or press estimate, an "about" or "more than" figure, a range midpoint, a financing package used as a cost proxy, or a figure seen only in a headline or search summary. `false` for a specific operator or filing figure. |
-| `LATEST_COST_*` | Final or latest reported cost, same conventions. Blank when no figure distinct from the announced one is public. |
-| `COST_SCOPE` | What the cost covers, in words. |
-| `COST_SCOPE_CLASS` | `integrated_upstream` (fields, pipelines and plant), `liquefaction_plant` (plant, its storage and marine works, and any dedicated feed pipeline), `epc_only` (an EPC contract value), or `unknown`. |
-| `STATUS` | `operating`, `partially_operating`, `under_construction` or `suspended`, as of the latest source. |
-| `REPORTED_ON_BUDGET` | For an operating project with an announced budget and no exact latest cost, `true` means the operator reported completion on budget. Use `false` for an explicit overrun and leave blank without a reported outcome. |
-| `NOTES` | Caveats, conflicts between sources, and where a figure rests on a weak source. |
+| `LNG_PROJECT_ID`, `LNG_PROJECT`, `COUNTRY`, `OPERATOR` | Stable key, project name, host country and operator or development partners. |
+| `CAPACITY_MTPA`, `TRAINS` | Million tonnes per year for this scope and count of liquefaction trains. Count modular trains individually. Vessel count alone does not establish train count. |
+| `CONCEPT`, `DEVELOPMENT_TYPE` | Onshore, nearshore or floating. Nearshore includes fixed gravity based units at the shoreline. Floating applies to moored FLNG. Greenfield or brownfield describes site reuse independently. |
+| `FID_DATE`, `FID_YEAR`, `TARGET_FID_DATE` | Public final investment decision or announcement date, its year, and a separate proposal target. Keep source precision as YYYY, YYYY-MM or YYYY-MM-DD. Targets can expire. |
+| `STARTUP_PLANNED`, `STARTUP_EXPECTED`, `STARTUP_ACTUAL` | Original schedule, latest public forecast and observed first LNG or cargo. Planned and actual use year or month precision. Notes identify first gas, contractual completion or commercial start where used. |
+| `ANNOUNCED_COST_*`, `LATEST_COST_*` | `MM` in millions, `CURRENCY` as a three-letter code, `MONEY_YEAR` as nominal reporting year, `IS_ESTIMATE` for approximations, secondary estimates, ranges and financing proxies. Latest is a separate observation. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | Read inclusions before comparing. Classes are `integrated_upstream`, `liquefaction_plant`, `epc_only` and `unknown`. Financing packages can include interest, pipelines and reserves. |
+| `STATUS`, `REPORTED_ON_BUDGET`, `NOTES` | The schema also allows `suspended`. Use the budget flag only for a reported outcome without an exact latest cost. Notes explain timing, scope and uncertainty. |
 
-### Derived columns
+All 66 rows have capacity and concept. Train count is available for 55, original schedule for 33, actual start for 29 and expected start for 32. There are 41 announced costs and 12 later amounts. A blank means unknown, inapplicable or outside the quoted scope.
 
-Computed by `derive_lng` in the loader, written to the CSV, and recomputed by
-the tests. Recompute after editing with
-`python -m worldenergydata.cost.megaprojects --write`.
+### 2.1 Derived values
 
-| Field | Rule |
-|---|---|
-| `COST_PER_TPA` | Cost in millions divided by `CAPACITY_MTPA`, which gives currency units per tonne per annum of capacity, rounded to whole units. Uses the latest cost when public, otherwise the announced cost. Blank when cost or capacity is blank. |
-| `COST_PER_TPA_CURRENCY` | Currency of the cost used. The loader applies no exchange rate. |
-| `COST_PER_TPA_BASIS` | `latest` or `announced`. |
-| `COST_GROWTH_PCT` | `(latest / announced - 1) * 100` for two amounts in the same currency. A cited on-budget outcome counts as 0.0% when the exact latest amount is unavailable. Otherwise blank. |
-| `COST_GROWTH_BASIS` | `provisional` for any project still under construction, partially operating or suspended, even if growth is blank. Operating projects use `latest_vs_announced` for two amounts in the same currency or `reported_on_budget` for a 0.0% result based on the operator's statement. Blank if growth is unknown for an operating project. |
-| `SCHEDULE_SLIP_MONTHS` | Months from `STARTUP_PLANNED` to `STARTUP_ACTUAL`. Exact when both are at month precision. When either is year only, 12 times the year difference. |
-| `SLIP_PRECISION` | `month` or `year`, telling which rule was used. |
+`COST_PER_TPA` divides millions of currency by Mtpa, preferring latest over announced. `COST_PER_TPA_CURRENCY` and `COST_PER_TPA_BASIS` identify that choice. No exchange rates or inflation adjustments are applied.
 
-At Gorgon, Chevron translated its AUD 43 billion FID estimate to USD 37 billion
-at the 11 September 2009 rate. Western Australia reported USD 54 billion at
-first shipment. That gives USD 3,462 per tpa and 45.9% growth in USD, which
-includes exchange rate effects.
+`COST_GROWTH_PCT` is 100 times (latest / announced minus one) for like currencies. `COST_GROWTH_BASIS` distinguishes provisional cases, numeric comparisons and a reported on-budget outcome recorded as zero. Currency movements, scope changes and estimates can affect apparent growth. `SCHEDULE_SLIP_MONTHS` compares actual with the original plan. `SLIP_PRECISION` is month when both months are known, otherwise year, using 12 times the year difference.
 
-## Reading the numbers
+### 2.2 Website outputs
 
-* **Compare within one `COST_SCOPE_CLASS`.** Australian, PNG and Russian rows
-  carry upstream fields and pipelines (`integrated_upstream`) and sit
-  between 1,076 and 4,048 USD per tpa. US plants that buy pipeline gas sit
-  between 556 and 1,061 USD per tpa. That gap is mostly scope, not efficiency.
-* **Financing is not cost.** Plaquemines, Rio Grande and CP2 figures are
-  project financing packages, used as a proxy and flagged in `COST_SCOPE`.
-* **Check the growth basis.** Exclude `provisional` rows from completed-project
-  comparisons. Even for an operating plant, the latest figure can be a budget
-  revision. The estimate flags describe the source and precision of a figure.
-  For example, Woodside's Q2 2024 estimate implies 4.2% provisional growth
-  for Scarborough.
-* **Freeport** budgeted USD 12.5 billion for all three trains, including
-  owner's costs and interest during construction. The separate USD 3 billion
-  funding package is excluded. The USD 13.5 billion facility figure at full
-  operation gives 8.0% growth.
-* **Yamal** reached full capacity on budget according to NOVATEK. Its 0.0%
-  records that statement. The latest amount stays blank and cost per tpa
-  uses the USD 26.9 billion FID budget.
-* **Nominal money.** No escalation has been applied. A 2009 dollar and a 2025
-  dollar sit in the same column; use `ANNOUNCED_COST_MONEY_YEAR` to escalate.
-* **Year precision slip** is coarse: planned 2016 and actual October 2018 both
-  read as a 24 month slip.
+**Figure 1. Reported capital cost per tonne per annum of capacity, by project and year of FID**
 
-## Known gaps
+`lng_figure_1.csv` contains 22 ordered observations. `FIGURE_1_ORDER` selects and sorts projects. `FIGURE_1_LATEST` selects later markers. Each point defaults to the row's USD amount and capacity. Paired `FIGURE_1_*` minimum and maximum fields override capacity in Mtpa or FID and later cost in USD millions for the comparison described by `FIGURE_1_BASIS`. Divide lower cost by upper capacity and upper cost by lower capacity. Equal endpoints draw a point. Missing later endpoints draw nothing.
 
-* **Weak sourcing.** About half the cost figures rest on trade press or search
-  summaries because the primary page refused automated access (HTTP 403 or
-  429). Those rows are marked `true` in the estimate flag and say so in
-  `NOTES`. Rows with a blank `QUOTE` in the sources table were not read in
-  full and should be re-checked against the page before a figure is quoted in
-  print. Peru LNG's cost rests only on an encyclopedia entry.
-* **No cost at all:** Sabine Pass Train 6, Corpus Christi Stage 3, Calcasieu
-  Pass, Greater Tortue Ahmeyim Phase 1.
-* **No capacity:** Corpus Christi Stage 1 (filings give only a three train
-  total), CP2 Phase 1 (sources conflict), Scarborough and Pluto Train 2,
-  Nigeria LNG Train 7.
-* **No FID year:** Angola LNG, Peru LNG, Greater Tortue Ahmeyim.
-* **Planned start-up** is blank for most rows, so schedule slip is available
-  for only 14 rows.
-* **Primary filings not mined.** Cheniere and Sempra 10-K cost tables, DOE and
-  FERC dockets would settle several US rows.
-* **Not covered:** Pluto Train 1, Sabine Pass Stage 5, Snohvit (FID before
-  2005), Sakhalin 2 (FID before 2005), and most Qatari and Malaysian trains,
-  whose costs are not published.
-* **Status dates** run to December 2026 at the latest; check Golden Pass,
-  Port Arthur, Rio Grande and Woodfibre before publishing.
+For example, LNG Canada uses the USD plant estimates even though the project headline is CAD. Golden Pass uses sanction capacity of 16 Mtpa. Prelude uses guidance and an implied partner estimate. Corpus Christi Stage 3 infers a project total from a loan share. Keep those qualifications with the graphic. Plaquemines Phase 2 gives 7,800 / (20 minus 13.33) = 1,169 USD per tpa rounded to whole dollars [3]. The approximate chart label of 1,170 rounds to tens.
 
-## Refresh
+`lng_sanctioned.csv` includes unstarted phases with an actual decision. Review any suspended rows separately. `lng_pre_fid.csv` includes only named proposals with targets. Do not combine the two as committed supply.
 
-Edit the CSVs by hand, add a source row for every changed figure, then run
-`python -m worldenergydata.cost.megaprojects --write` and
-`pytest tests/unit/cost/test_megaprojects.py`.
+## 3. Review and refresh
+
+The review corrected Cameron to its 13.5 Mtpa sanction design, distinct from 12 Mtpa export capability [4]. It corrected Cove Point's reported plant cost to about USD 4 billion and removed Woodfibre's ambiguous dollar amounts. It recovered Angola, Peru and Greater Tortue decisions, Sabine Pass Train 5 and Corpus Christi Stage 3 first production, the Coral South budget and the two Corpus Christi Stage 1 train capacities. It separated CP2 and Plaquemines train counts by phase [3, 5]. Pluto Train 2 excludes existing throughput. Nigeria's increase includes debottlenecking.
+
+Recheck operator updates, annual reports and regulator filings at each decision, cost revision, commissioning or cargo. Preserve original plans. On sanction, replace the target with the reported date and year. Add source rows under the same ID. Record the publisher, URL, available publication date, access date, supported input names separated by semicolons and an optional short quotation. `ACCESS_RESULT` records whether the page opened during review. An opened page may still lack individual figures. Of 223 citations, 48 were unavailable. The generated `source_review.csv` lists affected fields and URLs across both tables, including cases with a second citation.
+
+Run from the repository root in the project Python environment with the cost package available. The executable schema and public loaders are in [megaprojects.py](../../../../packages/worldenergydata-cost/src/worldenergydata/cost/megaprojects.py).
+
+```sh
+python -m worldenergydata.cost.megaprojects --root . --write
+python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
+python scripts/cost/export_megaprojects.py /tmp/megaprojects
+```
+
+## 4. References
+
+1. [IEA, Global LNG Capacity Tracker](https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker), accessed 16 December 2026.
+2. [IGU, World LNG Report 2026, appendices 1 and 2](https://device.report/m/2194e8bd0d3d71c271bcddabe3cdf13bf8425cc62a1c17e7bac0d29ed1b26bc1.pdf), accessed 16 December 2026.
+3. [Venture Global, Plaquemines progress filing with DOE](https://www.energy.gov/sites/default/files/2026-10/VG%20Plaquemines%20October%202026%20DOE%20Progress%20Report.pdf), accessed 16 December 2026.
+4. [Sempra, 2014 annual filing](https://www.sec.gov/Archives/edgar/data/86521/000008652115000011/ex_13.htm), accessed 16 December 2026.
+5. [Venture Global, CP2 design by phase](https://www.sec.gov/Archives/edgar/data/2007855/000095012324007356/filename1.htm) and [Plaquemines application](https://www.energy.gov/sites/default/files/2026-02/Ex.%2010%20Plaquemines%20LNG%20second%20uprate%20application.pdf#page=9), accessed 16 December 2026.

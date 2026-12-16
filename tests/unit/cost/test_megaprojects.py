@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import runpy
 import shutil
 from pathlib import Path
 
@@ -39,8 +40,8 @@ def test_committed_table_validates(spec):
 
 
 def test_row_counts_in_scope():
-    assert 25 <= len(mp.load_lng_export_terminals(ROOT)) <= 40
-    assert 20 <= len(mp.load_data_center_campuses(ROOT)) <= 30
+    assert len(mp.load_lng_export_terminals(ROOT)) >= 66
+    assert len(mp.load_data_center_campuses(ROOT)) >= 47
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
@@ -98,17 +99,43 @@ def test_lng_units():
     [
         ("png_lng", "15000", "2010", "19000", "2012", "26.7", "latest_vs_announced"),
         ("gorgon_lng", "37000", "2009", "54000", "2016", "45.9", "latest_vs_announced"),
-        ("freeport_lng_t1_3", "12500", "2015", "13500", "2020", "8.0", "latest_vs_announced"),
+        (
+            "freeport_lng_t1_3",
+            "12500",
+            "2015",
+            "13500",
+            "2020",
+            "8.0",
+            "latest_vs_announced",
+        ),
         ("yamal_lng", "26900", "2013", "", "", "0.0", "reported_on_budget"),
-        ("pluto_t2_scarborough", "12000", "2021", "12500", "2024", "4.2", "provisional"),
+        (
+            "pluto_t2_scarborough",
+            "12000",
+            "2021",
+            "12500",
+            "2024",
+            "4.2",
+            "provisional",
+        ),
     ],
 )
-def test_lng_cost_revisions(project, announced, year, latest, latest_year, growth, basis):
-    row = next(r for r in mp.load_lng_export_terminals(ROOT) if r[mp.LNG.key] == project)
+def test_lng_cost_revisions(
+    project, announced, year, latest, latest_year, growth, basis
+):
+    row = next(
+        r for r in mp.load_lng_export_terminals(ROOT) if r[mp.LNG.key] == project
+    )
     assert row["ANNOUNCED_COST_CURRENCY"] == "USD"
-    assert (row["ANNOUNCED_COST_MM"], row["ANNOUNCED_COST_MONEY_YEAR"]) == (announced, year)
+    assert (row["ANNOUNCED_COST_MM"], row["ANNOUNCED_COST_MONEY_YEAR"]) == (
+        announced,
+        year,
+    )
     assert row["LATEST_COST_CURRENCY"] == ("USD" if latest else "")
-    assert (row["LATEST_COST_MM"], row["LATEST_COST_MONEY_YEAR"]) == (latest, latest_year)
+    assert (row["LATEST_COST_MM"], row["LATEST_COST_MONEY_YEAR"]) == (
+        latest,
+        latest_year,
+    )
     assert (row["COST_GROWTH_PCT"], row["COST_GROWTH_BASIS"]) == (growth, basis)
     if project == "gorgon_lng":
         assert "AUD 43 billion" in row["NOTES"] and "conversion" in row["NOTES"]
@@ -156,13 +183,16 @@ def lng_row(**overrides):
         CAPACITY_MTPA="10",
         TRAINS="2",
         DEVELOPMENT_TYPE="greenfield",
+        FID_DATE="2015-06",
         FID_YEAR="2015",
+        CONCEPT="onshore",
         STARTUP_PLANNED="2019-01",
         STARTUP_ACTUAL="2020-07",
         ANNOUNCED_COST_MM="10000",
         ANNOUNCED_COST_CURRENCY="USD",
         ANNOUNCED_COST_MONEY_YEAR="2015",
         ANNOUNCED_COST_IS_ESTIMATE="false",
+        COST_SCOPE="Plant",
         COST_SCOPE_CLASS="liquefaction_plant",
         STATUS="operating",
     )
@@ -209,14 +239,19 @@ def test_lng_blank_cost_gives_blank_derivations():
         ANNOUNCED_COST_MONEY_YEAR="",
         ANNOUNCED_COST_IS_ESTIMATE="",
     )
-    assert row["COST_PER_TPA"] == row["COST_PER_TPA_CURRENCY"] == row["COST_PER_TPA_BASIS"] == ""
+    assert (
+        row["COST_PER_TPA"]
+        == row["COST_PER_TPA_CURRENCY"]
+        == row["COST_PER_TPA_BASIS"]
+        == ""
+    )
 
 
 def test_data_center_cost_per_mw():
     row = {"ANNOUNCED_CAPEX_MM": "10000", "PLANNED_CAPACITY_MW": "400"}
-    assert mp.derive_data_center(row) == {"COST_PER_MW_MM": "25.00"}
+    assert mp.derive_data_center(row) == {"IT_MW": "", "COST_PER_MW_MM": "25.00"}
     row = {"ANNOUNCED_CAPEX_MM": "10000", "PLANNED_CAPACITY_MW": ""}
-    assert mp.derive_data_center(row) == {"COST_PER_MW_MM": ""}
+    assert mp.derive_data_center(row) == {"IT_MW": "", "COST_PER_MW_MM": ""}
 
 
 # --- validator rejects bad rows --------------------------------------------
@@ -231,6 +266,7 @@ def source(**overrides):
         "ACCESSED_DATE": "2026-12-15",
         "SUPPORTS": "ANNOUNCED_COST_MM",
         "QUOTE": "",
+        "ACCESS_RESULT": "opened",
     }
     src.update(overrides)
     return src
@@ -270,7 +306,7 @@ def test_write_recomputes_derived_columns(tmp_path):
     curated.mkdir(parents=True)
     for spec in SPECS:
         shutil.copy(CURATED / spec.sources_csv, curated / spec.sources_csv)
-        header, rows = read(spec.csv)
+        _header, rows = read(spec.csv)
         for row in rows:
             for column in spec.derived_columns:
                 row[column] = ""
@@ -286,3 +322,121 @@ def test_tables_stay_out_of_the_field_crosswalk(spec):
     for name in (spec.csv, spec.sources_csv):
         header, _ = read(name)
         assert not {"PROJECT", "PROJECT_ID"} & set(header), name
+
+
+@pytest.mark.parametrize(
+    "fields, match",
+    [
+        ({"CONCEPT": "greenfield"}, "CONCEPT"),
+        ({"FID_DATE": "2015-02-29"}, "FID_DATE"),
+        ({"FID_DATE": "2014"}, "FID_YEAR"),
+        ({"TARGET_FID_DATE": "2028"}, "pre_fid"),
+        (
+            {"STATUS": "pre_fid", "FID_DATE": "", "FID_YEAR": "", "STARTUP_ACTUAL": ""},
+            "TARGET_FID_DATE",
+        ),
+        ({"STARTUP_EXPECTED": "2014"}, "before FID"),
+        ({"ANNOUNCED_COST_MONEY_YEAR": ""}, "MONEY_YEAR"),
+        ({"ANNOUNCED_COST_MM": "nan"}, "positive"),
+        ({"FIGURE_1_LATEST": "true"}, "without FIGURE"),
+    ],
+)
+def test_invalid_lng_inputs(fields, match):
+    with pytest.raises(ValueError, match=match):
+        mp.validate(mp.LNG, [lng_row(**fields)], [source()])
+
+
+def test_it_load_requires_explicit_basis():
+    for basis in ("facility", "unspecified", "IT"):
+        row = {
+            "ANNOUNCED_CAPEX_MM": "",
+            "PLANNED_CAPACITY_MW": "400",
+            "CAPACITY_BASIS": basis,
+        }
+        assert mp.derive_data_center(row)["IT_MW"] == ("400" if basis == "IT" else "")
+
+
+def test_figure_rejects_incomplete_ranges_and_unconverted_costs():
+    row = lng_row(FIGURE_1_ORDER="1", FIGURE_1_BASIS="Plant", FIGURE_1_LATEST="false")
+    with pytest.raises(ValueError, match="CAPACITY"):
+        mp.figure_1_point(dict(row, FIGURE_1_CAPACITY_MIN_MTPA="5"))
+    with pytest.raises(ValueError, match="FID"):
+        mp.figure_1_point(dict(row, ANNOUNCED_COST_CURRENCY="CAD"))
+
+
+def test_website_exports(tmp_path):
+    export = runpy.run_path(str(ROOT / "scripts/cost/export_megaprojects.py"))["export"]
+    export(tmp_path)
+    first = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    export(tmp_path)
+    assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def records(name):
+        with (tmp_path / f"{name}.csv").open(newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+
+    points = records("lng_figure_1")
+    assert len(points) == 22
+    assert [r["FID_YEAR"] for r in points] == sorted(r["FID_YEAR"] for r in points)
+    by_id = {r[mp.LNG.key]: r for r in points}
+    # Independent chart checks for funding, scope, currency and capacity differences.
+    assert by_id["lng_canada_p1"]["FID_MIN_USD_PER_TPA"] == "1000"
+    assert by_id["lng_canada_p1"]["FID_MAX_USD_PER_TPA"] == "1286"
+    assert by_id["nfe_qatar"]["FID_MIN_USD_PER_TPA"] == "871"
+    assert by_id["nfe_qatar"]["FID_MAX_USD_PER_TPA"] == "898"
+    assert by_id["ichthys_lng"]["LATEST_MAX_USD_PER_TPA"] == "5357"
+    assert by_id["golden_pass_lng"]["LATEST_MIN_USD_PER_TPA"] == "725"
+    assert by_id["plaquemines_p2"]["FID_MIN_USD_PER_TPA"] == "1169"
+    assert not by_id["glng"]["LATEST_MIN_USD_PER_TPA"]
+    pipeline = records("lng_sanctioned")
+    targets = records("lng_pre_fid")
+    assert all(r["FID_DATE"] and not r["STARTUP_ACTUAL"] for r in pipeline)
+    assert all(r["TARGET_FID_DATE"] and not r["FID_DATE"] for r in targets)
+    assert {r[mp.LNG.key] for r in pipeline if r["FID_YEAR"] == "2026"} >= {
+        "cp2_lng_p2",
+        "commonwealth_lng",
+        "delfin_flng_1",
+        "sabine_pass_expansion_p1",
+        "lng_canada_p2",
+        "argentina_lng",
+        "krakawi_flng",
+    }
+    assert {r[mp.LNG.key] for r in targets} >= {"abadi_lng", "papua_lng"}
+    sites = records("data_center_campuses")
+    assert len(sites) == sum(
+        row["RECORD_TYPE"] == "campus" for row in mp.load_data_center_campuses(ROOT)
+    )
+    assert all(r["RECORD_TYPE"] == "campus" for r in sites)
+    assert len(records("source_review")) == sum(
+        s["ACCESS_RESULT"] == "unavailable"
+        for spec in SPECS
+        for s in mp.load_sources(spec, ROOT)
+    )
+    assert {r[mp.LNG.key] for r in pipeline} == {
+        r[mp.LNG.key]
+        for r in mp.load_lng_export_terminals(ROOT)
+        if r["STATUS"] in ("under_construction", "sanctioned", "suspended")
+        and r["FID_DATE"]
+    }
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
+def test_new_metrics_have_field_level_sources(spec):
+    supported = {}
+    for src in mp.load_sources(spec, ROOT):
+        supported.setdefault(src[spec.key], set()).update(src["SUPPORTS"].split(";"))
+    for row in mp.load_table(spec, ROOT):
+        fields = {
+            "TARGET_FID_DATE",
+            "STARTUP_EXPECTED",
+            "FID_DATE",
+            "PLANNED_CAPACITY_MW",
+            "TRAINS",
+            "CAPACITY_MTPA",
+            "STARTUP_ACTUAL",
+            "STARTUP_PLANNED",
+        }
+        fields.update(c for c in row if c.startswith("FIGURE_1_") and "_M" in c)
+        for name in fields:
+            if row.get(name):
+                assert name in supported[row[spec.key]], (row[spec.key], name)
