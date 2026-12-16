@@ -177,16 +177,21 @@ def test_surfaced_negative_npv_is_honestly_labelled(page):
 
 
 @pytest.mark.parametrize("page", PAGES, ids=PAGE_IDS, indirect=True)
-@pytest.mark.parametrize("field_id, cost", [("big_foot", 72), ("tiber", 0)])
+@pytest.mark.parametrize("field_id, cost", [("big_foot", 285.6), ("tiber", 0)])
 def test_well_plugging_survives_withheld_economics_and_facilities(page, field_id, cost):
     sidecar = REPO / "reports/lower_tertiary/lifecycle/_explorer.json"
     risk = json.loads(sidecar.read_text(encoding="utf-8"))["fields"][field_id]["risk"]
     _, output = render(page, values(economics_status="withheld"), risk=risk)
     assert "Underwriting signals" in output
-    assert f"Well P&amp;A</td><td>${cost}M base" in output
+    assert f"Well P&amp;A</td><td>${cost}M screening" in output
     assert "TA</td><td>0 temporarily abandoned" in output
     assert f"COM</td><td>{risk['well_plugging']['com_count']} completed" in output
     assert "registered bottom leases" in output
+    assert "not plugged, not priced" in output
+    assert "BSEE P50" in output
+    assert "installed wells" in output
+    assert "2026-12-14" in output or risk["well_plugging"]["bsee_p50_musd"] is None
+    assert "no stated price year" in output
     assert "not attributed per field" not in output
     assert "Decommission</td>" not in output
     assert "$-20" not in output

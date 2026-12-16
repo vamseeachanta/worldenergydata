@@ -465,11 +465,14 @@ function renderField(x, f){
     if (pa) {
       lines.push(`<tr><td>TA</td><td>${esc(pa.ta_count)} temporarily abandoned</td></tr>`,
         `<tr><td>COM</td><td>${esc(pa.com_count)} completed</td></tr>`,
-        `<tr><td>Well P&amp;A</td><td>$${esc(pa.cost_musd)}M base</td></tr>`);
+        `<tr><td>DSI</td><td>${esc(pa.dsi_count)} · not plugged, not priced</td></tr>`,
+        `<tr><td>DRL</td><td>${esc(pa.drl_count)} · not plugged, not priced</td></tr>`,
+        `<tr><td>Well P&amp;A</td><td>$${esc(pa.cost_musd)}M screening</td></tr>`,
+        `<tr><td>BSEE P50 · installed wells</td><td>${pa.bsee_p50_musd == null ? "No entry" : `$${esc(pa.bsee_p50_musd)}M · ${esc(pa.bsee_well_count)} installed wells`}</td></tr>`);
     }
     if (risk.decommissioning) lines.push(`<tr><td>Decommission</td><td>${esc(risk.decommissioning.label)} <small>(facility removal, ${esc(risk.decommissioning.confidence)}-confidence)</small></td></tr>`);
     uw = `<div class="xcardlet"><div class="xh">Underwriting signals</div><table>${lines.join("")}</table>
-      ${pa ? `<p class="xnote">${esc(pa.basis)} <a href="${rb("decommissioning/pa-liability-wave.html")}">GoM P&amp;A wave →</a></p>` : ""}</div>`;
+      ${pa ? `<p class="xnote">${esc(pa.basis)} <a href="${rb("decommissioning/pa-liability-wave.html")}">GoM P&amp;A wave →</a></p><p class="xnote">${esc(pa.bsee_basis)}</p>` : ""}</div>`;
   }
   // Lease & landman card (#951): real lease id/depth/dev-system + placeholders
   // linking the BSEE lease ingest issue.

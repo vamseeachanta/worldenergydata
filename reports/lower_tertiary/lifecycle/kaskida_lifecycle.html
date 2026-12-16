@@ -340,9 +340,13 @@
             <dl class="kv">
               <dt>Temporarily abandoned (TA)</dt><dd id="f-pa-ta"></dd>
               <dt>Completed (COM)</dt><dd id="f-pa-com"></dd>
+              <dt>Drilling suspended (DSI)</dt><dd id="f-pa-dsi"></dd>
+              <dt>Active drilling (DRL)</dt><dd id="f-pa-drl"></dd>
               <dt>Modeled exposure</dt><dd id="f-pa-cost"></dd>
+              <dt>BSEE P50 · installed wells</dt><dd id="f-pa-bsee"></dd>
             </dl>
             <small class="mut" id="f-pa-basis"></small>
+            <p><small class="mut" id="f-pa-bsee-basis"></small></p>
           </div>
           <div class="card" id="f-performance-card" hidden>
             <h3>Field performance · BSEE life-to-date</h3>
@@ -554,11 +558,15 @@ const FIELD = {
     "well_plugging": {
       "ta_count": 1,
       "com_count": 0,
-      "cost_musd": 8.0,
-      "per_borehole_musd": 8.0,
+      "cost_musd": 34.8,
+      "dsi_count": 0,
+      "drl_count": 0,
       "source_date": "2026-10-11",
-      "label": "Well P\u0026A · $8M base",
-      "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. The 2025 GoM model applies $8M per TA or COM borehole. This gross estimate excludes depth adjustments and facility removal. It assigns no liability to individual operators."
+      "label": "Well P\u0026A · $34.8M screening",
+      "basis": "BSEE 5010 (2026-10-11) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+      "bsee_p50_musd": 108.5,
+      "bsee_well_count": 6,
+      "bsee_basis": "BSEE P50 installed wells on 1/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
     },
     "decommissioning_status": "withheld_pending_redistribution_review",
     "decommissioning": null
@@ -688,8 +696,12 @@ if (RISK.well_plugging) {
   $("f-risk-pa").hidden = false;
   $("f-pa-ta").textContent = pa.ta_count;
   $("f-pa-com").textContent = pa.com_count;
-  $("f-pa-cost").textContent = `$${pa.cost_musd}M base`;
+  $("f-pa-dsi").textContent = `${pa.dsi_count} · not plugged, not priced`;
+  $("f-pa-drl").textContent = `${pa.drl_count} · not plugged, not priced`;
+  $("f-pa-cost").textContent = `$${pa.cost_musd}M screening`;
+  $("f-pa-bsee").textContent = pa.bsee_p50_musd == null ? "No entry" : `$${pa.bsee_p50_musd}M · ${pa.bsee_well_count} installed wells`;
   $("f-pa-basis").textContent = pa.basis;
+  $("f-pa-bsee-basis").textContent = pa.bsee_basis;
   $("f-pa-card").hidden = false;
 }
 if (RISK.decommissioning) {

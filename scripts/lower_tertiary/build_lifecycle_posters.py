@@ -22,6 +22,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from functools import cache
@@ -86,12 +87,22 @@ FIELDS_REGISTRY = load_fields()
 def _well_plugging() -> dict[str, dict]:
     """Read the public API12 snapshot once for the poster and Explorer build."""
     directory = _SRC.parent / "data/modules/bsee/borehole_status"
-    if not directory.exists():
-        return {}
+    depths = json.loads((directory / "lease_depths.json").read_text(encoding="utf-8"))
+    with (_SRC.parent / "data/modules/cost/curated/abex_observations.csv").open(
+        encoding="utf-8", newline=""
+    ) as stream:
+        observations = list(csv.DictReader(stream))
     return well_plugging_by_field(
         json.loads((directory / "attributed.json").read_text(encoding="utf-8")),
         json.loads((directory / "summary.json").read_text(encoding="utf-8")),
         FIELDS_REGISTRY,
+        depths["water_depth_ft"],
+        observations,
+        field_ids={
+            field.canonical_id
+            for field in FIELDS_REGISTRY.fields
+            if field.surfaces.get("lifecycle_poster")
+        },
     )
 
 
@@ -587,7 +598,9 @@ def main():
     norms_chips = {}
     norms_path = HERE / "_norms.json"
     if norms_path.exists():
-        norms_chips = json.loads(norms_path.read_text(encoding="utf-8")).get("chips", {})
+        norms_chips = json.loads(norms_path.read_text(encoding="utf-8")).get(
+            "chips", {}
+        )
 
     # Field-performance stats (issue #756): attach the per-field BSEE
     # life-to-date contract when present. Only the 7 producing fields have a
@@ -595,7 +608,9 @@ def main():
     perf_fields = {}
     perf_path = HERE / "_performance.json"
     if perf_path.exists():
-        perf_fields = json.loads(perf_path.read_text(encoding="utf-8")).get("fields", {})
+        perf_fields = json.loads(perf_path.read_text(encoding="utf-8")).get(
+            "fields", {}
+        )
 
     fields = []
     for f in facts:

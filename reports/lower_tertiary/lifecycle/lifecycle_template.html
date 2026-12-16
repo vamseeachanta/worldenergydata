@@ -339,9 +339,13 @@
             <dl class="kv">
               <dt>Temporarily abandoned (TA)</dt><dd id="f-pa-ta"></dd>
               <dt>Completed (COM)</dt><dd id="f-pa-com"></dd>
+              <dt>Drilling suspended (DSI)</dt><dd id="f-pa-dsi"></dd>
+              <dt>Active drilling (DRL)</dt><dd id="f-pa-drl"></dd>
               <dt>Modeled exposure</dt><dd id="f-pa-cost"></dd>
+              <dt>BSEE P50 · installed wells</dt><dd id="f-pa-bsee"></dd>
             </dl>
             <small class="mut" id="f-pa-basis"></small>
+            <p><small class="mut" id="f-pa-bsee-basis"></small></p>
           </div>
           <div class="card" id="f-performance-card" hidden>
             <h3>Field performance · BSEE life-to-date</h3>
@@ -442,8 +446,12 @@ if (RISK.well_plugging) {
   $("f-risk-pa").hidden = false;
   $("f-pa-ta").textContent = pa.ta_count;
   $("f-pa-com").textContent = pa.com_count;
-  $("f-pa-cost").textContent = `$${pa.cost_musd}M base`;
+  $("f-pa-dsi").textContent = `${pa.dsi_count} · not plugged, not priced`;
+  $("f-pa-drl").textContent = `${pa.drl_count} · not plugged, not priced`;
+  $("f-pa-cost").textContent = `$${pa.cost_musd}M screening`;
+  $("f-pa-bsee").textContent = pa.bsee_p50_musd == null ? "No entry" : `$${pa.bsee_p50_musd}M · ${pa.bsee_well_count} installed wells`;
   $("f-pa-basis").textContent = pa.basis;
+  $("f-pa-bsee-basis").textContent = pa.bsee_basis;
   $("f-pa-card").hidden = false;
 }
 if (RISK.decommissioning) {
