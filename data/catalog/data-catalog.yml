@@ -1,8 +1,9 @@
+# Original scan date retained. Added fields_international and reconciled totals on 2026-12-16.
 version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
-total_modules: 10
-total_datasets: 246
-total_size_bytes: 8545436015
+total_modules: 11
+total_datasets: 247
+total_size_bytes: 8545506105
 modules:
   bsee:
     name: bsee
@@ -5673,3 +5674,52 @@ modules:
       data_status: real
     binary_stores: []
     documentation: {}
+  fields_international:
+    name: fields_international
+    description: Curated international oil and gas fields and grouped developments
+    path: data/modules/fields_international
+    domains:
+    - general
+    datasets:
+    - name: fields
+      path: data/modules/fields_international/curated/fields.csv
+      format: csv
+      domain: general
+      size_bytes: 41702
+      row_count: 73
+      columns:
+      - country
+      - field
+      - unit_type
+      - basin
+      - block
+      - setting
+      - operator
+      - partners
+      - discovery_year
+      - first_production_year
+      - hydrocarbon
+      - status
+      - oil_value
+      - oil_unit
+      - oil_period
+      - gas_value
+      - gas_unit
+      - gas_period
+      - production_source
+      - verification
+      - gem_url
+      - source_url
+      - supporting_urls
+      - accessed_on
+      - notes
+      update_frequency: annual
+      source_url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker
+      last_modified: '2026-12-16'
+      description: Selected fields and annual production with row-level public evidence
+      last_refreshed: '2026-12-16T00:00:00+00:00'
+      is_lfs_stub: false
+      data_status: real
+    binary_stores: []
+    documentation:
+      data_dictionary: data/modules/fields_international/DATA_DICTIONARY.md
