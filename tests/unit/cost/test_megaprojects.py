@@ -56,14 +56,16 @@ def test_every_row_has_a_source_and_every_source_a_row(spec):
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
 def test_cost_figures_are_cited(spec):
-    """A row with a cost needs a source whose SUPPORTS names that cost column."""
+    """Every reported cost or budget outcome needs a source naming that column."""
     _, rows = read(spec.csv)
     _, sources = read(spec.sources_csv)
     supported: dict[str, set[str]] = {}
     for s in sources:
         supported.setdefault(s[spec.key], set()).update(s["SUPPORTS"].split(";"))
     cost_columns = (
-        ("ANNOUNCED_COST_MM", "LATEST_COST_MM") if spec is mp.LNG else ("ANNOUNCED_CAPEX_MM",)
+        ("ANNOUNCED_COST_MM", "LATEST_COST_MM", "REPORTED_ON_BUDGET")
+        if spec is mp.LNG
+        else ("ANNOUNCED_CAPEX_MM",)
     )
     for row in rows:
         for column in cost_columns:
@@ -89,6 +91,33 @@ def test_lng_units():
             assert 100 <= float(row["COST_PER_TPA"]) <= 10000, row["LNG_PROJECT_ID"]
         if row["SCHEDULE_SLIP_MONTHS"]:
             assert -36 <= int(row["SCHEDULE_SLIP_MONTHS"]) <= 180, row["LNG_PROJECT_ID"]
+
+
+@pytest.mark.parametrize(
+    "project, announced, year, latest, latest_year, growth, basis",
+    [
+        ("png_lng", "15000", "2010", "19000", "2012", "26.7", "latest_vs_announced"),
+        ("gorgon_lng", "37000", "2009", "54000", "2016", "45.9", "latest_vs_announced"),
+        ("freeport_lng_t1_3", "12500", "2015", "13500", "2020", "8.0", "latest_vs_announced"),
+        ("yamal_lng", "26900", "2013", "", "", "0.0", "reported_on_budget"),
+        ("pluto_t2_scarborough", "12000", "2021", "12500", "2024", "4.2", "provisional"),
+    ],
+)
+def test_lng_cost_revisions(project, announced, year, latest, latest_year, growth, basis):
+    row = next(r for r in mp.load_lng_export_terminals(ROOT) if r[mp.LNG.key] == project)
+    assert row["ANNOUNCED_COST_CURRENCY"] == "USD"
+    assert (row["ANNOUNCED_COST_MM"], row["ANNOUNCED_COST_MONEY_YEAR"]) == (announced, year)
+    assert row["LATEST_COST_CURRENCY"] == ("USD" if latest else "")
+    assert (row["LATEST_COST_MM"], row["LATEST_COST_MONEY_YEAR"]) == (latest, latest_year)
+    assert (row["COST_GROWTH_PCT"], row["COST_GROWTH_BASIS"]) == (growth, basis)
+    if project == "gorgon_lng":
+        assert "AUD 43 billion" in row["NOTES"] and "conversion" in row["NOTES"]
+
+
+def test_unfinished_lng_projects_are_provisional_even_without_a_cost_update():
+    for row in mp.load_lng_export_terminals(ROOT):
+        if row["STATUS"] != "operating":
+            assert row["COST_GROWTH_BASIS"] == "provisional", row[mp.LNG.key]
 
 
 def test_data_center_units():
@@ -166,6 +195,13 @@ def test_lng_no_growth_across_currencies():
     assert row["COST_PER_TPA_CURRENCY"] == "AUD"
 
 
+def test_reported_on_budget_does_not_create_a_final_cost():
+    row = lng_row(REPORTED_ON_BUDGET="true")
+    assert row["COST_GROWTH_PCT"] == "0.0"
+    assert row["COST_PER_TPA_BASIS"] == "announced"
+    assert lng_row()["COST_GROWTH_PCT"] == ""
+
+
 def test_lng_blank_cost_gives_blank_derivations():
     row = lng_row(
         ANNOUNCED_COST_MM="",
@@ -213,6 +249,12 @@ def test_validator_accepts_good_row():
         (lng_row(CAPACITY_MTPA="0"), [source()], "CAPACITY_MTPA"),
         (lng_row(DEVELOPMENT_TYPE="mixed"), [source()], "DEVELOPMENT_TYPE"),
         (lng_row(ANNOUNCED_COST_CURRENCY="usd"), [source()], "ISO code"),
+        (lng_row(REPORTED_ON_BUDGET="yes"), [source()], "REPORTED_ON_BUDGET"),
+        (
+            lng_row(REPORTED_ON_BUDGET="true", STATUS="partially_operating"),
+            [source()],
+            "REPORTED_ON_BUDGET",
+        ),
         (lng_row(NOTES="cost \u2014 high"), [source()], "em or en dash"),
         ({**lng_row(), "COST_PER_TPA": "1"}, [source()], "recomputed"),
         (lng_row(STARTUP_ACTUAL="2014"), [source()], "before FID"),

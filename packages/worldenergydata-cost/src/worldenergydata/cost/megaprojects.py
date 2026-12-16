@@ -89,6 +89,7 @@ LNG = TableSpec(
         "COST_SCOPE",
         "COST_SCOPE_CLASS",
         "STATUS",
+        "REPORTED_ON_BUDGET",
         "NOTES",
     ),
     derived_columns=(
@@ -96,6 +97,7 @@ LNG = TableSpec(
         "COST_PER_TPA_CURRENCY",
         "COST_PER_TPA_BASIS",
         "COST_GROWTH_PCT",
+        "COST_GROWTH_BASIS",
         "SCHEDULE_SLIP_MONTHS",
         "SLIP_PRECISION",
     ),
@@ -224,13 +226,20 @@ def derive_lng(row: dict[str, str]) -> dict[str, str]:
     else:
         currency, basis = "", ""
 
-    growth = None
+    growth, growth_basis = None, ""
     if (
         latest is not None
         and announced
         and row["LATEST_COST_CURRENCY"] == row["ANNOUNCED_COST_CURRENCY"]
     ):
         growth = (latest / announced - 1) * 100
+        growth_basis = "latest_vs_announced"
+    elif announced and latest is None and row.get("REPORTED_ON_BUDGET") == "true":
+        # A reported outcome establishes zero overrun without inventing a final cost.
+        growth, growth_basis = 0.0, "reported_on_budget"
+
+    if row["STATUS"] != "operating":
+        growth_basis = "provisional"
 
     slip, precision = slip_months(row["STARTUP_PLANNED"], row["STARTUP_ACTUAL"])
     return {
@@ -238,6 +247,7 @@ def derive_lng(row: dict[str, str]) -> dict[str, str]:
         "COST_PER_TPA_CURRENCY": currency,
         "COST_PER_TPA_BASIS": basis,
         "COST_GROWTH_PCT": _fmt(growth, 1),
+        "COST_GROWTH_BASIS": growth_basis,
         "SCHEDULE_SLIP_MONTHS": "" if slip is None else str(slip),
         "SLIP_PRECISION": precision,
     }
@@ -332,6 +342,14 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(f"{rid}: bad COST_SCOPE_CLASS")
         if row["STATUS"] not in ENUMS["LNG_STATUS"]:
             errors.append(f"{rid}: bad STATUS")
+        if row["REPORTED_ON_BUDGET"]:
+            if row["REPORTED_ON_BUDGET"] not in ENUMS["BOOL"]:
+                errors.append(f"{rid}: REPORTED_ON_BUDGET must be true, false or blank")
+            if row["STATUS"] != "operating" or not row["ANNOUNCED_COST_MM"] or row["LATEST_COST_MM"]:
+                errors.append(
+                    f"{rid}: REPORTED_ON_BUDGET requires an operating project "
+                    "with an announced cost and no numeric latest cost"
+                )
         # Blank is allowed (not public); a value must be in range.
         cap = _num(row["CAPACITY_MTPA"])
         if cap is not None and not 0 < cap <= 40:

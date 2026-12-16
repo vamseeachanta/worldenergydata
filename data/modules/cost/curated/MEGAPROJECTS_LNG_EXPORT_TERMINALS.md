@@ -2,7 +2,7 @@
 
 [Table](megaprojects_lng_export_terminals.csv) · [Sources](megaprojects_lng_export_terminals_sources.csv) · Loader: `worldenergydata.cost.megaprojects`
 
-**Accessed:** 2026-12-15. **Rows:** 38 projects. **Source rows:** 90.
+The table covers 38 projects and 93 source records accessed on 15 and 16 December 2026.
 
 A reference class of public cost and schedule figures for LNG export
 (liquefaction) projects with a final investment decision (FID) in 2005 or
@@ -34,12 +34,14 @@ projects cost, what goes into the cost, and what constrains them.
 | `STARTUP_PLANNED` | First LNG or first cargo as planned at FID, `YYYY` or `YYYY-MM`. |
 | `STARTUP_ACTUAL` | First LNG production or first cargo, whichever the source states, `YYYY` or `YYYY-MM`. `NOTES` gives both when known. |
 | `ANNOUNCED_COST_MM` | Cost stated at or near FID, millions of `ANNOUNCED_COST_CURRENCY`. |
+| `ANNOUNCED_COST_CURRENCY`, `LATEST_COST_CURRENCY` | Three-letter currency codes for each amount. Where the operator published a conversion, `NOTES` identifies the original amount and the exchange rate. |
 | `ANNOUNCED_COST_MONEY_YEAR` | Year the figure was stated. Figures are nominal (money of that year). Blank when the statement date is unknown. |
 | `ANNOUNCED_COST_IS_ESTIMATE` | `true` for a third party or press estimate, an "about" or "more than" figure, a range midpoint, a financing package used as a cost proxy, or a figure seen only in a headline or search summary. `false` for a specific operator or filing figure. |
 | `LATEST_COST_*` | Final or latest reported cost, same conventions. Blank when no figure distinct from the announced one is public. |
 | `COST_SCOPE` | What the cost covers, in words. |
 | `COST_SCOPE_CLASS` | `integrated_upstream` (fields, pipelines and plant), `liquefaction_plant` (plant, its storage and marine works, and any dedicated feed pipeline), `epc_only` (an EPC contract value), or `unknown`. |
 | `STATUS` | `operating`, `partially_operating`, `under_construction` or `suspended`, as of the latest source. |
+| `REPORTED_ON_BUDGET` | For an operating project with an announced budget and no exact latest cost, `true` means the operator reported completion on budget. Use `false` for an explicit overrun and leave blank without a reported outcome. |
 | `NOTES` | Caveats, conflicts between sources, and where a figure rests on a weak source. |
 
 ### Derived columns
@@ -51,14 +53,17 @@ the tests. Recompute after editing with
 | Field | Rule |
 |---|---|
 | `COST_PER_TPA` | Cost in millions divided by `CAPACITY_MTPA`, which gives currency units per tonne per annum of capacity, rounded to whole units. Uses the latest cost when public, otherwise the announced cost. Blank when cost or capacity is blank. |
-| `COST_PER_TPA_CURRENCY` | Currency of the cost used. No exchange rate is applied anywhere. |
+| `COST_PER_TPA_CURRENCY` | Currency of the cost used. The loader applies no exchange rate. |
 | `COST_PER_TPA_BASIS` | `latest` or `announced`. |
-| `COST_GROWTH_PCT` | `(latest / announced - 1) * 100`, only when both are public in the same currency. |
+| `COST_GROWTH_PCT` | `(latest / announced - 1) * 100` for two amounts in the same currency. A cited on-budget outcome counts as 0.0% when the exact latest amount is unavailable. Otherwise blank. |
+| `COST_GROWTH_BASIS` | `provisional` for any project still under construction, partially operating or suspended, even if growth is blank. Operating projects use `latest_vs_announced` for two amounts in the same currency or `reported_on_budget` for a 0.0% result based on the operator's statement. Blank if growth is unknown for an operating project. |
 | `SCHEDULE_SLIP_MONTHS` | Months from `STARTUP_PLANNED` to `STARTUP_ACTUAL`. Exact when both are at month precision. When either is year only, 12 times the year difference. |
 | `SLIP_PRECISION` | `month` or `year`, telling which rule was used. |
 
-Example: Gorgon, 54,000 USD million latest cost over 15.6 mtpa gives 3,462
-USD per tpa; growth from 37,000 is 45.9 percent.
+At Gorgon, Chevron translated its AUD 43 billion FID estimate to USD 37 billion
+at the 11 September 2009 rate. Western Australia reported USD 54 billion at
+first shipment. That gives USD 3,462 per tpa and 45.9% growth in USD, which
+includes exchange rate effects.
 
 ## Reading the numbers
 
@@ -68,8 +73,18 @@ USD per tpa; growth from 37,000 is 45.9 percent.
   between 556 and 1,061 USD per tpa. That gap is mostly scope, not efficiency.
 * **Financing is not cost.** Plaquemines, Rio Grande and CP2 figures are
   project financing packages, used as a proxy and flagged in `COST_SCOPE`.
-* **Freeport's negative growth is a scope change**, from an estimate that
-  included financing and acquisition to a facility cost.
+* **Check the growth basis.** Exclude `provisional` rows from completed-project
+  comparisons. Even for an operating plant, the latest figure can be a budget
+  revision. The estimate flags describe the source and precision of a figure.
+  For example, Woodside's Q2 2024 estimate implies 4.2% provisional growth
+  for Scarborough.
+* **Freeport** budgeted USD 12.5 billion for all three trains, including
+  owner's costs and interest during construction. The separate USD 3 billion
+  funding package is excluded. The USD 13.5 billion facility figure at full
+  operation gives 8.0% growth.
+* **Yamal** reached full capacity on budget according to NOVATEK. Its 0.0%
+  records that statement. The latest amount stays blank and cost per tpa
+  uses the USD 26.9 billion FID budget.
 * **Nominal money.** No escalation has been applied. A 2009 dollar and a 2025
   dollar sit in the same column; use `ANNOUNCED_COST_MONEY_YEAR` to escalate.
 * **Year precision slip** is coarse: planned 2016 and actual October 2018 both
@@ -90,7 +105,7 @@ USD per tpa; growth from 37,000 is 45.9 percent.
   Nigeria LNG Train 7.
 * **No FID year:** Angola LNG, Peru LNG, Greater Tortue Ahmeyim.
 * **Planned start-up** is blank for most rows, so schedule slip is available
-  for only 13 rows.
+  for only 14 rows.
 * **Primary filings not mined.** Cheniere and Sempra 10-K cost tables, DOE and
   FERC dockets would settle several US rows.
 * **Not covered:** Pluto Train 1, Sabine Pass Stage 5, Snohvit (FID before
