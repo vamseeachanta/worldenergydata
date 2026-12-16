@@ -1,7 +1,6 @@
 # ABOUTME: Link-graph gate (issue #850) — builds the public site in-process to a
 # ABOUTME: tmp dir, then asserts existence, resolution, exact trails, reachability.
 
-import csv
 import importlib.util
 import json
 import posixpath
@@ -377,27 +376,54 @@ def test_concept_fdp_links(public):
 
 
 def test_landman_lease_panel(public):
-    # #951: all 10 LT fields carry a landman panel; 20 leases total; field-level
-    # blocks only (NO per-lease block — false-precision guard); placeholders link
-    # the ingest issue.
-    fields = _explorer(public)["fields"]
-    total = 0
-    for fid, f in fields.items():
-        lm = f["landman"]
-        assert lm and lm["leases"], fid
-        assert lm["blocks"] and lm["ingest_issue"] == 959
-        assert "per_lease_block" in lm["pending"]
-        for r in lm["leases"]:
-            assert "block" not in r  # never a per-lease block
-        total += lm["n_leases"]
-    assert total == 20, f"expected 20 LT leases, got {total}"
-    # Every canonical LT lease resolves through the registry.
-    from worldenergydata.common.fields_registry import load_fields
+    """Every BSEE lease must reach the right field in both published payloads."""
+    from worldenergydata.common.fields_registry import load_fields, normalize_lease
+    from worldenergydata.field_development.lens_availability import lens_availability
 
     registry = load_fields()
-    for fid, f in fields.items():
-        for r in f["landman"]["leases"]:
-            assert registry.by_lease(r["lease_num"]) == fid, r["lease_num"]
+    directory = REPO / "data/modules/bsee/leases"
+    leases = {
+        r["lease_num"]: r for r in json.loads((directory / "leases.json").read_text())
+    }
+    panels = {
+        r["lease_num"]: r
+        for r in json.loads((directory / "panel_values.json").read_text())
+    }
+    fields = _explorer(public)["fields"]
+    assert len(fields) == 10
+    seen = []
+    for fid, field in fields.items():
+        lm = field["landman"]
+        poster = (public / f"lifecycle/{fid}_lifecycle.html").read_text()
+        embedded = re.search(r"const FIELD = (\{.*?\n\});", poster, re.DOTALL)
+        assert embedded and json.loads(embedded.group(1))["landman"] == lm
+        assert lm["pending"] == ["lease_type", "operator_of_record_history"]
+        availability = lens_availability(fid, field, registry=registry)
+        assert availability["landman"]["missing_dimensions"] == lm["pending"]
+        assert lm["n_leases"] == len(lm["leases"]) > 0
+        for row in lm["leases"]:
+            number = normalize_lease(row["lease_num"])
+            assert registry.by_lease(number) == fid
+            lease, panel = leases[number], panels[number]
+            for key in (
+                "area_block",
+                "status",
+                "effective_date",
+                "operator",
+                "royalty_system",
+            ):
+                assert row[key] == lease[key]
+            for key in ("expiration_date", "expected_expiration_date"):
+                assert row[key] == panel[key]
+            owners = row["working_interest"]
+            assert [o["gwi_pct"] for o in owners] == lease["gwi_pct"]
+            assert [o["approval_date"] for o in owners] == lease["approval_date"]
+            assert [o["name"] for o in owners] == [
+                o["owner_name"] for o in panel["current_owners"]
+            ]
+            seen.append(number)
+    assert len(seen) == 20
+    assert sorted(seen) == sorted(leases) == sorted(panels)
 
 
 def test_every_well_has_a_page(public):

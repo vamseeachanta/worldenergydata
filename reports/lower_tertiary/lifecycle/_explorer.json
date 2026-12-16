@@ -181,7 +181,39 @@
             "lease_num": "G16942",
             "lease_name": "Big Foot",
             "water_depth_ft": 5190,
-            "dev_system": "dry"
+            "dev_system": "dry",
+            "area_block": "WR029",
+            "status": "PROD",
+            "effective_date": "1996-09-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-08-31",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 27.5,
+                "approval_date": "2026-07-28"
+              },
+              {
+                "name": "ME Bigfoot, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2026-07-28"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 60.0,
+                "approval_date": "2026-07-28"
+              }
+            ]
           }
         ],
         "n_leases": 1,
@@ -208,15 +240,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "eTLP",
@@ -470,13 +498,77 @@
             "lease_num": "G31751",
             "lease_name": "Anchor",
             "water_depth_ft": 5080,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "GC806",
+            "status": "UNIT",
+            "effective_date": "2008-03-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2018-02-28",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS13",
+            "working_interest": [
+              {
+                "name": "TEP Anchor, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2020-01-27"
+              },
+              {
+                "name": "TotalEnergies E&P USA, Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 24.64,
+                "approval_date": "2020-01-27"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 62.86,
+                "approval_date": "2020-01-27"
+              }
+            ]
           },
           {
             "lease_num": "G31752",
             "lease_name": "Anchor",
             "water_depth_ft": 5080,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "GC807",
+            "status": "UNIT",
+            "effective_date": "2008-03-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2018-02-28",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS12",
+            "working_interest": [
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 62.86,
+                "approval_date": "2020-01-27"
+              },
+              {
+                "name": "TEP Anchor, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2020-01-27"
+              },
+              {
+                "name": "TotalEnergies E&P USA, Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 24.64,
+                "approval_date": "2020-01-27"
+              }
+            ]
           }
         ],
         "n_leases": 2,
@@ -503,15 +595,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",
@@ -732,13 +820,56 @@
             "lease_num": "G16965",
             "lease_name": "Cascade",
             "water_depth_ft": 8200,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR206",
+            "status": "UNIT",
+            "effective_date": "1996-08-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-07-31",
+            "operator": [
+              "Murphy Exploration & Production Company - USA"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "MP Gulf of Mexico, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 100.0,
+                "approval_date": "2019-03-15"
+              }
+            ]
           },
           {
             "lease_num": "G16997",
             "lease_name": "Chinook",
             "water_depth_ft": 8900,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR469",
+            "status": "UNIT",
+            "effective_date": "1996-08-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-07-31",
+            "operator": [
+              "Murphy Exploration & Production Company - USA"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "MP Gulf of Mexico, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 66.67,
+                "approval_date": "2019-12-03"
+              },
+              {
+                "name": "Murphy Exploration & Production Company - USA",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 33.33,
+                "approval_date": "2019-12-03"
+              }
+            ]
           }
         ],
         "n_leases": 2,
@@ -752,15 +883,11 @@
         "operator": "MP Gulf of Mexico LLC (Murphy EXPRO)",
         "working_interest": [],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "FPSO",
@@ -999,37 +1126,292 @@
             "lease_num": "G17015",
             "lease_name": "St Malo",
             "water_depth_ft": 6820,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR758",
+            "status": "UNIT",
+            "effective_date": "1996-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-06-30",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "TEP Jack, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 50.0,
+                "approval_date": "2010-03-05"
+              }
+            ]
           },
           {
             "lease_num": "G17016",
             "lease_name": "St Malo",
             "water_depth_ft": 6820,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR759",
+            "status": "UNIT",
+            "effective_date": "1996-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-06-30",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "TEP Jack, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 50.0,
+                "approval_date": "2010-03-05"
+              }
+            ]
           },
           {
             "lease_num": "G18745",
             "lease_name": "St Malo",
             "water_depth_ft": 6820,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR634",
+            "status": "UNIT",
+            "effective_date": "1997-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2007-06-30",
+            "operator": [
+              "Union Oil Company of California"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 21.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Union Oil Company of California",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 38.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "MP Gulf of Mexico, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Eni Petroleum US LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Exxon Mobil Corporation",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              }
+            ]
           },
           {
             "lease_num": "G18753",
             "lease_name": "St Malo",
             "water_depth_ft": 6820,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR677",
+            "status": "UNIT",
+            "effective_date": "1997-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2007-06-30",
+            "operator": [
+              "Union Oil Company of California"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Eni Petroleum US LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Union Oil Company of California",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 38.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 21.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Exxon Mobil Corporation",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "MP Gulf of Mexico, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2019-02-12"
+              }
+            ]
           },
           {
             "lease_num": "G20394",
             "lease_name": "St Malo",
             "water_depth_ft": 6820,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR802",
+            "status": "UNIT",
+            "effective_date": "1998-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2008-06-30",
+            "operator": [
+              "Chevron U.S.A. Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "TEP Jack, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 50.0,
+                "approval_date": "2010-03-05"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2010-03-05"
+              }
+            ]
           },
           {
             "lease_num": "G21245",
             "lease_name": "Jack",
             "water_depth_ft": 7240,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR678",
+            "status": "UNIT",
+            "effective_date": "1999-07-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2009-06-30",
+            "operator": [
+              "Union Oil Company of California"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Chevron U.S.A. Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 12.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "MP Gulf of Mexico, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 25.0,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 21.5,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Exxon Mobil Corporation",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Eni Petroleum US LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 1.25,
+                "approval_date": "2019-02-12"
+              },
+              {
+                "name": "Union Oil Company of California",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 38.5,
+                "approval_date": "2019-02-12"
+              }
+            ]
           }
         ],
         "n_leases": 6,
@@ -1042,15 +1424,11 @@
         "operator": "Chevron",
         "working_interest": [],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",
@@ -1308,7 +1686,32 @@
             "lease_num": "G20351",
             "lease_name": "Julia",
             "water_depth_ft": 7335,
-            "dev_system": "tieback15"
+            "dev_system": "tieback15",
+            "area_block": "WR584",
+            "status": "UNIT",
+            "effective_date": "1998-06-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2008-05-31",
+            "operator": [
+              "Exxon Mobil Corporation"
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Exxon Mobil Corporation",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 50.0,
+                "approval_date": "2009-01-26"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 50.0,
+                "approval_date": "2009-01-26"
+              }
+            ]
           }
         ],
         "n_leases": 1,
@@ -1330,15 +1733,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Subsea tieback",
@@ -1569,13 +1968,49 @@
             "lease_num": "G19555",
             "lease_name": "Kaskida",
             "water_depth_ft": 5860,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "KC336",
+            "status": "UNIT",
+            "effective_date": "1997-12-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2007-11-30",
+            "operator": [
+              "BP Exploration & Production Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "BP Exploration & Production Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 100.0,
+                "approval_date": "2011-07-26"
+              }
+            ]
           },
           {
             "lease_num": "G25792",
             "lease_name": "Kaskida",
             "water_depth_ft": 5860,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "KC292",
+            "status": "UNIT",
+            "effective_date": "2003-12-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2014-11-30",
+            "operator": [
+              "BP Exploration & Production Inc."
+            ],
+            "royalty_system": "RS F",
+            "working_interest": [
+              {
+                "name": "BP Exploration & Production Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 100.0,
+                "approval_date": "2011-08-03"
+              }
+            ]
           }
         ],
         "n_leases": 2,
@@ -1593,15 +2028,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",
@@ -1802,13 +2233,63 @@
             "lease_num": "G30876",
             "lease_name": "North Platte",
             "water_depth_ft": 5840,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "GB959",
+            "status": "UNIT",
+            "effective_date": "2006-12-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2017-03-22",
+            "operator": [
+              "Shell Offshore Inc."
+            ],
+            "royalty_system": "RS3",
+            "working_interest": [
+              {
+                "name": "Shell Offshore Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 51.0,
+                "approval_date": "2022-07-20"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 49.0,
+                "approval_date": "2022-07-20"
+              }
+            ]
           },
           {
             "lease_num": "G32460",
             "lease_name": "North Platte",
             "water_depth_ft": 4230,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "GB958",
+            "status": "UNIT",
+            "effective_date": "2008-06-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2018-05-31",
+            "operator": [
+              "Shell Offshore Inc."
+            ],
+            "royalty_system": "RS18",
+            "working_interest": [
+              {
+                "name": "Shell Offshore Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 51.0,
+                "approval_date": "2022-07-20"
+              },
+              {
+                "name": "Equinor US Offshore EP LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 49.0,
+                "approval_date": "2022-07-20"
+              }
+            ]
           }
         ],
         "n_leases": 2,
@@ -1833,15 +2314,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",
@@ -2066,13 +2543,91 @@
             "lease_num": "G25232",
             "lease_name": "Shenandoah",
             "water_depth_ft": 5840,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "WR052",
+            "status": "UNIT",
+            "effective_date": "2003-06-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2014-05-31",
+            "operator": [
+              "BOE Exploration & Production LLC"
+            ],
+            "royalty_system": "RS F",
+            "working_interest": [
+              {
+                "name": "Beacon II Exploration LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 10.95,
+                "approval_date": "2021-09-30"
+              },
+              {
+                "name": "HEQ Blue Ridge, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 20.0,
+                "approval_date": "2021-09-30"
+              },
+              {
+                "name": "ShenHai, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 49.0,
+                "approval_date": "2021-09-30"
+              },
+              {
+                "name": "Beacon Offshore Energy Development LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 20.05,
+                "approval_date": "2021-09-30"
+              }
+            ]
           },
           {
             "lease_num": "G31938",
             "lease_name": "Shenandoah",
             "water_depth_ft": 5800,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "WR051",
+            "status": "UNIT",
+            "effective_date": "2007-12-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2017-11-30",
+            "operator": [
+              "BOE Exploration & Production LLC"
+            ],
+            "royalty_system": "RS12",
+            "working_interest": [
+              {
+                "name": "Beacon II Exploration LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 10.95,
+                "approval_date": "2021-10-01"
+              },
+              {
+                "name": "HEQ Blue Ridge, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 20.0,
+                "approval_date": "2021-10-01"
+              },
+              {
+                "name": "Beacon Offshore Energy Development LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 20.05,
+                "approval_date": "2021-10-01"
+              },
+              {
+                "name": "ShenHai, LLC",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 49.0,
+                "approval_date": "2021-10-01"
+              }
+            ]
           }
         ],
         "n_leases": 2,
@@ -2099,15 +2654,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",
@@ -2354,7 +2905,25 @@
             "lease_num": "G17001",
             "lease_name": "Stones",
             "water_depth_ft": 9525,
-            "dev_system": "subsea15"
+            "dev_system": "subsea15",
+            "area_block": "WR508",
+            "status": "UNIT",
+            "effective_date": "1996-06-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2006-05-31",
+            "operator": [
+              "Shell Offshore Inc."
+            ],
+            "royalty_system": "RS C",
+            "working_interest": [
+              {
+                "name": "Shell Offshore Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 100.0,
+                "approval_date": "2013-06-28"
+              }
+            ]
           }
         ],
         "n_leases": 1,
@@ -2371,15 +2940,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "FPSO",
@@ -2601,7 +3166,25 @@
             "lease_num": "G25782",
             "lease_name": "Tiber",
             "water_depth_ft": 4130,
-            "dev_system": "subsea20"
+            "dev_system": "subsea20",
+            "area_block": "KC102",
+            "status": "UNIT",
+            "effective_date": "2003-12-01",
+            "expiration_date": null,
+            "expected_expiration_date": "2014-11-30",
+            "operator": [
+              "BP Exploration & Production Inc."
+            ],
+            "royalty_system": "RS E",
+            "working_interest": [
+              {
+                "name": "BP Exploration & Production Inc.",
+                "group": null,
+                "aliquot": "1",
+                "gwi_pct": 100.0,
+                "approval_date": "2018-12-19"
+              }
+            ]
           }
         ],
         "n_leases": 1,
@@ -2618,15 +3201,11 @@
           }
         ],
         "pending": [
-          "status",
-          "effective_date",
-          "expiration_date",
           "lease_type",
-          "per_lease_block",
-          "per_lease_working_interest",
           "operator_of_record_history"
         ],
-        "ingest_issue": 959
+        "ingest_issue": 959,
+        "bsee_retrieved": "2026-10-11"
       },
       "concept": {
         "type": "Semisub FPU",

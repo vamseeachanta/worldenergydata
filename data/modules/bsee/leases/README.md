@@ -3,32 +3,34 @@
 Scope: issue 959.
 The extract contains the 20 Lower Tertiary leases assigned to the 10 lifecycle
 poster fields in the canonical registry. All 20 resolve through `by_lease`.
-Raw packages remain in caller-configured external storage; no full raw ZIP is
-committed. The source manifest records URLs, UTC retrieval times, SHA-256,
-byte sizes and the source disclaimer. No source update date is inferred.
+Downloads go to a new, Git-ignored `data/modules/bsee/zip/leases/<UTC>/`
+directory per run. Use `--raw-dir` or `BSEE_LEASE_RAW_DIR` to choose another
+location. The original raw ZIPs remain in external storage. The source manifest
+records URLs, UTC retrieval times, SHA-256, byte sizes and the source disclaimer.
 
 ## Reproduction
 
-Set `BSEE_LEASE_RAW_DIR` to a new directory on the data disk. With the repository
-Python environment and BSEE/core packages available, run:
+Run the comparison first. To regenerate the local extract, set
+`BSEE_LEASE_RAW_DIR` to that run's directory and reuse the saved copies.
 
 ```bash
 uv run python scripts/bsee/fetch_leases.py
-uv run python scripts/bsee/fetch_leases.py --update-manifest
-uv run python scripts/bsee/fetch_leases.py --from-saved
+export BSEE_LEASE_RAW_DIR="data/modules/bsee/zip/leases/<UTC>"
+uv run python scripts/bsee/fetch_leases.py --from-saved --update-manifest
+uv run python scripts/lower_tertiary/build_lifecycle_posters.py
+uv run python scripts/audit/data_freshness_scorecard.py
 ```
 
-The committed manifest was emitted by the script during one paced retrieval on
-2026-10-11: the discovery page, disclaimer, one schema-listed layout per table,
-and four archives (ten files). The first command writes its run manifest beside
-the external raw files and reports differences in names, URLs, sizes and SHA-256
-against the committed manifest; it changes no curated files. Use a separate new
-raw directory for the explicit `--update-manifest` command, which replaces the
-committed manifest and regenerates the extract. `--from-saved` verifies those
-saved archives and regenerates all derived outputs, including the HTML table,
-offline; combining it with `--update-manifest` rebuilds the source manifest from
-verified saved files and their original provenance without a retrieval. Observation timestamps describe this retrieval, not
-database freshness.
+The 2026-10-11 retrieval captured the discovery page, disclaimer, four layouts
+and four archives. The first command writes a run manifest beside the raw files
+and compares names, URLs, sizes and SHA-256 against the committed manifest.
+Replace `<UTC>` with the new directory name. Combining `--from-saved` and
+`--update-manifest` verifies those files, rebuilds the source manifest
+from the saved provenance, and regenerates the extract and HTML table offline.
+
+Use `--from-saved` alone to reproduce an extract against the committed manifest.
+Use `--update-manifest` alone with a new directory for a fresh retrieval and
+immediate extract replacement.
 
 A normal run exits 0 when sources agree and 2 when the file set, address, size,
 or digest differs (including a missing curated manifest). Only the discovery
@@ -83,17 +85,18 @@ not a legal document or for navigational use. No explicit license grant is state
 on the download page. This snapshot is public research evidence; legal title and
 current commercial interests are not established solely by these downloads.
 
-## Deferred integration
+## Landman panels and freshness
 
-Panel wiring remains outside this PR: status, lease effective date, actual versus
-expected expiration, individual lease block, and owner/group-specific working
-interest. Exact available values are in `leases.json` and `panel_values.json`.
+The lifecycle builder joins `leases.json` and `panel_values.json` by normalized
+lease number for the ten posters and `_explorer.json`. Both views use the same
+renderer. The snapshot gives expected dates for all 20 leases and leaves every
+actual expiration blank. Field partner shares and registry blocks stay separate
+from each lease's current gross interests and block.
 
-The download/provenance helper overlaps conceptually with
-[PR 1155](https://github.com/vamseeachanta/worldenergydata/pull/1155); consolidation
-will follow both additions. Shared `data/modules/bsee/README.md`, `DATA_DICTIONARY.md`, `schema.yaml`,
-`_metadata.json`, and freshness-scorecard integration remain deferred until the
-parallel BSEE work merges. No panel or registry configuration is changed here.
+The freshness scorecard records the completed retrieval and lease count under
+`snapshots["bsee/leases"]`. The manifest records retrieval time only, so
+source freshness remains unknown. The module scheduler date is
+independent of this snapshot.
 
 Offline fixtures are short recorded slices of the downloaded packages. The
 fixed-width lease row is stored in a small fixture ZIP to retain source padding.

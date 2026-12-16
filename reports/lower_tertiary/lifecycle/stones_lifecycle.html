@@ -102,6 +102,12 @@
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
 
+  #f-landman { font-size:13px; }
+  #f-landman table { width:100%; border-collapse:collapse; margin-bottom:8px; }
+  #f-landman :is(th,td) { text-align:left; vertical-align:top; padding:6px 12px 6px 0;
+    border-bottom:1px solid var(--line); white-space:nowrap; }
+  #f-landman :is(p,th,small,a) { color:var(--muted); }
+
   /* ---- Calendar timeline ---- */
   .tl { position: relative; min-width: 760px; height: 132px; margin-top: 6px; }
   .tl-axis { position: absolute; left: 0; right: 0; top: 92px; height: 2px;
@@ -560,7 +566,25 @@ const FIELD = {
         "lease_num": "G17001",
         "lease_name": "Stones",
         "water_depth_ft": 9525,
-        "dev_system": "subsea15"
+        "dev_system": "subsea15",
+        "area_block": "WR508",
+        "status": "UNIT",
+        "effective_date": "1996-06-01",
+        "expiration_date": null,
+        "expected_expiration_date": "2006-05-31",
+        "operator": [
+          "Shell Offshore Inc."
+        ],
+        "royalty_system": "RS C",
+        "working_interest": [
+          {
+            "name": "Shell Offshore Inc.",
+            "group": null,
+            "aliquot": "1",
+            "gwi_pct": 100.0,
+            "approval_date": "2013-06-28"
+          }
+        ]
       }
     ],
     "n_leases": 1,
@@ -577,15 +601,11 @@ const FIELD = {
       }
     ],
     "pending": [
-      "status",
-      "effective_date",
-      "expiration_date",
       "lease_type",
-      "per_lease_block",
-      "per_lease_working_interest",
       "operator_of_record_history"
     ],
-    "ingest_issue": 959
+    "ingest_issue": 959,
+    "bsee_retrieved": "2026-10-11"
   },
   "concept": {
     "type": "FPSO",
@@ -749,28 +769,53 @@ if (FIELD.architecture) {
     `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">${body}</section>`;
 }
 
-// Lease & landman panel (#951). Real: lease id, water depth, dev system, blocks,
-// operator, partner WI. Placeholders (status/dates/per-lease block/WI) LINK the
-// BSEE lease ingest issue — grabbable work, never a blank cell.
+// Inlined into both offline posters and the Explorer by their builders.
+function renderLandman(panel) {
+  const text = value => String(value ?? "Not reported").replace(/[&<>]/g, c =>
+    ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+  const owners = row => (row.working_interest || []).map(owner => {
+    const group = owner.group == null ? "" : " · group " + text(owner.group);
+    const aliquot = owner.aliquot == null ? "" : " · aliquot " + text(owner.aliquot);
+    const pct = owner.gwi_pct == null ? "Not reported" : text(owner.gwi_pct) + "%";
+    return `<div><b>${pct}</b> ${text(owner.name ?? owner.name_reason)}<small>${group}${aliquot}</small></div>`;
+  }).join("") || "Not reported";
+  const rows = panel.leases.map(row => {
+    const actual = row.expiration_date
+      ? `Actual ${text(row.expiration_date)}` : "No actual date reported";
+    const expected = row.expected_expiration_date
+      ? `<br>Expected ${text(row.expected_expiration_date)}` : "";
+    const depth = row.water_depth_ft == null
+      ? "Not reported" : text(row.water_depth_ft.toLocaleString()) + " ft";
+    return `<tr>
+      <td><b>${text(row.lease_num)}</b><br>${text(row.area_block)}</td>
+      <td>${depth}<br>${text(row.dev_system)}</td>
+      <td>${text(row.status)}</td><td>${text(row.effective_date)}</td>
+      <td>${actual}${expected}</td>
+      <td>${owners(row)}</td>
+    </tr>`;
+  }).join("");
+  const partners = (panel.working_interest || []).map(w =>
+    `${text(w.name)} ${text(w.wi)}%${w.operator ? " (op)" : ""}`).join(" · ");
+  const note = panel.block_note ? ` (${text(panel.block_note)})` : "";
+  const source = panel.bsee_retrieved
+    ? `<a href="https://www.data.bsee.gov/Main/Leasing.aspx">BSEE Lease Data and Lease Owner</a>
+       · Retrieved ${text(panel.bsee_retrieved)} · Expected dates do not establish expiration.`
+    : "BSEE lease details unavailable";
+  return `<p>Field operator <b>${text(panel.operator)}</b>${partners ? " · Field WI " + partners : ""}
+      · Field blocks ${text(panel.blocks.join(", "))}${note}</p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Lease / block</th><th>Depth / system</th><th>Status</th>
+        <th>Effective</th><th>Expiration</th><th>Gross working interest by lease owner</th>
+      </tr></thead><tbody>${rows}</tbody>
+    </table></div><small>${source}</small>`;
+}
+
 if (FIELD.landman) {
-  const L = FIELD.landman;
-  const iss = `https://github.com/vamseeachanta/worldenergydata/issues/${L.ingest_issue}`;
-  const ph = `<a href="${iss}" style="color:var(--muted)">— pending</a>`;
-  const rows = L.leases.map(r =>
-    `<tr><td>${r.lease_num}</td><td>${r.water_depth_ft ? r.water_depth_ft.toLocaleString()+" ft" : ph}</td>`
-    + `<td>${r.dev_system || ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td></tr>`).join("");
-  const wi = (L.working_interest || []).map(w =>
-    `${w.name} ${w.wi}%${w.operator ? " (op)" : ""}`).join(" · ");
   $("f-landman").innerHTML =
-    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">`
-    + `<h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>`
-    + `<p style="margin:0 0 4px;font-size:13px;color:var(--muted)">Operator <b>${L.operator||"—"}</b>`
-    + `${wi ? " · WI " + wi : ""} · Blocks ${L.blocks.join(", ")}${L.block_note ? " ("+L.block_note+")" : ""}</p>`
-    + `<p style="margin:0 0 10px;font-size:12px;color:var(--muted)">Lease status, dates, per-lease block &amp; working interest pending the `
-    + `<a href="${iss}">BSEE lease-data ingest (#${L.ingest_issue})</a> — contributions welcome.</p>`
-    + `<div class="scrollx"><table style="width:100%;border-collapse:collapse;font-size:12.5px">`
-    + `<thead><tr style="text-align:left;color:var(--muted)"><th>Lease</th><th>Water depth</th><th>Dev system</th>`
-    + `<th>Status</th><th>Effective</th><th>Expiration</th><th>WI</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">
+      <h3 style="margin:0;font-size:15px">Lease &amp; landman</h3>
+      ${renderLandman(FIELD.landman)}
+    </section>`;
 }
 
 $("f-metrics").innerHTML = FIELD.metrics.map(m =>

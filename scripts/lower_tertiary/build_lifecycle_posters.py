@@ -22,7 +22,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from pathlib import Path
@@ -41,6 +40,7 @@ from worldenergydata.field_development.host_text_classifier import (  # noqa: E4
 from worldenergydata.field_development.hpht_risk import classify_hpht  # noqa: E402
 from worldenergydata.field_development.landman import (  # noqa: E402
     build_landman,
+    load_lease_snapshot,
 )
 from worldenergydata.field_development.layout import render_layout  # noqa: E402
 from worldenergydata.field_development.portfolio_concepts import (  # noqa: E402
@@ -78,10 +78,8 @@ _DECOM_ROWS = _load_decom_rows()
 REFERENCE_YEAR = 2026.5  # Legacy decimal-year fallback, independent of the clock.
 FIELDS_REGISTRY = load_fields()
 
-# BSEE lease attributes for the landman panel (#951). Committed source is the
-# FDAS V30 lease workbook (name/depth/dev-system only); status/dates/WI/block are
-# placeholders linking the ingest issue below. Build-time only (pandas); the
-# published site just copies the frozen posters + _explorer.json.
+# Public BSEE records are independent of the optional depth/dev workbook.
+_LEASE_DIR = _SRC.parent / "data/modules/bsee/leases"
 _LEASE_INGEST_ISSUE = 959
 # FDP-authoring backlog for the 7 LT fields without a portfolio page (#759).
 _FDP_INGEST_ISSUE = 962
@@ -152,6 +150,9 @@ def _load_lease_rows() -> dict:
 
 
 _LEASE_ROWS = _load_lease_rows()
+_BSEE_ROWS, _BSEE_RETRIEVED = (
+    load_lease_snapshot(_LEASE_DIR) if _LEASE_DIR.exists() else ({}, None)
+)
 
 PHASE_KEYS = [
     "acquire",
@@ -439,6 +440,8 @@ def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
             _LEASE_ROWS,
             _LEASE_INGEST_ISSUE,
             registry_field.bsee_block_note,
+            _BSEE_ROWS,
+            _BSEE_RETRIEVED,
         ),
         "concept": build_concept(
             concept_label=concept_label,
@@ -459,6 +462,10 @@ def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
 
 def render(field: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
+    if "/*__LANDMAN_JS__*/" in tpl:
+        tpl = tpl.replace(
+            "/*__LANDMAN_JS__*/", (HERE / "landman.js").read_text(encoding="utf-8")
+        )
     # JSON strings remain data when embedded in an HTML script element.
     payload = (
         json.dumps(field, indent=2, ensure_ascii=False)

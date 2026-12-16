@@ -31,7 +31,7 @@ from worldenergydata.common.fields_registry import load_fields  # noqa: E402
 
 # Field identity resolves through THE canonical registry (config/fields.yml via
 # worldenergydata.common.fields_registry) — no local name→id map lives here (#755).
-from worldenergydata.field_development.data_availability import require_available_source
+from worldenergydata.field_development.data_availability import require_available_source  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/field-atlas"
 ROSTER = HERE / "_roster.json"
@@ -55,6 +55,10 @@ def build() -> str:
         countries = json.loads(FEED.read_text(encoding="utf-8")).get("countries", [])
     countries_json = json.dumps(countries, ensure_ascii=False)
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    landman = HERE.parent / "lower_tertiary/lifecycle/landman.js"
+    template = template.replace(
+        "/*__LANDMAN_JS__*/", landman.read_text(encoding="utf-8")
+    )
     return site_nav.inject_for(
         template.replace("__ROSTER_JSON__", roster_json).replace(
             "__COUNTRIES_JSON__", countries_json

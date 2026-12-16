@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from worldenergydata.common.fields_registry import FieldsRegistry
+from worldenergydata.common.fields_registry import FieldsRegistry, normalize_lease
 
 Row = dict[str, Any]
 
@@ -113,7 +113,7 @@ def poster_leases(registry: FieldsRegistry) -> list[str]:
     """Select the canonical Lower Tertiary lifecycle-poster lease set."""
     return sorted(
         {
-            lease
+            normalize_lease(lease)
             for field in registry.fields
             if field.surfaces.get("lifecycle_poster")
             and "lower tertiary" in field.play.lower()

@@ -169,3 +169,24 @@ def test_generated_posters_and_explorer_withhold_unresolved_shares(field_id):
     assert "NOT_EVALUATED" in poster["provenance"]
     assert any("NOT_EVALUATED" in value for _, value in poster["hostFacts"])
     assert not any(metric["k"] == "Operator WI" for metric in poster["metrics"])
+
+
+def test_public_lease_data_rebuilds_without_optional_workbook(monkeypatch):
+    builder = _load_builder()
+    monkeypatch.setattr(builder, "_LEASE_ROWS", {})
+    frozen = json.loads((FACTS_PATH.parent / "_explorer.json").read_text())["fields"]
+    for fact in _facts():
+        panel = builder.facts_to_field(fact)["landman"]
+        published = frozen[fact["id"]]["landman"]
+        assert panel["bsee_retrieved"] == published["bsee_retrieved"]
+        for row, expected in zip(panel["leases"], published["leases"], strict=True):
+            assert row["water_depth_ft"] is None
+            for key in (
+                "area_block",
+                "status",
+                "effective_date",
+                "expiration_date",
+                "expected_expiration_date",
+                "working_interest",
+            ):
+                assert row[key] == expected[key]

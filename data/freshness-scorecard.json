@@ -375,5 +375,13 @@
       "scheduler_last_success_ts": null,
       "refresh_interval_days": null
     }
+  },
+  "snapshots": {
+    "bsee/leases": {
+      "record_count": 20,
+      "retrieved_at_utc": "2026-10-11T19:45:00.888341Z",
+      "freshness_status": "unknown",
+      "source_manifest": "data/modules/bsee/leases/source_manifest.json"
+    }
   }
 }

@@ -97,6 +97,23 @@ def _fixture_readiness(project_root: Path, manifest_entry: dict[str, Any]) -> st
     return "none"
 
 
+def _snapshots(project_root: Path) -> dict[str, Any]:
+    """Track independently retrieved extracts outside module scheduler totals."""
+    directory = project_root / "data/modules/bsee/leases"
+    extract = _load_json(directory / "extract_manifest.json")
+    sources = _load_json(directory / "source_manifest.json")
+    if not extract or not sources:
+        return {}
+    return {
+        "bsee/leases": {
+            "record_count": extract["leases_ingested"],
+            "retrieved_at_utc": max(f["retrieved_at_utc"] for f in sources["files"]),
+            "freshness_status": "unknown",
+            "source_manifest": "data/modules/bsee/leases/source_manifest.json",
+        }
+    }
+
+
 def build_scorecard(
     project_root: Path, report_date: str | None = None
 ) -> dict[str, Any]:
@@ -147,6 +164,7 @@ def build_scorecard(
         "report_date": report_date,
         "module_count": len(modules),
         "modules": modules,
+        "snapshots": _snapshots(project_root),
     }
 
 
@@ -157,14 +175,20 @@ def write_markdown(scorecard: dict[str, Any], output_path: Path) -> None:
         f"# Data Freshness Scorecard — {scorecard['report_date']}",
         "",
         "| Module | Catalog Status | Freshness | Datasets | Records | Last Refresh | "
-        "Scheduler Success | Fixture Readiness |",
-        "|---|---|---|---:|---:|---|---|---|",
+        "Scheduler Success | Snapshot retrieval (UTC) | Fixture Readiness |",
+        "|---|---|---|---:|---:|---|---|---|---|",
     ]
     for module_id, entry in sorted(scorecard["modules"].items()):
+        snapshots = [
+            f"{key} ({item['record_count']} records) {item['retrieved_at_utc'][:10]}"
+            for key, item in scorecard.get("snapshots", {}).items()
+            if key.startswith(module_id + "/")
+        ]
         lines.append(
             "| {module} | {catalog_status} | {freshness_status} | {dataset_count} | "
             "{record_count} | {last_refresh} | {scheduler_last_success_ts} | "
-            "{fixture_readiness} |".format(
+            "{snapshots} | {fixture_readiness} |".format(
+                snapshots=", ".join(snapshots),
                 module=module_id,
                 catalog_status=entry["catalog_status"],
                 freshness_status=entry["freshness_status"],

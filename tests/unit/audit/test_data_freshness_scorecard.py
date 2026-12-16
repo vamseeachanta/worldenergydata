@@ -418,3 +418,19 @@ def test_markdown_preserves_packaged_readiness(tmp_path: Path) -> None:
     rows = output.read_text().splitlines()[4:]
     row = next(row for row in rows if row.split("|")[1].strip() == "texas_rrc")
     assert row.split("|")[-2].strip() == "packaged"
+
+
+def test_bsee_lease_snapshot_has_its_own_retrieval_date(tmp_path: Path):
+    root = Path(__file__).resolve().parents[3]
+    scorecard = build_scorecard(root)
+    saved = json.loads((root / "data/freshness-scorecard.json").read_text())
+    entry = scorecard["snapshots"]["bsee/leases"]
+    assert entry == saved["snapshots"]["bsee/leases"]
+    assert entry["record_count"] == 20
+    sources = json.loads((root / entry["source_manifest"]).read_text())
+    retrieved = max(item["retrieved_at_utc"] for item in sources["files"])
+    assert entry["retrieved_at_utc"] == retrieved
+    assert entry["freshness_status"] == "unknown"
+    report = tmp_path / "scorecard.md"
+    write_markdown(scorecard, report)
+    assert f"bsee/leases (20 records) {retrieved[:10]}" in report.read_text()
