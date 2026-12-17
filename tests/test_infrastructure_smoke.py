@@ -220,15 +220,25 @@ def test_smoke_suite_executable():
     import subprocess
     import sys
 
-    # Run smoke tests in subprocess
+    # Check real marker selection without collecting the entire repository again.
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-m", "smoke", "--co", "-q"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            __file__,
+            "-m",
+            "smoke",
+            "--co",
+            "-q",
+            "--no-cov",
+        ],
         capture_output=True,
         text=True,
+        timeout=90,
     )
-
-    # Should find smoke tests
-    assert "test session starts" in result.stdout or "collected" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "TestInfrastructureSmoke::test_pytest_installed" in result.stdout
 
 
 if __name__ == "__main__":

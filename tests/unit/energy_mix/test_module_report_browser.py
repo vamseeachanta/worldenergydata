@@ -19,7 +19,11 @@ def page():
     playwright = pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as runtime:
         executable = shutil.which("google-chrome") or shutil.which("chromium")
-        browser = runtime.chromium.launch(headless=True, executable_path=executable)
+        try:
+            browser = runtime.chromium.launch(headless=True, executable_path=executable)
+        except playwright.Error as exc:
+            reason = str(exc).partition("\n")[0] or type(exc).__name__
+            pytest.skip(f"Chromium could not launch: {reason}")
         context = browser.new_context(offline=True, accept_downloads=True)
         page = context.new_page()
         errors, requests = [], []
