@@ -106,7 +106,7 @@ voyage_days_us_gulf_to_japan,Cape of Good Hope,2016,34,days,sourced,eia_tie_2689
 panama_transit_cost,Panama,2016,0.2,USD/MMBtu,sourced,eia_tie_26892,"round trip, average 3.5 Bcf carrier"
 boil_off_rate,World,2026,0.1,%/day,sourced,igu_wlr_2026,"new membrane carriers laden, usually below"
 fixed_fee,Sabine Pass lowest,2014,2.25,USD/MMBtu,sourced,spl_10k_2014,"BG, lowest"
-fixed_fee,Sabine Pass,2014,3.0,USD/MMBtu,sourced,spl_10k_2014,"KOGAS, GAIL, Total, Centrica"
+fixed_fee,Sabine Pass highest,2014,3.0,USD/MMBtu,sourced,spl_10k_2014,"KOGAS, GAIL, Total, Centrica"
 fixed_fee_revenue,Sabine Pass T1-4,2014,2.3,USD billion/yr,sourced,spl_10k_2014,
 fixed_fee,IGU assumption,2026,2.75,USD/MMBtu,sourced,igu_wlr_2026,HH*115% + 2.75
 hh_multiplier,Cheniere,2025,115,% of Henry Hub,sourced,cheniere_10k_2025,

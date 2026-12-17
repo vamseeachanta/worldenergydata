@@ -82,3 +82,9 @@ def test_export_writes_json(tmp_path):
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["henry_hub"]["2025"] == pytest.approx(3.52)
     assert data["build_times"]
+
+
+def test_sabine_pass_fee_range_is_keyed_by_end():
+    rows = lt.load_observations(ROOT)
+    assert lt.series(rows, "fixed_fee", "Sabine Pass lowest") == {"2014": 2.25}
+    assert lt.series(rows, "fixed_fee", "Sabine Pass highest") == {"2014": 3.0}
