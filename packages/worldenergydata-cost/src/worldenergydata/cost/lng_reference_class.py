@@ -250,7 +250,8 @@ def reference_class(root: Path | None = None) -> list[dict[str, str]]:
     Costs stay nominal in the columns that carry them. ``ESCALATION_TO_2026``
     is the public-series (BLS PPI blend) factor from the FID cost's money year
     to 2026, from :mod:`worldenergydata.cost.escalation`; the cost method
-    decides whether to apply it. Non-USD costs are left out, not converted.
+    decides whether to apply it. Non-USD costs are left out, not converted;
+    a non-USD project with a same-currency cost growth is kept for its growth.
     """
     table = mp.load_lng_export_terminals(root)
     sites = load_sites(root)
@@ -259,7 +260,9 @@ def reference_class(root: Path | None = None) -> list[dict[str, str]]:
     for row in table:
         fid_usd = row["ANNOUNCED_COST_MM"] if row["ANNOUNCED_COST_CURRENCY"] == "USD" else ""
         latest_usd = row["LATEST_COST_MM"] if row["LATEST_COST_CURRENCY"] == "USD" else ""
-        if not (fid_usd or latest_usd) or not row["CAPACITY_MTPA"]:
+        # Growth is a ratio in one currency, so a non-USD project still
+        # belongs in the overrun record even though its cost cannot enter the fit.
+        if not (fid_usd or latest_usd or row["COST_GROWTH_PCT"]) or not row["CAPACITY_MTPA"]:
             continue
         year = row["ANNOUNCED_COST_MONEY_YEAR"] or row["FID_YEAR"]
         factor = index = ""

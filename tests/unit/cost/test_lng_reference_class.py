@@ -45,11 +45,13 @@ def test_reference_class_uses_usd_only_and_escalates_fid_costs():
             assert source["ANNOUNCED_COST_CURRENCY"] == "USD"
             assert float(row["ESCALATION_TO_2026"]) > 0
             assert row["ESCALATION_INDEX"]
-        else:
+        elif row["LATEST_COST_USD_MM"]:
             assert source["LATEST_COST_CURRENCY"] == "USD"
+        else:
+            assert row["COST_GROWTH_PCT"]
     ids = {r["LNG_PROJECT_ID"] for r in rows}
     for pid, source in table.items():
-        if source["ANNOUNCED_COST_CURRENCY"] not in ("", "USD") and not source["LATEST_COST_MM"]:
+        if source["ANNOUNCED_COST_CURRENCY"] not in ("", "USD") and not source["LATEST_COST_MM"] and not source["COST_GROWTH_PCT"]:
             assert pid not in ids
 
 
