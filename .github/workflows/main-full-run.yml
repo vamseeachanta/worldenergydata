@@ -1,20 +1,27 @@
 name: Main full run
 
-# Daily full run on main (owner ruling 28 Oct 2026). Pull requests run only the
-# fast gate in ci.yml (lint, secret scan, touched-module tests); everything
-# slow or repo-wide runs here once a day instead: the whole test suite on all
-# supported Pythons, the generated-artifact currency checks (lockfile, report
-# inventory, evidence maps), type check, docs, package build, bandit,
-# dependency audit and benchmarks.
+# Nightly full run on main (owner rulings 28 Oct and 17 Dec 2026). Pull
+# requests run only the fast gate in ci.yml (lint, secret scan, touched-module
+# tests); everything slow or repo-wide runs here once a night instead: the
+# whole test suite with every extra and coverage on Python 3.12, the
+# generated-artifact currency checks (lockfile, report inventory, evidence
+# maps), slow tests marked nightly_only, type check, docs, package build,
+# bandit, dependency audit and benchmarks.
 #
-# There is deliberately no `schedule:` trigger. An external cron job
-# dispatches it once every 24 h:
-#   gh workflow run main-full-run.yml --repo vamseeachanta/worldenergydata --ref main
-# Dispatching it on a branch (--ref <branch>) gives a PR the full tree on demand.
+# It runs on a GitHub schedule on GitHub-hosted runners. Dispatching it on a
+# branch (gh workflow run main-full-run.yml --ref <branch>) gives a PR the
+# full tree on demand.
+#
+# The last job keeps one issue up to date (scripts/ci/nightly_health_issue.sh):
+# on failure it opens or updates "main health: nightly full run failed",
+# labelled dispatch:ready so the work feed fixes it first; on success it
+# comments on that issue and closes it.
 #
 # Tests listed in scripts/ci/quarantine.txt run here as xfail(strict=False)
 # (tests/conftest.py), so a green run means every other test passed.
 on:
+  schedule:
+    - cron: '23 6 * * *' # 06:23 UTC every day
   workflow_dispatch:
 
 permissions:
@@ -25,22 +32,21 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.12"
   # Avoid eagerly compiling every optional dependency on shared storage.
   UV_COMPILE_BYTECODE: "false"
 
 jobs:
   full-suite:
     name: Full suite (Python ${{ matrix.python-version }})
-    runs-on: [self-hosted, x64, Linux]
-    # Allow about twice a healthy solo run, including setup and reporting.
-    timeout-minutes: 240
+    runs-on: ubuntu-latest
+    # A healthy run takes well under an hour; this leaves room for slow days.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Multiple runners can share one disk. Run only one full suite at a time.
-      max-parallel: 1
+      # Python 3.12 only (owner, 17 Dec 2026: "Let us progress forward").
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.12"]
     steps:
       - name: Set temp directory for the full suite
         # Keep the all-extras environment out of recursive checkout scans.
@@ -54,11 +60,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
@@ -132,7 +136,7 @@ jobs:
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
           uv run --no-sync pytest $TEST_TARGETS \
-            -n 4 --dist=worksteal \
+            -n auto --dist=worksteal \
             --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \
@@ -160,7 +164,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.12'
         with:
           files: coverage.xml
           flags: unittests
@@ -192,7 +196,7 @@ jobs:
 
   lockfile:
     name: Lockfile currency
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -229,7 +233,7 @@ jobs:
     name: F821 inventory
     # Repeated undefined-name inventories (docs/ci/f821-scans.md). Five runs
     # with a 300 s budget each are too slow for the PR lint gate.
-    runs-on: [self-hosted, x64, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -237,11 +241,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -265,7 +267,7 @@ jobs:
 
   type-check:
     name: Type Check
-    runs-on: [self-hosted, x64, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -273,11 +275,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -295,7 +295,7 @@ jobs:
 
   docs:
     name: Documentation
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -303,11 +303,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -326,7 +324,7 @@ jobs:
 
   build:
     name: Build Package
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -334,11 +332,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -356,7 +352,7 @@ jobs:
 
   security-deep:
     name: Security Scan (deep)
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -377,7 +373,7 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit
-    runs-on: [self-hosted, x64, Linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -404,7 +400,7 @@ jobs:
 
   performance-benchmark:
     name: Performance Benchmark
-    runs-on: [self-hosted, x64, Linux]
+    runs-on: ubuntu-latest
     needs: [full-suite]
     if: ${{ !cancelled() }}
     steps:
@@ -414,11 +410,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
+          # No cache: the all-extras install is several GB and would crowd out
+          # the small PR cache that warm-pr-cache keeps (same cache key).
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -442,44 +436,71 @@ jobs:
           path: benchmark.json
           retention-days: 30
 
-  notify-failure:
-    name: Notify on Failure
-    runs-on: [self-hosted, Linux]
-    needs: [full-suite, lockfile, f821-inventory, docs, build, dependency-audit]
-    if: failure() && github.ref == 'refs/heads/main'
+  # Keep a cached copy of the PR gate's install (dev + test extras) under
+  # main's cache scope, so pull-request domain jobs restore it instead of
+  # downloading every wheel. The steps match domain-matrix.yml so the cache
+  # key matches too.
+  warm-pr-cache:
+    name: Warm PR dependency cache
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install the PR gate's dependencies
+        env:
+          UV_PYTHON: ${{ env.PYTHON_VERSION }}
+          UV_COMPILE_BYTECODE: "0"
+        run: |
+          uv python install ${{ env.PYTHON_VERSION }}
+          uv sync --frozen --extra dev --extra test
+
+  report:
+    name: Update main health issue
+    needs: [full-suite, lockfile, f821-inventory, type-check, docs, build, security-deep, dependency-audit]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Open or reuse the failure issue
-        uses: actions/github-script@v9
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          script: |
-            const title = `Main full run failed - ${new Date().toISOString().split('T')[0]}`;
-            const body = `
-            ## Main full run failure
+          persist-credentials: false
 
-            The daily full run on main has failed. Please investigate.
+      - name: Download test results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: test-results-*
+          path: nightly-results/
 
-            - **Run:** [${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})
-            - **Commit:** ${context.sha}
+      # failure if any job failed, success if every job passed, else
+      # cancelled (which leaves the issue alone).
+      - name: Work out the overall result
+        id: overall
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          case " $RESULTS " in
+            *" failure "*) result=failure ;;
+            *" cancelled "*) result=cancelled ;;
+            *) result=success ;;
+          esac
+          echo "Job results: $RESULTS -> $result"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
 
-            A test that already fails on main belongs in scripts/ci/quarantine.txt
-            with its tracking issue, so the next run is green again.
-            `;
-
-            const issues = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'nightly-failure',
-            });
-
-            if (issues.data.length === 0) {
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title: title,
-                body: body,
-                labels: ['nightly-failure', 'ci'],
-              });
-            }
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/ci/nightly_health_issue.sh "${{ steps.overall.outputs.result }}" nightly-results

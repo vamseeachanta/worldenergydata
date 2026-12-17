@@ -47,6 +47,7 @@ def test_four_complete_years_stay_unknown():
     assert row["tp_at_hs_max_s"] == 7
 
 
+@pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
 def test_ten_years_qualify_only_hs10():
     from worldenergydata.bsee.pipeline_screening import _station_record_summary
 
