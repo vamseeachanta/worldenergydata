@@ -7,7 +7,7 @@ name: Main full run
 # inventory, evidence maps), type check, docs, package build, bandit,
 # dependency audit and benchmarks.
 #
-# There is deliberately no `schedule:` trigger. Our cron on ace-linux-1
+# There is deliberately no `schedule:` trigger. An external cron job
 # dispatches it once every 24 h:
 #   gh workflow run main-full-run.yml --repo vamseeachanta/worldenergydata --ref main
 # Dispatching it on a branch (--ref <branch>) gives a PR the full tree on demand.
@@ -26,26 +26,27 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.11"
+  # Avoid eagerly compiling every optional dependency on shared storage.
+  UV_COMPILE_BYTECODE: "false"
 
 jobs:
   full-suite:
     name: Full suite (Python ${{ matrix.python-version }})
     runs-on: [self-hosted, x64, Linux]
-    # 360, not 240: on run 47085489847 (main a2140bab, 3 Dec 2026) setup took 10 to 15 min, but 3.10 and
-    # 3.11 were cancelled at 240 min after 3 h 45 min and 3 h 50 min of tests, on two self-hosted runners
-    # that share one disk; on run 47001216372 the 3.11 tests took 2 h 07 min on a runner of its own.
-    # Sharding would add jobs to the same disk. The run is dispatched once every 24 h, so three jobs at
-    # max-parallel 2 still fit.
-    timeout-minutes: 360
+    # Allow about twice a healthy solo run, including setup and reporting.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
-      # Leave one self-hosted runner free for pull request gates.
-      max-parallel: 2
+      # Multiple runners can share one disk. Run only one full suite at a time.
+      max-parallel: 1
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - name: Set temp directory for the full suite
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+        # Keep the all-extras environment out of recursive checkout scans.
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/full-suite-venv" >> "$GITHUB_ENV"
 
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -85,10 +86,11 @@ jobs:
           interpreter=$(uv run --frozen python --version)
           set +e
           uv run --frozen pytest $TEST_TARGETS tests/integration tests/performance \
-            --collect-only -q --color=no -p no:cacheprovider > "$evidence_dir/collection.log" 2>&1
+            --collect-only -q --no-cov --color=no -p no:cacheprovider > "$evidence_dir/collection.log" 2>&1
           pytest_status=$?
           set -e
-          cat "$evidence_dir/collection.log"
+          # Keep the complete list in the artifact and leave log space for failures.
+          tail -n 30 "$evidence_dir/collection.log"
           selected=$(sed -nE -e 's/^([0-9]+)(\/[0-9]+)? tests? collected.*/\1/p' \
             -e 's/^no tests collected.*/0/p' \
             "$evidence_dir/collection.log" | tail -n 1)
@@ -111,7 +113,7 @@ jobs:
 
       - name: Check collection contract
         if: ${{ !cancelled() && steps.collection.outcome != 'skipped' }}
-        run: uv run --frozen pytest tests/ci/test_collection_contract.py -p no:cacheprovider
+        run: uv run --frozen pytest tests/ci/test_collection_contract.py -p no:cacheprovider --no-cov --timeout=300
 
       - name: Upload collection evidence
         if: always()
@@ -129,19 +131,19 @@ jobs:
           # tests/integration kills xdist workers (a CLI edge-case test
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
-          uv run --frozen --with pytest-xdist pytest $TEST_TARGETS \
-            -n auto \
-            --tb=short \
+          uv run --no-sync pytest $TEST_TARGETS \
+            -n 4 --dist=worksteal \
+            --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \
             --cov-report=term-missing \
             --junitxml=reports/coverage/test-results.xml
 
       - name: Run sequential tests (integration / performance)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.test-targets.outcome == 'success' }}
         run: |
-          uv run --frozen pytest tests/integration tests/performance \
-            --tb=short \
+          uv run --no-sync pytest tests/integration tests/performance \
+            --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-append \
             --cov-report=xml:coverage.xml \
@@ -176,9 +178,9 @@ jobs:
         run: |
           cache=$(uv cache dir)
           timeout -k 2s 10s du -sh -- "$cache"
-          timeout -k 2s 10s du -sh -- .venv
+          timeout -k 2s 10s du -sh -- "$UV_PROJECT_ENVIRONMENT"
           # Count each device/inode pair present in both trees once.
-          { timeout -k 2s 10s find .venv -type f -links +1 -printf 'venv %D:%i\n' &&
+          { timeout -k 2s 10s find "$UV_PROJECT_ENVIRONMENT" -type f -links +1 -printf 'venv %D:%i\n' &&
             timeout -k 2s 10s find "$cache" -type f -links +1 -printf 'cache %D:%i\n'; } |
             awk '$1 == "venv" { venv[$2] = 1; next }
                  $2 in venv { shared++; delete venv[$2] }
@@ -426,7 +428,7 @@ jobs:
 
       - name: Run benchmarks
         run: |
-          uv run --frozen pytest tests/ \
+          uv run --frozen pytest tests/ --timeout=300 \
             -v \
             --benchmark-only \
             --benchmark-json=benchmark.json \

@@ -100,7 +100,7 @@ dependencies = [
     "pandas>=2.3.3,<3.0",
     "scipy>=1.15.3,<2.0",
     # Visualization
-    "plotly>=7.2.0,<8.0",
+    "plotly>=5.18.0,<6.0",
     "dash>=4.5.1,<5.0",
     "seaborn>=0.13.2,<1.0",
     # HTTP client
@@ -130,7 +130,8 @@ dev = [
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
     "psutil>=7.2.2",
-    "black>=26.10.1",
+    # The PR gate checks the whole tree. Adopt the next style in a separate reformat.
+    "black>=25.9.0,<26.0",
     "flake8>=7.4.1",
     "isort>=9.0.2",
     "mypy>=2.4.1",
@@ -145,6 +146,7 @@ test = [
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.16.0",
+    "pytest-xdist==3.8.0",
     "pytest-timeout>=2.4.0",
     "faker>=40.69.0",
     "factory-boy>=3.3.3",

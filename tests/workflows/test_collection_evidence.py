@@ -39,6 +39,7 @@ def _contract(workflow):
     assert "$GITHUB_OUTPUT" in selection["run"]
     assert "$TEST_TARGETS tests/integration tests/performance" in collect["run"]
     assert "--collect-only" in collect["run"]
+    assert "--no-cov" in collect["run"]
     assert "-p no:cacheprovider" in collect["run"]
     command = (
         collect["run"]
@@ -109,10 +110,11 @@ def _run_collection(tmp_path, script, case):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrapper = bin_dir / "uv"
+    # Load only the plugin that provides --no-cov in this isolated process.
     wrapper.write_text(
         "#!/bin/sh\n"
         'if [ "$3" = pytest ]; then\n'
-        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest "$@"\n'
+        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest -p pytest_cov.plugin "$@"\n'
         "fi\n"
         'shift 3; exec "$COLLECTION_PYTHON" "$@"\n',
         encoding="utf-8",
@@ -252,3 +254,16 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
         "targets",
         "tests/ci tests/modules tests/test_top.py tests/unit",
     ]
+
+
+def test_daily_matrix_bounds_disk_load_and_test_duration():
+    job = _workflow()["jobs"]["full-suite"]
+    assert job["strategy"]["max-parallel"] == 1
+    steps = {step["name"]: step for step in job["steps"]}
+    parallel = steps["Run tests with coverage"]
+    sequential = steps["Run sequential tests (integration / performance)"]
+    assert "-n 4" in parallel["run"]
+    assert "--with pytest-xdist" not in parallel["run"]
+    for step in (parallel, sequential, steps["Check collection contract"]):
+        assert "--timeout=300" in step["run"]
+    assert "steps.test-targets.outcome == 'success'" in sequential["if"]
