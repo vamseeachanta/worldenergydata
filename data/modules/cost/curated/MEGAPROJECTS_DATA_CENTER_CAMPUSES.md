@@ -1,6 +1,6 @@
 # AI and large data center campuses
 
-The [campus table](megaprojects_data_center_campuses.csv) contains 104 site records and four multi-site programmes in 23 countries. Twenty-two records identify IT load explicitly. The [source register](megaprojects_data_center_campuses_sources.csv) holds 336 source lines: public releases, filings, county and utility records, and secondary reporting.
+The [campus table](megaprojects_data_center_campuses.csv) contains 104 site records in 21 countries and four multi-site programmes. Twenty-two records identify IT load explicitly. The [source register](megaprojects_data_center_campuses_sources.csv) holds 336 source lines: public releases, filings, county and utility records, and secondary reporting.
 
 ## 1. Coverage on 17 December 2026
 
