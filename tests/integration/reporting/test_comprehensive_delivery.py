@@ -511,3 +511,23 @@ def test_operator_citations_postdate_configured_operator_event(
     for row in rows.to_dict("records"):
         assert row["title"] in text
         assert row["retrieved"] in text
+
+
+@pytest.mark.parametrize(
+    "render,suffix", [(builder.render_markdown, "md"), (builder.render_html, "html")]
+)
+def test_saved_report_matches_current_concentration(report, tmp_path, render, suffix):
+    generated = render(report, tmp_path / f"report.{suffix}").read_text()
+    saved = (
+        Path(__file__).resolve().parents[3]
+        / "reports/lower_tertiary"
+        / f"comprehensive_2026.{suffix}"
+    ).read_text()
+    if suffix == "md":
+        start, end = "### Operator Concentration", "### HSE per Field"
+    else:
+        start, end = "<h3>Operator Concentration", "<h3>HSE per Field"
+    assert (
+        saved[saved.index(start) : saved.index(end)]
+        == generated[generated.index(start) : generated.index(end)]
+    )

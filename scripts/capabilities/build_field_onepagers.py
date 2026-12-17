@@ -260,10 +260,17 @@ def _lease(field: dict) -> str:
     leases = lm.get("leases") or []
     iss = f"https://github.com/vamseeachanta/worldenergydata/issues/{lm.get('ingest_issue', 951)}"
     ph = f'<a class="pending" href="{iss}">&mdash; pending</a>'
+    # An explicit empty split is a withholding decision, including when a
+    # legacy field-level value is still present in the payload.
+    interests = (
+        lm["working_interest"]
+        if "working_interest" in lm
+        else field.get("workingInterest") or []
+    )
     wi = " &middot; ".join(
         f"{html.escape(w['name'])} {w['wi']}%"
         + (" (op)" if w.get("operator") or w.get("lead") else "")
-        for w in (lm.get("working_interest") or field.get("workingInterest") or [])
+        for w in interests
     )
     blocks = ", ".join(lm.get("blocks") or [])
     leadin = (
@@ -271,13 +278,16 @@ def _lease(field: dict) -> str:
         f'{(" &middot; WI " + wi) if wi else ""}'
         f'{(" &middot; Blocks " + html.escape(blocks)) if blocks else ""}</p>'
     )
+    if not interests:
+        leadin += '<p class="leadin">NOT_EVALUATED — field allocation not verified</p>'
     rows = []
     for r in leases:
         depth = f'{r["water_depth_ft"]:,} ft' if r.get("water_depth_ft") else ph
         dev = html.escape(r["dev_system"]) if r.get("dev_system") else ph
+        status = html.escape(r["status"]) if r.get("status") else ph
         rows.append(
             f"<tr><td>{html.escape(str(r.get('lease_num', '')))}</td>"
-            f"<td>{depth}</td><td>{dev}</td><td>{ph}</td></tr>"
+            f"<td>{depth}</td><td>{dev}</td><td>{status}</td></tr>"
         )
     if not rows:
         rows.append(f'<tr><td colspan="4">{ph}</td></tr>')
@@ -285,6 +295,11 @@ def _lease(field: dict) -> str:
         f'<p class="leadin" style="margin-top:6px">Status, dates &amp; per-lease detail pending '
         f'the <a href="{iss}">BSEE lease ingest (#{lm.get("ingest_issue", 951)})</a>.</p>'
     )
+    if lm.get("bsee_retrieved"):
+        note = (
+            '<p class="leadin" style="margin-top:6px">Lease dates and source details are '
+            "available in the Explorer lease panel.</p>"
+        )
     return (
         leadin
         + '<table class="lease"><thead><tr><th>Lease</th><th>Depth</th><th>Dev</th>'
