@@ -59,6 +59,7 @@ from worldenergydata.private_data import fdas_v30_dir  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/lower_tertiary/lifecycle"
 TEMPLATE = HERE / "lifecycle_template.html"
+LANDMAN_JS = HERE / "landman.js"
 FACTS = HERE / "_facts.json"
 # Facility decommissioning liabilities (#949 underwriting badge). Comment lines
 # (leading '#') are the provenance header; skip them.
@@ -464,7 +465,7 @@ def render(field: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     if "/*__LANDMAN_JS__*/" in tpl:
         tpl = tpl.replace(
-            "/*__LANDMAN_JS__*/", (HERE / "landman.js").read_text(encoding="utf-8")
+            "/*__LANDMAN_JS__*/", LANDMAN_JS.read_text(encoding="utf-8")
         )
     # JSON strings remain data when embedded in an HTML script element.
     payload = (

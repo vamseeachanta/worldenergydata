@@ -362,6 +362,7 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/jack_st_malo_lifecycle.html
       - reports/lower_tertiary/lifecycle/julia_lifecycle.html
       - reports/lower_tertiary/lifecycle/kaskida_lifecycle.html
+      - reports/lower_tertiary/lifecycle/landman.js
       - reports/lower_tertiary/lifecycle/lifecycle_template.html
       - reports/lower_tertiary/lifecycle/norms/abandon.html
       - reports/lower_tertiary/lifecycle/norms/complete.html

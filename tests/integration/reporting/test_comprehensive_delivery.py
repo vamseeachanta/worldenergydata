@@ -399,11 +399,7 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
         for fid, payload in report.field_payloads.items()
         if payload.get("working_interest_status") in ("contradicted", "unverified")
     }
-    for fid in excluded:
-        assert report.field_payloads[fid]["working_interest_status"] in (
-            "contradicted",
-            "unverified",
-        )
+    assert {"anchor", "cascade_chinook", "jack_st_malo"} <= excluded
     eligible = [fid for fid in report.field_payloads if fid not in excluded]
     expected = analyze_operator_concentration(eligible).rename(
         columns={"sum_wi_plateau_mbopd": "sum_wi_plateau_thousand_bbl_per_day"}
