@@ -22,7 +22,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from pathlib import Path
@@ -52,10 +51,10 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 import site_nav  # noqa: E402  (nav-spine helper, issue #850)
+from field_atlas.build_leases_sidecar import build_lease_payload  # noqa: E402
 from lower_tertiary.lifecycle_reference_date import reference_marker  # noqa: E402
 
 from worldenergydata.common.fields_registry import load_fields  # noqa: E402
-from worldenergydata.private_data import fdas_v30_dir  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/lower_tertiary/lifecycle"
 TEMPLATE = HERE / "lifecycle_template.html"
@@ -78,10 +77,9 @@ _DECOM_ROWS = _load_decom_rows()
 REFERENCE_YEAR = 2026.5  # Legacy decimal-year fallback, independent of the clock.
 FIELDS_REGISTRY = load_fields()
 
-# BSEE lease attributes for the landman panel (#951). Committed source is the
-# FDAS V30 lease workbook (name/depth/dev-system only); status/dates/WI/block are
-# placeholders linking the ingest issue below. Build-time only (pandas); the
-# published site just copies the frozen posters + _explorer.json.
+# Use only the public snapshot for published lease attributes.
+_LEASE_SNAPSHOT = _SRC.parent / "data/modules/bsee/leases"
+_REGISTRY_PATH = _SRC.parent / "config/fields.yml"
 _LEASE_INGEST_ISSUE = 959
 # FDP-authoring backlog for the 7 LT fields without a portfolio page (#759).
 _FDP_INGEST_ISSUE = 962
@@ -113,45 +111,6 @@ def _architecture_for(field_id: str) -> dict:
         "caption": _ARCH_CAPTION.get(field_id, concept.name),
     }
 
-
-_V30_DIR = fdas_v30_dir()
-
-
-def _load_lease_rows() -> dict:
-    """{normalized_lease_num: {water_depth_ft, dev_system, lease_name}}."""
-    try:
-        import pandas as pd
-    except ImportError:
-        return {}
-    rows: dict[str, dict] = {}
-    for name in ("leases.xlsx", "leases_v21_kc.csv"):
-        path = _V30_DIR / name
-        if not path.exists():
-            continue
-        df = pd.read_excel(path) if name.endswith(".xlsx") else pd.read_csv(path)
-        for _, r in df.iterrows():
-            key = str(r["LEASE_NUM"]).upper().replace(" ", "").strip()
-            wd = pd.to_numeric(r.get("WATER_DEPTH"), errors="coerce")
-            rows.setdefault(
-                key,
-                {
-                    "lease_name": (
-                        str(r["LEASE_NAME"]).strip()
-                        if pd.notna(r.get("LEASE_NAME"))
-                        else None
-                    ),
-                    "water_depth_ft": int(wd) if pd.notna(wd) else None,
-                    "dev_system": (
-                        str(r["DEV_SYSTEM"]).strip()
-                        if pd.notna(r.get("DEV_SYSTEM"))
-                        else None
-                    ),
-                },
-            )
-    return rows
-
-
-_LEASE_ROWS = _load_lease_rows()
 
 PHASE_KEYS = [
     "acquire",
@@ -215,7 +174,9 @@ def _span_txt(a, b, label, extra=""):
     return f"{label} ~{yrs} yr{extra}"
 
 
-def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
+def facts_to_field(
+    f: dict, *, reference_date: str | None = None, lease_panel: dict | None = None
+) -> dict:
     """Transform an author-authored facts record into the render-shaped FIELD object."""
     reference = reference_marker(reference_date, fallback_year=REFERENCE_YEAR)
     # Issue 747: the field YAMLs flag combined allocations as unresolved;
@@ -387,6 +348,14 @@ def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
     registry_field = FIELDS_REGISTRY.by_id(f["id"])
     if registry_field is None:
         raise ValueError(f"Lifecycle facts id not in canonical registry: {f['id']}")
+    if registry_field.leases:
+        if lease_panel is None:
+            lease_panel = build_lease_payload(
+                _LEASE_SNAPSHOT, _REGISTRY_PATH, [f["id"]]
+            )["fields"][f["id"]]
+        for row in lease_panel["leases"]:
+            if FIELDS_REGISTRY.by_lease(row["lease_num"]) != f["id"]:
+                raise ValueError("Panel lease does not resolve to the poster field")
     economics_href = (
         f"../economics-{f['id']}.html"
         if registry_field.surfaces.get("economics_page")
@@ -436,9 +405,10 @@ def facts_to_field(f: dict, *, reference_date: str | None = None) -> dict:
             f,
             list(registry_field.leases),
             list(registry_field.area_blocks),
-            _LEASE_ROWS,
+            {},
             _LEASE_INGEST_ISSUE,
             registry_field.bsee_block_note,
+            lease_panel,
         ),
         "concept": build_concept(
             concept_label=concept_label,
@@ -466,6 +436,9 @@ def render(field: dict) -> str:
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
     )
+    if "/* LEASE_PANEL_RENDERER */" in tpl:
+        renderer = (_SCRIPTS / "field_atlas/lease_panel.js").read_text(encoding="utf-8")
+        tpl = tpl.replace("/* LEASE_PANEL_RENDERER */", renderer)
     html = tpl.replace("__FIELD_JSON__", payload)
     return site_nav.inject_for(
         html, "poster", {"field_id": field["id"], "field_name": field["name"]}
@@ -579,14 +552,36 @@ def main():
     if perf_path.exists():
         perf_fields = json.loads(perf_path.read_text(encoding="utf-8")).get("fields", {})
 
+    lease_ids = [
+        f["id"]
+        for f in facts
+        if (registered := FIELDS_REGISTRY.by_id(f["id"])) and registered.leases
+    ]
+    leases = (
+        build_lease_payload(_LEASE_SNAPSHOT, _REGISTRY_PATH, lease_ids)
+        if lease_ids
+        else None
+    )
     fields = []
     for f in facts:
-        field = facts_to_field(f, reference_date=args.reference_date)
+        field = facts_to_field(
+            f,
+            reference_date=args.reference_date,
+            lease_panel=leases["fields"].get(f["id"]) if leases else None,
+        )
         field["norms"] = norms_chips.get(f["id"], [])
         field["performance"] = perf_fields.get(f["id"])
-        out = HERE / f"{f['id']}_lifecycle.html"
-        out.write_text(render(field), encoding="utf-8", newline="\n")
         fields.append(field)
+
+    if leases:
+        (HERE / "_leases.json").write_text(
+            json.dumps(leases, allow_nan=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    for field in fields:
+        out = HERE / f"{field['id']}_lifecycle.html"
+        out.write_text(render(field), encoding="utf-8", newline="\n")
         print(
             f"  wrote {out.name}  ({field['statusLabel']}, "
             f"phase={field['currentPhase']}, gates={len(field['gates'])})"
