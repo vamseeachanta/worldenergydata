@@ -57,9 +57,17 @@ def test_core_plus_module_change_keeps_the_module_shard():
     assert [s["name"] for s in m["include"]] == ["_always", "unit-hse"]
 
 
-def test_non_core_selection_is_identical_in_both_modes():
+def test_non_core_selection_preserves_fast_targets():
+    paths = ["src/worldenergydata/hse/grounding.py"]
+    assert select_fast(paths, REPO_ROOT) == {
+        "scope": "modules",
+        "xdist": ALWAYS_XDIST + ["tests/unit/hse"],
+        "seq": [],
+    }
+    assert set(select_fast(paths, REPO_ROOT)["xdist"]) <= set(
+        select(paths, REPO_ROOT)["xdist"]
+    )
     for paths in (
-        ["src/worldenergydata/hse/grounding.py"],
         ["README.md"],
         ["config/repo_structure.yml"],
         ["tests/integration/modules/bsee/test_x.py"],
