@@ -245,9 +245,12 @@ class TestCauseStatistics:
         assert CauseCategory.HUMAN_ERROR in crosstab.data.index
 
         # Should have severity levels as columns
-        assert any(
-            str(severity) in str(crosstab.data.columns) for severity in SeverityLevel
-        )
+        assert set(crosstab.data.columns) == {
+            SeverityLevel.MINOR,
+            SeverityLevel.MODERATE,
+            SeverityLevel.SERIOUS,
+            SeverityLevel.CATASTROPHIC,
+        }
 
     def test_hatch_opening_maloperation_stats(self, test_session):
         """Test specialized statistics for hatch/opening maloperation incidents."""
