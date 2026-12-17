@@ -52,6 +52,8 @@ def main(year: int, out: Path) -> dict:
         "year": year,
         "records": len(buoy),
         "valid_hs_records": len(hs_buoy),
+        "valid_hs_hours": hs_buoy.index.floor("h").nunique(),
+        "first_valid_hs_time": hs_buoy.index[0].isoformat(),
         "hs_mean": round(float(hs_buoy.mean()), 3),
         "hs_max": round(float(hs_buoy.max()), 3),
         "hs_max_time": hs_buoy.idxmax().isoformat(),

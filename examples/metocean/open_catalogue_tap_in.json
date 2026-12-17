@@ -1,11 +1,13 @@
 {
-  "generated_utc": "2026-12-17T18:50:15Z",
+  "generated_utc": "2026-12-17T19:12:53Z",
   "example_1_buoy_workability": {
     "source": "NOAA NDBC moored buoys, standard meteorological archive",
     "station": "42001",
     "year": 2025,
     "records": 45335,
     "valid_hs_records": 14042,
+    "valid_hs_hours": 7043,
+    "first_valid_hs_time": "2025-03-13T04:10:00+00:00",
     "hs_mean": 0.935,
     "hs_max": 4.13,
     "hs_max_time": "2025-03-15T19:10:00+00:00",
