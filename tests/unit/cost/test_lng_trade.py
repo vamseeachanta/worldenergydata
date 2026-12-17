@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 import json
 import shutil
 from pathlib import Path
@@ -20,7 +19,9 @@ def test_every_observation_has_a_known_source_and_unit():
     sources = lt.load_sources(ROOT)
     assert len(rows) > 100
     assert {r["SOURCE_ID"] for r in rows} <= set(sources)
-    assert set(sources) <= {r["SOURCE_ID"] for r in rows}, "every source should support a row"
+    assert set(sources) <= {
+        r["SOURCE_ID"] for r in rows
+    }, "every source should support a row"
 
 
 def test_us_exports_in_bcfd_match_eia_statement():

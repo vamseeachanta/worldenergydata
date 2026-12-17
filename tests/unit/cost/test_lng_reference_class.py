@@ -29,7 +29,9 @@ def test_operating_and_pre_fid_lists_validate():
     pre = rc.load_pre_fid_projects(ROOT)
     assert len(plants) > 30
     assert len(pre) > 10
-    total = sum(float(p["OPERATING_MTPA"]) for p in plants if p["STATUS"] == "operating")
+    total = sum(
+        float(p["OPERATING_MTPA"]) for p in plants if p["STATUS"] == "operating"
+    )
     # IGU reports roughly 500 mtpa of operating capacity worldwide in 2024 to 2025
     assert 400 < total < 600
 
@@ -51,7 +53,11 @@ def test_reference_class_uses_usd_only_and_escalates_fid_costs():
             assert row["COST_GROWTH_PCT"]
     ids = {r["LNG_PROJECT_ID"] for r in rows}
     for pid, source in table.items():
-        if source["ANNOUNCED_COST_CURRENCY"] not in ("", "USD") and not source["LATEST_COST_MM"] and not source["COST_GROWTH_PCT"]:
+        if (
+            source["ANNOUNCED_COST_CURRENCY"] not in ("", "USD")
+            and not source["LATEST_COST_MM"]
+            and not source["COST_GROWTH_PCT"]
+        ):
             assert pid not in ids
 
 
