@@ -2,6 +2,7 @@ LNG_PROJECT_ID,URL,PUBLISHER,PUBLISHED_DATE,ACCESSED_DATE,SUPPORTS,QUOTE,ACCESS_
 sabine_pass_t1_4,https://www.lngindustry.com/liquid-natural-gas/19092014/Sabine-Pass-LNG-expansion-benefits-highlighted-1432,LNG Industry,2014-09-19,2026-12-16,ANNOUNCED_COST_MM;STARTUP_PLANNED;FID_YEAR;FID_DATE,The initial four liquefaction trains under construction amount to approximately US$ 12 billion of investment.,unavailable
 sabine_pass_t1_4,https://cheniere.com/about/history,Cheniere Energy,,2026-12-16,STARTUP_ACTUAL,,opened
 sabine_pass_t1_4,https://www.sec.gov/Archives/edgar/data/1499200/000149920019000002/spl2018form10-k.htm,Sabine Pass Liquefaction LLC (SEC 10-K FY2018),2019-02,2026-12-16,CAPACITY_MTPA;TRAINS,Each Train is expected to have a nominal production capacity ... of approximately 4.5 mtpa of LNG per Train.,opened
+sabine_pass_t1_4,https://lngir.cheniere.com/news-events/press-releases/detail/238/cheniere-announces-substantial-completion-of-train-6-at-the,Cheniere Energy,2022-02-07,2026-12-17,REPORTED_ON_BUDGET,,opened
 sabine_pass_t5,https://gasprocessingnews.com/news/2015/07/cheniere-tells-bechtel-to-begin-building-train-5-of-sabine-pass-lng,Gas Processing News,2015-07-01,2026-12-16,FID_YEAR;FID_DATE,,unavailable
 sabine_pass_t5,https://www.argusmedia.com/ja/news-and-insights/latest-market-news/1063967-cheniere-makes-fid-on-sabine-pass-expansion,Argus Media,,2026-12-16,ANNOUNCED_COST_MM,,unavailable
 sabine_pass_t5,https://cheniere.com/about/history,Cheniere Energy,,2026-12-16,STATUS,,opened
@@ -23,6 +24,7 @@ corpus_christi_stage3,https://www.spglobal.com/market-intelligence/en/news-insig
 cove_point_lng,https://news.dominionenergy.com/2014-10-30-Dominion-Begins-Construction-Activities-For-Cove-Point-LNG-Export-Project,Dominion Energy,2014-10-30,2026-12-16,NOTES;ANNOUNCED_COST_MM,,unavailable
 cove_point_lng,https://www.industrialinfo.com/news/article/dominion-exports-first-lng-cargo-from-cove-point--262590,Industrial Info Resources,2018,2026-12-16,STARTUP_ACTUAL;LATEST_COST_MM;CAPACITY_MTPA,,opened
 elba_island_lng,https://www.ogj.com/pipelines-transportation/lng/article/14067987/first-unit-at-elba-island-liquefaction-project-starts-up,Oil & Gas Journal,2019-10-04,2026-12-16,ANNOUNCED_COST_MM;CAPACITY_MTPA;TRAINS;STARTUP_ACTUAL,Cost: $2 billion; 10 liquefaction units; 2.5 million tonnes/year at full development,opened
+elba_island_lng,https://ir.kindermorgan.com/news/news-details/2019/Kinder-Morgan-Announces-Commercial-in-Service-of-the-First-Unit-at-the-Elba-Island-Liquefaction-Facility/default.aspx,Kinder Morgan,2019-10-04,2026-12-17,LATEST_COST_MM;LATEST_COST_CURRENCY;LATEST_COST_MONEY_YEAR,,opened
 calcasieu_pass,https://ogj.com/pipelines-transportation/lng/article/14038675/venture-global-makes-calcasieu-pass-lng-fid,Oil & Gas Journal,2019-08-21,2026-12-16,FID_YEAR;FID_DATE;CAPACITY_MTPA;STARTUP_PLANNED,Commercial operations are expected in 2022,unavailable
 calcasieu_pass,https://www.spglobal.com/energy/en/news-research/latest-news/lng/020322-venture-globals-calcasieu-pass-has-begun-lng-production-us-filing,S&P Global,2022-02-03,2026-12-16,STARTUP_ACTUAL,,opened
 calcasieu_pass,https://www.spglobal.com/energy/en/news-research/latest-news/lng/041525-calcasieu-pass-lng-starts-commercial-operations-three-years-after-beginning-exports,S&P Global,2025-04-15,2026-12-16,STATUS,,opened
@@ -95,6 +97,7 @@ gta_phase1,https://www.bp.com/press-and-publications/press-releases/bp-completes
 woodfibre_lng,https://www.enbridge.com/investment-center/reports-and-sec-filings/sec-filings/sec-filing-details?docId=265268,enbridge.com,,2026-12-16,STARTUP_EXPECTED;STATUS,,opened
 woodfibre_lng,https://device.report/m/2194e8bd0d3d71c271bcddabe3cdf13bf8425cc62a1c17e7bac0d29ed1b26bc1.pdf#page=65,"IGU World LNG Report, Appendix 2",2026,2026-12-16,TRAINS,,opened
 sabine_pass_t5,https://lngir.cheniere.com/_assets/_b0ce5b48a9208f50484bacce428751af/cheniere/db/778/7176/pdf/11_08_18_3Q_18_Earnings_vFinal.pdf#page=18,lngir.cheniere.com,,2026-12-16,STARTUP_ACTUAL,,opened
+sabine_pass_t5,https://lngir.cheniere.com/news-events/press-releases/detail/238/cheniere-announces-substantial-completion-of-train-6-at-the,Cheniere Energy,2022-02-07,2026-12-17,REPORTED_ON_BUDGET,,opened
 cameron_lng_t1_3,https://www.sec.gov/Archives/edgar/data/86521/000008652119000014/sre20181231form10k.htm,sec.gov,,2026-12-16,ANNOUNCED_COST_MM;ANNOUNCED_COST_MONEY_YEAR;COST_SCOPE;NOTES,,opened
 corpus_christi_stage3,https://lngir.cheniere.com/news-events/press-releases/detail/314/cheniere-reports-fourth-quarter-and-full-year-2024-results,lngir.cheniere.com,,2026-12-16,STARTUP_ACTUAL;TRAINS,,opened
 calcasieu_pass,https://ventureglobal.com/calcasieu-pass/calcasieu-pass-facility/,ventureglobal.com,,2026-12-16,TRAINS,,opened
@@ -159,6 +162,7 @@ abadi_lng,https://www.inpex.com/english/ir/library/pdf/presentation/e-Presentati
 ksi_lisims,https://canadianindigenousinvestmentforum.org/the-project-fact-sheets/project-2-ksi-lisims-lng-nisgaa-nation-bc,canadianindigenousinvestmentforum.org,,2026-12-16,LNG_PROJECT;COUNTRY;OPERATOR;CAPACITY_MTPA;CONCEPT;TARGET_FID_DATE;STATUS,,opened
 papua_lng,https://www.treasury.gov.pg/wp-content/uploads/2026/12/2027-National-Budget-Volume-1.pdf#page=122,treasury.gov.pg,,2026-12-16,LNG_PROJECT;COUNTRY;OPERATOR;TARGET_FID_DATE;STATUS,,opened
 papua_lng,https://papualng.com.pg/papua-lng/project,papualng.com.pg,,2026-12-16,CAPACITY_MTPA;TRAINS;CONCEPT,,opened
+papua_lng,https://www.ogj.com/exploration-development/news/55425808/exxonmobil-takes-final-investment-decision-on-papua-lng,Oil & Gas Journal,2026-12-17,2026-12-17,FID_DATE;FID_YEAR;STATUS;STARTUP_EXPECTED,,opened
 rovuma_lng,https://www.saipem.com/en/media/press-releases/2026-09-10/saipem-and-jan-de-nul-signed-letter-intent-rovuma-lng-offshore,saipem.com,,2026-12-16,LNG_PROJECT;COUNTRY;OPERATOR;CONCEPT;TARGET_FID_DATE;STATUS,,opened
 rovuma_lng,https://www.woodmac.com/reports/lng-rovuma-lng-plan-approval-in-mozambique-to-add-to-wave-of-global-lng-fids-150522169/,woodmac.com,,2026-12-16,CAPACITY_MTPA,,opened
 gorgon_lng,https://www.ogj.com/pipelines-transportation/lng/article/17276551/gorgon-lng-partners-given-final-investment-approval,ogj.com,,2026-12-16,FIGURE_1_BASIS,,opened
@@ -178,6 +182,7 @@ port_arthur_lng_p1,https://investor.sempra.com/static-files/2fe9d903-1810-4817-8
 rio_grande_lng_p1,https://investors.next-decade.com/news-releases/news-release-details/nextdecade-announces-positive-final-investment-decision-rio/,investors.next-decade.com,,2026-12-16,FIGURE_1_BASIS;FID_DATE;CAPACITY_MTPA;ANNOUNCED_COST_MM,,opened
 louisiana_lng,https://www.woodside.com/docs/default-source/asx-announcements/2025/028-woodside-approves-louisiana-lng-development.pdf,woodside.com,,2026-12-16,FIGURE_1_BASIS;FIGURE_1_FID_MIN_USD_MM;FIGURE_1_FID_MAX_USD_MM;FID_DATE;ANNOUNCED_COST_MM;CAPACITY_MTPA,,opened
 golden_pass_lng,https://corporate.exxonmobil.com/news/news-releases/2019/0205_exxonmobil-qatar-petroleum-to-proceed-with-golden-pass-lng-export-project,corporate.exxonmobil.com,,2026-12-16,FIGURE_1_CAPACITY_MIN_MTPA;FIGURE_1_CAPACITY_MAX_MTPA;ANNOUNCED_COST_MM;FID_DATE,,opened
+golden_pass_lng,"https://www.environmentenergyleader.com/stories/the-golden-pass-lng-project-bankruptcy-cost-overruns-and-corporate-clash,45045",Environment + Energy Leader,2024-06-25,2026-12-17,LATEST_COST_MM;LATEST_COST_CURRENCY;LATEST_COST_MONEY_YEAR,,opened
 glng,https://www.ogj.com/pipelines-transportation/lng/article/17264883/santos-led-jv-gives-final-nod-to-gladstone-lng-project,ogj.com,,2026-12-16,ANNOUNCED_COST_MM;CAPACITY_MTPA;FID_DATE,,opened
 gta_phase1,https://www.bp.com/press-and-publications/press-releases/bp-announces-final-investment-decision-for-phase-1-of-the-greater-tortue-ahmeyim-lng-development,bp.com,,2026-12-16,FID_DATE;STARTUP_PLANNED;NOTES,,opened
 angola_lng,https://www.sec.gov/Archives/edgar/data/879764/000141978308000004/u01863exv99w6.htm,sec.gov,,2026-12-16,FID_DATE;FID_YEAR;STARTUP_PLANNED;NOTES,,opened
@@ -185,6 +190,7 @@ cedar_lng,https://www.cedarlng.com/wp-content/uploads/2025/11/Jobs-and-Opportuni
 marsa_lng,https://totalenergies.com/newsroom/oman-totalenergies-and-oqep-break-ground-marsa-lng/?lang=eng,totalenergies.com,,2026-12-16,STATUS;STARTUP_EXPECTED,,opened
 coral_north,https://www.eni.com/content/dam/enicom/documents/press-release/migrated/2026-en/01/PR-Eni-Coral-North-FLNG.pdf#page=1,eni.com,,2026-12-16,STATUS;STARTUP_EXPECTED,,opened
 mozambique_lng,https://totalenergies.com/newsroom/mozambique-lng-announces-the-full-restart-of-all-its-activities-onshore-and-offshore-in-mozambique/?lang=eng,totalenergies.com,,2026-12-16,STATUS;STARTUP_EXPECTED,,opened
+mozambique_lng,https://www.oedigital.com/amp/news/531561-totalenergies-seeks-extensions-as-mozambique-lng-s-costs-soar-by-4-5b,Offshore Engineer (Reuters),2025-10-27,2026-12-17,LATEST_COST_MM;LATEST_COST_CURRENCY;LATEST_COST_MONEY_YEAR,,opened
 cp2_lng_p2,https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker,IEA Global LNG Capacity Tracker,2026-12-07,2026-12-16,STATUS;FID_YEAR,,opened
 commonwealth_lng,https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker,IEA Global LNG Capacity Tracker,2026-12-07,2026-12-16,STATUS;FID_YEAR,,opened
 delfin_flng_1,https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker,IEA Global LNG Capacity Tracker,2026-12-07,2026-12-16,STATUS;FID_YEAR,,opened
@@ -200,6 +206,7 @@ sabine_pass_expansion_p1,https://www.sec.gov/Archives/edgar/data/3570/0001193125
 prelude_flng,https://www.shell.com/news-and-insights/newsroom/news-and-media-releases/_jcr_content/root/main/section/simple_1285915735/call_to_action_11159_1584891743/links/item0.stream/1669044077527/208b007e13b7b7246ff9e1143a2f79716e6ec788/2011-media-releases.pdf#page=6,shell.com,,2026-12-16,FID_DATE;CAPACITY_MTPA,,opened
 eca_lng_p1,https://www.sempra.com/sites/default/files/content/files/node-media-document/2020/15370%20Sempra_ECA_FS_Final_May_3_2020.pdf#page=2,sempra.com,,2026-12-16,STARTUP_PLANNED;TRAINS,,opened
 eca_lng_p1,https://hgeo.energy.gov/app/DocketIndex/docket/DownloadFile/3429#page=103,hgeo.energy.gov,,2026-12-16,CAPACITY_MTPA,,opened
+eca_lng_p1,https://www.sec.gov/Archives/edgar/data/1032208/000103220826000054/sre-20260930.htm,Sempra (SEC 10-Q),2026-11-05,2026-12-17,LATEST_COST_MM;LATEST_COST_CURRENCY;LATEST_COST_MONEY_YEAR,,opened
 calcasieu_pass,https://www.sec.gov/Archives/edgar/data/2007855/000095012324007356/filename1.htm,Venture Global filing with SEC,2024,2026-12-16,FID_DATE;CAPACITY_MTPA;TRAINS,,opened
 cp2_lng_p1,https://worldoil.com/news/2025/7/28/venture-global-reaches-15-1-billion-investment-decision-for-cp2-lng/,worldoil.com,,2026-12-16,FID_DATE;FID_YEAR,,opened
 wheatstone_lng,https://www.enerdata.net/publications/daily-energy-news/chevron-makes-fid-wheatstone-lng-project-australia.html,enerdata.net,,2026-12-16,FID_DATE,,opened

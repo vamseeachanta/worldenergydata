@@ -397,11 +397,12 @@ def test_website_exports(tmp_path):
         "commonwealth_lng",
         "delfin_flng_1",
         "sabine_pass_expansion_p1",
+        "papua_lng",
         "lng_canada_p2",
         "argentina_lng",
         "krakawi_flng",
     }
-    assert {r[mp.LNG.key] for r in targets} >= {"abadi_lng", "papua_lng"}
+    assert {r[mp.LNG.key] for r in targets} >= {"abadi_lng", "rovuma_lng"}
     sites = records("data_center_campuses")
     assert len(sites) == sum(
         row["RECORD_TYPE"] == "campus" for row in mp.load_data_center_campuses(ROOT)
