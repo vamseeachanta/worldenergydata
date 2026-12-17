@@ -21,6 +21,7 @@ frozen assumption set rather than a sourced, time-varying basis.
 | `curated/project_field_crosswalk.csv` | Cost project locators linked to held field-development catalog IDs, or explicit unmatched reasons. |
 | `curated/project_field_crosswalk.manifest.json` | Input set and LF-normalized SHA-256 provenance for the identity crosswalk. |
 | [`curated/megaprojects_lng_export_terminals.csv`](curated/megaprojects_lng_export_terminals.csv) | Megaprojects reference class: 38 LNG export projects (FID 2005 or later) with announced and latest cost, cost per tpa and schedule slip; one cited source table. See [scope and gaps](curated/MEGAPROJECTS_LNG_EXPORT_TERMINALS.md). |
+| [`curated/lng_trade_observations.csv`](curated/lng_trade_observations.csv) | LNG exports after the terminal: US and world volumes, destinations, prices, shipping, contract fees and operator O&M. One cited figure per row, sources in `lng_trade_sources.csv`; `python -m worldenergydata.cost.lng_trade OUT/` validates and exports `lng_trade.json`. |
 | [`curated/megaprojects_data_center_campuses.csv`](curated/megaprojects_data_center_campuses.csv) | Megaprojects reference class: 29 large data center campuses announced since 2020 with capacity, announced capex, cost per MW and power notes; one cited source table. See [scope and gaps](curated/MEGAPROJECTS_DATA_CENTER_CAMPUSES.md). |
 
 The [project/field crosswalk guide](../../../docs/modules/cost/PROJECT_FIELD_CROSSWALK.md)
