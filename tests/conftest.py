@@ -531,9 +531,14 @@ def pytest_runtestloop(session):
     pytest_runtest_setup lets a slow first ``PRAGMA journal_mode = WAL`` trip
     a short @pytest.mark.timeout. Building it here keeps it outside every alarm.
     """
-    if _executes_tests_here(session):
-        _get_performance_tracker(session.config)
-    yield
+    if not _executes_tests_here(session):
+        yield
+        return
+    tracker = _get_performance_tracker(session.config)
+    # Keep one connection open per worker. Otherwise SQLite checkpoints and
+    # deletes the WAL on the last close after every single test.
+    with tracker.db._get_connection():
+        yield
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -577,11 +582,16 @@ def pytest_runtest_protocol(item, nextitem):
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session, exitstatus):
-    """Check tree preservation and report performance at session finish."""
+    """Check tree preservation after other plugins have written their reports."""
     try:
         _finish_tree_guard(session)
     finally:
         _restore_tree_guard_environment(session.config)
+
+
+@pytest.hookimpl(specname="pytest_sessionfinish", tryfirst=True)
+def pytest_report_performance(session):
+    """Read the worker database before pytest removes successful sessions' temp dirs."""
     if _performance_tracker:
         summary = _performance_tracker.get_session_summary()
 
@@ -593,7 +603,11 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"Average Duration: {summary['avg_duration']:.3f}s")
         print(f"Success Rate: {summary['success_rate']:.1f}%")
 
-        # Check for regressions
+        # Only a persistent database can have history from previous runs.
+        if _performance_db_path is None:
+            print("=" * 60)
+            return
+
         from worldenergydata.testing.performance import PerformanceAnalyzer
 
         analyzer = PerformanceAnalyzer(_performance_tracker.db)
@@ -664,11 +678,11 @@ def _tests_needing_absent_workbooks():
     """
     from worldenergydata.private_data import fdas_v30_dir
 
-    if fdas_v30_dir().is_dir():
+    manifest = Path(__file__).parent / "requires_fdas_v30.txt"
+    # Synthetic pytest projects copy these hooks without the workbook tests.
+    if not manifest.is_file() or fdas_v30_dir().is_dir():
         return frozenset()
-    lines = (Path(__file__).parent / "requires_fdas_v30.txt").read_text(
-        encoding="utf-8"
-    )
+    lines = manifest.read_text(encoding="utf-8")
     return frozenset(
         line for line in lines.splitlines() if line and not line.startswith("#")
     )

@@ -162,3 +162,24 @@ def test_two_process_trackers_preserve_every_record(tmp_path):
         ).fetchall()
     assert {name for name, _ in name_counts} == expected_names
     assert all(count == 1 for _, count in name_counts)
+
+
+def test_passing_session_reports_before_temporary_database_cleanup(tmp_path):
+    """The default failed-only retention removes the whole base on success."""
+    case = tmp_path / "case"
+    case.mkdir()
+    shutil.copyfile(REPO_ROOT / "tests/conftest.py", case / "conftest.py")
+    (case / "requires_fdas_v30.txt").touch()
+    (case / "pytest.ini").write_text("[pytest]\ntmp_path_retention_policy = failed\n")
+    (case / "test_sample.py").write_text("def test_sample(): pass\n")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        cwd=case,
+        env={**_child_environment(), "TMPDIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Total Tests: 1" in result.stdout
+    assert not list(tmp_path.rglob(".test_performance.db"))
