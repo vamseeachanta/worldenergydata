@@ -67,6 +67,10 @@ freshness check. It stages all five files, including the reference CSV and
 manifest, before replacing any of them. Only rows matching both a pinned
 FRED URL and its component are refreshed. Hand-cited research stays unchanged.
 
+After a refresh, rebuild the unit-cost benchmarks with the command in
+[UNIT_COST_BENCHMARKS.md](UNIT_COST_BENCHMARKS.md). They are derived from
+`sanctioned_projects_2026.csv`, and a test compares the two.
+
 A failed check stops the run and leaves the checkout unchanged. If the
 crosswalk CSV or project labels changed, follow the
 [review procedure](PROJECT_FIELD_CROSSWALK.md#validation-and-refresh)
