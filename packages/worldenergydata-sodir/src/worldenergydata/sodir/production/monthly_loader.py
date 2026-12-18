@@ -5,6 +5,7 @@ with unit conversions (Sm3 to bbl, MSm3 to Mcf) and local caching.
 """
 
 import logging
+import math
 from typing import Any, Dict, List
 
 import pandas as pd
@@ -17,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 # Backward-compatible module-level aliases (sourced from common.units)
 SM3_TO_BBL = OilUnits.SM3_TO_BBL
-MSM3_TO_MCF = (
-    GasUnits.MSM3_TO_MMSCF
-)  # 1 million Sm3 = 35.3147 thousand cubic feet (Mcf)
+# 1 million Sm3 = 35.3147 million cubic feet (MMscf) = 35,314.7 thousand (Mcf)
+MSM3_TO_MCF = GasUnits.MSM3_TO_MMSCF * GasUnits.MMSCF_TO_MCF
+
 
 # SODIR monthly production endpoint
 PRODUCTION_ENDPOINT = "/field/production/monthly"
@@ -90,18 +91,25 @@ class MonthlyProductionLoader:
             raw: Raw dict from SODIR API JSON.
 
         Returns:
-            Parsed record with standardized field names and Sm3 units.
+            Parsed record with standardized field names and Sm3 units. A volume
+            that is absent or not a finite number is NaN; a reported 0 stays 0.
+
+        Raises:
+            ValueError: If the record has no year or month.
         """
-        oil_msm3 = self._safe_float(raw.get("prfPrdOilNetMillSm3", 0))
-        gas_bsm3 = self._safe_float(raw.get("prfPrdGasNetBillSm3", 0))
-        ngl_msm3 = self._safe_float(raw.get("prfPrdNGLNetMillSm3", 0))
-        condensate_msm3 = self._safe_float(raw.get("prfPrdCondensateNetMillSm3", 0))
-        water_msm3 = self._safe_float(raw.get("prfPrdProducedWaterInFieldMillSm3", 0))
+        oil_msm3 = self._safe_float(raw.get("prfPrdOilNetMillSm3"))
+        gas_bsm3 = self._safe_float(raw.get("prfPrdGasNetBillSm3"))
+        ngl_msm3 = self._safe_float(raw.get("prfPrdNGLNetMillSm3"))
+        condensate_msm3 = self._safe_float(raw.get("prfPrdCondensateNetMillSm3"))
+        water_msm3 = self._safe_float(raw.get("prfPrdProducedWaterInFieldMillSm3"))
+
+        if raw.get("prfYear") is None or raw.get("prfMonth") is None:
+            raise ValueError("monthly production record has no prfYear or prfMonth")
 
         return {
             "field_name": raw.get("fldName", ""),
-            "year": int(raw.get("prfYear", 0)),
-            "month": int(raw.get("prfMonth", 0)),
+            "year": int(raw["prfYear"]),
+            "month": int(raw["prfMonth"]),
             "oil_sm3": oil_msm3 * 1e6,
             "gas_sm3": gas_bsm3 * 1e9,
             "ngl_sm3": ngl_msm3 * 1e6,
@@ -171,10 +179,12 @@ class MonthlyProductionLoader:
 
     @staticmethod
     def _safe_float(value: str | float | int | None) -> float:
-        """Safely convert to float, defaulting to 0."""
+        """Convert to float; NaN when absent or not a finite number."""
         if value is None:
-            return 0.0
+            return math.nan
         try:
-            return float(value)
+            number = float(value)
         except (ValueError, TypeError):
-            return 0.0
+            logger.warning("Production volume is not a number: %r", value)
+            return math.nan
+        return number if math.isfinite(number) else math.nan
