@@ -204,12 +204,18 @@ def test_writer_preserves_foreign_and_tampered_residue(
         original(path, raw, owned)
 
     monkeypatch.setattr(api.storage, "_write_owned_file", tamper)
-    with pytest.raises(OSError, match="concurrent tampering") as error:
+    # Before Python 3.11, rollback attaches the residue via exception chaining.
+    expected = OSError if hasattr(OSError, "add_note") else RuntimeError
+    with pytest.raises(expected, match="concurrent tampering") as error:
         api.write_bundle(api.build_integration(*inputs), out)
     assert calls[0].read_bytes() == b"foreign-tamper"
     assert (out / "foreign.txt").read_bytes() == b"foreign"
     assert not (out / "integration_manifest.json").exists()
-    assert any("residue" in note for note in error.value.__notes__)
+    if expected is OSError:
+        assert any("residue" in note for note in error.value.__notes__)
+    else:
+        assert isinstance(error.value.__cause__, OSError)
+        assert "residue" in str(error.value)
 
 
 def test_writer_rejects_accepted_same_entity_for_development_scope(

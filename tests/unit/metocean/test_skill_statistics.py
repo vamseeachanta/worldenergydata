@@ -22,6 +22,7 @@ from typing import Tuple
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 # Disable pandas pyarrow string inference which causes issues with column creation
@@ -500,6 +501,7 @@ class TestExtremeValueAnalysis:
         assert data_summary["n_years"] == 5
         assert "shape_parameter" in fit_assessment
 
+    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     def test_reproducibility_with_seed(self):
         """Test that results are reproducible with same seed."""
         results1, _, _ = run_extreme_value_analysis(n_years=5, seed=123, verbose=False)
@@ -507,6 +509,7 @@ class TestExtremeValueAnalysis:
 
         pd.testing.assert_frame_equal(results1, results2)
 
+    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     def test_different_seeds_produce_different_results(self):
         """Test that different seeds produce different results."""
         results1, _, _ = run_extreme_value_analysis(n_years=5, seed=123, verbose=False)

@@ -67,6 +67,25 @@ INPUT_ROUTES = [
 ]
 
 
+# Reverse importers in the checked-in graph; full selection includes their homes.
+CLUSTER_IMPORTER_HOMES = (
+    "tests/unit/bsee",
+    "tests/unit/hse",
+    "tests/unit/lower_tertiary",
+    "tests/unit/scheduler",
+    "tests/unit/well_production_dashboard",
+)
+CANADA_IMPORTER_HOMES = CLUSTER_IMPORTER_HOMES + (
+    "tests/unit/australia",
+    "tests/unit/brazil_anp",
+    "tests/unit/mexico_cnh",
+    "tests/unit/production",
+    "tests/unit/sodir",
+    "tests/unit/spain",
+    "tests/unit/ukcs",
+)
+
+
 def _selection(changed, mode):
     if mode in ("select", "select_fast"):
         chooser = select_fast if mode == "select_fast" else select
@@ -112,6 +131,10 @@ def test_input_routes_cover_tracked_curated_and_staging_directories():
 @pytest.mark.parametrize("input_path,expected", INPUT_ROUTES)
 def test_tracked_data_only_edit_selects_owning_tests(input_path, expected, mode):
     assert (REPO_ROOT / input_path).is_file()
+    if mode in ("select", "matrix") and input_path.startswith(
+        "packages/worldenergydata-vessel_fleet/"
+    ):
+        expected = (*expected, *CLUSTER_IMPORTER_HOMES)
     _assert_targets(_selection([input_path], mode), expected)
 
 
@@ -164,9 +187,16 @@ def test_data_contracts_preserve_source_and_test_owner(
 ):
     code_path = source_path if edit_kind == "source" else test_path
     assert (REPO_ROOT / code_path).is_file()
-    _assert_targets(_selection([code_path], mode), (owner,))
+    importers = (
+        CANADA_IMPORTER_HOMES
+        if owner == "tests/unit/canada"
+        and edit_kind == "source"
+        and mode in ("select", "matrix")
+        else ()
+    )
+    _assert_targets(_selection([code_path], mode), (owner, *importers))
     changed = [input_path, code_path] if data_first else [code_path, input_path]
-    _assert_targets(_selection(changed, mode), (owner, *contracts))
+    _assert_targets(_selection(changed, mode), (owner, *contracts, *importers))
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -194,5 +224,6 @@ def test_combined_data_edits_select_union_without_duplicate_shards(mode):
             "tests/unit/curated",
             "tests/unit/lng_terminals",
             "tests/unit/vessel_fleet",
+            *(CLUSTER_IMPORTER_HOMES if mode in ("select", "matrix") else ()),
         ),
     )

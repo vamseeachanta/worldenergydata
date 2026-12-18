@@ -33,7 +33,6 @@ PR_SWITCH_WORKFLOWS = {
 }
 WORKFLOWS = [
     ("ci.yml", 6),
-    ("main-full-run.yml", 10),
     ("docs.yml", 1),
     ("brand-guard.yml", 1),
     ("wheel-ownership.yml", 1),
@@ -75,7 +74,7 @@ def _required_labels(selector):
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
 def test_linux_runner_routing(filename, job_count):
-    """Hand count: 6 + 10 + 1 + 1 + 1 + 4 + 3 = 26 local jobs.
+    """Hand count: 6 + 1 + 1 + 1 + 4 + 3 = 16 local jobs.
 
     Compatible jobs request Linux; frozen all-extras jobs retain Linux x64.
     The same-repository predicate sends fork PRs to ubuntu-latest; PR-path
@@ -86,14 +85,7 @@ def test_linux_runner_routing(filename, job_count):
     assert len(jobs) == job_count
     prefix = SWITCH_PREFIX if filename in PR_SWITCH_WORKFLOWS else FORK_PREFIX
     for name, job in jobs.items():
-        if filename == "main-full-run.yml":
-            expected = (
-                ["self-hosted", "x64", "Linux"]
-                if name in X64_ONLY
-                else ["self-hosted", "Linux"]
-            )
-            assert job["runs-on"] == expected, name
-        elif filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY:
+        if filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY:
             assert " ".join(job["runs-on"].split()) == (
                 prefix + '["self-hosted","x64","linux"]' + FORK_SUFFIX
             ), name
@@ -119,8 +111,12 @@ def test_domain_tests_and_summary_stay_x64(job_id):
     )
 
 
-def test_frozen_all_extras_jobs_stay_x64():
-    """Frozen CAD dependencies cannot install on Linux ARM64 with this lockfile."""
+def test_nightly_full_run_uses_github_hosted_x64_runners():
+    """The nightly run (owner, 17 Dec 2026) runs every job on ubuntu-latest.
+
+    GitHub-hosted ubuntu-latest is x64, so the frozen CAD dependencies of the
+    all-extras jobs still install.
+    """
     jobs = _local_jobs("main-full-run.yml")
     frozen_jobs = {
         name
@@ -131,12 +127,8 @@ def test_frozen_all_extras_jobs_stay_x64():
         )
     }
     assert frozen_jobs == X64_ONLY
-    for name in frozen_jobs:
-        assert _required_labels(jobs[name]["runs-on"]) == {
-            "self-hosted",
-            "x64",
-            "linux",
-        }, name
+    for name, job in jobs.items():
+        assert job["runs-on"] == "ubuntu-latest", name
 
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
@@ -147,8 +139,6 @@ def test_linux_runner_label_matching(filename, job_count, architecture):
     jobs = _local_jobs(filename)
     assert len(jobs) == job_count
     for name, job in jobs.items():
-        x64_only = (filename == "main-full-run.yml" and name in X64_ONLY) or (
-            filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY
-        )
+        x64_only = filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY
         matches = _required_labels(job["runs-on"]) <= runner_labels
         assert matches == (not x64_only or architecture == "X64"), name

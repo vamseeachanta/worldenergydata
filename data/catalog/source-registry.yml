@@ -25,6 +25,18 @@ modules:
       sanctioned_projects:
         source_url: https://corporate.exxonmobil.com/news/news-releases
         notes: "Operator FID press releases (ExxonMobil Guyana, Equinor, TotalEnergies, Santos, INPEX) plus OGJ/JPT/World Oil where operator sites block fetchers. Refresh on every deepwater FID."
+      megaprojects_lng_export_terminals:
+        source_url: https://www.ogj.com/pipelines-transportation/lng
+        update_frequency: quarterly
+        notes: "Hand-curated from operator releases, SEC filings, government pages and trade press; every row cites at least one source in megaprojects_lng_export_terminals_sources.csv. Validate with python -m worldenergydata.cost.megaprojects."
+      megaprojects_data_center_campuses:
+        source_url: https://www.datacenterdynamics.com/en/news/
+        update_frequency: quarterly
+        notes: "Hand-curated from company, state and county releases and trade press; every row cites at least one source in megaprojects_data_center_campuses_sources.csv. No currency conversion."
+      lng_trade_observations:
+        source_url: https://www.eia.gov/dnav/ng/hist/n9133us2a.htm
+        update_frequency: annual
+        notes: "LNG exports after the terminal: US and world volumes, destinations, prices, shipping, contract fees and operator O&M, one cited figure per row with sources in lng_trade_sources.csv (EIA, IGU, GIIGNL, World Bank, SEC filings). Validate and export with python -m worldenergydata.cost.lng_trade."
   bsee:
     source_base_url: https://www.data.bsee.gov
     license: "US Government Public Domain"

@@ -36,6 +36,7 @@ Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` lines (GitHub Actions
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -247,7 +248,7 @@ def _has_tests(directory: Path) -> bool:
     return False
 
 
-def select(changed: list[str], root: Path) -> dict:
+def _select_direct(changed: list[str], root: Path) -> dict:
     """Return {scope, xdist, seq} for the given changed files."""
     if any(_is_core(p) for p in changed):
         full = _full_tree(root)
@@ -324,6 +325,95 @@ def select(changed: list[str], root: Path) -> dict:
     return {"scope": "modules" if relevant else "skip", "xdist": xdist, "seq": seq}
 
 
+def _package_closure():
+    """The sibling scanner, also when this file is loaded by path (no sys.path entry)."""
+    folder = str(Path(__file__).resolve().parent)
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import package_closure
+
+    return package_closure
+
+
+def dependency_graph(root: Path) -> dict | None:
+    """Scan once for a caller that selects many paths in an unchanged tree.
+
+    None (the scan failed) makes :func:`select` scan again and report the failure.
+    """
+    try:
+        return _package_closure().scan(root)
+    except Exception:
+        return None
+
+
+def select(changed: list[str], root: Path, *, graph: dict | None = None) -> dict:
+    """Select direct tests and existing test homes of reverse-importing members.
+
+    ``graph`` is an optional :func:`dependency_graph` of the same unchanged tree.
+    """
+    result = _select_direct(changed, root)
+    source_changes = [
+        p
+        for p in changed
+        if p.startswith("src/worldenergydata/")
+        or re.match(r"^packages/worldenergydata-[^/]+/src/", p)
+    ]
+    if result["scope"] == "full" or not source_changes:
+        return result
+    try:
+        package_closure = _package_closure()
+        if graph is None:
+            graph = package_closure.scan(root)
+        if graph["not_evaluated"]:
+            raise ValueError("incomplete dependency graph")
+        touched = set()
+        for package in graph["imports"]:
+            prefix = f"packages/{package}/src/"
+            if any(p.startswith(prefix) for p in source_changes):
+                touched.add(package)
+            # Legacy root-source paths use the same namespace as members.
+            namespace_root = root / "packages" / package / "src/worldenergydata"
+            namespaces = (
+                [p.name for p in namespace_root.iterdir() if p.is_dir()]
+                if namespace_root.is_dir()
+                else []
+            )
+            if any(
+                p.startswith(f"src/worldenergydata/{namespace}/")
+                for namespace in namespaces
+                for p in source_changes
+            ):
+                touched.add(package)
+        dependents = {
+            dependent
+            for package in touched
+            for dependent in package_closure.dependents(package, graph["imports"])
+        }
+        homes = set()
+        for dependent in dependents:
+            namespace = root / "packages" / dependent / "src/worldenergydata"
+            if namespace.is_dir():
+                homes.update(
+                    f"tests/unit/{p.name}" for p in namespace.iterdir() if p.is_dir()
+                )
+            homes.add(f"packages/{dependent}/tests")
+        result["xdist"] = _existing_unique(result["xdist"] + sorted(homes), root)
+        if dependents:
+            result["scope"] = "modules"
+        return result
+    except Exception as error:
+        # An incomplete graph must never silently narrow the selected tests.
+        print(
+            f"Dependency selection failed ({type(error).__name__}); selecting full scope",
+            file=sys.stderr,
+        )
+        return {
+            "scope": "full",
+            "xdist": _full_tree(root),
+            "seq": ["tests/integration", "tests/performance"],
+        }
+
+
 # PR fast gate (owner ruling 28 Oct 2026): a pull request runs lint plus the
 # touched-module tests only, finishing in minutes. A core-path change no longer
 # fans out to the whole tree on a PR; the daily "Main full run" workflow runs
@@ -338,9 +428,16 @@ FAST_CORE_TARGETS = (
 
 
 def select_fast(changed: list[str], root: Path) -> dict:
-    """PR fast-gate selection: like :func:`select`, without the core fan-out."""
+    """PR fast-gate selection: like :func:`select`, without the core fan-out.
+
+    A shared-code change (fast CI, owner decision 17 Dec 2026) runs the smoke
+    set plus the unit tests of every module that imports the changed code
+    (see :func:`importer_modules`). Packaging, conftest and CI-file changes
+    have no importers to find, so they run the smoke set (plus ``tests/ci``
+    for CI files); the nightly full run covers the rest of the tree.
+    """
     core = [p for p in changed if _is_core(p)]
-    result = select([p for p in changed if not _is_core(p)], root)
+    result = _select_direct([p for p in changed if not _is_core(p)], root)
     if not core:
         return result
     extra = [
@@ -349,11 +446,152 @@ def select_fast(changed: list[str], root: Path) -> dict:
         for prefix, target in FAST_CORE_TARGETS
         if path.startswith(prefix)
     ]
+    extra += [f"tests/unit/{m}" for m in sorted(importer_modules(core, root))]
     return {
         "scope": "modules",
         "xdist": _existing_unique(result["xdist"] + extra, root),
         "seq": result["seq"],
     }
+
+
+# Shared code whose importers can be found by module name: (path prefix,
+# dotted package). A change to one of these files adds the unit tests of every
+# module whose source or tests import it.
+IMPORTABLE_CORE = (
+    (
+        "packages/worldenergydata-core/src/worldenergydata/common/",
+        "worldenergydata.common",
+    ),
+    ("src/worldenergydata/common/", "worldenergydata.common"),
+    ("src/worldenergydata/engine.py", "worldenergydata.engine"),
+)
+# Where module code lives; group 1 is the module (domain) name.
+_OWNER_RES = (
+    re.compile(r"^packages/worldenergydata-[^/]+/src/worldenergydata/([^/]+)/"),
+    re.compile(r"^src/worldenergydata/([^/]+)/"),
+    re.compile(r"^tests/unit/([^/]+)/"),
+)
+_SCAN_DIRS = ("src/worldenergydata", "packages", "tests/unit")
+
+
+def _dotted_name(path: str) -> str | None:
+    """Dotted module name of a shared-code .py file, or None."""
+    for prefix, package in IMPORTABLE_CORE:
+        if path == prefix:
+            return package
+        if prefix.endswith("/") and path.startswith(prefix) and path.endswith(".py"):
+            rest = path[len(prefix) : -3].replace("/", ".")
+            if rest == "__init__":
+                return package
+            return f"{package}.{rest.removesuffix('.__init__')}"
+    return None
+
+
+def _imported_names(tree: ast.AST, file_package: str) -> set[str]:
+    """Every dotted name a file imports (``from a import b`` gives ``a.b``)."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = file_package.split(".")
+                parts = (
+                    parts[: len(parts) - node.level + 1] if node.level > 1 else parts
+                )
+                base = ".".join(p for p in parts + [base] if p)
+            names.add(base)
+            names.update(f"{base}.{alias.name}" for alias in node.names)
+    return names
+
+
+def _file_package(rel: str) -> str:
+    """Dotted package of a source file, for resolving relative imports."""
+    marker = "src/"
+    folder = rel.rsplit("/", 1)[0]
+    if marker in folder:
+        folder = folder.split(marker, 1)[1]
+    return folder.replace("/", ".")
+
+
+def importer_modules(core_paths: list[str], root: Path) -> set[str]:
+    """Modules (with a ``tests/unit/<m>`` home) that import the changed shared code."""
+    targets = {name for name in map(_dotted_name, core_paths) if name}
+    if not targets:
+        return set()
+    # common/__init__.py re-exports some submodules; a change to one of those
+    # also reaches every ``from worldenergydata.common import ...`` user.
+    init = root / "packages/worldenergydata-core/src/worldenergydata/common/__init__.py"
+    if init.is_file() and any(t.startswith("worldenergydata.common.") for t in targets):
+        exported = _imported_names(
+            ast.parse(init.read_text(encoding="utf-8")), "worldenergydata.common"
+        )
+        if any(name.startswith(t) for t in targets for name in exported):
+            targets.add("worldenergydata.common")
+
+    def hits(name: str) -> bool:
+        return any(
+            name == t
+            or name.startswith(t + ".")
+            or (name != "worldenergydata" and t.startswith(name + "."))
+            for t in targets
+        )
+
+    keywords = {t.rsplit(".", 1)[-1] for t in targets}
+    found: set[str] = set()
+    for scan in _SCAN_DIRS:
+        for path in (root / scan).rglob("*.py"):
+            rel = path.relative_to(root).as_posix()
+            owner = next(
+                (m.group(1) for rx in _OWNER_RES if (m := rx.match(rel))), None
+            )
+            if not owner or owner in found or owner in {"common", "__pycache__"}:
+                continue
+            if not (root / "tests" / "unit" / owner).is_dir():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                if not any(k in text for k in keywords):
+                    continue  # cheap pre-filter before parsing
+                tree = ast.parse(text)
+            except (SyntaxError, ValueError, OSError):
+                continue
+            if any(hits(n) for n in _imported_names(tree, _file_package(rel))):
+                found.add(owner)
+    return found
+
+
+# A wide shared-code change can select many modules. Pack them into at most
+# this many CI jobs (balanced by test-file count) so the fan-out stays inside
+# the runner pool and the 2-3 minute PR target.
+MAX_PR_SHARDS = 8
+
+
+def _pack_shards(
+    shards: list[dict], root: Path, limit: int = MAX_PR_SHARDS
+) -> list[dict]:
+    """Merge xdist shards into at most ``limit`` groups, largest first."""
+    if len(shards) <= limit:
+        return shards
+
+    def weight(shard: dict) -> int:
+        total = 0
+        for target in shard["targets"].split():
+            path = root / target
+            total += sum(1 for _ in path.rglob("test_*.py")) if path.is_dir() else 1
+        return max(total, 1)
+
+    bins: list[list] = [[0, []] for _ in range(limit)]
+    for shard in sorted(shards, key=weight, reverse=True):
+        smallest = min(bins, key=lambda b: b[0])
+        smallest[0] += weight(shard)
+        smallest[1].append(shard["targets"])
+    return [
+        {"name": f"group-{i + 1}", "targets": " ".join(targets), "mode": "xdist"}
+        for i, (_w, targets) in enumerate(bins)
+        if targets
+    ]
 
 
 def is_fast_gate(environ=os.environ) -> bool:
@@ -475,6 +713,7 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
             shards.append(
                 {"name": "_always", "targets": " ".join(always), "mode": "xdist"}
             )
+        module_shards = []
         for tgt in result["xdist"]:
             if tgt in ALWAYS_XDIST:
                 continue  # already in the always-on shard
@@ -483,7 +722,9 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
                 .replace("tests/", "")
                 .replace("/", "-")
             )
-            shards.append({"name": name, "targets": tgt, "mode": "xdist"})
+            module_shards.append({"name": name, "targets": tgt, "mode": "xdist"})
+        # Pull requests: cap the number of jobs a wide change fans out to.
+        shards.extend(_pack_shards(module_shards, root) if fast else module_shards)
         for tgt in result["seq"]:
             name = tgt.replace("tests/integration/modules/", "seq-")
             shards.append({"name": name, "targets": tgt, "mode": "seq"})

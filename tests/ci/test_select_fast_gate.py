@@ -26,10 +26,7 @@ from select_test_targets import (  # noqa: E402
 )
 
 
-@pytest.mark.parametrize(
-    "path",
-    ["pyproject.toml", "uv.lock", "tests/conftest.py", "src/worldenergydata/engine.py"],
-)
+@pytest.mark.parametrize("path", ["pyproject.toml", "uv.lock", "tests/conftest.py"])
 def test_core_change_on_pr_runs_always_on_set_not_full_tree(path):
     assert select([path], REPO_ROOT)["scope"] == "full"
     r = select_fast([path], REPO_ROOT)
@@ -49,6 +46,50 @@ def test_ci_tooling_change_on_pr_runs_ci_contract_suite(path):
     assert [s["name"] for s in m["include"]] == ["_always", "ci"]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/worldenergydata/engine.py",
+        "packages/worldenergydata-core/src/worldenergydata/common/units.py",
+    ],
+)
+def test_shared_code_change_on_pr_adds_the_modules_that_import_it(path):
+    """Owner, 17 Dec 2026: shared code runs smoke + its importers' tests."""
+    assert select([path], REPO_ROOT)["scope"] == "full"
+    r = select_fast([path], REPO_ROOT)
+    assert r["scope"] == "modules"
+    always = [t for t in ALWAYS_XDIST if (REPO_ROOT / t).exists()]
+    assert r["xdist"][: len(always)] == always
+    extra = r["xdist"][len(always) :]
+    assert extra and all(t.startswith("tests/unit/") for t in extra)
+    # Never the whole tree.
+    assert len(extra) < len(list((REPO_ROOT / "tests" / "unit").iterdir())) // 2
+
+
+def test_importer_scan_finds_direct_users():
+    from select_test_targets import importer_modules
+
+    found = importer_modules(
+        ["packages/worldenergydata-core/src/worldenergydata/common/finance.py"],
+        REPO_ROOT,
+    )
+    assert "economics" in found and "common" not in found
+
+
+def test_wide_shared_change_is_packed_into_a_bounded_number_of_jobs():
+    from select_test_targets import MAX_PR_SHARDS
+
+    m = to_matrix(
+        ["packages/worldenergydata-core/src/worldenergydata/common/logging.py"],
+        REPO_ROOT,
+        fast=True,
+    )
+    assert m["include"][0]["name"] == "_always"
+    assert 1 < len(m["include"]) <= MAX_PR_SHARDS + 1
+    targets = " ".join(s["targets"] for s in m["include"][1:]).split()
+    assert len(targets) == len(set(targets))
+
+
 def test_core_plus_module_change_keeps_the_module_shard():
     m = to_matrix(
         ["pyproject.toml", "src/worldenergydata/hse/grounding.py"], REPO_ROOT, fast=True
@@ -57,9 +98,17 @@ def test_core_plus_module_change_keeps_the_module_shard():
     assert [s["name"] for s in m["include"]] == ["_always", "unit-hse"]
 
 
-def test_non_core_selection_is_identical_in_both_modes():
+def test_non_core_selection_preserves_fast_targets():
+    paths = ["src/worldenergydata/hse/grounding.py"]
+    assert select_fast(paths, REPO_ROOT) == {
+        "scope": "modules",
+        "xdist": ALWAYS_XDIST + ["tests/unit/hse"],
+        "seq": [],
+    }
+    assert set(select_fast(paths, REPO_ROOT)["xdist"]) <= set(
+        select(paths, REPO_ROOT)["xdist"]
+    )
     for paths in (
-        ["src/worldenergydata/hse/grounding.py"],
         ["README.md"],
         ["config/repo_structure.yml"],
         ["tests/integration/modules/bsee/test_x.py"],
