@@ -397,11 +397,12 @@ def test_website_exports(tmp_path):
         "commonwealth_lng",
         "delfin_flng_1",
         "sabine_pass_expansion_p1",
+        "papua_lng",
         "lng_canada_p2",
         "argentina_lng",
         "krakawi_flng",
     }
-    assert {r[mp.LNG.key] for r in targets} >= {"abadi_lng", "papua_lng"}
+    assert {r[mp.LNG.key] for r in targets} >= {"abadi_lng", "rovuma_lng"}
     sites = records("data_center_campuses")
     assert len(sites) == sum(
         row["RECORD_TYPE"] == "campus" for row in mp.load_data_center_campuses(ROOT)
@@ -523,7 +524,11 @@ def test_data_center_validator_rejects(overrides, message):
 
 def test_committed_campuses_have_stage_evidence_and_a_verified_flag():
     rows = mp.load_data_center_campuses(ROOT)
-    assert {r["STATUS"] for r in rows} >= {"pre_fid", "sanctioned", "under_construction"}
+    assert {r["STATUS"] for r in rows} >= {
+        "pre_fid",
+        "sanctioned",
+        "under_construction",
+    }
     assert all(r["STAGE_EVIDENCE"] and r["VERIFIED"] in {"true", "false"} for r in rows)
     located = [r for r in rows if r["LATITUDE"]]
     assert all(r["RECORD_TYPE"] == "campus" for r in located)
@@ -547,7 +552,9 @@ def test_map_and_stage_exports(tmp_path):
     assert sum(int(s["CAMPUSES"]) for s in stages) == len(sites)
     for s in stages:
         rows = [r for r in sites if r["STATUS"] == s["STATUS"]]
-        total = sum(float(r["PLANNED_CAPACITY_MW"]) for r in rows if r["PLANNED_CAPACITY_MW"])
+        total = sum(
+            float(r["PLANNED_CAPACITY_MW"]) for r in rows if r["PLANNED_CAPACITY_MW"]
+        )
         assert float(s["PLANNED_CAPACITY_MW"]) == pytest.approx(round(total))
 
 

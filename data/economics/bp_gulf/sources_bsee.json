@@ -1,0 +1,182 @@
+{
+ "retrieved_utc": "2026-12-18",
+ "publisher": "Bureau of Safety and Environmental Enforcement (BSEE) Data Center",
+ "last_production_month": "202609",
+ "archives": [
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora1996delimit.zip",
+   "bytes": 4748555,
+   "sha256": "4bfc248bb366ac2d172077e5b57ea326f01ad68fc419b21fba8c1f8696311c56"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora1997delimit.zip",
+   "bytes": 4820093,
+   "sha256": "36b1f9f049bfac35f09416e52cf7c36e13de181baab95de01ad5dceec36132cd"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora1998delimit.zip",
+   "bytes": 4858379,
+   "sha256": "97aee27e410f14fcc334ec13686451d8108ca38a60bc6c87f081d8f0ddcf4414"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora1999delimit.zip",
+   "bytes": 4835567,
+   "sha256": "90f170298325294b6cecd31169b21d0a33c6770bde712db7e140fda7265ac125"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2000delimit.zip",
+   "bytes": 4854020,
+   "sha256": "53fd9f9ba1132ef6bda0d0a61de38b1abb31038921a3c61be43229b6ed4a7c63"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2001delimit.zip",
+   "bytes": 4890345,
+   "sha256": "8c44287c4a6f4072ea47d86f62c23bd8ce9529161e0a789f011ab3567df06390"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2002delimit.zip",
+   "bytes": 4835716,
+   "sha256": "a17c1d9ce33ed53374f083ad52d566e2071b16059f804077d0362260fe18f725"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2003delimit.zip",
+   "bytes": 4772125,
+   "sha256": "c8700339653277dd85e250ea465ce6507682fc1cbe8637ae02311862f41bf121"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2004delimit.zip",
+   "bytes": 4705833,
+   "sha256": "622ca0c1292adcc0df9a5eb913b3f15ef9c0d5e7b39955acf683c1ba61e26eef"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2005delimit.zip",
+   "bytes": 4488797,
+   "sha256": "e2582e6c0ddad6ed023bc90a788539cb49c576e494d9088360c413f1cca86763"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2006delimit.zip",
+   "bytes": 4352285,
+   "sha256": "2ec5a7456c1a082b5ebb8d315f97fba7ebecd895fd7de4c843362e24ad270a1d"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2007delimit.zip",
+   "bytes": 4386040,
+   "sha256": "2b6af05c89c11f30d7250ff954be976db2c2c0a3709d0f495429beddcba61b9c"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2008delimit.zip",
+   "bytes": 4158574,
+   "sha256": "0789805ba2da24e8aa0e80aa8eeb37545baa22f643d228e135dcc524fb1a0759"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2009delimit.zip",
+   "bytes": 3903960,
+   "sha256": "20b8b4e9cf629a5ab969d5df55c105969d8bec3ae6c978c87e344223e26550ab"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2010delimit.zip",
+   "bytes": 3714310,
+   "sha256": "98c3441a6764f5a1661a5a1dbd1fdf684a86f896e70395dfd5061c1476f31d78"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2011delimit.zip",
+   "bytes": 3487887,
+   "sha256": "fa76580a9273aba6310b45eb6c9160413e1fdc21a25c463e77400cc0451b384b"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2012delimit.zip",
+   "bytes": 3249136,
+   "sha256": "a061ce5df785a47b4a019fedb88995cc82b752ec45d524b4c5f5c05b80f61cff"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2013delimit.zip",
+   "bytes": 3043460,
+   "sha256": "27c7b36030bdb8174e3bd902fd75140e78194514117bb555297960108050a643"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2014delimit.zip",
+   "bytes": 2835710,
+   "sha256": "61f1360f99d681a0c2945c0d76afb560370bf1d5a5a2933d1ad8cc300f998942"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2015delimit.zip",
+   "bytes": 2686550,
+   "sha256": "320ed8674f7ef5a70e04e0c27f96ec0d530e836bd4e8de3df074ff44cbdcae75"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2016delimit.zip",
+   "bytes": 2548522,
+   "sha256": "91531e0e6a48b128484eb9c85c61798ba74846e166d85429c0115134a8796ff3"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2017delimit.zip",
+   "bytes": 2436367,
+   "sha256": "f3b8b611d20c3a028b6b9fccb5b4fdbc69b7fe730944395a2ba34c79563d14d9"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2018delimit.zip",
+   "bytes": 2367276,
+   "sha256": "dd8740ac6e5958cf5400ad98af70190632087c799e5906fba5fbb4904db5f662"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2019delimit.zip",
+   "bytes": 2287597,
+   "sha256": "c3bcb3966328afbe6e819ab38d80628ede7a7cf935c31f7be62d59091ece8631"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2020delimit.zip",
+   "bytes": 2073186,
+   "sha256": "257b8042ea234bab58894efba25fc43c71eec7178c792c6cd867c92008dd9682"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2021delimit.zip",
+   "bytes": 1844625,
+   "sha256": "91f63295eae703113758a91359406b642b73c213c4890ca8bb5d86b008e19376"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2022delimit.zip",
+   "bytes": 1690006,
+   "sha256": "2436cf6ce81e7f5ec0a81a6ec6e140165049c03be4c2525c8f22e54076673651"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2023delimit.zip",
+   "bytes": 1637102,
+   "sha256": "06bcced926ce3d0831de044832c6b0f395bc69f224af1f5a2a67a94c854782e3"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+   "bytes": 1400354,
+   "sha256": "b02aed3721b414a07026276492f4fc0a5af18e4a0c3e7597197b212cffadb39e"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip",
+   "bytes": 1321720,
+   "sha256": "ad63ed38d8acac68839f54e76b293851c621027f76cf5cc6ff96abd44da08330"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Production/Files/ogoradelimit.zip",
+   "bytes": 948488,
+   "sha256": "975983146191c5dee638b8be3fa0581a11d020040df56fe0665a0befca45408f"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Leasing/Files/lseownddelimit.zip",
+   "bytes": 1846344,
+   "sha256": "9c40e485ba4a75b423cd036319887ea310897a02ce8dde7428973f423971b6ed"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Leasing/Files/lsetapefixed.zip",
+   "bytes": 1108595,
+   "sha256": "88691a34e973f4f5103c50b63704a80af4b63a2622f35002208ba7032dd09f4f"
+  },
+  {
+   "url": "https://www.data.bsee.gov/Company/Files/compalldelimit.zip",
+   "bytes": 211430,
+   "sha256": "af3e720fa1696f4b44e106984bc7a1feb66c27b87407e1ba2d2859f31a4b958a"
+  },
+  {
+   "url": "https://www.data.boem.gov/FieldReserves/Files/2023%20Hist.zip",
+   "bytes": 5477852,
+   "sha256": "1e0de3013b1ffd338cd0b08237738bee865c976eb144d3ae83cc9d7e7108056b"
+  }
+ ]
+}

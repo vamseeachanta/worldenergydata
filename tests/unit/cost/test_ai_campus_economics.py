@@ -18,7 +18,9 @@ def test_published_table_is_valid_and_consistent():
     # Epoch AI operating cost lines other than energy, USD million for 1 GW.
     assert v["other_opex_mm_per_mw_year"] * 1000 == pytest.approx(143 + 120 + 40 + 6)
     # IREN's example: USD 60 million per MW, one third facility, two thirds chips.
-    assert v["facility_rate_2026_mm_per_mw"] + v["it_rate_2026_mm_per_mw"] == pytest.approx(60)
+    assert v["facility_rate_2026_mm_per_mw"] + v[
+        "it_rate_2026_mm_per_mw"
+    ] == pytest.approx(60)
     # Transformers at 128 weeks plus 28 weeks of installation and testing.
     assert v["block_start_years"][0] == pytest.approx((128 + 28) / 52)
     assert v["lng_fee_revenue_mm_per_year"] == pytest.approx(468 * 2.75)

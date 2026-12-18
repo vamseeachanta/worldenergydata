@@ -356,6 +356,7 @@ class TestPerformanceIntegration:
         result = sum(range(1000000))
         assert result > 0
 
+    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     def test_performance_tracking_active(self, tmp_path):
         """Test lazy collection and real-session performance tracking."""
         assert_performance_tracker_lifecycle(

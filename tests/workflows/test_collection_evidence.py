@@ -19,7 +19,8 @@ def _workflow():
 
 def _contract(workflow):
     job = workflow["jobs"]["full-suite"]
-    assert job["strategy"]["matrix"]["python-version"] == ["3.10", "3.11", "3.12"]
+    # Python 3.12 only (owner, 17 Dec 2026).
+    assert job["strategy"]["matrix"]["python-version"] == ["3.12"]
     assert not job.get("continue-on-error", False)
     steps = job["steps"]
     collect = next(step for step in steps if step.get("id") == "collection")
@@ -256,13 +257,13 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
     ]
 
 
-def test_daily_matrix_bounds_disk_load_and_test_duration():
+def test_daily_run_bounds_test_duration():
     job = _workflow()["jobs"]["full-suite"]
-    assert job["strategy"]["max-parallel"] == 1
+    assert job["runs-on"] == "ubuntu-latest"
     steps = {step["name"]: step for step in job["steps"]}
     parallel = steps["Run tests with coverage"]
     sequential = steps["Run sequential tests (integration / performance)"]
-    assert "-n 4" in parallel["run"]
+    assert "-n auto" in parallel["run"]
     assert "--with pytest-xdist" not in parallel["run"]
     for step in (parallel, sequential, steps["Check collection contract"]):
         assert "--timeout=300" in step["run"]
