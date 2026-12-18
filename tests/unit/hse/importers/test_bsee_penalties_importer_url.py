@@ -1,13 +1,12 @@
 # ABOUTME: Unit tests for URL-based BSEE penalties importer
-# ABOUTME: Tests download from public eWellWARRawData.zip with optimized processing
+# ABOUTME: Tests download from the public incidents of noncompliance (INCs) ZIP
 
 from datetime import datetime
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 
-from worldenergydata.hse.database.models import HSEIncident
 from worldenergydata.hse.importers.bsee_penalties_importer_url import (
     BSEEPenaltiesImporterURL,
 )
@@ -29,9 +28,9 @@ class TestBSEEPenaltiesImporterURL:
 
     @pytest.fixture
     def mock_processed_data(self):
-        """Mock processed WAR data from MemoryProcessor."""
+        """Mock processed INCs data from MemoryProcessor."""
         return {
-            "war_data.csv": {
+            "incs_data.csv": {
                 "data": pd.DataFrame(
                     [
                         {
@@ -63,25 +62,24 @@ class TestBSEEPenaltiesImporterURL:
         assert importer is not None
         assert importer.db_session == db_session
         assert (
-            importer.BSEE_WAR_DATA_URL
-            == "https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip"
+            importer.BSEE_INC_DATA_URL
+            == "https://www.data.bsee.gov/Company/Files/INCSRawData.zip"
         )
         assert importer.use_optimized is True
         assert hasattr(importer, "scraper")
         assert hasattr(importer, "processor")
 
     def test_importer_requires_optimization_for_large_file(self, db_session):
-        """Test importer uses optimized processing by default for 120+ MB WAR file."""
+        """Test importer uses optimized processing by default."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
-        # WAR data is largest BSEE dataset - optimization STRONGLY RECOMMENDED
         assert importer.use_optimized is True
         assert importer.processor.use_optimized is True
 
-    def test_fetch_data_downloads_from_war_url(
+    def test_fetch_data_downloads_from_incs_url(
         self, db_session, mock_zip_data, mock_processed_data
     ):
-        """Test fetch_data downloads from BSEE WAR URL with longest timeout."""
+        """Test fetch_data downloads from the BSEE INCs URL."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
         with (
@@ -89,22 +87,22 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ) as mock_download,
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ) as mock_process,
         ):
 
             result = importer.fetch_data()
 
-            # Verify scraper was called with correct URL and data type (uses 2400s timeout)
+            # Verify scraper was called with correct URL and data type
             mock_download.assert_called_once_with(
-                "https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip",
-                data_type="war",
+                "https://www.data.bsee.gov/Company/Files/INCSRawData.zip",
+                data_type="default",
             )
 
-            # Verify processor was called with year/month extraction enabled
-            mock_process.assert_called_once_with(
-                mock_zip_data, cfg={"extract_year_month": True}
-            )
+            # Verify processor was given the downloaded bytes
+            mock_process.assert_called_once_with(mock_zip_data)
 
             # Verify result
             assert isinstance(result, list)
@@ -113,7 +111,7 @@ class TestBSEEPenaltiesImporterURL:
             assert result[1]["incident_id"] == "PEN-002"
 
     def test_fetch_data_handles_download_failure(self, db_session):
-        """Test fetch_data raises error when WAR download fails."""
+        """Test fetch_data raises error when the download fails."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
         with patch.object(
@@ -122,10 +120,10 @@ class TestBSEEPenaltiesImporterURL:
             with pytest.raises(ValueError, match="Failed to download data"):
                 importer.fetch_data()
 
-    def test_fetch_data_uses_longest_timeout(
+    def test_fetch_data_uses_default_data_type(
         self, db_session, mock_zip_data, mock_processed_data
     ):
-        """Test fetch_data uses WAR data type for longest timeout (2400s = 40 minutes)."""
+        """Test fetch_data asks the scraper for its default timeout."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
         with (
@@ -133,15 +131,16 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ) as mock_download,
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
             importer.fetch_data()
 
-            # Verify data_type='war' was passed (which triggers 2400s timeout in scraper)
             call_args = mock_download.call_args
-            assert call_args[1]["data_type"] == "war"
+            assert call_args[1]["data_type"] == "default"
 
     def test_normalize_data_converts_penalty_amount_to_float(
         self, db_session, mock_zip_data, mock_processed_data
@@ -154,7 +153,9 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
@@ -180,7 +181,9 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
@@ -205,7 +208,9 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
@@ -232,7 +237,9 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
@@ -245,7 +252,7 @@ class TestBSEEPenaltiesImporterURL:
             assert normalized["incident_type"] == "violation"
 
     def test_full_import_workflow(self, db_session, mock_zip_data, mock_processed_data):
-        """Test complete import workflow from WAR URL download to database persistence."""
+        """Test complete import workflow from URL download to database persistence."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
         with (
@@ -253,7 +260,9 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_processed_data
+                importer.processor,
+                "process_zip_in_memory",
+                return_value=mock_processed_data,
             ),
         ):
 
@@ -262,12 +271,12 @@ class TestBSEEPenaltiesImporterURL:
             assert "imported_count" in stats
             assert "skipped_count" in stats
 
-    def test_importer_handles_multiple_war_files(self, db_session, mock_zip_data):
-        """Test importer aggregates data from multiple WAR CSV files."""
+    def test_importer_handles_multiple_incs_files(self, db_session, mock_zip_data):
+        """Test importer aggregates data from multiple INCs CSV files."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
         mock_data = {
-            "war_2024_q1.csv": pd.DataFrame(
+            "incs_2024_q1.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": "PEN-001",
@@ -279,7 +288,7 @@ class TestBSEEPenaltiesImporterURL:
                     }
                 ]
             ),
-            "war_2024_q2.csv": pd.DataFrame(
+            "incs_2024_q2.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": "PEN-002",
@@ -298,7 +307,7 @@ class TestBSEEPenaltiesImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=mock_data
+                importer.processor, "process_zip_in_memory", return_value=mock_data
             ),
         ):
 
@@ -309,15 +318,14 @@ class TestBSEEPenaltiesImporterURL:
             assert result[1]["incident_id"] == "PEN-002"
 
     def test_importer_can_disable_optimization_with_warning(self, db_session):
-        """Test importer can be initialized without optimization (not recommended for WAR)."""
-        # Note: For 120+ MB WAR files, use_optimized=False may cause MemoryError
+        """Test importer can be initialized without optimization."""
         importer = BSEEPenaltiesImporterURL(db_session, use_optimized=False)
 
         assert importer.processor.use_optimized is False
 
 
 class TestBSEEPenaltiesImporterURLPerformance:
-    """Performance tests for penalties importer with large WAR dataset."""
+    """Performance tests for penalties importer with a large INCs dataset."""
 
     @pytest.fixture
     def db_session(self):
@@ -325,12 +333,12 @@ class TestBSEEPenaltiesImporterURLPerformance:
         return MagicMock()
 
     def test_very_large_file_handling(self, db_session):
-        """Test importer can handle very large WAR files (120+ MB) with optimization."""
+        """Test importer can handle a large INCs file."""
         importer = BSEEPenaltiesImporterURL(db_session)
 
-        # Create large mock dataset (simulate massive WAR file)
+        # Create large mock dataset (5,000 rows)
         large_data = {
-            "war.csv": pd.DataFrame(
+            "incs.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": f"PEN-{i:06d}",
@@ -350,7 +358,7 @@ class TestBSEEPenaltiesImporterURLPerformance:
                 importer.scraper, "download_zip_to_memory", return_value=b"mock"
             ),
             patch.object(
-                importer.processor, "process_war_data", return_value=large_data
+                importer.processor, "process_zip_in_memory", return_value=large_data
             ),
         ):
 
