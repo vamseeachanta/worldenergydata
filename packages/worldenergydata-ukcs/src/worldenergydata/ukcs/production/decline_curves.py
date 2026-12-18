@@ -19,6 +19,8 @@ import pandas as pd
 from scipy import optimize
 from sklearn.metrics import mean_squared_error
 
+from worldenergydata.common.decline_time import producing_months
+
 logger = logging.getLogger(__name__)
 
 
@@ -82,16 +84,13 @@ class DeclineCurveAnalyzer:
         DeclineCurveResult
             Fitted parameters and goodness-of-fit metrics.
         """
-        clean = production.dropna()
-        clean = clean[clean > 0]
+        time, values = producing_months(production)
 
-        if len(clean) < 3:
+        if len(values) < 3:
             raise ValueError(
                 "Insufficient data for decline curve fitting — need at least 3 points"
             )
 
-        time = np.arange(len(clean))
-        values = clean.values.astype(float)
         qi_guess = float(values[0])
 
         if model == DeclineModel.EXPONENTIAL:
