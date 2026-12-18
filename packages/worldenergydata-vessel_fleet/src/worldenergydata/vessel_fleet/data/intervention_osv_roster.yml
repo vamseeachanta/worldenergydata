@@ -17,6 +17,9 @@
 #       mpsv                    -> multi-purpose service vessel (RLWI/IMR)
 #       osv                     -> offshore support vessel (type unconfirmed)
 #       construction            -> subsea construction / SESV / flexlay
+#   - owner reflects the merger of Helix Energy Solutions and Hornbeck Offshore
+#     on 2026-09-01; the combined company is Hornbeck Offshore Services
+#     (https://oceannews.com/news/milestones/hornbeck-and-helix-complete-merger-to-form-integrated-offshore-services-company/).
 #
 # Confidence:
 #   vendor_spec  -> from the operator's own asset/fleet page
@@ -44,7 +47,7 @@ vessels:
     identity_source: https://en.wikipedia.org/wiki/Q4000
     identity_confidence: high
     operator: Helix Energy Solutions (Helix Well Ops)
-    owner: Helix Energy Solutions
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions)
     vessel_type: heavy_intervention_semi
     water_depth_rating_m: 3000
     dp_class: DP3
@@ -61,7 +64,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/8772104
     identity_confidence: high
     operator: Helix Energy Solutions
-    owner: Helix Energy Solutions
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions)
     vessel_type: heavy_intervention_semi
     water_depth_rating_m: 3000
     dp_class: DP3
@@ -78,7 +81,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9710359
     identity_confidence: high
     operator: Helix Energy Solutions
-    owner: Helix Energy Solutions
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions)
     vessel_type: heavy_intervention_semi
     water_depth_rating_m: 3000
     dp_class: DP3
@@ -95,7 +98,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/8324567
     identity_confidence: high
     operator: Helix Well Ops
-    owner: Helix Energy Solutions
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions)
     vessel_type: rlwi_monohull
     water_depth_rating_m: 500
     dp_class: DP2
@@ -112,7 +115,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9421996
     identity_confidence: high
     operator: Helix Well Ops
-    owner: Helix Energy Solutions
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions)
     vessel_type: rlwi_monohull
     water_depth_rating_m: 300
     dp_class: null
@@ -129,7 +132,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9733454
     identity_confidence: high
     operator: Helix Energy Solutions (chartered; Petrobras Brazil)
-    owner: Helix Energy Solutions (chartered, Siem Offshore-owned)
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions; chartered, Siem Offshore-owned)
     vessel_type: rlwi_monohull
     water_depth_rating_m: 3000
     dp_class: DP3
@@ -146,7 +149,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9733466
     identity_confidence: medium
     operator: Helix Energy Solutions (chartered; Petrobras Brazil)
-    owner: Helix Energy Solutions (chartered, Siem Offshore-owned)
+    owner: Hornbeck Offshore Services (formerly Helix Energy Solutions; chartered, Siem Offshore-owned)
     vessel_type: rlwi_monohull
     water_depth_rating_m: 3000
     dp_class: DP3

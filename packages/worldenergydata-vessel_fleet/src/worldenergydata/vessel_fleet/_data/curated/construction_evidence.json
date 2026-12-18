@@ -4413,6 +4413,42 @@
       "limitation": "not researched",
       "searched": [],
       "candidate_summary": "not researched"
+    },
+    {
+      "vessel_name": "Q5000",
+      "identity_status": "unresolved",
+      "imo": null,
+      "current_name": null,
+      "owner": null,
+      "operator": null,
+      "status": null,
+      "aka": [],
+      "candidates": [],
+      "hull_model": "none",
+      "pipelay": [],
+      "crane_evidence": "not established",
+      "provenance": "construction_vessels.csv / VESSEL_NAME=Q5000",
+      "limitation": "not researched",
+      "searched": [],
+      "candidate_summary": "not researched"
+    },
+    {
+      "vessel_name": "Q7000",
+      "identity_status": "unresolved",
+      "imo": null,
+      "current_name": null,
+      "owner": null,
+      "operator": null,
+      "status": null,
+      "aka": [],
+      "candidates": [],
+      "hull_model": "none",
+      "pipelay": [],
+      "crane_evidence": "not established",
+      "provenance": "construction_vessels.csv / VESSEL_NAME=Q7000",
+      "limitation": "not researched",
+      "searched": [],
+      "candidate_summary": "not researched"
     }
   ],
   "cranes": [
