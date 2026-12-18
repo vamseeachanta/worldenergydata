@@ -139,6 +139,11 @@ class SpainCoresRefreshJob(AbstractJob):
             if not isinstance(allow_default_density, bool):
                 raise SpainCoresConfigError("allow_default_density must be boolean")
             kwargs["allow_default_density"] = allow_default_density
+        if "unknown_for_source_gaps" in config:
+            unknown_for_source_gaps = config["unknown_for_source_gaps"]
+            if not isinstance(unknown_for_source_gaps, bool):
+                raise SpainCoresConfigError("unknown_for_source_gaps must be boolean")
+            kwargs["unknown_for_source_gaps"] = unknown_for_source_gaps
         return kwargs
 
     @staticmethod
