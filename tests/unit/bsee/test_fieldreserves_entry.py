@@ -36,7 +36,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
 def cache(root: Path) -> None:
     records = []
     for name, body in [
-        ("2023 Hist.zip", history_archive()),
+        ("2024 Hist.zip", history_archive()),
         (
             "mastproddelimit.zip",
             archive(
@@ -83,7 +83,7 @@ def test_cached_entry_emits_schema_and_complete_rows(tmp_path: Path) -> None:
 
 def test_cached_entry_rejects_tampered_original(tmp_path: Path) -> None:
     cache(tmp_path)
-    (tmp_path / "2023 Hist.zip").write_bytes(b"tampered synthetic")
+    (tmp_path / "2024 Hist.zip").write_bytes(b"tampered synthetic")
     with pytest.raises(ValueError, match="digest/size"):
         entry.curate_cache(tmp_path)
 

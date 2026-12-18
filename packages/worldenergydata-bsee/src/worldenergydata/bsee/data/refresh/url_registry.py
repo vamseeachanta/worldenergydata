@@ -261,11 +261,12 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
     # sheet, named <stem-slug>__<sheet-slug>.bin.
     DatasetSpec(
         "fieldreserves_tables",
-        f"{BOEM_BASE_URL}/FieldReserves/Files/2023%20Tables%20xlsx%20Public.zip",
+        f"{BOEM_BASE_URL}/FieldReserves/Files/2024%20Tables%20xlsx%20Public.zip",
         [
-            "2023_tables_xlsx_public__2023_table_4_final.bin",
-            "2023_tables_xlsx_public__2023_table_5_final.bin",
-            "2023_tables_xlsx_public__hist_2023.bin",
+            "2024_tables_xlsx_public__2024_table_4_all.bin",
+            # The sheet name is misspelled at the source.
+            "2024_tables_xlsx_public__2024_table_5_top_50_remaing.bin",
+            "2024_tables_xlsx_public__hist_2024.bin",
         ],
     ),
     # Field Name Master List (headerless delimited: area, block,
@@ -275,11 +276,14 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
         f"{BOEM_BASE_URL}/FieldReserves/Files/mastdatadelimit.zip",
         ["mastdatadelimit.bin"],
     ),
-    # Names and workbook member verified from the live 2023 listing.
+    # Names and workbook member verified from the live 2024 listing.
     DatasetSpec(
         "fieldreserves_history",
-        f"{BOEM_BASE_URL}/FieldReserves/Files/2023%20Hist.zip",
-        ["2023_offldhist__2023_offldhist.bin"],
+        f"{BOEM_BASE_URL}/FieldReserves/Files/2024%20Hist.zip",
+        [
+            "2024_reserve_history_for_fields_goa_ocs_region_december_31_2024"
+            "__2024_offldhist.bin"
+        ],
     ),
     DatasetSpec(
         "fieldreserves_production_master",
