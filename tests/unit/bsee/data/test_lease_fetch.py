@@ -413,3 +413,59 @@ def test_saved_manifest_records_preserve_provenance_and_verify_bytes(
     (raw / "leasing-page.html").write_text("tampered")
     with pytest.raises(ValueError, match="Saved source"):
         script["saved_records"](raw)
+
+
+def test_default_download_and_variant_registry_roundtrip(tmp_path, monkeypatch):
+    """Exercise the download, curation and saved-bundle paths with source slices."""
+    import zipfile
+
+    from worldenergydata.bsee.lease_fetch import PAGE
+
+    root = Path(__file__).resolve().parents[4]
+    fixtures = root / "tests/fixtures/bsee/leases"
+    schema = json.loads(
+        (root / "data/modules/bsee/leases/source_schema.json").read_text()
+    )
+    archives = {}
+    for spec in schema["tables"].values():
+        name = spec["archive"]
+        if spec["format"] == "fixed":
+            archives[name] = (fixtures / name).read_bytes()
+        else:
+            stream = BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                archive.write(fixtures / spec["member"], spec["member"])
+            archives[name] = stream.getvalue()
+    page = "".join(f'<a href="/Leasing/Files/{name}">ZIP</a>' for name in archives)
+
+    def opened(method, url, **kwargs):
+        if url == PAGE:
+            return Response(page.encode())
+        return Response(archives.get(url.rsplit("/", 1)[-1], b"fixture"))
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("BSEE_LEASE_RAW_DIR", raising=False)
+    monkeypatch.setattr("httpx.stream", opened)
+    registry = tmp_path / "fields.yml"
+    registry.write_text(
+        "fields:\n- canonical_id: sample\n  display_name: Sample\n"
+        "  play: Lower Tertiary\n  surfaces: {lifecycle_poster: true}\n"
+        "  bsee: {leases: ['OCS-G 16942']}\n"
+    )
+    script = runpy.run_path(str(root / "scripts/bsee/fetch_leases.py"))
+    args = ["fetch_leases.py", "--registry", str(registry)]
+    monkeypatch.setattr("sys.argv", args + ["--update-manifest"])
+    script["main"]()
+    (raw,) = Path("data/modules/bsee/zip/leases").iterdir()
+    assert {f.name: f.read_bytes() for f in raw.glob("*.zip")} == archives
+    output = Path("data/modules/bsee/leases")
+    assert json.loads((output / "registry.json").read_text()) == [
+        {"lease_num": "G16942", "field_id": "sample", "reason": None}
+    ]
+    table = output / "leases.json"
+    expected = table.read_bytes()
+    assert json.loads(expected)[0]["gwi_pct"] == [27.5, 12.5, 60.0]
+    table.unlink()
+    monkeypatch.setattr("sys.argv", args + ["--from-saved", "--raw-dir", str(raw)])
+    script["main"]()
+    assert table.read_bytes() == expected

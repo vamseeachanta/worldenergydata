@@ -9,6 +9,12 @@ import pandas as pd
 
 from worldenergydata.common.logging import get_logger
 from worldenergydata.hse.database.models import HSEIncident, ViolationIncident
+from worldenergydata.hse.importers._csv_fields import (
+    read_records,
+    to_amount,
+    to_bool,
+    without_missing,
+)
 from worldenergydata.hse.importers.base_importer import BaseImporter
 
 logger = get_logger(__name__)
@@ -73,13 +79,7 @@ class BSEEPenaltiesImporter(BaseImporter):
             raise FileNotFoundError(f"CSV file not found: {self.csv_file_path}")
 
         try:
-            # Read CSV file with pandas
-            df = pd.read_csv(csv_path)
-
-            # Convert DataFrame to list of dictionaries
-            records = df.to_dict("records")
-
-            return records
+            return read_records(csv_path)
 
         except pd.errors.EmptyDataError:
             # Empty CSV file (only headers or completely empty)
@@ -114,6 +114,7 @@ class BSEEPenaltiesImporter(BaseImporter):
         Returns:
             Normalized dictionary matching HSEIncident and ViolationIncident schema
         """
+        raw_data = without_missing(raw_data)
         normalized = {}
 
         # Required field: bsee_incident_id
@@ -163,16 +164,9 @@ class BSEEPenaltiesImporter(BaseImporter):
         normalized["regulation_cited"] = raw_data.get("regulation_cited")
 
         # Optional field: penalty_amount (convert string to float)
-        if "penalty_amount" in raw_data and raw_data["penalty_amount"] is not None:
-            try:
-                if isinstance(raw_data["penalty_amount"], str):
-                    normalized["penalty_amount"] = float(raw_data["penalty_amount"])
-                else:
-                    normalized["penalty_amount"] = raw_data["penalty_amount"]
-            except (ValueError, TypeError):
-                normalized["penalty_amount"] = None
-        else:
-            normalized["penalty_amount"] = None
+        normalized["penalty_amount"] = to_amount(
+            "penalty_amount", raw_data.get("penalty_amount")
+        )
 
         # Optional field: penalty_status
         normalized["penalty_status"] = raw_data.get("penalty_status")
@@ -205,19 +199,9 @@ class BSEEPenaltiesImporter(BaseImporter):
             normalized["compliance_deadline"] = None
 
         # Optional field: compliance_achieved (convert string to boolean)
-        if (
-            "compliance_achieved" in raw_data
-            and raw_data["compliance_achieved"] is not None
-        ):
-            achieved_str = raw_data["compliance_achieved"]
-            if isinstance(achieved_str, str):
-                # Parse 'True'/'False' strings to boolean
-                normalized["compliance_achieved"] = achieved_str == "True"
-            else:
-                # Already boolean or other type
-                normalized["compliance_achieved"] = achieved_str
-        else:
-            normalized["compliance_achieved"] = None
+        normalized["compliance_achieved"] = to_bool(
+            "compliance_achieved", raw_data.get("compliance_achieved")
+        )
 
         return normalized
 

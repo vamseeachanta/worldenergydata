@@ -70,7 +70,7 @@ def test_committed_atlas_is_a_notice_without_embedded_records():
         assert marker not in html
 
 
-def render(page, performance):
+def render(page, performance, *, risk=None):
     node = shutil.which("node")
     if node is None:
         pytest.fail("Node is required to execute the shipped economics renderer")
@@ -105,7 +105,12 @@ const document = {
 let fetchCalls = 0;
 const fetch = async () => { fetchCalls++; throw new Error('Unexpected network call'); };
 """
-    field = {"id": "synthetic", "name": "Synthetic", "performance": performance}
+    field = {
+        "id": "synthetic",
+        "name": "Synthetic",
+        "performance": performance,
+        "risk": risk,
+    }
     checks = """
 assert.equal(fetchCalls, 0, 'unconfigured visualization must stay offline');
 assert.ok(target.children.some(child => child.tag === 'a' &&
@@ -169,6 +174,27 @@ def test_surfaced_negative_npv_is_honestly_labelled(page):
     assert "$-20" in output and "$50" in output
     assert "NPV, life-to-date @10%" in output
     assert "LTD breakeven WTI @10%" in output
+
+
+@pytest.mark.parametrize("page", PAGES, ids=PAGE_IDS, indirect=True)
+@pytest.mark.parametrize("field_id, cost", [("big_foot", 285.6), ("tiber", 0)])
+def test_well_plugging_survives_withheld_economics_and_facilities(page, field_id, cost):
+    sidecar = REPO / "reports/lower_tertiary/lifecycle/_explorer.json"
+    risk = json.loads(sidecar.read_text(encoding="utf-8"))["fields"][field_id]["risk"]
+    _, output = render(page, values(economics_status="withheld"), risk=risk)
+    assert "Underwriting signals" in output
+    assert f"Well P&amp;A</td><td>${cost}M screening" in output
+    assert "TA</td><td>0 temporarily abandoned" in output
+    assert f"COM</td><td>{risk['well_plugging']['com_count']} completed" in output
+    assert "registered bottom leases" in output
+    assert "not plugged, not priced" in output
+    assert "BSEE P50" in output
+    assert "installed wells" in output
+    assert "2026-12-14" in output or risk["well_plugging"]["bsee_p50_musd"] is None
+    assert "no stated price year" in output
+    assert "not attributed per field" not in output
+    assert "Decommission</td>" not in output
+    assert "$-20" not in output
 
 
 @pytest.mark.parametrize("page", PAGES, ids=PAGE_IDS, indirect=True)

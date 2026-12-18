@@ -48,7 +48,12 @@ def run_canada_reference_chain(
     end: str | None = None,
     oil_price_usd_bbl: float = 75.0,
 ) -> dict[str, Any]:
-    """Run the #719 one-field Canada C-NLOER chain slice."""
+    """Run the #719 one-field Canada C-NLOER chain slice.
+
+    Raises:
+        ValueError: production is empty for the requested field and period, or
+            ``field_name`` does not match the metadata.
+    """
     field_concept = build_canada_field_concept(
         field_meta, development_wells=development_wells
     )
@@ -66,9 +71,9 @@ def run_canada_reference_chain(
         )
     )
     fdas_production = to_fdas_production(unified)
+    first_oil = _first_oil_date(fdas_production)
     ranked_concepts = recommend(field_concept)
 
-    first_oil = _first_oil_date(fdas_production)
     price_deck = {
         str(year_month): oil_price_usd_bbl
         for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
@@ -99,7 +104,7 @@ def run_canada_reference_chain(
 
 def _first_oil_date(fdas_production: pd.DataFrame) -> datetime:
     if fdas_production.empty:
-        return datetime(1970, 1, 1)
+        raise ValueError("production is empty; cannot determine first-oil date")
     first_period = str(fdas_production["YEAR_MONTH"].min())
     return datetime.strptime(first_period, "%Y-%m")
 

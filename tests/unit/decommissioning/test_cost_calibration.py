@@ -60,6 +60,10 @@ class TestSyntheticDataFrame:
         df = CostModelCalibration.synthetic_removal_dataframe(n_records=50)
         assert len(df) == 50
 
+    def test_operators_are_neutral_codenames(self, synthetic_df):
+        """Same rule as #1240: synthetic records name no real company."""
+        assert set(synthetic_df["operator"]) == {f"OPERATOR-{c}" for c in "ABCDE"}
+
     def test_asset_types_are_valid(self, synthetic_df):
         valid = {"jacket", "well_p_and_a", "subsea_tree", "pipeline_km", "fpso"}
         assert set(synthetic_df["asset_type"].unique()).issubset(valid)
