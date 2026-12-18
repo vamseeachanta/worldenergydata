@@ -8,17 +8,17 @@ The mirror labels each month with the 15th; this date represents the
 month's average, rather than a price observed on that day.
 Mirror documentation: [date conventions](https://github.com/datasets/oil-prices); retrieved 2026-10-11.
 
-CSV SHA-256 as retrieved: `c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473`
-CSV size as retrieved (bytes): 8786
-CSV SHA-256 as committed: `65a086d437474d707f7215d4c60b39c3b447ff488ec12be900cb1a0213d573ec`
-CSV size as committed (bytes): 8296
-Coverage: 1986-01 through 2026-09 (489 rows).
+CSV SHA-256 as retrieved: `e2c62281ec354402de16ad4673edb69512331a8e4eaec848d991bc1f6f984700`
+CSV size as retrieved (bytes): 8823
+CSV SHA-256 as committed: `677f6591f9a5863288888dd85c205c519b4cd8299611277cb7918ce3d91089d1`
+CSV size as committed (bytes): 8331
+Coverage: 1986-01 through 2026-11 (491 rows).
 
 The snapshot is content-identical; line endings normalised to LF as
 required by the repository's mixed-line-ending hook. The only difference
-is removal of 490 CR bytes.
-Parsed-values SHA-256 as retrieved: `0b8fa92201194488781607ebadaa26b7c8c339003f51c194b898cfc8dac0d6e0`
-Parsed-values SHA-256 as committed: `0b8fa92201194488781607ebadaa26b7c8c339003f51c194b898cfc8dac0d6e0`
+is removal of 492 CR bytes.
+Parsed-values SHA-256 as retrieved: `d7187c0132d251ca804759c23d49c01e8e8843b1f0870bb5431ce38e42123460`
+Parsed-values SHA-256 as committed: `d7187c0132d251ca804759c23d49c01e8e8843b1f0870bb5431ce38e42123460`
 The parsed-values hash is SHA-256 of the UTF-8 bytes of
 `json.dumps(rows, ensure_ascii=False, separators=(",", ":"))`, where rows
 contains every csv.reader row, header first, as lists of unchanged strings.
@@ -41,27 +41,29 @@ Difference is mirror minus EIA. Missing means not established.
 | 2026-02 | 64.51 | 64.51 | 0.00 |
 | 2026-03 | 91.38 | 91.38 | 0.00 |
 | 2026-04 | 100.32 | 100.32 | 0.00 |
+| 2026-05 | 102.13 | 102.13 | 0.00 |
+| 2026-06 | 84.81 | 84.81 | 0.00 |
+| 2026-07 | 80.46 | 80.46 | 0.00 |
+| 2026-08 | 83.90 | 83.90 | 0.00 |
+| 2026-09 | 97.31 | 97.31 | 0.00 |
+| 2026-10 | 102.07 | 102.07 | 0.00 |
+| 2026-11 | 89.38 | 89.38 | 0.00 |
 
 ## Recorded source evidence and emitter inputs
 
 ```json
 {
   "baseline_limitation": "The pinned series freezes current upstream values; agreement with historical golden-baseline revenue or NPV has not been established. Baselines are not regenerated.",
-  "comparison_criterion": "Exact price agreement for every month from 2025-07 through 2026-04",
+  "comparison_criterion": "Price agreement to the cent for every month from 1986-01 through 2026-11, except months that the EIA bulk file prints with one decimal",
   "eia_download": {
     "retention": "Local research evidence only; not committed",
-    "retrieved_at_utc": "2026-10-11T20:07:12.840048+00:00",
-    "sha256": "6387b6404192ba6a6e9d2d98ec6c2f0ed940fb54aeb6dbc3358ade03177497da",
-    "size_bytes": 55808,
+    "retrieved_at_utc": "2026-12-18T20:19:18.157455+00:00",
+    "series_id": "PET.RWTC.M",
+    "series_last_updated": "2026-12-02T19:07:47-05:00",
+    "sha256": "0a24daeb90b1952aa25ece6cd07b4ba9311865aa50a7086a15cb4ba71cb2bf73",
+    "size_bytes": 56233973,
     "status": 200,
-    "url": "https://www.eia.gov/dnav/pet/hist_xls/RWTCm.xls"
-  },
-  "eia_listing": {
-    "retrieved_at_utc": "2026-10-11T20:06:57.670895+00:00",
-    "sha256": "a8fe525325e2d724512d9d03c7c305a54b362cbbdc6f2deae65963ed049a5460",
-    "size_bytes": 20487,
-    "status": 200,
-    "url": "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=RWTC&f=M"
+    "url": "https://www.eia.gov/opendata/bulk/PET.zip"
   },
   "eia_observations_usd_per_barrel": {
     "2025-07": 68.39,
@@ -73,7 +75,14 @@ Difference is mirror minus EIA. Missing means not established.
     "2026-01": 60.04,
     "2026-02": 64.51,
     "2026-03": 91.38,
-    "2026-04": 100.32
+    "2026-04": 100.32,
+    "2026-05": 102.13,
+    "2026-06": 84.81,
+    "2026-07": 80.46,
+    "2026-08": 83.9,
+    "2026-09": 97.31,
+    "2026-10": 102.07,
+    "2026-11": 89.38
   },
   "eia_terms": {
     "retrieved_at_utc": "2026-10-11T20:06:22.243851+00:00",
@@ -84,13 +93,13 @@ Difference is mirror minus EIA. Missing means not established.
     "wording": "U.S. government publications are in the public domain and are not subject to copyright protection. You may use and/or distribute any of our data, files, databases, reports, graphs, charts, and other information products that are on our website or that you receive through our email distribution service."
   },
   "line_ending_normalisation": {
-    "cr_bytes_removed": 490,
-    "retrieved_parsed_values_sha256": "0b8fa92201194488781607ebadaa26b7c8c339003f51c194b898cfc8dac0d6e0"
+    "cr_bytes_removed": 492,
+    "retrieved_parsed_values_sha256": "d7187c0132d251ca804759c23d49c01e8e8843b1f0870bb5431ce38e42123460"
   },
   "live_fetcher_evidence": {
-    "retrieved_at_utc": "2026-10-11T20:10:30.872028+00:00",
-    "sha256": "c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473",
-    "size_bytes": 8786,
+    "retrieved_at_utc": "2026-12-18T20:19:25.462895+00:00",
+    "sha256": "e2c62281ec354402de16ad4673edb69512331a8e4eaec848d991bc1f6f984700",
+    "size_bytes": 8823,
     "status": 200,
     "url": "https://raw.githubusercontent.com/datasets/oil-prices/main/data/wti-monthly.csv"
   },
@@ -110,9 +119,9 @@ Difference is mirror minus EIA. Missing means not established.
     "url": "https://github.com/datasets/oil-prices"
   },
   "mirror_snapshot": {
-    "retrieved_at_utc": "2026-10-11T20:06:35.244491+00:00",
-    "sha256": "c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473",
-    "size_bytes": 8786,
+    "retrieved_at_utc": "2026-12-18T20:19:25.462895+00:00",
+    "sha256": "e2c62281ec354402de16ad4673edb69512331a8e4eaec848d991bc1f6f984700",
+    "size_bytes": 8823,
     "status": 200,
     "url": "https://raw.githubusercontent.com/datasets/oil-prices/main/data/wti-monthly.csv"
   },
@@ -121,13 +130,9 @@ Difference is mirror minus EIA. Missing means not established.
     "url": "https://github.com/datasets/oil-prices#license",
     "wording": "All the additional work made to build this Data Package is made available under the Public Domain Dedication and License v1.0 whose full text can be found at: http://www.opendatacommons.org/licenses/pddl/1.0/"
   },
-  "pinned_commit_verification": {
-    "retrieved_at_utc": "2026-10-11T20:07:15.120100+00:00",
-    "sha256": "c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473",
-    "size_bytes": 8786,
-    "status": 200,
-    "url": "https://raw.githubusercontent.com/datasets/oil-prices/908994d7f61a7a3e3449f2c7e3a2dca6db4a89b3/data/wti-monthly.csv"
-  },
+  "months_rounded_in_eia_bulk_file": [
+    "2021-08"
+  ],
   "robots": [
     {
       "retrieved_at_utc": "2026-10-11T20:05:51.128423+00:00",
@@ -157,18 +162,18 @@ Difference is mirror minus EIA. Missing means not established.
     "url": "https://www.eia.gov/dnav/pet/PET_PRI_SPT_S1_M.htm",
     "wording": "Weekly, monthly, and annual prices are calculated by EIA from daily data by taking an unweighted average of the daily closing spot prices for a given product over the specified time period."
   },
-  "source_series": "EIA Cushing, OK WTI Spot Price FOB, monthly",
-  "upstream_commit": "908994d7f61a7a3e3449f2c7e3a2dca6db4a89b3"
+  "source_series": "EIA Cushing, OK WTI Spot Price FOB, monthly"
 }
 ```
 
 ## Refresh and reproduce
 
-Fetch the listed public mirror only after reviewing its terms. Use one
-connection, a 15-second timeout, a 1,000,000-byte limit and a 2-second pause.
-Record new source metadata and repeat the keyless EIA comparison before
-replacing the pin. Extract the JSON block to `wti-source-evidence.json`.
-Regenerate this sidecar with:
+`python scripts/eia/refresh_prices.py --raw-dir DIR` downloads the mirror and
+EIA's open bulk file, compares them month by month, and replaces the CSV and
+this note only if they agree. Review the mirror's terms first. It makes one
+mirror request with a 15-second timeout, a 1,000,000-byte limit and a
+2-second pause. To regenerate only this sidecar, extract the JSON block to
+`wti-source-evidence.json` and run:
 
 ```sh
 python -m worldenergydata.lower_tertiary.wti_prices --snapshot data/wti-monthly.csv --metadata wti-source-evidence.json --provenance data/wti-monthly.PROVENANCE.md

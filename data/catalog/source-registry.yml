@@ -63,15 +63,16 @@ modules:
       PipePermRawData:
         source_url: https://www.data.bsee.gov/Pipeline/Files/PipePermRawData.zip
       PermStrucRawData:
-        source_url: https://www.data.bsee.gov/Platform/Files/PermStrucRawData.zip
+        source_url: https://www.data.bsee.gov/Other/Files/PermStrucRawData.zip
       PipeLocAllRawData:
-        source_url: https://www.data.bsee.gov/Pipeline/Files/PipeLocAllRawData.zip
+        source_url: https://www.data.bsee.gov/Pipeline/Files/PipeLocRawData.zip
       IncInvRawData:
         source_url: https://www.data.bsee.gov/Other/Files/IncInvRawData.zip
       INCSRawData:
         source_url: https://www.data.bsee.gov/Company/Files/INCSRawData.zip
       IncidentStatisticsRawData:
         source_url: https://www.data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip
+        notes: "Not downloadable: on 2026-11-12 and 2026-12-18 this address returned a web page, not a zip. The yearly workbooks are tracked in issue 1933."
       DeepQualRawData:
         source_url: https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip
         update_frequency: weekly

@@ -345,3 +345,19 @@ def test_registered_in_scheduler_registry():
     from worldenergydata.scheduler.cli import ALL_JOBS
 
     assert "spain_cores_refresh" in {job.name for job in ALL_JOBS}
+
+
+class _GapLoader(_FakeLoader):
+    def __init__(self, *, unknown_for_source_gaps=False, **kwargs):
+        super().__init__(**kwargs)
+        self.unknown_for_source_gaps = unknown_for_source_gaps
+
+
+def test_source_gap_setting_reaches_the_loader_and_must_be_boolean(tmp_path):
+    config = {"output_dir": str(tmp_path), "unknown_for_source_gaps": True}
+    assert _job(_GapLoader).run(config).status == "success"
+    assert _FakeLoader.instances[0].unknown_for_source_gaps is True
+
+    result = _job(_GapLoader).run({**config, "unknown_for_source_gaps": "yes"})
+    assert result.status == "failure"
+    assert result.retryable is False

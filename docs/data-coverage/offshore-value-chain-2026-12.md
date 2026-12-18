@@ -39,7 +39,7 @@ TechnipFMC's subsea revenue.
 | Operators | `bsee`: well and lease production loaders, with operator numbers | Loader | Samples marked May 2026 | BSEE, BOEM | US Gulf only |
 | Operators | `brazil_anp`, `sodir`, `ukcs`, `mexico_cnh`, `canada`, `australia`, `west_africa` | Loader, small samples | Not recorded per table | National regulators | No committed table of production by company; no world total |
 | Operators | `data/operator_statements` | 9 operators, 2020 to 2024 | November 2026 | Company annual reports | Only 2 of 45 operator-years are verified; no Petrobras |
-| Drilling contractors | `vessel_fleet/curated/drilling_rigs` | 2,268 | May to November 2026 | BSEE well activity reports, contractor fleet pages | 88 rows have an owner; `RIG_STATUS`, `OPERATOR` and `IMO_NUMBER` are empty in every row |
+| Drilling contractors | `vessel_fleet/curated/drilling_rigs` | 2,329 | December 2026 | BSEE well activity reports, contractor fleet pages, ship registers | Rigs reported since 2015 have an owner or a stated reason; most older names have none. `OPERATOR` is empty in every row |
 | Drilling contractors | `vessel_fleet/raw/spec_pdf_dimensions` | 223 | July 2026 | Contractor spec sheets | Owners were out of date; see fixes below |
 | Drilling contractors | `cost`: rig day rates, and `vessel_fleet` day-rate snapshot | 70 in the time series | 2026 | Fleet status reports, filings | None for this role |
 | Well services | `baker_hughes`: rig count loader | Loader | Not applicable | Baker Hughes | Rig counts only. No company revenue, orders or market share |
@@ -67,8 +67,7 @@ TechnipFMC's subsea revenue.
 | Transocean bought Valaris | 1 December 2026 | Fixed: 41 rigs |
 | Saipem and Subsea7 | **Still pending** in every source I found | No change |
 
-The pressure-drilling fleet table (`fleet_mpd.py`) still names Valaris as a
-contractor.
+The pressure-drilling fleet table (`fleet_mpd.py`) was updated under #2296.
 
 ## Fixed in this review
 

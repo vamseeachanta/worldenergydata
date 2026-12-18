@@ -40,7 +40,8 @@ SOURCES = (
 
 
 def write_json(path: Path, value: Any) -> None:
-    with path.open("x", encoding="utf-8") as stream:
+    # LF on every platform: the manifests record a digest of these bytes.
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(json.dumps(value, indent=2, sort_keys=True) + "\n")
     if json.loads(path.read_text(encoding="utf-8")) != value:
         raise OSError("Generated JSON readback differs")

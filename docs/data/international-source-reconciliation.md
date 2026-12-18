@@ -44,7 +44,7 @@ evidence, whose full repository-relative paths are listed in the register.
 
 | Source | Issue evidence | Capability in this checkout | Scheduler / output | Interpretation |
 | --- | --- | --- | --- | --- |
-| Norway (`sodir`) | #716 closed | Loader-backed adapter and `sodir/reference_chain.py` | `sodir_refresh` / `modules/sodir` | Chain tests use injected inputs. The scheduled job writes blocks, wellbores and fields; it does not materialize the monthly-production loader cache. |
+| Norway (`sodir`) | #716 closed | Loader-backed adapter and `sodir/reference_chain.py` | `sodir_refresh` / `modules/sodir` | Chain tests use injected inputs. The scheduled job writes every row of blocks, wellbores and fields (11,864 rows on 18 Dec 2026); it does not materialize the monthly-production loader cache. |
 | UK (`ukcs`) | #717 closed | NSTA loader and `ukcs/reference_chain.py` | `ukcs_refresh` / `modules/ukcs` | Synthetic compatibility inputs remain. A successful reference-chain test does not run the refresh job or retain production downloads. |
 | Brazil (`brazil_anp`) | #718 and #459 closed | Monthly official ZIP client and `brazil_anp/reference_chain.py` | `brazil_anp_refresh` / `modules/brazil_anp` | #459 was repaired through the monthly download path. Contract freshness is `missing`, with no active endpoint blocker; current accepted output/vintage is unproven. |
 | Canada | #719 closed | Production-text parser and `canada/reference_chain.py`; default loader is a labeled synthetic fixture | No registered job / expected `modules/canada` | Code explicitly defers live PDF fetch/cache. Issue closure does not establish live ingestion; source redistribution restrictions remain relevant. |

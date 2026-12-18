@@ -59,7 +59,7 @@ BSEE_DATASETS = {
     "pipeline_permit": {
         "url_key": "pipeline_permit",
         "output_file": "bsee_pipeline_permits.parquet",
-        "primary_member_patterns": ["mv_pipeperm_applications.txt"],
+        "primary_member_patterns": ["mv_pipeperm_segments.txt"],
     },
     "pipeline_location": {
         "url_key": "pipeline_location",

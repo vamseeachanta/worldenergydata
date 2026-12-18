@@ -311,7 +311,7 @@ def _workbook_metadata(
         "filename": workbook.filename,
         "last_modified": _header(headers, "last-modified") or None,
         "normalized_column": workbook.normalized_column,
-        "raw_path": str(path.relative_to(cache_root)),
+        "raw_path": path.relative_to(cache_root).as_posix(),
         "sha256": hashlib.sha256(content).hexdigest(),
         "source_unit": workbook.source_unit,
         "source_url": workbook.source_url,
