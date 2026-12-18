@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from worldenergydata import vessel_fleet
 from worldenergydata.vessel_fleet.loaders.construction_vessel_loader import (
     ConstructionVesselLoader,
 )
@@ -273,3 +274,47 @@ class TestAegirRegression:
         assert abs(float(v["LOA_M"]) - 211.5) < 1.0
         # the fabricated 169 m / IMO 9918390 values must be gone
         assert str(v["IMO_NUMBER"]) != "9918390"
+
+
+class TestCuratedHullDimensions:
+    """Keep rows digitised one column out from returning to the table (#2273)."""
+
+    def test_length_beam_and_draft_are_plausible(self):
+        df = ConstructionVesselLoader().load()
+        named = df.set_index("VESSEL_NAME")
+        loa = named["LOA_M"].dropna()
+        assert loa[~loa.between(10, 450)].to_dict() == {}
+        both = named[["LOA_M", "BEAM_M"]].dropna()
+        wide = both[both["BEAM_M"] >= both["LOA_M"]]
+        # A semi-submersible accommodation unit, 95.4 m by 96.0 m.
+        assert list(wide.index) == ["MSV REGALIA"]
+        hull = named[["BEAM_M", "DRAFT_M"]].dropna()
+        assert hull[hull["DRAFT_M"] >= hull["BEAM_M"]].empty
+
+    @pytest.mark.parametrize(
+        "name, loa, beam",
+        [
+            # Published by the owner, builder or trade press; links in the PR.
+            ("NORMAND SEVEN", 130.0, 28.0),
+            ("SEVEN OCEANS", 157.0, 28.0),
+            ("SEVEN SEAS", 153.24, 28.4),
+            ("SEVEN PACIFIC", 133.15, 24.0),
+            ("SEVEN NAVICA", 108.53, 22.0),
+            ("SKANDI NEPTUNE", 104.2, 24.0),
+            ("DEEP BLUE", 206.5, 32.0),
+        ],
+    )
+    def test_corrected_rows_match_published_dimensions(self, name, loa, beam):
+        vessel = ConstructionVesselLoader().get_by_name(name)
+        assert vessel["LOA_M"] == pytest.approx(loa, abs=0.5)
+        assert vessel["BEAM_M"] == pytest.approx(beam, abs=0.5)
+
+    def test_csv_and_parquet_agree(self):
+        parquet = ConstructionVesselLoader()
+        frame = parquet.load()
+        path = Path(vessel_fleet.__file__).parent / "_data/curated"
+        table = pd.read_csv(path / "construction_vessels.csv")
+        columns = ["VESSEL_NAME", "LOA_M", "BEAM_M", "DRAFT_M"]
+        pd.testing.assert_frame_equal(
+            frame[columns].reset_index(drop=True), table[columns], check_dtype=False
+        )

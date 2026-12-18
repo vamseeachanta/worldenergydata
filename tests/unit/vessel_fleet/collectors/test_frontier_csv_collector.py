@@ -168,3 +168,48 @@ class TestCollectFrontierVessels:
         out = fc.collect_frontier_vessels()
         assert len(out) == 1
         assert out[0]["VESSEL_NAME"] == "VESSEL X"
+
+
+class TestMisreadDimensions:
+    """Rows digitised one column out must not publish a length of 884 m."""
+
+    @pytest.mark.parametrize(
+        "loa, beam, draft",
+        [
+            (883.9, 129.8, 28.0),  # shifted row: beam is the length
+            (2.7, 12.5, None),  # length far too small
+            (60.0, 90.0, 5.0),  # wider than long
+        ],
+    )
+    def test_out_of_line_row_is_cleared_and_reported(self, caplog, loa, beam, draft):
+        record = {"VESSEL_NAME": "X", "LOA_M": loa, "BEAM_M": beam, "DRAFT_M": draft}
+        with caplog.at_level("WARNING"):
+            out = fc._drop_misread_dimensions(record)
+        assert (out["LOA_M"], out["BEAM_M"], out["DRAFT_M"]) == (None, None, None)
+        assert "X: implausible hull dimensions" in caplog.text
+
+    @pytest.mark.parametrize(
+        "loa, beam, draft",
+        [
+            (130.0, 28.0, 8.6),
+            (382.0, 124.0, 25.0),  # largest vessel in the table
+            (95.4, 96.0, 21.3),  # semi-submersible
+            (None, None, None),
+            (None, 30.0, 5.0),
+        ],
+    )
+    def test_plausible_or_missing_values_are_kept(self, caplog, loa, beam, draft):
+        record = {"VESSEL_NAME": "X", "LOA_M": loa, "BEAM_M": beam, "DRAFT_M": draft}
+        assert fc._drop_misread_dimensions(dict(record)) == record
+        assert not caplog.text
+
+    def test_collection_applies_the_check(self, tmp_path):
+        names = _PIPELAY_HEADER.split(",")
+        row = dict.fromkeys(names, "")
+        row.update(
+            vessel_name="SHIFTED", loa_ft="2900", beam_ft="426", draft_load_ft="92"
+        )
+        _write(tmp_path, fc._PIPELAY_FILE, _PIPELAY_HEADER, [",".join(row.values())])
+        (record,) = fc.collect_frontier_vessels(tmp_path)
+        assert record["VESSEL_NAME"] == "SHIFTED"
+        assert record["LOA_M"] is record["BEAM_M"] is record["DRAFT_M"] is None

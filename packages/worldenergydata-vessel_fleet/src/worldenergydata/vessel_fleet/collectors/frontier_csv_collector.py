@@ -41,6 +41,37 @@ _PIPELAY_FILE = "pipelay-contractors-current.csv"
 
 _VESSEL_CATEGORY = "construction"
 
+#: Plausible overall length in metres. The longest construction vessel is below
+#: 400 m; small barges start near 20 m.
+LOA_RANGE_M = (10.0, 450.0)
+#: Semi-submersibles can be about as wide as they are long, but not wider.
+MAX_BEAM_TO_LOA = 1.1
+
+_HULL_DIMENSIONS = ("LOA_M", "BEAM_M", "DRAFT_M")
+
+
+def _drop_misread_dimensions(record: dict[str, Any]) -> dict[str, Any]:
+    """Clear length, beam and draft when the digitised row is out of line.
+
+    Some poster rows were digitised one column out, so the length column holds
+    another quantity and the beam column holds the length. One bad value means
+    the others cannot be trusted, and the row does not say what was intended, so
+    all three are cleared instead of guessed.
+    """
+    loa, beam = record.get("LOA_M"), record.get("BEAM_M")
+    low, high = LOA_RANGE_M
+    bad_length = loa is not None and not low <= loa <= high
+    bad_beam = None not in (loa, beam) and beam > MAX_BEAM_TO_LOA * loa
+    if bad_length or bad_beam:
+        logger.warning(
+            "%s: implausible hull dimensions (LOA %s m, beam %s m, draft %s m) "
+            "cleared; check the source row",
+            record["VESSEL_NAME"],
+            *(record.get(key) for key in _HULL_DIMENSIONS),
+        )
+        record.update(dict.fromkeys(_HULL_DIMENSIONS))
+    return record
+
 
 def _ft_to_m(value: Optional[str]) -> Optional[float]:
     """Convert a feet value (possibly messy string) to metres, rounded to 1dp."""
@@ -166,7 +197,7 @@ def collect_frontier_vessels(
         for row in _read_csv(hl_path):
             mapped = _map_heavy_lift_row(row)
             if mapped is not None:
-                records.append(mapped)
+                records.append(_drop_misread_dimensions(mapped))
     else:
         logger.warning("Heavy-lift file missing: %s", hl_path)
 
@@ -175,7 +206,7 @@ def collect_frontier_vessels(
         for row in _read_csv(pl_path):
             mapped = _map_pipelay_row(row)
             if mapped is not None:
-                records.append(mapped)
+                records.append(_drop_misread_dimensions(mapped))
     else:
         logger.warning("Pipelay file missing: %s", pl_path)
 
