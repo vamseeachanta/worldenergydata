@@ -1,24 +1,20 @@
 {
   "document": "Federal acreage module analysis",
-  "revision": "1",
-  "date": "2026-10-22",
+  "revision": "2",
+  "date": "2026-12-18",
   "status": "Draft for maintainer review",
   "changes": [
     {
-      "section": "Basis, method and references",
-      "change": "The nominal subdivision citations are corrected to Chapter III, paragraph 3-32, printed page 47, while Chapter I, paragraph 1-1 remains the survey-record basis."
-    },
-    {
       "section": "Basis and method",
-      "change": "The regular survey-cell convention, overlap union and unit basis are stated to define the screening geometry."
-    },
-    {
-      "section": "Worked example and validation",
-      "change": "The documented synthetic example is calculated through the public interface and is distinguished from live survey and title evidence."
+      "change": "An intersecting parcel record or a lease without geometry makes the leased and expired-or-nonleased areas ambiguous; the located coverage is unchanged."
     },
     {
       "section": "Limits and recommendations",
-      "change": "The missing geometry, record freshness and title gaps are tied to the evidence required for real-tract use."
+      "change": "Parcel records no longer enter the expired-or-nonleased category, because a parcel does not establish whether the acreage is leased."
+    },
+    {
+      "section": "Worked example and validation",
+      "change": "The worked example keeps its acreage values; its one unlocated record is a parcel, not a lease."
     }
   ]
 }

@@ -86,7 +86,7 @@ def test_comment_export_import_and_html_escaping(page, tmp_path):
     download.save_as(target)
     saved = json.loads(target.read_text(encoding="utf-8"))
     assert saved["comments"] == [{"section": "section-6", "text": text}]
-    assert saved["revision"] == "1"
+    assert saved["revision"] == "2"
     page.reload()
     assert page.locator("#comment-list li").count() == 0
     page.set_input_files("#import-comments", str(target))
