@@ -2,7 +2,7 @@
 
 `tests/ci/test_data_input_routing.py` compares the directories in Table 1 with
 the `curated` and `staging` directories found by `git ls-files` under `data/`,
-`packages/`, and `src/`. All eight tracked directories have a representative
+`packages/`, and `src/`. All nine tracked directories have a representative
 input and an owning test route. The audit excludes `tests/unit/curated`
 because it contains the validators themselves.
 
@@ -13,6 +13,7 @@ because it contains the validators themselves.
 | Initial | 2026-11-14 | Record tracked inputs, test owners, and validation limits. |
 | Clarification | 2026-11-15 | Distinguish module-wide routes from the input inventory and identify the schema-test gap. |
 | Recheck | 2026-12-15 | Check the inventory against tracked paths and route both offshore schemas to their contract test. |
+| Value chain | 2026-12-18 | Add the offshore value chain tables and their test. |
 
 ## Routing scope
 
@@ -33,6 +34,7 @@ within those routes.
 | `data/modules/facility_specs/curated/` | `mooring_facility_matrix.csv` | `tests/modules/field_development/test_withheld_data.py` | Module prefix |
 | `data/modules/frontier_basins/curated/` | `frontier_discoveries.csv` | `tests/unit/canada` | Module prefix |
 | `data/modules/offshore_assets/curated/` | `lt_reserves_discovery.csv` | `tests/unit/field_development` and `tests/modules/field_development/test_withheld_data.py` | Additive module prefixes |
+| `data/modules/offshore_value_chain/curated/` | `company_metrics.csv` | `tests/unit/offshore_value_chain` | Module prefix |
 | `data/modules/subsea/curated/` | `rigid_jumper_specs.csv` | `tests/unit/subsea` and `tests/unit/curated` | Additive module prefixes |
 | `packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/` | `terminals_seed.csv` | `tests/unit/lng_terminals` | Package-member pattern |
 | `packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/` | `construction_evidence.json` | `tests/unit/vessel_fleet` | Package-member pattern |

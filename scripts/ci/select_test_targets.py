@@ -178,6 +178,7 @@ CONTRACT_PREFIX_ROUTES = (
         "data/modules/offshore_assets/",
         "tests/modules/field_development/test_withheld_data.py",
     ),
+    ("data/modules/offshore_value_chain/", "tests/unit/offshore_value_chain"),
     ("data/modules/subsea/", "tests/unit/subsea"),
     ("data/modules/subsea/", "tests/unit/curated"),
     ("data/modules/bsee/boem_lease_history_layout.json", "tests/unit/bsee"),
