@@ -71,7 +71,13 @@ def test_offline_chart_hover_keyboard_and_change_panel(page):
     assert "bound 320 acres" in page.locator("#chart-detail").inner_text()
     bars.nth(4).focus()
     assert "acreage 40 acres" in page.locator("#chart-detail").inner_text()
-    assert page.locator("#change-list li").count() == 4
+    changes = json.loads(REPORT.with_name("changes.json").read_text(encoding="utf-8"))[
+        "changes"
+    ]
+    shown = page.locator("#change-list li").all_text_contents()
+    assert len(shown) == len(changes) > 0
+    for text, change in zip(shown, changes):
+        assert change["change"] in text
     assert page.locator("main > section").count() == 10
 
 
