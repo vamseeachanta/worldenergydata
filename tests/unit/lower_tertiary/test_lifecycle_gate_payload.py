@@ -68,6 +68,8 @@ def builder(monkeypatch, tmp_path):
     spec.loader.exec_module(module)
 
     monkeypatch.setattr(module, "_architecture_for", lambda field_id: {})
+    # Timeline-only fixtures have no borehole dataset. Production builds require it.
+    monkeypatch.setattr(module, "_well_plugging", lambda: {})
     monkeypatch.setattr(module, "classify_tree_type", lambda host: (None, None))
     monkeypatch.setattr(module, "classify_hpht", lambda reservoir: {})
     monkeypatch.setattr(module, "classify_decommissioning", lambda *args: {})

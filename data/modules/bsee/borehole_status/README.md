@@ -25,9 +25,38 @@ new output directory. Existing sources are never overwritten. Source masks and
 unknown statuses remain explicit. Counts identify API12 boreholes on registered
 bottom leases, not independent wells or quantified P&A liability.
 
-Offline tests: `tests/unit/bsee/data/test_borehole_status*.py`.
-Cost basis, underwriting wiring, and reconciliation with the independently dated
-lease ingest remain downstream work. No shared metadata or registry is changed.
+## Well-plugging exposure
+
+The lifecycle builder reads `attributed.json` and `summary.json` offline.
+`field_development.well_plugging` checks each API12 bottom lease against
+`config/fields.yml` and verifies lease coverage and status totals before pricing.
+The snapshot carries both lease and status, so the join needs neither the
+separately dated lease ingest nor the incomplete API column in `well_data.csv`.
+
+The poster and Explorer price each temporarily abandoned (TA) or completed
+(COM) borehole with the `well_p_and_a` model for region `gom`, including its
+bottom-lease depth term. `lease_depths.json` retains the per-lease depths in feet
+already published in the committed poster landman panels, with the source
+revision and digest. Feet are converted to metres before applying the model.
+The base and depth rate are uncited screening assumptions with no stated price
+year. Missing or invalid depths stop pricing rather than defaulting to zero.
+The source 5010 layout includes Water Depth; retaining that column per borehole
+at the next extract refresh would replace this lease-depth approximation.
+
+The separate BSEE comparison sums installed-well P50 lease totals from
+`data/modules/cost/curated/abex_observations.csv`, including deterministic cost.
+Each card reports installed-well counts, source URL and retrieval date. Missing
+BSEE entries are labelled as missing, never zero. Installed wells and TA/COM
+boreholes are different populations; similar totals do not validate the model.
+
+Drilling-suspended (DSI) and active-drilling (DRL) boreholes are shown as not
+plugged, not priced. Other documented statuses contribute no cost. Missing or
+unknown statuses and empty fields suppress the estimate. Coverage is limited
+to registered leases; wells on unregistered field leases are not counted.
+The estimate is separate from facility removal and implies no ownership share.
+
+Offline tests cover the extract in `tests/unit/bsee/data/test_borehole_status*.py`
+and the exposure in `tests/unit/field_development/test_well_plugging.py`.
 
 `BoreholeDataAcquirer.acquire_borehole_dataframe` handles the sibling
 BoreholeRawData.zip headered file with network/cache behavior and DataFrame
