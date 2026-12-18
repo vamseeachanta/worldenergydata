@@ -394,12 +394,12 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
         analyze_operator_concentration,
     )
 
-    excluded = {"cascade_chinook", "jack_st_malo"}
-    for fid in excluded:
-        assert report.field_payloads[fid]["working_interest_status"] in (
-            "contradicted",
-            "unverified",
-        )
+    excluded = {
+        fid
+        for fid, payload in report.field_payloads.items()
+        if payload.get("working_interest_status") in ("contradicted", "unverified")
+    }
+    assert {"anchor", "cascade_chinook", "jack_st_malo"} <= excluded
     eligible = [fid for fid in report.field_payloads if fid not in excluded]
     expected = analyze_operator_concentration(eligible).rename(
         columns={"sum_wi_plateau_mbopd": "sum_wi_plateau_thousand_bbl_per_day"}
@@ -438,10 +438,15 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
     )
     text = render(report, tmp_path / "concentration").read_text()
     assert text.count(basis + share) == 2
+    excluded_names = [
+        str(payload.get("display_name") or fid)
+        for fid, payload in report.field_payloads.items()
+        if fid in excluded
+    ]
     assert (
-        "Cascade/Chinook and Jack/St. Malo excluded: working interests contradicted or unverified"
-        in text
-    )
+        " and ".join(excluded_names)
+        + " excluded: working interests contradicted or unverified"
+    ) in text
 
 
 def test_exclusion_is_driven_by_configuration_status(report):
@@ -506,3 +511,23 @@ def test_operator_citations_postdate_configured_operator_event(
     for row in rows.to_dict("records"):
         assert row["title"] in text
         assert row["retrieved"] in text
+
+
+@pytest.mark.parametrize(
+    "render,suffix", [(builder.render_markdown, "md"), (builder.render_html, "html")]
+)
+def test_saved_report_matches_current_concentration(report, tmp_path, render, suffix):
+    generated = render(report, tmp_path / f"report.{suffix}").read_text()
+    saved = (
+        Path(__file__).resolve().parents[3]
+        / "reports/lower_tertiary"
+        / f"comprehensive_2026.{suffix}"
+    ).read_text()
+    if suffix == "md":
+        start, end = "### Operator Concentration", "### HSE per Field"
+    else:
+        start, end = "<h3>Operator Concentration", "<h3>HSE per Field"
+    assert (
+        saved[saved.index(start) : saved.index(end)]
+        == generated[generated.index(start) : generated.index(end)]
+    )

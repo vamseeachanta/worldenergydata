@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -281,7 +282,10 @@ def prepare_schema(output: Path) -> tuple[Path, dict[str, Any]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--raw-dir", type=Path, default=os.environ.get("BSEE_LEASE_RAW_DIR")
+        "--raw-dir",
+        type=Path,
+        default=os.environ.get("BSEE_LEASE_RAW_DIR"),
+        help="Saved bundle or new download directory (default data/modules/bsee/zip/leases/<UTC>)",
     )
     parser.add_argument(
         "--output-dir", type=Path, default=Path("data/modules/bsee/leases")
@@ -299,7 +303,10 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.raw_dir is None:
-        parser.error("Set BSEE_LEASE_RAW_DIR or --raw-dir to external data storage")
+        if args.from_saved:
+            parser.error("Select a saved bundle with BSEE_LEASE_RAW_DIR or --raw-dir")
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        args.raw_dir = Path("data/modules/bsee/zip/leases") / stamp
     output = args.output_dir
     if args.from_saved and args.update_manifest:
         publish_manifest(saved_records(args.raw_dir), args.raw_dir, output, update=True)
