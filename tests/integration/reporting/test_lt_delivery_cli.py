@@ -113,6 +113,30 @@ def test_strict_accepts_new_pdf_and_preserves_manifest_output(
     assert not captured.err
 
 
+@pytest.mark.parametrize(
+    "lag_ms, expected",
+    [(10, 0), (1000, 1)],
+    ids=["file clock tick behind", "written a second earlier"],
+)
+def test_strict_allows_only_the_file_clock_lag(
+    cli, monkeypatch, tmp_path, lag_ms, expected
+):
+    """A new file may be stamped one clock tick before the run started."""
+    sys.argv.append("--require-pdf")
+    started_ns = 1_800_000_000_000_000_000
+    monkeypatch.setattr(cli, "time", SimpleNamespace(time_ns=lambda: started_ns))
+
+    def render(*args):
+        pdf = tmp_path / "comprehensive_2026.pdf"
+        pdf.write_bytes(b"%PDF-1.4\noutput")
+        stamp = started_ns - lag_ms * 1_000_000
+        os.utime(pdf, ns=(stamp, stamp))
+        return {"pdf": pdf}
+
+    monkeypatch.setattr(cli, "render_all", render)
+    assert cli.main() == expected
+
+
 def test_help_describes_optional_and_required_pdf(cli, capsys):
     sys.argv.append("--help")
     with pytest.raises(SystemExit) as error:
