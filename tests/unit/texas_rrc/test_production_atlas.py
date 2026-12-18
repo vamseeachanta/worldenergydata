@@ -760,7 +760,7 @@ def test_write_production_atlas_outputs_rejects_non_ace_root_by_default(tmp_path
         write_production_atlas_outputs,
     )
 
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match=r"[\\/]mnt[\\/]ace"):
         write_production_atlas_outputs(pd.DataFrame(), output_root=tmp_path)
 
 

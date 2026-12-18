@@ -17,7 +17,7 @@ this product.
 | Input | Official source | Refresh cycle | Local path |
 | --- | --- | --- | --- |
 | `completion_data` | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#completion-data-table` | Nightly | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/completions/` |
-| `wellbore_query` | `https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip` | Monthly, beginning of month | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query/` |
+| `wellbore_query` | `https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#oil-and-gas-well-data-table` | Monthly, beginning of month | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query/` |
 
 The loader also reads raw refresh manifests under
 `/mnt/ace/worldenergydata/data/modules/texas_rrc/manifests/`. If a completion
