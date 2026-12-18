@@ -172,6 +172,7 @@ CONTRACT_PREFIX_ROUTES = (
         "data/modules/facility_specs/",
         "tests/modules/field_development/test_withheld_data.py",
     ),
+    ("data/modules/fields_international/", "tests/unit/international_sources"),
     ("data/modules/frontier_basins/", "tests/unit/canada"),
     ("data/modules/offshore_assets/", "tests/unit/field_development"),
     (
