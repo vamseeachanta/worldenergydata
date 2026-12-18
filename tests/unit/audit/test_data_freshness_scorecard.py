@@ -499,3 +499,19 @@ def test_main_rejects_a_data_root_that_does_not_exist(tmp_path: Path):
     with pytest.raises(SystemExit, match="not a folder"):
         main(["--project-root", str(tmp_path), "--data-root", str(tmp_path / "absent")])
     assert not (tmp_path / "data" / "freshness-scorecard.json").exists()
+
+
+def test_module_with_committed_data_is_not_missing(tmp_path: Path):
+    """A data folder without generated metadata keeps its catalog status."""
+    _write_project(tmp_path)
+    manifest = tmp_path / "module-manifest.yaml"
+    content = yaml.safe_load(manifest.read_text())
+    content["modules"][1]["catalog_status"] = "full"
+    manifest.write_text(yaml.safe_dump(content))
+
+    before = build_scorecard(tmp_path, "2026-06-08")["modules"]["texas_rrc"]
+    (tmp_path / "data/modules/texas_rrc").mkdir()
+    after = build_scorecard(tmp_path, "2026-06-08")["modules"]["texas_rrc"]
+
+    assert before["freshness_status"] == "missing"
+    assert after["freshness_status"] == "full"

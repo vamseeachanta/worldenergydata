@@ -57,6 +57,7 @@ def _freshness_status(
     metadata: dict[str, Any],
     scheduler_manifest: dict[str, Any],
     report_date: str,
+    has_local_data: bool = False,
 ) -> str:
     if scheduler_manifest:
         scheduler_status = scheduler_manifest.get("status", "success")
@@ -74,7 +75,7 @@ def _freshness_status(
         return "empty"
     if catalog_status == "sample":
         return "sample"
-    if dataset_count == 0 and not metadata:
+    if dataset_count == 0 and not metadata and not has_local_data:
         return "missing"
     if catalog_status in {"runtime_fetched", "unknown"}:
         return "unknown"
@@ -185,6 +186,7 @@ def build_scorecard(
                 metadata,
                 scheduler_manifest,
                 report_date,
+                (project_root / "data" / "modules" / module_id).is_dir(),
             ),
             "fixture_readiness": _fixture_readiness(project_root, manifest_entry),
             "in_scheduler": bool(manifest_entry.get("in_scheduler", False)),
