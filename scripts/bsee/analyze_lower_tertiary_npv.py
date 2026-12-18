@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> None:
         monthly_outputs[field_id] = field_financials
 
         total_oil = field_financials["oil_bbl"].sum() / 1e6
-        total_gas = field_financials["gas_mcf"].sum() / 1e9
+        total_gas = field_financials["gas_mcf"].sum() / 1e6
         first_date = field_financials["date"].min().date()
         last_date = field_financials["date"].max().date()
         print(

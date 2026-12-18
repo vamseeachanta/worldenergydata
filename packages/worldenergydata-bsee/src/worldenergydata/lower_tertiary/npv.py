@@ -244,7 +244,7 @@ def summarize_field_financials(
         "First Oil": first_oil.strftime("%Y-%m"),
         "Months": int(len(df)),
         "Oil (MMBO)": total_oil / 1_000_000.0,
-        "Gas (BCF)": total_gas / 1_000_000_000.0,
+        "Gas (BCF)": total_gas / 1_000_000.0,  # 1 BCF = 1e6 Mcf
         "BOE (MMBOE)": boe / 1_000_000.0,
         "Revenue ($MM)": total_revenue / 1_000_000.0,
         "Royalty ($MM)": total_royalty / 1_000_000.0,
