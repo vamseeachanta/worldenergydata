@@ -325,6 +325,7 @@ def compare(
         console.print("[red]Error:[/red] Need at least 2 files to compare")
         raise typer.Exit(1)
 
+    from worldenergydata.vessel_hull_models.geometry.obj_parser import parse_obj_file
     from worldenergydata.vessel_hull_models.visualization.plotly_3d import (
         create_fleet_comparison,
     )
@@ -332,10 +333,12 @@ def compare(
     console.print(f"\n[bold]Comparing {len(files)} hull models[/bold]\n")
 
     try:
-        fig = create_fleet_comparison(
-            obj_paths=files,
-            titles=[f.stem for f in files],
-        )
+        for file in files:
+            parse_obj_file(file)  # an unreadable hull stops the command
+        hulls = {f.stem: f for f in files}
+        if len(hulls) < len(files):  # two files share a name
+            hulls = {str(f): f for f in files}
+        fig = create_fleet_comparison(hulls)
 
         if output:
             fig.write_html(str(output))

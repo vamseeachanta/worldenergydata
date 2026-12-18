@@ -62,3 +62,25 @@ def test_batch_convert_fails_when_a_file_fails(tmp_path):
     result = CliRunner().invoke(app, command)
     assert result.exit_code == 1, result.output
     assert (tmp_path / "good.obj").exists()  # the good file is still converted
+
+
+def test_compare_shows_every_hull(hull, tmp_path):
+    other = tmp_path / "other" / "hull.obj"  # same file name, other folder
+    other.parent.mkdir()
+    other.write_text(OBJ, encoding="utf-8")
+    page = tmp_path / "compare.html"
+    command = ["compare", str(hull), str(other), "-o", str(page)]
+    result = CliRunner().invoke(app, command)
+    assert result.exit_code == 0, result.output
+    assert page.read_text(encoding="utf-8").count('"type":"mesh3d"') >= 2
+
+
+def test_compare_fails_when_a_hull_cannot_be_read(hull, tmp_path):
+    page = tmp_path / "compare.html"
+    missing = tmp_path / "missing.obj"
+    result = CliRunner().invoke(
+        app, ["compare", str(hull), str(missing), "-o", str(page)]
+    )
+    assert result.exit_code == 1
+    assert "missing.obj" in result.output.replace("\n", "")
+    assert not page.exists()
