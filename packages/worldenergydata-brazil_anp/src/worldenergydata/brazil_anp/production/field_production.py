@@ -39,11 +39,14 @@ class FieldProductionAggregator:
         numeric_cols = [col for col in numeric_cols if col in well_df.columns]
         grouped = well_df.groupby(["field", "date"])
 
-        agg = grouped[numeric_cols].sum().reset_index()
+        # A month where no well reports a stream is unknown, not zero.
+        agg = grouped[numeric_cols].sum(min_count=1).reset_index()
         agg["well_count"] = grouped["well"].nunique().values
 
         total_liquid = agg["oil_bbl"] + agg["water_bbl"]
-        agg["water_cut"] = agg["water_bbl"] / total_liquid.where(total_liquid > 0, 1.0)
+        # No liquid gives a water cut of 0; an unknown or negative total gives none.
+        divisor = total_liquid.mask(total_liquid == 0, 1.0).where(total_liquid >= 0)
+        agg["water_cut"] = agg["water_bbl"] / divisor
 
         return agg
 
