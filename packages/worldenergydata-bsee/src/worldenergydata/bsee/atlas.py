@@ -70,9 +70,15 @@ def load_table(path: Path, table: str, schema_path: Path) -> list[Row]:
 
 
 def load_atlas(directory: Path, schema_path: Path) -> dict[str, list[Row]]:
+    """Load every table of the edition described by ``schema_path``.
+
+    Keys carry the edition, such as ``2024sands``. Attribution below is qualified
+    for the 2023 edition only.
+    """
+    tables = json.loads(schema_path.read_text(encoding="utf-8"))["tables"]
     return {
         table: load_table(directory / f"{table}.csv", table, schema_path)
-        for table in TABLES
+        for table in tables
     }
 
 
@@ -318,7 +324,9 @@ def _attribute_field(
         "join_basis": (
             "confirmed_boem_field"
             if confirmed
-            else "unconfirmed_boem_field" if verified else "area_block_candidate"
+            else "unconfirmed_boem_field"
+            if verified
+            else "area_block_candidate"
         ),
         "evidence": evidence,
         "unmatched_reason": None,

@@ -68,6 +68,12 @@ def test_war_spec_requires_both_consumer_tables():
     assert specs[0] in get_regular_specs()
 
 
+def test_fmp_spec_names_the_tables_the_infrastructure_reader_uses():
+    """BSEE's archive holds the ``_all`` tables; the shorter names are gone."""
+    (spec,) = get_specs_for_dir("fmp")
+    assert spec.expected_bins == ["mv_fmplist_all.bin", "mv_fmp_meas_locations_all.bin"]
+
+
 def test_fieldreserves_family_supported_specs():
     history = get_specs_for_dir("fieldreserves_history")
     production = get_specs_for_dir("fieldreserves_production_master")
