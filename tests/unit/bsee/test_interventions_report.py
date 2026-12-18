@@ -806,7 +806,10 @@ def assert_page_reproduction(tree, tmp_path, pins, committed):
     page = rebuilt.read_bytes()
     assert b"age at permanent-abandonment approval" in page
     assert b"wells abandoned under approvals" not in page
-    assert page == committed, "the builder does not reproduce the page"
+    # Compare outside the assert: with CI set, pytest diffs both sides in full,
+    # which does not finish on pages of this size.
+    reproduced = page == committed
+    assert reproduced, "the builder does not reproduce the page"
 
 
 def test_shallow_reproduction_checks_the_page_bytes(tmp_path, monkeypatch):
