@@ -144,7 +144,7 @@
       "data_path": "spain/cores",
       "prior_storage_observation": "observed",
       "current_external_storage_status": "NOT_EVALUATED",
-      "interpretation": "Historical cache/success evidence is in #806/#809/#810, outside data/modules. Strict configured refresh remains limited by accepted density coverage; #807 closure records the unresolved source gap."
+      "interpretation": "Historical cache/success evidence is in #806/#809/#810, outside data/modules. The refresh of 2026-12-18 stored unknown oil barrels for the one field without an accepted density factor; #807 closure records that source gap."
     },
     {
       "module_id": "australia",
