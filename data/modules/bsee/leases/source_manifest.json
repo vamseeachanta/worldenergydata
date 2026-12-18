@@ -5,9 +5,9 @@
     {
       "file": "leasing-page.html",
       "source_url": "https://www.data.bsee.gov/Main/Leasing.aspx",
-      "retrieved_at_utc": "2026-10-11T19:44:36.776142Z",
-      "sha256": "fe63a0e2eef2a5e1799d0d53201ab1b2c05e0fae7523bd8bbbf13101176af3e1",
-      "size_bytes": 55067,
+      "retrieved_at_utc": "2026-12-18T20:00:26.557071Z",
+      "sha256": "2965acb5dc7fbb48f3c2285f763807c9d4fbd5d6be425eb8aca385ee3c0067e4",
+      "size_bytes": 55045,
       "terms": {
         "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
         "license": "No explicit license grant stated on the download page.",
@@ -30,7 +30,7 @@
     {
       "file": "Disclaimer.html",
       "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
-      "retrieved_at_utc": "2026-10-11T19:44:39.187947Z",
+      "retrieved_at_utc": "2026-12-18T20:00:29.015290Z",
       "sha256": "64153767ca5b252488c65e4ddf6a882319cdf5350b012e3db2b86eb222bba803",
       "size_bytes": 28180,
       "terms": {
@@ -42,7 +42,7 @@
     {
       "file": "lease-layout.html",
       "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseData",
-      "retrieved_at_utc": "2026-10-11T19:44:41.664436Z",
+      "retrieved_at_utc": "2026-12-18T20:00:31.553692Z",
       "sha256": "4ab75960e2c3152dac65d91243245a3be7ce4686d7006e04e62adf112ff66dc2",
       "size_bytes": 41683,
       "terms": {
@@ -54,9 +54,9 @@
     {
       "file": "lsetapefixed.zip",
       "source_url": "https://www.data.bsee.gov/Leasing/Files/lsetapefixed.zip",
-      "retrieved_at_utc": "2026-10-11T19:44:44.526452Z",
-      "sha256": "fa2a5da3c4208f79958fc05f9f7556778857a00b497a100a57c16fa30cf4c7f6",
-      "size_bytes": 1108540,
+      "retrieved_at_utc": "2026-12-18T20:00:34.394506Z",
+      "sha256": "88691a34e973f4f5103c50b63704a80af4b63a2622f35002208ba7032dd09f4f",
+      "size_bytes": 1108595,
       "terms": {
         "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
         "license": "No explicit license grant stated on the download page.",
@@ -66,7 +66,7 @@
     {
       "file": "owner-layout.html",
       "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseOwner",
-      "retrieved_at_utc": "2026-10-11T19:44:46.947992Z",
+      "retrieved_at_utc": "2026-12-18T20:00:36.892209Z",
       "sha256": "8462e1529a4b9b0f250eceb21ebf1dc6168cdd1bc5e03b45b34204990088acea",
       "size_bytes": 30653,
       "terms": {
@@ -78,9 +78,9 @@
     {
       "file": "lseowndelimit.zip",
       "source_url": "https://www.data.bsee.gov/Leasing/Files/lseowndelimit.zip",
-      "retrieved_at_utc": "2026-10-11T19:44:50.371118Z",
-      "sha256": "5323534f15f0b286883f52c2dd1ec6a1b2fa32969a54c350a573bd0439057e8b",
-      "size_bytes": 2743027,
+      "retrieved_at_utc": "2026-12-18T20:00:39.818443Z",
+      "sha256": "1fa65d328e2f788520d08082eb67b0f8e62fdcf891c5f6136fedb14b137339ac",
+      "size_bytes": 2745156,
       "terms": {
         "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
         "license": "No explicit license grant stated on the download page.",
@@ -90,7 +90,7 @@
     {
       "file": "operator-layout.html",
       "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseOwnerOper",
-      "retrieved_at_utc": "2026-10-11T19:44:52.780303Z",
+      "retrieved_at_utc": "2026-12-18T20:00:42.314148Z",
       "sha256": "682b239013073505b09e2902ec1febc3f2c2a15320a8f7d6fa67296f49d1f91e",
       "size_bytes": 30378,
       "terms": {
@@ -102,9 +102,9 @@
     {
       "file": "lseownddelimit.zip",
       "source_url": "https://www.data.bsee.gov/Leasing/Files/lseownddelimit.zip",
-      "retrieved_at_utc": "2026-10-11T19:44:55.838768Z",
-      "sha256": "98498419d05244c840dd61162c6ef71464085b1160b87c632f7cfbca3614fb7e",
-      "size_bytes": 1844632,
+      "retrieved_at_utc": "2026-12-18T20:00:45.299525Z",
+      "sha256": "9c40e485ba4a75b423cd036319887ea310897a02ce8dde7428973f423971b6ed",
+      "size_bytes": 1846344,
       "terms": {
         "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
         "license": "No explicit license grant stated on the download page.",
@@ -114,7 +114,7 @@
     {
       "file": "company-layout.html",
       "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=companyAll",
-      "retrieved_at_utc": "2026-10-11T19:44:58.256254Z",
+      "retrieved_at_utc": "2026-12-18T20:00:47.763694Z",
       "sha256": "440a429a295a780a25d30387049d354df43fe082641cb7539ca7c0569050352c",
       "size_bytes": 32585,
       "terms": {
@@ -126,9 +126,9 @@
     {
       "file": "compalldelimit.zip",
       "source_url": "https://www.data.bsee.gov/Company/Files/compalldelimit.zip",
-      "retrieved_at_utc": "2026-10-11T19:45:00.888341Z",
-      "sha256": "95338a4f026c5edd65928ce5183171b7b68c08c9a3d77b60d178aea3309f15ab",
-      "size_bytes": 211281,
+      "retrieved_at_utc": "2026-12-18T20:00:50.423578Z",
+      "sha256": "af3e720fa1696f4b44e106984bc7a1feb66c27b87407e1ba2d2859f31a4b958a",
+      "size_bytes": 211430,
       "terms": {
         "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
         "license": "No explicit license grant stated on the download page.",
