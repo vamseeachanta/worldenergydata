@@ -70,9 +70,11 @@ modules:
         source_url: https://www.data.bsee.gov/Other/Files/IncInvRawData.zip
       INCSRawData:
         source_url: https://www.data.bsee.gov/Company/Files/INCSRawData.zip
-      IncidentStatisticsRawData:
-        source_url: https://www.data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip
-        notes: "Not downloadable: on 2026-11-12 and 2026-12-18 this address returned a web page, not a zip. The yearly workbooks are tracked in issue 1933."
+      OffshoreIncidentStatistics:
+        source_url: https://www.bsee.gov/stats-facts/offshore-incident-statistics
+        update_frequency: annual
+        refresh_command: python scripts/hse/refresh_incident_statistics.py --raw-dir <external_dir>
+        notes: "Yearly totals on the page and one workbook per year, kept in data/modules/hse/incident_statistics. Replaces IncidentStatisticsRawData.zip on data.bsee.gov, which returned a web page, not a zip, on 2026-11-12 and 2026-12-18."
       DeepQualRawData:
         source_url: https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip
         update_frequency: weekly
