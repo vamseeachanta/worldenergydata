@@ -21,6 +21,7 @@ Public API
                           risk_hotspots
 """
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -31,6 +32,8 @@ from worldenergydata.marine_safety._cross_database_data import (
     SEVERITY_SCORES,
     SYNTHETIC_INCIDENTS,
 )
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -288,6 +291,23 @@ def _normalize_region_tsb(province: str, region: str = "") -> str:
     return "atlantic"
 
 
+def _normalize_date(value: Any) -> Optional[str]:
+    """Return YYYY-MM-DD, or None when the record has no date."""
+    return None if value is None or pd.isna(value) else str(value)[:10] or None
+
+
+def _dated(data: pd.DataFrame) -> pd.DataFrame:
+    """Return the rows with a readable date, with their year added."""
+    df = data.copy()
+    years = pd.to_datetime(df["date"], errors="coerce").dt.year
+    undated = int(years.isna().sum())
+    if undated:
+        logger.warning("%d incidents without a date left out of yearly counts", undated)
+    df = df[years.notna()]
+    df["year"] = years.dropna().astype(int)
+    return df
+
+
 def _calc_severity(fatalities: int, injuries: int) -> str:
     """Calculate severity label from casualty counts."""
     fat = int(fatalities or 0)
@@ -318,7 +338,7 @@ def _normalize_maib(parsed: dict) -> dict:
     return {
         "source": "maib",
         "incident_id": str(parsed.get("source_incident_id", "")),
-        "date": str(parsed.get("incident_date", ""))[:10],
+        "date": _normalize_date(parsed.get("incident_date")),
         "incident_type": _normalize_incident_type(parsed.get("incident_type", "")),
         "vessel_type": _normalize_vessel_type(
             vessel.get("ship_type_l1", "") or vessel.get("vessel_type", "")
@@ -339,7 +359,7 @@ def _normalize_imo(parsed: dict) -> dict:
     return {
         "source": "imo",
         "incident_id": str(parsed.get("source_incident_id", "")),
-        "date": str(parsed.get("incident_date", ""))[:10],
+        "date": _normalize_date(parsed.get("incident_date")),
         "incident_type": _normalize_incident_type(str(parsed.get("incident_type", ""))),
         "vessel_type": _normalize_vessel_type(str(parsed.get("vessel_type", ""))),
         "region": _normalize_region_imo(location_desc),
@@ -360,7 +380,7 @@ def _normalize_tsb(parsed: dict) -> dict:
     return {
         "source": "tsb",
         "incident_id": str(parsed.get("source_incident_id", "")),
-        "date": str(parsed.get("incident_date", ""))[:10],
+        "date": _normalize_date(parsed.get("incident_date")),
         "incident_type": _normalize_incident_type(parsed.get("incident_type", "")),
         "vessel_type": _normalize_vessel_type(
             str((parsed.get("vessel") or {}).get("vessel_type", ""))
@@ -556,9 +576,7 @@ class CrossDatabaseAnalyzer:
                 opt_in="CrossDatabaseAnalyzer(allow_synthetic=True)",
             )
 
-        live_df = (
-            pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-        )
+        live_df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         live_sources = set(live_df["source"].unique()) if frames else set()
 
         if not self.allow_synthetic:
@@ -609,10 +627,16 @@ class CrossDatabaseAnalyzer:
 
         Raises
         ------
+        ValueError
+            ``q.start_year`` is later than ``q.end_year``.
         DataSourceNotConfiguredError
             Without ``allow_synthetic``: no importer configured, a configured
             importer failed, or none of ``q.sources`` is configured.
         """
+        if None not in (q.start_year, q.end_year) and q.start_year > q.end_year:
+            raise ValueError(
+                f"start_year {q.start_year} is later than end_year {q.end_year}"
+            )
         df, freshness, synthetic_sources = self._load_base()
 
         unavailable: List[str] = []
@@ -692,9 +716,10 @@ class CrossDatabaseAnalyzer:
               float — share of type/year/region groups reported by 2+ sources.
           ``trend_yoy``
               DataFrame — year-over-year totals by source.
+
+        The last two leave out incidents without a date.
         """
         df = data.copy()
-        df["year"] = pd.to_datetime(df["date"]).dt.year
         df["severity_score"] = df["severity"].map(SEVERITY_SCORES)
 
         # Incident type vs mean severity score
@@ -712,14 +737,15 @@ class CrossDatabaseAnalyzer:
         # Source overlap rate — groups where 2+ sources report the same
         # incident_type / year / region combination
         overlap_key = ["incident_type", "year", "region"]
-        grouped = df.groupby(overlap_key)["source"].nunique()
+        dated = _dated(data)
+        grouped = dated.groupby(overlap_key)["source"].nunique()
         overlap_count = int((grouped >= 2).sum())
         total_groups = len(grouped)
         overlap_rate = overlap_count / total_groups if total_groups > 0 else 0.0
 
         # Year-over-year totals by source
         trend = (
-            df.groupby(["year", "source"])
+            dated.groupby(["year", "source"])
             .size()
             .reset_index(name="count")
             .sort_values(["year", "source"])
@@ -736,14 +762,15 @@ class CrossDatabaseAnalyzer:
         """
         Year-over-year incident counts by source and incident type.
 
+        Incidents without a date are left out.
+
         Returns
         -------
         DataFrame with columns: year, source, incident_type, count.
         """
-        df = data.copy()
-        df["year"] = pd.to_datetime(df["date"]).dt.year
         return (
-            df.groupby(["year", "source", "incident_type"])
+            _dated(data)
+            .groupby(["year", "source", "incident_type"])
             .size()
             .reset_index(name="count")
             .sort_values(["year", "source", "incident_type"])
