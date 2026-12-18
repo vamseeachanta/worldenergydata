@@ -48,6 +48,11 @@ INPUT_ROUTES = [
         id="offshore-assets",
     ),
     pytest.param(
+        "data/modules/offshore_value_chain/curated/company_metrics.csv",
+        ("tests/unit/offshore_value_chain",),
+        id="offshore-value-chain",
+    ),
+    pytest.param(
         "data/modules/subsea/curated/rigid_jumper_specs.csv",
         ("tests/unit/subsea", "tests/unit/curated"),
         id="subsea",
@@ -201,7 +206,15 @@ def test_data_contracts_preserve_source_and_test_owner(
 
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize(
-    "domain", ["cost", "facility_specs", "frontier_basins", "offshore_assets", "subsea"]
+    "domain",
+    [
+        "cost",
+        "facility_specs",
+        "frontier_basins",
+        "offshore_assets",
+        "offshore_value_chain",
+        "subsea",
+    ],
 )
 @pytest.mark.parametrize("suffix", [".csv", "_archive/curated/example.csv"])
 def test_data_prefix_routes_require_directory_boundary(domain, suffix, mode):
@@ -220,6 +233,7 @@ def test_combined_data_edits_select_union_without_duplicate_shards(mode):
             WITHHELD_CONTRACT,
             "tests/unit/canada",
             "tests/unit/field_development",
+            "tests/unit/offshore_value_chain",
             "tests/unit/subsea",
             "tests/unit/curated",
             "tests/unit/lng_terminals",
