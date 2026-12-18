@@ -148,8 +148,14 @@ def _fetch_fred_prices(
         resp = requests.get(FRED_SERIES_URL, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
-    except Exception:
-        logger.warning("Failed to fetch FRED API data", exc_info=True)
+    except Exception as exc:
+        # The request error text and traceback quote the URL, which holds the key.
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.warning(
+            "Failed to fetch FRED API data: %s (HTTP status %s)",
+            type(exc).__name__,
+            status,
+        )
         return None
     rows = []
     for obs in data.get("observations", []):

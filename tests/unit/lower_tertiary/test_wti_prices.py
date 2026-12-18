@@ -546,3 +546,26 @@ class TestBoundedMirrorFetch:
         assert "https://api.github.com/repositories/574746314" in (
             calls[0]["headers"]["User-Agent"]
         )
+
+
+def test_fred_failure_log_never_carries_the_key(monkeypatch, caplog):
+    """An HTTP error from requests quotes the full URL, key included (#431)."""
+    import requests
+
+    from worldenergydata.lower_tertiary import wti_prices
+
+    key = "synthetic-fred-key"
+    monkeypatch.setenv("FRED_API_KEY", key)
+
+    def refuse(url, *, params, timeout):
+        response = requests.Response()
+        response.status_code = 403
+        response.url = requests.Request("GET", url, params=params).prepare().url
+        return response
+
+    monkeypatch.setattr(wti_prices.requests, "get", refuse)
+    after, through = pd.Timestamp("2026-01-01"), pd.Timestamp("2026-02-01")
+    with caplog.at_level("DEBUG"):
+        assert wti_prices._fetch_fred_prices(after, through) is None
+    assert key not in caplog.text
+    assert "HTTPError (HTTP status 403)" in caplog.text
