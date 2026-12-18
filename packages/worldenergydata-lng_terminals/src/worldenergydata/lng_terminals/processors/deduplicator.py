@@ -111,7 +111,8 @@ class Deduplicator:
         if similarity >= self._threshold:
             return True
 
-        if all([a.latitude, a.longitude, b.latitude, b.longitude]):
+        coordinates = (a.latitude, a.longitude, b.latitude, b.longitude)
+        if all(value is not None for value in coordinates):
             dist = self._haversine_km(
                 a.latitude,
                 a.longitude,
@@ -136,7 +137,13 @@ class Deduplicator:
 
     @staticmethod
     def _alias_match(name_a: str, name_b: str) -> bool:
-        """Check if names match via the manual alias table."""
+        """Check if names match via the manual alias table.
+
+        A name made only of generic words normalizes to "", which is part of
+        every alias, so it matches nothing here.
+        """
+        if not name_a or not name_b:
+            return False
         for canonical, aliases in _MANUAL_ALIASES.items():
             all_names = [canonical.replace("-", " ")] + aliases
             a_hit = any(name_a in alt or alt in name_a for alt in all_names)
