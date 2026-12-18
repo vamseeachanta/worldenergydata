@@ -243,7 +243,7 @@ Source reading covers all 16 Python files of the header package, without excludi
 | `v30_financial_reproducer.py` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_financial_reproducer.py:L1-L1642] |
 | `v30_reproducer.py` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_reproducer.py:L1-L388] |
 | `well_benchmark.py` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/well_benchmark.py:L1-L434] |
-| `wti_prices.py` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/wti_prices.py:L1-L409] |
+| `wti_prices.py` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/wti_prices.py:L1-L410] |
 
 The main-path test reading covers the monthly-financial, classification, learning, snapshot, observed-production and portfolio/report checks cited in sections 4–6; the full module suite was executed, and detailed review of every ancillary builder test is deferred under issue pending (3).
 

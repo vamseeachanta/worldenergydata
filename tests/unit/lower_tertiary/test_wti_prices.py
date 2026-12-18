@@ -413,11 +413,11 @@ class TestProvenance:
         metadata = json.loads(note.split("```json\n", 1)[1].split("\n```", 1)[0])
         reconstructed = snapshot.read_bytes().replace(b"\n", b"\r\n")
         expected_hash = (
-            "c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473"
+            "e2c62281ec354402de16ad4673edb69512331a8e4eaec848d991bc1f6f984700"
         )
         assert hashlib.sha256(reconstructed).hexdigest() == expected_hash
         assert metadata["mirror_snapshot"]["sha256"] == expected_hash
-        assert len(reconstructed) == metadata["mirror_snapshot"]["size_bytes"] == 8786
+        assert len(reconstructed) == metadata["mirror_snapshot"]["size_bytes"] == 8823
 
     def test_emitter_establishes_real_content_identity(self) -> None:
         snapshot = wti_prices.LOCAL_SNAPSHOT_PATH
@@ -425,7 +425,7 @@ class TestProvenance:
         metadata = json.loads(note.split("```json\n", 1)[1].split("\n```", 1)[0])
         result = wti_prices.emit_wti_provenance(snapshot.read_bytes(), metadata)
         assert "content-identical; line endings normalised" in result
-        assert "removal of 490 CR bytes" in result
+        assert "removal of 492 CR bytes" in result
 
     @pytest.mark.parametrize("invalid", ["hash", "size", "missing"])
     def test_emitter_does_not_assert_unestablished_identity(self, invalid: str) -> None:
@@ -462,7 +462,7 @@ class TestProvenance:
             json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         sidecar = snapshot.with_suffix(".PROVENANCE.md").read_text()
-        assert len(rows) - 1 == 489
+        assert len(rows) - 1 == 491
         assert f"({len(rows) - 1} rows)" in sidecar
         assert f"Parsed-values SHA-256 as retrieved: `{digest}`" in sidecar
         assert f"Parsed-values SHA-256 as committed: `{digest}`" in sidecar
