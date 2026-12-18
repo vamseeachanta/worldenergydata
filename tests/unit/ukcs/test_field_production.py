@@ -60,7 +60,7 @@ class TestUKCSFieldProductionLoaderLoad:
     def test_load_converts_water_to_bbl(self, loader):
         raw = make_mock_df()
         result = loader.load(raw)
-        expected_bbl = 310.2 * 1000 * TONNES_TO_BBL
+        expected_bbl = 310.2 * 1000 * 6.2898  # 1 tonne is about 1 m3
         forties_jan = result[(result["field"] == "FORTIES") & (result["month"] == 1)]
         assert forties_jan.iloc[0]["water_bbl"] == pytest.approx(expected_bbl, rel=1e-3)
 
