@@ -16,12 +16,10 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
+from worldenergydata.private_data import fdas_v30_dir
+
 REPO = Path(__file__).resolve().parents[3]
-POLICY = (
-    REPO
-    / "docs/modules/bsee/analysis/production/FDAS_V30"
-    / "drilling_and_completion_days.provenance.json"
-)
+POLICY = fdas_v30_dir() / "drilling_and_completion_days.provenance.json"
 
 
 @pytest.fixture

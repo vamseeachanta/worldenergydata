@@ -29,7 +29,7 @@ Python 3.10–3.12, pytest, Git CLI subprocesses with argument lists, canonical 
 | Python 3.10 / 3.11 / 3.12 | `test_checked_in_outputs_regenerate_from_manifest_producer` fails with `ValueError: producer commit remains unavailable` in all three jobs |
 | Previous `main` CI | Run `29453422566` contains the other capability-index, logging, repository-structure, workflow-API, and Python 3.10 failures but no Big Foot producer-lineage failure |
 | `git merge-base --is-ancestor 80b6560... 66ce9d6...` | Exit 1: the published feature producer is not on durable `main` ancestry |
-| `git show 66ce9d6:scripts/cost/build_big_foot_cost_map.py` | SHA-256 `1c97155bca9a57aadc0e1dd51feb8ba4986340df286fc69cd3aff014e92dc2fa`, equal to manifest `producer.builder_sha256` |
+| `git show 66ce9d6:scripts/cost/build_big_foot_cost_map.py` | SHA-256 `d0c29e88d49efb69bf936bae7830052204827fda6af57e667b3c83766728c238`, equal to manifest `producer.builder_sha256` |
 
 Implementation will preserve the CI URLs and exact failing node in the issue closeout evidence.
 
@@ -209,7 +209,7 @@ Expected: the new file will be at most 400 lines, every function will be at most
 
 **Interfaces:**
 - Consumes: `build_outputs(repo_root, output_root, source_date_epoch, producer_commit)` through the existing CLI environment contract.
-- Produces: manifest producer commit `66ce9d6808492a01f6a7cac60415304bcc6e6ef5` with unchanged builder SHA-256 `1c97155bca9a57aadc0e1dd51feb8ba4986340df286fc69cd3aff014e92dc2fa`.
+- Produces: manifest producer commit `66ce9d6808492a01f6a7cac60415304bcc6e6ef5` with unchanged builder SHA-256 `d0c29e88d49efb69bf936bae7830052204827fda6af57e667b3c83766728c238`.
 
 - [ ] **Step 1: Record immutable pre-build fingerprints**
 

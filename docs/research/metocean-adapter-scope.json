@@ -172,7 +172,7 @@
           "symbol": "MetNorwayClient.fetch_ocean_forecast"
         }
       ],
-      "source_sha256": "6e1948ffe4fa0d6d61f6860071292eeee5ba906e877f8fb36b5f5d0d81ce72bc"
+      "source_sha256": "7070f2286fcc2c3e46ecf2090429e0f2d3a12b14bf72bcdc247f5050986eb9c8"
     },
     {
       "path": "packages/worldenergydata-metocean/src/worldenergydata/metocean/database/models.py",
@@ -282,12 +282,12 @@
     {
       "path": "packages/worldenergydata-metocean/pyproject.toml",
       "signatures": [],
-      "source_sha256": "7049ca25bf36a97fb0ebfc65ab0972e8db05afd830a2e3e12c7e212e8503d52e"
+      "source_sha256": "ece3b6d38884492f835b0ec845a0bb8bfd4b1799a50843afb7492f84ef30f238"
     },
     {
       "path": "packages/worldenergydata-metocean/src/worldenergydata/metocean/docs/agent-pack.md",
       "signatures": [],
-      "source_sha256": "b75b2da1f5d7621c34af28d1127412c562f995c4e0fb5201247d4361f16ae69d"
+      "source_sha256": "6ba1ce93db2c06630c31687917a5cab21425e388ddac70e87a880b77ba5c321b"
     }
   ],
   "method_routes": {

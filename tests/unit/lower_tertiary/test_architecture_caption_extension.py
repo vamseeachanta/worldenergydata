@@ -246,11 +246,9 @@ def test_saved_poster_inventory():
     _assert_saved_poster_inventory(REPO / "reports/lower_tertiary/lifecycle")
 
 
-@pytest.mark.parametrize("field_id", SAVED_FIELD_IDS)
-@pytest.mark.parametrize(
-    "has_svg", [True, False], ids=["literal-caption", "placeholder"]
-)
-def test_saved_poster_architecture_panel(field_id, has_svg):
+@pytest.fixture(params=SAVED_FIELD_IDS)
+def saved_poster(request):
+    field_id = request.param
     directory = REPO / "reports/lower_tertiary/lifecycle"
     page = _PosterParser()
     page.feed((directory / f"{field_id}_lifecycle.html").read_text(encoding="utf-8"))
@@ -262,7 +260,25 @@ def test_saved_poster_architecture_panel(field_id, has_svg):
     sidecar = json.loads((directory / "_explorer.json").read_text(encoding="utf-8"))
     assert field["id"] == field_id
     assert field == sidecar["fields"][field_id]
+    return script, field
 
+
+def test_saved_poster_script_matches_current_renderer(builder, saved_poster):
+    """Detect stale embedding or caption code without rebuilding historical data."""
+    script, field = saved_poster
+    current = _PosterParser()
+    current.feed(builder.render(field))
+
+    assert current.scripts == [script]
+    if field["architecture"]["svg"]:
+        _assert_literal_architecture_caption(script, field)
+
+
+@pytest.mark.parametrize(
+    "has_svg", [True, False], ids=["literal-caption", "placeholder"]
+)
+def test_saved_poster_architecture_panel(saved_poster, has_svg):
+    script, field = saved_poster
     # Synthetic inputs exercise each saved renderer without rewriting reports.
     field["architecture"] = (
         {"svg": SVG_SENTINEL, "caption": "Synthetic <b>concept</b> & café"}

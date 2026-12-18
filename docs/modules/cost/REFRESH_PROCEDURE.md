@@ -54,47 +54,34 @@ produce is stamped `fitted` and rendered differently in the report.
 
 ## 3. Re-run command
 
-From the repository root (or pass `--root <repo>`), prepare in a fresh external directory:
-`uv run python -m worldenergydata.cost.monthly_refresh --prepare --stage <destination>`.
-The stage, its ancestors and all input paths must be free of symlinks; this includes platform-linked temporary directories.
-The access date and receipt timestamps use UTC.
-Five products and `refresh-prepared.json` record `PREPARED`, hashes and `promoted: false`; source bytes remain unchanged.
-Revalidate source hashes before promotion; publication, locking, rollback and scheduling are deferred.
-Failed stages have no successful receipt: retain for diagnosis or explicitly discard; the manual sequence follows.
+From the repository root, run the monthly refresh with network access.
 
 ```bash
-cd <repo root>
-uv sync                                            # once
-
-# 1. Re-pull the reference/deflator series from FRED (network).
-uv run python -m worldenergydata.cost.timeseries.refresh
-
-# 1b. Rebuild the derived constant-dollar view from the refreshed indices.
-uv run python -m worldenergydata.cost.escalation \
-    --output data/modules/cost/curated/sanctioned_projects_2026.csv
-
-# 1b'. The crosswalk manifest pins the derived view's digest. Re-pin it by the
-#      refresh steps in PROJECT_FIELD_CROSSWALK.md (build_manifest, then
-#      validate_repository); project labels do not change in an index refresh.
-uv run python scripts/cost/validate_project_field_crosswalk.py
-
-# 1c. Offline check (no network): exits 1 when the last pull is older than 45 days
-#     or the held rows no longer match the manifest.
-uv run python -m worldenergydata.cost.timeseries.refresh --check
-
-# 2. Rebuild the report + derived CSVs from the curated data (no network).
-uv run python scripts/cost/build_cost_basis_report.py
-
-# 3. Re-run the tests.
-uv run pytest tests/unit/cost/ -v
+uv run python -m worldenergydata.cost.monthly_refresh
 ```
 
-Step 1 rewrites **only** the reference-series rows (CPI, PPI, Brent, WTI) — the
-rows it owns and can fetch deterministically (a row is owned when its
-`SOURCE_URL` is the FRED page of a pinned series). It does **not** touch the
-hand-curated rig/vessel/project rows, which are research outputs, not API pulls.
-That separation is deliberate: an automated refresh must never be able to silently
-overwrite a human-sourced, hand-cited figure.
+The command fetches the pinned FRED series, rebuilds
+`sanctioned_projects_2026.csv`, re-pins and validates the project crosswalk
+manifest, rebuilds `reports/cost/sanction_vs_outturn.csv` and runs the offline
+freshness check. It stages all five files, including the reference CSV and
+manifest, before replacing any of them. Only rows matching both a pinned
+FRED URL and its component are refreshed. Hand-cited research stays unchanged.
+
+A failed check stops the run and leaves the checkout unchanged. If the
+crosswalk CSV or project labels changed, follow the
+[review procedure](PROJECT_FIELD_CROSSWALK.md#validation-and-refresh)
+before retrying. To check freshness separately without network access, run
+`uv run python -m worldenergydata.cost.timeseries.refresh --check`.
+
+The scheduler runs `cost_reference_refresh` on the 22nd of each month at
+05:30 local time, after the mid-month BLS PPI release. It uses the cost
+data in the scheduler configuration's checkout. Preview the schedule with
+`uv run python -m worldenergydata.scheduler start --dry-run`.
+
+For inspection without publication, add `--prepare --stage <destination>`
+to the monthly command. Use a fresh directory outside the checkout with
+no symlinks in the path. The stage retains the five outputs and a
+`refresh-prepared.json` receipt on success. Inspect or discard it manually.
 
 ---
 

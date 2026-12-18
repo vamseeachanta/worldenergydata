@@ -65,7 +65,7 @@ class TestReportGeneration:
 
     def test_file_path_handling(self):
         """Test proper handling of file paths in report"""
-        original_path = "docs/modules/bsee/data/SME_Roy_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx"
+        original_path = "docs/modules/bsee/data/SME_attachments/2025-08-01/drilling_and_completion_days_by_api.xlsx"
         test_path = "tests/modules/bsee/analysis/2025-08-02-drilling-completion-output-validation/results/drilling_and_completion_days_by_api_validation.xlsx"
 
         # Extract filenames

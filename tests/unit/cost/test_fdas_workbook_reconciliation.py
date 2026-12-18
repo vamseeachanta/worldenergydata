@@ -28,9 +28,10 @@ from worldenergydata.cost.workbook_reconciliation import (
     render_report,
     write_outputs,
 )
+from worldenergydata.private_data import fdas_v30_dir
 
 ROOT = Path(__file__).resolve().parents[3]
-FDAS = ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS = fdas_v30_dir()
 CONTRACT = ROOT / "config/analysis/lower_tertiary/fdas_workbook_vintages.json"
 BASIS = Basis(
     "USD", "nominal", "2018", "gross", "project", "capex", "USD", "2018", "FDAS_V30"

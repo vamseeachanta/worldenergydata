@@ -12,6 +12,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List
 from loguru import logger
+from worldenergydata.private_data import fdas_v30_dir
 
 # Add project root to path
 project_root = Path(__file__).parent.parent
@@ -336,7 +337,7 @@ def main():
     
     # Set paths
     project_root = Path(__file__).parent.parent
-    leases_file = project_root / 'docs' / 'modules' / 'bsee' / 'analysis' / 'production' / 'FDAS_V30' / 'leases.xlsx'
+    leases_file = fdas_v30_dir() / 'leases.xlsx'
     production_zip_dir = project_root / 'data' / 'modules' / 'bsee' / 'zip' / 'historical_production_yearly'
     output_dir = project_root / 'results' / 'fdas_production'
     

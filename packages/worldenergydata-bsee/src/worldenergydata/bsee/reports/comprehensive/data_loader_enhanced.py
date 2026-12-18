@@ -5,6 +5,7 @@ Loads and organizes data from BSEE sources into hierarchical structure
 
 import logging
 import pickle
+import zlib
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
@@ -12,6 +13,7 @@ from typing import Any, Dict, Iterator, List, Optional
 import pandas as pd
 
 from worldenergydata.common.data_resolver import get_data_root
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 
 # Import enhanced data refresh components
 from ...data.enhanced.data_refresh_chunked import DataRefreshChunked
@@ -41,7 +43,11 @@ class HierarchicalDataLoader:
     """
 
     def __init__(
-        self, data_path: Optional[Path] = None, use_enhanced_refresh: bool = True
+        self,
+        data_path: Optional[Path] = None,
+        use_enhanced_refresh: bool = True,
+        *,
+        allow_synthetic: bool = False,
     ):
         """
         Initialize enhanced data loader
@@ -49,7 +55,12 @@ class HierarchicalDataLoader:
         Args:
             data_path: Path to BSEE data directory
             use_enhanced_refresh: Use enhanced data refresh for fresh data
+            allow_synthetic: Opt in to placeholder per-well production
+                (off by default). Per-well production loading is not
+                implemented, so without this opt-in building a hierarchy
+                that contains wells raises DataSourceNotConfiguredError.
         """
+        self.allow_synthetic = bool(allow_synthetic)
         self.data_path = data_path or get_data_root() / "bsee"
         self.use_enhanced_refresh = use_enhanced_refresh
 
@@ -396,16 +407,36 @@ class HierarchicalDataLoader:
 
         Args:
             hierarchy: Hierarchical structure
+
+        Per-well production loading is not implemented. Without
+        ``allow_synthetic`` this raises rather than stamping placeholder
+        volumes on real wells; with it, the placeholder volumes are marked
+        ``data_kind="synthetic"``.
         """
-        # This would load actual production data
-        # For now, add sample production data
+        if not hierarchy.get("wells"):
+            return
+        if not self.allow_synthetic:
+            raise DataSourceNotConfiguredError(
+                source="bsee.reports.well_production",
+                reason=(
+                    f"per-well production is not loaded for {len(hierarchy['wells'])} "
+                    "wells (no production loader is wired into the hierarchy)"
+                ),
+                configure=(
+                    "a per-well production loader for HierarchicalDataLoader "
+                    "(not yet implemented)"
+                ),
+                opt_in="HierarchicalDataLoader(..., allow_synthetic=True)",
+            )
+        # Explicit opt-in only: placeholder volumes, labelled synthetic.
         for well_id, well in hierarchy["wells"].items():
-            # Sample production data
+            seed = zlib.crc32(str(well_id).encode("utf-8"))  # stable across runs
             production = {
-                "oil_bbls": 50000 + (hash(well_id) % 100000),
-                "gas_mcf": 25000 + (hash(well_id) % 50000),
-                "water_bbls": 10000 + (hash(well_id) % 20000),
+                "oil_bbls": 50000 + (seed % 100000),
+                "gas_mcf": 25000 + (seed % 50000),
+                "water_bbls": 10000 + (seed % 20000),
                 "days_on": 365,
+                "data_kind": "synthetic",
             }
             well.set_production_data(production)
 

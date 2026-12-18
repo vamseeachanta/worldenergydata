@@ -1,7 +1,7 @@
 """
 SME Financial Analysis Report Generator
 
-This module generates Excel reports matching the V20 format from SME Roy's implementation,
+This module generates Excel reports matching the V20 format from the SME's implementation,
 including executive summary, project summary, and detailed cash flow sheets.
 """
 

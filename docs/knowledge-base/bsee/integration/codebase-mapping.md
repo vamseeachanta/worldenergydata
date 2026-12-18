@@ -174,7 +174,7 @@ src/worldenergydata/modules/bsee/
 | Data Exploration | `docs/raw_data/bsee/data_exploration.md` |
 | Data Explanation | `docs/data-sources/bsee/data/clean_up/data_explaination.md` |
 | Production Notes | `docs/data-sources/bsee/data/production/notes.md` |
-| APM Data | `docs/data-sources/bsee/data/apm_data_rev1.md` |
+| APM Data | held privately |
 | URL Integration | `docs/hse/URL_REFRESH_INTEGRATION.md` |
 
 ---

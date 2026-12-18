@@ -1,7 +1,7 @@
 """
 SME Financial Analysis Cash Flow Calculator
 
-This module implements the cash flow calculation logic from SME Roy's V20 implementation,
+This module implements the cash flow calculation logic from the SME's V20 implementation,
 adapted to work with the worldenergydata module structure.
 """
 
@@ -83,7 +83,7 @@ class FinancialParameters:
 class CashFlowCalculator:
     """
     Calculate monthly cash flows for oil and gas development projects
-    Based on SME Roy's V20 implementation
+    Based on the SME's V20 implementation
     """
 
     def __init__(self, params: Optional[FinancialParameters] = None):

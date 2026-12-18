@@ -45,6 +45,7 @@ from lower_tertiary.dc_provenance import (
     validate_vintage_row,
 )
 from lower_tertiary.war_methodology import WAR_METHODOLOGY
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATASET = "aceengineer/worldenergydata-explorer"
@@ -91,8 +92,7 @@ def _drilldown_extras() -> dict[str, dict]:
     import csv as _csv
 
     src = (
-        REPO_ROOT
-        / "docs/modules/bsee/analysis/production/FDAS_V30"
+        fdas_v30_dir()
         / "drilling_and_completion_days_v21_kc.csv"
     )
     vin_path = REPO_ROOT / "reports/lower_tertiary/data/dc_vintage_diff.csv"
@@ -306,8 +306,7 @@ def main(argv: list[str] | None = None) -> None:
 
     src_sha = hashlib.sha256(
         (
-            REPO_ROOT
-            / "docs/modules/bsee/analysis/production/FDAS_V30"
+            fdas_v30_dir()
             / "drilling_and_completion_days_v21_kc.csv"
         ).read_bytes()
     ).hexdigest()

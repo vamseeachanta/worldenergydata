@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent.parent / "src"
 
 from tests.test_markers import smoke, unit
 from worldenergydata.bsee.analysis.bsee_analysis import BSEEAnalysis
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 
 
 @unit
@@ -203,13 +204,18 @@ class TestBSEEAnalysis:
             )
         }
 
-        self.analysis.add_production_dates_to_well_summary(
-            self.mock_cfg, well_groups, prod_groups
-        )
+        # No API12 match: raises instead of writing invented dates.
+        with pytest.raises(DataSourceNotConfiguredError):
+            self.analysis.add_production_dates_to_well_summary(
+                self.mock_cfg, well_groups, prod_groups
+            )
 
         mock_logger.warning.assert_called_with(
             "No matching well found for production API12: 123456789012"
         )
+        assert (
+            well_groups["well_summary_df_groups"]["START_PRODUCTION_DATE"] == ""
+        ).all()
 
 
 @unit
@@ -293,7 +299,17 @@ class TestBSEEAnalysisParameterized:
             prod_groups["production_summary_df_groups"] = pd.DataFrame()
 
         cfg = {}
+        if prod_data and expected_matches == 0:
+            # No match: fails loudly unless synthetic dates are opted in.
+            with pytest.raises(DataSourceNotConfiguredError):
+                analysis.add_production_dates_to_well_summary(
+                    cfg, well_groups, prod_groups
+                )
+            cfg = {"analysis": {"allow_synthetic_production_dates": True}}
         analysis.add_production_dates_to_well_summary(cfg, well_groups, prod_groups)
+        if prod_data and expected_matches == 0:
+            kinds = well_groups["well_summary_df_groups"]["PRODUCTION_DATES_KIND"]
+            assert kinds.tolist() == ["synthetic", "synthetic"]
 
         if prod_data:
             # Check number of matches logged

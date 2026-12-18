@@ -16,7 +16,7 @@ on:
         description: "Python version to install for the domain jobs."
         type: string
         required: false
-        default: "3.11"
+        default: "3.12"
       python-setup:
         description: >-
           How to provision the Python interpreter in the domain jobs. "uv"
@@ -251,6 +251,9 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
           cache-dependency-glob: "uv.lock"
 
       # Python provisioning is selected by `python-setup`:
@@ -268,7 +271,12 @@ jobs:
         with:
           python-version: ${{ inputs.python-version }}
 
+      # UV_PYTHON pins uv to the requested interpreter. Skipping bytecode
+      # compilation (uv.toml turns it on) saves tens of seconds per job.
       - name: Install dependencies
+        env:
+          UV_PYTHON: ${{ inputs.python-version }}
+          UV_COMPILE_BYTECODE: "0"
         run: ${{ inputs.install-cmd }}
 
       - name: Run domain tests (${{ matrix.name }})
@@ -278,6 +286,7 @@ jobs:
           SHARD: ${{ matrix.name }}
           TEST_RUNNER: ${{ inputs.test-runner }}
           QUARANTINE_FILE: ${{ inputs.quarantine-file }}
+          UV_PYTHON: ${{ inputs.python-version }}
         run: |
           # BEGIN GENERATED: quarantine_args.py
           mkdir -p "$RUNNER_TEMP/domain-matrix-tools"

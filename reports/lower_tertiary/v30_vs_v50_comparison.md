@@ -4,7 +4,7 @@
 - **V50 window:** 2000-09 through 2026-04 (new gold standard — `golden_baseline_v50.yml`)
 - **Methodology:** reproduce_v30_financials (identical to V30; data window extended)
 - **Generated:** 2026-06-26
-- **Source:** new BSEE OGOR-A `.bin` (latest) re-run of Roy Shilling's rerun-with-latest-ogora request; same lease mapping, cost assumptions, royalty/opex rates, and 10%/yr discounting as V30.
+- **Source:** new BSEE OGOR-A `.bin` (latest) re-run of FDAS's rerun-with-latest-ogora request; same lease mapping, cost assumptions, royalty/opex rates, and 10%/yr discounting as V30.
 
 > **Assumptions gate:** Read the [V50 assumptions change log](../../config/analysis/lower_tertiary/v50_assumptions_change_log.html) before adopting V50. This window-only comparison does not approve the cost/after-tax V50 basis.
 

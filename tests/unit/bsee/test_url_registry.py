@@ -16,6 +16,7 @@ EXPECTED_DIRS = {
     "apiraw",
     "approvals",
     "assignments",
+    "borehole",
     "companydetails",
     "decomcost",
     "deepqual",
@@ -54,9 +55,9 @@ def test_all_specs_cover_all_stub_directories():
     assert actual_dirs == EXPECTED_DIRS
 
 
-def test_total_expected_bins_is_138():
+def test_total_expected_bins_is_139():
     total = sum(len(spec.expected_bins) for spec in get_all_specs())
-    assert total == 138
+    assert total == 139
 
 
 def test_war_spec_requires_both_consumer_tables():

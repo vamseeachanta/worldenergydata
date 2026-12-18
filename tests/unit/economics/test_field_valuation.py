@@ -1,0 +1,105 @@
+"""Field valuation building blocks against hand-checkable results."""
+
+import numpy as np
+import pytest
+
+from worldenergydata.economics.field_valuation import (
+    after_tax_cash_flow,
+    annual_average_rates,
+    decline_offset_programme,
+    economic_life,
+    fit_normalised_decline,
+    internal_rate_of_return,
+    mid_year_npv,
+    modified_hyperbolic_rate,
+    programme_rate,
+    ramp_plateau_decline,
+    single_well_response,
+    tax_deductions,
+)
+
+
+def test_fit_recovers_known_parameters_and_ignores_shut_in_months():
+    time = np.arange(0, 10, 1 / 12)
+    ratio = (1 + 0.5 * 0.2 * time) ** (-1 / 0.5)
+    ratio[[5, 40]] = 0.0
+    fit = fit_normalised_decline(time, ratio)
+    assert fit.nominal_decline == pytest.approx(0.2, rel=1e-3)
+    assert fit.b == pytest.approx(0.5, abs=1e-3)
+    assert fit.n_points == len(time) - 2
+
+
+def test_fit_needs_three_points():
+    with pytest.raises(ValueError, match="three"):
+        fit_normalised_decline([0, 1], [1, 0.9])
+
+
+def test_exponential_annual_average_matches_integral():
+    rates = annual_average_rates(1000.0, 0.1, 0.0, 0.0, 2)
+    exact = 1000 * (1 - np.exp(-0.1)) / 0.1
+    assert rates[0] == pytest.approx(exact, rel=1e-4)
+    assert rates[1] == pytest.approx(exact * np.exp(-0.1), rel=1e-4)
+
+
+def test_terminal_decline_is_continuous_and_caps_the_tail():
+    # D(t) = 0.2 / (1 + 0.2 t) reaches 0.08 at t = 7.5 for b = 1.
+    t = np.array([7.5 - 1e-9, 7.5 + 1e-9, 8.5])
+    q = modified_hyperbolic_rate(t, 1.0, 0.2, 1.0, 0.08)
+    assert q[0] == pytest.approx(0.4, rel=1e-6)
+    assert q[1] == pytest.approx(q[0], rel=1e-6)
+    assert q[2] / q[1] == pytest.approx(np.exp(-0.08), rel=1e-6)
+
+
+def test_single_well_response_preserves_first_year_rate():
+    response = single_well_response(1000.0, 0.2, 0.0, 5)
+    assert response[0] == pytest.approx(500.0)
+    assert response[1] == pytest.approx(500.0 * (1 + np.exp(-0.2)), rel=1e-4)
+    assert programme_rate([1, 1], response)[1] == pytest.approx(
+        response[0] + response[1]
+    )
+
+
+def test_programme_offsets_decline_without_growth():
+    existing = annual_average_rates(100e3, 0.1, 0.0, 0.0, 12)
+    response = single_well_response(10e3, 0.2, 0.0, 12)
+    wells = decline_offset_programme(existing, 100e3, np.full(12, 50.0), response)
+    total = existing + programme_rate(wells, response)
+    assert total[1:].max() <= 100e3 * 1.015
+    assert total[2:-1].min() >= 100e3 * 0.98
+    capped = decline_offset_programme(existing, 100e3, np.full(12, 0.5), response)
+    assert capped.max() == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("volume", [60e6, 250e6, 400e6])
+def test_new_hub_profile_recovers_the_stated_volume(volume):
+    profile = ramp_plateau_decline(volume, 72_000, 0.5, 0.6, 0.12, 36)
+    assert profile.sum() * 365 == pytest.approx(volume, rel=1e-6)
+    assert profile.max() <= 72_000 * (1 + 1e-9)
+
+
+def test_new_hub_profile_rejects_impossible_volume():
+    with pytest.raises(ValueError):
+        ramp_plateau_decline(5e9, 72_000, 0.5, 0.6, 0.12, 36)
+
+
+def test_deductions_sum_to_capex():
+    assert tax_deductions([100, 0, 50], 0.85, 5).sum() == pytest.approx(150)
+    assert tax_deductions([100, 0, 0, 0, 0, 0], 0.85, 5)[0] == pytest.approx(88)
+
+
+def test_after_tax_cash_flow_by_hand():
+    cash = after_tax_cash_flow([100, 100], [20, 20], [50, 0], [0, 10], 0.21)
+    assert cash.tax == pytest.approx([0.21 * 30, 0.21 * 70])
+    assert cash.net == pytest.approx([30 - 6.3, 70 - 14.7])
+
+
+def test_mid_year_npv_and_irr():
+    assert mid_year_npv([100.0], 0.10) == pytest.approx(100 / 1.1**0.5)
+    assert mid_year_npv([100.0], 0.10, 3) == pytest.approx(100 / 1.1**3.5)
+    assert internal_rate_of_return([-100, 110]) == pytest.approx(0.10, abs=1e-6)
+    assert internal_rate_of_return([-100, 50]) is None
+
+
+def test_economic_life_uses_last_positive_year():
+    assert economic_life([10, 4, 10, 4], [5, 5, 5, 5]) == 3
+    assert economic_life([1, 1], [5, 5]) == 0

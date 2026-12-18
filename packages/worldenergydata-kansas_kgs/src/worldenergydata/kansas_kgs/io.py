@@ -23,6 +23,9 @@ CSV_FILENAME = "well_pressure_observations.csv"
 PARQUET_FILENAME = "well_pressure_observations.parquet"
 QUALITY_FILENAME = "quality.json"
 MANIFEST_FILENAME = "manifest.json"
+# git status walks the whole checkout; on a large tree with many test workers it can
+# take tens of seconds, and a shorter limit records the dirty state as unknown.
+GIT_TIMEOUT_SECONDS = 60
 
 
 @dataclass(frozen=True)
@@ -231,7 +234,7 @@ def _git_revision() -> str | None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=GIT_TIMEOUT_SECONDS,
         )
     except Exception:
         return None
@@ -248,7 +251,7 @@ def _git_dirty() -> bool | None:
             check=True,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=GIT_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.SubprocessError):
         return None

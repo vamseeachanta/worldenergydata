@@ -83,17 +83,22 @@ not a legal document or for navigational use. No explicit license grant is state
 on the download page. This snapshot is public research evidence; legal title and
 current commercial interests are not established solely by these downloads.
 
-## Deferred integration
+## Lifecycle posters and Explorer
 
-Panel wiring remains outside this PR: status, lease effective date, actual versus
-expected expiration, individual lease block, and owner/group-specific working
-interest. Exact available values are in `leases.json` and `panel_values.json`.
+Run `python scripts/lower_tertiary/build_lifecycle_posters.py` in the repository
+environment to refresh the posters, `_explorer.json` and `_leases.json` under
+`reports/lower_tertiary/lifecycle/`. Each field view embeds the verified lease
+records and links to the full JSON evidence, including source hashes and retrieval
+times. The standalone exporter in `scripts/field_atlas/build_leases_sidecar.py`
+uses the same join for a selected set of canonical field ids.
 
-The download/provenance helper overlaps conceptually with
-[PR 1155](https://github.com/vamseeachanta/worldenergydata/pull/1155); consolidation
-will follow both additions. Shared `data/modules/bsee/README.md`, `DATA_DICTIONARY.md`, `schema.yaml`,
-`_metadata.json`, and freshness-scorecard integration remain deferred until the
-parallel BSEE work merges. No panel or registry configuration is changed here.
+Lease membership comes from `config/fields.yml`. Individual block codes come
+from `leases.json` by lease number. `operator_of_record_history` lists distinct
+operator numbers and designation approval dates from `operators.json`, including
+undated records. Assignment dates cannot establish an operator's tenure.
+Working interests are the source assignment percentages for each current owner,
+independent of any field-level partner split. Unknown actual expiry stays null
+even when the expected date has passed.
 
 Offline fixtures are short recorded slices of the downloaded packages. The
 fixed-width lease row is stored in a small fixture ZIP to retain source padding.

@@ -93,7 +93,7 @@ def test_worked_example_uses_declared_denominators():
 
 def test_comparison_page_discloses_activity_basis_without_changing_counts():
     """The comparison uses activity days; the superseding default is milestone."""
-    mod = load_script("scripts/lower_tertiary/build_roy_rig_days_qa.py")
+    mod = load_script("scripts/lower_tertiary/build_fdas_rig_days_qa.py")
     text = mod.build(mod.load_cache())
     assert text.count("WAR methodology limits") == 1
     assert "this page compares activity-code days" in text
@@ -103,5 +103,5 @@ def test_comparison_page_discloses_activity_basis_without_changing_counts():
         assert phrase in text
     assert (
         text
-        == (REPO / "reports/lower_tertiary/roy-rig-days-validation.html").read_text()
+        == (REPO / "reports/lower_tertiary/fdas-rig-days-validation.html").read_text()
     )

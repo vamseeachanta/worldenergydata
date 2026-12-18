@@ -68,10 +68,11 @@ class TestLoadProductionData:
         """Function must accept an optional data_dir path argument."""
         from worldenergydata.dashboard.data_loader import load_production_data
 
-        # Empty directory - should return fallback sample data, not raise
+        # Empty directory + explicit opt-in (conftest) -> labelled sample data
         df = load_production_data(data_dir=tmp_path)
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
+        assert df.attrs["data_kind"] == "synthetic"
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +188,68 @@ class TestLoadIncidentData:
 # ---------------------------------------------------------------------------
 # Sample data generator tests
 # ---------------------------------------------------------------------------
+
+
+class TestNoSilentSyntheticFallback:
+    """Default raises; synthetic only on explicit opt-in, then labelled."""
+
+    @pytest.mark.parametrize(
+        "loader", ["load_production_data", "load_platform_data", "load_incident_data"]
+    )
+    def test_missing_file_raises_by_default(self, loader, tmp_path, monkeypatch):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+            getattr(data_loader, loader)(data_dir=tmp_path)
+        message = str(excinfo.value)
+        assert str(tmp_path) in message
+        assert "allow_synthetic=True" in message
+        assert data_loader.SYNTHETIC_ENV_VAR in message
+
+    def test_unreadable_file_raises_by_default(self, tmp_path, monkeypatch):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text("NO_DATE_COLUMN\n1\n", encoding="utf-8")
+        with pytest.raises(DataSourceNotConfiguredError, match="failed to read"):
+            data_loader.load_incident_data(data_dir=tmp_path)
+
+    def test_explicit_argument_overrides_setting(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        # The autouse fixture sets the env opt-in; allow_synthetic=False wins.
+        with pytest.raises(DataSourceNotConfiguredError):
+            data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+
+    def test_opt_in_argument_returns_labelled_sample(self, tmp_path, monkeypatch):
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        df = data_loader.load_production_data(data_dir=tmp_path, allow_synthetic=True)
+        assert df.attrs["data_kind"] == "synthetic"
+        assert (df["DATA_KIND"] == "synthetic").all()
+
+    def test_real_file_is_labelled_observed(self, tmp_path, monkeypatch):
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            "INCIDENT_DATE,INCIDENT_TYPE,SEVERITY,AREA_NAME\n"
+            "2021-05-01,Near Miss,high,Green Canyon\n",
+            encoding="utf-8",
+        )
+        df = data_loader.load_incident_data(data_dir=tmp_path)
+        assert df.attrs["data_kind"] == "observed"
+        assert "DATA_KIND" not in df.columns
+        assert df["SEVERITY"].tolist() == ["HIGH"]
 
 
 class TestSampleDataGenerators:

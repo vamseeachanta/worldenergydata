@@ -122,7 +122,7 @@
 | Company Number | VARCHAR(10) | BSEE company code | 00689 |
 | Contact Name | VARCHAR(100) | Primary contact | John Smith |
 | Contact Phone | VARCHAR(20) | Contact phone number | 713-555-0100 |
-| Contact Email | VARCHAR(100) | Contact email | jsmith@shell.com |
+| Contact Email | VARCHAR(100) | Contact email | jsmith@example.com |
 
 ---
 

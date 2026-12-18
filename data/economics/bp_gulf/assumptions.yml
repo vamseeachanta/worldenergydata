@@ -1,0 +1,90 @@
+# Every modelling assumption. "basis" says where the number comes from:
+# sourced (published), measured (from BSEE data here) or judgement.
+valuation:
+  date: "2027-01-01"
+  horizon_years: 30
+  discount_rates: [0.08, 0.10]
+  basis: "judgement; 10% matches the SEC standardized measure. Flat prices and costs, mid-year discounting."
+price_decks:  # Brent USD/bbl, Henry Hub USD/MMBtu, flat
+  low: {brent: 60, henry_hub: 3.0}
+  mid: {brent: 70, henry_hub: 3.5}
+  high: {brent: 80, henry_hub: 4.0}
+  basis: "Brent levels set by the study brief. Henry Hub brackets the 2025 average of 3.52."
+realisation:
+  crude_less_brent: -5.31      # 63.79 - 69.10
+  ngl_to_brent: 0.300          # 20.74 / 69.10
+  gas_to_henry_hub: 0.747      # 2.63 / 3.52
+  ngl_bbl_per_wet_mcf: 0.106   # 24 mb/d over BP-scale wet gas of 226 MMcf/d
+  sales_fraction_wet_gas: 0.782  # 177 MMcf/d over the same wet gas
+  boe_per_mcf_sales: 0.17241   # BP convention, 5,800 scf per boe
+  basis: "sourced; BP 2025 US realisations against 2025 average Brent and Henry Hub."
+operating_cost:
+  unit_cost_usd_per_boe: 8.61
+  other_cash_cost_usd_per_boe: 3.0
+  fixed_fraction: 0.75
+  basis: "8.61 sourced (BP US average 2025, net boe). 3.00 and 75% fixed are judgement; the resulting life-of-field average is checked against BP's proved-reserves figure."
+tax:
+  federal_rate: 0.21
+  expensed_fraction: 0.85
+  amortisation_years: 5
+  opening_tax_basis_musd: 0
+  basis: "21% sourced (federal rate; no state income or severance tax on the federal outer continental shelf). Expensing share is judgement (bonus depreciation plus 70% of intangible drilling cost). Losses offset other BP US income. No opening tax basis is credited."
+decline:
+  cohort_years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+  b_mid_case: 0.0
+  hindcast_splits: [2018, 2020]
+  terminal_decline_high_case: 0.08
+  new_well_window: ["2017-01", "2025-09"]
+  basis: "measured; pooled fit to wells already on production at the start of each cohort year. Mid case is exponential (b = 0) with Di raised by one factor so that hindcasts from 2018 and 2020 match what the wells then produced. High case uses the best-fit shared b with an 8%/year terminal decline (judgement). Low case matches BOEM's remaining estimates with no further drilling."
+drilling:
+  pace_window: ["2019-01", "2026-09"]
+  hold_until: 2031
+  taper_to_zero: 2037
+  well_cost_musd: 200
+  cap_at_trailing_rate: true
+  basis: "maximum pace and first-year rate measured; wells are added only to offset decline, never to grow a hub. 200 is Atlantis Phase 3 (USD 1.3bn, 8 wells, 2019: 163 per well) raised about 20% for inflation; judgement. Hold and taper years are judgement."
+abandonment:
+  source_file: data/modules/cost/curated/abex_observations.csv
+  percentile: P50
+  years: 3
+  new_hub_musd: 500
+  basis: "sourced for producing hubs (BSEE P50 lease estimates). New hubs: judgement, in line with the producing hubs."
+new_hubs:
+  Kaskida:
+    recoverable_mmboe: 275
+    capex_musd: 5000
+    first_oil: 2029.5
+    wells: 6
+    capex_phasing: {2024: 0.05, 2025: 0.15, 2026: 0.20, 2027: 0.25, 2028: 0.22, 2029: 0.13}
+  Tiber-Guadalupe:
+    recoverable_mmboe: 350
+    capex_musd: 5000
+    first_oil: 2030.5
+    wells: 8
+    capex_phasing: {2025: 0.03, 2026: 0.12, 2027: 0.20, 2028: 0.25, 2029: 0.25, 2030: 0.15}
+  common:
+    bp_interest: 1.0
+    royalty: 0.125
+    oil_capacity_bopd: 80000
+    uptime: 0.90
+    ramp_fraction: 0.60
+    first_year_fraction: 0.5
+    decline: 0.12
+    gas_scf_per_bbl: 237
+    sustaining_capex_usd_per_boe: 2.0
+    export_tariff_usd_per_bbl: 3.0
+    fixed_cost_musd_per_year: 150
+  basis: "Volume, capacity, start year, capex and 100% interest sourced (BP; Kaskida capex is 'less than' 5bn). Royalty from BOEM unit leases. Gas ratio measured from producing Paleogene wells. Phasing, mid-year start, uptime, ramp, 12% decline, sustaining capex, tariff and the 150/year host cost are judgement; producing hubs carry about 120 to 430 gross on the same basis."
+follow_on_phase:  # illustration only, not in any NPV total
+  volume_fraction_of_phase_one: 1.0
+  capex_fraction_of_phase_one: 0.6
+  years_after_first_oil: 6
+  peak_oil_bopd: 50000
+  basis: "judgement; wells and flowlines only, through the existing host."
+sensitivity:
+  price_usd_per_bbl: 10
+  decline_relative: 0.25
+  opex_relative: 0.25
+  capex_relative: 0.25
+  recoverable_relative: 0.25
+  delay_years: 1

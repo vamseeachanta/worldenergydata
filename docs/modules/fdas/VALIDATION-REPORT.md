@@ -1,14 +1,14 @@
 # FDAS Implementation Validation Report
 
 **Date:** 2025-10-03
-**Validated Against:** Roy's FDAS V30 (`/home/vamsee/Downloads/FDAS_V30`)
+**Validated Against:** FDAS's V30 (`/home/vamsee/Downloads/FDAS_V30`)
 **Status:** ✅ **VALIDATED - 100% Match on Core Calculations**
 
 ---
 
 ## Executive Summary
 
-The new FDAS implementation has been comprehensively validated against Roy's original FDAS V30 code. All core financial calculations produce **identical results** to the original implementation.
+The new FDAS implementation has been comprehensively validated against the original FDAS V30 code. All core financial calculations produce **identical results** to the original implementation.
 
 ### Validation Results
 
@@ -343,7 +343,7 @@ The implementation is **validated and ready** for production use with the follow
 
 ### Confidence Level: **VERY HIGH**
 
-The new FDAS implementation is a **faithful, validated port** of Roy's original code with the following advantages:
+The new FDAS implementation is a **faithful, validated port** of FDAS's original code with the following advantages:
 
 - ✅ Identical numerical outputs
 - ✅ Better code organization and modularity
@@ -358,4 +358,4 @@ The new FDAS implementation is a **faithful, validated port** of Roy's original 
 **Validated By:** WorldEnergyData Team
 **Validation Date:** 2025-10-03
 **Version:** FDAS v1.0.0
-**Original Source:** Roy's FDAS V30 (`/home/vamsee/Downloads/FDAS_V30`)
+**Original Source:** FDAS's V30 (`/home/vamsee/Downloads/FDAS_V30`)

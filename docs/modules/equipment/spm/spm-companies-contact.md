@@ -11,9 +11,9 @@
   - **Head Office**: Evert van de Beekstraat 1-77, 1118 CL Schiphol, the Netherlands
   - **Main Phone**: +31 (0)20 236 3000
   - **Website**: www.sbmoffshore.com
-  - **Head of External Relations**: Giampaolo Arghittu
-    - Phone: +31 (0)6 212 62 333
-    - Email: Giampaolo.Arghittu@sbmoffshore.com
+  - **Head of External Relations**: [name removed]
+    - Phone: [direct line removed]
+    - Email: [address removed]
   - **Investor Relations**: 
     - Email: investor.relations@sbmoffshore.com
     - Phone: +31 (0) 20 236 32 36
@@ -84,8 +84,8 @@
     - Email: tendering@lankhorst-offshore.com
     - Phone: +31-515-487641
   - **Regional Contacts**:
-    - **EMEA**: Erik Steinvoort - es@lankhorst-offshore.com
-    - **Americas**: Erik van den Berg - eb@lankhorst-offshore.com
+    - **EMEA**: [named contact removed]
+    - **Americas**: [named contact removed]
 
 ### Major FPSO Operators (also provide SPM systems)
 

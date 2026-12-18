@@ -1,7 +1,7 @@
 """
 FDAS Validation Tests Against Original Code
 
-Validates new implementation against Roy's original FDAS code
+Validates new implementation against FDAS's original code
 to ensure calculation accuracy and Excel compatibility.
 
 Author: WorldEnergyData Team

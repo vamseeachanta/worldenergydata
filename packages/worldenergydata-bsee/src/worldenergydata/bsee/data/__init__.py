@@ -7,32 +7,11 @@ Subpackages:
 - sources: Data source handlers (bin files, zip files)
 """
 
-from worldenergydata.bsee.data.loaders import (
-    BlockDataFromLocalFiles,
-    BlockRouter,
-    InfrastructureRouter,
-    LeaseDataFromLocalFiles,
-    LeaseRouter,
-    PipelineLoader,
-    PlatformLoader,
-    WARDataFromBin,
-    WellData,
-    WellRouter,
-)
-from worldenergydata.bsee.data.sources import (
-    APIData,
-    BlockData,
-    DeepwaterStructureDataFromZip,
-    GetProdDataFromZip,
-    LeaseData,
-    PipelineLocationDataFromZip,
-    PipelinePermitDataFromZip,
-    PlatformDataFromZip,
-    WellDataFromZip,
-)
+from importlib import import_module
 
-__all__ = [
-    # Loaders
+# The standalone refresh imports data.refresh.url_registry before any data
+# exists. Only load the analysis dependencies when a public class is requested.
+_LOADERS = [
     "WellRouter",
     "WellData",
     "BlockRouter",
@@ -43,7 +22,8 @@ __all__ = [
     "InfrastructureRouter",
     "PlatformLoader",
     "PipelineLoader",
-    # Sources
+]
+_SOURCES = [
     "APIData",
     "BlockData",
     "LeaseData",
@@ -54,3 +34,16 @@ __all__ = [
     "DeepwaterStructureDataFromZip",
     "PipelineLocationDataFromZip",
 ]
+__all__ = _LOADERS + _SOURCES
+
+
+def __getattr__(name: str):
+    if name in ("loaders", "sources"):
+        return import_module(f".{name}", __name__)
+    if name not in __all__:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    module = ".loaders" if name in _LOADERS else ".sources"
+    value = getattr(import_module(module, __name__), name)
+    globals()[name] = value
+    return value

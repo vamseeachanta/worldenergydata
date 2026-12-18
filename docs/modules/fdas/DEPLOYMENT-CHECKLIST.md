@@ -4,7 +4,7 @@
 
 This checklist documents the complete implementation and deployment of the Field Development Analysis System (FDAS) module into the WorldEnergyData repository.
 
-**Source**: Roy's latest FDAS code from `/home/vamsee/Downloads/FDAS_V30`
+**Source**: FDAS's latest code from `/home/vamsee/Downloads/FDAS_V30`
 **Target**: `src/worldenergydata/modules/fdas/`
 **Status**: ✅ **COMPLETE AND VALIDATED**
 
@@ -530,6 +530,6 @@ For questions or issues:
 **Created**: 2025-10-03
 **Last Updated**: 2025-10-03
 **Version**: 1.0.0
-**Source**: Roy's FDAS V30 (`/home/vamsee/Downloads/FDAS_V30`)
+**Source**: FDAS's V30 (`/home/vamsee/Downloads/FDAS_V30`)
 **Target**: `src/worldenergydata/modules/fdas/`
 **Status**: ✅ **DEPLOYMENT COMPLETE**
