@@ -159,12 +159,10 @@ def _landman(panel):
         )
     ):
         return _state("unavailable", ("lease_identifiers",), "absent_identifiers")
-    pending = pending_attributes(leases)
-    return (
-        _state("partial", pending, "pending_attributes")
-        if pending
-        else _state("available")
-    )
+    missing = pending_attributes(leases)
+    if missing:
+        return _state("partial", missing, "pending_attributes")
+    return _state("available")
 
 
 def lens_availability(
@@ -177,7 +175,8 @@ def lens_availability(
     takes precedence over stale values; explicit statuses outside the producer's
     lifecycle statuses fail closed. Legacy payloads may omit status. Each risk
     subpanel keeps its own state, including when the payload is absent or blocked.
-    Lease coverage is evaluated across all rows, including legacy panels.
+    Lease ids establish only partial availability:
+    the existing producer defers status, dates and per-lease ownership details.
     """
     field = registry.by_id(canonical_id)
     if field is None:

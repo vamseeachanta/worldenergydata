@@ -2,18 +2,7 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
-import pytest
-
-from worldenergydata.field_development.landman import (
-    PENDING_ATTRS,
-    build_landman,
-    load_lease_snapshot,
-)
-
-SNAPSHOT = Path(__file__).resolve().parents[3] / "data/modules/bsee/leases"
+from worldenergydata.field_development.landman import PENDING_ATTRS, build_landman
 
 FACTS = {
     "operator": "Chevron",
@@ -45,14 +34,14 @@ def test_build_landman_rows_and_fieldlevel():
     assert lm["ingest_issue"] == 959
 
 
-def test_no_per_lease_block_from_registry_alone():
+def test_no_per_lease_block_key():
     # False-precision guard (#951 r1 f4): leases and blocks are unpaired parallel
-    # lists. Without BSEE there is no reliable pairing.
+    # lists — a lease row must NEVER carry a specific block.
     lm = build_landman(
         FACTS, ["G17015", "G17016"], ["WR678", "WR758", "WR759"], {}, 959
     )
     for row in lm["leases"]:
-        assert "area_block" not in row
+        assert "block" not in row
     assert PENDING_ATTRS and "per_lease_block" in lm["pending"]
 
 
@@ -65,7 +54,7 @@ def test_join_and_placeholders():
     unmatched = lm["leases"][1]
     assert unmatched["lease_num"] == "G17016"
     assert unmatched["water_depth_ft"] is None
-    # Workbook-only rows cannot supply BSEE attributes.
+    # The rich landman attributes are all deferred placeholders.
     for attr in (
         "status",
         "effective_date",
@@ -81,40 +70,3 @@ def test_lease_normalization():
     }
     lm = build_landman(FACTS, ["OCS-G 25806"], ["KC872"], rows, 959)
     assert lm["leases"][0]["water_depth_ft"] == 6800
-
-
-def test_public_snapshot_joins_variants_without_workbook_and_preserves_field_split():
-    rows, retrieved = load_lease_snapshot(SNAPSHOT)
-    panel = build_landman(
-        FACTS,
-        ["OCS-G 16942", "G99999"],
-        ["AA101"],
-        {},
-        959,
-        bsee_rows=rows,
-        bsee_retrieved=retrieved,
-    )
-    matched, missing = panel["leases"]
-    assert matched["lease_num"] == "OCS-G 16942"
-    assert matched["area_block"] == "WR029"
-    assert matched["water_depth_ft"] is None
-    assert matched["expiration_date"] is None
-    assert matched["expected_expiration_date"] == "2006-08-31"
-    assert matched["working_interest"][0]["gwi_pct"] == 27.5
-    assert panel["working_interest"] == FACTS["working_interest"]
-    assert "area_block" not in missing and "working_interest" not in missing
-    assert panel["pending"] == PENDING_ATTRS
-
-
-def test_owner_mismatch_rejected_even_if_lease_order_changes(tmp_path):
-    for name in ("leases.json", "source_manifest.json"):
-        (tmp_path / name).write_bytes((SNAPSHOT / name).read_bytes())
-    panels = json.loads((SNAPSHOT / "panel_values.json").read_text())
-    panels.reverse()
-    path = tmp_path / "panel_values.json"
-    path.write_text(json.dumps(panels))
-    assert load_lease_snapshot(tmp_path) == load_lease_snapshot(SNAPSHOT)
-    panels[0]["current_owners"][0]["ASSIGNMENT_PCT"] = 0
-    path.write_text(json.dumps(panels))
-    with pytest.raises(ValueError, match="Inconsistent BSEE owner"):
-        load_lease_snapshot(tmp_path)

@@ -353,6 +353,7 @@ temporary_exceptions:
       - reports/lower_tertiary/julia_npv_stackup.html
       - reports/lower_tertiary/lifecycle/_explorer.json
       - reports/lower_tertiary/lifecycle/_facts.json
+      - reports/lower_tertiary/lifecycle/_leases.json
       - reports/lower_tertiary/lifecycle/_norms.json
       - reports/lower_tertiary/lifecycle/_performance.json
       - reports/lower_tertiary/lifecycle/anchor_lifecycle.html
@@ -362,7 +363,6 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/jack_st_malo_lifecycle.html
       - reports/lower_tertiary/lifecycle/julia_lifecycle.html
       - reports/lower_tertiary/lifecycle/kaskida_lifecycle.html
-      - reports/lower_tertiary/lifecycle/landman.js
       - reports/lower_tertiary/lifecycle/lifecycle_template.html
       - reports/lower_tertiary/lifecycle/norms/abandon.html
       - reports/lower_tertiary/lifecycle/norms/complete.html

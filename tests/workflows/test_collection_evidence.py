@@ -19,7 +19,8 @@ def _workflow():
 
 def _contract(workflow):
     job = workflow["jobs"]["full-suite"]
-    assert job["strategy"]["matrix"]["python-version"] == ["3.10", "3.11", "3.12"]
+    # Python 3.12 only (owner, 17 Dec 2026).
+    assert job["strategy"]["matrix"]["python-version"] == ["3.12"]
     assert not job.get("continue-on-error", False)
     steps = job["steps"]
     collect = next(step for step in steps if step.get("id") == "collection")
@@ -39,6 +40,7 @@ def _contract(workflow):
     assert "$GITHUB_OUTPUT" in selection["run"]
     assert "$TEST_TARGETS tests/integration tests/performance" in collect["run"]
     assert "--collect-only" in collect["run"]
+    assert "--no-cov" in collect["run"]
     assert "-p no:cacheprovider" in collect["run"]
     command = (
         collect["run"]
@@ -109,10 +111,11 @@ def _run_collection(tmp_path, script, case):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrapper = bin_dir / "uv"
+    # Load only the plugin that provides --no-cov in this isolated process.
     wrapper.write_text(
         "#!/bin/sh\n"
         'if [ "$3" = pytest ]; then\n'
-        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest "$@"\n'
+        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest -p pytest_cov.plugin "$@"\n'
         "fi\n"
         'shift 3; exec "$COLLECTION_PYTHON" "$@"\n',
         encoding="utf-8",
@@ -252,3 +255,16 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
         "targets",
         "tests/ci tests/modules tests/test_top.py tests/unit",
     ]
+
+
+def test_daily_run_bounds_test_duration():
+    job = _workflow()["jobs"]["full-suite"]
+    assert job["runs-on"] == "ubuntu-latest"
+    steps = {step["name"]: step for step in job["steps"]}
+    parallel = steps["Run tests with coverage"]
+    sequential = steps["Run sequential tests (integration / performance)"]
+    assert "-n auto" in parallel["run"]
+    assert "--with pytest-xdist" not in parallel["run"]
+    for step in (parallel, sequential, steps["Check collection contract"]):
+        assert "--timeout=300" in step["run"]
+    assert "steps.test-targets.outcome == 'success'" in sequential["if"]

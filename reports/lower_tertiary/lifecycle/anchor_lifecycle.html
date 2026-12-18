@@ -102,12 +102,6 @@
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
 
-  #f-landman { font-size:13px; }
-  #f-landman table { width:100%; border-collapse:collapse; margin-bottom:8px; }
-  #f-landman :is(th,td) { text-align:left; vertical-align:top; padding:6px 12px 6px 0;
-    border-bottom:1px solid var(--line); white-space:nowrap; }
-  #f-landman :is(p,th,small,a) { color:var(--muted); }
-
   /* ---- Calendar timeline ---- */
   .tl { position: relative; min-width: 760px; height: 132px; margin-top: 6px; }
   .tl-axis { position: absolute; left: 0; right: 0; top: 92px; height: 2px;
@@ -482,9 +476,9 @@ const FIELD = {
     },
     {
       "year": 2026.5,
+      "lab": "Reference year",
+      "dt": "2026.5",
       "phase": "operate",
-      "lab": "Today",
-      "dt": "2026",
       "kind": "nowmark"
     }
   ],
@@ -556,79 +550,300 @@ const FIELD = {
     "leases": [
       {
         "lease_num": "G31751",
-        "lease_name": "Anchor",
-        "water_depth_ft": 5080,
-        "dev_system": "subsea20",
+        "missing": {},
+        "lease_type": null,
+        "operator_of_record_history": [
+          {
+            "designation_date": "2008-07-08",
+            "operator_num": "02010",
+            "operator_name": "Woodside Energy (GOM) Inc."
+          },
+          {
+            "designation_date": "2013-12-02",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2014-10-28",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2018-07-13",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": null,
+            "operator_num": "02873",
+            "operator_name": "Cobalt International Energy, L.P."
+          }
+        ],
+        "history_reason": null,
         "area_block": "GC806",
         "status": "UNIT",
         "effective_date": "2008-03-01",
+        "royalty_system": "RS13",
         "expiration_date": null,
         "expected_expiration_date": "2018-02-28",
-        "operator": [
-          "Chevron U.S.A. Inc."
-        ],
-        "royalty_system": "RS13",
-        "working_interest": [
+        "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+        "current_owners": [
           {
-            "name": "TEP Anchor, LLC",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 12.5,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296732",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "2014-07-15",
+            "MMS_COMPANY_NUM": "03312",
+            "LEASE_NUMBER": "G31751",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 12.5,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "TEP Anchor, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           },
           {
-            "name": "TotalEnergies E\u0026P USA, Inc.",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 24.64,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296731",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "2003-08-14",
+            "MMS_COMPANY_NUM": "01500",
+            "LEASE_NUMBER": "G31751",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 24.64,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "TotalEnergies E\u0026P USA, Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           },
           {
-            "name": "Chevron U.S.A. Inc.",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 62.86,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296730",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "1977-04-21",
+            "MMS_COMPANY_NUM": "00078",
+            "LEASE_NUMBER": "G31751",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 62.86,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           }
-        ]
+        ],
+        "current_operators": [
+          {
+            "LEASE_NUMBER": "G31751",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "00078",
+            "ASSIGNMENT_PCT": 62.86,
+            "LEASE_DESIG_DATE": "2013-12-02",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G31751",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "01500",
+            "ASSIGNMENT_PCT": 24.64,
+            "LEASE_DESIG_DATE": "2018-07-13",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "TotalEnergies E\u0026P USA, Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G31751",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "03312",
+            "ASSIGNMENT_PCT": 12.5,
+            "LEASE_DESIG_DATE": "2014-10-28",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "TEP Anchor, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          }
+        ],
+        "owner_reason": null,
+        "operator_reason": null,
+        "surface_area": 5760.0,
+        "surface_area_unit_code": "A",
+        "area_block_source": "leases.json:area_block",
+        "lease_name": null,
+        "water_depth_ft": null,
+        "dev_system": null
       },
       {
         "lease_num": "G31752",
-        "lease_name": "Anchor",
-        "water_depth_ft": 5080,
-        "dev_system": "subsea20",
+        "missing": {},
+        "lease_type": null,
+        "operator_of_record_history": [
+          {
+            "designation_date": "2014-05-09",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2014-06-10",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2014-10-28",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2018-07-13",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          }
+        ],
+        "history_reason": null,
         "area_block": "GC807",
         "status": "UNIT",
         "effective_date": "2008-03-01",
+        "royalty_system": "RS12",
         "expiration_date": null,
         "expected_expiration_date": "2018-02-28",
-        "operator": [
-          "Chevron U.S.A. Inc."
-        ],
-        "royalty_system": "RS12",
-        "working_interest": [
+        "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+        "current_owners": [
           {
-            "name": "Chevron U.S.A. Inc.",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 62.86,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296734",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "1977-04-21",
+            "MMS_COMPANY_NUM": "00078",
+            "LEASE_NUMBER": "G31752",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 62.86,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           },
           {
-            "name": "TEP Anchor, LLC",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 12.5,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296735",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "2014-07-15",
+            "MMS_COMPANY_NUM": "03312",
+            "LEASE_NUMBER": "G31752",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 12.5,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "TEP Anchor, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           },
           {
-            "name": "TotalEnergies E\u0026P USA, Inc.",
-            "group": null,
-            "aliquot": "1",
-            "gwi_pct": 24.64,
-            "approval_date": "2020-01-27"
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "296733",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "MMS_START_DATE": "2003-08-14",
+            "MMS_COMPANY_NUM": "01500",
+            "LEASE_NUMBER": "G31752",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 24.64,
+            "ASGN_EFF_DATE": "2019-11-01",
+            "owner_name": "TotalEnergies E\u0026P USA, Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
           }
-        ]
+        ],
+        "current_operators": [
+          {
+            "LEASE_NUMBER": "G31752",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "00078",
+            "ASSIGNMENT_PCT": 62.86,
+            "LEASE_DESIG_DATE": "2014-05-09",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G31752",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "01500",
+            "ASSIGNMENT_PCT": 24.64,
+            "LEASE_DESIG_DATE": "2018-07-13",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "TotalEnergies E\u0026P USA, Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G31752",
+            "ASGN_APRV_DATE": "2020-01-27",
+            "ASGN_EFF_DATE": "2019-11-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "03312",
+            "ASSIGNMENT_PCT": 12.5,
+            "LEASE_DESIG_DATE": "2014-10-28",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "TEP Anchor, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          }
+        ],
+        "owner_reason": null,
+        "operator_reason": null,
+        "surface_area": 5760.0,
+        "surface_area_unit_code": "A",
+        "area_block_source": "leases.json:area_block",
+        "lease_name": null,
+        "water_depth_ft": null,
+        "dev_system": null
       }
     ],
     "n_leases": 2,
@@ -639,11 +854,11 @@ const FIELD = {
     "operator": "Chevron",
     "working_interest": [],
     "pending": [
-      "lease_type",
-      "operator_of_record_history"
+      "expiration_date",
+      "lease_type"
     ],
-    "ingest_issue": 959,
-    "bsee_retrieved": "2026-10-11"
+    "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+    "ingest_issue": 959
   },
   "concept": {
     "type": "Semisub FPU",
@@ -807,58 +1022,49 @@ if (FIELD.architecture) {
     `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">${body}</section>`;
 }
 
-// Inlined into both offline posters and the Explorer by their builders.
-function renderLandman(panel) {
-  const text = value => String(value ?? "Not reported").replace(/[&<>]/g, c =>
-    ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
-  const owners = row => (row.working_interest || []).map(owner => {
-    const group = owner.group == null ? "" : " · group " + text(owner.group);
-    const aliquot = owner.aliquot == null ? "" : " · aliquot " + text(owner.aliquot);
-    const pct = owner.gwi_pct == null ? "Not reported" : text(owner.gwi_pct) + "%";
-    return `<div><b>${pct}</b> ${text(owner.name ?? owner.name_reason)}<small>${group}${aliquot}</small></div>`;
-  }).join("") || "Not reported";
+// Lease & landman panel (#950).
+// Inlined into both self-contained views. All source values are text.
+function renderLeasePanel(panel, sourceHref) {
+  const text = value => String(value ?? "—").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+  const percent = value => value == null ? "—" : text(value) + "%";
+  const fieldWI = panel.working_interest.map(w => text(w.name) + " " + percent(w.wi)).join(" · ");
   const rows = panel.leases.map(row => {
-    const actual = row.expiration_date
-      ? `Actual ${text(row.expiration_date)}` : "No actual date reported";
-    const expected = row.expected_expiration_date
-      ? `<br>Expected ${text(row.expected_expiration_date)}` : "";
-    const depth = row.water_depth_ft == null
-      ? "Not reported" : text(row.water_depth_ft.toLocaleString()) + " ft";
-    return `<tr>
-      <td><b>${text(row.lease_num)}</b><br>${text(row.area_block)}</td>
-      <td>${depth}<br>${text(row.dev_system)}</td>
-      <td>${text(row.status)}</td><td>${text(row.effective_date)}</td>
-      <td>${actual}${expected}</td>
-      <td>${owners(row)}</td>
-    </tr>`;
+    const operators = (row.current_operators || []).map(op =>
+      text(op.operator_name ?? op.OPERATOR_NUM ?? op.operator_name_reason));
+    const history = (row.operator_of_record_history || []).map(event =>
+      text(event.designation_date ?? "Undated") + " · " + text(event.operator_name ?? event.operator_num));
+    const owners = (row.current_owners || []).map(owner =>
+      `<div>${text(owner.owner_name ?? owner.MMS_COMPANY_NUM ?? owner.owner_name_reason)} <b>${percent(owner.ASSIGNMENT_PCT)}</b>`
+      + ` <small>(group ${text(owner.OWNER_GROUP_CODE)}, aliquot ${text(owner.OWNER_ALIQUOT_CD)})</small></div>`);
+    return `<tr style="vertical-align:top;border-top:1px solid var(--line)">
+      <th scope="row">${text(row.lease_num)}<br>${text(row.area_block)}</th>
+      <td>${text(row.status)}<br>${text(row.effective_date)}</td>
+      <td>${text(row.expiration_date)}<br>Expected ${text(row.expected_expiration_date)}</td>
+      <td>${[...new Set(operators)].join("<br>") || text(row.operator_reason)}
+        <details><summary>Designation history</summary>${history.join("<br>") || text(row.history_reason)}</details></td>
+      <td>${owners.join("") || text(row.owner_reason)}</td></tr>`;
   }).join("");
-  const partners = (panel.working_interest || []).map(w =>
-    `${text(w.name)} ${text(w.wi)}%${w.operator ? " (op)" : ""}`).join(" · ");
-  const interestNote = partners && panel.bsee_retrieved
-    ? `<p><small>Field WI is a field-level partner split; its ownership date is not supplied in this panel.
-       BSEE lease-owner assignments below are reported separately for each lease, retrieved ${text(panel.bsee_retrieved)}.</small></p>`
-    : "";
-  const note = panel.block_note ? ` (${text(panel.block_note)})` : "";
-  const source = panel.bsee_retrieved
-    ? `<a href="https://www.data.bsee.gov/Main/Leasing.aspx">BSEE Lease Data and Lease Owner</a>
-       · Retrieved ${text(panel.bsee_retrieved)} · Expected dates do not establish expiration.`
-    : "BSEE lease details unavailable";
-  return `<p>Field operator <b>${text(panel.operator)}</b>${partners ? " · Field WI " + partners : ""}
-      · Field blocks ${text(panel.blocks.join(", "))}${note}</p>
-    ${interestNote}
-    <div style="overflow-x:auto"><table>
-      <thead><tr><th>Lease / block</th><th>Depth / system</th><th>Status</th>
-        <th>Effective</th><th>Expiration</th><th>Gross working interest by lease owner</th>
-      </tr></thead><tbody>${rows}</tbody>
-    </table></div><small>${source}</small>`;
+  return `<p style="margin:0 0 10px">Field operator <b>${text(panel.operator)}</b>
+    ${fieldWI ? " · Field WI " + fieldWI : ""} · Field blocks ${text(panel.blocks.join(", ") || null)}</p>
+    <div style="overflow-x:auto"><table style="width:100%;min-width:760px;text-align:left;border-spacing:8px">
+    <thead><tr><th>Lease / block</th><th>Status / effective</th><th>Actual expiry</th>
+    <th>Designated operator</th><th>Lease working interest by assignment</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <footer style="font-size:12px;color:var(--muted);margin-top:8px">
+    ${text(panel.provenance)} · <a href="${text(sourceHref)}">Lease data and sources (JSON)</a><br>
+    Field details come from the field registry and lifecycle facts. A dash means the source has no value.
+    Designation dates show approvals only. Company names reflect retrieval.
+    Interests are shown separately by owner group and aliquot. The records may contain errors and do not establish legal title.
+    </footer>`;
 }
 
-if (FIELD.landman) {
+if (FIELD.landman?.leases.length) {
   $("f-landman").innerHTML =
-    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">
-      <h3 style="margin:0;font-size:15px">Lease &amp; landman</h3>
-      ${renderLandman(FIELD.landman)}
-    </section>`;
+    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line);font-size:13px">
+      <h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>
+      ${renderLeasePanel(FIELD.landman, "_leases.json")}</section>`;
 }
 
 $("f-metrics").innerHTML = FIELD.metrics.map(m =>

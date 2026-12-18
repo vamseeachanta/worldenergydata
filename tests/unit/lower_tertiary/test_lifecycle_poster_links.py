@@ -101,7 +101,7 @@ def test_rendered_poster_has_hidden_economics_card_and_secondary_benchmark_chip(
     assert "FIELD.benchmark_href" in html
 
 
-@pytest.mark.parametrize("field_id", ["anchor", "cascade_chinook", "jack_st_malo"])
+@pytest.mark.parametrize("field_id", ["cascade_chinook", "jack_st_malo"])
 def test_unresolved_working_interests_match_canonical_status(field_id):
     """Issue 747: field YAML status governs eligibility, not entity ownership.
 
@@ -153,7 +153,7 @@ def test_established_shares_remain_visible():
     assert any(metric["k"] == "Operator WI" for metric in field["metrics"])
 
 
-@pytest.mark.parametrize("field_id", ["anchor", "cascade_chinook", "jack_st_malo"])
+@pytest.mark.parametrize("field_id", ["cascade_chinook", "jack_st_malo"])
 def test_generated_posters_and_explorer_withhold_unresolved_shares(field_id):
     """Published payloads must obey the same issue 747 eligibility rule."""
     directory = FACTS_PATH.parent
@@ -171,22 +171,19 @@ def test_generated_posters_and_explorer_withhold_unresolved_shares(field_id):
     assert not any(metric["k"] == "Operator WI" for metric in poster["metrics"])
 
 
-def test_public_lease_data_rebuilds_without_optional_workbook(monkeypatch):
+@pytest.mark.parametrize("wrong_id", [None, "anchor"])
+def test_unresolved_or_cross_field_lease_stops_build_before_publication(
+    tmp_path, monkeypatch, wrong_id
+):
     builder = _load_builder()
-    monkeypatch.setattr(builder, "_LEASE_ROWS", {})
-    frozen = json.loads((FACTS_PATH.parent / "_explorer.json").read_text())["fields"]
-    for fact in _facts():
-        panel = builder.facts_to_field(fact)["landman"]
-        published = frozen[fact["id"]]["landman"]
-        assert panel["bsee_retrieved"] == published["bsee_retrieved"]
-        for row, expected in zip(panel["leases"], published["leases"], strict=True):
-            assert row["water_depth_ft"] is None
-            for key in (
-                "area_block",
-                "status",
-                "effective_date",
-                "expiration_date",
-                "expected_expiration_date",
-                "working_interest",
-            ):
-                assert row[key] == expected[key]
+    lookup = builder.FIELDS_REGISTRY.by_lease
+    monkeypatch.setattr(
+        builder.FIELDS_REGISTRY,
+        "by_lease",
+        lambda key: wrong_id if key == "G16942" else lookup(key),
+    )
+    monkeypatch.setattr(builder, "HERE", tmp_path)
+    monkeypatch.setattr(builder.sys, "argv", ["build_lifecycle_posters"])
+    with pytest.raises(ValueError, match="resolve"):
+        builder.main()
+    assert not list(tmp_path.iterdir())

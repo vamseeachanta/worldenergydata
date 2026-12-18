@@ -295,7 +295,7 @@ def _lease(field: dict) -> str:
         f'<p class="leadin" style="margin-top:6px">Status, dates &amp; per-lease detail pending '
         f'the <a href="{iss}">BSEE lease ingest (#{lm.get("ingest_issue", 951)})</a>.</p>'
     )
-    if lm.get("bsee_retrieved"):
+    if lm.get("provenance"):
         note = (
             '<p class="leadin" style="margin-top:6px">Lease dates and source details are '
             "available in the Explorer lease panel.</p>"

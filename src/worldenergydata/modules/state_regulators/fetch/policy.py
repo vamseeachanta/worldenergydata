@@ -113,7 +113,7 @@ class TermsCheck:
             raise ValueError("Bulk permission must be an explicit Boolean")
 
     def permits(self, url: str) -> bool:
-        checked = datetime.fromisoformat(self.checked_at)
+        checked = datetime.fromisoformat(self.checked_at.replace("Z", "+00:00"))
         offset = checked.utcoffset()
         if offset is None or offset.total_seconds() != 0:
             raise ValueError("Terms check time must be UTC")

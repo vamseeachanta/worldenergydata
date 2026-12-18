@@ -378,60 +378,40 @@ def test_concept_fdp_links(public):
 
 
 def test_landman_lease_panel(public):
-    """Every BSEE lease must reach the right field in both published payloads."""
-    from worldenergydata.common.fields_registry import load_fields, normalize_lease
+    from worldenergydata.common.fields_registry import load_fields
     from worldenergydata.field_development.lens_availability import lens_availability
 
     registry = load_fields()
-    directory = REPO / "data/modules/bsee/leases"
-    leases = {
-        r["lease_num"]: r for r in json.loads((directory / "leases.json").read_text())
-    }
-    panels = {
-        r["lease_num"]: r
-        for r in json.loads((directory / "panel_values.json").read_text())
-    }
     fields = _explorer(public)["fields"]
-    assert len(fields) == 10
-    seen = []
+    sidecar = json.loads((public / "lifecycle/_leases.json").read_text())
+    assert set(fields) == set(sidecar["fields"]) == {f["id"] for f in FACTS}
+    snapshot = REPO / "data/modules/bsee/leases"
+    source = {
+        r["lease_num"]: r for r in json.loads((snapshot / "leases.json").read_text())
+    }
+    assert sum(f["landman"]["n_leases"] for f in fields.values()) == 20
     for fid, field in fields.items():
-        lm = field["landman"]
-        poster = (public / f"lifecycle/{fid}_lifecycle.html").read_text()
-        embedded = re.search(r"const FIELD = (\{.*?\n\});", poster, re.DOTALL)
-        assert embedded and json.loads(embedded.group(1))["landman"] == lm
-        assert lm["pending"] == ["lease_type", "operator_of_record_history"]
+        panel = field["landman"]
+        evidence = sidecar["fields"][fid]
+        assert panel["provenance"] == evidence["provenance"]
+        assert "BSEE" in panel["provenance"]
+        assert panel["pending"] == ["expiration_date", "lease_type"]
         availability = lens_availability(fid, field, registry=registry)
-        assert availability["landman"]["missing_dimensions"] == lm["pending"]
-        assert lm["n_leases"] == len(lm["leases"]) > 0
-        for row in lm["leases"]:
-            number = normalize_lease(row["lease_num"])
-            assert registry.by_lease(number) == fid
-            lease, panel = leases[number], panels[number]
-            for key in (
-                "area_block",
-                "status",
-                "effective_date",
-                "operator",
-                "royalty_system",
-            ):
-                assert row[key] == lease[key]
-            for key in ("expiration_date", "expected_expiration_date"):
-                assert row[key] == panel[key]
-            owners = row["working_interest"]
-            assert [o["gwi_pct"] for o in owners] == lease["gwi_pct"]
-            assert [o["approval_date"] for o in owners] == lease["approval_date"]
-            assert [o["name"] for o in owners] == [
-                o["owner_name"] for o in panel["current_owners"]
+        assert availability["landman"]["missing_dimensions"] == panel["pending"]
+        rows = {r["lease_num"]: r for r in evidence["leases"]}
+        assert set(rows) == set(registry.by_id(fid).leases)
+        assert len(rows) == len(evidence["leases"]) == len(panel["leases"])
+        for row in panel["leases"]:
+            key = row["lease_num"]
+            assert registry.by_lease(key) == fid
+            assert rows[key].items() <= row.items()
+            for attr in ("area_block", "status", "effective_date"):
+                assert row[attr] == source[key][attr]
+            assert row["expiration_date"] is None and row["expected_expiration_date"]
+            assert [o["ASSIGNMENT_PCT"] for o in row["current_owners"]] == source[key][
+                "gwi_pct"
             ]
-            assignments = panel["current_owners"]
-            assert len({o["OWNER_ALIQUOT_CD"] for o in assignments}) == 1
-            assert len({o["OWNER_GROUP_CODE"] for o in assignments}) == 1
-            companies = [o["MMS_COMPANY_NUM"] for o in assignments]
-            assert len(set(companies)) == len(companies)
-            assert sum(o["gwi_pct"] for o in owners) == pytest.approx(100, abs=0.01)
-            seen.append(number)
-    assert len(seen) == 20
-    assert sorted(seen) == sorted(leases) == sorted(panels)
+            assert row["operator_of_record_history"]
 
 
 @pytest.mark.parametrize("fid", ["anchor", "cascade_chinook", "jack_st_malo"])
@@ -483,8 +463,9 @@ def _assert_split_matches_each_lease(field):
     assert leases
     for lease in leases:
         grouped = defaultdict(float)
-        for owner in lease["working_interest"]:
-            grouped[_LEASE_PARENT.get(owner["name"], owner["name"])] += owner["gwi_pct"]
+        for owner in lease["current_owners"]:
+            name = _LEASE_PARENT.get(owner["owner_name"], owner["owner_name"])
+            grouped[name] += owner["ASSIGNMENT_PCT"]
         assert dict(grouped) == pytest.approx(expected, abs=0.01, rel=0), lease[
             "lease_num"
         ]
@@ -513,9 +494,11 @@ def test_split_comparison_detects_unflagged_drift(public, change):
         split[0]["wi"] += 0.1
         split[1]["wi"] -= 0.1
     elif change == "second-lease":
-        field["landman"]["leases"][1]["working_interest"][0]["gwi_pct"] -= 0.1
+        field["landman"]["leases"][1]["current_owners"][0]["ASSIGNMENT_PCT"] -= 0.1
     else:
-        field["landman"]["leases"][0]["working_interest"][0]["name"] = "Unknown holder"
+        field["landman"]["leases"][0]["current_owners"][0][
+            "owner_name"
+        ] = "Unknown holder"
     with pytest.raises(AssertionError):
         _assert_split_matches_each_lease(field)
 
