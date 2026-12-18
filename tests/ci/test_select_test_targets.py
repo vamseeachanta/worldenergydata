@@ -21,6 +21,8 @@ from select_test_targets import (  # noqa: E402
     to_matrix,
 )
 
+from tests.ci.test_package_closure import member  # noqa: E402
+
 
 def _unit_modules() -> list[str]:
     base = REPO_ROOT / "tests" / "unit"
@@ -445,8 +447,6 @@ def test_browser_shard_script_runs_site_contracts(selector):
 
 @pytest.mark.parametrize("layout", ["member", "legacy"])
 def test_source_change_adds_transitive_dependent_homes(tmp_path, layout):
-    from test_package_closure import member
-
     member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
     member(tmp_path, "beta", "import worldenergydata.gamma.api\n")
     changed = member(tmp_path, "gamma", "")
@@ -473,10 +473,31 @@ def test_source_change_adds_transitive_dependent_homes(tmp_path, layout):
     }
 
 
+def test_shared_graph_gives_the_same_selection_without_rescanning(
+    tmp_path, monkeypatch
+):
+    import package_closure
+    from select_test_targets import dependency_graph
+
+    member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
+    changed = member(tmp_path, "beta", "")
+    for home in ("tests/unit/alpha", "tests/unit/beta"):
+        (tmp_path / home).mkdir(parents=True)
+    expected = select([changed], tmp_path)
+    assert "tests/unit/alpha" in expected["xdist"]
+    graph = dependency_graph(tmp_path)
+
+    def rescan(root):
+        raise AssertionError("scanned again")
+
+    monkeypatch.setattr(package_closure, "scan", rescan)
+    assert select([changed], tmp_path, graph=graph) == expected
+    assert dependency_graph(tmp_path) is None
+
+
 @pytest.mark.parametrize("failure", ["parse", "io", "unexpected"])
 def test_dependency_scan_failure_runs_full_tree(tmp_path, monkeypatch, failure):
     import package_closure
-    from test_package_closure import member
 
     changed = member(tmp_path, "gamma", "def broken(\n" if failure == "parse" else "")
     (tmp_path / "tests/unit/gamma").mkdir(parents=True)

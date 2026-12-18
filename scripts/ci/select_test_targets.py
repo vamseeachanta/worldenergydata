@@ -325,8 +325,32 @@ def _select_direct(changed: list[str], root: Path) -> dict:
     return {"scope": "modules" if relevant else "skip", "xdist": xdist, "seq": seq}
 
 
-def select(changed: list[str], root: Path) -> dict:
-    """Select direct tests and existing test homes of reverse-importing members."""
+def _package_closure():
+    """The sibling scanner, also when this file is loaded by path (no sys.path entry)."""
+    folder = str(Path(__file__).resolve().parent)
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import package_closure
+
+    return package_closure
+
+
+def dependency_graph(root: Path) -> dict | None:
+    """Scan once for a caller that selects many paths in an unchanged tree.
+
+    None (the scan failed) makes :func:`select` scan again and report the failure.
+    """
+    try:
+        return _package_closure().scan(root)
+    except Exception:
+        return None
+
+
+def select(changed: list[str], root: Path, *, graph: dict | None = None) -> dict:
+    """Select direct tests and existing test homes of reverse-importing members.
+
+    ``graph`` is an optional :func:`dependency_graph` of the same unchanged tree.
+    """
     result = _select_direct(changed, root)
     source_changes = [
         p
@@ -337,9 +361,9 @@ def select(changed: list[str], root: Path) -> dict:
     if result["scope"] == "full" or not source_changes:
         return result
     try:
-        import package_closure
-
-        graph = package_closure.scan(root)
+        package_closure = _package_closure()
+        if graph is None:
+            graph = package_closure.scan(root)
         if graph["not_evaluated"]:
             raise ValueError("incomplete dependency graph")
         touched = set()
