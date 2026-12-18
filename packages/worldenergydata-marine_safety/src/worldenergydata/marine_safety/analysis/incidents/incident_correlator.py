@@ -96,7 +96,9 @@ class IncidentCorrelator:
     1. Date proximity: within ``date_window_days``.
     2. Location proximity: within ``location_threshold_km`` when coordinates exist.
     3. Vessel name similarity: Jaccard token similarity >= ``name_similarity_threshold``
-       when vessel names are present; skipped if both names are absent.
+       when vessel names are present; skipped if a name is absent.
+    4. At least two of these were compared, one of them the date or the location.
+       A shared date alone does not make two records one incident.
 
     Cross-source only: records with the same source are never matched against each other.
     """
@@ -193,7 +195,7 @@ class IncidentCorrelator:
 
         # --- Location check ---
         dist_km: Optional[float] = None
-        if a.latitude is not None and b.latitude is not None:
+        if None not in (a.latitude, a.longitude, b.latitude, b.longitude):
             dist_km = _haversine(a.latitude, a.longitude, b.latitude, b.longitude)
             if dist_km > self.config.location_threshold_km:
                 return None
@@ -211,8 +213,7 @@ class IncidentCorrelator:
             score_parts.append(name_sim)
             reasons.append(f"name_sim={name_sim:.2f}")
 
-        if not score_parts:
-            # No evidence whatsoever
+        if len(score_parts) < 2 or (date_diff is None and dist_km is None):
             return None
 
         confidence = sum(score_parts) / len(score_parts)
