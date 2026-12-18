@@ -169,6 +169,39 @@ class TestCalendarYearExposure:
         record = next(r for r in report.records if r.risk_id == "OP-002")
         assert record.events_per_year == 2.0
 
+    @pytest.mark.parametrize("column", ["date", "incident_date"])
+    @pytest.mark.parametrize(
+        "values", [[2020, 2021], [2020.0, None], ["2020", "2021"], [2020, "2021-01-01"]]
+    )
+    def test_years_in_a_date_column_are_rejected(self, column, values) -> None:
+        """#1283: pandas reads 2020 as 2,020 ns after 1970, a span of zero days."""
+        df = pd.DataFrame(
+            {column: values, "incident_type": "kick", "sub_type": "pressure_control"}
+        )
+        with pytest.raises(ValueError, match=f"{column}.*'year' column"):
+            RiskCalibrator().calibrate(df)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            ["2020-01-01", "2024-01-01"],
+            [pd.Timestamp("2020-01-01"), pd.Timestamp("2024-01-01")],
+            ["2020-01-01", None, "2024-01-01"],
+        ],
+    )
+    def test_real_dates_keep_their_elapsed_span(self, values) -> None:
+        """1 Jan 2020 to 1 Jan 2024 is 4 * 365 + 1 (leap day 2020) = 1461 days."""
+        df = pd.DataFrame(
+            {"date": values, "incident_type": "kick", "sub_type": "pressure_control"}
+        )
+        report = RiskCalibrator().calibrate(df).calibration_report()
+        assert report.years_covered == 1461 / 365.25
+
+
+def test_synthetic_rows_name_no_real_company(synthetic_df) -> None:
+    """Same rule as #1240: synthetic incidents use neutral codenames."""
+    assert set(synthetic_df["operator"]) == {f"OPERATOR-{c}" for c in "ABCDE"}
+
 
 # ---------------------------------------------------------------------------
 # TestCalibrationReport — 6 tests

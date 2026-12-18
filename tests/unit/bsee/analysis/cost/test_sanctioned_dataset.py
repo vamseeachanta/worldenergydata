@@ -217,3 +217,8 @@ def test_adjustment_default_indices_from_other_directory(
     with data_root(tmp_path / "data-root"):
         result = dataset.inflation_adjust(df, 2020)
     assert result["cost_usd_mm_real"].tolist() == [250.0]
+
+
+def test_synthetic_rows_name_no_real_company(synthetic_df):
+    """Same rule as #1240: synthetic projects use neutral codenames."""
+    assert synthetic_df["operator"].str.fullmatch(r"OPERATOR-[A-G]").all()
