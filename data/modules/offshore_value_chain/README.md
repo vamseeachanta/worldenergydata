@@ -9,6 +9,7 @@ for what the repository holds in each role and what is missing.
 | File | One row is |
 | --- | --- |
 | `curated/company_metrics.csv` | One figure for one company and one period, with its source |
+| `curated/company_financials.csv` | One company, year and reported segment, 2019 to 2025: revenue, orders and backlog |
 | `curated/sbm_offshore_fleet.csv` | One floating unit in SBM Offshore's 2025 annual report |
 | `curated/offshore_production_by_operator.csv` | One operator, region and year: US Gulf, Brazil and Norway, 2019 to 2025. See [production notes](PRODUCTION.md) |
 | `curated/company_reported_production.csv` | One company, year and scope, as the company reports it |
@@ -24,6 +25,33 @@ for what the repository holds in each role and what is missing.
 - `boe` includes gas. `b/d` is liquids only.
 - For units under construction, `FIRST_PRODUCTION_YEAR` is the planned year.
 - Figures are copied, not estimated. A company without a sourced figure has no row.
+
+## Yearly company financials
+
+`company_financials.csv` covers SLB, Baker Hughes, Halliburton, Weatherford,
+TechnipFMC, SLB OneSubsea, Aker Solutions, Subsea7, Saipem, McDermott, Innovex,
+and Dril-Quip up to its 2024 merger with Innovex. Amounts are in millions of the
+reported currency.
+
+- `company_financials.rank_companies` raises an error rather than rank across
+  bases, currencies or kinds of backlog.
+- `BACKLOG_MEASURE` separates a company's order backlog from the remaining
+  performance obligations in its accounts. They are not the same figure.
+- A blank means the figure was not published or not found. `MISSING_REASON`
+  says which.
+- Baker Hughes reports subsea equipment together with surface pressure
+  equipment, so its product line overstates subsea.
+- TechnipFMC revenue for 2019 and 2020 is restated without Technip Energies,
+  which it spun off in 2021. Its 2019 segment orders and backlog are as first
+  reported. `NOTES` records such choices row by row.
+- McDermott published no annual report after 2019. SLB OneSubsea began in
+  October 2023; its figures come from Aker Solutions, which owns 20%.
+- The Saipem and Subsea7 merger had not closed on 18 December 2026. The
+  [European Commission review][saipem7] was paused in August, and trade press
+  expects [completion in early 2027][saipem7b]. The two stay separate here.
+
+[saipem7]: https://www.offshore-mag.com/business-briefs/company-news/news/55403333/european-commission-suspends-in-depth-review-of-saipemsubsea7-merger
+[saipem7b]: https://www.imarinenews.com/41197.html
 
 ## Floating production fleets
 
