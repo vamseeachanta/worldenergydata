@@ -633,7 +633,8 @@ _QUARANTINE_FILE = Path(__file__).resolve().parents[1] / "scripts/ci/quarantine.
 
 # The PR fast gate sets WED_FAST_GATE=1. Tests marked artifact_currency check
 # that repo-wide generated artifacts (inventories, census, evidence maps) are
-# current; they run in the daily main full run, not on every PR.
+# current, and tests marked nightly_only take over ten seconds each; both run
+# in the nightly main full run, not on every PR.
 _FAST_GATE_ENV = "WED_FAST_GATE"
 
 
@@ -699,6 +700,7 @@ def pytest_collection_modifyitems(config, items):
     currency_skip = pytest.mark.skip(
         reason="artifact currency check: runs in the daily Main full run"
     )
+    slow_skip = pytest.mark.skip(reason="slow test: runs in the nightly Main full run")
     kept, dropped = [], []
     for item in items:
         entry = quarantine.get(_canonical_node_id(item.nodeid))
@@ -713,6 +715,8 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(workbook_skip)
         if fast_gate and item.get_closest_marker("artifact_currency"):
             item.add_marker(currency_skip)
+        if fast_gate and item.get_closest_marker("nightly_only"):
+            item.add_marker(slow_skip)
         kept.append(item)
     if dropped:
         config.hook.pytest_deselected(items=dropped)
