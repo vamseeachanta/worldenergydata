@@ -1051,3 +1051,77 @@ def test_annual_view_rejects_ancestry_from_excluded_rows(analytics_module, view)
     )
     with pytest.raises(ValueError, match="superseded disclosure version is missing"):
         getattr(analytics_module, view)(iter([root, child]))
+
+
+class TestOneYearChange:
+    @pytest.mark.parametrize("scope", ["project", "operator"])
+    @pytest.mark.parametrize(
+        ("years", "expected"),
+        [
+            ((2020, 2021), [None, 10.0]),
+            ((2020, 2022), [None, None]),  # 2021 is missing
+            ((2020, 2022, 2023), [None, None, 10.0]),
+            ((2020, 2021, 2021, 2022), [None, None, None, None]),  # 2021 twice
+        ],
+    )
+    def test_change_needs_one_row_in_the_year_before(
+        self, analytics_module, make_record, scope, years, expected
+    ):
+        project = scope == "project"
+        records = [
+            make_record(
+                operator="AcmeCorp",
+                scope=(
+                    analytics_module.SCOPE_PROJECT
+                    if project
+                    else analytics_module.SCOPE_OPERATOR
+                ),
+                project_name="Mariner-A" if project else None,
+                fiscal_year=year,
+                reported_capex_usd_mm=100.0 + 10.0 * index,
+            )
+            for index, year in enumerate(years)
+        ]
+        load = (
+            analytics_module.load_project_cost_revision_view
+            if project
+            else analytics_module.load_operator_annual_capex_view
+        )
+        assert [row.yoy_delta_usd_mm for row in load(records)] == expected
+
+
+class TestBenchmarkEdgeCases:
+    @pytest.fixture
+    def compare(self, analytics_module, make_record):
+        def run(rows, **options):
+            view = analytics_module.load_project_cost_revision_view(
+                make_record(
+                    operator="AcmeCorp",
+                    project_name="Mariner-A",
+                    fiscal_year=year,
+                    reported_capex_usd_mm=amount,
+                    comparability_status=analytics_module.COMPARABILITY_COMPARABLE,
+                    comparability_basis="USD-2020-real",
+                )
+                for year, amount in rows
+            )
+            return analytics_module.build_cost_disclosure_benchmark(
+                view,
+                predictor_cost_usd_mm=50.0,
+                operator="AcmeCorp",
+                project_name="Mariner-A",
+                **options,
+            )
+
+        return run
+
+    def test_zero_disclosed_amount_has_no_percentage(self, compare):
+        result = compare([(2022, 0.0)])
+        assert result.absolute_delta_usd_mm == 50.0
+        assert result.pct_delta is None
+
+    def test_two_rows_for_the_compared_year_are_refused(self, compare):
+        rows = [(2021, 40.0), (2022, 45.0), (2022, 60.0)]
+        with pytest.raises(ValueError, match="fiscal year 2022"):
+            compare(rows)
+        assert compare(rows, fiscal_year=2021).absolute_delta_usd_mm == 10.0
