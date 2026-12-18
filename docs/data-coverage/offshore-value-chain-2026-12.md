@@ -74,9 +74,9 @@ contractor.
 
 Each area has its own pull request.
 
-- **Rigs:** owners follow the closed deals above. The spec table now gives
+- **Rigs (#2288):** owners follow the closed deals above. The spec table now gives
   Transocean the same 68 rigs it reported at closing.
-- **Construction vessels (#2273):** impossible lengths repaired, Q5000 and Q7000
+- **Construction vessels (#2286, for issue #2273):** impossible lengths repaired, Q5000 and Q7000
   added, owners updated.
 - **Company figures:** two new tables in
   [`data/modules/offshore_value_chain`](../../data/modules/offshore_value_chain/README.md):
@@ -85,7 +85,13 @@ Each area has its own pull request.
 
 ## Larger gaps
 
-@@ISSUES@@
+| Issue | Gap |
+| --- | --- |
+| #2289 | Yearly revenue, orders and backlog for well service and subsea companies |
+| #2291 | A public FPSO fleet table by owner |
+| #2293 | Support vessel fleets by owner |
+| #2294 | Offshore production by company, and a sourced world total |
+| #2296 | Owner, status and IMO number in the drilling rig table |
 
 [jpt]: https://jpt.spe.org/offshore-output-hits-record-50-million-b-d-but-headwinds-loom-speakers-warn-at-otc-2025
 [wp]: https://ent.news/2026/11/1735.pdf
