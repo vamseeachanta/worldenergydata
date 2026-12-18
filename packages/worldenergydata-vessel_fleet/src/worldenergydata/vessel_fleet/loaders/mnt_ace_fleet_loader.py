@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from worldenergydata.vessel_fleet.collectors.acma_msiv_collector import (
+from worldenergydata.vessel_fleet.collectors.offrepo_msiv_collector import (
     _find_spec_table_with_header,
     _parse_crane,
     _parse_dp,

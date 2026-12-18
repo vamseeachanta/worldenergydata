@@ -1,7 +1,7 @@
-# ABOUTME: Generates the Chuck-facing subsea-intervention stats brief as markdown (worldenergydata #588 + access-gap capstone #638).
+# ABOUTME: Generates the client-facing subsea-intervention stats brief as markdown (worldenergydata #588 + access-gap capstone #638).
 # ABOUTME: Every figure is rendered from the committed source YAMLs (#583/#586/#587/#598/#629/#630/#638) with explicit confidence labels — nothing is hard-coded.
 
-"""Generated intervention stats brief — the Chuck-facing supply-constraint memo.
+"""Generated intervention stats brief — the client-facing supply-constraint memo.
 
 Renders a markdown brief *from* the committed source YAMLs so every number traces
 back to a reviewable data file, not hand-typed prose:

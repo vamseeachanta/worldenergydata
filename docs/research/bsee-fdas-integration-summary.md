@@ -3,7 +3,7 @@
 
 ## Overview
 
-Roy's FDAS code requires specific data structures. This document outlines the minimal changes needed to accommodate FDAS integration while preserving existing BSEE data integrity.
+FDAS's code requires specific data structures. This document outlines the minimal changes needed to accommodate FDAS integration while preserving existing BSEE data integrity.
 
 ## Required BSEE File Changes
 

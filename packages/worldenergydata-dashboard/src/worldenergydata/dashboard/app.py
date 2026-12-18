@@ -48,9 +48,40 @@ app = Dash(
 # Pre-load data at module level so callbacks share one copy
 # ---------------------------------------------------------------------------
 
+# Missing data files raise DataSourceNotConfiguredError here unless the
+# synthetic opt-in (WED_DASHBOARD_ALLOW_SYNTHETIC=1 / --synthetic) is set.
 _production_df: pd.DataFrame = load_production_data()
 _platform_df: pd.DataFrame = load_platform_data()
 _incident_df: pd.DataFrame = load_incident_data()
+
+_SYNTHETIC_PANELS = [
+    name
+    for name, frame in (
+        ("production", _production_df),
+        ("platforms", _platform_df),
+        ("incidents", _incident_df),
+    )
+    if frame.attrs.get("data_kind") == "synthetic"
+]
+
+
+def _synthetic_banner() -> List:
+    """A visible warning when any panel shows synthetic sample data."""
+    if not _SYNTHETIC_PANELS:
+        return []
+    return [
+        html.Div(
+            "SYNTHETIC SAMPLE DATA — not observations: "
+            + ", ".join(_SYNTHETIC_PANELS),
+            id="synthetic-data-banner",
+            style={
+                "backgroundColor": "#c0392b",
+                "color": "#ffffff",
+                "padding": "8px 30px",
+                "fontWeight": "bold",
+            },
+        )
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +140,7 @@ app.layout = html.Div(
                 "marginBottom": "0",
             },
         ),
+        *_synthetic_banner(),
         # Tabs
         dcc.Tabs(
             id="main-tabs",

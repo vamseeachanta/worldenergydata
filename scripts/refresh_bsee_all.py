@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pandas>=2.3.3,<3", "requests>=2.32,<3", "openpyxl>=3.1.5,<4"]
+# ///
 """Standalone parallel download script to replace LFS stub .bin files
 with real pickle DataFrames downloaded from BSEE.
 
 Usage:
-    python3 scripts/refresh_bsee_all.py                    # Full refresh
-    python3 scripts/refresh_bsee_all.py --dry-run           # Show plan only
-    python3 scripts/refresh_bsee_all.py --workers 2         # Limit parallelism
-    python3 scripts/refresh_bsee_all.py --dir platstruc     # Single directory
-    python3 scripts/refresh_bsee_all.py --skip-ogor         # Skip OGOR-A yearly
-
-Dependencies: pandas, requests (no loguru — stdlib logging only).
+    make data                                         # Full refresh
+    make data-dry                                     # Show plan only
+    uv run scripts/refresh_bsee_all.py --workers 2     # Limit parallelism
+    uv run scripts/refresh_bsee_all.py --dir war       # Single directory
+    uv run scripts/refresh_bsee_all.py --skip-ogor     # Skip OGOR-A yearly
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import io
 import logging
 import pickle
 import sys
+import tempfile
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -40,6 +43,23 @@ CHUNK_SIZE = 32 * 1024  # 32 KB download chunks
 MAX_RETRIES = 3
 INITIAL_BACKOFF_S = 10
 LFS_SIGNATURE = b"version https://git-lfs"
+
+# Minimum inputs for the WAR join and borehole milestone consumers.
+REQUIRED_COLUMNS = {
+    ("war", "mv_war_main.bin"): (
+        "SN_WAR",
+        "API_WELL_NUMBER",
+        "WAR_START_DT",
+        "WAR_END_DT",
+    ),
+    ("war", "mv_war_main_prop.bin"): ("SN_WAR", "WELL_ACTIVITY_CD"),
+    ("borehole", "mv_boreholes_all.bin"): (
+        "API_WELL_NUMBER",
+        "WELL_SPUD_DATE",
+        "TOTAL_DEPTH_DATE",
+        "BOREHOLE_STAT_CD",
+    ),
+}
 
 
 def _get_requests():
@@ -205,6 +225,8 @@ class BSEERefreshOrchestrator:
 
         bins_written = 0
         rows_total = 0
+        written_bins: set[str] = set()
+        errors: list[str] = []
 
         try:
             with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
@@ -238,22 +260,51 @@ class BSEERefreshOrchestrator:
                     for bin_name, df in self._member_frames(filename, raw, _skip):
                         target = bin_dir_path / bin_name
 
-                        # --force overwrite of real data: back it up first.
-                        if target.exists() and not is_lfs_stub(target):
-                            bak = backup_bin(target, self.run_tag)
-                            if bak is not None:
-                                log.info(
-                                    "    backed up %s -> %s",
-                                    bin_name,
-                                    bak.name,
+                        if bin_name in spec.expected_bins:
+                            columns = REQUIRED_COLUMNS.get((spec.bin_dir, bin_name), ())
+                            missing_columns = sorted(set(columns) - set(df.columns))
+                            problems = []
+                            if len(df) == 0:
+                                problems.append("no rows")
+                            if missing_columns:
+                                problems.append(
+                                    "missing columns: " + ", ".join(missing_columns)
                                 )
+                            if problems:
+                                error = (
+                                    f"Invalid required table {bin_name}: "
+                                    + "; ".join(problems)
+                                )
+                                errors.append(error)
+                                log.error("    %s", error)
+                                continue
+
+                        # Serialize beside the destination before replacing it.
+                        # An interrupted pickle must never become a final bin.
+                        temporary = None
+                        try:
+                            with tempfile.NamedTemporaryFile(
+                                dir=bin_dir_path,
+                                prefix=f".{bin_name}.",
+                                suffix=".tmp",
+                                delete=False,
+                            ) as fh:
+                                temporary = Path(fh.name)
+                                pickle.dump(df, fh)
+                            if target.exists() and not is_lfs_stub(target):
+                                bak = backup_bin(target, self.run_tag)
+                                if bak is not None:
+                                    log.info(
+                                        "    backed up %s -> %s", bin_name, bak.name
+                                    )
+                            temporary.replace(target)
+                        finally:
+                            if temporary is not None:
+                                temporary.unlink(missing_ok=True)
 
                         rows_total += len(df)
-
-                        with open(target, "wb") as fh:
-                            pickle.dump(df, fh)
-
                         bins_written += 1
+                        written_bins.add(bin_name)
                         log.info(
                             "    wrote %s (%d rows)",
                             bin_name,
@@ -274,17 +325,23 @@ class BSEERefreshOrchestrator:
             for name in spec.expected_bins
             if not (bin_dir_path / name).is_file() or is_lfs_stub(bin_dir_path / name)
         ]
+        if missing_bins:
+            errors.append(
+                "Missing or LFS stub required outputs: " + ", ".join(missing_bins)
+            )
+        if self.force:
+            not_rewritten = sorted(set(spec.expected_bins) - written_bins)
+            if not_rewritten:
+                errors.append(
+                    "Required outputs not rewritten: " + ", ".join(not_rewritten)
+                )
         return RefreshResult(
             bin_dir=spec.bin_dir,
-            status="failed" if missing_bins else "success",
+            status="failed" if errors else "success",
             bins_written=bins_written,
             rows_total=rows_total,
             bytes_downloaded=len(zip_bytes),
-            error=(
-                "Missing or LFS stub required outputs: " + ", ".join(missing_bins)
-                if missing_bins
-                else ""
-            ),
+            error="; ".join(errors),
             duration_s=time.monotonic() - t0,
         )
 
@@ -346,6 +403,7 @@ class BSEERefreshOrchestrator:
         """Parse CSV text, trying comma then pipe delimiter."""
         import pandas as pd
 
+        single_column = None
         for sep in (",", "|"):
             try:
                 df = pd.read_csv(
@@ -358,11 +416,13 @@ class BSEERefreshOrchestrator:
                 )
                 # Heuristic: a valid parse should produce >1 column for most
                 # BSEE datasets (unless it is genuinely single-column).
-                if len(df.columns) >= 1:
+                if len(df.columns) > 1:
                     return df
+                if single_column is None:
+                    single_column = df
             except Exception:
                 continue
-        return None
+        return single_column
 
     # ── single spec refresh ───────────────────────────────────────
 

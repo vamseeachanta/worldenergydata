@@ -14,9 +14,10 @@ import json
 import os
 import re
 import tempfile
+from collections import defaultdict
 from pathlib import Path
 
-from worldenergydata.common.fields_registry import load_fields, normalize_lease
+from worldenergydata.common.fields_registry import load_fields_text, normalize_lease
 
 LEASE_KEYS = ("area_block", "status", "effective_date", "royalty_system")
 PANEL_KEYS = (
@@ -51,11 +52,15 @@ def _sha(content):
     return hashlib.sha256(content).hexdigest()
 
 
-def _index(rows, registry):
+def _records(rows):
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise ValueError("Snapshot table must be a JSON array of records")
+    return rows
+
+
+def _index(rows, registry):
     result = {}
-    for row in rows:
+    for row in _records(rows):
         key = normalize_lease(row["lease_num"])
         if key in result or registry.by_lease(key) is None:
             raise ValueError("Ambiguous or unregistered snapshot lease")
@@ -107,6 +112,43 @@ def export_leases(
         raise ValueError("Source directories cannot contain export output")
     if output.exists() or output.is_symlink():
         raise FileExistsError("Export destination already exists")
+    result = build_lease_payload(snapshot, registry_path, field_ids)
+    serialized = json.dumps(result, allow_nan=False, sort_keys=True, indent=2) + "\n"
+    _publish(output, serialized, result)
+    return result
+
+
+def _designation_history(records, registry):
+    """Distinct designations per lease, independent of owner assignment dates."""
+    history = defaultdict(dict)
+    for record in _records(records):
+        key = normalize_lease(record["LEASE_NUMBER"])
+        if registry.by_lease(key) is None:
+            raise ValueError("Unregistered operator lease")
+        number = record["OPERATOR_NUM"]
+        date = record["LEASE_DESIG_DATE"]
+        event = {
+            "designation_date": date,
+            "operator_num": number,
+            "operator_name": record["operator_name"],
+        }
+        if history[key].setdefault((date, number), event) != event:
+            raise ValueError("Conflicting operator names for designation")
+    return {
+        key: sorted(
+            events.values(),
+            key=lambda e: (
+                e["designation_date"] is None,
+                e["designation_date"],
+                e["operator_num"] or "",
+            ),
+        )
+        for key, events in history.items()
+    }
+
+
+def build_lease_payload(snapshot: Path, registry_path: Path, field_ids: list[str]):
+    """Build the same verified public records for posters and standalone exports."""
     names = (
         "extract_manifest.json",
         "source_manifest.json",
@@ -118,7 +160,12 @@ def export_leases(
     artifacts = _unique((row["file"], row) for row in extract["artifacts"])
     if _sha(contents["source_manifest.json"]) != extract["source_manifest_sha256"]:
         raise ValueError("Source manifest digest mismatch")
-    for name in ("leases.json", "panel_values.json"):
+    # Older exports can lack history or the frozen crosswalk. Never read an
+    # unverified table when one is present.
+    for name in ("operators.json", "registry.json"):
+        if name in artifacts or (snapshot / name).exists():
+            contents[name] = (snapshot / name).read_bytes()
+    for name in contents.keys() - {"source_manifest.json", "extract_manifest.json"}:
         record = artifacts[name]
         if (
             _sha(contents[name]) != record["sha256"]
@@ -141,9 +188,18 @@ def export_leases(
                 "Source SHA-256 must be a string of 64 hexadecimal characters"
             )
     registry_bytes = registry_path.read_bytes()
-    registry = load_fields(registry_path)
-    if registry_path.read_bytes() != registry_bytes:
-        raise ValueError("Registry changed during export")
+    registry = load_fields_text(registry_bytes.decode("utf-8"))
+    if "registry.json" in contents:
+        for key, identity in _index(_json(contents["registry.json"]), registry).items():
+            if identity["field_id"] != registry.by_lease(key):
+                raise ValueError("Snapshot lease resolves to a different field")
+    history = _designation_history(
+        _json(contents.get("operators.json", b"[]")), registry
+    )
+    dates = sorted({ref["retrieved_at_utc"][:10] for ref in source["files"]})
+    provenance = (
+        "BSEE Data Center · Leasing and Company (All) · retrieved " + ", ".join(dates)
+    )
     leases = _index(_json(contents["leases.json"]), registry)
     panels = _index(_json(contents["panel_values.json"]), registry)
     fields = {}
@@ -163,8 +219,11 @@ def export_leases(
             row = {
                 "lease_num": key,
                 "missing": {},
-                "operator_of_record_history": None,
-                "history_reason": "Snapshot supplies current records, not operator-of-record history",
+                "lease_type": None,
+                "operator_of_record_history": history.get(key),
+                "history_reason": None
+                if key in history
+                else "No operator designations in snapshot",
             }
             for name, index, attributes in (
                 ("leases.json", leases, LEASE_KEYS),
@@ -190,9 +249,11 @@ def export_leases(
                 for record in row[collection] or []:
                     if normalize_lease(record["LEASE_NUMBER"]) != key:
                         raise ValueError("Current record belongs to a different lease")
+                    if record["ASGN_STATUS_CODE"] != "C":
+                        raise ValueError("Current record has a non-current assignment")
             rows.append(row)
-        fields[field_id] = {"leases": rows}
-    result = {
+        fields[field_id] = {"leases": rows, "provenance": provenance}
+    return {
         "schema_version": 1,
         "fields": fields,
         "metadata": {
@@ -203,13 +264,11 @@ def export_leases(
             "source_references": source["files"],
             "source_updated_at": None,
             "source_date_reason": "Retrieval timestamps are observations, not source-update dates",
+            "history_basis": "Distinct designated operators and approval dates (LEASE_DESIG_DATE). No tenure intervals inferred.",
             "working_interest_unit": "percent (0-100)",
             "limitations": "Public research snapshot; errors may exist. Not a legal document or for navigational use. Legal title and current interests are not established. Names are at retrieval, not reconstructed historically; no interests are aggregated.",
         },
     }
-    serialized = json.dumps(result, allow_nan=False, sort_keys=True, indent=2) + "\n"
-    _publish(output, serialized, result)
-    return result
 
 
 def main():

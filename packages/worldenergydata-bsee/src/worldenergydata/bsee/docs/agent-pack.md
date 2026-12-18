@@ -341,8 +341,6 @@ The following paths were discovered and read as text by the inventory; a listed 
 - [docs/modules/bsee/analysis/production/FDAS_V30/README_PRODUCTION_RETRIEVAL.md:L26-L26]
 - [docs/modules/bsee/analysis/production/lt_v30_v50_code_reconciliation.md:L4-L4]
 - [docs/modules/bsee/chunk_refresh_mechanism.md:L5-L5]
-- [docs/modules/bsee/communications/email-review/reviewed/2025-08-01.md:L27-L27]
-- [docs/modules/bsee/communications/email-review/reviewed/2026-07-08-fdas-canonicalization.md:L3-L3]
 - [docs/modules/bsee/comprehensive-report-system/README.md:L1-L1]
 - [docs/modules/bsee/comprehensive-report-system/api-documentation.md:L17-L17]
 - [docs/modules/bsee/comprehensive-report-system/performance-tuning-guide.md:L17-L17]

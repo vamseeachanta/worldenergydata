@@ -68,6 +68,9 @@ def _finite_float(value):
 
 
 class _RejectRedirects(HTTPRedirectHandler):
+    # Python 3.10 does not dispatch 308 to redirect_request by default.
+    http_error_308 = HTTPRedirectHandler.http_error_302
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         fp.close()
         raise ValueError("source redirects are disabled")

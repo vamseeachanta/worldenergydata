@@ -63,6 +63,8 @@ def repository(tmp_path):
                 " p.write_text(str(n))\n"
                 " if n == int(os.environ['ALLOCATION']): sys.exit(1)\n"
                 "elif point == os.environ['POINT']:\n"
+                # Drain piped input so the real writer never hits a broken pipe.
+                " if tool == 'wc': sys.stdin.buffer.read()\n"
                 " os.write(1, bytes.fromhex(os.environ['OUTPUT']))\n"
                 " sys.exit(int(os.environ['STATUS']))\n"
                 "os.execv(os.environ['REAL_' + tool.upper()], [tool, *a])\n"

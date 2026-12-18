@@ -14,13 +14,14 @@ import yaml
 
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.common.logging import get_logger
+from worldenergydata.private_data import fdas_v30_dir
 
 logger = get_logger(__name__)
 
 # Phase 2 batch-3 carve (#529): now 2 levels deeper under
 # packages/worldenergydata-bsee/; repo root is parents[5] (was [3]).
 PROJECT_ROOT = Path(__file__).resolve().parents[5]
-FDAS_V30_DIR = PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30"
+FDAS_V30_DIR = fdas_v30_dir()
 OGOR_ZIP_DIR = get_module_data_safe("bsee") / "zip" / "historical_production_yearly"
 GOLDEN_BASELINE_PATH = (
     PROJECT_ROOT / "config/analysis/lower_tertiary/golden_baseline_v30.yml"
@@ -307,7 +308,7 @@ def reproduce_v30_production(
     ogor_df = load_ogor_production(start_year=2000, end_year=end_year)
 
     # Apply V30 time window: the V30 production data covers Sep 2000 through
-    # May 2025 (the latest OGOR data Roy had when building V30).
+    # May 2025 (the latest OGOR data FDAS had when building V30).
     upper_date = end_date if end_date is not None else "2025-05-31"
     ogor_df = ogor_df[
         (ogor_df["date"] >= "2000-09-01") & (ogor_df["date"] <= upper_date)
@@ -316,7 +317,7 @@ def reproduce_v30_production(
     dev_production = aggregate_production_by_development(ogor_df, leases_df)
 
     # Load per-development first_oil dates from golden baseline to exclude
-    # pre-first-oil test/exploration production that Roy excluded in V30.
+    # pre-first-oil test/exploration production that FDAS excluded in V30.
     baseline = load_golden_baseline() if baseline is None else baseline
     first_oil_map = _build_first_oil_map(baseline)
 

@@ -556,6 +556,35 @@ def test_local_merge_behavior(
         ) in result.stdout
 
 
+@pytest.mark.parametrize("marker", ["<<<<<<< HEAD", "=======", ">>>>>>> main", None])
+def test_lint_checks_tracked_text_for_conflict_markers(tmp_path, marker):
+    """Run the workflow step against real Git text, binary and untracked files."""
+    steps = _load_workflow()["jobs"]["lint"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Check for merge conflict markers")
+    assert "if" not in step and not step.get("continue-on-error", False)
+
+    _git(tmp_path, "init", "--quiet", "--template=")
+    (tmp_path / "sample.bin").write_bytes(b"\x00\n<<<<<<< HEAD\n")
+    (tmp_path / "notes.md").write_text("=======\n", encoding="utf-8")
+    (tmp_path / "guide.md").write_text(
+        f"Example: <<<<<<< HEAD\n{marker or '========'}\n", encoding="utf-8"
+    )
+    _git(tmp_path, "add", "guide.md", "sample.bin")
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        cwd=tmp_path,
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if marker is None:
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        assert result.returncode == 1
+        assert f"guide.md:2:{marker}" in result.stdout
+
+
 @pytest.mark.parametrize("evidence", ["true", "false", ""])
 def test_mode_evidence_controls_full_gate_fallback(tmp_path, evidence):
     """Issue #1350 truth table: only all-PASS evidence can disable full jobs.
@@ -646,15 +675,16 @@ def test_pr_gate_is_fast_only() -> None:
     assert "uv lock" not in lint_script
 
 
-def test_no_workflow_uses_github_schedule() -> None:
-    """The daily full run is dispatched by our own cron, not GitHub's schedule."""
+def test_only_the_nightly_full_run_uses_github_schedule() -> None:
+    """Owner, 17 Dec 2026: the full run moves to GitHub's nightly schedule."""
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        assert "schedule" not in _events(path), path.name
+        if path != FULL_RUN_WORKFLOW:
+            assert "schedule" not in _events(path), path.name
 
 
-def test_main_full_run_is_dispatch_only_and_covers_the_moved_checks() -> None:
-    """Everything removed from the PR gate runs once a day on main instead."""
-    assert set(_events(FULL_RUN_WORKFLOW)) == {"workflow_dispatch"}
+def test_main_full_run_is_nightly_and_covers_the_moved_checks() -> None:
+    """Everything removed from the PR gate runs once a night on main instead."""
+    assert set(_events(FULL_RUN_WORKFLOW)) == {"schedule", "workflow_dispatch"}
     workflow = yaml.safe_load(FULL_RUN_WORKFLOW.read_text(encoding="utf-8"))
     assert workflow["name"] == "Main full run"
     jobs = workflow["jobs"]
@@ -663,6 +693,18 @@ def test_main_full_run_is_dispatch_only_and_covers_the_moved_checks() -> None:
     text = FULL_RUN_WORKFLOW.read_text(encoding="utf-8")
     assert "uv lock --check" in text
     assert "WED_FAST_GATE" not in text
+    # A failure opens or updates the single main-health issue; a pass closes it.
+    report = jobs["report"]
+    assert report["permissions"]["issues"] == "write"
+    assert "always()" in report["if"]
+    assert set(report["needs"]) >= {
+        "full-suite",
+        "lockfile",
+        "type-check",
+        "docs",
+        "build",
+    }
+    assert "scripts/ci/nightly_health_issue.sh" in text
 
 
 def test_full_run_inventory_helper_is_available() -> None:

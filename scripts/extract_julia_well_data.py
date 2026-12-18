@@ -8,9 +8,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import pandas as pd
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[1]
-V30 = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+V30 = fdas_v30_dir()
 JULIA_LEASE = "G20351"
 WATER_DEPTH_FT = 7335.0
 # producing APIs (oil>0 in OGOR) — last 4-5 digits identify the bore

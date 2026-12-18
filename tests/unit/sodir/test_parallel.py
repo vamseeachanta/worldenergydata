@@ -3,6 +3,8 @@
 import multiprocessing as mp
 from unittest.mock import MagicMock
 
+import pytest
+
 from worldenergydata.sodir.parallel import (
     ProcessingResult,
     SodirParallelProcessor,
@@ -200,11 +202,24 @@ class TestProcessSurveys:
 
 
 class TestFetchSingleEndpoint:
-    def test_no_client_returns_mock(self):
+    def test_no_client_raises_by_default(self):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
         sp = SodirParallelProcessor()
+        with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+            sp._fetch_single_endpoint("blocks", {}, False)
+        assert "api_client=" in str(excinfo.value)
+        assert "allow_synthetic=True" in str(excinfo.value)
+
+    def test_no_client_returns_labelled_mock_on_opt_in(self):
+        sp = SodirParallelProcessor(allow_synthetic=True)
         result = sp._fetch_single_endpoint("blocks", {}, False)
         assert result.success is True
-        assert result.data == {"mock": True, "endpoint": "blocks"}
+        assert result.data == {
+            "mock": True,
+            "data_kind": "synthetic",
+            "endpoint": "blocks",
+        }
         assert result.entity_type == "blocks"
 
     def test_with_client_blocks(self):
@@ -297,7 +312,7 @@ class TestProcessBatch:
 
 class TestParallelApiFetch:
     def test_basic_fetch(self):
-        sp = SodirParallelProcessor(max_workers=2)
+        sp = SodirParallelProcessor(max_workers=2, allow_synthetic=True)
         endpoints = [
             ("blocks", {"limit": 10}),
             ("fields", {"limit": 5}),
@@ -305,9 +320,18 @@ class TestParallelApiFetch:
         results = sp.parallel_api_fetch(endpoints)
         assert len(results) == 2
         assert sp.stats["total_processed"] == 2
-        # Without a real client, these return mock data
+        # Without a real client and with the opt-in, these are labelled mocks
         for r in results:
             assert r.success is True
+            assert r.data["data_kind"] == "synthetic"
+
+    def test_fetch_without_client_raises_by_default(self):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
+        sp = SodirParallelProcessor(max_workers=2)
+        with pytest.raises(DataSourceNotConfiguredError):
+            sp.parallel_api_fetch([("blocks", {})])
+        assert sp.stats["total_processed"] == 0
 
     def test_fetch_with_client(self):
         client = MagicMock()
@@ -359,8 +383,9 @@ class TestParallelProcessData:
 
 
 class TestParallelCollectionWorkflow:
+    # No API client here: the workflow runs on labelled mock payloads (opt-in).
     def test_basic_workflow(self):
-        sp = SodirParallelProcessor(max_workers=2)
+        sp = SodirParallelProcessor(max_workers=2, allow_synthetic=True)
         configs = [
             {"data_type": "blocks", "params": {}},
             {"data_type": "fields", "params": {}},
@@ -372,7 +397,7 @@ class TestParallelCollectionWorkflow:
         assert result["statistics"]["total_endpoints"] == 2
 
     def test_workflow_with_discoveries_and_surveys(self):
-        sp = SodirParallelProcessor(max_workers=2)
+        sp = SodirParallelProcessor(max_workers=2, allow_synthetic=True)
         configs = [
             {"data_type": "discoveries", "params": {}},
             {"data_type": "surveys", "params": {}},

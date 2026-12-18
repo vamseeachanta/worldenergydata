@@ -1,7 +1,7 @@
 catalog: unified_intervention_fleet
 issue: 598
 epic: 591
-feeds: 'Chuck brief #588'
+feeds: 'client brief #588'
 asset_class_taxonomy:
 - modu_drillship
 - modu_semisub

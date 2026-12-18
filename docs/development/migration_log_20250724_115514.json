@@ -163,12 +163,12 @@
     {
       "timestamp": "2025-07-24T11:55:13.652770",
       "type": "DRY_RUN",
-      "message": "DRY RUN: Would migrate docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt -> docs/data-sources/bsee/mv_war_boreholes_view.lease.txt"
+      "message": "DRY RUN: Would migrate docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt -> docs/data-sources/bsee/mv_war_boreholes_view.lease.txt"
     },
     {
       "timestamp": "2025-07-24T11:55:13.653889",
       "type": "DRY_RUN",
-      "message": "DRY RUN: Would migrate docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt -> docs/data-sources/bsee/mv_war_main.txt"
+      "message": "DRY RUN: Would migrate docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt -> docs/data-sources/bsee/mv_war_main.txt"
     },
     {
       "timestamp": "2025-07-24T11:55:13.655291",
@@ -472,15 +472,15 @@
       "mtime": 1751926685.693703,
       "backup_created": "2025-07-24T11:55:13.652197"
     },
-    "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt": {
-      "original_path": "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
+    "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt": {
+      "original_path": "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_boreholes_view.lease.txt",
       "size": 3564,
       "hash": "53afe6b915f849998593107cc87983e73f6c4dd4bf1ed2f982993dc69409228b",
       "mtime": 1752957387.3557684,
       "backup_created": "2025-07-24T11:55:13.652770"
     },
-    "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt": {
-      "original_path": "docs\\modules\\bsee\\data\\SME_Roy_attachments\\2025-09-07\\mv_war_main.txt",
+    "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt": {
+      "original_path": "docs\\modules\\bsee\\data\\SME_attachments\\2025-09-07\\mv_war_main.txt",
       "size": 246739,
       "hash": "a0cacccc06d598f0009c890288949eeda0cb1a68b6492464dd6ebadc52b2cbdc",
       "mtime": 1752957387.358557,

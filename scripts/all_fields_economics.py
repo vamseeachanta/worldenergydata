@@ -58,6 +58,7 @@ v30r.load_ogor_production = _patched
 v30f.load_ogor_production = _patched
 from worldenergydata.lower_tertiary.v30_financial_reproducer import reproduce_v30_financials, _load_assumptions_wide, _get_assumption
 from worldenergydata.lower_tertiary.v30_reproducer import load_golden_baseline
+from worldenergydata.private_data import fdas_v30_dir
 
 print("running sanctioned field-level reproduction (all fields)...")
 FIN = reproduce_v30_financials()           # authoritative per display_name
@@ -66,7 +67,7 @@ ASSUM = _load_assumptions_wide()
 
 registry = yaml.safe_load((REPO / "config/ong_field_development/fields_registry.yml").read_text())["fields"]
 ogor = _patched(2000, 2025)
-wti = pd.read_excel(MAIN / "docs/modules/bsee/analysis/production/FDAS_V30/wti_monthly.xlsx")[["Month","WTI_USD"]]
+wti = pd.read_excel(fdas_v30_dir() / "wti_monthly.xlsx")[["Month","WTI_USD"]]
 wti["Month"] = pd.to_datetime(wti["Month"])
 
 def month_floor(ts): return pd.Timestamp(ts).to_period("M").to_timestamp()

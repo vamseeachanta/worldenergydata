@@ -22,7 +22,7 @@ from worldenergydata.marine_safety.cross_database import (
 
 @pytest.fixture
 def analyzer() -> CrossDatabaseAnalyzer:
-    return CrossDatabaseAnalyzer()
+    return CrossDatabaseAnalyzer(allow_synthetic=True)
 
 
 @pytest.fixture

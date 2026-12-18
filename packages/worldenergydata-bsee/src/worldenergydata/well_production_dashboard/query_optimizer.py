@@ -23,6 +23,7 @@ from ..bsee.data.sources.bin.lease_data import LeaseData
 # Import BSEE data loaders
 from ..bsee.reports.comprehensive.data_loader_enhanced import HierarchicalDataLoader
 from ..common.data_resolver import get_data_root_safe
+from ..common.exceptions import DataSourceNotConfiguredError
 
 logger = logging.getLogger(__name__)
 
@@ -176,13 +177,17 @@ class QueryOptimizer:
     - Optimizes aggregation operations
     """
 
-    def __init__(self, data_path: Optional[Path] = None):
+    def __init__(self, data_path: Optional[Path] = None, *, allow_synthetic: bool = False):
         """
         Initialize query optimizer with BSEE data loaders.
 
         Args:
             data_path: Path to BSEE data directory
+            allow_synthetic: Opt in to random mock production when the
+                production loader fails (off by default; the failure is then
+                raised). Mock frames carry ``data_kind="synthetic"``.
         """
+        self.allow_synthetic = bool(allow_synthetic)
         self.data_path = data_path or get_data_root_safe() / "bsee"
 
         # Initialize BSEE data loaders
@@ -259,6 +264,7 @@ class QueryOptimizer:
             return pd.DataFrame()
 
         # Load production data using hierarchical loader
+        cause: Optional[Exception] = None
         try:
             production_data = self.hierarchical_loader.load_well_production(
                 well_id, start_date=start_date, end_date=end_date
@@ -267,12 +273,31 @@ class QueryOptimizer:
             if production_data is not None and not production_data.empty:
                 # Optimize data types for memory efficiency
                 production_data = self._optimize_datatypes(production_data)
+                production_data.attrs["data_kind"] = "observed"
                 return production_data
 
         except Exception as e:
             logger.error(f"Error loading production data for {well_id}: {e}")
+            cause = e
 
-        # Fallback to mock data if loader fails
+        if not self.allow_synthetic:
+            raise DataSourceNotConfiguredError(
+                source="well_production_dashboard.well_production",
+                reason=(
+                    f"production loader failed for well {well_id}: "
+                    f"{type(cause).__name__}: {cause}"
+                    if cause is not None
+                    else f"no production rows for well {well_id}"
+                ),
+                configure=(
+                    "BSEE production data readable by "
+                    "HierarchicalDataLoader.load_well_production under "
+                    f"{self.data_path}"
+                ),
+                opt_in="QueryOptimizer(allow_synthetic=True)",
+                cause=cause,
+            )
+        # Explicit opt-in only: random mock production, labelled synthetic.
         return self._generate_mock_production_data(well_id, start_date, end_date)
 
     def get_field_data_optimized(
@@ -462,8 +487,10 @@ class QueryOptimizer:
                 "oil_production": np.random.uniform(100, 1000, len(dates)),
                 "gas_production": np.random.uniform(500, 5000, len(dates)),
                 "water_production": np.random.uniform(50, 500, len(dates)),
+                "data_kind": "synthetic",
             }
         )
+        data.attrs["data_kind"] = "synthetic"
 
         return data
 

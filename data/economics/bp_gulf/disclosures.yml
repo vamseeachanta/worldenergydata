@@ -1,0 +1,96 @@
+# BP and partner statements used in the study. Every value carries its source.
+sources:
+  ar2025:
+    title: "bp Annual Report and Form 20-F 2025 (6 March 2026)"
+    url: "https://www.bp.com/api/files/6cqieuqhq4no/master/33M2iHp8A6d07McKzKqLNP/12b5d4eccb4e02093d1ad9efc0d6a746/bp-annual-report-and-form-20f-2025.pdf"
+    sha256: bbe4e34edda665ed3d5d84291b79d13118e31ca1355e794a43f11fd50ab8a237
+  strategy2026:
+    title: "BP Strategy and Outlook Update 2026: growing value per share (15 December 2026)"
+    url: "https://www.bp.com/api/files/6cqieuqhq4no/master/7gSYcx9mz6x3cHlq7rtZxh/7942daf1ffe32fdb847ab0362a8a5683/bp-strategy-and-outlook-update-december-2026.pdf"
+    sha256: b3fcb79b290d64749b8d55c9c916974552e99d2e41a5e536e3c23be5dd13f0d4
+  strategy_page:
+    title: "BP Strategy and outlook update 2026, presentation text (15 December 2026)"
+    url: "https://www.bp.com/investors/results-reporting-and-presentations/strategy-and-outlook-update-2026"
+  strategy_qa:
+    title: "BP Strategy and Outlook Update 2026, Q&A transcript"
+    url: "https://www.bp.com/api/files/6cqieuqhq4no/master/2Lp9BckE0n8CQYSRYzk9m1/5e2741c4054c519227266c3b4842a32c/bp-strategy-and-outlook-2026-q-and-a-transcript.pdf"
+    sha256: 230b8f16b9bcdadd30e1ffc0fea63b7cb8c8deb1713134ad41839187a5848137
+  gulf_page:
+    title: "bp in the Gulf of America (web page, read 17 December 2026)"
+    url: "https://www.bp.com/en-US/about-us/what-we-do/oil-and-gas/gulf-of-america"
+  gulf_factsheet:
+    title: "bp Growth in the Gulf of America fact sheet (March 2026)"
+    url: "https://www.bp.com/api/files/6cqieuqhq4no/master/4X0jn37uv3efuGKkp8g8vq/875c7a4840820be1d36106582c96e303/bp_Growth_in_the_Gulf_031726_C.pdf"
+  us_investment:
+    title: "bp is investing in American energy (25 June 2026)"
+    url: "https://www.bp.com/en-US/press-and-publications/us-featured-stories/bp-is-investing-in-american-energy-targeting-1-million-us-barrels-a-day"
+  kaskida_fid:
+    title: "bp gives go-ahead for sixth operated hub, Kaskida (30 July 2024)"
+    url: "https://www.bp.com/press-and-publications/press-releases/bp-gives-go-ahead-for-sixth-operated-hub-kaskida-in-the-us-gulf-of-mexico"
+  kaskida_cost:
+    title: "JPT: BP OKs 20K-psi Kaskida project (July 2024)"
+    url: "https://jpt.spe.org/bp-oks-20k-psi-kaskida-project-in-gulf-of-mexico"
+  tiber_fid:
+    title: "bp approves Tiber-Guadalupe project (29 September 2025)"
+    url: "https://www.bp.com/en/global/corporate/news-and-insights/press-releases/bp-approves-tiber-guadalupe-project-in-the-us-gulf-of-america.html"
+  stake_sale:
+    title: "Offshore: bp reportedly initiates sale of minority interests in Kaskida, Tiber (16 June 2026)"
+    url: "https://www.offshore-mag.com/regional-reports/us-gulf-of-mexico/news/55384767/bp-reportedly-initiates-sale-of-minority-interests-in-kaskida-tiber-projects"
+  atlantis_phase3:
+    title: "bp plans for significant growth in deepwater Gulf of Mexico: Atlantis Phase 3 (8 January 2019)"
+    url: "https://www.bp.com/en/global/corporate/news-and-insights/press-releases/bp-plans-for-significant-growth-in-deepwater-gulf-of-mexico.html"
+
+gulf_net_production:  # ar2025 pp. 347-348, net of royalty
+  crude_mbd: {2023: 266, 2024: 290, 2025: 291}
+  ngl_mbd: {2023: 22, 2024: 23, 2025: 24}
+  gas_mmcfd: {2023: 149, 2024: 160, 2025: 177}
+  total_2025_mboed: 346  # gulf_page
+us_upstream_2025:  # ar2025, oil and gas disclosures (pp. 242-263, 349)
+  production_cost_usd_per_boe: 8.61
+  crude_realisation: 63.79
+  ngl_realisation: 20.74
+  gas_realisation: 2.63
+  dated_brent: 69.10
+  henry_hub: 3.52
+  production_mmboe: 301
+  revenue_musd: 14323
+  production_costs_musd: 2552
+  production_taxes_musd: 175
+  other_costs_musd: 2571
+  dda_musd: 4966
+  profit_before_tax_musd: 3812
+  results_after_tax_musd: 2930
+  development_spend_musd: 4461
+  exploration_spend_musd: 519
+us_standardized_measure_2025:  # ar2025 p. 263; all US, not Gulf only
+  brent: 69.5
+  henry_hub: 3.4
+  future_cash_inflows_musd: 93300
+  future_production_costs_musd: 39300
+  future_development_costs_musd: 15300
+  future_tax_musd: 6000
+  future_net_cash_flows_musd: 32700
+  standardized_measure_musd: 19800
+  proved_mmboe: 2645
+  proved_developed_mmboe: 1321
+  proved_undeveloped_mmboe: 1324
+  proved_crude_mmbbl: 1042
+strategy_2026:
+  brent: 70
+  henry_hub: 2.8
+  hurdle_irr: 0.15
+  group_capex_busd: [13, 15]
+  upstream_2030_mboed: 2100
+  divested_barrel_earnings: 4
+  average_barrel_earnings: 9
+  replacement_barrel_earnings: 17
+  paleogene_phase1_mmboe: 625
+  gulf_2030_capacity_mboed: 400  # tiber_fid, gulf_factsheet: "more than"
+  bpx_capex_busd: 2.5  # us_investment
+  gulf_invested_2022_2025_busd: 7  # gulf_factsheet: "over"
+operated_hub_capacity:  # gulf_page; oil bbl/d unless noted
+  Thunder Horse: "250,000 bbl/d oil, 200 MMcf/d gas"
+  Atlantis: "200,000 bbl/d oil, 180 MMcf/d gas"
+  Mad Dog: "100,000 boe/d"
+  Argos: "140,000 boe/d"
+  Na Kika: "130,000 bbl/d oil, 550 MMcf/d gas"

@@ -526,7 +526,7 @@ class TestMarineSafetyIncidentsQuery:
         """query() with no filters returns a DataFrame (synthetic data)."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         result = iq.query()
         assert isinstance(result, pd.DataFrame)
         assert not result.empty
@@ -538,7 +538,7 @@ class TestMarineSafetyIncidentsQuery:
         """query(source=...) filters to a single source."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         result = iq.query(source="maib")
         assert isinstance(result, pd.DataFrame)
         if not result.empty:
@@ -548,7 +548,7 @@ class TestMarineSafetyIncidentsQuery:
         """query(year=...) filters to a single year."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         # Get all data first to find a year that exists
         all_data = iq.query()
         if not all_data.empty and "date" in all_data.columns:
@@ -563,7 +563,7 @@ class TestMarineSafetyIncidentsQuery:
         """query(vessel_type=...) filters by vessel type."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         result = iq.query(vessel_type="tanker")
         assert isinstance(result, pd.DataFrame)
         if not result.empty:
@@ -573,7 +573,7 @@ class TestMarineSafetyIncidentsQuery:
         """query(incident_type=...) filters by incident type."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         result = iq.query(incident_type="collision")
         assert isinstance(result, pd.DataFrame)
         if not result.empty:
@@ -583,7 +583,7 @@ class TestMarineSafetyIncidentsQuery:
         """query(sources=[...]) filters to multiple sources."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         result = iq.query(sources=["maib", "imo"])
         assert isinstance(result, pd.DataFrame)
         if not result.empty:
@@ -593,7 +593,7 @@ class TestMarineSafetyIncidentsQuery:
         """trends() returns a DataFrame with year/source/count columns."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         data = iq.query()
         if not data.empty:
             trends = iq.trends(data)
@@ -604,7 +604,7 @@ class TestMarineSafetyIncidentsQuery:
         """top_types() returns a DataFrame with incident_type and count."""
         from worldenergydata.marine_safety.api import IncidentsQuery
 
-        iq = IncidentsQuery()
+        iq = IncidentsQuery(allow_synthetic=True)
         data = iq.query()
         if not data.empty:
             top = iq.top_types(data, n=3)

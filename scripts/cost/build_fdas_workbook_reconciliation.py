@@ -13,6 +13,7 @@ from worldenergydata.cost.workbook_reconciliation.integration import (
     attach_existing_evidence,
 )
 from worldenergydata.cost.workbook_reconciliation.workbook_reader import digest
+from worldenergydata.private_data import fdas_v30_dir
 
 
 def main():
@@ -25,7 +26,7 @@ def main():
     contract_path = root / "config/analysis/lower_tertiary/fdas_workbook_vintages.json"
     contract_data = contract_path.read_bytes()
     result = reconcile_workbooks(
-        root / "docs/modules/bsee/analysis/production/FDAS_V30",
+        fdas_v30_dir(),
         json.loads(contract_data),
     )
     attach_existing_evidence(result, root)

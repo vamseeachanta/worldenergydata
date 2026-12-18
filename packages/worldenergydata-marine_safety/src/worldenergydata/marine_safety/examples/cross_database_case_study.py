@@ -41,7 +41,9 @@ def _subsection(title: str) -> None:
 
 
 def main() -> None:
-    analyzer = CrossDatabaseAnalyzer()
+    # No importer files are configured here, so the case study opts in to the
+    # built-in synthetic records explicitly; nothing below is observed data.
+    analyzer = CrossDatabaseAnalyzer(allow_synthetic=True)
 
     # ------------------------------------------------------------------ #
     # 1. Full cross-database query                                        #
@@ -50,6 +52,10 @@ def main() -> None:
     logger.info("Querying all 4 sources: MAIB, IMO, EMSA, TSB (2015-2024)")
 
     result = analyzer.query(CrossDatabaseQuery())
+    logger.info(
+        f"DATA KIND: {result.data_freshness.upper()} "
+        f"(synthetic sources: {', '.join(result.synthetic_sources) or 'none'})"
+    )
 
     logger.info(f"\nTotal incidents retrieved : {result.total_incidents}")
     logger.info("Breakdown by source:")

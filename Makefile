@@ -44,16 +44,15 @@ clean:
 # BSEE data management
 .PHONY: data data-dry
 
-# Prerequisites: install uv and run `uv sync` once.
-# Source: issue #1066 (namespace-package import failure).
+# Run the script directly so uv uses its inline dependencies without a workspace sync.
 BSEE_PYTHONPATH := src:packages/worldenergydata-core/src:packages/worldenergydata-bsee/src
 
-# Issue 1066 notes: eWell WAR bulk contains only reports submitted since April 2004.
+# eWell WAR April 2004 coverage floor: reported, not confirmed from an agency page.
 data:  ## Download BSEE datasets (~300 MB, ~8 min)
-	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run python scripts/refresh_bsee_all.py
+	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run scripts/refresh_bsee_all.py
 
 data-dry:  ## Show what data would be downloaded
-	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run python scripts/refresh_bsee_all.py --dry-run
+	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run scripts/refresh_bsee_all.py --dry-run
 
 # Existing local data only; pickle sources need an explicit --trust-pickles.
 .PHONY: unpack-bsee

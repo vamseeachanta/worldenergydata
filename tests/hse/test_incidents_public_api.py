@@ -47,7 +47,7 @@ def test_planned_incidents_entry_point_is_exported():
     from worldenergydata.hse.api import HSEIncidentsQuery as ApiQuery
 
     assert HSEIncidentsQuery is ApiQuery
-    query = HSEIncidentsQuery()
+    query = HSEIncidentsQuery(synthetic=True)
     try:
         frame = query.query(source="bsee_inc", year=2022)
         assert frame.bsee_incident_id.tolist() == ["INC-2022-002", "INC-2022-003"]
