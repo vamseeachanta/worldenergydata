@@ -63,6 +63,56 @@ def test_receipt_matches_published_file_bytes():
             ), name
 
 
+def test_receipt_lists_every_script_and_output_file():
+    """A file the verifier collects but the receipt omits would go unchecked."""
+    receipt = json.loads((EXAMPLE / "output" / "verification.json").read_bytes())
+    folder = "examples/bsee/interventions_by_depth/"
+    scripts = {folder + path.name for path in EXAMPLE.glob("*.py")}
+    assert scripts <= set(receipt["code_and_basis_sha256"])
+    outputs = {
+        path.name
+        for path in (EXAMPLE / "output").iterdir()
+        if path.suffix in (".csv", ".json", ".png", ".svg")
+    }
+    assert set(receipt["files"]) == outputs - {"verification.json"}
+
+
+def test_note_when_no_weekly_report_interval_qualifies(output_copy, tmp_path):
+    import write_results_note
+
+    # pandas writes a frame without rows or columns as a single newline.
+    (output_copy / "war_duration_crosscheck.csv").write_text("\n", encoding="utf-8")
+    summary = summary_of(output_copy)
+    summary["proxy_episodes"] = 0
+    (output_copy / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    readme, pr = tmp_path / "README.md", tmp_path / "pr.md"
+    write_results_note.main(out=output_copy, readme=readme, pr_body=pr)
+    assert "no interval qualified" in readme.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["C:/" + "Users/x", "/home/x/data", "name@example.com", "vamsee" + "a", "ws014"],
+)
+def test_public_text_filter_blocks_internal_wording(text):
+    import build_article
+
+    assert build_article.FORBIDDEN.search(f"see {text} here")
+
+
+def test_public_text_filter_allows_the_public_repository_owner():
+    import build_article
+
+    assert not build_article.FORBIDDEN.search(build_article.REPO)
+
+
+def test_reproduction_text_requires_the_retained_archives(r4_page):
+    prompt = plain(between(r4_page, "Reproduce the published result", "Adapt it to"))
+    assert "retained BSEE archives of 2026-11-13" in prompt
+    assert "download_data.py --snapshot 2026-11-13" not in prompt
+    assert "a new download is a different snapshot" in " ".join(prompt.split())
+
+
 @pytest.mark.parametrize("failed_download", [False, True])
 def test_note_without_weekly_reports(output_copy, tmp_path, failed_download):
     import verify_outputs

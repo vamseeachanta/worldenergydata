@@ -91,7 +91,7 @@ HASHTAGS = (
 FORBIDDEN = re.compile(
     r"\b(?:lane|desk|seat)\b|\b(?:ws|rds)-?[a-f\d]{2,3}\b|"
     r"\b[a-z]+-(?:linux|windows)(?:-\d+)?\b|\b[a-z]:[\\/]|"
-    r"/(?:mnt|home|Users)/|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b",
+    r"/(?:mnt|home|Users)/|\bvamseea\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}\b",
     re.I,
 )
 
@@ -776,8 +776,10 @@ your own wells done for you instead, see below.</p>
 </ul>
 <h3>Reproduce the published result</h3>
 <pre>Using the worldenergydata repository at commit {code_commit}, folder {FOLDER}:
-download the four BSEE archives with download_data.py --snapshot {d.summary['snapshot']}
-(or use a later snapshot and expect small changes in recent years), then run
+use the four retained BSEE archives of {d.summary['snapshot']} whose SHA-256 digests match
+output/manifest.json. BSEE serves current files only: download_data.py fetches today's
+files, and --snapshot names their folder, so a new download is a different snapshot
+with small changes in recent years. Then run
 count_interventions.py, well_life_cycle.py, build_cost_basis.py, estimate_costs.py,
 plot_charts.py, plot_life_cycle.py and build_article.py. Check that
 output/life_cycle_reconciliation.csv shows the same published and counted totals,

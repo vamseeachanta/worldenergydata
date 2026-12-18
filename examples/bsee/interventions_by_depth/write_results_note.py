@@ -132,6 +132,12 @@ def weekly_report_section(out, summary, first, last):
         raise ValueError("WAR cross-check table does not match this run's WAR read")
     if "war_rows" not in summary:
         return "The weekly-report cross-check was unavailable for this snapshot."
+    if not summary["proxy_episodes"]:
+        # An archive without a qualifying episode leaves a table without columns.
+        return (
+            "The weekly-report archive was read, but no interval qualified as a "
+            f"proxy episode in {first}–{last}, so there is no cross-check table."
+        )
     war = pd.read_csv(path)
     deepest_wo = war.loc[
         war.band.eq(BANDS[3]) & war.raw_war_code.eq("WO"), "median_days"
