@@ -339,8 +339,13 @@ def test_legacy_loader_urls_belong_to_registered_sources():
 
     Hosts are taken from the registry's primary/alternate URLs. In particular,
     the OSHA data service is a Department of Labor host, not an OSHA subdomain.
-    A new loader with an unregistered source host must fail this guard.
+    A new loader with an unregistered source host must fail this guard. The Open
+    Government Licence text is a licence citation, not a data source, so that one
+    exact URL is exempt; any other URL on its host still fails.
     """
+    licence_urls = {
+        "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+    }
     rows = load_registry(REGISTRY).sources
     registered_hosts = {
         urlsplit(url).hostname for row in rows for url in [row.url, *row.alternate_urls]
@@ -352,6 +357,8 @@ def test_legacy_loader_urls_belong_to_registered_sources():
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
                     for url in re.findall(r'https?://[^\s"<>`]+', node.value):
+                        if url in licence_urls:
+                            continue
                         host = urlsplit(url).hostname
                         assert (
                             host in registered_hosts

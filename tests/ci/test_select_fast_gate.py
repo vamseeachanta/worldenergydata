@@ -152,7 +152,7 @@ def test_cli_emits_fast_matrix_for_pull_requests(tmp_path, event, scope):
     assert json.loads(lines["matrix"])["include"]
 
 
-def test_quarantine_file_parses_with_reasons_and_deselects():
+def test_quarantine_file_parses_with_reasons_and_deselects(tmp_path):
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -165,10 +165,20 @@ def test_quarantine_file_parses_with_reasons_and_deselects():
     for node_id, (reason, _deselect) in entries.items():
         assert node_id.startswith("tests/") and "::" in node_id, node_id
         assert reason.startswith("quarantined: ") and len(reason) > 13, node_id
-    deselected = [node for node, (_r, d) in entries.items() if d]
-    assert deselected == [
-        "tests/unit/safety_analysis/geohazard/test_usgs.py"
-        "::test_transport_caps_timeout_pause_and_headers"
+    # Nothing is removed from the run today. The "deselect:" comment is still
+    # supported, so check it on a sample list.
+    assert [node for node, (_r, d) in entries.items() if d] == []
+    sample = tmp_path / "quarantine.txt"
+    sample.write_text(
+        "# group reason\n"
+        "tests/a.py::test_fails\n"
+        "tests/b.py::test_crashes  # deselect: stops the worker\n",
+        encoding="utf-8",
+    )
+    parsed = conftest._load_quarantine(sample)
+    assert parsed["tests/a.py::test_fails"] == ("quarantined: group reason", False)
+    assert [node for node, (_r, d) in parsed.items() if d] == [
+        "tests/b.py::test_crashes"
     ]
     # Both historical spellings collapse to one canonical entry.
     assert conftest._canonical_node_id("unit/cli/x.py::t") == "tests/unit/cli/x.py::t"

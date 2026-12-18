@@ -138,7 +138,7 @@ def test_csv_multiline_and_blank_assignment_status(tmp_path: Path) -> None:
     path = tmp_path / "company.txt"
     text = (FIXTURE / "compalldelimit.txt").read_text()
     text = text.replace("California Oil Company", "California\nOil Company")
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8", newline="\n")
     assert (
         load_table(path, SCHEMA["tables"]["company"])[0]["BUS_ASC_NAME"]
         == "California\nOil Company"

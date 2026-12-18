@@ -141,6 +141,8 @@ temporary_exceptions:
       - reports/cost/reconciliation.csv
       - reports/cost/sanction_vs_outturn.csv
       - reports/cost/stage_allocations.csv
+      - reports/cost/unit_cost_benchmarks.csv
+      - reports/cost/unit_cost_benchmarks.html
       - reports/field-atlas/onepagers/field-anchor.html
       - reports/field-atlas/onepagers/field-anchor.pdf
       - reports/field-atlas/onepagers/field-big_foot.html

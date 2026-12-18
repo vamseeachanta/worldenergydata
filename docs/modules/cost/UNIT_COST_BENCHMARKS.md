@@ -13,6 +13,7 @@ project IDs behind the statistics. A group with fewer than five projects carries
 | Interface update | 2026-11-12 | Reconcile upstream crosswalk and escalation tables, retain unmatched reasons, add depth marginals and preserve numeric CSV precision. |
 | Bound and provenance correction | 2026-11-12 | Exclude curated lower and upper bounds anywhere in the basis and reject derived tables that disagree with an available nominal source. |
 | Bound matching | 2026-11-13 | Normalise separators and match lower and upper bounds in any case and position, with negation, so separator and case variants are not treated as point costs. |
+| Published outputs | 2026-12-18 | Commit the CSV and HTML built from the curated register, so the figures can be checked against their projects and sources. |
 
 Table 1. Method edition history.
 
@@ -24,10 +25,13 @@ Run from the repository root in the installed workspace environment:
 uv run python -m worldenergydata.cost.benchmarks benchmarks \
   --data-dir data/modules/cost/curated \
   --projects data/modules/cost/curated/sanctioned_projects_2026.csv \
-  --output-dir reports/cost --report-date 2026-11-12
+  --output-dir reports/cost --report-date 2026-12-18
 ```
 
 The command writes `unit_cost_benchmarks.csv` and `unit_cost_benchmarks.html`.
+Both are committed under `reports/cost/`. Rerun the command after a change to
+the curated register, identity or crosswalk tables; the readback tests fail
+until the CSV matches them.
 It validates the inputs and renders the HTML before creating either output.
 An input error exits nonzero and preserves any earlier reports. No nominal mode
 or silent nominal fallback is implemented.
