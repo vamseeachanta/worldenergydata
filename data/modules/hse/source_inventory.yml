@@ -70,14 +70,16 @@ sources:
     terms: US federal government data; no explicit licence statement found
     format: HTML tables and one XLSX per year
     access: public_docs
-    held: partial
-    held_where: importer bsee_statistics_importer_url.py; no dated holding found on external storage
-    held_records: not confirmed
-    held_latest_date: not confirmed
-    held_note: The catalogue URL data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip returned an HTML page, not a zip, on 2026-11-12.
+    held: "yes"
+    held_where: data/modules/hse/incident_statistics/annual_counts.csv
+    held_records: 200
+    held_records_basis: Rows of annual_counts.csv (20 reporting periods, ten categories each); digests in manifest.json beside it.
+    held_records_status: repeatable_from_repository
+    held_latest_date: "2025-12-31"
+    held_note: Published totals for 2007 to 2025; 12 of the yearly workbooks were recounted. The 2019 workbook link serves a web page. The old address data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip also serves a web page.
     refresh: monthly
-    refresh_script: listing page in monthly_sources.yml; yearly workbook parser not written
-    last_run: "2026-11-12"
+    refresh_script: scripts/hse/refresh_incident_statistics.py (run by hand); the listing page is also in monthly_sources.yml
+    last_run: "2026-12-18"
     decision: none
   - id: bsee_investigation_reports
     group: US offshore
