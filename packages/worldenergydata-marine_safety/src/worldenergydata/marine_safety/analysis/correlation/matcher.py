@@ -297,16 +297,6 @@ class IncidentMatcher:
         imo_score = self._match_by_imo(incident1.imo_number, incident2.imo_number)
         if imo_score is not None:
             scores["imo"] = imo_score
-            # If exact IMO match, return immediately with high confidence
-            if imo_score == 1.0:
-                return MatchResult(
-                    incident_id_1=incident1.incident_id,
-                    incident_id_2=incident2.incident_id,
-                    confidence_score=1.0,
-                    match_type=MatchType.IMO,
-                    component_scores={"imo": 1.0},
-                    metadata={"imo_number": incident1.imo_number},
-                )
 
         # Vessel name matching (fuzzy)
         name_score = self._match_by_vessel_name(
@@ -333,8 +323,20 @@ class IncidentMatcher:
         if date_score is not None:
             scores["date"] = date_score
 
-        # Combine scores with weights
-        combined_score = self._combine_scores(scores, self.config.weights)
+        # One ship can have many incidents, and many incidents share a day. A match
+        # needs a date or place in common and one more point of comparison.
+        days_apart = self._days_apart(incident1.incident_date, incident2.incident_date)
+        same_time = (
+            days_apart is not None and days_apart <= self.config.date_tolerance_days
+        )
+        if days_apart is not None and not same_time:
+            combined_score = 0.0
+        elif len(scores) < 2 or not {"date", "location"} & scores.keys():
+            combined_score = 0.0
+        elif imo_score == 1.0 and same_time:
+            combined_score = 1.0
+        else:
+            combined_score = self._combine_scores(scores, self.config.weights)
 
         # Determine primary match type based on highest contributing score
         match_type = self._determine_match_type(scores)
@@ -358,7 +360,7 @@ class IncidentMatcher:
         Match by IMO number (exact match).
 
         IMO numbers are unique vessel identifiers, so an exact match
-        provides 100% confidence.
+        proves the same vessel. It does not prove the same incident.
 
         Args:
             imo1: First IMO number.
@@ -472,21 +474,25 @@ class IncidentMatcher:
         Returns:
             Temporal proximity score (0-1), or None if either date is missing.
         """
-        if date1 is None or date2 is None:
+        days_apart = self._days_apart(date1, date2)
+        if days_apart is None:
             return None
-
-        # Convert datetime to date if needed
-        if isinstance(date1, datetime):
-            date1 = date1.date()
-        if isinstance(date2, datetime):
-            date2 = date2.date()
-
-        days_apart = abs((date1 - date2).days)
 
         if days_apart <= tolerance_days:
             # Linear decay: 1.0 at 0 days, 0.0 at tolerance
             return 1.0 - (days_apart / tolerance_days) if tolerance_days > 0 else 1.0
         return 0.0
+
+    @staticmethod
+    def _days_apart(date1: Optional[date], date2: Optional[date]) -> Optional[int]:
+        """Return the whole days between two dates, or None if either is missing."""
+        if date1 is None or date2 is None:
+            return None
+        if isinstance(date1, datetime):
+            date1 = date1.date()
+        if isinstance(date2, datetime):
+            date2 = date2.date()
+        return abs((date1 - date2).days)
 
     def _combine_scores(
         self, scores: Dict[str, float], weights: Dict[str, float]

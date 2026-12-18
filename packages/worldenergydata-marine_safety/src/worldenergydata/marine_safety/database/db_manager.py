@@ -22,10 +22,7 @@ from worldenergydata.marine_safety.database.models import Base
 from worldenergydata.marine_safety.exceptions import (
     ConnectionError as DBConnectionError,
 )
-from worldenergydata.marine_safety.exceptions import (
-    DatabaseError,
-    QueryError,
-)
+from worldenergydata.marine_safety.exceptions import DatabaseError, QueryError
 
 T = TypeVar("T", bound=Base)
 
@@ -37,9 +34,15 @@ class DatabaseManager:
     Supports both synchronous and asynchronous operations.
     """
 
-    def __init__(self) -> None:
-        """Initialize database manager with configuration"""
+    def __init__(self, db_url: Optional[str] = None) -> None:
+        """Initialize database manager with configuration
+
+        Args:
+            db_url: Database to use instead of the configured one
+                (synchronous sessions only).
+        """
         self.config = get_config().database
+        self._url = db_url or self.config.url
         self._engine: Optional[Any] = None
         self._async_engine: Optional[AsyncEngine] = None
         self._session_factory: Optional[sessionmaker] = None
@@ -49,13 +52,16 @@ class DatabaseManager:
         """Create synchronous SQLAlchemy engine"""
         try:
             engine = create_engine(
-                self.config.url,
+                self._url,
                 poolclass=QueuePool,
                 pool_size=self.config.pool_size,
                 max_overflow=self.config.max_overflow,
                 pool_timeout=self.config.pool_timeout,
                 echo=self.config.echo,
             )
+
+            if engine.dialect.name != "postgresql":
+                return engine
 
             # Set search path to include our schema
             @event.listens_for(engine, "connect")
@@ -276,9 +282,15 @@ def get_db_manager() -> DatabaseManager:
 
 
 # Convenience functions for common operations
-def get_session() -> Generator[Session, None, None]:
-    """Get a database session (convenience function)"""
-    return get_db_manager().session()
+def get_session(db_url: Optional[str] = None) -> Session:
+    """
+    Open a database session. The caller commits and closes it.
+
+    Args:
+        db_url: Database to use instead of the configured one.
+    """
+    manager = DatabaseManager(db_url) if db_url else get_db_manager()
+    return manager.session_factory()
 
 
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:

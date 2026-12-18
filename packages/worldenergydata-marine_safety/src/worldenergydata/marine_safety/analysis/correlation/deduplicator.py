@@ -14,7 +14,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from worldenergydata.marine_safety.analysis.correlation.matcher import (
@@ -27,7 +28,11 @@ from worldenergydata.marine_safety.constants import DataSource
 from worldenergydata.marine_safety.database.models import (
     Incident,
 )
+from worldenergydata.marine_safety.database.models import (
+    IncidentLink as IncidentLinkRecord,
+)
 from worldenergydata.marine_safety.exceptions import (
+    DatabaseError,
     RecordNotFoundError,
 )
 
@@ -215,15 +220,19 @@ class IncidentDeduplicator:
     def find_cross_source_matches(
         self,
         batch_size: int = DEFAULT_BATCH_SIZE,
+        source_agency: Optional[DataSource] = None,
+        limit: Optional[int] = None,
     ) -> Generator[DeduplicationResult, None, DeduplicationMetrics]:
         """
         Find matches across different data sources.
 
         This method identifies incidents from different agencies that may
-        refer to the same real-world event.
+        refer to the same real-world event. Each pair is reported once.
 
         Args:
             batch_size: Number of incidents to process in each batch.
+            source_agency: Compare only this source with the others.
+            limit: Stop after this many incidents.
 
         Yields:
             DeduplicationResult for each incident with cross-source matches.
@@ -239,7 +248,8 @@ class IncidentDeduplicator:
             self._load_existing_links()
 
             # Get all unique source agencies
-            sources = self._get_all_sources()
+            sources = [source_agency] if source_agency else self._get_all_sources()
+            reported: Set[Tuple[int, int]] = set()
             logger.info("Processing cross-source matches for %d sources", len(sources))
 
             # Process each source against all others
@@ -249,12 +259,16 @@ class IncidentDeduplicator:
                 query = self._build_incident_query(source)
                 offset = 0
 
-                while True:
+                while limit is None or metrics.total_incidents_processed < limit:
                     batch = self._fetch_batch(query, offset, batch_size)
                     if not batch:
                         break
 
                     for incident in batch:
+                        if limit is not None and (
+                            metrics.total_incidents_processed >= limit
+                        ):
+                            break
                         metrics.total_incidents_processed += 1
 
                         # Get candidates from other sources
@@ -267,9 +281,14 @@ class IncidentDeduplicator:
                         matches = self.matcher.find_matches(incident, candidates)
 
                         # Filter existing links
-                        new_matches = self._filter_existing_links(
-                            incident.incident_id, matches
-                        )
+                        new_matches = [
+                            match
+                            for match in self._filter_existing_links(
+                                incident.incident_id, matches
+                            )
+                            if self._pair(match) not in reported
+                        ]
+                        reported.update(self._pair(match) for match in new_matches)
 
                         if new_matches:
                             result = DeduplicationResult(
@@ -301,18 +320,19 @@ class IncidentDeduplicator:
         self,
         incident1_id: int,
         incident2_id: int,
-        match_type: MatchType,
+        match_type: MatchType | str,
         confidence: float,
         verified: bool = False,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> IncidentLink:
         """
-        Create a link between two incidents.
+        Store a link between two incidents, or return the one already stored.
 
         Args:
             incident1_id: ID of first incident.
             incident2_id: ID of second incident.
-            match_type: Type of match that identified the relationship.
+            match_type: Type of match that identified the relationship,
+                or "manual".
             confidence: Confidence score (0.0 - 1.0).
             verified: Whether the link has been human-verified.
             metadata: Optional additional metadata.
@@ -337,50 +357,58 @@ class IncidentDeduplicator:
         if incident1_id > incident2_id:
             incident1_id, incident2_id = incident2_id, incident1_id
 
-        # Check if link already exists
-        link_key = (incident1_id, incident2_id)
-        if link_key in self._existing_links:
+        record = self.session.execute(
+            select(IncidentLinkRecord).where(
+                IncidentLinkRecord.incident_id_1 == incident1_id,
+                IncidentLinkRecord.incident_id_2 == incident2_id,
+            )
+        ).scalar_one_or_none()
+        if record is not None:
             logger.warning(
                 "Link already exists between incidents %d and %d",
                 incident1_id,
                 incident2_id,
             )
-            # Return existing link representation
-            return IncidentLink(
-                link_id=None,
-                incident_id_1=incident1_id,
-                incident_id_2=incident2_id,
-                confidence_score=Decimal(str(round(confidence, 2))),
-                match_type=match_type.value,
-                verified=verified,
-                created_at=datetime.utcnow(),
-                metadata_json=metadata or {},
-            )
+            return self._link_from_record(record)
 
-        # Create the link
-        link = IncidentLink(
-            link_id=None,
+        record = IncidentLinkRecord(
             incident_id_1=incident1_id,
             incident_id_2=incident2_id,
             confidence_score=Decimal(str(round(confidence, 2))),
-            match_type=match_type.value,
+            match_type=getattr(match_type, "value", match_type),
             verified=verified,
-            created_at=datetime.utcnow(),
             metadata_json=metadata or {},
         )
-
-        # Store in memory cache
-        self._existing_links.add(link_key)
+        try:
+            self.session.add(record)
+            self.session.commit()
+        except SQLAlchemyError as e:
+            self.session.rollback()
+            raise DatabaseError(f"Could not store the incident link: {e}") from e
+        self._existing_links.add((incident1_id, incident2_id))
 
         logger.info(
             "Created link between incidents %d and %d (confidence: %.2f, type: %s)",
             incident1_id,
             incident2_id,
             confidence,
-            match_type.value,
+            record.match_type,
         )
 
-        return link
+        return self._link_from_record(record)
+
+    @staticmethod
+    def _link_from_record(record: IncidentLinkRecord) -> IncidentLink:
+        return IncidentLink(
+            link_id=record.link_id,
+            incident_id_1=record.incident_id_1,
+            incident_id_2=record.incident_id_2,
+            confidence_score=record.confidence_score,
+            match_type=record.match_type,
+            verified=record.verified,
+            created_at=record.created_at,
+            metadata_json=record.metadata_json or {},
+        )
 
     def get_linked_incidents(self, incident_id: int) -> List[IncidentLink]:
         """
@@ -392,29 +420,17 @@ class IncidentDeduplicator:
         Returns:
             List of IncidentLink objects for all linked incidents.
         """
-        links: List[IncidentLink] = []
-
-        # Search through existing links for this incident
-        for id1, id2 in self._existing_links:
-            if id1 == incident_id or id2 == incident_id:
-                # Create link representation
-                other_id = id2 if id1 == incident_id else id1
-                links.append(
-                    IncidentLink(
-                        link_id=None,
-                        incident_id_1=min(incident_id, other_id),
-                        incident_id_2=max(incident_id, other_id),
-                        confidence_score=Decimal(
-                            "0.0"
-                        ),  # Would need DB query for actual
-                        match_type="unknown",
-                        verified=False,
-                        created_at=datetime.utcnow(),
-                        metadata_json={},
-                    )
+        records = self.session.execute(
+            select(IncidentLinkRecord)
+            .where(
+                or_(
+                    IncidentLinkRecord.incident_id_1 == incident_id,
+                    IncidentLinkRecord.incident_id_2 == incident_id,
                 )
-
-        return links
+            )
+            .order_by(IncidentLinkRecord.link_id)
+        ).scalars()
+        return [self._link_from_record(record) for record in records]
 
     def merge_incident_data(
         self,
@@ -678,12 +694,18 @@ class IncidentDeduplicator:
         return [row[0] for row in result.all()]
 
     def _load_existing_links(self) -> None:
-        """Load existing incident links from memory/cache."""
-        # In a full implementation, this would query the incident_links table
-        # For now, we just ensure the cache is initialized
-        if not hasattr(self, "_existing_links"):
-            self._existing_links = set()
-        logger.debug("Existing links cache: %d entries", len(self._existing_links))
+        """Load the stored incident links."""
+        rows = self.session.execute(
+            select(IncidentLinkRecord.incident_id_1, IncidentLinkRecord.incident_id_2)
+        )
+        self._existing_links = {(first, second) for first, second in rows}
+        logger.debug("Existing links: %d", len(self._existing_links))
+
+    @staticmethod
+    def _pair(match: MatchResult) -> Tuple[int, int]:
+        """Return the two incident IDs, smaller first."""
+        first, second = sorted((match.incident_id_1, match.incident_id_2))
+        return first, second
 
     def _filter_existing_links(
         self, incident_id: int, matches: List[MatchResult]
@@ -691,12 +713,7 @@ class IncidentDeduplicator:
         """Filter out matches that already have links."""
         filtered = []
         for match in matches:
-            # Normalize link key (smaller ID first)
-            key = (
-                min(match.incident_id_1, match.incident_id_2),
-                max(match.incident_id_1, match.incident_id_2),
-            )
-            if key not in self._existing_links:
+            if self._pair(match) not in self._existing_links:
                 filtered.append(match)
         return filtered
 
