@@ -308,7 +308,7 @@ class DashboardCacheManager:
 
     def clear_cache(self):
         """Clear all cache entries."""
-        self.cache.clear()
+        self.cache.flush()
         logger.info("Dashboard cache cleared")
 
     def warm_cache(self, well_ids: List[str] = None, field_names: List[str] = None):
