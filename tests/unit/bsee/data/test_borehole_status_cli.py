@@ -202,3 +202,13 @@ def test_unmatched_sample_order_and_reason_counts():
     assert [r["bottom_lease"] for r in summary["sample"]] == [
         f"G{i:05}" for i in range(20)
     ]
+
+
+def test_written_json_has_the_same_bytes_on_every_platform(tmp_path):
+    """The manifests record these digests, so Windows must not add CR bytes."""
+    import runpy
+
+    root = Path(__file__).resolve().parents[4]
+    script = runpy.run_path(str(root / "scripts/bsee/fetch_borehole_status.py"))
+    script["write_json"](tmp_path / "counts.json", {"TA": 3})
+    assert (tmp_path / "counts.json").read_bytes() == b'{\n  "TA": 3\n}\n'

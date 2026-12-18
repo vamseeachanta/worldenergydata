@@ -75,38 +75,38 @@ All platform structures installed on the Outer Continental Shelf (OCS).
 
 ## 2. Pipeline Permits (PipePermRawData)
 
-All pipeline permits issued for OCS pipelines.
+All pipeline permits issued for OCS pipelines. The archive held two files on
+18 December 2026:
+
+- `mv_pipeperm_segments.txt`: one row per pipeline segment in most cases (19,615
+  rows, 19,522 segment numbers). The `bsee_refresh` job stores this file.
+- `mv_pipeperm_submittals.txt`: permit submittals for those segments. The job
+  does not store it.
 
 ### Fields
 
 | Column | Type | Description |
 |--------|------|-------------|
 | SEGMENT_NUM | str | Pipeline segment number |
-| PPL_SIZE_CODE | str | Outside diameter code (see OD reference) |
-| MAOP_PRSS | float | Maximum Allowable Operating Pressure (psig) |
-| RECV_MAOP_PRSS | float | Received MAOP pressure (psig) |
-| SEG_LENGTH | float | Segment length (miles) |
-| MAX_WTR_DPTH | float | Maximum water depth (feet) |
-| MIN_WTR_DPTH | float | Minimum water depth (feet) |
-| PROD_CODE | str | Product code (see reference) |
-| CATHODIC_CODE | str | Cathodic protection code |
-| CAT_LIFE_TM | float | Cathodic protection design life (years) |
-| BUR_DSGN_FL | str | Burial design flag |
-| LK_DETEC_FL | str | Leak detection flag |
-| BD_PPL_SDV_FL | str | Bidirectional pipeline SDV flag |
-| BD_PPL_FSV_FL | str | Bidirectional pipeline FSV flag |
-| BIDIR_FLAG | str | Bidirectional flow flag |
-| DEP_FLAG | str | Departure flag |
-| STATUS_CODE | str | Pipeline status code |
-| PPL_CONST_DATE | date | Pipeline construction date |
-| INIT_HS_DT | date | Initial hydrocarbon service date |
+| ORIG_ID_NAME, ORIG_AR_CODE, ORIG_BLK_NUM, ORIG_LSE_NUM | str | Origin: facility or point name, area, block and lease |
+| DEST_ID_NAME, DEST_AR_CODE, DEST_BLK_NUM, DEST_LSE_NUM | str | Destination: facility or point name, area, block and lease |
 | APPROVED_DATE | date | Permit approval date |
-| ABAN_DATE | date | Abandonment date |
-| ABAN_APRV_DT | date | Abandonment approval date |
-| ABAN_TYPE | str | Abandonment type |
-| AREA_CODE | str | OCS area code |
-| BLOCK_NUMBER | str | OCS block number |
-| LEASE_NUMBER | str | OCS lease number |
+| INIT_HS_DT | date | Initial hydrostatic test date |
+| STATUS_CODE | str | Pipeline status code |
+| PPL_SIZE_CODE | str | Outside diameter code (see OD reference) |
+| PROD_CODE | str | Product code (see reference) |
+| MAX_WTR_DPTH | float | Maximum water depth (feet) |
+| MAOP_PRSS | float | Maximum Allowable Operating Pressure (psig) |
+| SEG_LENGTH | float | Segment length (feet) |
+| CATHODIC_CODE | str | Cathodic protection code |
+| BIDIR_FLAG | str | Bidirectional flow flag |
+| AUTHCODE | str | Authority code |
+| FACIL_OPERATOR, FACIL_OPERATOR_NAME | str | Operator number and name |
+| ROW_NUMBER, ROW_STATUS_CODE | str | Right-of-way number and status |
+| ROW_HOLDER, ROW_HOLDER_NAME | str | Right-of-way holder number and name |
+| R_REGION_CODE | str | Region code |
+| ABAN_APROV_DT, ABAN_DATE | date | Abandonment approval and abandonment dates |
+| OUT_OF_SERVICE_DATE, TEMP_CESS_DATE, FLUSH_AND_FILL_DATE | date | Out of service, temporary cessation, and flush and fill dates |
 
 ### Pipeline OD Standard Sizes
 

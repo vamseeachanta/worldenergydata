@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Mapping
 from urllib.parse import urlparse
@@ -80,6 +80,10 @@ class CoresOilConversionAudit:
     missing_fields: tuple[str, ...]
     _accepted_entries: tuple[tuple[str, CoresCrudeDensityFactor], ...]
     _defaulted_field_keys: tuple[str, ...]
+    # Missing fields whose barrels are unknown (NaN) rather than an error.
+    _unknown_field_keys: tuple[str, ...] = ()
+    registry_version: str | None = None
+    registry_date: str | None = None
 
     def __post_init__(self) -> None:
         for factor in [*self.used_factors, *(f for _, f in self._accepted_entries)]:
@@ -111,8 +115,37 @@ class CoresOilConversionAudit:
                     f"default key {key!r} not represented in defaulted_fields"
                 )
 
+        missing_keys = {normalize_field_key(name) for name in self.missing_fields}
+        for key in self._unknown_field_keys:
+            if normalize_field_key(key) not in missing_keys:
+                raise ValueError(
+                    f"unknown key {key!r} not represented in missing_fields"
+                )
+
+    def for_field(self, field_name: str) -> CoresOilConversionAudit:
+        """Return the part of this audit that covers one field."""
+        key = normalize_field_key(field_name)
+        entries = tuple(
+            entry
+            for entry in self._accepted_entries
+            if normalize_field_key(entry[0]) == key
+        )
+
+        def only(names: tuple[str, ...]) -> tuple[str, ...]:
+            return tuple(name for name in names if normalize_field_key(name) == key)
+
+        return replace(
+            self,
+            used_factors=tuple(factor for _, factor in entries),
+            defaulted_fields=only(self.defaulted_fields),
+            missing_fields=only(self.missing_fields),
+            _accepted_entries=entries,
+            _defaulted_field_keys=only(self._defaulted_field_keys),
+            _unknown_field_keys=only(self._unknown_field_keys),
+        )
+
     def bbl_per_tonne_for_field(self, field_name: str) -> float:
-        """Return cited/default factor for a parsed CORES field."""
+        """Return the cited or default factor, or NaN for a documented gap."""
         key = normalize_field_key(field_name)
         for entry_key, factor in self._accepted_entries:
             if normalize_field_key(entry_key) == key:
@@ -121,6 +154,8 @@ class CoresOilConversionAudit:
                 return factor.bbl_per_tonne
         if key in {normalize_field_key(name) for name in self.defaulted_fields}:
             return DEFAULT_OIL_BBL_PER_TONNE
+        if key in {normalize_field_key(name) for name in self._unknown_field_keys}:
+            return float("nan")
         raise CoresDensityCoverageError(f"missing density factor for {field_name}")
 
     @property
@@ -240,13 +275,29 @@ def load_crude_density_factors(
     return factors
 
 
+def load_source_gap_fields(path: Path | None = None) -> tuple[str, ...]:
+    """Return the fields the registry lists as having no accepted factor."""
+    with Path(path or _default_registry_path()).open(encoding="utf-8") as fh:
+        gaps = json.load(fh).get("source_gap_fields", [])
+    if not isinstance(gaps, list) or not all(
+        isinstance(name, str) and name.strip() for name in gaps
+    ):
+        raise ValueError("source_gap_fields must be a list of field names")
+    return tuple(gaps)
+
+
 def build_oil_conversion_audit(
     field_names: Iterable[str],
     factors: Mapping[str, CoresCrudeDensityFactor],
     *,
     allow_default_density: bool = False,
+    source_gap_fields: Iterable[str] = (),
 ) -> CoresOilConversionAudit:
-    """Resolve cited factors and exact missing/defaulted field lists."""
+    """Resolve cited factors and exact missing/defaulted field lists.
+
+    A field in ``source_gap_fields`` without an accepted factor is listed as
+    missing and converts to NaN. Any other uncovered field is still an error.
+    """
     if not isinstance(allow_default_density, bool):
         raise ValueError("allow_default_density must be boolean")
     normalized_factors = {normalize_field_key(k): v for k, v in factors.items()}
@@ -254,6 +305,8 @@ def build_oil_conversion_audit(
     entries: list[tuple[str, CoresCrudeDensityFactor]] = []
     defaulted: list[str] = []
     missing: list[str] = []
+    unknown: list[str] = []
+    gap_keys = {normalize_field_key(name) for name in source_gap_fields}
 
     for field_name in field_names:
         key = normalize_field_key(field_name)
@@ -263,6 +316,8 @@ def build_oil_conversion_audit(
             entries.append((str(field_name), factor))
         elif allow_default_density:
             defaulted.append(str(field_name))
+        elif key in gap_keys:
+            unknown.append(str(field_name))
         else:
             missing.append(str(field_name))
 
@@ -273,9 +328,10 @@ def build_oil_conversion_audit(
     return CoresOilConversionAudit(
         used_factors=tuple(used),
         defaulted_fields=tuple(defaulted),
-        missing_fields=tuple(missing),
+        missing_fields=tuple(unknown),
         _accepted_entries=tuple(entries),
         _defaulted_field_keys=tuple(normalize_field_key(name) for name in defaulted),
+        _unknown_field_keys=tuple(normalize_field_key(name) for name in unknown),
     )
 
 

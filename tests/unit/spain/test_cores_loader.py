@@ -1,5 +1,7 @@
 """Spain CORES production loader tests (#763a)."""
 
+from email.utils import parsedate_to_datetime
+
 import pandas as pd
 import pytest
 
@@ -440,7 +442,9 @@ def test_fixture_loader_carries_direct_source_provenance():
 
     assert metadata["source_url"].endswith("/crude-oil-production.xlsx")
     assert metadata["statistics_page"] == "https://www.cores.es/en/estadisticas"
-    assert metadata["source_updated_date"] == "2026-06-12"
+    modified = parsedate_to_datetime(metadata["workbooks"]["oil"]["last_modified"])
+    assert metadata["source_updated_date"] == modified.date().isoformat()
+    assert metadata["source_updated_date"] >= "2026-12-14"
     assert set(out["field_name"]) == {"Ayoluengo"}
     assert out["oil_bbl"].gt(0).any()
 

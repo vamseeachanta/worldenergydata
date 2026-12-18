@@ -379,7 +379,7 @@
   "snapshots": {
     "bsee/leases": {
       "record_count": 20,
-      "retrieved_at_utc": "2026-10-11T19:45:00.888341Z",
+      "retrieved_at_utc": "2026-12-18T20:00:50.423578Z",
       "freshness_status": "unknown",
       "source_manifest": "data/modules/bsee/leases/source_manifest.json"
     }
