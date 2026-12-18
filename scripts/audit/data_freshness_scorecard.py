@@ -114,10 +114,46 @@ def _snapshots(project_root: Path) -> dict[str, Any]:
     }
 
 
+def _output_directories(project_root: Path) -> dict[str, str]:
+    """Return each scheduled module's output path below the data folder."""
+    contract = _load_json(project_root / "data/source-refresh-acceptance-contract.json")
+    directories: dict[str, str] = {}
+    for row in contract.get("sources", []):
+        output = row.get("scheduler_output_dir") or ""
+        if output.startswith("data/"):
+            for key in ("materialized_module_id", "module_id"):
+                if row.get(key):
+                    directories[row[key]] = output.removeprefix("data/")
+    return directories
+
+
+def _refresh_record(
+    project_root: Path, module_id: str, data_root: Path | None, output: str | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return (metadata, manifest), preferring a run stored in ``data_root``.
+
+    The pair always comes from one folder, so counts and dates describe one run.
+    """
+    if data_root is not None:
+        external = data_root / (output or f"modules/{module_id}")
+        manifest = _load_json(external / "manifest.json")
+        if manifest:
+            return _load_json(external / "_metadata.json"), manifest
+    local = project_root / "data" / "modules" / module_id
+    return _load_json(local / "_metadata.json"), _load_json(local / "manifest.json")
+
+
 def build_scorecard(
-    project_root: Path, report_date: str | None = None
+    project_root: Path,
+    report_date: str | None = None,
+    data_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Build a module-keyed freshness scorecard from local catalog artifacts."""
+    """Build a module-keyed freshness scorecard.
+
+    Refreshed data is kept outside git. ``data_root`` is the folder named by
+    WORLDENERGYDATA_DATA_DIR during the refresh; without it, only records inside
+    the checkout count.
+    """
     report_date = report_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     module_manifest = _module_records(_load_yaml(project_root / "module-manifest.yaml"))
     catalog_modules = _catalog_modules(
@@ -125,13 +161,14 @@ def build_scorecard(
     )
     module_ids = sorted(set(module_manifest) | set(catalog_modules))
 
+    outputs = _output_directories(project_root)
     modules: dict[str, dict[str, Any]] = {}
     for module_id in module_ids:
         manifest_entry = module_manifest.get(module_id, {})
         catalog_entry = catalog_modules.get(module_id, {})
-        module_dir = project_root / "data" / "modules" / module_id
-        metadata = _load_json(module_dir / "_metadata.json")
-        scheduler_manifest = _load_json(module_dir / "manifest.json")
+        metadata, scheduler_manifest = _refresh_record(
+            project_root, module_id, data_root, outputs.get(module_id)
+        )
         datasets = catalog_entry.get("datasets", []) or []
         dataset_count = len(datasets)
         record_count = metadata.get("record_count")
@@ -199,7 +236,7 @@ def write_markdown(scorecard: dict[str, Any], output_path: Path) -> None:
                 fixture_readiness=entry.get("fixture_readiness", "none"),
             )
         )
-    output_path.write_text("\n".join(lines) + "\n")
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def _default_report_path(project_root: Path, report_date: str) -> Path:
@@ -214,6 +251,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d")
     )
+    parser.add_argument(
+        "--data-root",
+        type=Path,
+        help="external data folder used by the refresh jobs (holds modules/)",
+    )
     parser.add_argument("--report-output", type=Path)
     parser.add_argument("--json-output", type=Path)
     parser.add_argument("--check", action="store_true")
@@ -224,11 +266,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     project_root = args.project_root.resolve()
-    scorecard = build_scorecard(project_root, report_date=args.date)
+    if args.data_root is not None and not args.data_root.is_dir():
+        raise SystemExit("--data-root is not a folder")
+    scorecard = build_scorecard(
+        project_root, report_date=args.date, data_root=args.data_root
+    )
 
     json_output = args.json_output or project_root / "data" / "freshness-scorecard.json"
     json_output.parent.mkdir(parents=True, exist_ok=True)
-    json_output.write_text(json.dumps(scorecard, indent=2) + "\n")
+    json_output.write_text(
+        json.dumps(scorecard, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
 
     report_output = args.report_output or _default_report_path(project_root, args.date)
     write_markdown(scorecard, report_output)

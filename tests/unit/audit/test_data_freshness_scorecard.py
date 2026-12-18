@@ -148,9 +148,9 @@ def _assert_fixture_consistency(root: Path, scorecard: dict) -> None:
             assert nonempty, module_id
     for module_id, declaration in declarations.items():
         if declaration:
-            assert (
-                scorecard["modules"][module_id]["fixture_readiness"] == "packaged"
-            ), module_id
+            assert scorecard["modules"][module_id]["fixture_readiness"] == "packaged", (
+                module_id
+            )
 
 
 def test_fixture_readiness_is_independent_of_statuses_and_counts(tmp_path: Path):
@@ -434,3 +434,68 @@ def test_bsee_lease_snapshot_has_its_own_retrieval_date(tmp_path: Path):
     report = tmp_path / "scorecard.md"
     write_markdown(scorecard, report)
     assert f"bsee/leases (20 records) {retrieved[:10]}" in report.read_text()
+
+
+def _write_external_run(data_root: Path, output: str, status: str = "success") -> None:
+    folder = data_root / output
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "last_success_ts": "2026-06-08T09:00:00+00:00",
+                "refresh_interval_days": 30,
+                "status": status,
+            }
+        )
+    )
+    (folder / "_metadata.json").write_text(
+        json.dumps({"last_refresh": "2026-06-08T09:00:00+00:00", "record_count": 99})
+    )
+
+
+def test_data_root_counts_runs_stored_outside_the_checkout(tmp_path: Path):
+    """The contract maps a module to its output folder; other modules keep theirs."""
+    project, data_root = tmp_path / "repo", tmp_path / "external"
+    _write_project(project)
+    (project / "data/source-refresh-acceptance-contract.json").write_text(
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "module_id": "rrc_source",
+                        "materialized_module_id": "texas_rrc",
+                        "scheduler_output_dir": "data/texas/production",
+                    }
+                ]
+            }
+        )
+    )
+    _write_external_run(data_root, "texas/production")
+
+    without = build_scorecard(project, report_date="2026-06-08")["modules"]
+    with_root = build_scorecard(project, report_date="2026-06-08", data_root=data_root)[
+        "modules"
+    ]
+
+    assert without["texas_rrc"]["freshness_status"] == "missing"
+    assert with_root["texas_rrc"]["freshness_status"] == "fresh"
+    assert with_root["texas_rrc"]["record_count"] == 99
+    assert with_root["texas_rrc"]["scheduler_last_success_ts"].startswith("2026-06-08")
+    assert with_root["bsee"] == without["bsee"]
+
+
+def test_failed_external_run_is_stale(tmp_path: Path):
+    project, data_root = tmp_path / "repo", tmp_path / "external"
+    _write_project(project)
+    _write_external_run(data_root, "modules/texas_rrc", status="failed")
+
+    modules = build_scorecard(project, "2026-06-08", data_root)["modules"]
+
+    assert modules["texas_rrc"]["freshness_status"] == "stale"
+
+
+def test_main_rejects_a_data_root_that_does_not_exist(tmp_path: Path):
+    _write_project(tmp_path)
+    with pytest.raises(SystemExit, match="not a folder"):
+        main(["--project-root", str(tmp_path), "--data-root", str(tmp_path / "absent")])
+    assert not (tmp_path / "data" / "freshness-scorecard.json").exists()
