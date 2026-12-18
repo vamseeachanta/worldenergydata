@@ -224,3 +224,13 @@ def test_source_pages_are_official_and_not_the_retired_zip_addresses():
 
     for source_id, entry in load_source_catalog().items():
         assert not entry["source_url"].endswith(".zip"), source_id
+
+
+def test_wellbore_query_selects_the_monthly_file_not_the_2020_copy():
+    import re
+
+    from worldenergydata.texas_rrc.source_catalog import load_source_catalog
+
+    pattern = load_source_catalog()["wellbore_query"]["remote_filename_pattern"]
+    assert re.fullmatch(pattern, "OG_WELLBORE_EWA_Report_2026-12-02.csv")
+    assert not re.fullmatch(pattern, "OG_WELLBORE_EWA_Report.csv")

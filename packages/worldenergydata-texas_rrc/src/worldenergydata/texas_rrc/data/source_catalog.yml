@@ -18,6 +18,9 @@ sources:
     download_url: "https://mft.rrc.texas.gov/link/650649b7-e019-4d77-a8e0-d118d6455381"
     download_strategy: "official_godrive_file"
     snapshot_filename: "OG_WELLBORE_EWA_Report.csv"
+    # RRC also lists an undated file of that name, last changed on 2 Dec 2020.
+    # The monthly file carries its date in the name; the newest one is taken.
+    remote_filename_pattern: 'OG_WELLBORE_EWA_Report_(\d{4}-\d{2}-\d{2})\.csv'
     format: "zip_ascii"
     refresh_cadence: "monthly_beginning"
     raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query"

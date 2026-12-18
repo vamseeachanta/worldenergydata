@@ -12,6 +12,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 from worldenergydata.texas_rrc.godrive import (
     GoDriveDirectoryEntry,
+    latest_dated_filename,
     parse_godrive_directory_page,
     parse_godrive_file_form,
     parse_godrive_partial_directory_page,
@@ -36,6 +37,7 @@ class DownloadedArtifact:
     effective_url: str
     checksum_sha256: str
     byte_size: int
+    remote_filename: str | None = None
 
 
 class RetryableDownloadError(ValueError):
@@ -78,8 +80,10 @@ class UrlLibTransport:
         url: str,
         output_path: Path,
         expected_filename: str,
+        dated_pattern: str | None = None,
     ) -> DownloadedArtifact:
-        opener = build_opener(HTTPCookieProcessor(CookieJar()))
+        """Download one named file, or the newest one matching ``dated_pattern``."""
+        opener = self._opener_factory()
         landing_request = Request(
             url,
             headers={"User-Agent": "worldenergydata-texas-rrc/1.0"},
@@ -87,6 +91,8 @@ class UrlLibTransport:
         with opener.open(landing_request, timeout=60) as landing_response:
             html_text = landing_response.read().decode("utf-8", errors="replace")
 
+        if dated_pattern:
+            expected_filename = latest_dated_filename(html_text, dated_pattern)
         form = parse_godrive_file_form(html_text, expected_filename)
         post_data = urlencode(
             {
@@ -270,6 +276,7 @@ class UrlLibTransport:
             effective_url=response.geturl(),
             checksum_sha256=sha256.hexdigest(),
             byte_size=byte_size,
+            remote_filename=expected_filename,
         )
 
     @staticmethod
