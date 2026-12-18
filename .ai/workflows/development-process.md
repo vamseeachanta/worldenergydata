@@ -1,118 +1,55 @@
-# Development Process
+# Development process
 
-## Specification-Driven Development
+How a change gets from an issue to a pull request in this repository. The
+[repository contract](../../AGENTS.md) comes first wherever the two differ.
 
-### 1. Start with Specification
-- All features begin with a specification in `specs/` directory
-- Use specification templates from `specs/templates/`
-- Include acceptance criteria and technical requirements
-- Review and approve specifications before implementation
+## 1. Understand the issue
 
-### 2. Design Phase
-- Review existing similar modules for patterns
-- Identify required configuration parameters
-- Plan YAML configuration structure
-- Design module interface and API
+- Read the issue, its comments and any reviewed plan on it.
+- Check whether the work is already done on main.
+- Find the code in the [system overview](../system-overview/README.md) and look for
+  an existing module to extend.
+- Larger work can use the [issue workflow](implementation/README.md).
 
-### 3. Implementation Phase
-- Create/update YAML configuration templates
-- Implement core analysis logic
-- Add comprehensive error handling
-- Follow architecture patterns in `.ai/code-guidance/`
+## 2. Write the test first
 
-### 4. Testing Phase
-- Write unit tests with mocks for external dependencies
-- Create integration tests with sample configurations
-- Test error conditions and edge cases
-- Validate against specification acceptance criteria
+- Add a failing test under `tests/` that shows the intended behaviour.
+- Replace network access with fixtures or mocks.
+- Cover the error cases. Missing data should raise or be reported, not become zero.
 
-### 5. Documentation Phase
-- Update module documentation
-- Add usage examples
-- Update CLAUDE.md if needed
-- Document any new configuration options
+The [test collection guide](../../docs/development/test-collection.md) explains which
+tests are collected and how packages are imported.
 
-## Code Review Process
+## 3. Make the change
 
-### Before Creating PR
+- Keep it within the scope of the issue.
+- Add no dependency outside `uv.lock` unless the issue asks for one.
+- Update the documentation the change makes wrong.
+
+## 4. Check it
+
 ```bash
-# Format and lint
-black src/ tests/
-isort src/ tests/
-ruff check src/ tests/
-
-# Type check
-mypy src/
-
-# Run tests
-pytest tests/
-
-# Check for security issues
-# Review changes against specification
+uv run --extra dev black src/ tests/
+uv run --extra dev isort src/ tests/
+uv run --extra dev flake8 src/
+uv run python -m pytest tests/path/to/affected_tests
 ```
 
-### PR Requirements
-- Link to relevant specification
-- Include test coverage
-- Pass all automated checks
-- Update documentation as needed
-- Follow commit message conventions
+The [hook configuration](../../.pre-commit-config.yaml) lists every local check,
+including the security, secret and file checks. Tool settings are in the
+[package configuration](../../pyproject.toml).
 
-## Release Process
+## 5. Open a pull request
 
-### Version Management
-- Use `bumpver` for version updates
-- Follow semantic versioning
-- Update changelog for significant changes
+- Use a title with a semantic prefix, such as `fix(eia): ...`.
+- Open the description with the result, then link the issue and list the checks run.
+- State anything left undone.
 
-### Deployment
-```bash
-# Build package
-python -m build
+Pull requests run the tests of the touched modules. The full suite runs every night
+on main. Both are defined in the [workflow folder](../../.github/workflows/).
 
-# Test in staging environment
-# Deploy to PyPI (when ready)
-twine upload dist/*
-```
+## Releases
 
-## Quality Gates
-
-### Automated Checks
-- Code formatting (black, isort)
-- Linting (ruff)
-- Type checking (mypy)
-- Test coverage (pytest)
-- Security scanning
-
-### Manual Review
-- Specification compliance
-- Code review by domain expert
-- Integration testing
-- Documentation review
-
-## GitHub Issue Implementation Workflow
-
-### Issue-Driven Development
-1. **Issue Analysis**: Use `.ai/workflows/implementation/issue-planning.md`
-2. **Implementation Tracking**: Follow `.ai/workflows/implementation/implementation-tracking.md`
-3. **Change Documentation**: Apply `.ai/workflows/implementation/change-documentation.md`
-4. **Implementation Summary**: Create using `.ai/workflows/implementation/implementation-summary.md`
-
-### Integration with Specifications
-- Link GitHub issues to relevant specifications
-- Create new specifications for significant features
-- Update existing specifications based on implementation learnings
-- Maintain traceability from issue → spec → implementation
-
-## Continuous Integration
-
-### Pre-commit Hooks
-- Format code automatically
-- Run basic linting
-- Check for secrets/sensitive data
-
-### CI Pipeline
-- Run full test suite
-- Check code quality metrics
-- Build and test package
-- Generate documentation
+The [release workflow](../../.github/workflows/release.yml) validates, tests and
+builds a release. It starts from a `v*.*.*` tag or by hand. A release is the
+maintainer's decision, not a step in an ordinary change.
