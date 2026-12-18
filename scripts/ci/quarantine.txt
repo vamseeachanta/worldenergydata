@@ -41,10 +41,6 @@ tests/integration/test_data_symlink.py::test_relocated_subtrees_resolve_to_ace
 tests/integration/test_data_symlink.py::test_bsee_bin_accessible_via_symlink
 tests/integration/test_data_symlink.py::test_hse_raw_accessible_via_symlink
 
-# CLI smoke subprocesses exceed their 20 s budget on loaded hosts — issue #1804
-tests/unit/cli/test_cli_smoke.py::test_root_help_info_and_version_are_bounded_safe
-tests/unit/cli/test_cli_smoke.py::test_info_lists_all_registered_public_subapps
-
 # examples/README.md does not list two example scripts — issue #1804
 tests/unit/cli/test_docs_coverage.py::TestExamplesReadmeSafetyMatrix::test_all_py_examples_listed
 
