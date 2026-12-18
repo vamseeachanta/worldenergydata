@@ -85,7 +85,9 @@ def test_split_groups_hold_one_line_type_each(split_figure):
 
 
 def test_split_draws_means_beneath_the_yearly_points(split_figure):
-    order = [g.get("data-series") for g in _svg(split_figure).iter() if g.get("data-series")]
+    order = [
+        g.get("data-series") for g in _svg(split_figure).iter() if g.get("data-series")
+    ]
     assert order == ["1", "3", "0", "2"]
 
 
@@ -111,8 +113,14 @@ def test_split_rejects_figures_without_both_line_types():
             _split(**options)
     with pytest.raises(ValueError, match="split legend"):
         make_figure(
-            "1D", "Bars", "Count per year", "count", [(A, "a"), (B, "b")], "Note.",
-            kind="stacked_bar", legend="split",
+            "1D",
+            "Bars",
+            "Count per year",
+            "count",
+            [(A, "a"), (B, "b")],
+            "Note.",
+            kind="stacked_bar",
+            legend="split",
         )
     with pytest.raises(ValueError, match="legend"):
         _split_bad = make_figure(
@@ -128,8 +136,12 @@ def _appendix(tmp_path, hover):
     ]
     rows += [dict(group="a", year=y, value=3) for y in range(2016, 2026)]
     panels = make_figure(
-        "E3", "Rate panels", "Approvals per well", "rate",
-        [(f"d|{band}", "Approvals per well") for band in BANDS], "Note.",
+        "E3",
+        "Rate panels",
+        "Approvals per well",
+        "rate",
+        [(f"d|{band}", "Approvals per well") for band in BANDS],
+        "Note.",
     )
     panels.update(role="appendix", layout="4x1_shared_x", panel_by="depth_band")
     del panels["interactive"]
@@ -139,8 +151,9 @@ def _appendix(tmp_path, hover):
         make_figure("1A", "Count", "Count per year", "count", [("a", "A")], "Note"),
         panels,
     ]
-    write_figures(tmp_path, figures, with_trends(rows).to_dict("records"),
-                  xlabel="Calendar year")
+    write_figures(
+        tmp_path, figures, with_trends(rows).to_dict("records"), xlabel="Calendar year"
+    )
     return _svg(tmp_path, "figure-e3.svg")
 
 
@@ -150,11 +163,17 @@ def test_appendix_hover_titles_every_marker_with_its_values(tmp_path):
     assert len(markers) == 40
     titles = {(m.get("data-year"), m.find("s:title", NS).text) for m in markers}
     # 2018 in the deepest band: 3 * 0.125 + (2018 % 3) / 3 = 0.375 + 0.667 = 1.042.
-    assert ("2018", "Approvals per well (1,500 m and deeper), 2018. "
-            "Annual value 1.042. Five year mean unavailable.") in titles
+    assert (
+        "2018",
+        "Approvals per well (1,500 m and deeper), 2018. "
+        "Annual value 1.042. Five year mean unavailable.",
+    ) in titles
     # 2020 in the shallowest band: mean of 2016 to 2020 = (0+1/3+2/3+0+1/3)/5 = 0.267.
-    assert any(t.startswith("Approvals per well (Under 100 m), 2020. Annual value 0.333.")
-               and t.endswith("Five year mean 0.267.") for _, t in titles)
+    assert any(
+        t.startswith("Approvals per well (Under 100 m), 2020. Annual value 0.333.")
+        and t.endswith("Five year mean 0.267.")
+        for _, t in titles
+    )
 
 
 def test_appendix_without_hover_has_no_marker_titles(tmp_path):

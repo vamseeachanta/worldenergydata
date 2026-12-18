@@ -187,7 +187,7 @@ def test_round_trip_from_one_csv(charts, tmp_path):
             assert path.get("d").count("M") == 2
             if number in YEARLY_ONLY:
                 assert g.find("{*}path[@class='trend']") is None
-    first ={p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    first = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
     charts.write_figures(tmp_path)
     assert first == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
@@ -392,7 +392,10 @@ def test_1b_axis_stops_at_500():
 def test_depth_pairs_split_yearly_values_from_their_means(yearly, means, metric):
     """Owner notes 2, 3 and 5: one figure of yearly values, one of 5 year means."""
     figures, rows = _manifest(), _counts()
-    for number, kind, other in ((yearly, "annual", "trend"), (means, "trend", "annual")):
+    for number, kind, other in (
+        (yearly, "annual", "trend"),
+        (means, "trend", "annual"),
+    ):
         fig = figures[number]
         assert fig["groups"] == [f"{metric}|{band}" for band in BANDS]
         root = ET.parse(YEARLY / fig["svg"]).getroot()
@@ -565,7 +568,9 @@ def test_appendix_markers_carry_their_csv_values_on_hover(number):
     fig, rows = _manifest()[number], _counts()
     assert fig.get("hover") is True
     root = ET.parse(YEARLY / fig["svg"]).getroot()
-    markers = [c for c in root.iter("{http://www.w3.org/2000/svg}circle") if c.get("data-year")]
+    markers = [
+        c for c in root.iter("{http://www.w3.org/2000/svg}circle") if c.get("data-year")
+    ]
     # Each (legend label, band) pair names exactly one plotted group.
     keys = {(lab, g.split("|")[1]): g for lab, g in zip(fig["labels"], fig["groups"])}
     assert len(keys) == len(fig["groups"])
@@ -582,6 +587,8 @@ def test_appendix_markers_carry_their_csv_values_on_hover(number):
         name, band = name_band.rsplit(" (", 1)
         key = keys[name, band]
         cell = rows[(*key.split("|"), int(m.get("data-year")))]
-        shown = float(re.search(r"Annual value ([0-9,.]+)\.", text).group(1).replace(",", ""))
+        shown = float(
+            re.search(r"Annual value ([0-9,.]+)\.", text).group(1).replace(",", "")
+        )
         # Three decimals: within half a unit of the third place (0.3325 shows 0.333).
         assert abs(shown - float(cell["value"])) <= 5e-4 + 1e-12
