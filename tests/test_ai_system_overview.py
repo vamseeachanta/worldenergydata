@@ -1,4 +1,4 @@
-"""Keep the system overview's inline local links and source map usable."""
+"""Keep the local links in the AI guidance and its source map usable."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OVERVIEW = REPO_ROOT / ".ai/system-overview/README.md"
+GUIDELINES = REPO_ROOT / ".ai/AI_GUIDELINES.md"
+PROCESS = REPO_ROOT / ".ai/workflows/development-process.md"
 INLINE_LINK = re.compile(r"(?<!!)\[[^\]\n]+\]\(([^\s)]+)\)")
 ENTRY_POINTS = (
     "src/worldenergydata",
@@ -35,8 +37,28 @@ def _local_targets(document: Path, root: Path) -> set[Path]:
     return targets
 
 
-def test_overview_local_links_resolve():
-    _local_targets(OVERVIEW, REPO_ROOT)
+@pytest.mark.parametrize(
+    "document", [OVERVIEW, GUIDELINES, PROCESS], ids=lambda path: path.name
+)
+def test_guidance_local_links_resolve(document):
+    _local_targets(document, REPO_ROOT)
+
+
+def test_process_commands_use_declared_tools():
+    commands = re.findall(
+        r"^uv run --extra dev (\S+)", PROCESS.read_text(encoding="utf-8"), re.M
+    )
+    hooks = (REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert commands, "process must show the lint commands"
+    for tool in commands:
+        assert f"entry: uv run --extra dev {tool}\n" in hooks
+
+
+def test_guidance_names_no_absent_folder():
+    for document in (GUIDELINES, PROCESS):
+        text = document.read_text(encoding="utf-8")
+        for folder in ("specs/", ".ai/code-guidance/", "assetutilities/"):
+            assert (REPO_ROOT / folder).exists() or folder not in text
 
 
 @pytest.mark.parametrize("entry_point", ENTRY_POINTS)

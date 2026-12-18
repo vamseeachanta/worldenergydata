@@ -45,10 +45,8 @@ The [development index](../../docs/development/index.md) provides additional
 background. Setup commands and tool claims in older prose need to be checked
 against the package and hook configurations before use.
 
-## Remaining documentation drift
+## Related guidance
 
-The broader [AI guidelines](../AI_GUIDELINES.md) and
-[development workflow](../workflows/development-process.md) remain follow-up work
-under issue #48. Their older tool and instruction-file references are not
-endorsed by this index. This update covers the system overview only; it does not
-establish that all repository guidance is current.
+- [Development process](../workflows/development-process.md): from issue to pull
+  request.
+- [AI guidelines](../AI_GUIDELINES.md): writing style.
