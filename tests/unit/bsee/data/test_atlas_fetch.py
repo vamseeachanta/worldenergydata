@@ -237,6 +237,7 @@ def test_script_manifest_write_is_explicit_and_attribution_deterministic(
         reuse=True,
         update_manifest=update,
         mdb_export="mdb-export",
+        edition=2023,
     )
     monkeypatch.setattr(fetch_sands_atlas, "parse_args", lambda _: args)
     fetch_sands_atlas.main()
@@ -276,6 +277,7 @@ def test_script_rejects_withheld_roster_before_source_reads_or_writes(
         reuse=True,
         update_manifest=True,
         mdb_export="mdb-export",
+        edition=2023,
     )
     monkeypatch.setattr(fetch_sands_atlas, "parse_args", lambda _: args)
     with pytest.raises(DatasetUnavailableError, match="redistribution-terms review"):
@@ -307,6 +309,7 @@ def test_script_digest_difference_exits_without_rewriting_manifest(
         reuse=True,
         update_manifest=False,
         mdb_export="mdb-export",
+        edition=2023,
     )
     monkeypatch.setattr(fetch_sands_atlas, "parse_args", lambda _: args)
     with pytest.raises(SystemExit) as error:
@@ -483,3 +486,99 @@ def test_transport_pins_host_headers_closes_and_rejects_redirect(monkeypatch):
     with pytest.raises(HTTPError):
         atlas_fetch._request_bytes(atlas_fetch.SOURCE_PAGE)
     assert len(calls) == len(closed) == 2
+
+
+SCHEMA_2024 = SCHEMA.parent.parent / "2024/schema.json"
+
+
+def atlas_workbook(drop=None, edition=2024):
+    """Build a synthetic archive with one row per sheet, as Excel types."""
+    import datetime
+
+    import openpyxl
+
+    tables = json.loads(SCHEMA_2024.read_text(encoding="utf-8"))["tables"]
+    example = {
+        "identifier": 422130,
+        "number": 0.5,
+        "string": "0982",
+        "datetime": datetime.datetime(2001, 12, 31),
+    }
+    workbook = openpyxl.Workbook()
+    workbook.remove(workbook.active)
+    for name, columns in tables.items():
+        if name != drop:
+            sheet = workbook.create_sheet(name)
+            sheet.append([column["name"] for column in columns])
+            sheet.append([example[column["type"]] for column in columns])
+            sheet.append([None] * len(columns))
+    workbook.create_sheet("2024xref_oper-comp").append(["FIELD_NAME_CODE"])
+    content, archive = io.BytesIO(), io.BytesIO()
+    workbook.save(content)
+    with zipfile.ZipFile(archive, "w") as stream:
+        stream.writestr(f"{edition} Atlas Update.xlsx", content.getvalue())
+        stream.writestr(f"{edition} Atlas Update.accdb", b"synthetic")
+    return archive.getvalue()
+
+
+def serve(monkeypatch, archive):
+    base = "https://www.data.bsee.gov/GGStudies/Files/"
+    link = base + "2024%20Atlas%20Update.zip"
+    page = f'<a href="{link}">a</a><a href="{base}2023%20Atlas%20Update.zip">b</a>'
+    responses = {
+        atlas_fetch.SOURCE_PAGE: page.encode(),
+        atlas_fetch.TERMS_URL: b"synthetic disclaimer",
+        link: archive,
+    }
+    monkeypatch.setattr(atlas_fetch, "_request_bytes", responses.__getitem__)
+
+    def no_program(*args, **kwargs):
+        pytest.fail("the workbook editions must not start another program")
+
+    monkeypatch.setattr(atlas_fetch.subprocess, "run", no_program)
+
+
+def test_2024_edition_reads_the_workbook_without_another_program(tmp_path, monkeypatch):
+    serve(monkeypatch, atlas_workbook())
+    manifest = atlas_fetch.fetch_atlas(tmp_path, SCHEMA_2024, edition=2024)
+    assert manifest["edition"] == 2024
+    assert manifest["row_counts"] == {
+        "2024sands": 1,
+        "2024plays": 1,
+        "2024chronozones": 1,
+    }
+    (sand,) = atlas_fetch.load_atlas(tmp_path, SCHEMA_2024)["2024sands"]
+    assert sand["SN_FORMSAND"] == "422130"
+    assert sand["PLAY_NUM"] == "0982"
+    assert sand["POROSITY"] == 0.5
+    assert sand["SDDATE"] == "2001-12-31T00:00:00"
+    assert b"\r" not in (tmp_path / "2024plays.csv").read_bytes()
+    verify_retained_files(tmp_path, manifest)
+
+
+@pytest.mark.parametrize(
+    "archive,message",
+    [
+        (lambda: atlas_workbook(drop="2024plays"), "lacks sheet 2024plays"),
+        (lambda: atlas_workbook(edition=2023), "expected one Atlas workbook"),
+    ],
+)
+def test_changed_2024_archive_is_rejected(tmp_path, monkeypatch, archive, message):
+    serve(monkeypatch, archive())
+    with pytest.raises(ValueError, match=message):
+        atlas_fetch.fetch_atlas(tmp_path, SCHEMA_2024, edition=2024)
+    assert not (tmp_path / "manifest.json").exists()
+
+
+def test_unknown_edition_is_rejected_before_any_request(tmp_path):
+    with pytest.raises(ValueError, match="unsupported Atlas edition"):
+        atlas_fetch.fetch_atlas(tmp_path / "new", SCHEMA_2024, edition=2031)
+    assert not (tmp_path / "new").exists()
+
+
+def test_attribution_needs_the_2023_edition(tmp_path, monkeypatch, capsys):
+    argv = ["fetch_sands_atlas.py", "--edition", "2024", "--data-dir", str(tmp_path)]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit):
+        fetch_sands_atlas.main()
+    assert "--manifest-only" in capsys.readouterr().err

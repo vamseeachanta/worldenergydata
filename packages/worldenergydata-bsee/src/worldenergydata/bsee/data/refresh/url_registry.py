@@ -94,7 +94,7 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
     DatasetSpec(
         "fmp",
         _url("Production/Files/FMPRawData.zip"),
-        ["mv_fmplist.bin", "mv_fmp_meas_locations.bin"],
+        ["mv_fmplist_all.bin", "mv_fmp_meas_locations_all.bin"],
     ),
     DatasetSpec(
         "incinv", _url("Other/Files/IncInvRawData.zip"), ["mv_acc_investigations.bin"]
