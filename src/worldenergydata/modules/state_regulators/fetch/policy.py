@@ -204,6 +204,11 @@ def _vendor_delay(headers: Mapping[str, str], window: float) -> float:
     return horizon / max(available / cost, 1)
 
 
+def _without_query(url: str) -> str:
+    """Keep the host and file for the audit log; a query can carry a key."""
+    return url.partition("?")[0]
+
+
 def choose_route(
     bulk_urls: list[str], crawl_url: str, *, use_crawl: bool = False
 ) -> str:
@@ -213,6 +218,8 @@ def choose_route(
     if bulk_urls and not use_crawl:
         return bulk_urls[0]
     logging.getLogger(__name__).warning(
-        "crawl selected: %s; available official bulk routes: %s", crawl_url, bulk_urls
+        "crawl selected: %s; available official bulk routes: %s",
+        _without_query(crawl_url),
+        [_without_query(url) for url in bulk_urls],
     )
     return crawl_url
