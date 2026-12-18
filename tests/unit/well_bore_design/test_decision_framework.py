@@ -175,8 +175,91 @@ class TestRecommendLogic:
 
 
 # ---------------------------------------------------------------------------
+# recommend(): categories and envelopes (#1288)
+# ---------------------------------------------------------------------------
+
+
+class TestCategoriesAndEnvelopes:
+    @pytest.mark.parametrize("well_type", ["Exploration", " exploration "])
+    def test_case_and_spacing_do_not_change_the_selection(self, decision, well_type):
+        expected = decision.recommend("exploration", 3000.0, 1.0, 500.0)
+        assert decision.recommend(well_type, 3000.0, 1.0, 500.0) == expected
+        assert expected.recommended is BoreType.SLIM_HOLE
+
+    def test_completion_spelling_keeps_the_caveat_and_the_risk_step(self, decision):
+        spelled = decision.recommend(
+            "exploration", 3000.0, 1.0, 500.0, completion_type="Gravel Pack"
+        )
+        assert spelled.operational_risk_level == "high"
+        assert any("gravel_pack" in caveat for caveat in spelled.caveats)
+
+    @pytest.mark.parametrize(
+        ("well_type", "completion"),
+        [("wildcat", "simple"), ("exploration", "open_hole"), ("", "simple")],
+    )
+    def test_unknown_category_raises(self, decision, well_type, completion):
+        with pytest.raises(ValueError, match="Unknown (well|completion)_type"):
+            decision.recommend(
+                well_type, 3000.0, 1.0, 500.0, completion_type=completion
+            )
+
+    @pytest.mark.parametrize(
+        ("args", "words"),
+        [
+            # The three silent cases of gate C09 in docs/agent-pack.md.
+            (("exploration", 10000.0, 0.8, 500.0), ["Total depth 10000 m"]),
+            (("exploration", 3000.0, 1.0, 12000.0), ["Target flow 12000 bopd"]),
+            (("exploration", 3000.0, 2.0, 20000.0), ["Well type 'exploration'"]),
+        ],
+    )
+    def test_selection_outside_its_envelope_is_flagged(self, decision, args, words):
+        caveats = decision.recommend(*args).caveats
+        assert len(caveats) == len(words)
+        for caveat, word in zip(caveats, words, strict=True):
+            assert word in caveat
+
+    def test_selection_inside_every_envelope_has_no_caveat(self, decision):
+        assert decision.recommend("development", 4000.0, 2.5, 3000.0).caveats == []
+
+
+# ---------------------------------------------------------------------------
 # pressure_window_check()
 # ---------------------------------------------------------------------------
+
+MUD = {"plastic_viscosity_cp": 20.0, "yield_point_lbf_100ft2": 15.0}
+
+
+class TestPressureWindowRheology:
+    # Standard annulus 8.5 in x 5.0 in: loss floor = YP / (3 * 3.5) psi/100 ft,
+    # so over any depth ECD - MW = YP / (3 * 3.5 * 100 * 0.052) = YP / 54.6 ppg.
+    CASE = (BoreType.STANDARD, 10.0, 10.2, 9.0, 500.0, 10000.0)
+
+    @pytest.mark.parametrize(
+        ("yield_point", "compatible"), [(5.0, True), (15.0, False), (30.0, False)]
+    )
+    def test_verdict_follows_the_supplied_yield_point(
+        self, decision, yield_point, compatible
+    ):
+        result = decision.pressure_window_check(
+            *self.CASE, plastic_viscosity_cp=20.0, yield_point_lbf_100ft2=yield_point
+        )
+        assert result["ecd_ppg"] == pytest.approx(10 + yield_point / 54.6, abs=1e-4)
+        assert result["compatible"] is compatible
+        assert result["yield_point_lbf_100ft2"] == yield_point
+        assert result["plastic_viscosity_cp"] == 20.0
+
+    def test_rheology_is_required(self, decision):
+        with pytest.raises(TypeError, match="plastic_viscosity_cp"):
+            decision.pressure_window_check(*self.CASE)
+
+    def test_ecd_below_pore_pressure_is_incompatible(self, decision):
+        # Gate C04 in docs/agent-pack.md: 8 ppg mud against 10 ppg pore pressure.
+        result = decision.pressure_window_check(
+            BoreType.STANDARD, 8.0, 12.0, 10.0, 1.0, 8000.0, **MUD
+        )
+        assert result["ecd_ppg"] < 10.0
+        assert result["compatible"] is False
+        assert result["limiting_factor"] == "ecd_below_pore_pressure"
 
 
 class TestPressureWindowCheck:
@@ -188,6 +271,7 @@ class TestPressureWindowCheck:
             pore_pressure_ppg=9.5,
             flow_rate_gpm=450.0,
             depth_ft=8000.0,
+            **MUD,
         )
         assert "compatible" in result
         assert "margin_ppg" in result
@@ -195,19 +279,19 @@ class TestPressureWindowCheck:
 
     def test_compatible_is_bool(self, decision):
         result = decision.pressure_window_check(
-            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0
+            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0, **MUD
         )
         assert isinstance(result["compatible"], bool)
 
     def test_margin_ppg_is_float(self, decision):
         result = decision.pressure_window_check(
-            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0
+            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0, **MUD
         )
         assert isinstance(result["margin_ppg"], float)
 
     def test_limiting_factor_is_string(self, decision):
         result = decision.pressure_window_check(
-            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0
+            BoreType.STANDARD, 10.0, 14.0, 9.5, 450.0, 8000.0, **MUD
         )
         assert isinstance(result["limiting_factor"], str)
 
@@ -219,6 +303,7 @@ class TestPressureWindowCheck:
             pore_pressure_ppg=9.0,
             flow_rate_gpm=450.0,
             depth_ft=8000.0,
+            **MUD,
         )
         assert result["compatible"] is True
 
@@ -231,6 +316,7 @@ class TestPressureWindowCheck:
             pore_pressure_ppg=11.0,
             flow_rate_gpm=800.0,
             depth_ft=1000.0,
+            **MUD,
         )
         # High ECD in slim annulus at shallow depth may exceed fracture gradient
         assert "limiting_factor" in result

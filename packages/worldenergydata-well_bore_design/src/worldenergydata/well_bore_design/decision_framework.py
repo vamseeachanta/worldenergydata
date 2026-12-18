@@ -62,6 +62,20 @@ _MIN_WINDOW_PPG: dict[str, float] = {
 }
 
 
+_WELL_TYPES = frozenset().union(
+    *(entry["well_types"] for entry in APPLICATION_MATRIX.values())
+)
+_COMPLETION_TYPES = frozenset({"simple", "gravel_pack", "intelligent"})
+
+
+def _category(name: str, value: str, allowed: frozenset[str]) -> str:
+    """Normalise case, spaces and hyphens; reject a category the rules do not know."""
+    key = str(value).strip().lower().replace(" ", "_").replace("-", "_")
+    if key not in allowed:
+        raise ValueError(f"Unknown {name} {value!r}; expected one of {sorted(allowed)}")
+    return key
+
+
 # ---------------------------------------------------------------------------
 # Recommendation dataclass
 # ---------------------------------------------------------------------------
@@ -124,12 +138,26 @@ class BoreTypeDecision:
             Maximum borehole deviation (degrees from vertical; default 0).
         completion_type:
             One of "simple", "gravel_pack", "intelligent".
+
+        Raises
+        ------
+        ValueError
+            If ``well_type`` or ``completion_type`` is not a known category.
+
+        A selection outside its application-matrix envelope (depth, flow rate
+        or well type) is still returned, with one caveat per envelope exceeded.
         """
+        well_type = _category("well_type", well_type, _WELL_TYPES)
+        completion_type = _category(
+            "completion_type", completion_type, _COMPLETION_TYPES
+        )
         candidate = self._select_candidate(
             well_type, total_depth_m, pressure_window_ppg, target_flow_rate_bopd
         )
         matrix = APPLICATION_MATRIX[candidate.value]
-        caveats: list[str] = []
+        caveats = self._envelope_caveats(
+            candidate, well_type, total_depth_m, target_flow_rate_bopd
+        )
 
         pw_ok = pressure_window_ppg >= _MIN_WINDOW_PPG[candidate.value]
         if not pw_ok:
@@ -183,16 +211,26 @@ class BoreTypeDecision:
         pore_pressure_ppg: float,
         flow_rate_gpm: float,
         depth_ft: float,
+        *,
+        plastic_viscosity_cp: float,
+        yield_point_lbf_100ft2: float,
     ) -> dict[str, object]:
         """Check pressure window compatibility for a given bore type.
 
+        The mud rheology is required: the yield point sets the lower bound of
+        the annular loss, so an assumed mud could pass a window that the real
+        mud would exceed (#1288).
+
         Returns dict with:
-            compatible (bool), margin_ppg (float), limiting_factor (str)
+            compatible (bool), margin_ppg (float), limiting_factor (str),
+            ecd_ppg, available_window_ppg, and the rheology used
         """
         comparison = self._hydraulics.compare_bore_types(
             flow_rate_gpm=flow_rate_gpm,
             mud_weight_ppg=mud_weight_ppg,
             depth_ft=depth_ft,
+            plastic_viscosity_cp=plastic_viscosity_cp,
+            yield_point_lbf_100ft2=yield_point_lbf_100ft2,
         )
         ecd = comparison[bore_type.value]["ecd_ppg"]
 
@@ -200,10 +238,19 @@ class BoreTypeDecision:
         available_window = fracture_gradient_ppg - pore_pressure_ppg
         min_required = _MIN_WINDOW_PPG[bore_type.value]
 
-        compatible = margin_frac >= 0.0 and available_window >= min_required
+        # Circulating ECD is the highest bottom-hole density this mud gives, so
+        # an ECD below pore pressure is underbalanced at every flow rate below it.
+        underbalanced = ecd < pore_pressure_ppg
+        compatible = (
+            margin_frac >= 0.0
+            and not underbalanced
+            and available_window >= min_required
+        )
 
         if margin_frac < 0.0:
             limiting = "ecd_exceeds_fracture_gradient"
+        elif underbalanced:
+            limiting = "ecd_below_pore_pressure"
         elif available_window < min_required:
             limiting = "insufficient_pressure_window"
         elif ecd > mud_weight_ppg * 1.05:
@@ -217,6 +264,8 @@ class BoreTypeDecision:
             "limiting_factor": limiting,
             "ecd_ppg": round(ecd, 4),
             "available_window_ppg": round(available_window, 4),
+            "plastic_viscosity_cp": plastic_viscosity_cp,
+            "yield_point_lbf_100ft2": yield_point_lbf_100ft2,
         }
 
     # ------------------------------------------------------------------
@@ -248,6 +297,33 @@ class BoreTypeDecision:
             return BoreType.LARGE_BORE
 
         return BoreType.STANDARD
+
+    def _envelope_caveats(
+        self,
+        bore_type: BoreType,
+        well_type: str,
+        total_depth_m: float,
+        target_flow_rate_bopd: float,
+    ) -> list[str]:
+        """Name each application-matrix envelope that the selection falls outside."""
+        matrix = APPLICATION_MATRIX[bore_type.value]
+        caveats: list[str] = []
+        if well_type not in matrix["well_types"]:
+            caveats.append(
+                f"Well type '{well_type}' is outside the {bore_type.value} "
+                f"well types {sorted(matrix['well_types'])}."
+            )
+        for label, value, limits, unit in (
+            ("Total depth", total_depth_m, matrix["depth_range_m"], "m"),
+            ("Target flow", target_flow_rate_bopd, matrix["flow_range_bopd"], "bopd"),
+        ):
+            low, high = limits
+            if not low <= value <= high:
+                caveats.append(
+                    f"{label} {value:g} {unit} is outside the {bore_type.value} "
+                    f"range of {low} to {high} {unit}."
+                )
+        return caveats
 
     def _hole_cleaning_ok(self, bore_type: BoreType, deviation_deg: float) -> bool:
         """Hole cleaning is challenged beyond 45° in slim-hole geometry."""
