@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 
@@ -23,6 +24,7 @@ from worldenergydata.vessel_fleet.identity_resolver import (
     dedupe_catalog,
     resolve_identities,
 )
+from worldenergydata.vessel_fleet.rig_hulls import aliases
 
 logger = logging.getLogger(__name__)
 
@@ -70,12 +72,18 @@ def _read_csv_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
+@lru_cache(maxsize=1)
+def _renames() -> dict[str, list[str]]:
+    """Earlier names of each hull in ``rig_hulls.csv``, by canonical name."""
+    return {canonicalize_name(hull): names for hull, names in aliases().items()}
+
+
 def _aka_for(name: Optional[str]) -> list[str]:
-    """Attach the curated Helix-Q aka list to the canonical hull-token record."""
+    """Other names of the same hull: the Helix-Q list plus sourced rig renames."""
     if not name:
         return []
     canon = canonicalize_name(name)
-    return list(_HELIX_Q_AKA.get(canon, []))
+    return [*_HELIX_Q_AKA.get(canon, []), *_renames().get(canon, [])]
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:
@@ -199,7 +207,7 @@ def build_identity_crosswalk(
         "key_basis": (
             "normalized canonical name + operator/owner compatibility, with an "
             "aka (alternate-name) list; IMO/MMSI used only as a confirmer when "
-            "present (IMO coverage in the bulk corpus is ~0%)."
+            "present (IMO coverage in the bulk corpus is low)."
         ),
         "summary": report,
         "heavy_intervention_semi_fix": _helix_q_fix(clusters),
