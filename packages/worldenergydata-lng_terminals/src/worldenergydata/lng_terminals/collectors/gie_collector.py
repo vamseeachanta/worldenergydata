@@ -153,6 +153,8 @@ class GIECollector(BaseCollector):
         # Coordinates
         lat = self._safe_float(record.get("lat", record.get("latitude")))
         lon = self._safe_float(record.get("lng", record.get("longitude")))
+        if lat == 0 and lon == 0:
+            lat = lon = None  # an unset position, not a place in the Atlantic
 
         region = Normalizer.get_region(country)
 
@@ -231,6 +233,6 @@ class GIECollector(BaseCollector):
             return None
         try:
             result = float(val)
-            return result if result != 0.0 else None
+            return result if isfinite(result) else None
         except (ValueError, TypeError):
             return None
