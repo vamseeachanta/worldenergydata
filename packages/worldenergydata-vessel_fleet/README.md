@@ -148,3 +148,14 @@ records. No yield strength, allowable stress or grade conversion is assigned.
 Consumers require the applicable specification edition and material certificate
 before engineering use. The packaged data is the basis of the ratio example,
 not independent certification of the original catalog dimensions.
+
+## Rig owners after mergers
+
+Spec sheets name the owner on the day they were read. Closed deals since then
+are in `data/rig_ownership_events.yml`, one sourced event per deal, and
+`ownership.apply_ownership` applies them. `selection.load_spec_fleet()` returns
+today's owner in `OWNER` and the spec-sheet contractor in `SPEC_SHEET_OWNER`.
+
+To record a deal, add an event and run
+`python scripts/vessel_fleet/apply_rig_ownership.py`, then
+`python scripts/vessel_fleet/build_rig_selector.py`.
