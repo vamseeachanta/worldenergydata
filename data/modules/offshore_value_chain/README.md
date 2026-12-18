@@ -10,6 +10,10 @@ for what the repository holds in each role and what is missing.
 | --- | --- |
 | `curated/company_metrics.csv` | One figure for one company and one period, with its source |
 | `curated/sbm_offshore_fleet.csv` | One floating unit in SBM Offshore's 2025 annual report |
+| `curated/offshore_production_by_operator.csv` | One operator, region and year: US Gulf, Brazil and Norway, 2019 to 2025. See [production notes](PRODUCTION.md) |
+| `curated/company_reported_production.csv` | One company, year and scope, as the company reports it |
+| `curated/world_offshore_production.csv` | One published world offshore total |
+| `curated/world_offshore_search_log.csv` | One publisher checked for a world offshore series |
 | `curated/fpso_fleet.csv` | One floating unit in the fleets of nine other companies |
 | `curated/fpso_fleet_counts.csv` | One published fleet count, and the units it covers |
 | `curated/support_vessels.csv` | One offshore support vessel |
