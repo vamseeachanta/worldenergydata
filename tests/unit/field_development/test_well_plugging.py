@@ -155,7 +155,7 @@ def test_saved_badges_match_current_registry_and_bsee_extract():
     directory = ROOT / "data/modules/bsee/borehole_status"
     summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
     rows = json.loads((directory / "attributed.json").read_text(encoding="utf-8"))
-    assert len(rows) == summary["joined_boreholes"] == 266
+    assert len(rows) == summary["joined_boreholes"] == 268
     poster_ids = {fact["id"] for fact in facts}
     assert set(badges) == {
         item["field_id"]
@@ -172,16 +172,16 @@ def test_saved_badges_match_current_registry_and_bsee_extract():
         html = (builder.HERE / f"{field_id}_lifecycle.html").read_text(encoding="utf-8")
         payload = json.loads(re.search(r"const FIELD = (\{.*?\n\});", html, re.S)[1])
         assert payload["risk"]["well_plugging"] == expected
-    assert badges["jack_st_malo"]["ta_count"] == 4
-    assert badges["jack_st_malo"]["com_count"] == 23
+    assert badges["jack_st_malo"]["ta_count"] == 3
+    assert badges["jack_st_malo"]["com_count"] == 24
     assert badges["jack_st_malo"]["cost_musd"] == 1080.9
     assert badges["big_foot"]["cost_musd"] == 285.6
     assert badges["stones"]["cost_musd"] == 412.4
     assert badges["tiber"]["cost_musd"] == 0
-    assert sum(b["ta_count"] + b["com_count"] for b in badges.values()) == 63
-    assert sum(b["cost_musd"] for b in badges.values()) == pytest.approx(2478.7)
-    assert sum(b["dsi_count"] for b in badges.values()) == 15
-    assert sum(b["drl_count"] for b in badges.values()) == 1
+    assert sum(b["ta_count"] + b["com_count"] for b in badges.values()) == 64
+    assert sum(b["cost_musd"] for b in badges.values()) == pytest.approx(2510.0)
+    assert sum(b["dsi_count"] for b in badges.values()) == 20
+    assert sum(b["drl_count"] for b in badges.values()) == 2
     assert sum(b["bsee_well_count"] for b in badges.values()) == 85
     assert sum(b["bsee_p50_musd"] or 0 for b in badges.values()) == pytest.approx(
         2451.7

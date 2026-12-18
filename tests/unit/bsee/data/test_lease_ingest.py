@@ -300,3 +300,14 @@ def test_committed_panel_has_twenty_readable_lease_rows() -> None:
         "312241 / ME Bigfoot, LLC: 12.5%",
         "312240 / Chevron U.S.A. Inc.: 60.0%",
     ]
+
+
+def test_written_json_has_the_same_bytes_on_every_platform(tmp_path: Path) -> None:
+    """The manifests record these digests, so Windows must not add CR bytes."""
+    import runpy
+
+    script = runpy.run_path(str(ROOT / "scripts/bsee/fetch_leases.py"))
+    record = script["write_json"](tmp_path / "names.json", [{"owner": "Años"}])
+    content = (tmp_path / "names.json").read_bytes()
+    assert content == '[\n  {\n    "owner": "Años"\n  }\n]\n'.encode("utf-8")
+    assert record["sha256"] == hashlib.sha256(content).hexdigest()

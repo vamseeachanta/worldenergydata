@@ -24,10 +24,13 @@ from worldenergydata.common.fields_registry import FieldsRegistry, load_fields_t
 
 
 def write_json(path: Path, value: Any) -> dict[str, Any]:
+    # LF on every platform: the manifests record a digest of these bytes.
     path.write_text(
-        json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
-    if json.loads(path.read_text()) != value:
+    if json.loads(path.read_text(encoding="utf-8")) != value:
         raise OSError("Derived JSON readback mismatch")
     return {
         "file": path.name,

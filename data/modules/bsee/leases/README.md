@@ -21,7 +21,7 @@ uv run python scripts/lower_tertiary/build_lifecycle_posters.py
 uv run python scripts/audit/data_freshness_scorecard.py
 ```
 
-The 2026-10-11 retrieval captured the discovery page, disclaimer, four layouts
+The 2026-12-18 retrieval captured the discovery page, disclaimer, four layouts
 and four archives. The first command writes a run manifest beside the raw files
 and compares names, URLs, sizes and SHA-256 against the committed manifest.
 Replace `<UTC>` with the new directory name. Combining `--from-saved` and

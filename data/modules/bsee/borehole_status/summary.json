@@ -3,13 +3,14 @@
   "fields": [
     {
       "availability": "boreholes_present",
-      "borehole_count": 37,
+      "borehole_count": 38,
       "field_id": "big_foot",
       "registered_leases": [
         "G16942"
       ],
       "status_counts": {
         "COM": 9,
+        "DRL": 1,
         "DSI": 5,
         "PA": 3,
         "ST": 20
@@ -17,7 +18,7 @@
     },
     {
       "availability": "boreholes_present",
-      "borehole_count": 18,
+      "borehole_count": 19,
       "field_id": "anchor",
       "registered_leases": [
         "G31751",
@@ -25,7 +26,7 @@
       ],
       "status_counts": {
         "AST": 1,
-        "COM": 5,
+        "COM": 6,
         "DSI": 1,
         "PA": 4,
         "ST": 7
@@ -59,10 +60,10 @@
       ],
       "status_counts": {
         "CNL": 1,
-        "COM": 23,
+        "COM": 24,
         "PA": 9,
         "ST": 39,
-        "TA": 4
+        "TA": 3
       }
     },
     {
@@ -87,7 +88,9 @@
         "G25792"
       ],
       "status_counts": {
-        "APD": 6,
+        "APD": 1,
+        "DRL": 1,
+        "DSI": 4,
         "PA": 1,
         "ST": 5,
         "TA": 1
@@ -104,8 +107,7 @@
       "status_counts": {
         "APD": 1,
         "CNL": 3,
-        "DRL": 1,
-        "DSI": 7,
+        "DSI": 8,
         "PA": 7,
         "ST": 8,
         "TA": 1
@@ -167,26 +169,26 @@
         "G32650"
       ],
       "status_counts": {
-        "APD": 1,
         "COM": 5,
+        "DSI": 1,
         "PA": 5,
         "ST": 14,
         "TA": 1
       }
     }
   ],
-  "joined_boreholes": 266,
+  "joined_boreholes": 268,
   "masked_numeric_cells": {
-    "BH Total MD": 402,
-    "Bottom Latitude": 402,
-    "Bottom Longitude": 402,
-    "True Vertical Depth": 402
+    "BH Total MD": 408,
+    "Bottom Latitude": 408,
+    "Bottom Longitude": 408,
+    "True Vertical Depth": 408
   },
   "play_filter": "lower tertiary",
-  "registry_sha256": "5c350649a9cc11b772c37bef8dc5bcfd57a25e5b4660b3176b4da37839f5b265",
-  "source_boreholes": 55570,
-  "source_retrieved_at_utc": "2026-10-11T19:11:56.141905+00:00",
-  "source_sha256": "a5324d1508916bd2a19925522f8afa9b332063ff8e18b614d5d3430ef57ff929",
+  "registry_sha256": "8e96bcf75fd07803e3773bffa8cff45caa2ad78baefc3e9b6d927dd8ce6e0510",
+  "source_boreholes": 55596,
+  "source_retrieved_at_utc": "2026-12-18T20:00:52.188357+00:00",
+  "source_sha256": "3c0c4b874417e00d25e27fff87a26245fd1a5412a21fcdf37b7d49d5c75a7cce",
   "status_definitions_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=boreholeFields",
   "status_meanings": {
     "APD": "Application for permit to drill",
@@ -203,6 +205,6 @@
     "VCW": "Volume chamber well"
   },
   "unmatched_counts": {
-    "lease_not_in_registry": 55304
+    "lease_not_in_registry": 55328
   }
 }
