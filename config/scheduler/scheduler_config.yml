@@ -95,6 +95,9 @@ jobs:
     fixture_output_dir: packages/worldenergydata-spain/src/worldenergydata/spain/data/cores
     density_registry_path: packages/worldenergydata-spain/src/worldenergydata/spain/data/cores/crude_density_factors.json
     allow_default_density: false
+    # Store unknown barrels for the registry's source_gap_fields (Albatros);
+    # any other field without an accepted factor still stops the refresh.
+    unknown_for_source_gaps: true
 
 monitoring:
   log_dir: logs/scheduler/
