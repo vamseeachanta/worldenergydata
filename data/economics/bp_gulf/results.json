@@ -1,0 +1,819 @@
+{
+ "units": "USD million, BP net after tax at 1 January 2027; MMboe net of royalty; rates bbl/d gross",
+ "decks": {
+  "low": {
+   "Thunder Horse": {
+    "npv10": 4460.0,
+    "npv8": 4806.0,
+    "net_mmboe": 350.6,
+    "npv10_per_boe": 12.72
+   },
+   "Mad Dog + Argos": {
+    "npv10": 5672.0,
+    "npv8": 6279.0,
+    "net_mmboe": 418.0,
+    "npv10_per_boe": 13.57
+   },
+   "Atlantis": {
+    "npv10": 993.4,
+    "npv8": 1041.0,
+    "net_mmboe": 109.2,
+    "npv10_per_boe": 9.1
+   },
+   "Na Kika": {
+    "npv10": 1035.0,
+    "npv8": 1147.0,
+    "net_mmboe": 98.06,
+    "npv10_per_boe": 10.56
+   },
+   "Mars-Ursa": {
+    "npv10": 1575.0,
+    "npv8": 1727.0,
+    "net_mmboe": 191.5,
+    "npv10_per_boe": 8.228
+   },
+   "Great White": {
+    "npv10": 313.8,
+    "npv8": 344.4,
+    "net_mmboe": 70.25,
+    "npv10_per_boe": 4.467
+   },
+   "Kaskida": {
+    "npv10": 527.8,
+    "npv8": 817.8,
+    "net_mmboe": 219.2,
+    "npv10_per_boe": 2.408
+   },
+   "Tiber-Guadalupe": {
+    "npv10": 239.8,
+    "npv8": 656.7,
+    "net_mmboe": 283.8,
+    "npv10_per_boe": 0.8448
+   },
+   "operated base": {
+    "npv10": 12160.0,
+    "npv8": 13270.0,
+    "net_mmboe": 975.9,
+    "npv10_per_boe": 12.46
+   },
+   "non-operated": {
+    "npv10": 1889.0,
+    "npv8": 2071.0,
+    "net_mmboe": 261.7,
+    "npv10_per_boe": 7.219
+   },
+   "new hubs": {
+    "npv10": 767.6,
+    "npv8": 1475.0,
+    "net_mmboe": 503.0,
+    "npv10_per_boe": 1.526
+   },
+   "total": {
+    "npv10": 14820.0,
+    "npv8": 16820.0,
+    "net_mmboe": 1741.0,
+    "npv10_per_boe": 8.513
+   }
+  },
+  "mid": {
+   "Thunder Horse": {
+    "npv10": 5928.0,
+    "npv8": 6416.0,
+    "net_mmboe": 364.2,
+    "npv10_per_boe": 16.27
+   },
+   "Mad Dog + Argos": {
+    "npv10": 7358.0,
+    "npv8": 8156.0,
+    "net_mmboe": 422.8,
+    "npv10_per_boe": 17.4
+   },
+   "Atlantis": {
+    "npv10": 1476.0,
+    "npv8": 1565.0,
+    "net_mmboe": 111.9,
+    "npv10_per_boe": 13.19
+   },
+   "Na Kika": {
+    "npv10": 1404.0,
+    "npv8": 1558.0,
+    "net_mmboe": 100.6,
+    "npv10_per_boe": 13.95
+   },
+   "Mars-Ursa": {
+    "npv10": 2299.0,
+    "npv8": 2525.0,
+    "net_mmboe": 194.9,
+    "npv10_per_boe": 11.79
+   },
+   "Great White": {
+    "npv10": 585.4,
+    "npv8": 643.6,
+    "net_mmboe": 71.76,
+    "npv10_per_boe": 8.157
+   },
+   "Kaskida": {
+    "npv10": 1294.0,
+    "npv8": 1697.0,
+    "net_mmboe": 222.0,
+    "npv10_per_boe": 5.829
+   },
+   "Tiber-Guadalupe": {
+    "npv10": 1086.0,
+    "npv8": 1658.0,
+    "net_mmboe": 289.7,
+    "npv10_per_boe": 3.75
+   },
+   "operated base": {
+    "npv10": 16170.0,
+    "npv8": 17690.0,
+    "net_mmboe": 999.6,
+    "npv10_per_boe": 16.17
+   },
+   "non-operated": {
+    "npv10": 2884.0,
+    "npv8": 3168.0,
+    "net_mmboe": 266.7,
+    "npv10_per_boe": 10.81
+   },
+   "new hubs": {
+    "npv10": 2381.0,
+    "npv8": 3355.0,
+    "net_mmboe": 511.7,
+    "npv10_per_boe": 4.652
+   },
+   "total": {
+    "npv10": 21430.0,
+    "npv8": 24220.0,
+    "net_mmboe": 1778.0,
+    "npv10_per_boe": 12.05
+   }
+  },
+  "high": {
+   "Thunder Horse": {
+    "npv10": 7393.0,
+    "npv8": 8025.0,
+    "net_mmboe": 369.7,
+    "npv10_per_boe": 20.0
+   },
+   "Mad Dog + Argos": {
+    "npv10": 9049.0,
+    "npv8": 10040.0,
+    "net_mmboe": 427.0,
+    "npv10_per_boe": 21.19
+   },
+   "Atlantis": {
+    "npv10": 1963.0,
+    "npv8": 2093.0,
+    "net_mmboe": 114.3,
+    "npv10_per_boe": 17.18
+   },
+   "Na Kika": {
+    "npv10": 1771.0,
+    "npv8": 1967.0,
+    "net_mmboe": 101.7,
+    "npv10_per_boe": 17.42
+   },
+   "Mars-Ursa": {
+    "npv10": 3026.0,
+    "npv8": 3328.0,
+    "net_mmboe": 197.9,
+    "npv10_per_boe": 15.29
+   },
+   "Great White": {
+    "npv10": 858.4,
+    "npv8": 945.0,
+    "net_mmboe": 73.06,
+    "npv10_per_boe": 11.75
+   },
+   "Kaskida": {
+    "npv10": 2063.0,
+    "npv8": 2580.0,
+    "net_mmboe": 224.5,
+    "npv10_per_boe": 9.189
+   },
+   "Tiber-Guadalupe": {
+    "npv10": 1932.0,
+    "npv8": 2658.0,
+    "net_mmboe": 292.2,
+    "npv10_per_boe": 6.613
+   },
+   "operated base": {
+    "npv10": 20180.0,
+    "npv8": 22130.0,
+    "net_mmboe": 1013.0,
+    "npv10_per_boe": 19.92
+   },
+   "non-operated": {
+    "npv10": 3884.0,
+    "npv8": 4273.0,
+    "net_mmboe": 271.0,
+    "npv10_per_boe": 14.33
+   },
+   "new hubs": {
+    "npv10": 3995.0,
+    "npv8": 5238.0,
+    "net_mmboe": 516.7,
+    "npv10_per_boe": 7.733
+   },
+   "total": {
+    "npv10": 28060.0,
+    "npv8": 31640.0,
+    "net_mmboe": 1800.0,
+    "npv10_per_boe": 15.58
+   }
+  }
+ },
+ "volume_cases": {
+  "booked": {
+   "Thunder Horse": {
+    "npv10": 866.8,
+    "npv8": 852.8,
+    "net_mmboe": 52.17,
+    "npv10_per_boe": 16.61
+   },
+   "Mad Dog + Argos": {
+    "npv10": 5217.0,
+    "npv8": 5616.0,
+    "net_mmboe": 266.2,
+    "npv10_per_boe": 19.6
+   },
+   "Atlantis": {
+    "npv10": 973.0,
+    "npv8": 981.1,
+    "net_mmboe": 51.47,
+    "npv10_per_boe": 18.9
+   },
+   "Na Kika": {
+    "npv10": 185.8,
+    "npv8": 180.7,
+    "net_mmboe": 12.41,
+    "npv10_per_boe": 14.97
+   },
+   "Mars-Ursa": {
+    "npv10": 807.3,
+    "npv8": 811.3,
+    "net_mmboe": 44.11,
+    "npv10_per_boe": 18.3
+   },
+   "Great White": {
+    "npv10": -41.43,
+    "npv8": -50.88,
+    "net_mmboe": 5.917,
+    "npv10_per_boe": -7.003
+   },
+   "Kaskida": {
+    "npv10": 1294.0,
+    "npv8": 1697.0,
+    "net_mmboe": 222.0,
+    "npv10_per_boe": 5.829
+   },
+   "Tiber-Guadalupe": {
+    "npv10": 1086.0,
+    "npv8": 1658.0,
+    "net_mmboe": 289.7,
+    "npv10_per_boe": 3.75
+   },
+   "operated base": {
+    "npv10": 7243.0,
+    "npv8": 7630.0,
+    "net_mmboe": 382.2,
+    "npv10_per_boe": 18.95
+   },
+   "non-operated": {
+    "npv10": 765.8,
+    "npv8": 760.4,
+    "net_mmboe": 50.03,
+    "npv10_per_boe": 15.31
+   },
+   "new hubs": {
+    "npv10": 2381.0,
+    "npv8": 3355.0,
+    "net_mmboe": 511.7,
+    "npv10_per_boe": 4.652
+   },
+   "total": {
+    "npv10": 10390.0,
+    "npv8": 11750.0,
+    "net_mmboe": 944.0,
+    "npv10_per_boe": 11.01
+   }
+  },
+  "high": {
+   "Thunder Horse": {
+    "npv10": 8584.0,
+    "npv8": 9571.0,
+    "net_mmboe": 594.9,
+    "npv10_per_boe": 14.43
+   },
+   "Mad Dog + Argos": {
+    "npv10": 8634.0,
+    "npv8": 9757.0,
+    "net_mmboe": 555.9,
+    "npv10_per_boe": 15.53
+   },
+   "Atlantis": {
+    "npv10": 2584.0,
+    "npv8": 2850.0,
+    "net_mmboe": 197.1,
+    "npv10_per_boe": 13.11
+   },
+   "Na Kika": {
+    "npv10": 1718.0,
+    "npv8": 1944.0,
+    "net_mmboe": 133.7,
+    "npv10_per_boe": 12.85
+   },
+   "Mars-Ursa": {
+    "npv10": 3639.0,
+    "npv8": 4101.0,
+    "net_mmboe": 313.9,
+    "npv10_per_boe": 11.59
+   },
+   "Great White": {
+    "npv10": 1106.0,
+    "npv8": 1254.0,
+    "net_mmboe": 116.5,
+    "npv10_per_boe": 9.49
+   },
+   "Kaskida": {
+    "npv10": 1294.0,
+    "npv8": 1697.0,
+    "net_mmboe": 222.0,
+    "npv10_per_boe": 5.829
+   },
+   "Tiber-Guadalupe": {
+    "npv10": 1086.0,
+    "npv8": 1658.0,
+    "net_mmboe": 289.7,
+    "npv10_per_boe": 3.75
+   },
+   "operated base": {
+    "npv10": 21520.0,
+    "npv8": 24120.0,
+    "net_mmboe": 1482.0,
+    "npv10_per_boe": 14.52
+   },
+   "non-operated": {
+    "npv10": 4745.0,
+    "npv8": 5355.0,
+    "net_mmboe": 430.4,
+    "npv10_per_boe": 11.02
+   },
+   "new hubs": {
+    "npv10": 2381.0,
+    "npv8": 3355.0,
+    "net_mmboe": 511.7,
+    "npv10_per_boe": 4.652
+   },
+   "total": {
+    "npv10": 28650.0,
+    "npv8": 32830.0,
+    "net_mmboe": 2424.0,
+    "npv10_per_boe": 11.82
+   }
+  }
+ },
+ "volume_evidence": {
+  "history": {
+   "2009": {
+    "remaining_then": 2226.0,
+    "produced_since": 3185.0,
+    "ratio": 1.43
+   },
+   "2012": {
+    "remaining_then": 1210.0,
+    "produced_since": 2716.0,
+    "ratio": 2.244
+   },
+   "2015": {
+    "remaining_then": 769.9,
+    "produced_since": 2223.0,
+    "ratio": 2.887
+   },
+   "2019": {
+    "remaining_then": 1184.0,
+    "produced_since": 1378.0,
+    "ratio": 1.164
+   }
+  },
+  "hubs": {
+   "Thunder Horse": {
+    "boem_remaining_sep_2026": 96.12,
+    "model_gross_oil_mmbbl": 462.9
+   },
+   "Mad Dog + Argos": {
+    "boem_remaining_sep_2026": 580.4,
+    "model_gross_oil_mmbbl": 760.9
+   },
+   "Atlantis": {
+    "boem_remaining_sep_2026": 113.5,
+    "model_gross_oil_mmbbl": 189.4
+   },
+   "Na Kika": {
+    "boem_remaining_sep_2026": 26.35,
+    "model_gross_oil_mmbbl": 157.2
+   },
+   "Mars-Ursa": {
+    "boem_remaining_sep_2026": 197.7,
+    "model_gross_oil_mmbbl": 654.5
+   },
+   "Great White": {
+    "boem_remaining_sep_2026": 23.73,
+    "model_gross_oil_mmbbl": 190.6
+   }
+  },
+  "boem_total": 1038.0,
+  "model_total": 2415.0,
+  "hindcast_factor": 1.722,
+  "hindcasts": {
+   "2018": {
+    "Thunder Horse": {
+     "forecast": 242.2,
+     "actual": 280.5
+    },
+    "Mad Dog + Argos": {
+     "forecast": 140.8,
+     "actual": 122.4
+    },
+    "Atlantis": {
+     "forecast": 185.2,
+     "actual": 164.5
+    },
+    "Na Kika": {
+     "forecast": 37.48,
+     "actual": 41.7
+    },
+    "Mars-Ursa": {
+     "forecast": 471.6,
+     "actual": 313.4
+    },
+    "Great White": {
+     "forecast": 131.9,
+     "actual": 90.36
+    }
+   },
+   "2020": {
+    "Thunder Horse": {
+     "forecast": 242.3,
+     "actual": 202.6
+    },
+    "Mad Dog + Argos": {
+     "forecast": 129.5,
+     "actual": 101.4
+    },
+    "Atlantis": {
+     "forecast": 116.6,
+     "actual": 106.0
+    },
+    "Na Kika": {
+     "forecast": 44.66,
+     "actual": 53.07
+    },
+    "Mars-Ursa": {
+     "forecast": 294.6,
+     "actual": 224.4
+    },
+    "Great White": {
+     "forecast": 72.07,
+     "actual": 71.65
+    }
+   }
+  }
+ },
+ "decline": {
+  "best_fit_b": 0.3,
+  "best_fit_Di": {
+   "Thunder Horse": 0.09086,
+   "Mad Dog + Argos": 0.07528,
+   "Atlantis": 0.1386,
+   "Na Kika": 0.1158,
+   "Mars-Ursa": 0.1709,
+   "Great White": 0.1791
+  },
+  "mid_case_b": 0.0,
+  "hubs": {
+   "Thunder Horse": {
+    "Di_fitted": 0.08434,
+    "Di_per_year": 0.1452,
+    "cohort_low": 0.0001,
+    "cohort_high": 0.1309,
+    "months_fitted": 502,
+    "wells_per_year": 1.032,
+    "first_year_bopd": 10190.0,
+    "wells_in_first_year_average": 13,
+    "current_gross_bopd": 134300.0,
+    "wi_pct": [
+     75.0
+    ]
+   },
+   "Mad Dog + Argos": {
+    "Di_fitted": 0.0708,
+    "Di_per_year": 0.1219,
+    "cohort_low": 0.05891,
+    "cohort_high": 0.1443,
+    "months_fitted": 504,
+    "wells_per_year": 2.323,
+    "first_year_bopd": 9592.0,
+    "wells_in_first_year_average": 15,
+    "current_gross_bopd": 148100.0,
+    "wi_pct": [
+     60.5
+    ]
+   },
+   "Atlantis": {
+    "Di_fitted": 0.1244,
+    "Di_per_year": 0.2141,
+    "cohort_low": 0.0001,
+    "cohort_high": 0.1453,
+    "months_fitted": 504,
+    "wells_per_year": 1.032,
+    "first_year_bopd": 5209.0,
+    "wells_in_first_year_average": 10,
+    "current_gross_bopd": 74860.0,
+    "wi_pct": [
+     56.0
+    ]
+   },
+   "Na Kika": {
+    "Di_fitted": 0.1054,
+    "Di_per_year": 0.1815,
+    "cohort_low": 0.05125,
+    "cohort_high": 0.1555,
+    "months_fitted": 493,
+    "wells_per_year": 0.9032,
+    "first_year_bopd": 7681.0,
+    "wells_in_first_year_average": 7,
+    "current_gross_bopd": 30760.0,
+    "wi_pct": [
+     50.0,
+     87.5
+    ]
+   },
+   "Mars-Ursa": {
+    "Di_fitted": 0.1484,
+    "Di_per_year": 0.2556,
+    "cohort_low": 0.07166,
+    "cohort_high": 0.1684,
+    "months_fitted": 500,
+    "wells_per_year": 4.129,
+    "first_year_bopd": 6160.0,
+    "wells_in_first_year_average": 37,
+    "current_gross_bopd": 183000.0,
+    "wi_pct": [
+     22.69,
+     28.5
+    ]
+   },
+   "Great White": {
+    "Di_fitted": 0.1553,
+    "Di_per_year": 0.2674,
+    "cohort_low": 0.076,
+    "cohort_high": 0.1815,
+    "months_fitted": 501,
+    "wells_per_year": 2.065,
+    "first_year_bopd": 3689.0,
+    "wells_in_first_year_average": 16,
+    "current_gross_bopd": 55950.0,
+    "wi_pct": [
+     33.33,
+     33.33
+    ]
+   }
+  },
+  "new_well": {
+   "Di_per_year": 0.1465,
+   "b": 0.0
+  }
+ },
+ "abandonment_gross_p50": {
+  "Atlantis": 988.9,
+  "Great White": 883.5,
+  "Mad Dog + Argos": 851.2,
+  "Mars-Ursa": 1444.0,
+  "Na Kika": 376.1,
+  "Thunder Horse": 1126.0
+ },
+ "tornado": {
+  "price": {
+   "low": {
+    "operated base": 12160.0,
+    "non-operated": 1889.0,
+    "new hubs": 767.6,
+    "total": 14820.0
+   },
+   "high": {
+    "operated base": 20180.0,
+    "non-operated": 3884.0,
+    "new hubs": 3995.0,
+    "total": 28060.0
+   }
+  },
+  "decline": {
+   "low": {
+    "operated base": 13260.0,
+    "non-operated": 2016.0,
+    "new hubs": 2381.0,
+    "total": 17660.0
+   },
+   "high": {
+    "operated base": 19610.0,
+    "non-operated": 4136.0,
+    "new hubs": 2381.0,
+    "total": 26130.0
+   }
+  },
+  "opex": {
+   "low": {
+    "operated base": 14450.0,
+    "non-operated": 2388.0,
+    "new hubs": 1822.0,
+    "total": 18660.0
+   },
+   "high": {
+    "operated base": 17930.0,
+    "non-operated": 3398.0,
+    "new hubs": 2951.0,
+    "total": 24280.0
+   }
+  },
+  "capex": {
+   "low": {
+    "operated base": 15450.0,
+    "non-operated": 2487.0,
+    "new hubs": 1044.0,
+    "total": 18980.0
+   },
+   "high": {
+    "operated base": 16880.0,
+    "non-operated": 3281.0,
+    "new hubs": 3717.0,
+    "total": 23880.0
+   }
+  },
+  "recoverable": {
+   "low": {
+    "operated base": 16170.0,
+    "non-operated": 2884.0,
+    "new hubs": 343.3,
+    "total": 19390.0
+   },
+   "high": {
+    "operated base": 16170.0,
+    "non-operated": 2884.0,
+    "new hubs": 3936.0,
+    "total": 22990.0
+   }
+  },
+  "delay": {
+   "low": {
+    "operated base": 16170.0,
+    "non-operated": 2884.0,
+    "new hubs": 1714.0,
+    "total": 20760.0
+   },
+   "high": null
+  },
+  "no_infill": {
+   "low": {
+    "operated base": 9082.0,
+    "non-operated": 1159.0,
+    "new hubs": 2381.0,
+    "total": 12620.0
+   },
+   "high": null
+  }
+ },
+ "analogues": {
+  "wells": 62,
+  "median_cum_mmbbl": 10.78,
+  "best_cum_mmbbl": 41.07,
+  "best_well_years": 11.25,
+  "wells_with_60_months": 34,
+  "median_cum_60_months_plus": 19.32,
+  "gas_scf_per_bbl": 236.6,
+  "required_mmboe_per_well": {
+   "Kaskida": 45.83,
+   "Tiber-Guadalupe": 43.75
+  }
+ },
+ "checks": {
+  "volumes": {
+   "2023": {
+    "built_mbd": 252.6,
+    "reported_mbd": 266,
+    "difference": -0.0505
+   },
+   "2024": {
+    "built_mbd": 277.9,
+    "reported_mbd": 290,
+    "difference": -0.04165
+   },
+   "2025": {
+    "built_mbd": 278.5,
+    "reported_mbd": 291,
+    "difference": -0.04284
+   }
+  },
+  "gulf_2025_mboed": 330.7,
+  "gulf_2025_revenue": 6821.0,
+  "gulf_2025_cash_margin": 5420.0,
+  "us_2025_cash_margin": 9025,
+  "implied_onshore_margin_per_boe": 19.99,
+  "sec_price": {
+   "existing_npv10": 10100.0,
+   "existing_pre_tax_npv10": 12790.0,
+   "existing_mmboe": 535.0,
+   "all_npv10": 21090.0,
+   "all_mmboe": 1778.0,
+   "existing_net_oil_mmbbl": 463.0,
+   "all_net_oil_mmbbl": 1571.0,
+   "us_standardized_measure": 19800,
+   "us_standardized_per_boe": 7.486,
+   "us_future_production_cost_per_boe": 14.86,
+   "us_future_development_cost_per_boe": 5.784,
+   "us_effective_future_tax_rate": 0.155,
+   "implied_unused_deductions": 10130.0,
+   "us_proved_crude_mmbbl": 1042
+  },
+  "model_opex_per_boe": 18.29,
+  "strategy_deck_npv10": {
+   "Thunder Horse": 5881.0,
+   "Mad Dog + Argos": 7342.0,
+   "Atlantis": 1460.0,
+   "Na Kika": 1391.0,
+   "Mars-Ursa": 2266.0,
+   "Great White": 573.0,
+   "Kaskida": 1287.0,
+   "Tiber-Guadalupe": 1078.0,
+   "operated base": 16080.0,
+   "non-operated": 2839.0,
+   "new hubs": 2365.0,
+   "total": 21280.0
+  },
+  "new_hubs": {
+   "Kaskida": {
+    "full_cycle_irr": {
+     "60": 0.03652,
+     "70": 0.07843,
+     "80": 0.1119
+    },
+    "breakeven_forward_10": 53.14,
+    "breakeven_full_cycle_10": 76.23,
+    "breakeven_full_cycle_15": 93.59,
+    "irr_recovery_plus_50pct": 0.1331,
+    "irr_capex_minus_25pct": 0.129,
+    "irr_delay_1yr": 0.06798,
+    "irr_opex_minus_25pct": 0.09204,
+    "earnings_per_boe": 12.21,
+    "total_capex_per_net_boe": 24.52,
+    "follow_on_npv10": 1037.0,
+    "follow_on_mmboe": 240.6,
+    "spent_before_2027": 2000.0
+   },
+   "Tiber-Guadalupe": {
+    "full_cycle_irr": {
+     "60": 0.08117,
+     "70": 0.1191,
+     "80": 0.1511
+    },
+    "breakeven_forward_10": 57.15,
+    "breakeven_full_cycle_10": 64.7,
+    "breakeven_full_cycle_15": 79.65,
+    "irr_recovery_plus_50pct": 0.1535,
+    "irr_capex_minus_25pct": 0.1698,
+    "irr_delay_1yr": 0.1035,
+    "irr_opex_minus_25pct": 0.1297,
+    "earnings_per_boe": 18.17,
+    "total_capex_per_net_boe": 19.26,
+    "follow_on_npv10": 1244.0,
+    "follow_on_mmboe": 306.2,
+    "spent_before_2027": 750.0
+   }
+  },
+  "npv10_at_2031": {
+   "operated base": 12140.0,
+   "non-operated": 2401.0,
+   "new hubs": 9631.0,
+   "total": 24170.0
+  },
+  "net_mboed_by_year": {
+   "2027": 282.8,
+   "2028": 276.5,
+   "2029": 290.9,
+   "2030": 339.4,
+   "2031": 381.8,
+   "2032": 384.7,
+   "2033": 370.0,
+   "2034": 351.4,
+   "2035": 327.6,
+   "2036": 295.2,
+   "2037": 260.0,
+   "2038": 226.4,
+   "2039": 197.1,
+   "2040": 171.7
+  },
+  "infill_capex_2027": 1018.0,
+  "new_hub_capex_2027": 2250.0
+ }
+}
