@@ -1,6 +1,6 @@
 sources:
   production_pdq:
-    source_url: "https://www.rrc.texas.gov/media/ebxnoxbm/pdq-dump.zip"
+    source_url: "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#production-data-table"
     download_url: "https://mft.rrc.texas.gov/link/1f5ddb8d-329a-4459-b7f8-177b4f5ee60d"
     download_strategy: "official_godrive_file"
     snapshot_filename: "PDQ_DSV.zip"
@@ -14,7 +14,7 @@ sources:
     caveats: "Production Data Query Dump covers production from 1993 to current at lease/field/operator granularity, not clean per-well allocation."
 
   wellbore_query:
-    source_url: "https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip"
+    source_url: "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#oil-and-gas-well-data-table"
     download_url: "https://mft.rrc.texas.gov/link/650649b7-e019-4d77-a8e0-d118d6455381"
     download_strategy: "official_godrive_file"
     snapshot_filename: "OG_WELLBORE_EWA_Report.csv"

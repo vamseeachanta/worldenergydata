@@ -21,11 +21,12 @@ RRC_BASE_URLS = {
     "pdq": "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/",
 }
 
-# PDQ (Production Data Query) dump file endpoints
-# These are downloadable CSV/ZIP files with production data
+# Official bulk file links, as listed on the RRC data set page (RRC_BASE_URLS["pdq"])
+# and checked on 2026-12-18. Each opens RRC's file transfer page, not the file
+# itself: use worldenergydata.texas_rrc.raw_refresh to download.
 PDQ_ENDPOINTS = {
     "oil_gas_production": {
-        "url": "https://www.rrc.texas.gov/media/ebxnoxbm/pdq-dump.zip",
+        "url": "https://mft.rrc.texas.gov/link/1f5ddb8d-329a-4459-b7f8-177b4f5ee60d",
         "description": "Monthly oil and gas production data by lease",
         "format": "zip",
         "update_frequency": "monthly",
@@ -47,7 +48,7 @@ PDQ_ENDPOINTS = {
         ],
     },
     "well_bore_database": {
-        "url": "https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip",
+        "url": "https://mft.rrc.texas.gov/link/650649b7-e019-4d77-a8e0-d118d6455381",
         "description": "Well bore information including location and completion data",
         "format": "zip",
         "update_frequency": "monthly",
@@ -69,10 +70,10 @@ PDQ_ENDPOINTS = {
         ],
     },
     "drilling_permits": {
-        "url": "https://www.rrc.texas.gov/media/mfqlrnsh/drillpermitdump.zip",
+        "url": "https://mft.rrc.texas.gov/link/5f07cc72-2e79-4df8-ade1-9aeb792e03fc",
         "description": "Drilling permit applications and approvals",
         "format": "zip",
-        "update_frequency": "weekly",
+        "update_frequency": "nightly",
         "fields": [
             "permit_number",
             "api_number",
@@ -89,7 +90,7 @@ PDQ_ENDPOINTS = {
         ],
     },
     "completions": {
-        "url": "https://www.rrc.texas.gov/media/ngrn4gla/completiondump.zip",
+        "url": "https://mft.rrc.texas.gov/link/ed7ab066-879f-40b6-8144-2ae4b6810c04",
         "description": "Well completion reports",
         "format": "zip",
         "update_frequency": "monthly",
@@ -108,7 +109,7 @@ PDQ_ENDPOINTS = {
         ],
     },
     "operators": {
-        "url": "https://www.rrc.texas.gov/media/rh3nkbrx/operatordump.zip",
+        "url": "https://mft.rrc.texas.gov/link/04652169-eed6-4396-9019-2e270e790f6c",
         "description": "Registered operator information",
         "format": "zip",
         "update_frequency": "monthly",
@@ -125,41 +126,26 @@ PDQ_ENDPOINTS = {
     },
 }
 
-# Well information query endpoints
+# Well information query page. The older WellInquiry and WellReport pages on
+# webapps.rrc.texas.gov return 404 (checked 2026-12-18).
 WELL_QUERY_ENDPOINTS = {
     "well_inquiry": {
-        "base_url": "https://webapps.rrc.texas.gov/WellInquiry/",
-        "description": "Interactive well data lookup",
+        "base_url": "https://webapps2.rrc.texas.gov/EWA/wellboreQueryAction.do",
+        "description": "Interactive wellbore query form",
         "method": "GET",
         "parameters": ["api_number", "operator", "lease", "county", "district"],
     },
-    "well_report": {
-        "base_url": "https://webapps.rrc.texas.gov/WellReport/",
-        "description": "Detailed well reports",
-        "method": "GET",
-        "parameters": ["api_number"],
-    },
 }
 
-# GIS/Map service endpoints
+# GIS/Map service endpoints. The older /arcgis/rest/services/Public services
+# return 404; this is the service behind RRC's public map (checked 2026-12-18).
+# It has no production or field boundary layers.
 GIS_ENDPOINTS = {
     "wells_layer": {
-        "url": "https://gis.rrc.texas.gov/arcgis/rest/services/Public/Wells/MapServer",
+        "url": "https://gis.rrc.texas.gov/server/rest/services/rrc_public/RRC_Public_Viewer_Srvs/MapServer/1",  # noqa: E501
         "description": "Well locations map service",
         "format": "ArcGIS REST",
-        "layers": ["active_wells", "plugged_wells", "permits"],
-    },
-    "production_layer": {
-        "url": "https://gis.rrc.texas.gov/arcgis/rest/services/Public/Production/MapServer",
-        "description": "Production data map service",
-        "format": "ArcGIS REST",
-        "layers": ["oil_production", "gas_production"],
-    },
-    "fields_layer": {
-        "url": "https://gis.rrc.texas.gov/arcgis/rest/services/Public/Fields/MapServer",
-        "description": "Oil and gas field boundaries",
-        "format": "ArcGIS REST",
-        "layers": ["field_boundaries", "field_outlines"],
+        "layers": ["Well Locations"],
     },
 }
 

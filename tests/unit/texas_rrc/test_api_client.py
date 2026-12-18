@@ -1,9 +1,11 @@
 """Tests for Texas RRC API client init, headers, cache key, validation."""
 
+from unittest.mock import Mock
+
 import pytest
 
 from worldenergydata.texas_rrc.api_client import TexasRRCClient
-from worldenergydata.texas_rrc.errors import TexasRRCValidationError
+from worldenergydata.texas_rrc.errors import TexasRRCAPIError, TexasRRCValidationError
 
 # ---------------------------------------------------------------------------
 # Init and defaults
@@ -234,3 +236,44 @@ class TestContextManager:
         client = TexasRRCClient()
         client.close()
         client.close()  # Should not raise
+
+
+# ---------------------------------------------------------------------------
+# Downloads (synthetic responses, no network)
+# ---------------------------------------------------------------------------
+
+
+def _client_sending(tmp_path, monkeypatch, *chunks):
+    client = TexasRRCClient(rate_limit=0, cache_dir=tmp_path / "cache")
+    response = Mock(headers={})
+    response.iter_content.return_value = chunks
+    monkeypatch.setattr(client, "_make_request", Mock(return_value=response))
+    return client
+
+
+class TestDownloadFile:
+    def test_data_is_saved(self, tmp_path, monkeypatch):
+        client = _client_sending(tmp_path, monkeypatch, b"A,B\n", b"1,2\n")
+        target = tmp_path / "out.csv"
+        assert client.download_file("https://example.invalid/a", target) == target
+        assert target.read_bytes() == b"A,B\n1,2\n"
+
+    @pytest.mark.parametrize(
+        "chunks,message",
+        [
+            ([b"\r\n <!DOCTYPE HTML PUBLIC>", b"<p>Search form</p>"], "web page"),
+            ([b'<?xml version="1.0"?><!DOCTYPE html>'], "web page"),
+            ([], "empty file"),
+        ],
+    )
+    def test_web_page_or_empty_reply_leaves_the_old_file_alone(
+        self, tmp_path, monkeypatch, chunks, message
+    ):
+        client = _client_sending(tmp_path, monkeypatch, *chunks)
+        target = tmp_path / "out.csv"
+        target.write_bytes(b"earlier data")
+        with pytest.raises(TexasRRCAPIError, match=message):
+            client.download_file("https://example.invalid/a", target)
+        assert target.read_bytes() == b"earlier data"
+        assert not list(tmp_path.glob("*.part"))
+        assert not client.file_cache.is_cached("https://example.invalid/a")
