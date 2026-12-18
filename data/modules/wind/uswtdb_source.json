@@ -1,0 +1,9 @@
+{
+  "source_url": "https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip",
+  "release": "9.1 (2026-09-28)",
+  "retrieved_utc": "2026-12-18T20:44:23+00:00",
+  "archive_sha256": "aabd87ee12357819d40128282b43edef3b8c6f2a6df06fe4b7e882b72c04bee6",
+  "archive_size_bytes": 1676073,
+  "csv_sha256": "a77c72ca94e3882bd6995d6bb5a933c3f39b776b4afb127d2cd9ca591964c0ac",
+  "turbine_count": 77839
+}

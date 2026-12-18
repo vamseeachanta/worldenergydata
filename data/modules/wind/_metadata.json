@@ -1,17 +1,17 @@
 {
   "module": "wind",
-  "generated_at": "2026-05-15T03:45:14.819497+00:00",
-  "last_refresh": "2026-05-15",
-  "record_count": 0,
-  "file_count": 6,
-  "total_size_bytes": 7359145,
-  "total_size_human": "7.0 MB",
-  "source_url": null,
+  "generated_at": "2026-12-18T20:44:23+00:00",
+  "last_refresh": "2026-12-18",
+  "record_count": 77839,
+  "file_count": 7,
+  "total_size_bytes": 7576921,
+  "total_size_human": "7.2 MB",
+  "source_url": "https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip",
   "format": ".json,.xlsx,.yaml,.zip",
   "format_breakdown": {
     ".json": {
-      "count": 1,
-      "size_bytes": 1515
+      "count": 2,
+      "size_bytes": 1906
     },
     ".xlsx": {
       "count": 1,
@@ -19,11 +19,11 @@
     },
     ".yaml": {
       "count": 1,
-      "size_bytes": 974
+      "size_bytes": 996
     },
     ".zip": {
       "count": 3,
-      "size_bytes": 7340877
+      "size_bytes": 7558240
     }
   },
   "has_external_data": false,
@@ -38,14 +38,14 @@
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 974,
-      "modified": "2026-05-15"
+      "size_bytes": 996,
+      "modified": "2026-12-18"
     },
     {
       "name": "uswtdbCSV.zip",
       "path": "uswtdbCSV.zip",
-      "size_bytes": 1458710,
-      "modified": "2025-07-31"
+      "size_bytes": 1676073,
+      "modified": "2026-12-18"
     },
     {
       "name": "uswtdbGeoJSON.zip",
@@ -64,6 +64,12 @@
       "path": "uswtdb_v3_2_20201014_codebook.xlsx",
       "size_bytes": 15779,
       "modified": "2025-07-31"
+    },
+    {
+      "name": "uswtdb_source.json",
+      "path": "uswtdb_source.json",
+      "size_bytes": 391,
+      "modified": "2026-12-18"
     }
   ],
   "files_truncated": false

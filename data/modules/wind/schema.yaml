@@ -5,12 +5,13 @@ binary_stores:
 - name: uswtdbCSV.zip
   path: data/modules/wind/uswtdbCSV.zip
   format: zip
-  size_bytes: 1458710
+  size_bytes: 1676073
   contents:
+  - uswtdb_V9_1_20260928.csv
+  - uswtdb_V9_1_20260928.xml
   - CHANGELOG.txt
-  - uswtdb_v3_2_20201014.csv
-  contents_count: 2
-  last_modified: '2025-07-31T11:24:57.639597+00:00'
+  contents_count: 3
+  last_modified: '2026-12-18T20:44:23+00:00'
 - name: uswtdbGeoJSON.zip
   path: data/modules/wind/uswtdbGeoJSON.zip
   format: zip
