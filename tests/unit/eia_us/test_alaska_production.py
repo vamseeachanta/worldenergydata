@@ -126,23 +126,33 @@ class TestAlaskaProductionLoader:
         assert all(df["crude_bopd"] >= 0)
 
     @pytest.mark.parametrize(
-        "field,crude_rates,ngl_rate,crude_sum,ngl_sum",
+        "field,crude_rates,ngl_rate,crude_bbl,ngl_bbl",
         [
             (
                 "Synthetic Field A",
                 [300_000.0, 299_500.0],
                 15_000.0,
-                599_500.0,
-                30_000.0,
+                17_686_000.0,
+                885_000.0,
             ),
-            ("Synthetic Field B", [100_000.0, 99_500.0], 5_000.0, 199_500.0, 10_000.0),
-            ("Synthetic Field C", [10_000.0, 9_500.0], 500.0, 19_500.0, 1_000.0),
+            (
+                "Synthetic Field B",
+                [100_000.0, 99_500.0],
+                5_000.0,
+                5_886_000.0,
+                295_000.0,
+            ),
+            ("Synthetic Field C", [10_000.0, 9_500.0], 500.0, 576_000.0, 29_500.0),
         ],
     )
     def test_synthetic_catalogue_preserves_record_transforms(
-        self, loader, field, crude_rates, ngl_rate, crude_sum, ngl_sum
+        self, loader, field, crude_rates, ngl_rate, crude_bbl, ngl_bbl
     ):
-        """Synthetic rates exercise transforms; sums of rates are not volumes."""
+        """Volume = rate x days: January 2023 has 31 days and February has 28.
+
+        Hand calculation, Field A crude: 300,000 x 31 + 299,500 x 28
+        = 9,300,000 + 8,386,000 = 17,686,000 bbl.
+        """
         assert field in ALASKA_FIELDS
         df = loader.load(make_mock_alaska_response(field, 2))
         expected = pd.DataFrame(
@@ -162,7 +172,13 @@ class TestAlaskaProductionLoader:
             loader.filter_period(df, "2023-02"), expected.iloc[1:]
         )
         assert loader.annual_total(df).to_dict("records") == [
-            {"field": field, "year": 2023, "crude_bopd": crude_sum, "ngl_bopd": ngl_sum}
+            {
+                "field": field,
+                "year": 2023,
+                "months": 2,
+                "crude_bbl": crude_bbl,
+                "ngl_bbl": ngl_bbl,
+            }
         ]
         assert loader.to_records(df) == [
             AlaskaFieldRecord("2023-01", field, crude_rates[0], ngl_rate),
