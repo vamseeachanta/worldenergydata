@@ -148,9 +148,9 @@ def _assert_fixture_consistency(root: Path, scorecard: dict) -> None:
             assert nonempty, module_id
     for module_id, declaration in declarations.items():
         if declaration:
-            assert scorecard["modules"][module_id]["fixture_readiness"] == "packaged", (
-                module_id
-            )
+            assert (
+                scorecard["modules"][module_id]["fixture_readiness"] == "packaged"
+            ), module_id
 
 
 def test_fixture_readiness_is_independent_of_statuses_and_counts(tmp_path: Path):
