@@ -572,8 +572,8 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
                     "modeled and operator-announced columns are flagged, not recomputed."
                 ),
                 data_limits=(
-                    "BOEM reserves reflect the 31-Dec-2023 vintage (developments with "
-                    "later first oil are unbooked); STOIIP has no government source and "
+                    "The BOEM cross-check table uses the 31-Dec-2023 vintage, with a note "
+                    "on the 31-Dec-2024 vintage below it; STOIIP has no government source and "
                     "is deliberately excluded."
                 ),
             ),
@@ -1272,7 +1272,7 @@ def build_index() -> None:
         + _field_development_section()
         + _safety_section()
         + f'<h2>Lower-Tertiary economics &amp; benchmarking</h2><div class="cards">'
-        f'{"".join(cards)}</div>' + econ_table + "<h2>How this works</h2>"
+        f"{''.join(cards)}</div>" + econ_table + "<h2>How this works</h2>"
         "<p>Every analysis here is computed by unit-tested domain code, frozen into a "
         "report artifact, and rendered to static HTML. There is no server and no API "
         "key &mdash; the numbers are identical for everyone, every time. Where the "

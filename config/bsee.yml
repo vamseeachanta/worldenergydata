@@ -104,14 +104,14 @@ scheduler_datasets:
 # No scheduler installation or weekly execution is implied by this entry.
 fieldreserves_annual:
   cadence: annual
-  vintage: 2023
+  vintage: 2024
   entry_point: scripts/bsee/fetch_fieldreserves_family.py
   cache_root: caller_required
   archives:
-    "2023 FldMoPro.zip":
+    "2024 FldMoProd.zip":
       status: fetch_only
       reason: Access-only archive; decoder unavailable
-    "2023 Hist.zip":
+    "2024 Hist.zip":
       status: supported
       registry_dir: fieldreserves_history
     mastproddelimit.zip:
