@@ -1,54 +1,29 @@
 {
   "module": "oil_price",
-  "generated_at": "2026-05-15T03:45:14.626363+00:00",
-  "last_refresh": "2026-05-15",
-  "record_count": 0,
-  "file_count": 4,
-  "total_size_bytes": 87813,
-  "total_size_human": "85.8 KB",
-  "source_url": null,
-  "format": ".json,.xls,.yaml",
-  "format_breakdown": {
-    ".json": {
-      "count": 1,
-      "size_bytes": 1131
-    },
-    ".xls": {
-      "count": 2,
-      "size_bytes": 86528
-    },
-    ".yaml": {
-      "count": 1,
-      "size_bytes": 154
-    }
+  "last_refresh": "2026-12-18",
+  "record_count": 800,
+  "source_authority": "U.S. Energy Information Administration",
+  "source_url": "https://www.eia.gov/opendata/bulk/PET.zip",
+  "source_sha256": "0a24daeb90b1952aa25ece6cd07b4ba9311865aa50a7086a15cb4ba71cb2bf73",
+  "source_size_bytes": 56233973,
+  "retrieved_at_utc": "2026-12-18T20:19:18.157455+00:00",
+  "series": {
+    "annual": "PET.F000000__3.A",
+    "monthly": "PET.F000000__3.M"
   },
-  "has_external_data": false,
-  "external_data_root": null,
+  "latest_period": {
+    "annual": "2025",
+    "monthly": "2026-09"
+  },
+  "units": "USD per barrel, nominal",
+  "format": "csv",
   "files": [
-    {
-      "name": "F000000__3a.xls",
-      "path": "F000000__3a.xls",
-      "size_bytes": 33280,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "F000000__3m.xls",
-      "path": "F000000__3m.xls",
-      "size_bytes": 53248,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "_metadata.json",
-      "path": "_metadata.json",
-      "size_bytes": 1131,
-      "modified": "2026-05-15"
-    },
-    {
-      "name": "schema.yaml",
-      "path": "schema.yaml",
-      "size_bytes": 154,
-      "modified": "2026-05-15"
-    }
+    "us_crude_oil_first_purchase_price.csv"
   ],
-  "files_truncated": false
+  "sha256": "4cacd333ff7826b8b740d2dbf6005d964f0c26b1dd3e581f565980826a1d0ce1",
+  "historical_files": {
+    "F000000__3a.xls": "EIA workbook kept as received; annual, to 2024",
+    "F000000__3m.xls": "Edited copy used by archived code; to January 2025"
+  },
+  "refresh_command": "python scripts/eia/refresh_prices.py --raw-dir DIR"
 }

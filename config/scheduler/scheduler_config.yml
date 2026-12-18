@@ -42,8 +42,10 @@ jobs:
     time: "04:00"
     enabled: true
     output_dir: data/modules/eia
-    # EIA_API_KEY is required; see docs/ops/eia-authentication.md.
-    # A non-blank api_key setting overrides the environment variable.
+    # Without EIA_API_KEY the job reads the same feeds from EIA's open bulk
+    # files; see docs/ops/eia-authentication.md. A non-blank api_key setting
+    # overrides the environment variable.
+    bulk_without_key: true
 
   - name: metocean_refresh
     interval: daily

@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 
 from worldenergydata.common.data_resolver import get_module_data_safe
+from worldenergydata.eia.bulk import EIABulkClient
 from worldenergydata.eia.client import EIAKeyError
 from worldenergydata.eia.ingestion import EIAIngestionSync
 from worldenergydata.scheduler.jobs.base import (
@@ -43,6 +44,8 @@ class EiaUsRefreshJob(AbstractJob):
         Args:
             config: May contain:
                 - "api_key": EIA API key (falls back to EIA_API_KEY env var)
+                - "bulk_without_key": When true and no key is set, read the same
+                  weekly feeds from EIA's open bulk files instead of skipping
                 - "output_dir": Output directory path (defaults to "data/modules/eia")
 
         Returns:
@@ -53,7 +56,8 @@ class EiaUsRefreshJob(AbstractJob):
             api_key = (config.get("api_key") or "").strip() or (
                 os.environ.get("EIA_API_KEY") or ""
             ).strip()
-            if not api_key:
+            use_bulk = not api_key and config.get("bulk_without_key") is True
+            if not api_key and not use_bulk:
                 logger.warning("EIA_API_KEY not set; skipping eia_us_refresh")
                 return JobResult(
                     job_name=self.name,
@@ -66,7 +70,11 @@ class EiaUsRefreshJob(AbstractJob):
                 )
             output_dir = Path(config.get("output_dir", self.default_output_dir))
 
-            sync = EIAIngestionSync(api_key=api_key, output_dir=output_dir)
+            if use_bulk:
+                logger.info("EIA_API_KEY not set; reading the EIA bulk files")
+                sync = EIAIngestionSync(output_dir=output_dir, client=EIABulkClient())
+            else:
+                sync = EIAIngestionSync(api_key=api_key, output_dir=output_dir)
             results = sync.run_all()
 
             total_records = sum(r.get("records_written", 0) for r in results)

@@ -15,8 +15,9 @@ State file:
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
+from worldenergydata.eia.bulk import EIABulkClient
 from worldenergydata.eia.client import EIAFeedClient
 
 logger = logging.getLogger(__name__)
@@ -101,6 +102,7 @@ class EIAIngestionSync:
         output_dir: Directory for JSONL output files.
         state_dir: Directory for the ingestion state file. Defaults to
                    output_dir if not specified.
+        client: Feed client to use instead of the keyed API client.
     """
 
     def __init__(
@@ -108,10 +110,11 @@ class EIAIngestionSync:
         api_key: Optional[str] = None,
         output_dir: Path = Path("./data/eia"),
         state_dir: Optional[Path] = None,
+        client: Optional[Union[EIAFeedClient, EIABulkClient]] = None,
     ) -> None:
         self.output_dir = Path(output_dir)
         self.state_dir = Path(state_dir) if state_dir else self.output_dir
-        self.client = EIAFeedClient(api_key=api_key)
+        self.client = client or EIAFeedClient(api_key=api_key)
         self.state = EIAIngestionState(state_dir=self.state_dir)
 
     # ── JSONL writing ─────────────────────────────────────────────────────────
