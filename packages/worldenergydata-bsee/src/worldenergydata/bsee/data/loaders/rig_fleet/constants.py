@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from functools import lru_cache
 
 
 class RigType(str, Enum):
@@ -165,8 +166,11 @@ _PUMPING_KEYWORDS: tuple[str, ...] = (
 _WORKOVER_KEYWORDS: tuple[str, ...] = ("WORKOVER",)
 
 
+@lru_cache(maxsize=16384)
 def classify_rig_type(rig_name: str) -> RigType:
     """Classify rig type from name using known naming patterns.
+
+    Cached: WAR holds about 370,000 rows but only a few thousand rig names.
 
     Uses prefix-priority matching: checks each category's keyword list
     in order.  Place more-specific keywords earlier in each tuple to
