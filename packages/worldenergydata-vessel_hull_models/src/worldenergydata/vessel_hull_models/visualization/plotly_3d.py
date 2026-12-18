@@ -10,6 +10,8 @@ Creates interactive 3D visualizations of vessel hulls using Plotly mesh3d.
 from pathlib import Path
 from typing import Dict, Optional
 
+import numpy as np
+
 try:
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
@@ -33,6 +35,9 @@ def _check_plotly():
         )
 
 
+_COLOR_MODES = ("depth", "x", "y", "solid", "uniform", "wireframe")
+
+
 def create_hull_figure(
     mesh: OBJMesh,
     title: str = "Vessel Hull",
@@ -43,6 +48,7 @@ def create_hull_figure(
     background_color: str = "rgb(230, 240, 250)",
     width: int = 1000,
     height: int = 700,
+    show_dimensions: bool = True,
 ) -> "go.Figure":
     """
     Create a Plotly figure from OBJ mesh data.
@@ -50,18 +56,24 @@ def create_hull_figure(
     Args:
         mesh: OBJMesh object with parsed geometry
         title: Figure title
-        color_by: Coloring mode ("depth", "uniform", "x", "y")
+        color_by: "depth", "x", "y", "solid" (also "uniform") or "wireframe"
         colorscale: Plotly colorscale name
         show_waterline: Show waterline plane
         waterline_z: Z-coordinate of waterline (default 0)
         background_color: Plot background color
         width: Figure width in pixels
         height: Figure height in pixels
+        show_dimensions: Show the box with hull dimensions and mesh size
 
     Returns:
         Plotly Figure object
+
+    Raises:
+        ValueError: If color_by is not one of the listed modes
     """
     _check_plotly()
+    if color_by not in _COLOR_MODES:
+        raise ValueError(f"color_by must be one of {_COLOR_MODES}, got {color_by!r}")
 
     vertices = mesh.vertices
     faces = mesh.faces
@@ -92,35 +104,49 @@ def create_hull_figure(
         intensity = None
         colorbar_title = None
 
-    # Create mesh3d trace
-    mesh_trace = go.Mesh3d(
-        x=x,
-        y=y,
-        z=z,
-        i=i,
-        j=j,
-        k=k,
-        intensity=intensity,
-        colorscale=colorscale if intensity is not None else None,
-        color="steelblue" if intensity is None else None,
-        opacity=0.9,
-        flatshading=True,
-        lighting=dict(
-            ambient=0.4,
-            diffuse=0.6,
-            specular=0.2,
-            roughness=0.5,
-        ),
-        lightposition=dict(x=100, y=100, z=200),
-        colorbar=dict(title=colorbar_title) if colorbar_title else None,
-        name="Hull",
-        hovertemplate=(
-            "X: %{x:.2f}m<br>"
-            "Y: %{y:.2f}m<br>"
-            "Z: %{z:.2f}m<br>"
-            "<extra>Hull</extra>"
-        ),
-    )
+    if color_by == "wireframe":
+        # Each triangle outline, with a gap (NaN) before the next one
+        corners = vertices[faces[:, [0, 1, 2, 0]]]
+        gaps = np.full((len(faces), 1, 3), np.nan)
+        lines = np.concatenate([corners, gaps], axis=1).reshape(-1, 3)
+        mesh_trace = go.Scatter3d(
+            x=lines[:, 0],
+            y=lines[:, 1],
+            z=lines[:, 2],
+            mode="lines",
+            line=dict(color="steelblue", width=2),
+            name="Hull",
+        )
+    else:
+        # Create mesh3d trace
+        mesh_trace = go.Mesh3d(
+            x=x,
+            y=y,
+            z=z,
+            i=i,
+            j=j,
+            k=k,
+            intensity=intensity,
+            colorscale=colorscale if intensity is not None else None,
+            color="steelblue" if intensity is None else None,
+            opacity=0.9,
+            flatshading=True,
+            lighting=dict(
+                ambient=0.4,
+                diffuse=0.6,
+                specular=0.2,
+                roughness=0.5,
+            ),
+            lightposition=dict(x=100, y=100, z=200),
+            colorbar=dict(title=colorbar_title) if colorbar_title else None,
+            name="Hull",
+            hovertemplate=(
+                "X: %{x:.2f}m<br>"
+                "Y: %{y:.2f}m<br>"
+                "Z: %{z:.2f}m<br>"
+                "<extra>Hull</extra>"
+            ),
+        )
 
     traces = [mesh_trace]
 
@@ -194,30 +220,31 @@ def create_hull_figure(
     )
 
     # Add dimension annotations
-    stats = mesh.get_stats()
-    annotation_text = (
-        f"<b>Dimensions:</b><br>"
-        f"Length: {stats['length']:.1f}m<br>"
-        f"Beam: {stats['width']:.1f}m<br>"
-        f"Depth: {stats['height']:.1f}m<br>"
-        f"<b>Mesh:</b><br>"
-        f"Vertices: {stats['vertex_count']:,}<br>"
-        f"Faces: {stats['face_count']:,}"
-    )
+    if show_dimensions:
+        stats = mesh.get_stats()
+        annotation_text = (
+            f"<b>Dimensions:</b><br>"
+            f"Length: {stats['length']:.1f}m<br>"
+            f"Beam: {stats['width']:.1f}m<br>"
+            f"Depth: {stats['height']:.1f}m<br>"
+            f"<b>Mesh:</b><br>"
+            f"Vertices: {stats['vertex_count']:,}<br>"
+            f"Faces: {stats['face_count']:,}"
+        )
 
-    fig.add_annotation(
-        text=annotation_text,
-        xref="paper",
-        yref="paper",
-        x=0.02,
-        y=0.02,
-        showarrow=False,
-        font=dict(size=10, color="gray"),
-        align="left",
-        bgcolor="rgba(255, 255, 255, 0.8)",
-        bordercolor="lightgray",
-        borderwidth=1,
-    )
+        fig.add_annotation(
+            text=annotation_text,
+            xref="paper",
+            yref="paper",
+            x=0.02,
+            y=0.02,
+            showarrow=False,
+            font=dict(size=10, color="gray"),
+            align="left",
+            bgcolor="rgba(255, 255, 255, 0.8)",
+            bordercolor="lightgray",
+            borderwidth=1,
+        )
 
     return fig
 

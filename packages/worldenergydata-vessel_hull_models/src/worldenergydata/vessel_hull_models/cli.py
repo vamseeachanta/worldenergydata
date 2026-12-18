@@ -129,7 +129,7 @@ def visualize(
         None, "--title", "-t", help="Visualization title"
     ),
     color_by: str = typer.Option(
-        "depth", "--color-by", "-c", help="Color scheme: depth, solid, wireframe"
+        "depth", "--color-by", "-c", help="Color scheme: depth, x, y, solid, wireframe"
     ),
     show_waterline: bool = typer.Option(
         True, "--waterline/--no-waterline", help="Show waterline plane"
@@ -180,6 +180,9 @@ def visualize(
 
     except OBJParseError as e:
         console.print(f"[red]Error parsing file:[/red] {e}")
+        raise typer.Exit(1)
+    except ValueError as e:
+        console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
 
@@ -664,6 +667,7 @@ def batch_convert(
     console.print(f"  [green]✓ Successful:[/green] {success_count}")
     if error_count > 0:
         console.print(f"  [red]✗ Failed:[/red] {error_count}")
+        raise typer.Exit(1)
 
 
 def main() -> None:
