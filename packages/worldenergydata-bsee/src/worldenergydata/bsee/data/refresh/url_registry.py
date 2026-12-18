@@ -4,7 +4,7 @@ Maps each bin subdirectory to its ZIP download URL and the .bin files
 that should exist after extraction.  OGOR-A yearly files (1996-2024 +
 current) are generated programmatically.
 
-Total expected bins across all specs: 138.
+Total expected bins across all specs: 139.
 """
 
 from __future__ import annotations
@@ -38,6 +38,11 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
         "war",
         _url("Well/Files/eWellWARRawData.zip"),
         ["mv_war_main.bin", "mv_war_main_prop.bin"],
+    ),
+    DatasetSpec(
+        "borehole",
+        _url("Well/Files/BoreholeRawData.zip"),
+        ["mv_boreholes_all.bin"],
     ),
     DatasetSpec(
         "apichanges",

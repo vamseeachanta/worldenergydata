@@ -175,37 +175,43 @@ WorldEnergyData helps energy industry professionals, data analysts, researchers,
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Clone and setup
-git clone https://github.com/username/worldenergydata.git
+git clone https://github.com/vamseeachanta/worldenergydata.git
 cd worldenergydata
-uv sync
 
-# Install git hooks (black/isort/flake8 run at commit, matching CI)
-uv run pre-commit install
-
-# Populate BSEE data (not stored in git, ~300 MB download)
+# BSEE data only (Make and uv, Python 3.10+)
+make data-dry
 make data
-# or: uv run worldenergydata bsee refresh
-# Preview the registry download plan without writing data:
-uv run worldenergydata bsee refresh --dry-run
 
-# Verify installation
-uv run worldenergydata --help
+# For the full workspace and CLI
+uv sync --frozen
+uv run --frozen worldenergydata --help
+
+# Install git hooks for development
+uv run --frozen --extra dev pre-commit install
 ```
 
 > **Note**: BSEE analysis modules require local data that is not stored in git.
 > Run `make data` after cloning to download datasets. See [Local Data Pattern](docs/data/LOCAL_DATA_PATTERN.md).
 
-The registry includes the eWell WAR archive and requires
-`data/modules/bsee/bin/war/mv_war_main.bin` and `mv_war_main_prop.bin`.
-Nested archive members are extracted by filename; WAR `SN_WAR` join keys
+Both Make targets use the refresh script's own dependencies and the checkout's
+source directories. No workspace sync or manual `PYTHONPATH` is needed.
+Under `data/modules/bsee/bin/`, the refresh requires `war/mv_war_main.bin`,
+`war/mv_war_main_prop.bin` and `borehole/mv_boreholes_all.bin`.
+The eWell WAR bulk archive's April 2004 coverage floor is reported, not confirmed
+from an agency page. The coverage floor and the live archive have not been
+independently verified. A full live refresh from a clean checkout remains
+unverified; #1066 stays open pending that run.
+
+Nested archive members are extracted by filename. WAR `SN_WAR` join keys
 retain their text representation, and `WELL_ACTIVITY_CD` values are retained
 without interpreting activity meanings. A refresh reports failure if a required
 output is missing or remains an LFS pointer, including after a partial write.
-Existing real bins are preserved unless `--force` is used; forced replacements
-retain backups. Presence checks do not establish content integrity or freshness.
-Per #1066, eWell WAR bulk covers only reports submitted since April 2004;
-that coverage floor and the live archive have not been independently verified here.
-A full live refresh from a clean checkout remains unverified.
+Before writing, required tables must have rows; the WAR and borehole tables must
+also have their consumer key columns. Forced refreshes require every expected
+table to be rewritten. Each pickle is written to a temporary file and renamed.
+Existing real bins are preserved unless `--force` is used. Forced replacements
+retain backups. Preserved bins are not revalidated. These checks do not establish
+value validity, historical completeness or freshness.
 
 ### Basic Usage
 

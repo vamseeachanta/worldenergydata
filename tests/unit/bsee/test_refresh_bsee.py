@@ -18,7 +18,10 @@ from refresh_bsee_all import (
     is_lfs_stub,
 )
 
-from worldenergydata.bsee.data.refresh.url_registry import DatasetSpec
+from worldenergydata.bsee.data.refresh.url_registry import (
+    DatasetSpec,
+    get_specs_for_dir,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -133,11 +136,7 @@ class TestProcessZipToBins:
 
 @pytest.fixture
 def war_refresh(tmp_path):
-    spec = DatasetSpec(
-        "war",
-        "https://example.com/war.zip",
-        ["mv_war_main.bin", "mv_war_main_prop.bin"],
-    )
+    (spec,) = get_specs_for_dir("war")
     return BSEERefreshOrchestrator(tmp_path), spec, _make_project_tree(tmp_path, "war")
 
 
@@ -145,7 +144,10 @@ def _war_zip(property_text="SN_WAR,WELL_ACTIVITY_CD\n000123,DRL\n000124,PND\n"):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as archive:
         archive.writestr(
-            "nested/main/mv_war_main.txt", "SN_WAR,VALUE\n000123,1\n000124,2\n"
+            "nested/main/mv_war_main.txt",
+            "SN_WAR,API_WELL_NUMBER,WAR_START_DT,WAR_END_DT\n"
+            "000123,123456789012,2005-01-01,2005-01-07\n"
+            "000124,123456789012,2005-01-08,2005-01-14\n",
         )
         if property_text is not None:
             archive.writestr("nested/property/mv_war_main_prop.csv", property_text)
@@ -167,6 +169,170 @@ def test_war_nested_members_preserve_join_keys_and_activity(war_refresh, monkeyp
     assert prop["SN_WAR"].tolist() == ["000123", "000124"]
     joined = main.merge(prop, on="SN_WAR", validate="one_to_one")
     assert joined["WELL_ACTIVITY_CD"].tolist() == ["DRL", "PND"]
+
+
+def test_borehole_refresh_writes_milestones_to_loader_path(tmp_path, monkeypatch):
+    (spec,) = get_specs_for_dir("borehole")
+    orch = BSEERefreshOrchestrator(tmp_path)
+
+    def download(url, timeout_s):
+        assert url == "https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip"
+        return _make_csv_zip(
+            "BoreholeRawData/mv_boreholes_all.txt",
+            "API_WELL_NUMBER,WELL_SPUD_DATE,TOTAL_DEPTH_DATE,BOREHOLE_STAT_CD\n"
+            "123456789012,2005-01-01,2005-01-12,COM\n",
+        )
+
+    monkeypatch.setattr(orch, "_download_zip", download)
+    assert orch.refresh_single(spec).status == "success"
+    table = pd.read_pickle(orch.bin_root / "borehole" / "mv_boreholes_all.bin")
+    assert table.iloc[0].tolist() == [
+        123456789012,
+        "2005-01-01",
+        "2005-01-12",
+        "COM",
+    ]
+
+
+# Independent consumer contracts: the WAR join and borehole milestone inputs.
+REQUIRED_TABLES = [
+    (
+        "borehole",
+        "mv_boreholes_all",
+        "API_WELL_NUMBER,WELL_SPUD_DATE,TOTAL_DEPTH_DATE,BOREHOLE_STAT_CD",
+        "123456789012,2005-01-01,2005-01-12,COM",
+    ),
+    (
+        "war",
+        "mv_war_main",
+        "SN_WAR,API_WELL_NUMBER,WAR_START_DT,WAR_END_DT",
+        "000123,123456789012,2005-01-01,2005-01-07",
+    ),
+    ("war", "mv_war_main_prop", "SN_WAR,WELL_ACTIVITY_CD", "000123,DRL"),
+]
+
+INVALID_TABLES = []
+for directory, stem, header, row in REQUIRED_TABLES:
+    INVALID_TABLES.append((directory, stem, header + "\n", "no rows"))
+    INVALID_TABLES.append((directory, stem, "Maintenance in progress\n", "no rows"))
+    for index, column in enumerate(header.split(",")):
+        incomplete_header = header.split(",")
+        incomplete_row = row.split(",")
+        del incomplete_header[index]
+        del incomplete_row[index]
+        text = ",".join(incomplete_header) + "\n" + ",".join(incomplete_row) + "\n"
+        INVALID_TABLES.append((directory, stem, text, column))
+
+
+@pytest.mark.parametrize("directory,stem,text,error", INVALID_TABLES)
+def test_required_table_rejects_invalid_contents(
+    tmp_path, directory, stem, text, error
+):
+    bin_dir = _make_project_tree(tmp_path, directory)
+    target = bin_dir / f"{stem}.bin"
+    _make_lfs_stub(target)
+    original = target.read_bytes()
+    spec = DatasetSpec(directory, "https://example.com/data.zip", [target.name])
+    orch = BSEERefreshOrchestrator(tmp_path)
+
+    result = orch._process_zip_to_bins(_make_csv_zip(f"{stem}.txt", text), spec)
+
+    assert result.status == "failed"
+    assert target.name in result.error
+    assert error in result.error
+    assert result.bins_written == 0
+    assert result.rows_total == 0
+    assert target.read_bytes() == original
+    assert not list(bin_dir.glob("*.bak-*"))
+
+
+@pytest.mark.parametrize("directory,stem,header,row", REQUIRED_TABLES)
+def test_required_pipe_table_is_parsed(tmp_path, directory, stem, header, row):
+    spec = DatasetSpec(directory, "https://example.com/data.zip", [f"{stem}.bin"])
+    orch = BSEERefreshOrchestrator(tmp_path)
+    text = header.replace(",", "|") + "\n" + row.replace(",", "|") + "\n"
+
+    result = orch._process_zip_to_bins(_make_csv_zip(f"{stem}.txt", text), spec)
+
+    assert result.status == "success"
+    assert result.rows_total == 1
+    frame = pd.read_pickle(orch.bin_root / directory / f"{stem}.bin")
+    assert frame.columns.tolist() == header.split(",")
+    if "SN_WAR" in frame:
+        assert frame["SN_WAR"].tolist() == ["000123"]
+
+
+def test_invalid_refresh_can_retry_without_force(tmp_path, monkeypatch):
+    directory, stem, header, row = REQUIRED_TABLES[0]
+    (spec,) = get_specs_for_dir(directory)
+    orch = BSEERefreshOrchestrator(tmp_path)
+    archives = iter(
+        _make_csv_zip(f"{stem}.txt", text)
+        for text in (header + "\n", header + "\n" + row + "\n")
+    )
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: next(archives))
+
+    assert orch.refresh_single(spec).status == "failed"
+    assert not (orch.bin_root / directory / f"{stem}.bin").exists()
+    assert orch.refresh_single(spec).status == "success"
+
+
+def test_invalid_force_refresh_preserves_old_table(war_refresh):
+    orch, spec, bin_dir = war_refresh
+    orch.force = True
+    target = bin_dir / "mv_war_main_prop.bin"
+    original = _make_real_bin(target)
+
+    result = orch._process_zip_to_bins(_war_zip("SN_WAR,WELL_ACTIVITY_CD\n"), spec)
+
+    assert result.status == "failed"
+    assert target.read_bytes() == original
+    assert not list(bin_dir.glob(f"{target.name}.bak-*"))
+
+
+def test_force_missing_property_cannot_use_old_output(war_refresh):
+    orch, spec, bin_dir = war_refresh
+    orch.force = True
+    target = bin_dir / "mv_war_main_prop.bin"
+    original = _make_real_bin(target)
+
+    result = orch._process_zip_to_bins(_war_zip(property_text=None), spec)
+
+    assert result.status == "failed"
+    assert "not rewritten" in result.error
+    assert target.name in result.error
+    assert result.bins_written == 1
+    assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_interrupted_pickle_never_replaces_final_output(
+    tmp_path, monkeypatch, existing
+):
+    bin_dir = _make_project_tree(tmp_path, "atomic")
+    target = bin_dir / "table.bin"
+    original = _make_real_bin(target) if existing else None
+    spec = DatasetSpec("atomic", "https://example.com/data.zip", [target.name])
+    orch = BSEERefreshOrchestrator(tmp_path, force=True)
+    archive = _make_csv_zip("table.txt", "a,b\n1,2\n")
+    real_dump = pickle.dump
+
+    def interrupted_dump(frame, stream):
+        stream.write(b"partial pickle")
+        raise OSError("interrupted write")
+
+    monkeypatch.setattr(pickle, "dump", interrupted_dump)
+    with pytest.raises(OSError, match="interrupted write"):
+        orch._process_zip_to_bins(archive, spec)
+
+    if existing:
+        assert target.read_bytes() == original
+    else:
+        assert not target.exists()
+    assert not list(bin_dir.glob("*.bak-*"))
+    monkeypatch.setattr(pickle, "dump", real_dump)
+    assert orch._process_zip_to_bins(archive, spec).status == "success"
+    assert len(pd.read_pickle(target)) == 1
 
 
 @pytest.mark.parametrize("existing_property", [False, True], ids=["absent", "stub"])

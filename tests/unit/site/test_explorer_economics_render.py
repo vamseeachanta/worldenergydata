@@ -206,7 +206,13 @@ def test_rendering_decodes_utf8_under_legacy_locale(page, monkeypatch, boundary)
             "io.text_encoding", lambda encoding, stacklevel=2: encoding or "cp1252"
         )
     else:
-        monkeypatch.setattr(subprocess, "_text_encoding", lambda: "cp1252")
+        run = subprocess.run
+
+        def legacy_run(*args, **kwargs):
+            kwargs.setdefault("encoding", "cp1252")
+            return run(*args, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", legacy_run)
     _, output = render(page, values(economics_status="withheld"))
     assert "n/a — economics withheld" in output
 

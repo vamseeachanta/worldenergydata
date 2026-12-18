@@ -377,27 +377,40 @@ def test_concept_fdp_links(public):
 
 
 def test_landman_lease_panel(public):
-    # #951: all 10 LT fields carry a landman panel; 20 leases total; field-level
-    # blocks only (NO per-lease block — false-precision guard); placeholders link
-    # the ingest issue.
-    fields = _explorer(public)["fields"]
-    total = 0
-    for fid, f in fields.items():
-        lm = f["landman"]
-        assert lm and lm["leases"], fid
-        assert lm["blocks"] and lm["ingest_issue"] == 959
-        assert "per_lease_block" in lm["pending"]
-        for r in lm["leases"]:
-            assert "block" not in r  # never a per-lease block
-        total += lm["n_leases"]
-    assert total == 20, f"expected 20 LT leases, got {total}"
-    # Every canonical LT lease resolves through the registry.
     from worldenergydata.common.fields_registry import load_fields
+    from worldenergydata.field_development.lens_availability import lens_availability
 
     registry = load_fields()
-    for fid, f in fields.items():
-        for r in f["landman"]["leases"]:
-            assert registry.by_lease(r["lease_num"]) == fid, r["lease_num"]
+    fields = _explorer(public)["fields"]
+    sidecar = json.loads((public / "lifecycle/_leases.json").read_text())
+    assert set(fields) == set(sidecar["fields"]) == {f["id"] for f in FACTS}
+    snapshot = REPO / "data/modules/bsee/leases"
+    source = {
+        r["lease_num"]: r for r in json.loads((snapshot / "leases.json").read_text())
+    }
+    assert sum(f["landman"]["n_leases"] for f in fields.values()) == 20
+    for fid, field in fields.items():
+        panel = field["landman"]
+        evidence = sidecar["fields"][fid]
+        assert panel["provenance"] == evidence["provenance"]
+        assert "BSEE" in panel["provenance"]
+        assert panel["pending"] == ["expiration_date", "lease_type"]
+        availability = lens_availability(fid, field, registry=registry)
+        assert availability["landman"]["missing_dimensions"] == panel["pending"]
+        rows = {r["lease_num"]: r for r in evidence["leases"]}
+        assert set(rows) == set(registry.by_id(fid).leases)
+        assert len(rows) == len(evidence["leases"]) == len(panel["leases"])
+        for row in panel["leases"]:
+            key = row["lease_num"]
+            assert registry.by_lease(key) == fid
+            assert rows[key].items() <= row.items()
+            for attr in ("area_block", "status", "effective_date"):
+                assert row[attr] == source[key][attr]
+            assert row["expiration_date"] is None and row["expected_expiration_date"]
+            assert [o["ASSIGNMENT_PCT"] for o in row["current_owners"]] == source[key][
+                "gwi_pct"
+            ]
+            assert row["operator_of_record_history"]
 
 
 def test_every_well_has_a_page(public):

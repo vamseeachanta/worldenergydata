@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from worldenergydata.field_development.landman import PENDING_ATTRS
+from worldenergydata.field_development.landman import pending_attributes
 
 if TYPE_CHECKING:
     from worldenergydata.common.fields_registry import FieldsRegistry
@@ -181,8 +181,10 @@ def _landman(panel):
         )
     ):
         return _state("unavailable", ("lease_identifiers",), "absent_identifiers")
-    # The current producer explicitly defers these attributes for every lease.
-    return _state("partial", PENDING_ATTRS, "pending_attributes")
+    missing = pending_attributes(leases)
+    if missing:
+        return _state("partial", missing, "pending_attributes")
+    return _state("available")
 
 
 def lens_availability(

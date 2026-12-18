@@ -27,11 +27,15 @@ def page():
         None,
     )
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path=browser_path,
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage"],
-        )
+        try:
+            browser = playwright.chromium.launch(
+                executable_path=browser_path,
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage"],
+            )
+        except playwright_api.Error as exc:
+            reason = str(exc).partition("\n")[0] or type(exc).__name__
+            pytest.skip(f"Chromium could not launch: {reason}")
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
         errors = []

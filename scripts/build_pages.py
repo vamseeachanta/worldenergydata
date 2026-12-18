@@ -476,13 +476,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
                 lifecycle_src / "_performance.json",
                 lifecycle_dst / "_performance.json",
             )
-        if (lifecycle_src / "_explorer.json").exists():
-            # enriched field payloads + wells contract fetched by the
-            # field-atlas one-page Explorer shell (#946)
-            shutil.copy2(
-                lifecycle_src / "_explorer.json",
-                lifecycle_dst / "_explorer.json",
-            )
+        for name in ("_explorer.json", "_leases.json"):
+            if (lifecycle_src / name).exists():
+                shutil.copy2(lifecycle_src / name, lifecycle_dst / name)
 
     # --- Calendar cycle-time front door (issue #775) ---
     # Self-contained HTML (inline CSS + inline-SVG charts) built by
