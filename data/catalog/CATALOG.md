@@ -1,0 +1,421 @@
+# Dataset catalog, 2026-12-16
+
+See [curation records](curation.yml) for sources, licences, owners and gaps.
+Run `python scripts/curation_report.py --json` for all fields including historical entries.
+Dates show the latest recorded refresh or access, including partial updates.
+Unknown counts include withheld data. Alternate formats and samples overlap.
+Draft means the current review is incomplete, including for older files in curated directories.
+Pending data lands when the named branch PR merges. Historical counts come from older inventories.
+
+| Dataset under data/modules | Rows | Status | Freshness |
+|---|---:|---|---|
+| `bsee/atlas/2023/2023chronozones.csv` | 50 | draft | current 2026-10-11 |
+| `bsee/atlas/2023/2023plays.csv` | 119 | draft | current 2026-10-11 |
+| `bsee/atlas/2023/2023sands.csv` | 13,434 | draft / external | current 2026-10-11 |
+| `bsee/atlas/2023/2023xref_oper-comp.csv` | unknown | draft / external | current 2026-10-11 |
+| `bsee/atlas/2023/field_attribution.json` | unknown | draft / withheld | unknown |
+| `bsee/borehole/20261113.csv` | 57,354 | draft / external | current 2026-11-14 |
+| `bsee/borehole_status/5010delimit.zip` | 55,570 | draft / external | current 2026-10-11 |
+| `bsee/borehole_status/attributed.json` | 266 | draft | current 2026-10-11 |
+| `bsee/borehole_status/summary.json` | 11 | draft | current 2026-10-11 |
+| `bsee/borehole_status/unmatched.csv` | 55,304 | draft / external | current 2026-10-11 |
+| `bsee/borehole_status/unmatched_by_lease.json` | 8,298 | draft / external | current 2026-10-11 |
+| `bsee/borehole_status/unmatched_summary.json` | 20 | draft | current 2026-10-11 |
+| `bsee/current/completions/completion_perforations.csv` | 100 | draft | unknown |
+| `bsee/current/completions/completion_properties.csv` | 100 | draft | unknown |
+| `bsee/current/completions/completion_summary.csv` | 100 | draft | unknown |
+| `bsee/current/geology/geology_markers.csv` | 100 | draft | unknown |
+| `bsee/current/geology/hydrocarbon_bearing_interval.csv` | 100 | draft | unknown |
+| `bsee/current/infrastructure/all_bsee_blocks.csv` | 100 | draft | unknown |
+| `bsee/current/operations/ST_BP_and_tree_height.csv` | 100 | draft | unknown |
+| `bsee/current/operations/cut_casings.csv` | 100 | draft | unknown |
+| `bsee/current/operations/well_activity_bop_tests.csv` | 100 | draft | unknown |
+| `bsee/current/operations/well_activity_open_hole.csv` | 100 | draft | unknown |
+| `bsee/current/operations/well_activity_remarks.csv` | 100 | draft | unknown |
+| `bsee/current/operations/well_activity_summary.csv` | 100 | draft | unknown |
+| `bsee/current/production/production.csv` | 100 | draft | unknown |
+| `bsee/current/wells/well_data.csv` | 57,281 | draft | unknown |
+| `bsee/current/wells/well_directional_surveys.csv` | unknown | draft / lfs_stub | unknown |
+| `bsee/current/wells/well_tubulars.csv` | 100 | draft | unknown |
+| `bsee/directional_survey/20261113_directdelimit.csv` | 4,924,967 | draft / external | current 2026-11-14 |
+| `bsee/directional_survey/20261113_dsptsdelimit.csv` | 4,925,141 | draft / external | current 2026-11-14 |
+| `bsee/directional_survey_validation/stations.csv` | 108 | draft | static 2026-10-14 |
+| `bsee/fieldreserves/2023 FldMoPro.zip` | unknown | draft / external | current 2026-10-12 |
+| `bsee/fieldreserves/2023 Hist.zip` | 42,044 | draft / external | current 2026-10-12 |
+| `bsee/fieldreserves/appendbdelimit.zip` | unknown | draft / external | current 2026-10-12 |
+| `bsee/fieldreserves/mastproddelimit.zip` | 4,044 | draft / external | current 2026-10-12 |
+| `bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz` | 38,492 | draft | on_demand 2026-10-29 |
+| `bsee/leases/compalldelimit.zip` | 5,549 | draft / external | current 2026-10-11 |
+| `bsee/leases/leases.json` | 20 | draft | current 2026-10-11 |
+| `bsee/leases/lseownddelimit.zip` | 256,358 | draft / external | current 2026-10-11 |
+| `bsee/leases/lseowndelimit.zip` | 240,440 | draft / external | current 2026-10-11 |
+| `bsee/leases/lsetapefixed.zip` | 31,721 | draft / external | current 2026-10-11 |
+| `bsee/leases/missing.json` | 0 | draft | current 2026-10-11 |
+| `bsee/leases/operators.json` | 727 | draft | current 2026-10-11 |
+| `bsee/leases/owners.json` | 729 | draft | current 2026-10-11 |
+| `bsee/leases/panel_values.json` | 20 | draft | current 2026-10-11 |
+| `bsee/leases/registry.json` | 20 | draft | current 2026-10-11 |
+| `bsee/operator-aggregation-denylist.yaml` | 47 | draft | unknown |
+| `bsee/paleowells/Lower Tertiary Wells.txt` | 6,362 | draft | unknown |
+| `bsee/paleowells/Paleowells.csv` | 6,362 | draft | unknown |
+| `bsee/pub61121024711-manifest.yml` | 46 | draft / external | static 2026-11-23 |
+| `bsee/rig_fleet/20261113_rig_fleet.csv` | 16 | draft / external | current 2026-11-14 |
+| `bsee/rig_fleet/20261113_rig_fleet_full.csv` | 2,268 | draft / external | current 2026-11-14 |
+| `bsee/series_basis/2026-11-23/BoreholeRawData.zip` | unknown | draft / external | static 2026-11-23 |
+| `bsee/series_basis/2026-11-23/eWellAPMRawData.zip` | unknown | draft / external | static 2026-11-23 |
+| `bsee/series_basis/2026-11-23/eWellEORRawData.zip` | unknown | draft / external | static 2026-11-23 |
+| `bsee/series_basis/2026-11-23/eWellWARRawData.zip` | unknown | draft / external | static 2026-11-23 |
+| `bsee/war/20261113_mv_war_boreholes_view.csv` | 54,714 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_main.csv` | 363,786 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_main_prop.csv` | 361,756 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_main_prop_remark.csv` | 361,756 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_open_hole_runs.csv` | 32,694 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_open_hole_tools.csv` | 83,927 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_tubular_summaries.csv` | 389,840 | draft / external | current 2026-11-14 |
+| `bsee/war/20261113_mv_war_tubular_summaries_prop.csv` | 389,840 | draft / external | current 2026-11-14 |
+| `cost/curated/abex_observations.csv` | 2,200 | draft | current 2026-12-14 |
+| `cost/curated/award_asset_links.csv` | 2 | draft | unknown |
+| `cost/curated/contract_awards.csv` | 110 | draft | stale 2026-07-15 |
+| `cost/curated/cost_award_identity.csv` | 2 | draft | unknown |
+| `cost/curated/cost_component_timeseries.csv` | 407 | draft | current 2026-11-12 |
+| `cost/curated/cost_event_identity.csv` | 5 | draft | unknown |
+| `cost/curated/cost_project_identity.csv` | 1 | draft | unknown |
+| `cost/curated/cost_requirement_identity.csv` | 8 | draft | unknown |
+| `cost/curated/cost_revision_trail_qualifiers.csv` | 16 | draft | unknown |
+| `cost/curated/cost_revision_trails.csv` | 49 | draft | current 2026-11-12 |
+| `cost/curated/fdas_project_cost_crosswalk.csv` | 23 | draft | unknown |
+| `cost/curated/megaprojects_data_center_campuses.csv` | 29 | draft / pending desk/mpds1 | current 2026-12-15 |
+| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 55 | draft / pending desk/mpds1 | current 2026-12-15 |
+| `cost/curated/megaprojects_lng_export_terminals.csv` | 38 | draft / pending desk/mpds1 | current 2026-12-16 |
+| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 93 | draft / pending desk/mpds1 | current 2026-12-16 |
+| `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
+| `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
+| `cost/curated/project_field_crosswalk.csv` | 227 | draft | unknown |
+| `cost/curated/sanctioned_project_cost_years.csv` | 10 | draft | unknown |
+| `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
+| `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
+| `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
+| `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
+| `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
+| `facility_specs/curated/fpso_basic_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/fpso_riser_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
+| `facility_specs/curated/semisub_basic_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/semisub_riser_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/spar_basic_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/spar_riser_info.csv` | unknown | draft / withheld | unknown |
+| `facility_specs/curated/tlp_basic_info.csv` | unknown | draft / withheld | unknown |
+| `fdas/enhanced/wells/well_data_enhanced.csv` | 57,281 | draft | unknown |
+| `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
+| `hse/offshore/candidate_links.json` | 50 | draft | unknown |
+| `hse/offshore/pilot.json` | 1 | draft | stale 2026-10-17 |
+| `hse/offshore/sample.json` | 6 | draft | stale 2026-10-17 |
+| `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
+| `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
+| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
+| `hse/source_inventory.yml#bsee_incident_statistics` | unknown | draft / external | unknown |
+| `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |
+| `hse/source_inventory.yml#epa_tri` | 51,487 | draft / external | on_demand 2026-02-10 |
+| `hse/source_inventory.yml#noaa_incident_news` | 4,797 | draft / external | on_demand 2025-10-05 |
+| `hse/source_inventory.yml#osha` | unknown | draft / external | on_demand 2026-02-16 |
+| `hse/source_inventory.yml#uscg_boating_accidents` | 63,340 | draft / external | on_demand 2025-10-05 |
+| `hse/source_inventory.yml#uscg_cgmix` | 15 | draft / external | unknown |
+| `marine_safety/input/fatality_incidents.csv` | 20 | draft | unknown |
+| `marine_safety/input/foundering_incidents.csv` | 15 | draft | unknown |
+| `marine_safety/input/hatch_incidents.csv` | 30 | draft | unknown |
+| `marine_safety/raw/bsee_offshore/bsee_data_dataset.json` | unknown | draft | unknown |
+| `marine_safety/raw/bsee_offshore/bsee_data_package_search_q=incidents.json` | unknown | draft | unknown |
+| `marine_safety/raw/data_gov_maritime_search.json` | 4 | draft | unknown |
+| `marine_safety/raw/data_gov_osha_search.json` | 2 | draft | unknown |
+| `marine_safety/raw/data_gov_pipeline_search.json` | 20 | draft | unknown |
+| `marine_safety/raw/download_log.json` | 18 | draft | unknown |
+| `marine_safety/raw/imo_gisis/collation_summary.json` | 6 | draft | unknown |
+| `marine_safety/raw/imo_gisis/download_summary.json` | 8 | draft | unknown |
+| `marine_safety/raw/imo_gisis/imo_gisis_collated.csv` | 13,160 | draft / external | stale 2025-10-11 |
+| `marine_safety/raw/osha_maritime/OSHA_Maritime_Inspections.json` | unknown | draft | unknown |
+| `marine_safety/raw/uscg/test_scrape_2024.json` | 0 | draft | unknown |
+| `marine_safety/raw/uscg_misle/acquisition_manifest.json` | 3 | draft | unknown |
+| `metocean/first_set.json` | 4 | draft | unknown |
+| `metocean/first_set_percentiles.csv` | 56 | draft | current 2026-10-14 |
+| `metocean/first_set_unique_timestamp_percentiles.csv` | 56 | draft | current 2026-10-14 |
+| `metocean/table_sources.json` | 8 | draft | unknown |
+| `metocean/table_sources.json#/tables/api_rp2met_gom_extremes_by_region.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/api_rp2met_hurricane_gom_extremes.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/api_rp2met_us_zone_100yr_waves.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/api_rp2met_us_zone_100yr_winds.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/marine_growth_terminal_thickness.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/metocean_hs_tp_occurrence.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/metocean_regional_extremes.csv` | unknown | draft / external | unknown |
+| `metocean/table_sources.json#/tables/metocean_temperature_ranges.csv` | unknown | draft / external | unknown |
+| `offshore_assets/curated/bsee_field_crosswalk.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/country_centroids.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/coverage_summary.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/drilling_rigs.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/fields.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/host_facilities.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/jackups.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/lt_reserves_discovery.csv` | 11 | draft | current 2026-07-06 |
+| `offshore_assets/curated/lt_reserves_discrepancies.csv` | 1 | draft | current 2026-07-06 |
+| `offshore_assets/curated/production_facilities.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/subseaiq_bsee_block_crosswalk.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/subseaiq_hosts.csv` | unknown | draft / withheld | unknown |
+| `offshore_assets/curated/support_fleet.csv` | 30 | curated | current 2026-12-16 |
+| `oil_price/F000000__3a.xls` | 125 | draft | unknown |
+| `oil_price/F000000__3m.xls` | 613 | draft | unknown |
+| `pipeline/api_5l_pipe_schedule.csv` | 0 | draft | unknown |
+| `pipeline/raw/kaggle_pipe_thickness_loss/market_pipe_thickness_loss_dataset.csv` | 1,000 | draft | static 2026-05-05 |
+| `pipeline/screening/defaults.yaml` | 21 | draft | unknown |
+| `pipeline/screening/full.csv` | 8,576 | draft / external | current 2026-10-15 |
+| `pipeline/screening/qa.json` | 47 | draft | unknown |
+| `pipeline/screening/sample.csv` | 100 | draft | current 2026-10-15 |
+| `pipeline/screening/sources.json` | 317 | draft | current 2026-10-15 |
+| `pipeline_safety/raw/kaggle_usdot_pipeline/database.csv` | 2,795 | draft | current 2026-05-05 |
+| `subsea/curated/manifold_suppliers.csv` | 10 | draft | current 2026-06-21 |
+| `subsea/curated/manifold_suppliers.parquet` | 10 | draft | current 2026-06-21 |
+| `subsea/curated/mooring_components.csv` | 14 | draft | unknown |
+| `subsea/curated/rigid_jumper_specs.csv` | 14 | draft | unknown |
+| `vessel_hull_models/csv/rig_hulls/sample_rigs.csv` | 5 | draft | unknown |
+| `vessel_hull_models/hulls/converted_gdf` | 168 | draft | unknown |
+| `vessel_hull_models/hulls/sea_cypress.obj` | 1 | draft | unknown |
+| `vessel_hull_models/marine_components` | 5 | draft | unknown |
+| `wind/offshore_foundations/offshore_wind_farm_foundations.csv` | 150 | draft / pending desk/geo1 | current 2026-12-16 |
+| `wind/offshore_foundations/sources.csv` | 263 | draft / pending desk/geo1 | current 2026-12-16 |
+| `wind/uswtdbCSV.zip` | 65,548 | draft | unknown |
+| `wind/uswtdbGeoJSON.zip` | 65,548 | draft | unknown |
+| `wind/uswtdbSHP.zip` | 65,548 | draft | unknown |
+| `wind/uswtdb_v3_2_20201014_codebook.xlsx` | 25 | draft | unknown |
+
+<details><summary>Historical inventories only</summary>
+
+| Dataset under data/modules | Rows | Status | Freshness |
+|---|---:|---|---|
+| `bsee/.local/rig_fleet/rig_fleet_full.bin` | unknown | draft / historical | unknown |
+| `bsee/.local/rig_fleet/subsets/rig_fleet.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/Well_APD_Default/mv_apd_main_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/Well_APD_Default/mv_apddata_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/apichanges/mv_apichanges_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/apiraw/mv_api_list_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/apiraw/mv_api_wellcomps_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/approvals/mv_approval_info.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/assignments/mv_assignments.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/companydetails/mv_companies_active.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/companydetails/mv_companies_all.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_estimates.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_inst_pipe.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_inst_plat.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_prop_pipe.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_prop_plat.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_prop_well.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_spud_well.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/decomcost/mv_decom_cost_totals.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/deepqual/mv_deep_water_field_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/dsptsdelimit/dsptsdelimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/fmp/mv_fmp_meas_locations.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/fmp/mv_fmplist.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora1996delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora1997delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora1998delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora1999delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2000delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2001delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2002delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2003delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2004delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2005delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2006delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2007delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2008delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2009delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2010delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2011delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2012delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2013delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2014delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2015delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2016delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2017delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2018delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2019delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2020delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2021delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2022delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2023delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogora2024delimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/historical_production_yearly/ogoradelimit.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incinv/mv_acc_investigations.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_by_oper.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_fac_shutins_alaska.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_fac_shutins_gulf.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_fac_shutins_pacific.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_inspections_alaska.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_inspections_gulf.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_inspections_pacific.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_shutins_alaska.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_shutins_gulf.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_shutins_pacific.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_warnings_alaska.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_warnings_gulf.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_incs_warnings_pacific.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/incs/mv_insp_by_oper.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/lab/mv_lease_area_block.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/leaseowner/mv_lease_owners_main.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowareablock.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowleaseunits.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowluoper.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowmeaslocations.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowsubops.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowsystems.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/mcpflow/mv_mcpflowunits.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/nonrequired/mv_nonrequired.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/ocsprod/ocsprod_gasmonth.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/ocsprod/ocsprod_gasyear.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/ocsprod/ocsprod_oilmonth.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/ocsprod/ocsprod_oilyear.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/offshorestats/mv_sbwd_apds.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/offshorestats/mv_sbwd_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/offshorestats/mv_sbwd_platforms.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/offshorestats/mv_sbwd_wells.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/offshorestats/mv_sbwd_wells2.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/osfr/mv_osfr_companies.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/osfr/mv_osfr_information.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/osfr/mv_osfr_segments.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/permstruc/mv_perm_platforms.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/permstruc/mv_subsea_boreholes.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/pipeloc/mv_pipelinelocation.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_authorityhist.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_cgrefcodes.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_inccount.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_platformincs.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_removaldisp.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_rightofways.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_ruers.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/platstruc/mv_platstruc_structures.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/production_plan_area/mv_pbpadata.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/production_raw/mv_production_waterdepth.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/production_raw/mv_productiondata.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/production_raw/mv_productionsum.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/production_raw/mv_productionsumwd.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/rig_fleet/rig_fleet.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/rig_fleet/rig_type_overrides.csv` | 1,557 | draft / historical | unknown |
+| `bsee/bin/rowdesc/mv_rowdescriptions.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/royaltyref/mv_preact.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_active_inactive_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_adjudication_files.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_collateral_files.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_company_files.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_dir_surveys.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_expired_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_gg_permits.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_pipeline_maps.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_plans.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_renleases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_row.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_sop_soo.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_units.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_well_files.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/scanneddocs/scan_well_potential_tests.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_companies.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_descriptions.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_high_bids.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_lease_owner_assigns.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_lease_owner_groups.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_lease_owner_remarks.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_lease_owners.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_leases.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_portion_aliquots.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_rates.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_remarks.bin` | unknown | draft / historical | unknown |
+| `bsee/bin/serialreg/mv_serreg_xys.bin` | unknown | draft / historical | unknown |
+| `bsee/zip/directional_survey/directdelimit.zip` | unknown | draft / historical | unknown |
+| `bsee/zip/directional_survey/dsptsdelimit.zip` | unknown | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2020-2024_oil_gas_combined.csv` | 36,696 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2020_oil_gas.csv` | 12,047 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2021_oil_gas.csv` | 11,616 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2022-2023_oil_gas_combined.csv` | 14,807 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2022_oil_gas.csv` | 10,361 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2023_oil_gas.csv` | 4,446 | draft / historical | unknown |
+| `hse/raw/epa_tri/tri_basic_2024_oil_gas.csv` | 13,033 | draft / historical | unknown |
+| `hse/raw/osha/filtered/osha_accident_injury_oil_gas.csv` | 2,658 | draft / historical | unknown |
+| `hse/raw/osha/filtered/osha_accident_oil_gas.csv` | 1,878 | draft / historical | unknown |
+| `hse/raw/osha/filtered/osha_inspection_oil_gas.csv` | 24,966 | draft / historical | unknown |
+| `hse/raw/osha/osha_accident.csv` | 165,628 | draft / historical | unknown |
+| `hse/raw/osha/osha_accident_abstract0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_accident_abstract1.csv` | 149,763 | draft / historical | unknown |
+| `hse/raw/osha/osha_accident_injury.csv` | 231,634 | draft / historical | unknown |
+| `hse/raw/osha/osha_accident_lookup2.csv` | 861 | draft / historical | unknown |
+| `hse/raw/osha/osha_data_dictionary.csv` | 137 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection2.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection3.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection4.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_inspection5.csv` | 155,760 | draft / historical | unknown |
+| `hse/raw/osha/osha_metadata.csv` | 1 | draft / historical | unknown |
+| `hse/raw/osha/osha_optional_info0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_optional_info1.csv` | 697,677 | draft / historical | unknown |
+| `hse/raw/osha/osha_related_activity0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_related_activity1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_related_activity2.csv` | 455,469 | draft / historical | unknown |
+| `hse/raw/osha/osha_strategic_codes0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_strategic_codes1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_strategic_codes2.csv` | 866,221 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation10.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation11.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation12.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation13.csv` | 185,397 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation2.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation3.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation4.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation5.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation6.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation7.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation8.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation9.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event10.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event11.csv` | 513,726 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event2.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event3.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event4.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event5.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event6.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event7.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event8.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_event9.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_gen_duty_std0.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_gen_duty_std1.csv` | 1,000,000 | draft / historical | unknown |
+| `hse/raw/osha/osha_violation_gen_duty_std2.csv` | 190,950 | draft / historical | unknown |
+| `lng_terminals/curated/terminals_seed.csv` | 227 | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/EightCauseMappingMethods.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/SevenCauseMappingMethods.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gd1986tofeb2004.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gd2010toPresent.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gdmar2004to2009.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gtgg1986to2001.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gtgg2002to2009.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/gtggungs2010toPresent.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/hl1986to2001.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/hl2002to2009.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/hl2010toPresent.xlsx` | unknown | draft / historical | unknown |
+| `pipeline_safety/raw/phmsa/extracted/lng2011toPresent.xlsx` | unknown | draft / historical | unknown |
+| `vessel_fleet/curated/construction_vessels.csv` | 17 | draft / historical | unknown |
+| `vessel_fleet/curated/construction_vessels.parquet` | 17 | draft / historical | unknown |
+| `vessel_fleet/curated/drilling_rigs.csv` | 48 | draft / historical | unknown |
+| `vessel_fleet/curated/drilling_rigs.parquet` | 48 | draft / historical | unknown |
+| `vessel_fleet/curated/drilling_riser_components.csv` | 36 | draft / historical | unknown |
+| `vessel_fleet/raw/bsee_war/war_fleet.parquet` | unknown | draft / historical | unknown |
+| `vessel_fleet/raw/contractor_scrape/noble.json` | unknown | draft / historical | unknown |
+| `vessel_fleet/raw/contractor_scrape/scrape_summary.json` | unknown | draft / historical | unknown |
+| `vessel_fleet/raw/contractor_scrape/seadrill.json` | unknown | draft / historical | unknown |
+| `vessel_fleet/raw/drilling_contractors/drilling_contractors.parquet` | unknown | draft / historical | unknown |
+| `vessel_fleet/raw/spec_details/noble.parquet` | 31 | draft / historical | unknown |
+| `vessel_fleet/raw/spec_details/seadrill.parquet` | 17 | draft / historical | unknown |
+| `vessel_fleet/raw/xls_historical/floaters.csv` | 163 | draft / historical | unknown |
+| `vessel_fleet/raw/xls_historical/floaters.parquet` | unknown | draft / historical | unknown |
+
+</details>

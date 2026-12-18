@@ -293,3 +293,17 @@ modules:
           The ANPG homepage (https://anpg.co.ao) is a discovery link for source research.
           Verification of the partial historical observations requires a public, revision-pinned
           manifest. Current as-built conditions and suitability for engineering use are unverified.
+
+  offshore_assets:
+    datasets:
+      support_fleet:
+        update_frequency: quarterly
+        license: "Public facts and links only. No licence to reproduce source documents is asserted."
+        notes: "Per row SOURCE_URL and ACCESS_DATE. Operator fleet pages, vessel sheets and filings. Counts cover named hulls or one operator's aircraft by model."
+      lt_reserves_discovery:
+        source_url: https://www.data.boem.gov/FieldReserves/Files/2023%20Tables%20xlsx%20Public.zip
+        update_frequency: annual
+        notes: "BOEM Table 4 with BSEE DeepQual dates. See curated/LT_RESERVES_DISCOVERY.md."
+      lt_reserves_discrepancies:
+        update_frequency: annual
+        notes: "Derived comparison. See curated/LT_RESERVES_DISCOVERY.md."

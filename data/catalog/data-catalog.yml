@@ -1,8 +1,9 @@
+# Original scan date retained. Support fleet added 2026-12-16. Full inventory in data/catalog/CATALOG.md.
 version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
-total_modules: 10
-total_datasets: 246
-total_size_bytes: 8545436015
+total_modules: 11
+total_datasets: 247
+total_size_bytes: 8545441341
 modules:
   bsee:
     name: bsee
@@ -326,16 +327,15 @@ modules:
       format: csv
       domain: drilling
       size_bytes: 129
-      row_count: 2
-      columns:
-      - version https://git-lfs.github.com/spec/v1
+      row_count: null
+      columns: null
       update_frequency: quarterly
       source_url: https://www.data.bsee.gov
       last_modified: '2025-07-31'
       description: null
       last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
+      is_lfs_stub: true
+      data_status: lfs_stub
     - name: well_tubulars
       path: data/modules/bsee/current/wells/well_tubulars.csv
       format: csv
@@ -5150,6 +5150,42 @@ modules:
       data_status: real
     binary_stores: []
     documentation: {}
+  offshore_assets:
+    name: offshore_assets
+    description: Selected support and installation vessels and offshore helicopter models
+    path: data/modules/offshore_assets
+    domains:
+    - general
+    datasets:
+    - name: support_fleet
+      path: data/modules/offshore_assets/curated/support_fleet.csv
+      format: csv
+      domain: general
+      size_bytes: 5326
+      row_count: 30
+      columns:
+      - TYPE
+      - NAME_OR_CLASS
+      - OWNER_OR_OPERATOR
+      - YEAR_BUILT
+      - FLAG
+      - CAPACITY_METRIC
+      - CAPACITY
+      - FLEET_COUNT
+      - SOURCE_URL
+      - ACCESS_DATE
+      - NOTES
+      update_frequency: quarterly
+      source_url: null
+      last_modified: '2026-12-16'
+      description: Selected support and installation vessels and offshore helicopter
+        models. See SOURCE_URL and ACCESS_DATE per row.
+      last_refreshed: '2026-12-16'
+      is_lfs_stub: false
+      data_status: real
+    binary_stores: []
+    documentation:
+      readme: data/modules/offshore_assets/README.md
   oil_price:
     name: oil_price
     description: Historical oil price data
