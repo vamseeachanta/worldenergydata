@@ -77,8 +77,7 @@ tests/unit/drilling/test_pack_evidence.py::test_pack_source_ranges_and_regressio
 # FIX-FORWARD after batch 1803: eia_us evidence pin/enrollment regenerates on main (map from #1267; 260 methods vs 257 pinned) — issue #1804
 tests/unit/eia_us/test_implementation_map.py::test_enrollment_covers_every_method_and_preserves_pin
 
-# FIX-FORWARD after batch 1803: bsee evidence pin/enrollment regenerates on main (survey record #1366 vs method change #1454; screening criteria drift from #1659) — issue #1804
-tests/unit/bsee/analysis/test_directional_survey_validation.py::test_public_record_reproducible_and_revision_bound
+# FIX-FORWARD after batch 1803: bsee evidence pin/enrollment regenerates on main (screening criteria drift from #1659) — issue #1804
 tests/unit/bsee/pipeline/test_screening_contract.py::test_committed_manifest_tracks_current_generator_criteria
 
 # FIX-FORWARD after batch 1803: vessel_fleet evidence pin/enrollment regenerates on main (liftboat crosswalk digest from #1800) — issue #1804
