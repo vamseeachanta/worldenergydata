@@ -111,10 +111,14 @@ class TestMobilizationSavings:
         batch_4 = self.calc.mobilization_savings(mob, n_wells_batch=4)
         assert batch_4 == 5_000_000.0
 
-    @pytest.mark.parametrize("standalone_count", [0, 1, 3, 99])
+    @pytest.mark.parametrize("standalone_count", [1, 3, 99])
     def test_legacy_standalone_count_is_ignored(self, standalone_count):
         """Compatibility: the result is allocated cost, not a savings difference."""
         assert self.calc.mobilization_savings(1200.0, 3, standalone_count) == 400.0
+
+    def test_ignored_standalone_count_must_still_be_positive(self):
+        with pytest.raises(ValueError, match="must be > 0"):
+            self.calc.mobilization_savings(1200.0, 3, 0)
 
     def test_mobilization_savings_decreasing_with_more_wells(self):
         """Per-well cost must monotonically decrease as batch size grows."""
