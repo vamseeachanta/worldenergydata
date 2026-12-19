@@ -1,11 +1,14 @@
 """Invented projects only: fixed arithmetic fixtures, never engineering inputs."""
 
 import csv
+import io
 import os
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from hashlib import sha256
+from types import SimpleNamespace
 
 import pytest
 
@@ -153,7 +156,36 @@ def inputs(tmp_path, projects):
     return root
 
 
+def cli_arguments(root, output, *extra_args):
+    return [
+        "benchmarks",
+        "--data-dir",
+        str(root),
+        "--output-dir",
+        str(output),
+        "--report-date",
+        "2026-01-01",
+        *extra_args,
+    ]
+
+
 def cli(root, output, *extra_args):
+    """Run the CLI entry point in this process; a fresh interpreter costs 2 s or more.
+
+    An exception that main() does not handle fails the calling test.
+    """
+    from worldenergydata.cost.benchmarks import main
+
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        code = main(cli_arguments(root, output, *extra_args))
+    return SimpleNamespace(
+        returncode=code, stdout=stdout.getvalue(), stderr=stderr.getvalue()
+    )
+
+
+def cli_process(root, output, *extra_args):
+    """Run the CLI as users do, with ``python -m`` in a new interpreter."""
     env = os.environ.copy()
     # No Git subprocesses are used; the CLI only reads the supplied CSV files.
     return subprocess.run(
@@ -161,14 +193,7 @@ def cli(root, output, *extra_args):
             sys.executable,
             "-m",
             "worldenergydata.cost.benchmarks",
-            "benchmarks",
-            "--data-dir",
-            str(root),
-            "--output-dir",
-            str(output),
-            "--report-date",
-            "2026-01-01",
-            *extra_args,
+            *cli_arguments(root, output, *extra_args),
         ],
         env=env,
         capture_output=True,
@@ -333,7 +358,7 @@ def test_cli_csv_contract_html_lineage_escaping_and_repeatability(projects, tmp_
     projects[-1]["WELL_COUNT"] = ""
     root = inputs(tmp_path, projects)
     output = tmp_path / "reports"
-    result = cli(root, output)
+    result = cli_process(root, output)
     assert result.returncode == 0, result.stderr
     csv_path = output / "unit_cost_benchmarks.csv"
     with csv_path.open(encoding="utf-8", newline="") as stream:
@@ -363,10 +388,10 @@ def test_cli_csv_contract_html_lineage_escaping_and_repeatability(projects, tmp_
     assert "<img src=x" not in html
     assert "&lt;img" in html
     before = {p.name: p.read_bytes() for p in output.iterdir()}
-    assert cli(root, output).returncode == 0
+    assert cli_process(root, output).returncode == 0
     assert before == {p.name: p.read_bytes() for p in output.iterdir()}
     (root / "project_field_crosswalk.csv").unlink()
-    assert cli(root, output).returncode != 0
+    assert cli_process(root, output).returncode != 0
     assert before == {p.name: p.read_bytes() for p in output.iterdir()}
 
 
@@ -1188,7 +1213,7 @@ def test_cli_truncated_derived_row_exits_2_without_traceback(projects, tmp_path)
     selected.write_text("\n".join(lines) + "\n", encoding="utf-8")
     nominal.unlink()
     output = tmp_path / "reports"
-    result = cli(root, output, "--projects", selected.as_posix())
+    result = cli_process(root, output, "--projects", selected.as_posix())
     assert result.returncode == 2, result.stderr
     assert "Traceback" not in result.stderr
     assert "missing ACCESSED_DATE" in result.stderr

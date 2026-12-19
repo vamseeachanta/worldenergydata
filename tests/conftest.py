@@ -7,6 +7,7 @@ This module provides:
 - Test collection filtering
 """
 
+import csv
 import hashlib
 import os
 import shutil
@@ -541,9 +542,15 @@ def pytest_runtestloop(session):
         yield
 
 
+# csv.field_size_limit() is process-wide. A module that raised it at import made
+# later tests size their strings from a 1 GB limit: 14 GB of memory and 80 s each.
+_CSV_FIELD_LIMIT = 131072  # the csv module default
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
     """Called before test setup."""
+    csv.field_size_limit(_CSV_FIELD_LIMIT)
     _get_performance_tracker(item.config).start_test(item.nodeid)
 
 

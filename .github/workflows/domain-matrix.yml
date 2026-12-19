@@ -271,12 +271,13 @@ jobs:
         with:
           python-version: ${{ inputs.python-version }}
 
-      # UV_PYTHON pins uv to the requested interpreter. Skipping bytecode
-      # compilation (uv.toml turns it on) saves tens of seconds per job.
+      # UV_PYTHON pins uv to the requested interpreter. uv.toml compiles bytecode
+      # at install. Keep that: without it the xdist workers all compile the same
+      # packages at startup, which takes as long, and third-party syntax warnings
+      # then surface inside tests as errors.
       - name: Install dependencies
         env:
           UV_PYTHON: ${{ inputs.python-version }}
-          UV_COMPILE_BYTECODE: "0"
         run: ${{ inputs.install-cmd }}
 
       - name: Run domain tests (${{ matrix.name }})
@@ -354,7 +355,10 @@ jobs:
           mapfile -d '' -t DESELECT < "$RUNNER_TEMP/domain-quarantine-args"
           [ "${#DESELECT[@]}" -gt 0 ] && echo "Quarantine: ${DESELECT[*]}"
           XDIST=()
-          [ "$MODE" = "xdist" ] && XDIST=(-n auto)
+          # "auto" counts physical cores (psutil is installed): 2 of the 4 CPUs
+          # on a hosted runner. "logical" uses all 4. The cap protects larger
+          # self-hosted machines that run several jobs at once.
+          [ "$MODE" = "xdist" ] && XDIST=(-n logical --maxprocesses=4 --dist=worksteal)
           echo "Shard '$SHARD' ($MODE): $TARGETS"
           set +e
           # shellcheck disable=SC2086 (TARGETS / TEST_RUNNER are intentional lists)

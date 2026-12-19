@@ -33,8 +33,6 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
-  # Avoid eagerly compiling every optional dependency on shared storage.
-  UV_COMPILE_BYTECODE: "false"
 
 jobs:
   full-suite:
@@ -136,7 +134,7 @@ jobs:
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
           uv run --no-sync pytest $TEST_TARGETS \
-            -n auto --dist=worksteal \
+            -n logical --dist=worksteal \
             --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \
@@ -458,7 +456,6 @@ jobs:
       - name: Install the PR gate's dependencies
         env:
           UV_PYTHON: ${{ env.PYTHON_VERSION }}
-          UV_COMPILE_BYTECODE: "0"
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
           uv sync --frozen --extra dev --extra test
