@@ -173,9 +173,7 @@ def test_absence_of_abandonment_history_does_not_assert_status(builders, history
 
 
 @pytest.mark.parametrize("events", [[], [TA], [PA], [TA, PA]])
-def test_abandon_card_states_no_liability_figure_and_one_context_link(
-    builders, events
-):
+def test_abandon_card_states_no_liability_figure_and_one_context_link(builders, events):
     _, timeline = builders
     payload = timeline.facts_to_well(_well(events), {"display_name": "Synthetic Field"})
 
