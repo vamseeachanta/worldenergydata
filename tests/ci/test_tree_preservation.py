@@ -25,6 +25,7 @@ def test_metadata_inventory_checks_every_input_module(tmp_path, monkeypatch):
         "import argparse\nfrom pathlib import Path\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--output-root', type=Path)\n"
+        "parser.add_argument('--external-data-root', type=Path)\n"
         "root = parser.parse_args().output_root / 'data/modules/present'\n"
         "root.mkdir(parents=True)\n"
         "(root / '_metadata.json').write_text('{}', encoding='utf-8')\n",
@@ -492,6 +493,7 @@ def test_metadata_generator_runs_once_per_class(tmp_path):
         "import argparse, json\nfrom pathlib import Path\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--output-root', type=Path)\n"
+        "parser.add_argument('--external-data-root', type=Path)\n"
         "root = parser.parse_args().output_root / 'data/modules/sample'\n"
         "root.mkdir(parents=True, exist_ok=True)\n"
         f"counter = Path({str(counter)!r})\n"

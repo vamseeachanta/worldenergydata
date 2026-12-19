@@ -33,7 +33,8 @@ jobs:
         run: >-
           uv run --no-project --python ${{ env.PYTHON_VERSION }}
           --with pytest python -m pytest --noconftest -o addopts=''
-          tests/unit/packaging/test_wheel_ownership.py -q
+          tests/unit/packaging/test_wheel_ownership.py
+          tests/unit/packaging/test_wheel_excludes.py -q
 
       - name: Build workspace wheels
         run: uv build --all-packages --wheel --out-dir "${{ runner.temp }}/wheel-artifacts"
@@ -42,6 +43,12 @@ jobs:
         run: >-
           uv run --no-project --python ${{ env.PYTHON_VERSION }}
           python scripts/ci/check_wheel_ownership.py
+          "${{ runner.temp }}"/wheel-artifacts/*.whl
+
+      - name: Check paths the packages leave out of their wheels
+        run: >-
+          uv run --no-project --python ${{ env.PYTHON_VERSION }}
+          python scripts/ci/check_wheel_excludes.py
           "${{ runner.temp }}"/wheel-artifacts/*.whl
 
       - name: Upload checked wheels
