@@ -159,9 +159,7 @@ def _idle(
                 "signal": (
                     None
                     if signal is None
-                    else "triggered"
-                    if signal["triggered"]
-                    else "below threshold"
+                    else "triggered" if signal["triggered"] else "below threshold"
                 ),
             }
         )
@@ -565,6 +563,10 @@ def render_markdown(page: dict) -> str:
 
 # --- HTML -------------------------------------------------------------------
 
+INTRO = (
+    "Descriptive screen of public monthly production. "
+    "It ranks wells; it predicts no production gain."
+)
 STYLE = """
 @page { size: letter; margin: 9mm; }
 * { box-sizing: border-box; }
@@ -715,6 +717,10 @@ def render_html(page: dict) -> str:
             + ".</p>"
         )
     limits = "".join(f"<li>{escape(text)}</li>" for text in _limits(page))
+    cannot_tell = (
+        '<section id="cannot-tell"><h2>What this data cannot tell you</h2>'
+        f'<ul class="small">{limits}</ul></section>'
+    )
     sources = "".join(
         f"<li>{escape(text)}</li>" for text in _source_lines(page, compact=True)
     )
@@ -725,14 +731,14 @@ def render_html(page: dict) -> str:
 <style>{STYLE}</style></head>
 <body><main>
 <h1>{title}</h1>
-<p>Descriptive screen of public monthly production. It ranks wells; it predicts no production gain.</p>
+<p>{INTRO}</p>
 <div class="cols"><section class="summary"><h2>Summary</h2>{summary}</section>
 <section><h2>Production trend vs peers</h2><p class="small">{escape(_peer_text(page))}</p>
 {_chart(page)}</section></div>
 <section class="trend">{trend}</section>
 <section><h2>Idle wells</h2>{idle}</section>
 <section class="small"><h2>Top wells in the screen</h2>{candidates}</section>
-<section id="cannot-tell"><h2>What this data cannot tell you</h2><ul class="small">{limits}</ul></section>
+{cannot_tell}
 <footer><h2>Data sources and dates</h2><ul>{sources}</ul></footer>
 </main></body></html>
 """
