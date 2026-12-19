@@ -495,10 +495,12 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout repository
+      - name: Checkout main
         if: steps.when.outputs.run == 'true'
         uses: actions/checkout@v7
         with:
+          # Findings and comments describe main, whatever ref was dispatched.
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Install uv

@@ -639,14 +639,18 @@ def test_cli_claims_only_from_checkboxes():
         ("worldenergydata", ()),
         ("worldenergydata bsee production --lease 1", ("bsee", "production")),
         ("worldenergydata fdas calculate-mirr", ("fdas", "calculate-mirr")),
+        # Positional arguments end the command path (docs/CLI.md examples).
+        ("worldenergydata fdas classify 5000", ("fdas", "classify")),
+        ("worldenergydata bsee lease-history MC 252", ("bsee", "lease-history")),
+        ("worldenergydata a b c d", ("a", "b", "c")),
+        # Shell metacharacters make the claim invalid; nothing is run.
         ("worldenergydata bsee; rm -rf x", None),
         ("worldenergydata $(id)", None),
-        ("worldenergydata BSEE", None),
-        ("worldenergydata a b c d", None),
+        ("worldenergydata bsee x|y", None),
         ("other bsee", None),
     ],
 )
-def test_cli_words_accepts_only_plain_command_words(command, words):
+def test_cli_words_keeps_the_command_path_and_drops_arguments(command, words):
     assert cli_words(command) == words
 
 

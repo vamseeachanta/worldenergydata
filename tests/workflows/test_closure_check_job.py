@@ -24,6 +24,9 @@ def test_closure_check_runs_weekly_and_never_reddens_main_health() -> None:
     assert "date -u +%u" in script and "verify_recent_closures.py" in script
     assert "--cli" in script
     assert '[ "$rc" -le 1 ] || exit "$rc"' in script
+    # Comments say the findings describe main, so main is what is checked.
+    checkout = next(s for s in job["steps"] if "checkout@" in s.get("uses", ""))
+    assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
 
 
 def test_closure_check_comments_only_on_an_explicit_dispatch() -> None:

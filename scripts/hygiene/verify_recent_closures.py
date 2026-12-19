@@ -20,8 +20,8 @@ Cheap checks performed against each recently-closed issue body:
     a dangling link is present; a regular file is not a symlink.
   * Opt-in ``--cli``: a checkbox naming a backticked ``worldenergydata <cmd>``
     command is checked by running ``worldenergydata <cmd> --help`` (no shell;
-    only lower-case command words are passed, options and arguments are
-    dropped). A non-zero exit is drift; a missing executable is unverified.
+    only the leading lower-case command words are passed; options and
+    arguments are dropped). A non-zero exit is drift; a missing executable is unverified.
 
 READ-ONLY BY DEFAULT. Without ``--comment`` the script never edits, closes,
 comments on, reopens, or labels any issue: it reads issues through the GitHub
@@ -96,6 +96,7 @@ CLI_PROGRAM = "worldenergydata"
 _CLI_CHECKBOX_RE = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+(?P<claim>.*\S)\s*$")
 _CLI_SPAN_RE = re.compile(r"`(?P<cmd>worldenergydata(?:\s[^`\n]*)?)`")
 _CLI_WORD_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+_SHELL_META_RE = re.compile(r"[;|&$`()<>\\]")
 MAX_CLI_WORDS = 3
 CLI_TIMEOUT_S = 60
 
@@ -238,26 +239,26 @@ def extract_referenced_paths(body: str) -> list[str]:
 
 
 def cli_words(command: str) -> tuple[str, ...] | None:
-    """Return the sub-command words of a ``worldenergydata ...`` command.
+    """Return the command path of a ``worldenergydata ...`` invocation.
 
-    Pure. Words are taken up to the first option (``-x``/``--x``); options and
-    everything after them are dropped, because only ``--help`` is run. Returns
-    ``None`` when any kept word is not a plain lower-case command word or there
-    are more than ``MAX_CLI_WORDS`` of them, so nothing unexpected is passed to
-    the executable.
+    Pure. The path is the leading run of plain lower-case command words, at
+    most ``MAX_CLI_WORDS`` of them. The first option (``-x``), number,
+    upper-case value or other non-command token starts the arguments, which
+    are dropped because only ``--help`` is run: ``worldenergydata fdas
+    classify 5000`` gives ``("fdas", "classify")``. Returns ``None`` when the
+    command does not start with the program name or any token carries a shell
+    metacharacter, so nothing unexpected is passed to the executable.
     """
     parts = command.split()
     if not parts or parts[0] != CLI_PROGRAM:
         return None
+    if any(_SHELL_META_RE.search(part) for part in parts[1:]):
+        return None
     words: list[str] = []
     for part in parts[1:]:
-        if part.startswith("-"):
+        if len(words) == MAX_CLI_WORDS or not _CLI_WORD_RE.fullmatch(part):
             break
-        if not _CLI_WORD_RE.fullmatch(part):
-            return None
         words.append(part)
-    if len(words) > MAX_CLI_WORDS:
-        return None
     return tuple(words)
 
 
