@@ -41,12 +41,12 @@ def test_heap_freeze_moves_tracked_objects_out_of_collection():
         gc.unfreeze()
 
 
-
 def test_collection_finish_freezes_the_collected_session():
     conftest = _load_conftest()
     try:
         conftest.pytest_collection_finish(session=None)
         assert gc.get_freeze_count() > 0
+
         # A reference cycle made after the freeze is still collected.
         class Node:
             pass
