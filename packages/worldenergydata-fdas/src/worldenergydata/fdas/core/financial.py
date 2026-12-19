@@ -28,6 +28,7 @@ def excel_like_mirr(
     cashflows: np.ndarray,
     discount_rate_annual: float,
     reinvestment_rate_annual: Optional[float] = None,
+    period: str = "monthly",
 ) -> Tuple[float, float]:
     """
     Calculate Modified Internal Rate of Return using Excel-compatible methodology.
@@ -40,9 +41,13 @@ def excel_like_mirr(
         cashflows: Array of periodic cashflows (typically monthly)
         discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%)
         reinvestment_rate_annual: Annual reinvestment rate (defaults to discount_rate)
+        period: Cashflow interval, 'monthly' (default) or 'annual'. The annual
+            rates are converted to the period rate the same way ``calculate_npv``
+            converts them.
 
     Returns:
-        Tuple of (monthly_mirr, annual_mirr)
+        Tuple of (period_mirr, annual_mirr). For monthly cashflows the first value
+        is the monthly MIRR; for annual cashflows both values are the annual MIRR.
 
     Raises:
         FinancialCalculationError: If cashflows are invalid or calculation fails
@@ -57,7 +62,8 @@ def excel_like_mirr(
         - Cashflows are trimmed to first/last non-zero values
         - Requires both positive and negative cashflows
         - Uses monthly compounding for monthly cashflows
-        - Annual MIRR = (1 + monthly_MIRR)^12 - 1
+        - Annual MIRR = (1 + monthly_MIRR)^12 - 1 for monthly cashflows; annual
+          cashflows are not compounded again (#2373)
     """
     # Input validation
     if len(cashflows) == 0:
@@ -70,6 +76,15 @@ def excel_like_mirr(
 
     if reinvestment_rate_annual is None:
         reinvestment_rate_annual = discount_rate_annual
+
+    if period == "monthly":
+        periods_per_year = 12
+    elif period == "annual":
+        periods_per_year = 1
+    else:
+        raise FinancialCalculationError(
+            f"Invalid period: {period}. Must be 'monthly' or 'annual'"
+        )
 
     # Trim to first and last non-zero cashflow (Excel methodology)
     nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
@@ -86,20 +101,22 @@ def excel_like_mirr(
     # Calculate using Excel methodology
     n_periods = trimmed_cashflows.size - 1
 
-    # Convert annual rates to monthly (assuming monthly cashflows)
-    monthly_discount_rate = (1.0 + discount_rate_annual) ** (1 / 12) - 1.0
-    monthly_reinvest_rate = (1.0 + reinvestment_rate_annual) ** (1 / 12) - 1.0
+    # Convert annual rates to the cashflow period rate
+    period_discount_rate = (1.0 + discount_rate_annual) ** (1 / periods_per_year) - 1.0
+    period_reinvest_rate = (1.0 + reinvestment_rate_annual) ** (
+        1 / periods_per_year
+    ) - 1.0
 
     # Future value of positive cashflows (compounded forward at reinvestment rate)
     fv_positive = sum(
-        cf * ((1.0 + monthly_reinvest_rate) ** (n_periods - t))
+        cf * ((1.0 + period_reinvest_rate) ** (n_periods - t))
         for t, cf in enumerate(trimmed_cashflows)
         if cf > 0
     )
 
     # Present value of negative cashflows (discounted back at discount rate)
     pv_negative = sum(
-        cf / ((1.0 + monthly_discount_rate) ** t)
+        cf / ((1.0 + period_discount_rate) ** t)
         for t, cf in enumerate(trimmed_cashflows)
         if cf < 0
     )
@@ -108,13 +125,13 @@ def excel_like_mirr(
     if pv_negative >= 0 or fv_positive <= 0:
         return np.nan, np.nan
 
-    # Calculate monthly MIRR
-    mirr_monthly = (fv_positive / -pv_negative) ** (1.0 / n_periods) - 1.0
+    # MIRR per cashflow period
+    mirr_period = (fv_positive / -pv_negative) ** (1.0 / n_periods) - 1.0
 
-    # Annualize (compound monthly rate to annual)
-    mirr_annual = (1.0 + mirr_monthly) ** 12 - 1.0
+    # Annualize (compound the period rate to a year; no-op for annual input)
+    mirr_annual = (1.0 + mirr_period) ** periods_per_year - 1.0
 
-    return mirr_monthly, mirr_annual
+    return mirr_period, mirr_annual
 
 
 def calculate_npv(
@@ -342,7 +359,10 @@ def calculate_all_metrics(
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
-        Dictionary with all calculated metrics
+        Dictionary with all calculated metrics. ``mirr_annual`` is the MIRR per
+        year for either period; ``mirr_monthly`` is the monthly MIRR for monthly
+        cashflows and ``None`` for annual cashflows. NPV is referred to the date
+        of the first cashflow (t = 0, undiscounted).
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
@@ -372,8 +392,9 @@ def calculate_all_metrics(
 
     # MIRR
     try:
-        mirr_m, mirr_a = excel_like_mirr(cashflows, discount_rate_annual)
-        results["mirr_monthly"] = mirr_m
+        mirr_p, mirr_a = excel_like_mirr(cashflows, discount_rate_annual, period=period)
+        # mirr_monthly is None for annual cashflows: there is no monthly rate.
+        results["mirr_monthly"] = mirr_p if period == "monthly" else None
         results["mirr_annual"] = mirr_a
     except Exception as e:
         results["mirr_monthly"] = None
