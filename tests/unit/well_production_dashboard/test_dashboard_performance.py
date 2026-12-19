@@ -82,6 +82,7 @@ class TestDashboardPerformance(unittest.TestCase):
                 f"Mock dashboard load time {load_time:.2f}s exceeds 3s limit",
             )
 
+    @pytest.mark.slow
     def test_chart_refresh_performance(self):
         """Test chart refresh completes within 500ms."""
         try:
