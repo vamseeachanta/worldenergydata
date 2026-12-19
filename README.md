@@ -165,7 +165,7 @@ The secret scan uses the repo's `.gitleaks.toml`.
 A pull request runs lint, the secret scan and the tests of the modules it touches, on Python 3.12. To run the same tests locally:
 
 ```bash
-git diff --name-only origin/main...HEAD | python3 scripts/ci/select_test_targets.py -
+git diff --name-only origin/main...HEAD | python3 scripts/ci/select_test_targets.py --files-from -
 WED_FAST_GATE=1 uv run pytest --no-cov -p no:cacheprovider <xdist_targets printed above>
 ```
 
