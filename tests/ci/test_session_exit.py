@@ -38,4 +38,3 @@ def test_heap_freeze_moves_tracked_objects_out_of_collection():
         assert gc.get_freeze_count() > 0
     finally:
         gc.unfreeze()
-
