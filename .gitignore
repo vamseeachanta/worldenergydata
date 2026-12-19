@@ -163,6 +163,7 @@ coordination/orchestration/*
 # These point to /mnt/ace bulk data and are host-specific — never commit.
 /data/modules/bsee/bin
 /data/modules/bsee/zip
+/data/modules/bsee/boem_lease_raw/
 /data/modules/hse/raw
 
 # OSHA raw data (regenerate: osha_acquirer.py)

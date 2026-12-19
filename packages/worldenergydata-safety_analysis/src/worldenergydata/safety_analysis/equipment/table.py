@@ -221,6 +221,38 @@ def classify_date(source_id: str, record: dict) -> str:
     return ""
 
 
+def read_report_matches(path: Path) -> dict[str, str]:
+    """Incident key -> report URL(s) from ``report_matches.csv`` of the report index.
+
+    Several reports for one incident are joined with ``" ; "``.
+    """
+    urls: dict[str, set[str]] = {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        missing = {"incident_key", "report_url"} - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{Path(path).name} lacks column(s): {', '.join(sorted(missing))}")
+        for rec in reader:
+            if rec["incident_key"] and rec["report_url"]:
+                urls.setdefault(rec["incident_key"], set()).add(rec["report_url"])
+    return {key: " ; ".join(sorted(v)) for key, v in urls.items()}
+
+
+def attach_report_urls(
+    rows: Iterable[EquipmentFailureRow], report_urls: dict[str, str]
+) -> int:
+    """Fill ``report_url`` on BSEE rows whose incident key has a report; return the count."""
+    filled = 0
+    for row in rows:
+        if row.source_id != "bsee_incident_investigations":
+            continue
+        url = report_urls.get(row.source_record_id, "")
+        if url:
+            row.report_url = url
+            filled += 1
+    return filled
+
+
 def write_csv(rows: Iterable[EquipmentFailureRow], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as fh:
@@ -236,6 +268,7 @@ def read_csv(path: Path) -> list[EquipmentFailureRow]:
         for rec in csv.DictReader(fh):
             for flag in ("fatality", "injury", "pollution"):
                 rec[flag] = rec[flag] == "True"
+            rec.setdefault("report_url", "")  # tables written before the column existed
             out.append(EquipmentFailureRow(**rec))
         return out
 

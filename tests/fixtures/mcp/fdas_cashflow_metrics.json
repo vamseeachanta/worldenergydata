@@ -1,0 +1,164 @@
+{
+  "tool": "fdas_cashflow_metrics",
+  "function": "worldenergydata.fdas.core.financial.calculate_all_metrics",
+  "comparator": "closed-form",
+  "comparator_note": "Expected values are hand formulas stated in each case's basis, not output of the code under test.",
+  "tolerance": {
+    "abs": 1e-09,
+    "rel": 1e-09,
+    "basis": "closed-form arithmetic in double precision; numpy-financial IRR root finding converges well inside 1e-9 for these streams"
+  },
+  "cases": [
+    {
+      "name": "annual_one_year_at_hurdle",
+      "basis": "Issue #2376: -1000 now, +1100 after one year at 10 %/yr. NPV = -1000 + 1100/1.1 = 0; IRR = MIRR = 1100/1000 - 1 = 0.10; payback after 1 year.",
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual"
+      },
+      "expected": {
+        "npv_usd": 0.0,
+        "irr_per_period": 0.1,
+        "irr_per_year": 0.1,
+        "mirr_per_year": 0.1,
+        "payback_periods": 1,
+        "payback_years": 1.0
+      }
+    },
+    {
+      "name": "monthly_two_periods_one_percent",
+      "basis": "Annual rate 1.01**12 - 1 gives a period rate of exactly 0.01. NPV = -1000 + 1210/1.01**2; IRR per period = sqrt(1210/1000) - 1 = 0.10, per year 1.1**12 - 1; with no intermediate flows MIRR per period equals IRR per period; payback at period 2 = 2/12 year.",
+      "input": {
+        "cashflows": [
+          -1000,
+          0,
+          1210
+        ],
+        "discount_rate_annual": 0.12682503013196977,
+        "period": "monthly"
+      },
+      "expected": {
+        "npv_usd": 186.15821978237432,
+        "irr_per_period": 0.1,
+        "irr_per_year": 2.138428376721003,
+        "mirr_per_year": 2.138428376721003,
+        "payback_periods": 2,
+        "payback_years": 0.16666666666666666
+      }
+    },
+    {
+      "name": "annual_never_pays_back",
+      "basis": "-1000, +100, +100 at 10 %/yr. NPV = -1000 + 100/1.1 + 100/1.21; IRR solves 100 x**2 + 100 x - 1000 = 0 with x = 1/(1+IRR); MIRR = sqrt((100*1.1 + 100)/1000) - 1; cumulative never reaches zero so payback is null.",
+      "input": {
+        "cashflows": [
+          -1000,
+          100,
+          100
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual"
+      },
+      "expected": {
+        "npv_usd": -826.4462809917355,
+        "irr_per_period": -0.6298437881283576,
+        "irr_per_year": -0.6298437881283576,
+        "mirr_per_year": -0.5417424305044161,
+        "payback_periods": null,
+        "payback_years": null
+      }
+    }
+  ],
+  "refused": [
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": 1.5,
+        "period": "annual"
+      },
+      "field": "discount_rate_annual"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": -0.01,
+        "period": "annual"
+      },
+      "field": "discount_rate_annual"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual"
+      },
+      "field": "cashflows"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          "1100"
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual"
+      },
+      "field": "cashflows[1]"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          true
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual"
+      },
+      "field": "cashflows[1]"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "weekly"
+      },
+      "field": "period"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": 0.1
+      },
+      "field": "period"
+    },
+    {
+      "input": {
+        "cashflows": [
+          -1000,
+          1100
+        ],
+        "discount_rate_annual": 0.1,
+        "period": "annual",
+        "currency": "EUR"
+      },
+      "field": "currency"
+    }
+  ]
+}

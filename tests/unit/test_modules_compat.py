@@ -44,6 +44,7 @@ class TestModulesCompat:
             _ = modules.nonexistent_module_xyz_12345
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "suffix", ["", ".analysis", ".analysis.incidents", ".importers", ".processors"]
 )

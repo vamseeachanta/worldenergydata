@@ -1,0 +1,2851 @@
+{
+  "expected_output": {
+    "datasets": {
+      "cost_indices": {
+        "files": {
+          "data/modules/cost/curated/cost_component_timeseries.csv": "9a419bd11adf7aa59aed81d4f16bc3be9960f1d38ec2613d5bead85f575e1638"
+        },
+        "status": "loaded"
+      },
+      "field_opex": {
+        "files": {
+          "data/modules/cost/curated/field_opex_observations.csv": "ba275cd2bb6fbee11811a676182549af378efcfea6b3e4c525e616a57c4ece77"
+        },
+        "status": "loaded"
+      },
+      "sanctioned_register": {
+        "files": {
+          "data/modules/cost/staging/africa-middle-east-2016-2026.csv": "f9a772b0c492d41e889d9acdc7effde525a99e603aa98c0cf3ce114a58aa5ce6",
+          "data/modules/cost/staging/americas-2016-2026.csv": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4",
+          "data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv": "0e66d03576a5045ea0e786d55ea5c1d8656a76c93e52c58d5d9e82d1136aae59",
+          "data/modules/cost/staging/europe-2016-2026.csv": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+        },
+        "status": "loaded"
+      },
+      "unit_rates": {
+        "files": {
+          "data/modules/cost/curated/unit_rates.csv": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+        },
+        "status": "loaded"
+      }
+    },
+    "elements": [
+      {
+        "basis": "Lump-sum SURF EPCI award divided by stated line length; carries engineering, risers and umbilicals of the same award.",
+        "dataset": "unit_rates",
+        "element": "surf_km",
+        "quantity": 30,
+        "quote": {
+          "currency": "USD",
+          "escalation": {
+            "factor": 1.0,
+            "from_money_year": 2026,
+            "index_used": "(0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+            "to_money_year": 2026
+          },
+          "money_year": 2026,
+          "position": {
+            "row_positions": {
+              "above": 3,
+              "below": 4,
+              "within": 3
+            },
+            "span_position": "within span",
+            "unit_value": 8.3333
+          },
+          "value": 250,
+          "value_usd_mm_2026": 250.0
+        },
+        "range": {
+          "high": 17.5215,
+          "low": 3.3483,
+          "n_rows": 10,
+          "n_sources": 10,
+          "open_ended_rows": 4,
+          "p10": null,
+          "p50": null,
+          "p90": null,
+          "percentile_basis": "not computed: 3 point value(s), 5 needed; ranges and one-sided bounds are never collapsed to a midpoint",
+          "point_rows": 3,
+          "unit": "USD_MM_2026/km"
+        },
+        "rate_unit": "USD_MM_2026/km",
+        "scaled_range": {
+          "high": 525.645,
+          "low": 100.449,
+          "p10": null,
+          "p50": null,
+          "p90": null,
+          "quantity": 30,
+          "unit": "USD_MM_2026"
+        },
+        "selection": {
+          "category": "installation",
+          "currency": "USD",
+          "item": null,
+          "scope": "epci_line",
+          "unit": "mm_per_km"
+        },
+        "source_rows": [
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 750 / (37 + 47) (USD MM 'over $750 million' / km flowline + umbilical)",
+            "escalation": {
+              "factor": 1.039372,
+              "from_money_year": 2023,
+              "index_used": "(0.5*index_ppi_machinery[2023:2026]+0.5*index_ppi_drilling[2023:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-sakarya-subsea7-2023",
+            "notes": "Award is 'over' USD 750 million, so only a lower bound per km is known.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": "8.93",
+              "money_year": 2023,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "Black Sea",
+            "restated_usd_2026": {
+              "high": null,
+              "low": 9.2816,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "37 km infield flowlines + 47 km control umbilicals + associated subsea equipment, 2,000 m WD",
+            "source_context": "Sakarya Phase 2",
+            "source_title": "World Oil, Subsea7 confirms major contract award offshore Turkey worth over $750 million with SLB, Saipem (22 May 2023)",
+            "source_url": "https://worldoil.com/news/2023/5/22/subsea7-confirms-major-contract-award-offshore-turkey-worth-over-750-million-with-slb-saipem/",
+            "value_kind": "lower_bound"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 750 / 190; RATE_HIGH = 1500 / 190 (USD MM disclosed bracket / km of 32 in pipeline)",
+            "escalation": {
+              "factor": 1.039372,
+              "from_money_year": 2023,
+              "index_used": "(0.5*index_ppi_machinery[2023:2026]+0.5*index_ppi_drilling[2023:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-qatargas-mcdermott-2023",
+            "notes": "Divided by pipeline length only; the cable scope inflates the per-km figure.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "7.89",
+              "low": "3.95",
+              "money_year": 2023,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "Middle East",
+            "restated_usd_2026": {
+              "high": 8.2006,
+              "low": 4.1055,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "190 km of 32 in pipeline; the same award also covers 17 km composite cable and 186 km fibre optic cable",
+            "source_context": "North Field (Qatargas pipelines and cables)",
+            "source_title": "Offshore Magazine, Qatargas awards McDermott subsea pipelines, cables EPCI project (14 Jul 2023)",
+            "source_url": "https://www.offshore-mag.com/subsea/article/14296452/qatargas-awards-mcdermott-subsea-pipelines-cables-epci-project",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_VALUE = 1900 / (100 + 90) (USD MM contract value / km of lines)",
+            "escalation": {
+              "factor": 1.016586,
+              "from_money_year": 2024,
+              "index_used": "(0.5*index_ppi_machinery[2024:2026]+0.5*index_ppi_drilling[2024:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-granmorgu-saipem-2024",
+            "notes": "Line lengths are stated as approximate in the release.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": null,
+              "money_year": 2024,
+              "unit": "mm_per_km",
+              "value": "10.00"
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": null,
+              "low": null,
+              "value": 10.1659
+            },
+            "scope": "epci_line",
+            "scope_note": "~100 km 10-12 in production flowlines + 90 km 8-12 in injection lines + T&I of flexible risers and umbilicals, 100-1,100 m WD",
+            "source_context": "GranMorgu (Block 58)",
+            "source_title": "Saipem",
+            "source_url": "https://www.saipem.com/en/media/press-releases/2024-11-14/saipem-new-offshore-contract-totalenergies-suriname-19-billion-usd",
+            "value_kind": "point"
+          },
+          {
+            "confidence": "low",
+            "dataset": "unit_rates",
+            "derivation": "RATE_VALUE = 3500 / 300 (USD MM lump sum / km of flowline)",
+            "escalation": {
+              "factor": 1.070824,
+              "from_money_year": 2014,
+              "index_used": "(0.5*index_ppi_machinery[2014:2026]+0.5*index_ppi_drilling[2014:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-kaombo-technip-heerema-2014",
+            "notes": "Flowline length is approximate and the lump sum carries risers and umbilicals.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": null,
+              "money_year": 2014,
+              "unit": "mm_per_km",
+              "value": "11.67"
+            },
+            "region": "West Africa",
+            "restated_usd_2026": {
+              "high": null,
+              "low": null,
+              "value": 12.4965
+            },
+            "scope": "epci_line",
+            "scope_note": "~300 km flowlines + 18 rigid risers + ~115 km umbilicals, heavy-lift installation included",
+            "source_context": "Kaombo",
+            "source_title": "Offshore Magazine: Technip/Heerema land giant Kaombo SURF contract",
+            "source_url": "https://www.offshore-mag.com/subsea/article/16783185/technip-heerema-land-giant-kaombo-surf-contract",
+            "value_kind": "point"
+          },
+          {
+            "confidence": "low",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 150 / 36; RATE_HIGH = 300 / 36 (USD MM range attached by the publisher / km of flowline)",
+            "escalation": {
+              "factor": 1.229751,
+              "from_money_year": 2018,
+              "index_used": "(0.5*index_ppi_machinery[2018:2026]+0.5*index_ppi_drilling[2018:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-zinia2-subsea7-2018",
+            "notes": "The range is the publisher's, not a Subsea7 band word.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "8.33",
+              "low": "4.17",
+              "money_year": 2018,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "West Africa",
+            "restated_usd_2026": {
+              "high": 10.2438,
+              "low": 5.1281,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "~36 km flowlines + ~21 km umbilicals tied back to Pazflor FPSO",
+            "source_context": "Zinia Phase 2",
+            "source_title": "Offshore Energy / NS Energy",
+            "source_url": "https://www.nsenergybusiness.com/news/contracts/subsea-7-awarded-contract-for-1-2bn-zinia-2-field-development-offshore-angola/",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 300 / 36; RATE_HIGH = 500 / 36 (USD MM Subsea7 'large' band / km of flowline)",
+            "escalation": {
+              "factor": 1.261444,
+              "from_money_year": 2020,
+              "index_used": "(0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-barossa-subsea7-2020",
+            "notes": "Subsea7 band word 'large' = USD 300-500 million.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "13.89",
+              "low": "8.33",
+              "money_year": 2020,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "Australia",
+            "restated_usd_2026": {
+              "high": 17.5215,
+              "low": 10.5078,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "EPC + T&I of 36 km infield flowlines plus installation of client-supplied risers and umbilicals",
+            "source_context": "Barossa",
+            "source_title": "Subsea 7 / GlobeNewswire",
+            "source_url": "https://www.globenewswire.com/news-release/2020/03/03/1993972/0/en/Subsea-7-awarded-contract-offshore-Australia.html",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_VALUE = 170 / 38.6 (USD MM award / km of rigid flowline)",
+            "escalation": {
+              "factor": 1.099115,
+              "from_money_year": 2013,
+              "index_used": "(0.5*index_ppi_machinery[2013:2026]+0.5*index_ppi_drilling[2013:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-mariner-subsea7-2013",
+            "notes": "",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": null,
+              "money_year": 2013,
+              "unit": "mm_per_km",
+              "value": "4.40"
+            },
+            "region": "North Sea",
+            "restated_usd_2026": {
+              "high": null,
+              "low": null,
+              "value": 4.8361
+            },
+            "scope": "epci_line",
+            "scope_note": "EPIC of 38.6 km rigid flowlines plus flexible riser systems",
+            "source_context": "Mariner",
+            "source_title": "Offshore Technology",
+            "source_url": "https://www.offshore-technology.com/projects/mariner-area-development-north-sea-uk/",
+            "value_kind": "point"
+          },
+          {
+            "confidence": "low",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 150 / 52 (USD MM 'over $150m' / km of export line)",
+            "escalation": {
+              "factor": 1.162588,
+              "from_money_year": 2015,
+              "index_used": "(0.5*index_ppi_machinery[2015:2026]+0.5*index_ppi_drilling[2015:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-culzean-subsea7-2015",
+            "notes": "Award stated as more than USD 150 million; condensate line length not stated, so only the export line is counted.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": "2.88",
+              "money_year": 2015,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "North Sea",
+            "restated_usd_2026": {
+              "high": null,
+              "low": 3.3483,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "52 km gas export line to CATS + condensate line + tie-ins",
+            "source_context": "Culzean",
+            "source_title": "Subsea World News",
+            "source_url": "https://subseaworldnews.com/2015/09/01/subsea-7-wins-culzean-surf-prize/",
+            "value_kind": "lower_bound"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 750 / 140 (USD MM Subsea7 'major' threshold / km of riser and flowline)",
+            "escalation": {
+              "factor": 1.240316,
+              "from_money_year": 2021,
+              "index_used": "(0.5*index_ppi_machinery[2021:2026]+0.5*index_ppi_drilling[2021:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-bacalhau-subsea7-2021",
+            "notes": "Subsea7 'major' = more than USD 750 million, an open-topped band.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": "5.36",
+              "money_year": 2021,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": null,
+              "low": 6.6481,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "140 km risers and flowlines + 40 km umbilicals, T&I; OneSubsea SPS share excluded",
+            "source_context": "Bacalhau Phase 1",
+            "source_title": "OE Digital",
+            "source_url": "https://www.oedigital.com/news/488110-subsea-integration-alliance-confirms-bacalhau-epci-contract",
+            "value_kind": "lower_bound"
+          },
+          {
+            "confidence": "low",
+            "dataset": "unit_rates",
+            "derivation": "RATE_HIGH = 880 / 130 (USD MM value combined with variation orders on other projects / km)",
+            "escalation": {
+              "factor": 1.213618,
+              "from_money_year": 2019,
+              "index_used": "(0.5*index_ppi_machinery[2019:2026]+0.5*index_ppi_drilling[2019:2026])",
+              "to_money_year": 2026
+            },
+            "id": "inst-payara-saipem-2019",
+            "notes": "The USD 880 million includes variation orders on other projects; only an upper bound is knowable.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "6.77",
+              "low": null,
+              "money_year": 2019,
+              "unit": "mm_per_km",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": 8.2162,
+              "low": null,
+              "value": null
+            },
+            "scope": "epci_line",
+            "scope_note": "~130 km flowlines and risers plus manifolds, flexibles and umbilicals",
+            "source_context": "Payara",
+            "source_title": "Saipem",
+            "source_url": "https://www.saipem.com/en/media/press-releases/2019-11-14/saipem-new-subsea-contract-guyana-and-variation-orders-ongoing",
+            "value_kind": "upper_bound"
+          }
+        ],
+        "status": "range"
+      },
+      {
+        "basis": "Subsea production system award divided by tree count; carries the manifolds and controls of the same award.",
+        "dataset": "unit_rates",
+        "element": "trees",
+        "pending_sources": [
+          "sub-tree-operator-filings"
+        ],
+        "quantity": 4,
+        "quote": {
+          "currency": "USD",
+          "escalation": {
+            "factor": 1.012062,
+            "from_money_year": 2025,
+            "index_used": "(0.5*index_ppi_machinery[2025:2026]+0.5*index_ppi_drilling[2025:2026])",
+            "to_money_year": 2026
+          },
+          "money_year": 2025,
+          "position": {
+            "row_positions": {
+              "above": 0,
+              "below": 1,
+              "within": 4
+            },
+            "span_position": "within span",
+            "unit_value": 20.2412
+          },
+          "value": 80,
+          "value_usd_mm_2026": 80.965
+        },
+        "range": {
+          "high": 30.7666,
+          "low": 10.5928,
+          "n_rows": 5,
+          "n_sources": 5,
+          "open_ended_rows": 0,
+          "p10": null,
+          "p50": null,
+          "p90": null,
+          "percentile_basis": "not computed: 1 point value(s), 5 needed; ranges and one-sided bounds are never collapsed to a midpoint",
+          "point_rows": 1,
+          "unit": "USD_MM_2026/tree"
+        },
+        "rate_unit": "USD_MM_2026/tree",
+        "scaled_range": {
+          "high": 123.0664,
+          "low": 42.3712,
+          "p10": null,
+          "p50": null,
+          "p90": null,
+          "quantity": 4,
+          "unit": "USD_MM_2026"
+        },
+        "selection": {
+          "category": "subsea_hardware",
+          "currency": "USD",
+          "item": "subsea tree",
+          "scope": "sps_package",
+          "unit": "mm_each"
+        },
+        "source_rows": [
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 500 / 41; RATE_HIGH = 1000 / 41 (USD MM TechnipFMC 'large' band / tree count)",
+            "escalation": {
+              "factor": 1.261444,
+              "from_money_year": 2020,
+              "index_used": "(0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026])",
+              "to_money_year": 2026
+            },
+            "id": "sub-payara-technipfmc-2020",
+            "notes": "TechnipFMC 'large' = USD 500-1,000 million. Per-tree figure carries manifolds and controls.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "24.39",
+              "low": "12.20",
+              "money_year": 2020,
+              "unit": "mm_each",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": 30.7666,
+              "low": 15.3896,
+              "value": null
+            },
+            "scope": "sps_package",
+            "scope_note": "41 enhanced vertical deepwater trees + 10 manifolds + 6 flexible risers + controls",
+            "source_context": "Payara",
+            "source_title": "TechnipFMC / OE Digital",
+            "source_url": "https://www.oedigital.com/news/482115-technipfmc-nets-large-subsea-order-from-exxon-for-payara-development-in-guyana",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 500 / 51; RATE_HIGH = 1000 / 51 (USD MM TechnipFMC 'large' band / tree count)",
+            "escalation": {
+              "factor": 1.240316,
+              "from_money_year": 2021,
+              "index_used": "(0.5*index_ppi_machinery[2021:2026]+0.5*index_ppi_drilling[2021:2026])",
+              "to_money_year": 2026
+            },
+            "id": "sub-yellowtail-technipfmc-2021",
+            "notes": "TechnipFMC 'large' = USD 500-1,000 million. Per-tree figure carries manifolds and controls.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "19.61",
+              "low": "9.80",
+              "money_year": 2021,
+              "unit": "mm_each",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": 24.3226,
+              "low": 12.1551,
+              "value": null
+            },
+            "scope": "sps_package",
+            "scope_note": "51 enhanced vertical deepwater trees + 12 manifolds + controls",
+            "source_context": "Yellowtail",
+            "source_title": "TechnipFMC / Upstream",
+            "source_url": "https://www.upstreamonline.com/field-development/exxonmobil-hands-out-big-subsea-hardware-contract-for-guyanas-yellowtail-project/2-1-1098871",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 500 / 44; RATE_HIGH = 1000 / 44 (USD MM TechnipFMC 'large' band / tree count)",
+            "escalation": {
+              "factor": 1.039372,
+              "from_money_year": 2023,
+              "index_used": "(0.5*index_ppi_machinery[2023:2026]+0.5*index_ppi_drilling[2023:2026])",
+              "to_money_year": 2026
+            },
+            "id": "sub-uaru-technipfmc-2023",
+            "notes": "TechnipFMC 'large' = USD 500-1,000 million. Per-tree figure carries manifolds and controls.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "22.73",
+              "low": "11.36",
+              "money_year": 2023,
+              "unit": "mm_each",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": 23.6249,
+              "low": 11.8073,
+              "value": null
+            },
+            "scope": "sps_package",
+            "scope_note": "44 subsea trees + 12 manifolds + controls",
+            "source_context": "Uaru",
+            "source_title": "TechnipFMC / OceanNews",
+            "source_url": "https://oceannews.com/news/subsea-and-survey/technipfmc-awarded-major-subsea-contract-for-exxonmobil-s-guyana-uaru-project/",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_LOW = 500 / 48; RATE_HIGH = 1000 / 48 (USD MM TechnipFMC 'large' band / tree count)",
+            "escalation": {
+              "factor": 1.016586,
+              "from_money_year": 2024,
+              "index_used": "(0.5*index_ppi_machinery[2024:2026]+0.5*index_ppi_drilling[2024:2026])",
+              "to_money_year": 2026
+            },
+            "id": "sub-whiptail-technipfmc-2024",
+            "notes": "TechnipFMC 'large' = USD 500-1,000 million. Per-tree figure carries manifolds and controls.",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": "20.83",
+              "low": "10.42",
+              "money_year": 2024,
+              "unit": "mm_each",
+              "value": null
+            },
+            "region": "South America",
+            "restated_usd_2026": {
+              "high": 21.1755,
+              "low": 10.5928,
+              "value": null
+            },
+            "scope": "sps_package",
+            "scope_note": "48 subsea trees + 12 manifolds + controls",
+            "source_context": "Whiptail",
+            "source_title": "TechnipFMC / Business Wire",
+            "source_url": "https://www.businesswire.com/news/home/20240415018073/en/TechnipFMC-Awarded-Large-Subsea-Contract-for-ExxonMobil-Guyanas-Whiptail-Project",
+            "value_kind": "range"
+          },
+          {
+            "confidence": "medium",
+            "dataset": "unit_rates",
+            "derivation": "RATE_VALUE = 230 / 12 (USD MM award / tree count)",
+            "escalation": {
+              "factor": 1.294831,
+              "from_money_year": 2010,
+              "index_used": "(0.5*index_ppi_machinery[2010:2026]+0.5*index_ppi_drilling[2010:2026])",
+              "to_money_year": 2026
+            },
+            "id": "sub-jack-stmalo-cameron-2010",
+            "notes": "",
+            "page_reference": "press release body",
+            "published": {
+              "currency": "USD",
+              "high": null,
+              "low": null,
+              "money_year": 2010,
+              "unit": "mm_each",
+              "value": "19.17"
+            },
+            "region": "US Gulf of Mexico",
+            "restated_usd_2026": {
+              "high": null,
+              "low": null,
+              "value": 24.8219
+            },
+            "scope": "sps_package",
+            "scope_note": "12 subsea trees rated 15,000 psi + manifolds + engineering and project management",
+            "source_context": "Jack/St. Malo (initial phase)",
+            "source_title": "Offshore Technology",
+            "source_url": "https://www.offshore-technology.com/projects/jackstmalodeepwaterp/",
+            "value_kind": "point"
+          }
+        ],
+        "status": "range"
+      },
+      {
+        "basis": "Manifold priced apart from trees, supply only.",
+        "candidate_rows": [],
+        "dataset": "unit_rates",
+        "element": "manifolds",
+        "pending_sources": [
+          "sub-manifold-awards"
+        ],
+        "quantity": 1,
+        "range": null,
+        "rate_unit": "USD_MM_2026/manifold",
+        "reason": "0 valued row(s) from 0 source(s); 2 independent sources needed",
+        "scaled_range": null,
+        "selection": {
+          "category": "subsea_hardware",
+          "currency": "USD",
+          "item": "manifold",
+          "scope": "supply_only",
+          "unit": "mm_each"
+        },
+        "status": "no reference range"
+      },
+      {
+        "basis": "Control umbilical per km, supply only.",
+        "candidate_rows": [],
+        "dataset": "unit_rates",
+        "element": "umbilical_km",
+        "pending_sources": [
+          "sub-umbilical-awards"
+        ],
+        "quantity": 32,
+        "range": null,
+        "rate_unit": "USD_MM_2026/km",
+        "reason": "0 valued row(s) from 0 source(s); 2 independent sources needed",
+        "scaled_range": null,
+        "selection": {
+          "category": "subsea_hardware",
+          "currency": "USD",
+          "item": "umbilical",
+          "scope": "supply_only",
+          "unit": "mm_per_km"
+        },
+        "status": "no reference range"
+      },
+      {
+        "basis": "Riser award divided by riser count; installation inclusion unstated.",
+        "candidate_rows": [
+          "sub-yellowtail-risers-technipfmc-2022"
+        ],
+        "dataset": "unit_rates",
+        "element": "risers",
+        "quantity": 2,
+        "range": null,
+        "rate_unit": "USD_MM_2026/riser",
+        "reason": "1 valued row(s) from 1 source(s); 2 independent sources needed",
+        "scaled_range": null,
+        "selection": {
+          "category": "subsea_hardware",
+          "currency": "USD",
+          "item": "\\briser\\b",
+          "scope": "unstated",
+          "unit": "mm_each"
+        },
+        "status": "no reference range"
+      },
+      {
+        "basis": "Whole-project sanctioned CAPEX divided by the register WELL_COUNT.",
+        "dataset": "sanctioned_register",
+        "element": "project_capex",
+        "quantity": 4,
+        "quote": {
+          "currency": "USD",
+          "escalation": {
+            "factor": 1.0,
+            "from_money_year": 2026,
+            "index_used": "(0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+            "to_money_year": 2026
+          },
+          "money_year": 2026,
+          "position": {
+            "percentile_position": "p10-p50",
+            "row_positions": {
+              "above": 5,
+              "below": 8,
+              "within": 0
+            },
+            "span_position": "within span",
+            "unit_value": 225.0
+          },
+          "value": 900,
+          "value_usd_mm_2026": 900.0
+        },
+        "range": {
+          "high": 1050.0,
+          "low": 84.5454,
+          "n_rows": 13,
+          "n_sources": 13,
+          "open_ended_rows": 0,
+          "p10": 106.2537,
+          "p50": 263.1361,
+          "p90": 575.2384,
+          "percentile_basis": "13 point values, inclusive linear interpolation",
+          "point_rows": 13,
+          "unit": "USD_MM_2026/well"
+        },
+        "rate_unit": "USD_MM_2026/well",
+        "rows_with_capex_left_out": 51,
+        "scaled_range": {
+          "high": 4200.0,
+          "low": 338.1816,
+          "p10": 425.0148,
+          "p50": 1052.5444,
+          "p90": 2300.9536,
+          "quantity": 4,
+          "unit": "USD_MM_2026"
+        },
+        "selection": {
+          "capex": "SANCTIONED_CAPEX_USD_MM with CAPEX_STATEMENT_YEAR; CAPEX_SCOPE says gross; rows whose scope or basis text contains an excluded term are left out",
+          "development_type": "subsea_tieback",
+          "excluded_terms": [
+            "excluded",
+            "unqualified",
+            "net ",
+            "net,",
+            "net;",
+            "net%",
+            "gross/net",
+            "range",
+            "floor",
+            "lower bound",
+            "upper bound",
+            "no sanction",
+            "dated cost observation"
+          ]
+        },
+        "source_rows": [
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.039372,
+              "from_money_year": 2023,
+              "index_used": "(0.5*index_ppi_machinery[2023:2026]+0.5*index_ppi_drilling[2023:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Lapa South-West",
+            "page_reference": "FID release, investment paragraph",
+            "published": {
+              "capex_scope": "gross; full project",
+              "capex_usd_mm": 1000.0,
+              "money_year": 2023,
+              "well_count": 3.0
+            },
+            "region": "Brazil - Santos pre-salt",
+            "source_title": "TotalEnergies Brasil, Brasil: Lancamento do Projeto Lapa Sudoeste, 16 January 2023",
+            "source_url": "https://totalenergies.com.br/brasil-lancamento-do-projeto-lapa-sudoeste",
+            "tranche": "americas",
+            "value": 346.4573
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.012062,
+              "from_money_year": 2025,
+              "index_used": "(0.5*index_ppi_machinery[2025:2026]+0.5*index_ppi_drilling[2025:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Shenandoah South",
+            "page_reference": "p.1 FID, full-development budget and two production wells; p.2 working interests",
+            "published": {
+              "capex_scope": "gross; estimated full development at FID; approximate; initial formal approval USD 184 MM separately disclosed",
+              "capex_usd_mm": 713.0,
+              "money_year": 2025,
+              "well_count": 2.0
+            },
+            "region": "US GOM - Walker Ridge",
+            "source_title": "Navitas Petroleum, Shenandoah South Project - Final Investment Decision, 27 July 2025",
+            "source_url": "https://www.navitaspet.com/wp-content/uploads/2026/02/Shenandoah-South-Project-%E2%80%93-Final-Investment-Decision.pdf",
+            "tranche": "americas",
+            "value": 360.8001
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.252182,
+              "from_money_year": 2017,
+              "index_used": "(0.5*index_ppi_machinery[2017:2026]+0.5*index_ppi_drilling[2017:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Buckskin Phase 1A",
+            "page_reference": "PDF p.186 (printed 6-21), section 6.10.6; PDF p.35 currency definition; section 6.10 asset and operator context",
+            "published": {
+              "capex_scope": "gross; full Phase 1A; excludes Phases 1B and 1C; approximate",
+              "capex_usd_mm": 697.0,
+              "money_year": 2017,
+              "well_count": 2.0
+            },
+            "region": "US GOM - Keathley Canyon",
+            "source_title": "Navitas Petroleum draft prospectus dated 13 June 2017, section 6.10.6 Buckskin development plan",
+            "source_url": "https://mayafiles.tase.co.il/rpdf/1103001-1104000/P1103483-00.pdf",
+            "tranche": "americas",
+            "value": 436.3854
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.012062,
+              "from_money_year": 2025,
+              "index_used": "(0.5*index_ppi_machinery[2025:2026]+0.5*index_ppi_drilling[2025:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Gorgon Stage 3 (Geryon and Eurytion backfill)",
+            "page_reference": "article body, 5 Dec 2025",
+            "published": {
+              "capex_scope": "gross 100%, Stage 3",
+              "capex_usd_mm": 1980.0,
+              "money_year": 2025,
+              "well_count": 6.0
+            },
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia and partners take FID on Gorgon Stage 3 (Offshore Technology)",
+            "source_url": "https://www.offshore-technology.com/news/chevron-australia-fid-gorgon-stage-3/",
+            "tranche": "asia-pacific-caspian",
+            "value": 333.9805
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.0,
+              "from_money_year": 2026,
+              "index_used": "(0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Absheron Phase 2 (full field development)",
+            "page_reference": "article body",
+            "published": {
+              "capex_scope": "gross 100%, Phase 2 FFD incl. onshore processing",
+              "capex_usd_mm": 4200.0,
+              "money_year": 2026,
+              "well_count": 4.0
+            },
+            "region": "Caspian",
+            "source_title": "Babak Huseynov: Full-field development of Absheron to require investment of $4.2B (Report.az, Sep 2026)",
+            "source_url": "https://report.az/en/energy/babak-huseynov-development-of-absheron-field-to-require-investment-of-4-2b",
+            "tranche": "asia-pacific-caspian",
+            "value": 1050.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.240316,
+              "from_money_year": 2021,
+              "index_used": "(0.5*index_ppi_machinery[2021:2026]+0.5*index_ppi_drilling[2021:2026])",
+              "to_money_year": 2026
+            },
+            "id": "NEA/NI (North El Amriya + North Idku)",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross, initial development (3 wells)",
+              "capex_usd_mm": 235.0,
+              "money_year": 2021,
+              "well_count": 3.0
+            },
+            "region": "Mediterranean",
+            "source_title": "Oil & Gas Journal, Jan 2021 - Energean takes FID on offshore Egypt subsea tieback project",
+            "source_url": "https://www.ogj.com/exploration-development/article/14195985/energean-takes-fid-on-offshore-egypt-subsea-tieback-project",
+            "tranche": "europe",
+            "value": 97.1581
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.016586,
+              "from_money_year": 2024,
+              "index_used": "(0.5*index_ppi_machinery[2024:2026]+0.5*index_ppi_drilling[2024:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Katlan (Phase 1: Athena + Zeus)",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross 100% (Energean 100%), phase 1",
+              "capex_usd_mm": 1200.0,
+              "money_year": 2024,
+              "well_count": 2.0
+            },
+            "region": "Mediterranean",
+            "source_title": "Energean RNS, 23 Jul 2024 - Katlan Final Investment Decision Taken (energy-pedia reprint)",
+            "source_url": "https://www.energy-pedia.com/news/israel/energean-takes-final-investment-decision-for-the-katlan-development-project-offshore-israel-196863",
+            "tranche": "europe",
+            "value": 609.9516
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.240316,
+              "from_money_year": 2021,
+              "index_used": "(0.5*index_ppi_machinery[2021:2026]+0.5*index_ppi_drilling[2021:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Frosk",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross, full field PDO",
+              "capex_usd_mm": 230.0,
+              "money_year": 2021,
+              "well_count": 2.0
+            },
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 27 Sep 2021 - Submitting PDO for Frosk in the Alvheim area",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-pdo-for-frosk-in-the-alvheim-area-2/",
+            "tranche": "europe",
+            "value": 142.6363
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.105516,
+              "from_money_year": 2022,
+              "index_used": "(0.5*index_ppi_machinery[2022:2026]+0.5*index_ppi_drilling[2022:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Tyrving (ex-Trell & Trine)",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross, full field PDO",
+              "capex_usd_mm": 700.0,
+              "money_year": 2022,
+              "well_count": 3.0
+            },
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 10 Aug 2022 - Submitting PDO for Trell & Trine in the Alvheim area",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-pdo-for-trell-trine-in-the-alvheim-area-2/",
+            "tranche": "europe",
+            "value": 257.9537
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.012062,
+              "from_money_year": 2025,
+              "index_used": "(0.5*index_ppi_machinery[2025:2026]+0.5*index_ppi_drilling[2025:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Balder Phase VI",
+            "page_reference": "FID and capital spend paragraphs",
+            "published": {
+              "capex_scope": "gross 100%, Balder Phase VI only; separate from Balder Future",
+              "capex_usd_mm": 260.0,
+              "money_year": 2025,
+              "well_count": 1.0
+            },
+            "region": "Norwegian North Sea",
+            "source_title": "Var Energi - Sanctions Balder Phase VI project (18 June 2025)",
+            "source_url": "https://varenergi.no/en/newsroom/stock-exchange-announcements/?release=49205E496500BECB",
+            "tranche": "europe",
+            "value": 263.1361
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.105516,
+              "from_money_year": 2022,
+              "index_used": "(0.5*index_ppi_machinery[2022:2026]+0.5*index_ppi_drilling[2022:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Begonia (Block 17/06 tie-back to Pazflor)",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross (project-wide; not explicitly labelled), full Begonia development",
+              "capex_usd_mm": 850.0,
+              "money_year": 2022,
+              "well_count": 5.0
+            },
+            "region": "West Africa",
+            "source_title": "TotalEnergies press release, 28 Jul 2022: Angola: TotalEnergies is Rolling out its Multi-Energy Strategy by Launching Three Projects in Oil, Gas and Solar Energy (AMF regulatory filing copy)",
+            "source_url": "https://echanges.dila.gouv.fr/OPENDATA/AMF/BWR/2022/07/FCBWR143782_20220728.pdf",
+            "tranche": "africa-middle-east",
+            "value": 187.9377
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.105516,
+              "from_money_year": 2022,
+              "index_used": "(0.5*index_ppi_machinery[2022:2026]+0.5*index_ppi_drilling[2022:2026])",
+              "to_money_year": 2026
+            },
+            "id": "CLOV Phase 3",
+            "page_reference": "see quoted_text",
+            "published": {
+              "capex_scope": "gross (project-wide; not explicitly labelled), CLOV Phase 3",
+              "capex_usd_mm": 850.0,
+              "money_year": 2022,
+              "well_count": 5.0
+            },
+            "region": "West Africa",
+            "source_title": "Offshore Magazine, 13 Jun 2022: ANPG, TotalEnergies invest $850 million in Phase 3 of Angolan Block 17 (citing ANPG news release)",
+            "source_url": "https://www.offshore-mag.com/regional-reports/africa/article/14278028/anpg-totalenergies-invest-850-million-in-phase-3-of-angolan-block-17",
+            "tranche": "africa-middle-east",
+            "value": 187.9377
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "escalation": {
+              "factor": 1.229751,
+              "from_money_year": 2018,
+              "index_used": "(0.5*index_ppi_machinery[2018:2026]+0.5*index_ppi_drilling[2018:2026])",
+              "to_money_year": 2026
+            },
+            "id": "Tortue Phase 2 (Dussafu licence)",
+            "page_reference": "web article,budget paragraph",
+            "published": {
+              "capex_scope": "gross, Tortue Phase 2 four-well subsea development",
+              "capex_usd_mm": 275.0,
+              "money_year": 2018,
+              "well_count": 4.0
+            },
+            "region": "West Africa",
+            "source_title": "OffshoreEnergy, 21 November 2018: Tortue Phase2 FID with original USD275 million budget",
+            "source_url": "https://www.offshore-energy.biz/bw-sanctions-second-phase-of-tortue-development-offshore-gabon/",
+            "tranche": "africa-middle-east",
+            "value": 84.5454
+          }
+        ],
+        "status": "range"
+      },
+      {
+        "basis": "Published field, hub or basin operating cost per boe; not restated, because no operating-cost index is held.",
+        "dataset": "field_opex",
+        "element": "opex_per_boe",
+        "pending_sources": [
+          "ukcs-uoc-2019",
+          "ukcs-uoc-2020",
+          "ukcs-uoc-2021",
+          "ukcs-uoc-2023",
+          "ukcs-uoc-2024",
+          "kosmos-2018-ghana",
+          "kosmos-2018-eq-guinea",
+          "kosmos-2018-gom"
+        ],
+        "quote": {
+          "cost_scope": "production",
+          "currency": "USD",
+          "money_year": 2026,
+          "position": null,
+          "value": 14
+        },
+        "range": null,
+        "rate_unit": "USD/boe (each row in its own money year)",
+        "reason": "0 valued OPEX row(s) from 0 source(s); 2 independent sources needed",
+        "scaled_range": null,
+        "selection": {
+          "cost_scope": "production",
+          "currency": "USD",
+          "price_basis": "nominal",
+          "unit": "per_boe"
+        },
+        "status": "no reference range"
+      }
+    ],
+    "function": {
+      "name": "worldenergydata.cost.scope_crosscheck.cross_check",
+      "schema_version": "1"
+    },
+    "limitations": [
+      "Element ranges overlap and are never summed: a SURF EPCI per-km rate carries risers and umbilicals, a tree rate carries manifolds and controls.",
+      "Ranges are spans of published figures and bounds; P10/P50/P90 are given only where at least 5 point values exist.",
+      "Region, water depth and host type are recorded but are not matching keys; each source row carries its region for the reader to judge.",
+      "Register rows are matched on development_type only.",
+      "No exchange rate is applied; non-USD rows and quotes are not compared."
+    ],
+    "money_basis": {
+      "currency": "USD",
+      "index_table": "data/modules/cost/curated/cost_component_timeseries.csv",
+      "method": "worldenergydata.cost.escalation.CostEscalator.factor(public_only=True)",
+      "money_year": 2026,
+      "note": "Each source row is restated from its own money year; the factor and index path are on the row. OPEX rows are not restated."
+    },
+    "quantity_checks": [
+      {
+        "dataset": "sanctioned_register",
+        "position": {
+          "percentile_position": "p50-p90",
+          "row_positions": {
+            "above": 40,
+            "below": 22,
+            "within": 8
+          },
+          "span_position": "within span",
+          "unit_value": 4
+        },
+        "quantity": "wells",
+        "range": {
+          "high": 24.0,
+          "low": 1.0,
+          "n_rows": 70,
+          "open_ended_rows": 0,
+          "p10": 1.0,
+          "p50": 3.0,
+          "p90": 10.0,
+          "percentile_basis": "70 point values, inclusive linear interpolation",
+          "point_rows": 70
+        },
+        "register_column": "well_count",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "source_rows": [
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Patola",
+            "page_reference": "see quoted_text",
+            "region": "Brazil - Santos post-salt (shallow)",
+            "source_title": "Offshore Engineer reprint of Karoon Energy ASX FID release, 'Karoon Reaches FID on Patola Field Development in Brazil' (Jun 2021)",
+            "source_url": "https://www.oedigital.com/news/488138-karoon-reaches-fid-on-patola-field-development-in-brazil",
+            "tranche": "americas",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Lapa South-West",
+            "page_reference": "FID release, investment paragraph",
+            "region": "Brazil - Santos pre-salt",
+            "source_title": "TotalEnergies Brasil, Brasil: Lancamento do Projeto Lapa Sudoeste, 16 January 2023",
+            "source_url": "https://totalenergies.com.br/brasil-lancamento-do-projeto-lapa-sudoeste",
+            "tranche": "americas",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Cypre",
+            "page_reference": "p.54 Natural Gas - Development Drilling",
+            "region": "Trinidad and Tobago - offshore",
+            "source_title": "Trinidad and Tobago Ministry of Finance - Review of the Economy 2023",
+            "source_url": "https://www.finance.gov.tt/wp-content/uploads/2023/10/ROE-2023-Revised-5-8-24.pdf",
+            "tranche": "americas",
+            "value": 7.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Shenandoah South",
+            "page_reference": "p.1 FID, full-development budget and two production wells; p.2 working interests",
+            "region": "US GOM - Walker Ridge",
+            "source_title": "Navitas Petroleum, Shenandoah South Project - Final Investment Decision, 27 July 2025",
+            "source_url": "https://www.navitaspet.com/wp-content/uploads/2026/02/Shenandoah-South-Project-%E2%80%93-Final-Investment-Decision.pdf",
+            "tranche": "americas",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Buckskin Phase 1A",
+            "page_reference": "PDF p.186 (printed 6-21), section 6.10.6; PDF p.35 currency definition; section 6.10 asset and operator context",
+            "region": "US GOM - Keathley Canyon",
+            "source_title": "Navitas Petroleum draft prospectus dated 13 June 2017, section 6.10.6 Buckskin development plan",
+            "source_url": "https://mayafiles.tase.co.il/rpdf/1103001-1104000/P1103483-00.pdf",
+            "tranche": "americas",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Sole gas project (upstream)",
+            "page_reference": "Page 1, Sole FID and offshore development cost paragraphs",
+            "region": "Australia - Gippsland",
+            "source_title": "Cooper Energy ASX announcement: Finance package secures Sole FID and funds gas capex (29 Aug 2017)",
+            "source_url": "https://www.asx.com.au/asxpdf/20170829/pdf/43lv1dbyw5zghh.pdf",
+            "tranche": "asia-pacific-caspian",
+            "value": 2.0
+          },
+          {
+            "confidence": "low",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Gorgon Stage 2 (GS2)",
+            "page_reference": "article body",
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia advances Gorgon LNG project Stage 2 (OGJ, 16 Apr 2018)",
+            "source_url": "https://www.ogj.com/articles/2018/04/chevron-australia-advances-gorgon-lng-project-stage-2.html",
+            "tranche": "asia-pacific-caspian",
+            "value": 11.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "West Barracouta",
+            "page_reference": "Petroleum - projects text",
+            "region": "Australia - Gippsland (Bass Strait)",
+            "source_title": "BHP Operational Review for the half year ended 31 December 2018 (Form 6-K)",
+            "source_url": "https://www.sec.gov/Archives/edgar/data/811809/000119312519013343/d689954d6k.htm",
+            "tranche": "asia-pacific-caspian",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Julimar-Brunello Phase 3",
+            "page_reference": "Australian LNG - Wheatstone / Julimar-Brunello",
+            "region": "Australia - Carnarvon",
+            "source_title": "Woodside Second Quarter 2023 Report (Form 6-K Ex 99.1, filed 2023-07-19)",
+            "source_url": "https://www.sec.gov/Archives/edgar/data/844551/000119312523189149/d501931dex991.htm",
+            "tranche": "asia-pacific-caspian",
+            "value": 4.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Gorgon Stage 3 (Geryon and Eurytion backfill)",
+            "page_reference": "article body, 5 Dec 2025",
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia and partners take FID on Gorgon Stage 3 (Offshore Technology)",
+            "source_url": "https://www.offshore-technology.com/news/chevron-australia-fid-gorgon-stage-3/",
+            "tranche": "asia-pacific-caspian",
+            "value": 6.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Greater Western Flank Phase 4 (GWF-4), North West Shelf",
+            "page_reference": "Projects / North West Shelf - GWF-4 box and footnote",
+            "region": "Australia - Carnarvon",
+            "source_title": "Woodside Fourth Quarter 2025 Report (Form 6-K Ex 99.1, filed 2026-01-28)",
+            "source_url": "https://www.sec.gov/Archives/edgar/data/844551/000119312526025561/d87355dex991.htm",
+            "tranche": "asia-pacific-caspian",
+            "value": 5.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Absheron Phase 1 (early production scheme)",
+            "page_reference": "Phase 1 early production scheme and first gas context",
+            "region": "Caspian",
+            "source_title": "TotalEnergies Declares FID on Absheron Gas and Condensate Full-Field Development (JPT; Phase 1 operating context)",
+            "source_url": "https://jpt.spe.org/totalenergies-declares-fid-on-absheron-gas-and-condensate-full-field-development",
+            "tranche": "asia-pacific-caspian",
+            "value": 1.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Absheron Phase 2 (full field development)",
+            "page_reference": "article body",
+            "region": "Caspian",
+            "source_title": "Babak Huseynov: Full-field development of Absheron to require investment of $4.2B (Report.az, Sep 2026)",
+            "source_url": "https://report.az/en/energy/babak-huseynov-development-of-absheron-field-to-require-investment-of-4-2b",
+            "tranche": "asia-pacific-caspian",
+            "value": 4.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Maha gas field (West Ganal) POD-1",
+            "page_reference": "article body",
+            "region": "Indonesia - Kutei Basin, East Kalimantan",
+            "source_title": "Maha gas field operations delayed to 2027/2028 (Petromindo, 28 Feb 2025)",
+            "source_url": "https://www.petromindo.com/news/article/maha-gas-field-operations-delayed-to-2027-2028",
+            "tranche": "asia-pacific-caspian",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Malampaya Phase 4 (MP4: Camago-3 and Malampaya East-1)",
+            "page_reference": "article body",
+            "region": "Philippines - Northwest Palawan (SC 38)",
+            "source_title": "New Malampaya wells on track for first gas by Q4 (malampaya.com, Mar 2026)",
+            "source_url": "https://malampaya.com/new-malampaya-wells-on-track-for-first-gas-by-q4",
+            "tranche": "asia-pacific-caspian",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Kipper Stage 1B",
+            "page_reference": "Investment and development paragraphs; AEMO 2025 VGPR pp. 14 and 66 for FID",
+            "region": "Australia - Gippsland (Bass Strait)",
+            "source_title": "ExxonMobil takes final investment decision for Australian gas project (OGV Energy Australia, 26 Feb 2025)",
+            "source_url": "https://ogvenergy.au/company-news/exxonmobil-takes-final-investment-decision-for-australian-gas-project/",
+            "tranche": "asia-pacific-caspian",
+            "value": 1.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "NEA/NI (North El Amriya + North Idku)",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Oil & Gas Journal, Jan 2021 - Energean takes FID on offshore Egypt subsea tieback project",
+            "source_url": "https://www.ogj.com/exploration-development/article/14195985/energean-takes-fid-on-offshore-egypt-subsea-tieback-project",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Katlan (Phase 1: Athena + Zeus)",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Energean RNS, 23 Jul 2024 - Katlan Final Investment Decision Taken (energy-pedia reprint)",
+            "source_url": "https://www.energy-pedia.com/news/israel/energean-takes-final-investment-decision-for-the-katlan-development-project-offshore-israel-196863",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Leviathan Expansion (Phase 1B Stage 1)",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Globes, Jan 2026 - Leviathan partners to invest $2.36b to expand production",
+            "source_url": "https://en.globes.co.il/en/article-1001532378",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Argo-Cassiopea",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Eni news, 27 Sep 2021 - Eni avvia a Gela la costruzione dell'impianto di trattamento gas Argo Cassiopea",
+            "source_url": "https://www.eni.com/it-IT/media/news/2021/09/eni-avvia-a-gela-costruzione-impianto-trattamento-gas-argo-cassiopea.html",
+            "tranche": "europe",
+            "value": 4.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Utgard",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 17 Sep 2019 - Utgard on stream",
+            "source_url": "https://www.equinor.com/news/archive/2019-09-17-utgard-stream",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Oda",
+            "page_reference": "RNS 4778Q, investment paragraph",
+            "region": "Norwegian North Sea",
+            "source_title": "Faroe Petroleum regulatory announcement - Oda field development plan submission (30 November 2016)",
+            "source_url": "https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-ocf2oq94t2nbbul.html",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Skogul (ex-Storklakken)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 15 Dec 2017 - Submitting PDO for Skogul",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-plan-for-development-and-operations-pdo-for-skogul-2/",
+            "tranche": "europe",
+            "value": 1.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Snorre Expansion Project",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor (Statoil) news, 21 Dec 2017 - Investing in 25 more years on the Snorre field",
+            "source_url": "https://www.equinor.com/news/archive/25-more-years-snorre-field",
+            "tranche": "europe",
+            "value": 24.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Troll Phase 3 (stage 1)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 7 Dec 2018 - Green light to uniquely profitable project",
+            "source_url": "https://www.equinor.com/news/archive/2018-12-07-troll",
+            "tranche": "europe",
+            "value": 8.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Frosk",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 27 Sep 2021 - Submitting PDO for Frosk in the Alvheim area",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-pdo-for-frosk-in-the-alvheim-area-2/",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Kobra East & Gekko (KEG)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 30 Jun 2021 - Submitting PDO for Kobra East & Gekko (KEG) in the Alvheim area",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-pdo-for-kobra-east-gekko-keg-in-the-alvheim-area-2/",
+            "tranche": "europe",
+            "value": 4.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Tommeliten A",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Offshore Magazine, Nov 2021 - ConocoPhillips submits plan for Tommeliten A-Ekofisk subsea tieback",
+            "source_url": "https://offshore-mag.com/field-development/article/14213649/conocophillips-submits-plan-for-tommeliten-aekofisk-subsea-tieback-in-the-north-sea",
+            "tranche": "europe",
+            "value": 10.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Eldfisk North",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Offshore Energy, 10 May 2022 - ConocoPhillips files development plan for $1.2 bln North Sea project",
+            "source_url": "https://www.offshore-energy.biz/conocophillips-files-development-plan-for-1-2-bln-north-sea-project",
+            "tranche": "europe",
+            "value": 14.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Tyrving (ex-Trell & Trine)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Aker BP stock exchange release, 10 Aug 2022 - Submitting PDO for Trell & Trine in the Alvheim area",
+            "source_url": "https://akerbp.com/en/borsmelding/submitting-pdo-for-trell-trine-in-the-alvheim-area-2/",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Eirin",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 15 Sep 2023 - More gas from Gina Krog with Eirin",
+            "source_url": "https://www.equinor.com/news/20230915-more-gas-from-gina-krog-with-eirin",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Troll Phase 3 (stage 2)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 24 May 2024 - Investing to maintain high gas production at Troll",
+            "source_url": "https://www.equinor.com/news/20240524-investing-to-maintain-high-gas-production-at-troll",
+            "tranche": "europe",
+            "value": 8.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Fram Sor",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 26 Jun 2025 - Fram Sor PDO",
+            "source_url": "https://www.equinor.com/news/20250626-fram-sor-pdo",
+            "tranche": "europe",
+            "value": 12.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Johan Sverdrup Phase 3",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 1 Jul 2025 - Developing the largest oil producer on the Norwegian continental shelf",
+            "source_url": "https://www.equinor.com/news/20250701-developing-johan-sverdrup",
+            "tranche": "europe",
+            "value": 8.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Troll Phase 3 step 3 (TWIN)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian North Sea",
+            "source_title": "Equinor news, 19 Jun 2026 - Expanding Troll: more gas to Europe",
+            "source_url": "https://www.equinor.com/news/20260619-expanding-troll-more-gas-to-europe",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Andvare",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "energy-pedia - Equinor given go-ahead for Irpa, Verdande and Andvare (Jun 2023)",
+            "source_url": "https://www.energy-pedia.com/news/norway/equinor-given-go-ahead-for-irpa--verdande-and-andvare-191970",
+            "tranche": "europe",
+            "value": 1.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Dvalin (East + West)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Offshore Engineer (OE Digital) - DEA's Dvalin PDO approved (2017)",
+            "source_url": "https://www.oedigital.com/news/446961-dea-s-dvalin-pdo-approved",
+            "tranche": "europe",
+            "value": 4.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Trestakk",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Equinor press release, 5 Apr 2017 - Trestakk approved",
+            "source_url": "https://www.equinor.com/news/archive/5apr2017-trestakk-approved",
+            "tranche": "europe",
+            "value": 5.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Aerfugl Phase 1",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Aker BP stock exchange release, 15 Dec 2017 - Submitting PDO for Aerfugl (financialreports.eu mirror)",
+            "source_url": "https://cdn.financialreports.eu/financialreports/media/filings/3528/2017/RNS/3528_rns_2017-12-15_01c0edb2-6a66-413e-8d8b-e1237fd56335.html",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Bauge",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Equinor press release, 21 Jun 2017 - Green light for Njord and Bauge",
+            "source_url": "https://www.equinor.com/news/archive/green-light-njord-bauge",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Fenja",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Offshore Engineer (OE Digital) - VNG Norge submits Fenja PDO (19 Dec 2017)",
+            "source_url": "https://www.oedigital.com/news/444797-vng-norge-submits-fenja-pdo",
+            "tranche": "europe",
+            "value": 6.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Aerfugl Phase 2",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Aker BP stock exchange release, 15 Dec 2017 - Submitting PDO for Aerfugl (financialreports.eu mirror)",
+            "source_url": "https://cdn.financialreports.eu/financialreports/media/filings/3528/2017/RNS/3528_rns_2017-12-15_01c0edb2-6a66-413e-8d8b-e1237fd56335.html",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Kristin South Phase 1 (Lavrans + Kristin Q)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "World Oil - Equinor moves ahead with Norwegian Sea's Lavrans and Kristin Q discoveries (30 Jun 2021; operator release text)",
+            "source_url": "https://worldoil.com/news/2021/6/30/equinor-moves-ahead-with-norwegian-sea-s-lavrans-and-kristin-q-discoveries/",
+            "tranche": "europe",
+            "value": 5.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Berling",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "energy-pedia - OMV's plan for the Berling gas and condensate discovery approved (Jun 2023; OMV release text)",
+            "source_url": "https://www.energy-pedia.com/news/norway/omv%E2%80%99s-plan-for-the-berling-gas-and-condensate-discovery-approved-by-norwegian-authorities-191972",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Dvalin North",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Wintershall Dea press release, 13 Dec 2022 - submits plan for development of the Dvalin North gas field",
+            "source_url": "https://wintershalldea.de/en/newsroom/wintershall-dea-submits-plan-development-dvalin-north-gas-field",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Halten East",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Equinor press release, 25 May 2022 - Gas and condensate discoveries to be developed in the Norwegian Sea",
+            "source_url": "https://www.equinor.com/news/20220525-gas-condensate-discoveries-to-be-developed-norwegian-sea",
+            "tranche": "europe",
+            "value": 10.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Irpa (ex-Asterix)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Equinor press release, 22 Nov 2022 - Irpa: more gas to Europe and extended life for Aasta Hansteen",
+            "source_url": "https://www.equinor.com/news/20221122-irpa-more-gas-to-europe-extended-life-aasta-hansteen",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Verdande",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "energy-pedia - Equinor given go-ahead for Irpa, Verdande and Andvare (Jun 2023; reprints operator/ministry fact boxes)",
+            "source_url": "https://www.energy-pedia.com/news/norway/equinor-given-go-ahead-for-irpa--verdande-and-andvare-191970",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Arran",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "NS Energy - Arran Gas and Condensate Field project profile",
+            "source_url": "https://www.nsenergybusiness.com/projects/arran-gas-and-condensate-field/",
+            "tranche": "europe",
+            "value": 4.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Buzzard Phase 2",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "Aberdeen Business News - Major project to extend the life of one of the North Sea's largest producing oil fields is deferred (2020)",
+            "source_url": "https://aberdeenbusinessnews.co.uk/major-project-to-extend-the-life-of-one-of-the-north-seas-largest-producing-oil-fields-is-deferred/",
+            "tranche": "europe",
+            "value": 12.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Vorlich",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "Offshore Technology - BP Vorlich oil field (1 Oct 2018)",
+            "source_url": "https://www.offshore-technology.com/news/bp-vorlich-oil-field/",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Alligin",
+            "page_reference": "see quoted_text",
+            "region": "UK West of Shetland",
+            "source_title": "Shetland News - BP gets go-ahead for Alligin (22 Oct 2018)",
+            "source_url": "https://shetnews.co.uk/2018/10/22/bp-gets-go-ahead-for-alligin",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Hasselmus",
+            "page_reference": "SOURCE_URL: investment/concept paragraphs; second quote: OKEA 2021 annual report p.14",
+            "region": "Norwegian Sea",
+            "source_title": "OKEA - Decision to develop the Hasselmus gas discovery (1 June 2021)",
+            "source_url": "https://news.cision.com/okea/r/decision-to-develop-the-hasselmus-gas-discovery,c3358131",
+            "tranche": "europe",
+            "value": 1.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Duva",
+            "page_reference": "15",
+            "region": "Norwegian North Sea",
+            "source_title": "Pandion Energy annual report 2018 - Duva development decision February 2019",
+            "source_url": "https://www.pandionenergy.no/wp-content/uploads/2020/02/Pandion_%C3%85rsrapport_2018_sider_fade.pdf",
+            "tranche": "europe",
+            "value": 3.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Balder Phase VI",
+            "page_reference": "FID and capital spend paragraphs",
+            "region": "Norwegian North Sea",
+            "source_title": "Var Energi - Sanctions Balder Phase VI project (18 June 2025)",
+            "source_url": "https://varenergi.no/en/newsroom/stock-exchange-announcements/?release=49205E496500BECB",
+            "tranche": "europe",
+            "value": 1.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Grasel development",
+            "page_reference": "paragraphs 2-3: dated DG3 decision and total investment",
+            "region": "Norwegian Sea",
+            "source_title": "Aker BP - Decision to develop the Grasel discovery in 2021 (18 December 2020)",
+            "source_url": "https://akerbp.com/en/borsmelding/decision-to-develop-the-grasel-discovery-in-2021-2/",
+            "tranche": "europe",
+            "value": 1.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "CLOV Phase 2",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Offshore Magazine, 12 Nov 2018: Two more multi-well tiebacks sanctioned at block 17 offshore Angola",
+            "source_url": "https://www.offshore-mag.com/drilling-completion/article/16802854/two-more-multiwell-tiebacks-sanctioned-at-block-17-offshore-angola",
+            "tranche": "africa-middle-east",
+            "value": 7.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Dalia Phase 3",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Offshore Magazine, 12 Nov 2018: Two more multi-well tiebacks sanctioned at block 17 offshore Angola",
+            "source_url": "https://www.offshore-mag.com/drilling-completion/article/16802854/two-more-multiwell-tiebacks-sanctioned-at-block-17-offshore-angola",
+            "tranche": "africa-middle-east",
+            "value": 6.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Begonia (Block 17/06 tie-back to Pazflor)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "TotalEnergies press release, 28 Jul 2022: Angola: TotalEnergies is Rolling out its Multi-Energy Strategy by Launching Three Projects in Oil, Gas and Solar Energy (AMF regulatory filing copy)",
+            "source_url": "https://echanges.dila.gouv.fr/OPENDATA/AMF/BWR/2022/07/FCBWR143782_20220728.pdf",
+            "tranche": "africa-middle-east",
+            "value": 5.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "CLOV Phase 3",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Offshore Magazine, 13 Jun 2022: ANPG, TotalEnergies invest $850 million in Phase 3 of Angolan Block 17 (citing ANPG news release)",
+            "source_url": "https://www.offshore-mag.com/regional-reports/africa/article/14278028/anpg-totalenergies-invest-850-million-in-phase-3-of-angolan-block-17",
+            "tranche": "africa-middle-east",
+            "value": 5.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Aseng Gas Monetization Project (Block I)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "African Energy Chamber - Equatorial Guinea Boosts LNG Production with Chevron Aseng Agreement (28 Sep 2025)",
+            "source_url": "https://energychamber.org/equatorial-guinea-boosts-lng-production-with-chevron-aseng-agreement/",
+            "tranche": "africa-middle-east",
+            "value": 1.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Tortue Phase 2 (Dussafu licence)",
+            "page_reference": "web article,budget paragraph",
+            "region": "West Africa",
+            "source_title": "OffshoreEnergy, 21 November 2018: Tortue Phase2 FID with original USD275 million budget",
+            "source_url": "https://www.offshore-energy.biz/bw-sanctions-second-phase-of-tortue-development-offshore-gabon/",
+            "tranche": "africa-middle-east",
+            "value": 4.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Atoll Phase One",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "BP begins production from Egypt's Atoll gas field ahead of schedule (World Oil, 12 Feb 2018, quoting bp release)",
+            "source_url": "https://worldoil.com/news/2018/2/12/bp-begins-production-from-egypt-s-atoll-gas-field-ahead-of-schedule",
+            "tranche": "africa-middle-east",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "West Delta Deep Marine (WDDM) Phase 10",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Shell, partners to develop phase 10 in Egypt's West Delta Deep Marine concession (Daily News Egypt, 9 Jul 2023)",
+            "source_url": "https://www.dailynewsegypt.com/2023/07/09/shell-partners-to-develop-phase-10-in-egypts-west-delta-deep-marine-concession",
+            "tranche": "africa-middle-east",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "West Delta Deep Marine (WDDM) Phase 12a",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Shell takes final investment decision on $350M gas project in Egypt (Business Today Egypt, 25 Aug 2026)",
+            "source_url": "https://www.businesstodayegypt.com/amp/1/7812/Shell-takes-final-investment-decision-on-350M-gas-project-in",
+            "tranche": "africa-middle-east",
+            "value": 3.0
+          },
+          {
+            "confidence": "low",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "West Delta Deep Marine (WDDM) Phase 9B",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Egypt Oil & Gas: WDDM-Phase 9B Developments (1 May 2018)",
+            "source_url": "https://egyptoil-gas.com/features/20544/",
+            "tranche": "africa-middle-east",
+            "value": 8.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "West Delta Deep Marine (WDDM) Phase 11",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Egyptian GasReg: March 2025 economic bulletin, English item Shell Egypt Invests USD 300M to Boost Gas Production in Egypt",
+            "source_url": "https://www.gasreg.org.eg/wp-content/uploads/2025/07/%D9%86%D9%85%D9%88%D8%B0%D8%AC-%D8%A7%D9%84%D9%86%D8%B4%D8%B1%D8%A9-%D8%A7%D9%84%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%D9%8A%D8%A9-%D9%85%D8%A7%D8%B1%D8%B3-25.pdf",
+            "tranche": "africa-middle-east",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Bonga North (curated evidence update)",
+            "page_reference": "paragraph discussing the three 2024 FIDs",
+            "region": "West Africa",
+            "source_title": "Federal Ministry of Information and National Orientation: A Year of Transformation - Nigeria energy reforms in 2024 (21 Jan 2025)",
+            "source_url": "https://fmino.gov.ng/a-year-of-transformation-nigerias-energy-reforms-in-2024/",
+            "tranche": "africa-middle-east",
+            "value": 16.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Tamar development drilling phase (Tamar 12 and Tamar 3ST)",
+            "page_reference": "pp.1-3, sections 1, 9 and 10; partner table",
+            "region": "Mediterranean",
+            "source_title": "Tomer Energy Royalties (2012): FID for Tamar 12 and Tamar 3ST development drillings (30 Dec 2025 immediate report, Hebrew)",
+            "source_url": "https://tomerenergy.co.il/wp-content/uploads/2025/12/%D7%94%D7%97%D7%9C%D7%98%D7%AA-%D7%94%D7%A9%D7%A7%D7%A2%D7%94-%D7%A1%D7%95%D7%A4%D7%99%D7%AA-%D7%81FID-%D7%A222%D7%99-%D7%A9%D7%95%D7%AA%D7%A4%D7%99-%D7%AA%D7%9E%D7%A8-%D7%9C%D7%91%D7%99%D7%A6%D7%95%D7%A2-%D7%A7%D7%99%D7%93%D7%95%D7%97%D7%99-%D7%A4%D7%99%D7%AA%D7%95%D7%97-22%D7%AA%D7%9E%D7%A8-1222-%D7%9522%D7%AA%D7%9E%D7%A8-ST322-.pdf",
+            "tranche": "africa-middle-east",
+            "value": 2.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Jubilee South East (JSE)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Tullow Oil: Start-up of Jubilee South East Project (14 Jul 2023), Ghana Stock Exchange release",
+            "source_url": "https://gse.com.gh/wp-content/uploads/2023/07/PR-266-TULLOW-OIL-PLC-START-UP-OF-JUBILEE-SOUTH-EAST-PROJECT-2.pdf",
+            "tranche": "africa-middle-east",
+            "value": 4.0
+          }
+        ],
+        "status": "range",
+        "value": 4
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": null,
+        "quantity": "trees",
+        "range": null,
+        "reason": "1 register project(s) state subsea_trees; 2 needed",
+        "register_column": "subsea_trees",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "status": "no reference range",
+        "value": 4
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": {
+          "row_positions": {
+            "above": 0,
+            "below": 3,
+            "within": 1
+          },
+          "span_position": "within span",
+          "unit_value": 1
+        },
+        "quantity": "manifolds",
+        "range": {
+          "high": 3.0,
+          "low": 1.0,
+          "n_rows": 4,
+          "open_ended_rows": 0,
+          "p10": null,
+          "p50": null,
+          "p90": null,
+          "percentile_basis": "not computed: 4 point value(s), 5 needed; ranges and one-sided bounds are never collapsed to a midpoint",
+          "point_rows": 4
+        },
+        "register_column": "manifolds",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "source_rows": [
+          {
+            "confidence": "low",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Gorgon Stage 2 (GS2)",
+            "page_reference": "article body",
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia advances Gorgon LNG project Stage 2 (OGJ, 16 Apr 2018)",
+            "source_url": "https://www.ogj.com/articles/2018/04/chevron-australia-advances-gorgon-lng-project-stage-2.html",
+            "tranche": "asia-pacific-caspian",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Gorgon Stage 3 (Geryon and Eurytion backfill)",
+            "page_reference": "article body, 5 Dec 2025",
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia and partners take FID on Gorgon Stage 3 (Offshore Technology)",
+            "source_url": "https://www.offshore-technology.com/news/chevron-australia-fid-gorgon-stage-3/",
+            "tranche": "asia-pacific-caspian",
+            "value": 3.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Buzzard Phase 2",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "Aberdeen Business News - Major project to extend the life of one of the North Sea's largest producing oil fields is deferred (2020)",
+            "source_url": "https://aberdeenbusinessnews.co.uk/major-project-to-extend-the-life-of-one-of-the-north-seas-largest-producing-oil-fields-is-deferred/",
+            "tranche": "europe",
+            "value": 2.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Platina (Block 18 tie-back to Greater Plutonio)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Oil & Gas Journal, 29 Nov 2021: bp begins production from Platina project",
+            "source_url": "https://www.ogj.com/drilling-production/production-operations/field-start-ups/article/14214691/bp-begins-production-from-platina-project",
+            "tranche": "africa-middle-east",
+            "value": 1.0
+          }
+        ],
+        "status": "range",
+        "value": 1
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": {
+          "percentile_position": "p10-p50",
+          "row_positions": {
+            "above": 2,
+            "below": 5,
+            "within": 1
+          },
+          "span_position": "within span",
+          "unit_value": 30
+        },
+        "quantity": "surf_km",
+        "range": {
+          "high": 142.0,
+          "low": 12.0,
+          "n_rows": 8,
+          "open_ended_rows": 0,
+          "p10": 16.9,
+          "p50": 47.5,
+          "p90": 126.6,
+          "percentile_basis": "8 point values, inclusive linear interpolation",
+          "point_rows": 8
+        },
+        "register_column": "surf_km",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "source_rows": [
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Gorgon Stage 3 (Geryon and Eurytion backfill)",
+            "page_reference": "article body, 5 Dec 2025",
+            "region": "Australia - Carnarvon",
+            "source_title": "Chevron Australia and partners take FID on Gorgon Stage 3 (Offshore Technology)",
+            "source_url": "https://www.offshore-technology.com/news/chevron-australia-fid-gorgon-stage-3/",
+            "tranche": "asia-pacific-caspian",
+            "value": 35.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Absheron Phase 2 (full field development)",
+            "page_reference": "article body",
+            "region": "Caspian",
+            "source_title": "Babak Huseynov: Full-field development of Absheron to require investment of $4.2B (Report.az, Sep 2026)",
+            "source_url": "https://report.az/en/energy/babak-huseynov-development-of-absheron-field-to-require-investment-of-4-2b",
+            "tranche": "asia-pacific-caspian",
+            "value": 142.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Maha gas field (West Ganal) POD-1",
+            "page_reference": "article body",
+            "region": "Indonesia - Kutei Basin, East Kalimantan",
+            "source_title": "Maha gas field operations delayed to 2027/2028 (Petromindo, 28 Feb 2025)",
+            "source_url": "https://www.petromindo.com/news/article/maha-gas-field-operations-delayed-to-2027-2028",
+            "tranche": "asia-pacific-caspian",
+            "value": 12.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Katlan (Phase 1: Athena + Zeus)",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Energean RNS, 23 Jul 2024 - Katlan Final Investment Decision Taken (energy-pedia reprint)",
+            "source_url": "https://www.energy-pedia.com/news/israel/energean-takes-final-investment-decision-for-the-katlan-development-project-offshore-israel-196863",
+            "tranche": "europe",
+            "value": 30.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Arran",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "NS Energy - Arran Gas and Condensate Field project profile",
+            "source_url": "https://www.nsenergybusiness.com/projects/arran-gas-and-condensate-field/",
+            "tranche": "europe",
+            "value": 60.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Alen gas monetisation project",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Noble Energy sanction release, 1 April 2019 (Business Wire reproduction on EnergyNow)",
+            "source_url": "https://energynow.com/2019/04/noble-energy-sanctions-the-alen-gas-monetization-project-with-startup-planned-in-the-first-half-of-2021/",
+            "tranche": "africa-middle-east",
+            "value": 70.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Aseng Gas Monetization Project (Block I)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "African Energy Chamber - Equatorial Guinea Boosts LNG Production with Chevron Aseng Agreement (28 Sep 2025)",
+            "source_url": "https://energychamber.org/equatorial-guinea-boosts-lng-production-with-chevron-aseng-agreement/",
+            "tranche": "africa-middle-east",
+            "value": 19.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Leviathan Third Pipeline Project",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "NewMed Energy immediate report: Final Investment Decision (FID) for the Third Pipeline Project (2 Jul 2023)",
+            "source_url": "https://newmedenergy.com/wp-content/uploads/2023/07/NewMed-IR-2.7.23.pdf",
+            "tranche": "africa-middle-east",
+            "value": 120.0
+          }
+        ],
+        "status": "range",
+        "value": 30
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": {
+          "percentile_position": "p10-p50",
+          "row_positions": {
+            "above": 3,
+            "below": 3,
+            "within": 0
+          },
+          "span_position": "within span",
+          "unit_value": 32
+        },
+        "quantity": "umbilical_km",
+        "range": {
+          "high": 105.0,
+          "low": 5.7,
+          "n_rows": 6,
+          "open_ended_rows": 0,
+          "p10": 10.35,
+          "p50": 40.0,
+          "p90": 86.0,
+          "percentile_basis": "6 point values, inclusive linear interpolation",
+          "point_rows": 6
+        },
+        "register_column": "umbilical_km",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "source_rows": [
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Sole gas project (upstream)",
+            "page_reference": "Page 1, Sole FID and offshore development cost paragraphs",
+            "region": "Australia - Gippsland",
+            "source_title": "Cooper Energy ASX announcement: Finance package secures Sole FID and funds gas capex (29 Aug 2017)",
+            "source_url": "https://www.asx.com.au/asxpdf/20170829/pdf/43lv1dbyw5zghh.pdf",
+            "tranche": "asia-pacific-caspian",
+            "value": 67.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Arran",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "NS Energy - Arran Gas and Condensate Field project profile",
+            "source_url": "https://www.nsenergybusiness.com/projects/arran-gas-and-condensate-field/",
+            "tranche": "europe",
+            "value": 60.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Alligin",
+            "page_reference": "see quoted_text",
+            "region": "UK West of Shetland",
+            "source_title": "Shetland News - BP gets go-ahead for Alligin (22 Oct 2018)",
+            "source_url": "https://shetnews.co.uk/2018/10/22/bp-gets-go-ahead-for-alligin",
+            "tranche": "europe",
+            "value": 5.7
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Begonia (Block 17/06 tie-back to Pazflor)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "TotalEnergies press release, 28 Jul 2022: Angola: TotalEnergies is Rolling out its Multi-Energy Strategy by Launching Three Projects in Oil, Gas and Solar Energy (AMF regulatory filing copy)",
+            "source_url": "https://echanges.dila.gouv.fr/OPENDATA/AMF/BWR/2022/07/FCBWR143782_20220728.pdf",
+            "tranche": "africa-middle-east",
+            "value": 15.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Aseng Gas Monetization Project (Block I)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "African Energy Chamber - Equatorial Guinea Boosts LNG Production with Chevron Aseng Agreement (28 Sep 2025)",
+            "source_url": "https://energychamber.org/equatorial-guinea-boosts-lng-production-with-chevron-aseng-agreement/",
+            "tranche": "africa-middle-east",
+            "value": 20.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Atoll Phase One",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "BP begins production from Egypt's Atoll gas field ahead of schedule (World Oil, 12 Feb 2018, quoting bp release)",
+            "source_url": "https://worldoil.com/news/2018/2/12/bp-begins-production-from-egypt-s-atoll-gas-field-ahead-of-schedule",
+            "tranche": "africa-middle-east",
+            "value": 105.0
+          }
+        ],
+        "status": "range",
+        "value": 32
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": null,
+        "quantity": "risers",
+        "range": null,
+        "reason": "0 register project(s) state riser_count; 2 needed",
+        "register_column": "riser_count",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "status": "no reference range",
+        "value": 2
+      },
+      {
+        "dataset": "sanctioned_register",
+        "position": {
+          "percentile_position": "p10-p50",
+          "row_positions": {
+            "above": 4,
+            "below": 7,
+            "within": 0
+          },
+          "span_position": "within span",
+          "unit_value": 30
+        },
+        "quantity": "tieback_km",
+        "range": {
+          "high": 150.0,
+          "low": 5.4,
+          "n_rows": 11,
+          "open_ended_rows": 0,
+          "p10": 12.0,
+          "p50": 60.0,
+          "p90": 142.0,
+          "percentile_basis": "11 point values, inclusive linear interpolation",
+          "point_rows": 11
+        },
+        "register_column": "tieback_km",
+        "selection": {
+          "development_type": "subsea_tieback"
+        },
+        "source_rows": [
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Absheron Phase 1 (early production scheme)",
+            "page_reference": "Phase 1 early production scheme and first gas context",
+            "region": "Caspian",
+            "source_title": "TotalEnergies Declares FID on Absheron Gas and Condensate Full-Field Development (JPT; Phase 1 operating context)",
+            "source_url": "https://jpt.spe.org/totalenergies-declares-fid-on-absheron-gas-and-condensate-full-field-development",
+            "tranche": "asia-pacific-caspian",
+            "value": 35.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Absheron Phase 2 (full field development)",
+            "page_reference": "article body",
+            "region": "Caspian",
+            "source_title": "Babak Huseynov: Full-field development of Absheron to require investment of $4.2B (Report.az, Sep 2026)",
+            "source_url": "https://report.az/en/energy/babak-huseynov-development-of-absheron-field-to-require-investment-of-4-2b",
+            "tranche": "asia-pacific-caspian",
+            "value": 142.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Maha gas field (West Ganal) POD-1",
+            "page_reference": "article body",
+            "region": "Indonesia - Kutei Basin, East Kalimantan",
+            "source_title": "Maha gas field operations delayed to 2027/2028 (Petromindo, 28 Feb 2025)",
+            "source_url": "https://www.petromindo.com/news/article/maha-gas-field-operations-delayed-to-2027-2028",
+            "tranche": "asia-pacific-caspian",
+            "value": 12.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Karish North",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Offshore Magazine, 14 Jan 2021 - Energean sanctions Karish North tieback offshore Israel",
+            "source_url": "https://www.offshore-mag.com/field-development/article/14195617/energean-sanctions-karish-north-tieback-offshore-israel",
+            "tranche": "europe",
+            "value": 5.4
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Tamar Expansion Phase 1 (third gathering pipeline)",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Offshore Technology - Tamar Natural Gas Field Expansion, Israel (project profile)",
+            "source_url": "https://www.offshore-technology.com/projects/tamar-natural-gas-field-expansion-israel/",
+            "tranche": "europe",
+            "value": 150.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Argo-Cassiopea",
+            "page_reference": "see quoted_text",
+            "region": "Mediterranean",
+            "source_title": "Eni news, 27 Sep 2021 - Eni avvia a Gela la costruzione dell'impianto di trattamento gas Argo Cassiopea",
+            "source_url": "https://www.eni.com/it-IT/media/news/2021/09/eni-avvia-a-gela-costruzione-impianto-trattamento-gas-argo-cassiopea.html",
+            "tranche": "europe",
+            "value": 60.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Berling",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "energy-pedia - OMV's plan for the Berling gas and condensate discovery approved (Jun 2023; OMV release text)",
+            "source_url": "https://www.energy-pedia.com/news/norway/omv%E2%80%99s-plan-for-the-berling-gas-and-condensate-discovery-approved-by-norwegian-authorities-191972",
+            "tranche": "europe",
+            "value": 24.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Irpa (ex-Asterix)",
+            "page_reference": "see quoted_text",
+            "region": "Norwegian Sea",
+            "source_title": "Equinor press release, 22 Nov 2022 - Irpa: more gas to Europe and extended life for Aasta Hansteen",
+            "source_url": "https://www.equinor.com/news/20221122-irpa-more-gas-to-europe-extended-life-aasta-hansteen",
+            "tranche": "europe",
+            "value": 80.0
+          },
+          {
+            "confidence": "medium",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Arran",
+            "page_reference": "see quoted_text",
+            "region": "UK North Sea",
+            "source_title": "NS Energy - Arran Gas and Condensate Field project profile",
+            "source_url": "https://www.nsenergybusiness.com/projects/arran-gas-and-condensate-field/",
+            "tranche": "europe",
+            "value": 60.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Begonia (Block 17/06 tie-back to Pazflor)",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "TotalEnergies press release, 28 Jul 2022: Angola: TotalEnergies is Rolling out its Multi-Energy Strategy by Launching Three Projects in Oil, Gas and Solar Energy (AMF regulatory filing copy)",
+            "source_url": "https://echanges.dila.gouv.fr/OPENDATA/AMF/BWR/2022/07/FCBWR143782_20220728.pdf",
+            "tranche": "africa-middle-east",
+            "value": 20.0
+          },
+          {
+            "confidence": "high",
+            "dataset": "sanctioned_register",
+            "development_type": "subsea_tieback",
+            "id": "Alen gas monetisation project",
+            "page_reference": "see quoted_text",
+            "region": "West Africa",
+            "source_title": "Noble Energy sanction release, 1 April 2019 (Business Wire reproduction on EnergyNow)",
+            "source_url": "https://energynow.com/2019/04/noble-energy-sanctions-the-alen-gas-monetization-project-with-startup-planned-in-the-first-half-of-2021/",
+            "tranche": "africa-middle-east",
+            "value": 70.0
+          }
+        ],
+        "status": "range",
+        "value": 30
+      }
+    ],
+    "schema_version": "1",
+    "scope": {
+      "development_type": "subsea_tieback",
+      "fid_year": 2026,
+      "host_type": "existing FPSO",
+      "invented": true,
+      "name": "Invented four-well subsea tieback (demo only, not a bid)",
+      "region": "Invented Basin",
+      "water_depth_m": 1200
+    },
+    "source": {
+      "licence": {
+        "code": "MIT (repository LICENSE)",
+        "data": "Facts with citation from public company and regulator disclosures; each row carries its source address (SOURCE_URL). No third-party table is copied. Reuse terms of the cited sources are not recorded in the repository. The repository's MIT licence covers its code; it does not extend to source data (data/modules/cost/curated/ABEX.md, 'Terms of use')."
+      },
+      "tables": [
+        {
+          "doc": "data/modules/cost/curated/UNIT_RATES.md",
+          "files": [
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/unit_rates.csv",
+              "path": "data/modules/cost/curated/unit_rates.csv",
+              "sha256": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+            }
+          ],
+          "licence": null,
+          "licence_note": "Facts with citation from public company and regulator disclosures; each row carries its source address (SOURCE_URL). No third-party table is copied. Reuse terms of the cited sources are not recorded in the repository. The repository's MIT licence covers its code; it does not extend to source data (data/modules/cost/curated/ABEX.md, 'Terms of use').",
+          "retrieval_date_note": "ACCESSED_DATE is not recorded for 3 row(s); no date is supplied for them.",
+          "retrieval_dates": [
+            "2026-07-14",
+            "2026-07-15"
+          ],
+          "rows_cited": 19,
+          "rows_without_retrieval_date": 3,
+          "source_addresses": [
+            "https://oceannews.com/news/subsea-and-survey/technipfmc-awarded-major-subsea-contract-for-exxonmobil-s-guyana-uaru-project/",
+            "https://subseaworldnews.com/2015/09/01/subsea-7-wins-culzean-surf-prize/",
+            "https://worldoil.com/news/2023/5/22/subsea7-confirms-major-contract-award-offshore-turkey-worth-over-750-million-with-slb-saipem/",
+            "https://www.businesswire.com/news/home/20240415018073/en/TechnipFMC-Awarded-Large-Subsea-Contract-for-ExxonMobil-Guyanas-Whiptail-Project",
+            "https://www.globenewswire.com/news-release/2020/03/03/1993972/0/en/Subsea-7-awarded-contract-offshore-Australia.html",
+            "https://www.nsenergybusiness.com/news/contracts/subsea-7-awarded-contract-for-1-2bn-zinia-2-field-development-offshore-angola/",
+            "https://www.oedigital.com/news/482115-technipfmc-nets-large-subsea-order-from-exxon-for-payara-development-in-guyana",
+            "https://www.oedigital.com/news/488110-subsea-integration-alliance-confirms-bacalhau-epci-contract",
+            "https://www.oedigital.com/news/496219-technipfmc-gets-notice-to-proceed-wins-more-work-at-exxon-s-yellowtail-project-offshore-guyana",
+            "https://www.offshore-mag.com/subsea/article/14296452/qatargas-awards-mcdermott-subsea-pipelines-cables-epci-project",
+            "https://www.offshore-mag.com/subsea/article/16783185/technip-heerema-land-giant-kaombo-surf-contract",
+            "https://www.offshore-technology.com/projects/jackstmalodeepwaterp/",
+            "https://www.offshore-technology.com/projects/mariner-area-development-north-sea-uk/",
+            "https://www.saipem.com/en/media/press-releases/2019-11-14/saipem-new-subsea-contract-guyana-and-variation-orders-ongoing",
+            "https://www.saipem.com/en/media/press-releases/2024-11-14/saipem-new-offshore-contract-totalenergies-suriname-19-billion-usd",
+            "https://www.sodir.no/en/",
+            "https://www.technipfmc.com/en/media/",
+            "https://www.upstreamonline.com/field-development/exxonmobil-hands-out-big-subsea-hardware-contract-for-guyanas-yellowtail-project/2-1-1098871"
+          ],
+          "status": "loaded",
+          "table": "unit_rates"
+        },
+        {
+          "doc": "docs/modules/cost/SANCTIONED_REGISTER_2016_2026.md",
+          "files": [
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/africa-middle-east-2016-2026.csv",
+              "path": "data/modules/cost/staging/africa-middle-east-2016-2026.csv",
+              "sha256": "f9a772b0c492d41e889d9acdc7effde525a99e603aa98c0cf3ce114a58aa5ce6"
+            },
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/americas-2016-2026.csv",
+              "path": "data/modules/cost/staging/americas-2016-2026.csv",
+              "sha256": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4"
+            },
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv",
+              "path": "data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv",
+              "sha256": "0e66d03576a5045ea0e786d55ea5c1d8656a76c93e52c58d5d9e82d1136aae59"
+            },
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/europe-2016-2026.csv",
+              "path": "data/modules/cost/staging/europe-2016-2026.csv",
+              "sha256": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+            }
+          ],
+          "licence": null,
+          "licence_note": "Facts with citation from public company and regulator disclosures; each row carries its source address (SOURCE_URL). No third-party table is copied. Reuse terms of the cited sources are not recorded in the repository. The repository's MIT licence covers its code; it does not extend to source data (data/modules/cost/curated/ABEX.md, 'Terms of use').",
+          "retrieval_dates": [
+            "2026-11-11",
+            "2026-11-12"
+          ],
+          "rows_cited": 75,
+          "rows_without_retrieval_date": 0,
+          "source_addresses": [
+            "https://aberdeenbusinessnews.co.uk/major-project-to-extend-the-life-of-one-of-the-north-seas-largest-producing-oil-fields-is-deferred/",
+            "https://akerbp.com/en/borsmelding/decision-to-develop-the-grasel-discovery-in-2021-2/",
+            "https://akerbp.com/en/borsmelding/submitting-pdo-for-frosk-in-the-alvheim-area-2/",
+            "https://akerbp.com/en/borsmelding/submitting-pdo-for-kobra-east-gekko-keg-in-the-alvheim-area-2/",
+            "https://akerbp.com/en/borsmelding/submitting-pdo-for-trell-trine-in-the-alvheim-area-2/",
+            "https://akerbp.com/en/borsmelding/submitting-plan-for-development-and-operations-pdo-for-skogul-2/",
+            "https://cdn.financialreports.eu/financialreports/media/filings/3528/2017/RNS/3528_rns_2017-12-15_01c0edb2-6a66-413e-8d8b-e1237fd56335.html",
+            "https://echanges.dila.gouv.fr/OPENDATA/AMF/BWR/2022/07/FCBWR143782_20220728.pdf",
+            "https://egyptoil-gas.com/features/20544/",
+            "https://en.globes.co.il/en/article-1001532378",
+            "https://energychamber.org/equatorial-guinea-boosts-lng-production-with-chevron-aseng-agreement/",
+            "https://energynow.com/2019/04/noble-energy-sanctions-the-alen-gas-monetization-project-with-startup-planned-in-the-first-half-of-2021/",
+            "https://fmino.gov.ng/a-year-of-transformation-nigerias-energy-reforms-in-2024/",
+            "https://gse.com.gh/wp-content/uploads/2023/07/PR-266-TULLOW-OIL-PLC-START-UP-OF-JUBILEE-SOUTH-EAST-PROJECT-2.pdf",
+            "https://jpt.spe.org/totalenergies-declares-fid-on-absheron-gas-and-condensate-full-field-development",
+            "https://malampaya.com/new-malampaya-wells-on-track-for-first-gas-by-q4",
+            "https://mayafiles.tase.co.il/rpdf/1103001-1104000/P1103483-00.pdf",
+            "https://newmedenergy.com/wp-content/uploads/2023/07/NewMed-IR-2.7.23.pdf",
+            "https://news.cision.com/okea/r/decision-to-develop-the-hasselmus-gas-discovery,c3358131",
+            "https://offshore-mag.com/field-development/article/14213649/conocophillips-submits-plan-for-tommeliten-aekofisk-subsea-tieback-in-the-north-sea",
+            "https://ogvenergy.au/company-news/exxonmobil-takes-final-investment-decision-for-australian-gas-project/",
+            "https://report.az/en/energy/babak-huseynov-development-of-absheron-field-to-require-investment-of-4-2b",
+            "https://shetnews.co.uk/2018/10/22/bp-gets-go-ahead-for-alligin",
+            "https://tomerenergy.co.il/wp-content/uploads/2025/12/%D7%94%D7%97%D7%9C%D7%98%D7%AA-%D7%94%D7%A9%D7%A7%D7%A2%D7%94-%D7%A1%D7%95%D7%A4%D7%99%D7%AA-%D7%81FID-%D7%A222%D7%99-%D7%A9%D7%95%D7%AA%D7%A4%D7%99-%D7%AA%D7%9E%D7%A8-%D7%9C%D7%91%D7%99%D7%A6%D7%95%D7%A2-%D7%A7%D7%99%D7%93%D7%95%D7%97%D7%99-%D7%A4%D7%99%D7%AA%D7%95%D7%97-22%D7%AA%D7%9E%D7%A8-1222-%D7%9522%D7%AA%D7%9E%D7%A8-ST322-.pdf",
+            "https://totalenergies.com.br/brasil-lancamento-do-projeto-lapa-sudoeste",
+            "https://varenergi.no/en/newsroom/stock-exchange-announcements/?release=49205E496500BECB",
+            "https://wintershalldea.de/en/newsroom/wintershall-dea-submits-plan-development-dvalin-north-gas-field",
+            "https://worldoil.com/news/2018/2/12/bp-begins-production-from-egypt-s-atoll-gas-field-ahead-of-schedule",
+            "https://worldoil.com/news/2021/6/30/equinor-moves-ahead-with-norwegian-sea-s-lavrans-and-kristin-q-discoveries/",
+            "https://www.asx.com.au/asxpdf/20170829/pdf/43lv1dbyw5zghh.pdf",
+            "https://www.businesstodayegypt.com/amp/1/7812/Shell-takes-final-investment-decision-on-350M-gas-project-in",
+            "https://www.dailynewsegypt.com/2023/07/09/shell-partners-to-develop-phase-10-in-egypts-west-delta-deep-marine-concession",
+            "https://www.energy-pedia.com/news/israel/energean-takes-final-investment-decision-for-the-katlan-development-project-offshore-israel-196863",
+            "https://www.energy-pedia.com/news/norway/equinor-given-go-ahead-for-irpa--verdande-and-andvare-191970",
+            "https://www.energy-pedia.com/news/norway/omv%E2%80%99s-plan-for-the-berling-gas-and-condensate-discovery-approved-by-norwegian-authorities-191972",
+            "https://www.eni.com/it-IT/media/news/2021/09/eni-avvia-a-gela-costruzione-impianto-trattamento-gas-argo-cassiopea.html",
+            "https://www.equinor.com/news/20220525-gas-condensate-discoveries-to-be-developed-norwegian-sea",
+            "https://www.equinor.com/news/20221122-irpa-more-gas-to-europe-extended-life-aasta-hansteen",
+            "https://www.equinor.com/news/20230915-more-gas-from-gina-krog-with-eirin",
+            "https://www.equinor.com/news/20240524-investing-to-maintain-high-gas-production-at-troll",
+            "https://www.equinor.com/news/20250626-fram-sor-pdo",
+            "https://www.equinor.com/news/20250701-developing-johan-sverdrup",
+            "https://www.equinor.com/news/20260619-expanding-troll-more-gas-to-europe",
+            "https://www.equinor.com/news/archive/2018-12-07-troll",
+            "https://www.equinor.com/news/archive/2019-09-17-utgard-stream",
+            "https://www.equinor.com/news/archive/25-more-years-snorre-field",
+            "https://www.equinor.com/news/archive/5apr2017-trestakk-approved",
+            "https://www.equinor.com/news/archive/green-light-njord-bauge",
+            "https://www.finance.gov.tt/wp-content/uploads/2023/10/ROE-2023-Revised-5-8-24.pdf",
+            "https://www.gasreg.org.eg/wp-content/uploads/2025/07/%D9%86%D9%85%D9%88%D8%B0%D8%AC-%D8%A7%D9%84%D9%86%D8%B4%D8%B1%D8%A9-%D8%A7%D9%84%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%D9%8A%D8%A9-%D9%85%D8%A7%D8%B1%D8%B3-25.pdf",
+            "https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-ocf2oq94t2nbbul.html",
+            "https://www.navitaspet.com/wp-content/uploads/2026/02/Shenandoah-South-Project-%E2%80%93-Final-Investment-Decision.pdf",
+            "https://www.nsenergybusiness.com/projects/arran-gas-and-condensate-field/",
+            "https://www.oedigital.com/news/444797-vng-norge-submits-fenja-pdo",
+            "https://www.oedigital.com/news/446961-dea-s-dvalin-pdo-approved",
+            "https://www.oedigital.com/news/488138-karoon-reaches-fid-on-patola-field-development-in-brazil",
+            "https://www.offshore-energy.biz/bw-sanctions-second-phase-of-tortue-development-offshore-gabon/",
+            "https://www.offshore-energy.biz/conocophillips-files-development-plan-for-1-2-bln-north-sea-project",
+            "https://www.offshore-mag.com/drilling-completion/article/16802854/two-more-multiwell-tiebacks-sanctioned-at-block-17-offshore-angola",
+            "https://www.offshore-mag.com/field-development/article/14195617/energean-sanctions-karish-north-tieback-offshore-israel",
+            "https://www.offshore-mag.com/regional-reports/africa/article/14278028/anpg-totalenergies-invest-850-million-in-phase-3-of-angolan-block-17",
+            "https://www.offshore-technology.com/news/bp-vorlich-oil-field/",
+            "https://www.offshore-technology.com/news/chevron-australia-fid-gorgon-stage-3/",
+            "https://www.offshore-technology.com/projects/tamar-natural-gas-field-expansion-israel/",
+            "https://www.ogj.com/articles/2018/04/chevron-australia-advances-gorgon-lng-project-stage-2.html",
+            "https://www.ogj.com/drilling-production/production-operations/field-start-ups/article/14214691/bp-begins-production-from-platina-project",
+            "https://www.ogj.com/exploration-development/article/14195985/energean-takes-fid-on-offshore-egypt-subsea-tieback-project",
+            "https://www.pandionenergy.no/wp-content/uploads/2020/02/Pandion_%C3%85rsrapport_2018_sider_fade.pdf",
+            "https://www.petromindo.com/news/article/maha-gas-field-operations-delayed-to-2027-2028",
+            "https://www.sec.gov/Archives/edgar/data/811809/000119312519013343/d689954d6k.htm",
+            "https://www.sec.gov/Archives/edgar/data/844551/000119312523189149/d501931dex991.htm",
+            "https://www.sec.gov/Archives/edgar/data/844551/000119312526025561/d87355dex991.htm"
+          ],
+          "status": "loaded",
+          "table": "sanctioned_register"
+        },
+        {
+          "doc": "data/modules/cost/curated/FIELD_OPEX.md",
+          "files": [
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/field_opex_observations.csv",
+              "path": "data/modules/cost/curated/field_opex_observations.csv",
+              "sha256": "ba275cd2bb6fbee11811a676182549af378efcfea6b3e4c525e616a57c4ece77"
+            }
+          ],
+          "licence": null,
+          "licence_note": "Facts with citation from public company and regulator disclosures; each row carries its source address (SOURCE_URL). No third-party table is copied. Reuse terms of the cited sources are not recorded in the repository. The repository's MIT licence covers its code; it does not extend to source data (data/modules/cost/curated/ABEX.md, 'Terms of use'). FIELD_OPEX.md 'Terms of use': not yet checked for the candidate sources.",
+          "retrieval_date_note": "ACCESSED_DATE is not recorded for 8 row(s); no date is supplied for them.",
+          "retrieval_dates": [],
+          "rows_cited": 8,
+          "rows_without_retrieval_date": 8,
+          "source_addresses": [
+            "https://editor.nstauthority.co.uk/media/qtcbxsvv/ukcs-uoc-2021.pdf",
+            "https://editor.nstauthority.co.uk/media/vryaiwkl/ukcs-uoc-2019.pdf",
+            "https://kosmosenergy.com/annualreport/2018/inc/html/95.html",
+            "https://nstauthority.co.uk/news-publications/2023-benchmarking-dashboards-production-efficiency-and-unit-operating-cost",
+            "https://www.nstauthority.co.uk/media/p3ed5ezn/ukcsunitoperatingcostin2020.pdf",
+            "https://www.nstauthority.co.uk/news-publications/2024-benchmarking-dashboards-production-efficiency-and-unit-operating-cost/"
+          ],
+          "status": "loaded",
+          "table": "field_opex"
+        },
+        {
+          "doc": "docs/modules/cost/ESCALATION.md",
+          "files": [
+            {
+              "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/cost_component_timeseries.csv",
+              "path": "data/modules/cost/curated/cost_component_timeseries.csv",
+              "sha256": "9a419bd11adf7aa59aed81d4f16bc3be9960f1d38ec2613d5bead85f575e1638"
+            }
+          ],
+          "licence": null,
+          "licence_note": "U.S. Bureau of Labor Statistics PPI series retrieved via FRED (reference_series.manifest.json); reuse terms are not recorded in the repository. Escalation is public_only=True: the UCCI index, which is not redistributable, is never used.",
+          "retrieval_dates": [
+            "2026-12-18"
+          ],
+          "series_used": [
+            {
+              "component": "index_ppi_drilling",
+              "publisher": "U.S. Bureau of Labor Statistics via FRED",
+              "retrieval_date": "2026-12-18",
+              "series_id": "PCU213111213111",
+              "source_url": "https://fred.stlouisfed.org/series/PCU213111213111",
+              "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111)"
+            },
+            {
+              "component": "index_ppi_machinery",
+              "publisher": "U.S. Bureau of Labor Statistics via FRED",
+              "retrieval_date": "2026-12-18",
+              "series_id": "PCU333132333132",
+              "source_url": "https://fred.stlouisfed.org/series/PCU333132333132",
+              "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132)"
+            }
+          ],
+          "source_addresses": [
+            "https://fred.stlouisfed.org/series/PCU213111213111",
+            "https://fred.stlouisfed.org/series/PCU333132333132"
+          ],
+          "status": "loaded",
+          "table": "cost_indices"
+        }
+      ]
+    },
+    "summary": {
+      "no_reference_range": [
+        "manifolds",
+        "umbilical_km",
+        "risers",
+        "opex_per_boe"
+      ],
+      "quantities_with_range": [
+        "wells",
+        "manifolds",
+        "surf_km",
+        "umbilical_km",
+        "tieback_km"
+      ],
+      "quantities_without_range": [
+        "trees",
+        "risers"
+      ],
+      "with_range": [
+        "surf_km",
+        "trees",
+        "project_capex"
+      ]
+    },
+    "tool": "cost_scope_crosscheck",
+    "tool_version": "1.0.0"
+  },
+  "input": {
+    "development_type": "subsea_tieback",
+    "fid_year": 2026,
+    "host_type": "existing FPSO",
+    "invented": true,
+    "name": "Invented four-well subsea tieback (demo only, not a bid)",
+    "quantities": {
+      "manifolds": 1,
+      "risers": 2,
+      "surf_km": 30,
+      "tieback_km": 30,
+      "trees": 4,
+      "umbilical_km": 32,
+      "wells": 4
+    },
+    "quotes": {
+      "opex_per_boe": {
+        "cost_scope": "production",
+        "currency": "USD",
+        "money_year": 2026,
+        "value": 14
+      },
+      "project_capex": {
+        "currency": "USD",
+        "money_year": 2026,
+        "value": 900
+      },
+      "surf_km": {
+        "currency": "USD",
+        "money_year": 2026,
+        "value": 250
+      },
+      "trees": {
+        "currency": "USD",
+        "money_year": 2025,
+        "value": 80
+      }
+    },
+    "region": "Invented Basin",
+    "water_depth_m": 1200
+  },
+  "tool": "cost_scope_crosscheck"
+}

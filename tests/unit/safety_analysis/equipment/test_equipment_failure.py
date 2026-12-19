@@ -902,3 +902,99 @@ def test_quoted_header_after_a_byte_order_mark_is_read(tmp_path, delimiter):
     assert (stats[0].records_read, len(rows)) == (1, 1)
     assert rows[0].source_record_id == "20100001"
     assert rows[0].mechanism == "corrosion_external"
+
+
+# --- report_url from the BSEE report index (#1931) ------------------------------
+
+
+def test_report_url_filled_from_report_matches(source_files, tmp_path, capsys):
+    listing = tmp_path / "sources.json"
+    listing.write_text(
+        json.dumps(
+            [
+                {
+                    "source_id": s.source_id,
+                    "path": s.path.name,
+                    "url": s.url,
+                    "retrieved": s.retrieved,
+                }
+                for s in source_files
+            ]
+        )
+    )
+    matches = tmp_path / "report_matches.csv"
+    matches.write_text(
+        "incident_key,report_url\n"
+        "2001-01-02|10:00|G00001|XX 100,https://example.org/b.pdf\n"
+        "2001-01-02|10:00|G00001|XX 100,https://example.org/a.pdf\n"
+        "2099-01-01|00:00|G0|XX 1,https://example.org/none.pdf\n"
+    )
+    out = tmp_path / "out"
+    assert (
+        main(
+            [
+                "build",
+                "--sources",
+                str(listing),
+                "--out-dir",
+                str(out),
+                "--report-matches",
+                str(matches),
+            ]
+        )
+        == 0
+    )
+    rows = read_csv(out / "equipment-failure-table.csv")
+    filled = [r for r in rows if r.report_url]
+    assert filled and {r.source_record_id for r in filled} == {
+        "2001-01-02|10:00|G00001|XX 100"
+    }
+    assert (
+        filled[0].report_url == "https://example.org/a.pdf ; https://example.org/b.pdf"
+    )
+    assert all(r.source_id == "bsee_incident_investigations" for r in filled)
+    assert "report_url filled on" in capsys.readouterr().out
+
+
+def test_table_without_report_url_column_still_reads(source_files, tmp_path):
+    rows, _ = build_table(source_files)
+    path = tmp_path / "old.csv"
+    write_csv(rows, path)
+    lines = path.read_text().splitlines()
+    old = [",".join(line.split(",")[:-1]) for line in lines]  # drop the last column
+    assert lines[0].endswith(",report_url")
+    path.write_text("\n".join(old) + "\n")
+    assert read_csv(path) == rows
+
+
+def test_report_matches_without_columns_is_an_error(source_files, tmp_path):
+    bad = tmp_path / "m.csv"
+    bad.write_text("key,url\n")
+    listing = tmp_path / "sources.json"
+    listing.write_text(
+        json.dumps(
+            [
+                {
+                    "source_id": s.source_id,
+                    "path": s.path.name,
+                    "url": s.url,
+                    "retrieved": s.retrieved,
+                }
+                for s in source_files
+            ]
+        )
+    )
+    assert (
+        main(
+            [
+                "build",
+                "--sources",
+                str(listing),
+                "--out-dir",
+                str(tmp_path / "o"),
+                "--report-matches",
+                str(bad),
+            ]
+        )
+        == 2
+    )

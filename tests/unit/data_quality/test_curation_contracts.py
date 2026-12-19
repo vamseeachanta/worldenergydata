@@ -146,7 +146,6 @@ def test_no_committed_table_is_a_git_lfs_pointer():
     assert pointers == []
 
 
-@pytest.mark.xfail(strict=True, reason="57,181 rows lost their well number")
 def test_well_table_rows_have_well_numbers():
     wells = _read(
         "data/modules/bsee/current/wells/well_data.csv", usecols=["API_WELL_NUMBER"]
