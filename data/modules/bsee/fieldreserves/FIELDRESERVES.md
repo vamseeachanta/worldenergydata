@@ -101,3 +101,37 @@ Remaining scope: Access decoding and monthly schema qualification; vintages
 2001–2023; consumers in issue 844; water unit qualification for the production
 master. Appendix B classification is
 settled and typed curation is supported; downstream joins remain separate work.
+
+## Field lookup and MCP tool `bsee_field_reserves`
+
+`fieldreserves_loader.field_reserves(field, history)` looks up one field by its
+BOEM field name code, ignoring case and spaces. It returns:
+
+- the discovery year, field class and the year of the latest estimate (`as_of_year`);
+- original and remaining oil (MMbbl) and gas (Bcf), which are the bbl and Mcf
+  source values divided by 1,000,000;
+- every history row, in source units.
+
+Codes in the 2024 vintage take three shapes: `MC807`, `BA001A` and `PS1166`.
+The reserve history has no text field name and no water depth, so the tool
+returns the code as `field_name` and says so in `notes`.
+
+`fieldreserves_loader.mcp_tool(payload, history=..., source=...)` is the JSON
+wrapper, with input schema `FIELD_RESERVES_INPUT_SCHEMA`. A code that does not
+match a field exactly is refused on `field`. The refusal lists the codes that
+start with it (up to 50, with the total), for example `MC80` gives `MC800` and
+`MC807`. Every result carries `version` and `source`. The parity cases are in
+`tests/fixtures/mcp/bsee_field_reserves.json`.
+
+The tool reads a bundled snapshot and never calls the network. To build it from
+a retained `2024 Hist.zip` whose sha256 is in `manifest.json`:
+
+```sh
+uv run python scripts/bsee/build_field_reserves_snapshot.py \
+  --archive "<cache>/2024 Hist.zip" --output-dir <snapshot directory>
+```
+
+This writes `field_reserves_history.csv` and `field_reserves_history.json`. For
+the 18 Dec 2026 retrieval, the CSV is 43,386 rows covering 1,343 fields (4.5 MB).
+The JSON holds the sha256, row count, address, retrieval date and terms. Like the
+archives, the snapshot is not committed here.
