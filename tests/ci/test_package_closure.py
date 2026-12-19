@@ -134,11 +134,13 @@ def test_selector_includes_importing_packages(tmp_path):
     )
 
 
+@pytest.mark.slow
 def test_current_tree_dependency_inventory_has_no_parse_errors():
     """Every real workspace member is parsed without silently dropping invalid source."""
     assert load("package_closure").scan(REPO)["not_evaluated"] == []
 
 
+@pytest.mark.slow
 def test_current_selector_dependency_closure(tmp_path, monkeypatch):
     """Every syntactic reverse importer needs a test home covered by the selected targets."""
     import json

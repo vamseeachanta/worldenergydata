@@ -415,6 +415,7 @@ def test_fetch_manifest_uses_utf8_and_lf(inputs, monkeypatch, legacy_text_defaul
     assert b"\r\n" not in manifest_path.read_bytes()
 
 
+@pytest.mark.slow
 def test_cli_missing_input_nonzero(tmp_path):
     import os
     import subprocess

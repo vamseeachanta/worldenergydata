@@ -20,6 +20,7 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent.parent.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
+import pytest
 from loguru import logger
 
 # Reader imports
@@ -105,6 +106,7 @@ def get_valid_pytest_output_file(pytest_output_file):
     return pytest_output_file
 
 
+@pytest.mark.slow
 def test_run_enhanced_process(tmp_path):
     """
     Main test function for enhanced data refresh with all optimizations.

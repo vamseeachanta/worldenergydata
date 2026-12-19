@@ -35,6 +35,7 @@ def _matching_paths(root, paths, digest, length):
     return sorted(matches)
 
 
+@pytest.mark.slow
 def test_tracked_text_has_no_personal_name():
     root = Path(__file__).resolve().parents[3]
     env = {
@@ -69,6 +70,7 @@ def test_privacy_rule_word_boundaries_and_text_detection(tmp_path, content, matc
     )
 
 
+@pytest.mark.slow
 def test_privacy_scan_ignores_inherited_git_bindings(monkeypatch, tmp_path):
     unrelated = str(tmp_path / "unrelated")
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):

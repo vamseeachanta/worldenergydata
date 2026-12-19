@@ -34,8 +34,10 @@ bash scripts/ci/fast_check.sh
 
 It runs the tests the PR gate selects for your changed files (the selector in pull-request mode), with the
 CI markers, 60 s timeout and quarantine (Python 3.12). It takes 1 to 3 minutes and stops if the base ref is missing.
-The full suite runs every night on main (`.github/workflows/main-full-run.yml`).
-Mark a test over 5 s `nightly_only` and a test that calls an outside host `network` (or stub the call).
+The full suite runs every night on main (`.github/workflows/main-full-run.yml`, `WED_NIGHTLY=1`).
+A plain `uv run pytest -n 4` (the full default run) leaves out tests marked `slow`, `nightly_only` and `network`
+and should finish within two minutes. Mark a test over 1 s `slow`, a test over 5 s `nightly_only` and a test
+that calls an outside host `network` (or stub the call).
 Never skip or weaken a check to save time.
 
 ## Layout

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from worldenergydata.common import get_logger
@@ -153,6 +154,18 @@ IMPORT_UNIT_ASSUMPTIONS = {
     "release": "barrels for BBLS fields; gas MCF assumed; LNG unit unknown",
     "consequences": "persons; missing component makes total unknown",
 }
+
+
+# Rows per transaction, with one key lookup each. Below 999, the lowest default
+# bound-parameter limit in SQLite (https://www.sqlite.org/limits.html, item 9).
+IMPORT_CHUNK_ROWS = 500
+
+# Normalized keys that are stored; the database fills in the other columns.
+INCIDENT_FIELDS = tuple(
+    column.key
+    for column in PipelineIncident.__table__.columns
+    if column.key not in ("id", "created_at", "updated_at")
+)
 
 
 class MissingSourceColumnWarning(UserWarning):
@@ -345,32 +358,13 @@ class PHMSAImporter:
             files_processed += 1
             total_records += len(df)
 
-            for idx, row in df.iterrows():
-                try:
-                    normalized = self._normalize_row(row, pipeline_type, era)
-                except (ValueError, TypeError, OverflowError) as exc:
-                    logger.debug(
-                        "Normalization error in %s row %s: %s",
-                        filename,
-                        idx,
-                        exc,
-                    )
-                    # Record the parse reason without copying raw cell values.
-                    self.validation_errors.append(f"{filename} row {idx}: {exc}")
-                    self.error_count += 1
-                    continue
+            for start in range(0, len(df), IMPORT_CHUNK_ROWS):
+                chunk = df.iloc[start : start + IMPORT_CHUNK_ROWS]
+                self._persist_batch(
+                    self._valid_rows(chunk, filename, pipeline_type, era)
+                )
+                self.db_session.commit()
 
-                if not self._validate(normalized):
-                    self.error_count += 1
-                    continue
-
-                if self._is_duplicate(normalized["report_number"]):
-                    self.skipped_count += 1
-                    continue
-
-                self._persist(normalized)
-
-            self.db_session.commit()
             logger.info(
                 "Completed %s: %d rows",
                 filename,
@@ -395,6 +389,32 @@ class PHMSAImporter:
             "unit_assumptions": dict(IMPORT_UNIT_ASSUMPTIONS),
             "validation_errors": list(self.validation_errors),
         }
+
+    def _valid_rows(
+        self, rows: pd.DataFrame, filename: str, pipeline_type: str, era: str
+    ) -> list[dict[str, Any]]:
+        """Normalize rows; count those that cannot be parsed or lack a field."""
+        valid = []
+        for idx, row in rows.iterrows():
+            try:
+                normalized = self._normalize_row(row, pipeline_type, era)
+            except (ValueError, TypeError, OverflowError) as exc:
+                logger.debug(
+                    "Normalization error in %s row %s: %s",
+                    filename,
+                    idx,
+                    exc,
+                )
+                # Record the parse reason without copying raw cell values.
+                self.validation_errors.append(f"{filename} row {idx}: {exc}")
+                self.error_count += 1
+                continue
+
+            if self._validate(normalized):
+                valid.append(normalized)
+            else:
+                self.error_count += 1
+        return valid
 
     def _normalize_row(
         self,
@@ -672,64 +692,35 @@ class PHMSAImporter:
 
         return True
 
-    def _is_duplicate(self, report_number: str) -> bool:
+    def _existing_report_numbers(self, report_numbers: set[str]) -> set[str]:
+        """Return the given report numbers that are already stored, in one query."""
+        rows = self.db_session.query(PipelineIncident.report_number).filter(
+            PipelineIncident.report_number.in_(report_numbers)
+        )
+        return {report_number for (report_number,) in rows}
+
+    def _persist_batch(self, batch: list[dict[str, Any]]) -> None:
         """
-        Check if a report_number already exists in the database.
+        Insert the new incidents of one chunk with a single executemany.
+
+        A report number already stored, or seen earlier in the chunk, is
+        skipped: the first row wins. The caller commits.
 
         Args:
-            report_number: Composite key (pipeline_type + raw report number).
-
-        Returns:
-            True if the incident already exists.
+            batch: Validated, normalized data dictionaries, at most
+                IMPORT_CHUNK_ROWS of them.
         """
-        existing = (
-            self.db_session.query(PipelineIncident.id)
-            .filter(PipelineIncident.report_number == report_number)
-            .first()
-        )
-        return existing is not None
-
-    def _persist(self, data: dict[str, Any]) -> None:
-        """
-        Create a PipelineIncident record and add to the session.
-
-        The session is not committed here; commit happens per-file
-        in import_data() for batch efficiency.
-
-        Args:
-            data: Validated, normalized data dictionary.
-        """
-        incident = PipelineIncident(
-            report_number=data["report_number"],
-            supplemental_number=data.get("supplemental_number"),
-            report_type=data["report_type"],
-            operator_name=data["operator_name"],
-            operator_id=data.get("operator_id"),
-            incident_date=data["incident_date"],
-            incident_time=data.get("incident_time"),
-            state=data.get("state"),
-            county=data.get("county"),
-            city=data.get("city"),
-            location_description=data.get("location_description"),
-            latitude=data.get("latitude"),
-            longitude=data.get("longitude"),
-            pipeline_type=data.get("pipeline_type"),
-            pipeline_diameter=data.get("pipeline_diameter"),
-            pipeline_material=data.get("pipeline_material"),
-            commodity_released=data.get("commodity_released"),
-            estimated_quantity_released=data.get("estimated_quantity_released"),
-            unit_of_measure=data.get("unit_of_measure"),
-            ignition=data.get("ignition"),
-            explosion=data.get("explosion"),
-            fatalities=data.get("fatalities"),
-            injuries=data.get("injuries"),
-            estimated_property_damage=data.get("estimated_property_damage"),
-            estimated_cost_of_commodity_lost=data.get(
-                "estimated_cost_of_commodity_lost"
-            ),
-            cause_category=data.get("cause_category"),
-            cause_subcategory=data.get("cause_subcategory"),
-            narrative=data.get("narrative"),
-        )
-        self.db_session.add(incident)
-        self.imported_count += 1
+        if not batch:
+            return
+        seen = self._existing_report_numbers({row["report_number"] for row in batch})
+        new_rows = []
+        for data in batch:
+            if data["report_number"] in seen:
+                self.skipped_count += 1
+                continue
+            seen.add(data["report_number"])
+            new_rows.append({field: data.get(field) for field in INCIDENT_FIELDS})
+        if new_rows:
+            # The table, not the class: the ORM insert splits rows by null pattern.
+            self.db_session.execute(insert(PipelineIncident.__table__), new_rows)
+            self.imported_count += len(new_rows)
