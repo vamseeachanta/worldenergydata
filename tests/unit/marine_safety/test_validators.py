@@ -1,223 +1,232 @@
-"""
-Test suite for marine_safety data validation.
+"""Tests for the marine_safety record validators.
 
-Tests coordinate validation, date validation, business logic rules,
-and cross-field validation.
+The public contract is the Pydantic models in
+``worldenergydata.marine_safety.utils.validators`` and their ``validate_*``
+functions: a record is built from a dictionary, and an invalid record raises.
+There is no service object that returns an ``is_valid`` result (issue #2448).
+
+Each invalid case below changes one field of an otherwise valid record, so a
+failure can come only from the rule the test is named for.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
+from worldenergydata.marine_safety.exceptions import InvalidDataError
 from worldenergydata.marine_safety.utils.validators import (
-    CompanyValidator,
     IncidentValidator,
-    LocationValidator,
     VesselValidator,
+    validate_incident,
+    validate_vessel,
 )
+
+# IMO ship identification numbers have seven digits; the last is the sum of
+# the first six weighted 7, 6, 5, 4, 3, 2, modulo 10. 9074729 is the worked
+# example in the Wikipedia article "IMO number" (section "Structure"):
+# 9x7 + 0x6 + 7x5 + 4x4 + 7x3 + 2x2 = 139, check digit 9.
+VALID_IMO = "9074729"
+BAD_CHECK_DIGIT_IMO = "9074728"
+
+
+def _incident(**changes):
+    record = {
+        "source_agency": "uscg",
+        "source_incident_id": "TEST-0001",
+        "incident_date": date(2024, 1, 15),
+        "incident_type": "collision",
+        "latitude": Decimal("29.123456"),
+        "longitude": Decimal("-94.123456"),
+        "location_name": "Gulf of Mexico",
+    }
+    record.update(changes)
+    return record
+
+
+def _vessel(**changes):
+    record = {
+        "vessel_name": "Test Vessel",
+        "vessel_type": "tanker",
+        "imo_number": VALID_IMO,
+        "flag_state": "USA",
+        "gross_tonnage": Decimal("50000"),
+        "year_built": 2010,
+    }
+    record.update(changes)
+    return record
 
 
 class TestIncidentValidator:
-    """Test suite for incident data validation."""
+    """Incident records: required fields, counts, dates and coordinates."""
 
     @pytest.mark.unit
     def test_valid_incident_data(self):
-        """Test validation of complete valid incident data."""
-        validator = IncidentValidator()
+        """A complete record is accepted and keeps its values."""
+        incident = validate_incident(_incident(injuries=2))
 
-        incident_data = {
-            "incident_date": date(2024, 1, 15),
-            "incident_type": "collision",
-            "severity": "moderate",
-            "location": "Gulf of Mexico",
-            "latitude": Decimal("29.123456"),
-            "longitude": Decimal("-94.123456"),
-            "casualties": 2,
-            "fatalities": 0,
-            "injuries": 2,
-        }
-
-        result = validator.validate(incident_data)
-        assert result.is_valid
+        assert incident.source_incident_id == "TEST-0001"
+        assert incident.incident_date == date(2024, 1, 15)
+        assert incident.injuries == 2
+        assert incident.latitude == Decimal("29.123456")
 
     @pytest.mark.unit
-    def test_missing_required_fields(self):
-        """Test validation fails for missing required fields."""
-        validator = IncidentValidator()
+    @pytest.mark.parametrize(
+        "field",
+        ["source_agency", "source_incident_id", "incident_date", "incident_type"],
+    )
+    def test_missing_required_fields(self, field):
+        """Each required field is refused on its own, and the error names it."""
+        record = _incident()
+        del record[field]
 
-        incomplete_data = {
-            "incident_type": "collision",
-            "severity": "moderate",
-            # Missing incident_date and location
-        }
+        with pytest.raises(ValidationError) as caught:
+            IncidentValidator(**record)
 
-        result = validator.validate(incomplete_data)
-        assert not result.is_valid
-        assert len(result.errors) >= 2
+        assert [error["loc"] for error in caught.value.errors()] == [(field,)]
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("field", ["fatalities", "injuries", "missing_persons"])
+    def test_negative_casualties(self, field):
+        """A negative person count is refused, never clipped to zero."""
+        with pytest.raises(ValidationError) as caught:
+            IncidentValidator(**_incident(**{field: -1}))
+
+        assert [error["loc"] for error in caught.value.errors()] == [(field,)]
 
     @pytest.mark.unit
     def test_casualties_validation(self):
-        """Test validation of casualty numbers."""
-        validator = IncidentValidator()
+        """Zero and positive person counts are accepted as given."""
+        incident = IncidentValidator(
+            **_incident(fatalities=0, injuries=3, missing_persons=0)
+        )
 
-        # Valid: fatalities + injuries = casualties
-        incident_data = {"casualties": 5, "fatalities": 2, "injuries": 3}
-        result = validator.validate_casualties(incident_data)
-        assert result.is_valid
-
-        # Invalid: sum doesn't match
-        incident_data = {"casualties": 5, "fatalities": 2, "injuries": 2}
-        result = validator.validate_casualties(incident_data)
-        assert not result.is_valid
+        assert (incident.fatalities, incident.injuries) == (0, 3)
+        assert incident.missing_persons == 0
 
     @pytest.mark.unit
-    def test_negative_casualties(self):
-        """Test that negative casualty numbers fail validation."""
-        validator = IncidentValidator()
+    @pytest.mark.parametrize("level", [0, 6])
+    def test_severity_level_range(self, level):
+        """Severity is an integer from 1 to 5; values outside are refused."""
+        with pytest.raises(ValidationError) as caught:
+            IncidentValidator(**_incident(severity_level=level))
 
-        incident_data = {"casualties": -1, "fatalities": 0, "injuries": 0}
-
-        result = validator.validate_casualties(incident_data)
-        assert not result.is_valid
+        assert [error["loc"] for error in caught.value.errors()] == [
+            ("severity_level",)
+        ]
 
     @pytest.mark.unit
     def test_severity_type_consistency(self):
-        """Test validation of severity vs incident type consistency."""
-        validator = IncidentValidator()
+        """A record with deaths or injuries is not left at a low severity.
 
-        # Fire with critical severity and fatalities - valid
-        incident = {"incident_type": "fire", "severity": "critical", "fatalities": 3}
-        result = validator.validate_severity_consistency(incident)
-        assert result.is_valid
+        The model raises severity to at least 4 when anyone died or is missing
+        and to at least 3 for injuries only, as its docstring states.
+        """
+        died = IncidentValidator(**_incident(fatalities=2, severity_level=1))
+        missing = IncidentValidator(**_incident(missing_persons=1, severity_level=1))
+        injured = IncidentValidator(**_incident(injuries=1, severity_level=1))
+        no_casualty = IncidentValidator(**_incident(severity_level=1))
 
-        # Minor severity with fatalities - invalid
-        incident = {"incident_type": "collision", "severity": "minor", "fatalities": 2}
-        result = validator.validate_severity_consistency(incident)
-        assert not result.is_valid
+        assert died.severity_level == 4
+        assert missing.severity_level == 4
+        assert injured.severity_level == 3
+        assert no_casualty.severity_level == 1
 
     @pytest.mark.unit
-    def test_location_validation(self):
-        """Test validation of location data."""
-        validator = IncidentValidator()
+    def test_future_incident_date(self):
+        """An incident cannot be dated after today."""
+        tomorrow = date.today() + timedelta(days=1)
 
-        # Valid location with coordinates
-        incident = {
-            "location": "Gulf of Mexico",
-            "latitude": Decimal("29.0"),
-            "longitude": Decimal("-94.0"),
-        }
-        result = validator.validate_location(incident)
-        assert result.is_valid
+        with pytest.raises(InvalidDataError) as caught:
+            IncidentValidator(**_incident(incident_date=tomorrow))
 
-        # Coordinates without location name
-        incident = {"latitude": Decimal("29.0"), "longitude": Decimal("-94.0")}
-        result = validator.validate_location(incident)
-        assert result.is_valid  # Coordinates are sufficient
+        assert caught.value.context["field"] == "incident_date"
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("missing", ["latitude", "longitude"])
+    def test_location_validation(self, missing):
+        """Latitude and longitude come together; one alone is refused."""
+        record = _incident()
+        del record[missing]
+
+        with pytest.raises(InvalidDataError) as caught:
+            IncidentValidator(**record)
+
+        assert caught.value.context["field"] == "coordinates"
+
+    @pytest.mark.unit
+    def test_coordinates_without_location_name(self):
+        """A coordinate pair is enough; a location name is optional."""
+        record = _incident()
+        del record["location_name"]
+
+        incident = IncidentValidator(**record)
+
+        assert incident.location_name is None
+        assert incident.longitude == Decimal("-94.123456")
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize(
+        "field, value", [("latitude", "90.5"), ("longitude", "-180.5")]
+    )
+    def test_coordinates_out_of_range(self, field, value):
+        """Latitude beyond +/-90 and longitude beyond +/-180 degrees are refused."""
+        with pytest.raises(ValidationError) as caught:
+            IncidentValidator(**_incident(**{field: Decimal(value)}))
+
+        assert [error["loc"] for error in caught.value.errors()] == [(field,)]
 
 
 class TestVesselValidator:
-    """Test suite for vessel data validation."""
+    """Vessel records: name, IMO number, tonnage and build year."""
 
     @pytest.mark.unit
     def test_valid_vessel_data(self):
-        """Test validation of complete valid vessel data."""
-        validator = VesselValidator()
+        """A complete record is accepted and keeps its values."""
+        vessel = validate_vessel(_vessel())
 
-        vessel_data = {
-            "name": "Test Vessel",
-            "imo_number": "9876543",
-            "vessel_type": "Tanker",
-            "flag_state": "USA",
-            "gross_tonnage": 50000,
-            "year_built": 2010,
-        }
-
-        result = validator.validate(vessel_data)
-        assert result.is_valid
+        assert vessel.vessel_name == "Test Vessel"
+        assert vessel.imo_number == VALID_IMO
+        assert vessel.year_built == 2010
 
     @pytest.mark.unit
-    def test_vessel_name_required(self):
-        """Test that vessel name is required."""
-        validator = VesselValidator()
+    @pytest.mark.parametrize("name", [None, ""])
+    def test_vessel_name_required(self, name):
+        """A vessel record needs a non-empty name."""
+        record = _vessel()
+        if name is None:
+            del record["vessel_name"]
+        else:
+            record["vessel_name"] = name
 
-        vessel_data = {"imo_number": "9876543", "vessel_type": "Tanker"}
+        with pytest.raises(ValidationError) as caught:
+            VesselValidator(**record)
 
-        result = validator.validate(vessel_data)
-        assert not result.is_valid
+        assert [error["loc"] for error in caught.value.errors()] == [("vessel_name",)]
 
     @pytest.mark.unit
     def test_gross_tonnage_positive(self):
-        """Test that gross tonnage must be positive."""
-        validator = VesselValidator()
+        """Negative gross tonnage is refused."""
+        with pytest.raises(ValidationError) as caught:
+            VesselValidator(**_vessel(gross_tonnage=Decimal("-1000")))
 
-        vessel_data = {"name": "Test Vessel", "gross_tonnage": -1000}
-
-        result = validator.validate_gross_tonnage(vessel_data["gross_tonnage"])
-        assert not result.is_valid
+        assert [error["loc"] for error in caught.value.errors()] == [("gross_tonnage",)]
 
     @pytest.mark.unit
     def test_year_built_range(self):
-        """Test validation of vessel build year."""
-        validator = VesselValidator()
+        """A vessel cannot be built after the current year."""
+        next_year = date.today().year + 1
 
-        # Valid year
-        result = validator.validate_year_built(2010)
-        assert result.is_valid
+        with pytest.raises(ValidationError) as caught:
+            VesselValidator(**_vessel(year_built=next_year))
 
-        # Future year
-        result = validator.validate_year_built(2050)
-        assert not result.is_valid
-
-        # Too old
-        result = validator.validate_year_built(1800)
-        assert not result.is_valid
-
-
-class TestCrossFieldValidation:
-    """Test suite for cross-field validation rules."""
+        assert [error["loc"] for error in caught.value.errors()] == [("year_built",)]
 
     @pytest.mark.unit
-    def test_pollution_environmental_impact(self):
-        """Test that pollution incidents require environmental impact."""
-        validator = IncidentValidator()
+    def test_imo_check_digit(self):
+        """An IMO number whose check digit does not match is refused."""
+        with pytest.raises(InvalidDataError) as caught:
+            VesselValidator(**_vessel(imo_number=BAD_CHECK_DIGIT_IMO))
 
-        # Pollution with environmental impact - valid
-        incident = {
-            "incident_type": "pollution",
-            "environmental_impact": "Oil spill in Gulf waters",
-        }
-        result = validator.validate_environmental_consistency(incident)
-        assert result.is_valid
-
-        # Pollution without environmental impact - invalid
-        incident = {"incident_type": "pollution", "environmental_impact": None}
-        result = validator.validate_environmental_consistency(incident)
-        assert not result.is_valid
-
-    @pytest.mark.unit
-    def test_critical_severity_requires_investigation(self):
-        """Test that critical incidents require investigation status."""
-        validator = IncidentValidator()
-
-        # Critical with investigation - valid
-        incident = {"severity": "critical", "investigation_status": "Open"}
-        result = validator.validate_investigation_required(incident)
-        assert result.is_valid
-
-        # Critical without investigation - invalid
-        incident = {"severity": "critical", "investigation_status": None}
-        result = validator.validate_investigation_required(incident)
-        assert not result.is_valid
-
-    @pytest.mark.unit
-    def test_vessel_incident_consistency(self):
-        """Test validation of vessel-incident data consistency."""
-        validator = IncidentValidator()
-
-        vessel = {"vessel_type": "Tanker", "flag_state": "USA"}
-
-        incident = {"incident_type": "pollution", "location": "USA waters"}
-
-        result = validator.validate_vessel_incident_consistency(vessel, incident)
-        assert result.is_valid
+        assert caught.value.context["field"] == "imo_number"
