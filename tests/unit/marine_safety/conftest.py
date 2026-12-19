@@ -300,7 +300,9 @@ def pytest_collection_modifyitems(items):
             )
         if (
             item.nodeid.startswith(
-                "tests/unit/marine_safety/analysis/test_llm_classifier.py::"
+                # Only the real-model class needs them; the other classifier
+                # tests use a stand-in model (#2451).
+                "tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRealModel::"
             )
             and missing
         ):

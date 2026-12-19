@@ -15,12 +15,6 @@ def pytest_addoption(parser):
         default=False,
         help="run slow tests (performance, memory tests)",
     )
-    parser.addoption(
-        "--with-llm",
-        action="store_true",
-        default=False,
-        help="run LLM integration tests (requires transformers and torch)",
-    )
 
 
 def pytest_configure(config):
@@ -40,6 +34,7 @@ def pytest_collection_modifyitems(config, items):
             if "slow" in item.keywords:
                 item.add_marker(skip_slow)
 
+    # --with-llm and --llm-model-path are registered in tests/conftest.py.
     if not config.getoption("--with-llm"):
         skip_llm = pytest.mark.skip(reason="need --with-llm option to run")
         for item in items:
@@ -58,6 +53,27 @@ def suppress_warnings():
     warnings.filterwarnings("ignore", category=FutureWarning, module="pandas")
 
     yield
+
+
+@pytest.fixture(scope="session")
+def llm_model_path(pytestconfig):
+    """Local folder of the zero-shot model for tests marked llm.
+
+    Skips when no path is given. Hugging Face downloads are switched off, so a
+    test never fetches a model.
+    """
+    import os
+    from pathlib import Path
+
+    value = pytestconfig.getoption("--llm-model-path")
+    if not value:
+        pytest.skip("need --llm-model-path or WED_LLM_MODEL_PATH for a real model")
+    path = Path(value).expanduser()
+    if not path.is_dir():
+        pytest.fail(f"--llm-model-path is not a folder: {path}")
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    return path
 
 
 @pytest.fixture(scope="session")
