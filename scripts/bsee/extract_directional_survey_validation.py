@@ -2,6 +2,14 @@
 
 Catalog order and structural completeness determine selection; computed path
 errors are not used. Original numeric fields and archive row order are retained.
+
+The record is pinned to the well catalog as it was before 19 December 2026
+(``held_catalog_sha256`` in source.json). The held file has since been rebuilt
+from BSEE, so the default catalog is refused. Use the pinned version::
+
+    git show 53843f765:data/modules/bsee/current/wells/well_data.csv > catalog.csv
+
+and pass ``--catalog catalog.csv``.
 """
 
 from __future__ import annotations

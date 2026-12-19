@@ -137,10 +137,7 @@ class MemoryProcessor:
                         logger.error(f"Error processing {filename}: {str(e)}")
                         continue
 
-            # Clean up memory after processing each file
-            self.cleanup_memory()
-
-            # Log final memory usage
+            # Log final memory usage (memory is cleaned up in ``finally``)
             mem_end = self.get_memory_usage()
             logger.info(
                 f"Ending memory usage: {mem_end['rss_mb']:.1f} MB "

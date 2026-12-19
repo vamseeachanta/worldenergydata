@@ -450,7 +450,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         if (wells_src / "index.html").exists():
             wells_dst = lifecycle_dst / "wells"
             wells_dst.mkdir(parents=True, exist_ok=True)
-            for html in sorted(wells_src.glob("*_well.html")):
+            for html in sorted(wells_src.glob("*_well.html")) + sorted(
+                wells_src.glob("*_wells.html")
+            ):
                 shutil.copy2(html, wells_dst / html.name)
             shutil.copy2(wells_src / "index.html", wells_dst / "index.html")
         # Per-field asset drill-downs (field → facility → asset → component → engineering).

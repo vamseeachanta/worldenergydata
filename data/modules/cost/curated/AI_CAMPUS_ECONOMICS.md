@@ -1,0 +1,25 @@
+# AI campus economics inputs
+
+Inputs for the NPV and IRR of a representative campus with 1 GW of IT load. The model is
+`digitalmodel.power.datacenter.campus_economics`; this repository holds the cited numbers only.
+
+- `ai_campus_economics_inputs.csv`: one input per row, marked `sourced`, `derived` (method in `NOTE`) or
+  `judgement` (reason in `NOTE`). Lists are separated by `;`.
+- `ai_campus_economics_sources.csv`: publisher, title, URL and the date read.
+
+Validate with `python -m worldenergydata.cost.ai_campus_economics`.
+
+## Basis
+
+- Compute revenue, not a building lease: what a customer pays for installed accelerators, per MW of IT load.
+  Revenue and equipment cost come from the same contract (IREN and Microsoft, November 2025, GB300 chips).
+- Flat nominal 2025 to 2026 US dollars. No currency conversion or inflation.
+- The `_2026` rows are one operator's example and contract prices of November 2026. They belong together:
+  newer contracts pay more per MW, and the equipment costs more per MW.
+
+## Known gaps
+
+- The IREN call was read as a transcript; the company's own page refused automated access.
+- The rent for 10 MW and up is a reproduction of a CBRE chart. The CBRE page confirms the 6.7 % rise, not the amount.
+- Insurance, overheads and state income tax are not in the operating cost.
+- Phasing, block size, utilisation and the number of equipment generations are judgement.

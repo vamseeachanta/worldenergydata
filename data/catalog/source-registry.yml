@@ -29,6 +29,10 @@ modules:
         source_url: https://www.eia.gov/dnav/ng/hist/n9133us2a.htm
         update_frequency: annual
         notes: "LNG exports after the terminal: US and world volumes, destinations, prices, shipping, contract fees and operator O&M, one cited figure per row with sources in lng_trade_sources.csv (EIA, IGU, GIIGNL, World Bank, SEC filings). Validate and export with python -m worldenergydata.cost.lng_trade."
+      ai_campus_economics_inputs:
+        source_url: https://epoch.ai/data-insights/ai-datacenter-cost-breakdown
+        update_frequency: quarterly
+        notes: "Cited inputs for the NPV and IRR of a representative 1 GW AI campus, with sources in ai_campus_economics_sources.csv. Judgement rows are marked. Validate with python -m worldenergydata.cost.ai_campus_economics."
   bsee:
     source_base_url: https://www.data.bsee.gov
     license: "US Government Public Domain"
