@@ -501,3 +501,25 @@ class TestGasHeatContent:
         if shared is None:
             pytest.skip("the pinned assetutilities predates the shared constant")
         assert GAS_HEAT_CONTENT_BTU_PER_CF == shared
+
+
+class TestGigajoule:
+    """Every Btu-based GJ entry follows from 1,055.056 J per Btu, NIST SP 811 B.8 (#2417)."""
+
+    @pytest.mark.parametrize(
+        "unit, btu", [("BTU", 1.0), ("MMBTU", 1e6), ("BOE", 5.8e6), ("BBL_OIL", 5.8e6)]
+    )
+    def test_to_gj(self, unit, btu):
+        from worldenergydata.common.constants import convert_units
+
+        assert convert_units(1.0, unit, "GJ") == pytest.approx(
+            btu * 1055.056 / 1e9, rel=1e-12
+        )
+
+    @pytest.mark.parametrize("unit", ["BTU", "MMBTU"])
+    def test_round_trip(self, unit):
+        from worldenergydata.common.constants import UNIT_CONVERSIONS, EnergyUnits
+
+        there = UNIT_CONVERSIONS[EnergyUnits(unit)][EnergyUnits.GJ]
+        back = UNIT_CONVERSIONS[EnergyUnits.GJ][EnergyUnits(unit)]
+        assert there * back == pytest.approx(1.0, rel=1e-12)
