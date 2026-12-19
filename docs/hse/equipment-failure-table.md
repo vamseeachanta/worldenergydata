@@ -233,8 +233,8 @@ python -m worldenergydata.safety_analysis.equipment section \
   An edited table is refused.
 - Refresh with `python scripts/hse/build_equipment_failure_dataset.py --raw-dir <empty folder>`.
   It stops if the BSEE column list changes. The test
-  `test_live_bsee_file_still_has_the_expected_shape` checks the live file with
-  `pytest -m network`.
+  `test_live_bsee_file_still_has_the_expected_shape` checks the live file in the
+  nightly run (`WED_NIGHTLY=1 pytest -m network` by hand).
 - One event text named a facility; the name is withheld.
 - There is no class for jacket structures. Gas pipelines and liquid pipelines
   after January 2017 are missing ([#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930)).

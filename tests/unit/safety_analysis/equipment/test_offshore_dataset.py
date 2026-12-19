@@ -97,7 +97,7 @@ def test_the_expected_bsee_header_passes(tmp_path):
 
 @pytest.mark.network
 def test_live_bsee_file_still_has_the_expected_shape(tmp_path):
-    """Run by hand or in a networked job: -m network."""
+    """Runs in the nightly job; by hand with WED_NIGHTLY=1 and -m network."""
     import io
     import zipfile
 
