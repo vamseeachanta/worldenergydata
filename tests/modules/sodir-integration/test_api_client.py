@@ -285,6 +285,7 @@ class TestErrorHandling:
         assert result == {"data": []}
         assert mock_get.call_count == 3
 
+    @pytest.mark.slow
     @patch("worldenergydata.sodir.transport.requests.Session.get")
     def test_retry_on_rate_limit(self, mock_get, client):
         """Test retry logic for rate limit errors."""

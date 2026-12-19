@@ -237,6 +237,8 @@ def classify_tree(root, builder=BUILDER):
         if not path.is_file() or path.suffix != ".html":
             continue
         relative = path.relative_to(root).as_posix()
+        if relative.startswith("reports/coverage/"):
+            continue  # pytest coverage output, git-ignored
         replacement = replacement_evidence(path, root)
         if replacement:
             classification, evidence = "superseded", replacement

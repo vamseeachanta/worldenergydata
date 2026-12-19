@@ -132,6 +132,7 @@ def test_single_sign_stream_reports_undefined_not_nan():
     assert {"irr_per_period", "mirr_per_year", "payback_years"} <= set(out["undefined"])
 
 
+@pytest.mark.slow
 def test_long_annual_stream_at_full_rate_does_not_overflow():
     """Codex review on #2387: 2.0 ** 1198 overflows a float.
 

@@ -273,6 +273,7 @@ class TestCacheManager:
         cached = cache_manager.get(key)
         assert cached == data
 
+    @pytest.mark.slow
     def test_cache_expiration(self, cache_manager):
         """Test cache expiration."""
         key = "test:expiration"
@@ -374,6 +375,7 @@ class TestAPIAuthenticator:
         # Invalid token
         assert authenticator.validate_token("invalid_token") is False
 
+    @pytest.mark.slow
     def test_token_expiration(self, authenticator):
         """Test token expiration."""
         token = authenticator.generate_token("user123", ttl=1)

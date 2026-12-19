@@ -132,6 +132,7 @@ def _session(root, tmp_path, *options, bindings=None):
     )
 
 
+@pytest.mark.slow
 def test_guard_rejects_new_file(tmp_path):
     """A successful test which creates a file must fail its session."""
     root = _fixture_repository(tmp_path, "Path('created.txt').write_text('new')")
@@ -141,6 +142,7 @@ def test_guard_rejects_new_file(tmp_path):
     assert "new: created.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_rejects_changed_tracked_file(tmp_path):
     """A successful test which changes tracked bytes must fail its session."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').write_text('changed')")
@@ -150,6 +152,7 @@ def test_guard_rejects_changed_tracked_file(tmp_path):
     assert "changed: seed.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_accepts_clean_session(tmp_path):
     """A read-only test session must pass."""
     root = _fixture_repository(
@@ -159,6 +162,7 @@ def test_guard_accepts_clean_session(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_preserves_existing_work_and_rejects_new_write(tmp_path):
     """The switch excludes pre-existing work while retaining new-write failures."""
     root = _fixture_repository(tmp_path, "Path('created.txt').write_text('new')")
@@ -170,6 +174,7 @@ def test_guard_preserves_existing_work_and_rejects_new_write(tmp_path):
     assert "changed: seed.txt" not in output
 
 
+@pytest.mark.slow
 def test_guard_switch_accepts_only_existing_work(tmp_path):
     """The switch permits a read-only session in an already modified tree."""
     root = _fixture_repository(
@@ -180,6 +185,7 @@ def test_guard_switch_accepts_only_existing_work(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_rejects_deleted_tracked_file(tmp_path):
     """A deleted tracked path must be named by the failing session."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').unlink()")
@@ -188,6 +194,7 @@ def test_guard_rejects_deleted_tracked_file(tmp_path):
     assert "deleted: seed.txt" in result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_rejects_staged_change(tmp_path):
     """Staging modified bytes must not hide a difference from HEAD."""
     root = _fixture_repository(
@@ -200,6 +207,7 @@ def test_guard_rejects_staged_change(tmp_path):
     assert "changed: seed.txt" in result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_switch_preserves_existing_untracked_file(tmp_path):
     """Existing untracked work is excluded, while new output still fails."""
     root = _fixture_repository(tmp_path, "Path('created.txt').write_text('new')")
@@ -211,6 +219,7 @@ def test_guard_switch_preserves_existing_untracked_file(tmp_path):
     assert "new: developer.txt" not in output
 
 
+@pytest.mark.slow
 def test_guard_checks_parallel_session_once(tmp_path):
     """Two workers produce one controlling-process preservation report."""
     pytest.importorskip("xdist", reason="Two-worker integration requires pytest-xdist")
@@ -221,6 +230,7 @@ def test_guard_checks_parallel_session_once(tmp_path):
     assert output.count("new: created.txt") == 1
 
 
+@pytest.mark.slow
 def test_guard_bounds_path_list(tmp_path):
     """The report lists at most 50 paths and counts its omitted paths."""
     root = _fixture_repository(
@@ -236,6 +246,7 @@ def test_guard_bounds_path_list(tmp_path):
     assert "1 additional path(s) not shown" in output
 
 
+@pytest.mark.slow
 def test_guard_rejects_unlisted_report(tmp_path):
     """A report not requested by this session still fails."""
     root = _fixture_repository(
@@ -246,6 +257,7 @@ def test_guard_rejects_unlisted_report(tmp_path):
     assert "new: test-results-unknown.xml" in result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_clears_inherited_git_bindings(tmp_path):
     """A child guard checks its fixture and preserves caller files and metadata."""
     caller_head = _git(REPO_ROOT, "rev-parse", "HEAD")
@@ -270,6 +282,7 @@ def test_guard_clears_inherited_git_bindings(tmp_path):
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before_source
 
 
+@pytest.mark.slow
 def test_guard_accepts_declared_junit_file(tmp_path):
     """Only the JUnit file declared for this session is exempted."""
     root = _fixture_repository(tmp_path, "assert True")
@@ -280,6 +293,7 @@ def test_guard_accepts_declared_junit_file(tmp_path):
     assert "new: declared.xml" not in output
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "kind,destination",
     [
@@ -305,6 +319,7 @@ def test_guard_accepts_declared_coverage_output(tmp_path, kind, destination):
     assert "Repository tree preservation failed" not in output
 
 
+@pytest.mark.slow
 def test_guard_accepts_declared_benchmark_file(tmp_path):
     """The benchmark option's opened output file is exempted."""
     pytest.importorskip(
@@ -320,6 +335,7 @@ def test_guard_accepts_declared_benchmark_file(tmp_path):
     assert "new: declared.json" not in output
 
 
+@pytest.mark.slow
 def test_guard_declared_output_does_not_hide_other_files(tmp_path):
     """A declared report does not exempt a neighbouring unrequested file."""
     root = _fixture_repository(tmp_path, "Path('created.txt').write_text('new')")
@@ -330,6 +346,7 @@ def test_guard_declared_output_does_not_hide_other_files(tmp_path):
     assert "new: declared.xml" not in output
 
 
+@pytest.mark.slow
 def test_guard_rejects_formerly_listed_report(tmp_path):
     """A formerly excepted shard name fails unless this session declares it."""
     root = _fixture_repository(
@@ -341,6 +358,7 @@ def test_guard_rejects_formerly_listed_report(tmp_path):
     assert "new: test-results-unit-ci.xml" in output
 
 
+@pytest.mark.slow
 def test_guard_switch_rejects_rewritten_modified_file(tmp_path):
     """Initially modified tracked bytes cannot be overwritten under the switch."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').write_text('rewritten')")
@@ -351,6 +369,7 @@ def test_guard_switch_rejects_rewritten_modified_file(tmp_path):
     assert "changed: seed.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_switch_rejects_rewritten_untracked_file(tmp_path):
     """Initially untracked bytes cannot be overwritten under the switch."""
     root = _fixture_repository(
@@ -363,6 +382,7 @@ def test_guard_switch_rejects_rewritten_untracked_file(tmp_path):
     assert "new: developer.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_switch_rejects_deleted_modified_file(tmp_path):
     """Deleting an initially modified file must still be reported."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').unlink()")
@@ -373,6 +393,7 @@ def test_guard_switch_rejects_deleted_modified_file(tmp_path):
     assert "deleted: seed.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_switch_rejects_restored_deleted_file(tmp_path):
     """Restoring an initially absent tracked file must still be reported."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').write_text('original')")
@@ -383,6 +404,7 @@ def test_guard_switch_rejects_restored_deleted_file(tmp_path):
     assert "changed: seed.txt" in output
 
 
+@pytest.mark.slow
 def test_guard_switch_rejects_reset_modified_file(tmp_path):
     """Returning modified bytes to HEAD still discards the developer's work."""
     root = _fixture_repository(tmp_path, "Path('seed.txt').write_text('original')")
@@ -411,6 +433,7 @@ def _nested_session_body(tmp_path, child_body):
     )
 
 
+@pytest.mark.slow
 def test_guard_child_inherits_existing_work_mode(tmp_path):
     """A nested session does not reject work the outer session preserves."""
     body = _nested_session_body(
@@ -422,6 +445,7 @@ def test_guard_child_inherits_existing_work_mode(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_guard_reports_child_write_once(tmp_path):
     """The outer session alone reports a file written by its child."""
     body = _nested_session_body(tmp_path, "Path('child-created.txt').write_text('new')")
@@ -433,6 +457,7 @@ def test_guard_reports_child_write_once(tmp_path):
     assert output.count("Repository tree preservation failed:") == 1
 
 
+@pytest.mark.slow
 def test_collector_cache_redirect_applies_to_new_modules(tmp_path):
     """A newly named collector module receives the temporary cache configuration."""
     root = _fixture_repository(tmp_path, "assert True")
@@ -453,6 +478,7 @@ def test_collector_cache_redirect_applies_to_new_modules(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+@pytest.mark.slow
 def test_metadata_generator_runs_once_per_class(tmp_path):
     """The metadata class reuses one generation without changing its assertions."""
     root = _fixture_repository(tmp_path, "assert True")

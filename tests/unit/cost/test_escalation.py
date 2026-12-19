@@ -215,6 +215,7 @@ def test_explicit_year_conflict_with_reviewed_decision_is_rejected(tmp_path):
         )
 
 
+@pytest.mark.slow
 def test_real_module_cli_is_reproducible_in_an_isolated_child(tmp_path):
     env = os.environ.copy()
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
@@ -276,6 +277,7 @@ def test_existing_named_readers_and_derived_composite_key():
     assert len(keys) == len(rows) == 83
 
 
+@pytest.mark.slow
 def test_cli_selects_adjacent_held_sidecar_outside_repo_cwd(tmp_path):
     env = os.environ.copy()
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
