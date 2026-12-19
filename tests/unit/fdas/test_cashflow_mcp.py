@@ -148,3 +148,25 @@ def test_long_annual_stream_at_full_rate_does_not_overflow():
     assert out["result"]["mirr_per_year"] == pytest.approx(expected, rel=1e-12)
     assert "mirr_per_year" not in out["undefined"]
     json.dumps(out, allow_nan=False)
+
+
+def test_other_rate_is_reported_as_a_warning():
+    """-100, +230, -120 has rates of 50 % and -20 % per year (#2419)."""
+    payload = {"cashflows": [-100, 230, -120], "discount_rate_annual": 0.1}
+    (warning,) = mcp_tool({**payload, "period": "annual"})["warnings"]
+    assert "-20.0000%" in warning
+    payload["cashflows"] = [-100, 110]
+    assert mcp_tool({**payload, "period": "annual"})["warnings"] == []
+
+
+def test_several_rates_above_zero_leave_irr_undefined():
+    out = mcp_tool(
+        {
+            "cashflows": [-100, 230, -132],
+            "discount_rate_annual": 0.1,
+            "period": "annual",
+        }
+    )
+    assert out["result"]["irr_per_year"] is None
+    assert "not unique; rates per period: 0.1, 0.2" in out["undefined"]["irr_per_year"]
+    assert out["result"]["npv_usd"] is not None

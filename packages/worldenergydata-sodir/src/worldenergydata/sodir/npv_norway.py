@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-import numpy as np
-import numpy_financial as npf
 import pandas as pd
+
+from worldenergydata.common.finance import internal_rate_of_return
 
 logger = logging.getLogger(__name__)
 
@@ -219,9 +219,7 @@ class NorwayNPVCalculator:
             has_positive = any(cf > 0 for cf in irr_cashflows)
 
             if has_negative and has_positive and len(irr_cashflows) > 1:
-                irr = npf.irr(irr_cashflows)
-                if np.isnan(irr) or np.isinf(irr):
-                    irr = None
+                irr = internal_rate_of_return(irr_cashflows)
             else:
                 irr = None
         except Exception:
@@ -420,9 +418,9 @@ class NorwayNPVCalculator:
                     annual_depreciation = capex * annual_depreciation_rate
                     for j in range(self.params.depreciation_years):
                         if idx + j < len(depreciation_schedule):
-                            depreciation_schedule.iloc[
-                                idx + j, 0
-                            ] += annual_depreciation
+                            depreciation_schedule.iloc[idx + j, 0] += (
+                                annual_depreciation
+                            )
 
         return depreciation_schedule
 

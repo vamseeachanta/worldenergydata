@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy_financial as npf
 
+from worldenergydata.common.finance import internal_rate_of_return
+
 if TYPE_CHECKING:
     from ..hierarchical_aggregator import CostStructure, PriceDeck
     from ..models import ProductionMetrics
@@ -260,13 +262,13 @@ class NPVAnalysis:
         return abs(npf.npv(self.discount_rate, negative_flows))
 
     def calculate_irr(self) -> float:
-        """Calculate Internal Rate of Return"""
+        """Calculate Internal Rate of Return; NaN when there is none or no unique one"""
         if not self.cash_flows or len(self.cash_flows) < 2:
             return 0.0
         try:
-            return npf.irr(self.cash_flows)
-        except Exception:
-            return 0.0  # IRR calculation failed
+            return internal_rate_of_return(self.cash_flows)
+        except ValueError:
+            return float("nan")
 
     def sensitivity_analysis(self, discount_rates: List[float]) -> Dict[float, float]:
         """Perform NPV sensitivity analysis across different discount rates"""

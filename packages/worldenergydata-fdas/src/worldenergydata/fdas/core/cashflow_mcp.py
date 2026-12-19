@@ -16,6 +16,9 @@ Conventions of the wrapped function, stated here and in every result:
   ``(1 + r_annual) ** (1 / 12) - 1`` for monthly cash flows.
 - MIRR uses the discount rate as both finance and reinvestment rate, after
   trimming leading and trailing zero cash flows (Excel ``MIRR`` method).
+- A stream that changes sign more than once can have several IRRs. The only one at
+  or above zero is returned and ``warnings`` gives the others; without exactly one,
+  IRR is ``null`` and ``undefined`` lists the rates per period (#2419).
 - Payback is the first whole period at which the cumulative cash flow is zero
   or more; it is not interpolated within a period.
 """
@@ -30,7 +33,7 @@ import numpy as np
 from .financial import calculate_all_metrics
 
 TOOL_NAME = "fdas_cashflow_metrics"
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 FUNCTION = "worldenergydata.fdas.core.financial.calculate_all_metrics"
 FUNCTION_ADDRESS = (
     "https://github.com/vamseeachanta/worldenergydata/blob/main/packages/"
@@ -188,6 +191,16 @@ def mcp_tool(payload: dict) -> dict:
     if result["npv_usd"] is None:
         undefined["npv_usd"] = metrics.get("npv_error", "NPV is not finite")
 
+    warnings = []
+    others = metrics.get("irr_other_annual") or []
+    if others:
+        listed = ", ".join(f"{rate:.4%}" for rate in others)
+        warnings.append(
+            "The cash flow changes sign more than once, so another rate also gives a "
+            f"zero NPV: {listed} per year. The IRR reported is the only one at or "
+            "above zero. Judge the project on NPV or MIRR."
+        )
+
     return {
         "tool": TOOL_NAME,
         "version": TOOL_VERSION,
@@ -199,6 +212,7 @@ def mcp_tool(payload: dict) -> dict:
         },
         "result": result,
         "undefined": undefined,
+        "warnings": warnings,
         "units": {
             "npv_usd": "USD at the date of the first cash flow",
             "irr_per_period": "fraction per period",
@@ -221,6 +235,10 @@ def mcp_tool(payload: dict) -> dict:
                 "Excel MIRR method; finance and reinvestment rate equal the "
                 "discount rate; leading and trailing zero cash flows trimmed"
             ),
+            "irr": (
+                "the only rate at or above zero when several give a zero NPV; "
+                "null when that is not unique"
+            ),
             "payback": "first whole period with cumulative cash flow >= 0",
         },
         "source": {
@@ -228,7 +246,7 @@ def mcp_tool(payload: dict) -> dict:
             "retrieval_date": None,
             "data": "none; method only",
             "method_reference": (
-                "numpy-financial 1.0.0 npv and irr; Excel MIRR definition"
+                "numpy-financial 1.0.0 npv and irr roots; Excel MIRR definition"
             ),
             "licence": "MIT (code)",
         },
