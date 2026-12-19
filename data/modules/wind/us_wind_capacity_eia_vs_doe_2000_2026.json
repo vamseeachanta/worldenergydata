@@ -1,0 +1,43 @@
+{
+  "dataset": "us_wind_capacity_eia_vs_doe",
+  "file": "us_wind_capacity_eia_vs_doe_2000_2026.csv",
+  "row_count": 27,
+  "columns": [
+    "year",
+    "eia_onshore_mw",
+    "eia_offshore_mw",
+    "eia_total_mw",
+    "doe_total_mw",
+    "difference_mw",
+    "difference_pct",
+    "above_1_pct",
+    "explanation",
+    "explanation_basis"
+  ],
+  "retrieved": "2026-12-19",
+  "sources": [
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "18b37ac0aeb9e78da6fb0733dc857df2ed5c8f33dc506872fac7cdd61ab98a2c",
+      "title": "EIA Preliminary Monthly Electric Generator Inventory (Form EIA-860M), October 2026 file; sheets Operating and Retired, technologies Onshore Wind Turbine and Offshore Wind Turbine, 50 states, nameplate MW"
+    },
+    {
+      "url": "https://eta-publications.lbl.gov/sites/default/files/2026-08/data_file_land-based_wind_energy_technology_update_2026_edition_public_0.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "CC BY 4.0 (Introduction sheet of the file)",
+      "sha256": "e8a8e72af7fb8feb52776a05b0a4d15828dd84883a6404387d190f3b4c9fed5e",
+      "title": "Land-Based Wind Energy Technology Update: 2026 Edition, data file, sheet Wind Capacity Growth (cumulative US wind capacity in GW, source ACP), US Department of Energy and Lawrence Berkeley National Laboratory, August 2026"
+    }
+  ],
+  "notes": [
+    "EIA year-end capacity for year Y = nameplate MW of wind generators with operating year up to Y that were still operating, or retired after Y. Puerto Rico is left out. This reproduces the series in Part 1B figure 2.",
+    "DOE total is the cumulative US wind capacity, in GW times 1000, from the sheet named above. The sheet title says 'US Wind Capacity'; the introduction says the installation sections combine land-based and offshore wind.",
+    "difference_pct = (EIA minus DOE) divided by DOE, times 100, rounded to 2 places. above_1_pct is true when the absolute value exceeds 1.",
+    "The DOE file has no total for 2026, so that row has no DOE value. 26 of 27 years can be compared.",
+    "The LBNL report pages (emp.lbl.gov) returned HTTP 403 and were not used. The same data file is listed on eta-publications.lbl.gov, which served it.",
+    "The DOE 2026 edition restates earlier years; older editions of the report were not compared.",
+    "Source of the EIA statement on retirements: https://www.eia.gov/electricity/data/eia860m/ (page sha256 9bd4fa4efc85f3dbff110b81a79a3ac63f96ef77806e7b26d1680a1cc5678f81)."
+  ]
+}
