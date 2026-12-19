@@ -455,6 +455,7 @@ def match_report(row: IndexRow, by_date_block, by_date_lease) -> tuple[list[Inci
     """(incidents, basis, confidence, reason). One incident means a match."""
     if not row.incident_date:
         return [], "", "", "no_date"
+    same_day: list[Incident] = []  # several same-day block candidates, kept for the report
     if row.area_block:
         cands = by_date_block.get((row.incident_date, row.area_block), [])
         if len(cands) == 1:
@@ -464,13 +465,15 @@ def match_report(row: IndexRow, by_date_block, by_date_lease) -> tuple[list[Inci
             agree = [c for c in cands if _kind_agrees(c, row.report_kind)]
             if len(agree) == 1:
                 return agree, "date+area_block+kind", "high", ""
-            return cands, "", "", "ambiguous"
+            same_day = cands
     if row.lease:
         cands = by_date_lease.get((row.incident_date, row.lease), [])
         if len(cands) == 1:
             return cands, "date+lease", "high", ""
         if len(cands) > 1:
             return cands, "", "", "ambiguous"
+    if same_day:
+        return same_day, "", "", "ambiguous"
     if row.area_block:
         cands = [
             c

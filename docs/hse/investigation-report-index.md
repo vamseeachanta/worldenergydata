@@ -73,7 +73,8 @@ The rules are tried in order; the first that gives exactly one incident wins.
 
 A report is unmatched when it states no date (`no_date`), no area, block or lease
 (`no_area_block`), matches no record (`no_incident`) or matches several equally
-(`ambiguous`, with the candidate keys). The incident key is the one the
+(`ambiguous`, with the candidate keys). Several same-day records on the block do
+not stop the lease rule: a report that also states a lease is matched by it. The incident key is the one the
 equipment failure table uses: `date|military time|lease|area block`.
 
 ## Outputs

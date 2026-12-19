@@ -329,6 +329,25 @@ def test_incident_file_without_columns_is_refused(tmp_path):
         ri.read_incidents(bad)
 
 
+def test_lease_resolves_a_same_day_block_ambiguity():
+    incidents = [
+        ri.Incident("k1", "2022-07-02", "SS 50", "G06666", "DISTRICT", "", ""),
+        ri.Incident("k2", "2022-07-02", "SS 50", "G07777", "DISTRICT", "", ""),
+    ]
+    with_lease = ri.parse_link(
+        B + "ss-50-g06666-02-jul-2022.pdf", "", source_id=ri.DISTRICT_SOURCE
+    )
+    without = ri.parse_link(
+        B + "ss-50-02-jul-2022.pdf", "", source_id=ri.DISTRICT_SOURCE
+    )
+    result = ri.match([with_lease, without], incidents)
+    assert [(m["incident_key"], m["match_basis"]) for m in result.matches] == [
+        ("k1", "date+lease")
+    ]
+    assert [r["reason"] for r in result.unmatched_reports] == ["ambiguous"]
+    assert result.unmatched_reports[0]["candidates"] == "k1;k2"
+
+
 def test_report_url_lookup_joins_several():
     got = ri.report_url_lookup(
         [
