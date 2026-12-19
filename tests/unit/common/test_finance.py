@@ -3,7 +3,13 @@
 import numpy as np
 import pytest
 
-from worldenergydata.common.finance import discounted_cash_flows, net_present_value
+from worldenergydata.common.finance import (
+    discounted_cash_flows,
+    internal_rate_of_return,
+    internal_rates_of_return,
+    net_present_value,
+    select_internal_rate,
+)
 
 
 def test_published_npv_example():
@@ -37,3 +43,54 @@ def test_empty_and_single_flow(rate):
 def test_leading_zero_is_a_period():
     """Hand calculation at r=1: [0,-100,400] -> 0-50+100=50."""
     assert net_present_value([0, -100, 400], 1) == 50
+
+
+def from_rates(*rates, scale=-100.0):
+    """Cash flow scale * prod(1 - (1 + r) x), whose rates are exactly ``rates``."""
+    flows = np.array([scale])
+    for rate in rates:
+        flows = np.convolve(flows, [1.0, -(1.0 + rate)])
+    return flows
+
+
+def test_published_irr_example():
+    """NumPy Financial 1.0.0, irr Examples (2019): 0.28095, rounded to five decimals."""
+    flows = [-100, 39, 59, 55, 20]
+    assert internal_rate_of_return(flows) == pytest.approx(0.28095, rel=0, abs=0.000005)
+
+
+def test_every_rate_is_found():
+    rates = internal_rates_of_return(from_rates(0.1, 0.2))
+    assert rates == pytest.approx([0.1, 0.2], abs=1e-9)
+    assert internal_rates_of_return(from_rates(-0.3, 0.05, 1.0)) == pytest.approx(
+        [-0.3, 0.05, 1.0], abs=1e-9
+    )
+
+
+def test_the_only_rate_at_or_above_zero_is_chosen():
+    """-0.2 is closer to zero than 0.5; NumPy Financial would return it (#2419)."""
+    rate, others = select_internal_rate(internal_rates_of_return(from_rates(0.5, -0.2)))
+    assert rate == pytest.approx(0.5, abs=1e-9)
+    assert others == pytest.approx([-0.2], abs=1e-9)
+
+
+def test_a_single_negative_rate_is_kept():
+    assert internal_rate_of_return([-100, 80]) == pytest.approx(-0.2, abs=1e-12)
+
+
+def test_break_even_counts_as_zero():
+    assert internal_rate_of_return([-100, 30, 70]) == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.parametrize("rates", [(0.1, 0.2), (-0.1, -0.2)])
+def test_no_unique_rate_is_refused_and_listed(rates):
+    with pytest.raises(ValueError, match="not unique") as excinfo:
+        internal_rate_of_return(from_rates(*rates))
+    for rate in rates:
+        assert f"{rate:g}" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("flows", [[], [-100], [-100, -1], [0, 0], [100, -300, 250]])
+def test_no_rate_is_refused(flows):
+    with pytest.raises(ValueError, match="no rate"):
+        internal_rate_of_return(flows)

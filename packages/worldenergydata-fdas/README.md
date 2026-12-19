@@ -181,3 +181,9 @@ parity suite are in `tests/fixtures/mcp/fdas_cashflow_metrics.json`.
 
 For annual cash flows, `calculate_all_metrics` reports `mirr_annual` without compounding
 it again and sets `mirr_monthly` to `None` (#2373).
+
+A cash flow that changes sign more than once, for example one that ends with an abandonment
+cost, can have several IRRs. `calculate_irr` returns the only one at or above zero, and raises
+`FinancialCalculationError` listing the rates when that is not unique (#2419). Before 19 Dec 2026
+it returned the one closest to zero, which could be negative for a profitable field.
+`calculate_all_metrics` lists the others in `irr_other_annual`.

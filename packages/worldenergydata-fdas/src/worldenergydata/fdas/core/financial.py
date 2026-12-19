@@ -13,9 +13,13 @@ Source: Ported from FDAS generate_financial_summary.py
 from typing import Optional, Tuple
 
 import numpy as np
-import numpy_financial as npf
 
-from worldenergydata.common.finance import net_present_value
+from worldenergydata.common.finance import (
+    internal_rate_of_return,
+    internal_rates_of_return,
+    net_present_value,
+    select_internal_rate,
+)
 
 
 class FinancialCalculationError(Exception):
@@ -246,29 +250,26 @@ def calculate_irr(
         Tuple of (period_irr, annual_irr)
 
     Raises:
-        FinancialCalculationError: If IRR calculation fails
+        FinancialCalculationError: If no rate gives a zero NPV, or if several do
+            and more or fewer than one of them is at or above zero. A stream that
+            ends with an abandonment cost has a second, usually negative, rate; the
+            one at or above zero is returned (#2419).
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> irr_m, irr_a = calculate_irr(cf, period='monthly')
     """
     try:
-        # Use numpy-financial for IRR calculation
-        period_irr = npf.irr(cashflows)
-
-        if np.isnan(period_irr):
-            raise FinancialCalculationError("IRR calculation returned NaN")
-
-        # Annualize if monthly
-        if period == "monthly":
-            annual_irr = (1.0 + period_irr) ** 12 - 1.0
-        else:
-            annual_irr = period_irr
-
-        return float(period_irr), float(annual_irr)
+        period_irr = internal_rate_of_return(cashflows)
+        return period_irr, _annual_rate(period_irr, period)
 
     except Exception as e:
         raise FinancialCalculationError(f"IRR calculation failed: {str(e)}")
+
+
+def _annual_rate(period_rate: float, period: str) -> float:
+    """Compound a monthly rate to a year; an annual rate is unchanged."""
+    return (1.0 + period_rate) ** 12 - 1.0 if period == "monthly" else period_rate
 
 
 def calculate_payback_period(
@@ -382,7 +383,9 @@ def calculate_all_metrics(
         Dictionary with all calculated metrics. ``mirr_annual`` is the MIRR per
         year for either period; ``mirr_monthly`` is the monthly MIRR for monthly
         cashflows and ``None`` for annual cashflows. NPV is referred to the date
-        of the first cashflow (t = 0, undiscounted).
+        of the first cashflow (t = 0, undiscounted). ``irr_other_annual`` lists the
+        other rates per year that also give a zero NPV; it is empty for a stream
+        with one IRR.
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
@@ -423,13 +426,15 @@ def calculate_all_metrics(
 
     # IRR
     try:
-        irr_p, irr_a = calculate_irr(cashflows, period)
+        irr_p, others = select_internal_rate(internal_rates_of_return(cashflows))
         results["irr_period"] = irr_p
-        results["irr_annual"] = irr_a
+        results["irr_annual"] = _annual_rate(irr_p, period)
+        results["irr_other_annual"] = [_annual_rate(rate, period) for rate in others]
     except Exception as e:
         results["irr_period"] = None
         results["irr_annual"] = None
-        results["irr_error"] = str(e)
+        results["irr_other_annual"] = []
+        results["irr_error"] = f"IRR calculation failed: {e}"
 
     # Payback
     try:
