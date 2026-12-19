@@ -90,25 +90,31 @@ def _parse_year(value: object) -> Optional[int]:
     return None
 
 
-def _record_rig_days(start: object, end: object) -> tuple[int, bool]:
-    """Rig-days for one WAR record and whether the value is an end-date FLOOR.
+def _rig_days(starts: pd.Series, ends: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Rig-days per WAR record and whether each value is an end-date FLOOR.
 
     Inclusive-day convention (``(end - start).days + 1``) shared with
     :mod:`war_rig_days`. When the end date is missing, zero-span,
     negative (data error), or unparseable, the record contributes a FLOOR of one
-    rig-day — we know the activity occurred but not its true span. The second
-    return value is ``True`` whenever the floor fallback was used.
+    rig-day — we know the activity occurred but not its true span. A record
+    without a usable start date contributes nothing. The second return value is
+    ``True`` whenever the floor fallback was used.
+
+    ``format="mixed"`` reads every value on its own, so one unusual date cannot
+    change how the rest of the column is parsed.
     """
-    start_dt = pd.to_datetime(start, errors="coerce")
-    end_dt = pd.to_datetime(end, errors="coerce")
-    if pd.isna(start_dt):
-        return 0, True
-    if pd.isna(end_dt):
-        return 1, True
-    span = (end_dt - start_dt).days + 1
-    if span <= 0:
-        return 1, True
-    return int(span), False
+    start = pd.to_datetime(starts, errors="coerce", format="mixed")
+    end = pd.to_datetime(ends, errors="coerce", format="mixed")
+    span = (end - start).dt.days + 1
+    measured = span > 0  # False where either date is missing
+    days = span.where(measured, 1).where(start.notna(), 0).astype("int64")
+    return days, ~measured
+
+
+def _record_rig_days(start: object, end: object) -> tuple[int, bool]:
+    """:func:`_rig_days` of a single WAR record."""
+    days, floored = _rig_days(pd.Series([start]), pd.Series([end]))
+    return int(days.iloc[0]), bool(floored.iloc[0])
 
 
 # ---------------------------------------------------------------------------
@@ -149,7 +155,7 @@ def rig_days_by_band_year(
     """Per band, summed intervention rig-days per calendar year (FLOOR).
 
     Only depth-stamped rows are bucketed. Each record's rig-days follow
-    :func:`_record_rig_days` (end-missing -> 1-day floor). The year is taken
+    :func:`_rig_days` (end-missing -> 1-day floor). The year is taken
     from ``WAR_START_DT``; records with no parseable start year are skipped.
     """
     bands = _band_series(war, depth_col)
@@ -166,17 +172,16 @@ def rig_days_by_band_year(
         if end_col in resolved.columns
         else pd.Series([None] * len(resolved), index=resolved.index)
     )
+    if starts is None:
+        return out
     # Pair dates by row position: repeated index labels still identify separate records.
-    for pos, band_key in enumerate(resolved["_band"]):
-        if band_key not in out:
+    starts = starts.reset_index(drop=True)
+    record_days, _ = _rig_days(starts, ends.reset_index(drop=True))
+    for band_key, start, days in zip(resolved["_band"], starts, record_days.tolist()):
+        if band_key not in out or days <= 0:
             continue
-        year = _parse_year(starts.iloc[pos]) if starts is not None else None
+        year = _parse_year(start)
         if year is None:
-            continue
-        days, _ = _record_rig_days(
-            starts.iloc[pos] if starts is not None else None, ends.iloc[pos]
-        )
-        if days <= 0:
             continue
         per_year = out[band_key]
         per_year[year] = per_year.get(year, 0) + days
