@@ -227,7 +227,10 @@ def report(
         OutputFormat.excel, "--format", "-f", help="Output format"
     ),
     output: Path = typer.Option(  # noqa: B008
-        Path("./reports"), "--output", "-o", help="Output directory"  # noqa: B008
+        Path("./reports"),
+        "--output",
+        "-o",
+        help="Output directory",  # noqa: B008
     ),
     oil_price: float = typer.Option(  # noqa: B008
         75.00, "--oil-price", help="Oil price per barrel"
@@ -1073,9 +1076,7 @@ def refresh(
     try:
         console.print(
             Panel(
-                f"[bold]Data Refresh[/bold]\n"
-                f"Type: {data_type.value}\n"
-                f"Force: {force}",
+                f"[bold]Data Refresh[/bold]\nType: {data_type.value}\nForce: {force}",
                 border_style="cyan",
             )
         )
@@ -1209,7 +1210,6 @@ def stats(
             }
 
             try:
-
                 progress.update(
                     task, advance=30, description="[cyan]Checking data directories..."
                 )
@@ -1305,3 +1305,77 @@ def callback() -> None:
     comprehensive reports for blocks, fields, leases, and individual wells.
     """
     pass
+
+
+@app.command("lease-history")
+def lease_history_command(
+    target: str = typer.Argument(  # noqa: B008
+        ..., help="Area code (e.g. MC) with BLOCK, or a lease number (e.g. G28148)"
+    ),
+    block: Optional[str] = typer.Argument(  # noqa: B008
+        None, help="Block number when TARGET is an area code"
+    ),
+    source: Optional[Path] = typer.Option(  # noqa: B008
+        None,
+        "--source",
+        "-s",
+        help=(
+            "Folder holding the four BOEM raw lease archives or extracted "
+            "members. Defaults to the latest run under "
+            "<data root>/modules/bsee/boem_lease_raw."
+        ),
+    ),
+    fetch: bool = typer.Option(  # noqa: B008
+        False, "--fetch", help="Download and validate the BOEM archives first"
+    ),
+    output: Optional[Path] = typer.Option(  # noqa: B008
+        None, "--output", "-o", help="Write the full timeline to .csv or .json"
+    ),
+) -> None:
+    """Ownership and assignment timeline of an offshore lease or block (BOEM).
+
+    Examples:
+        worldenergydata bsee lease-history MC 252
+        worldenergydata bsee lease-history G28148 -o g28148.csv
+    """
+    from worldenergydata.bsee.boem_lease_fetch import (
+        fetch_boem_lease_archives,
+        latest_run,
+    )
+    import pandas as pd
+
+    from worldenergydata.bsee.boem_lease_history import lease_history
+
+    raw_root = get_data_root() / "modules" / "bsee" / "boem_lease_raw"
+    try:
+        if fetch:
+            fetch_boem_lease_archives(raw_root)
+        folder = source or latest_run(raw_root)
+        history = lease_history(target, block, source=folder)
+    except (FileNotFoundError, LookupError, ValueError, PermissionError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if output.suffix.lower() == ".json":
+            history.to_json(output, orient="records", date_format="iso", indent=2)
+        else:
+            history.to_csv(output, index=False)
+        console.print(f"[green]Wrote {len(history)} rows:[/green] {output}")
+        return
+
+    table = Table(title=f"Lease history: {target} {block or ''}".strip())
+    for column in ("lease", "date", "event", "assignee", "share %", "source"):
+        table.add_column(column)
+    for row in history.itertuples(index=False):
+        share = "" if pd.isna(row.share_pct) else f"{row.share_pct:g}"
+        table.add_row(
+            row.lease_number,
+            str(row.event_date or ""),
+            row.event,
+            str(row.assignee or row.status or row.field_name_code or ""),
+            share,
+            f"{row.source_file.rsplit('/', 1)[-1]}:{row.source_record}",
+        )
+    console.print(table)
