@@ -32,7 +32,10 @@ def by_id(rows) -> dict[str, dict[str, str]]:
 
 @pytest.fixture(scope="module")
 def checks() -> dict:
-    return {"index": ur.load_index(CURATED_DIR), "evidence_urls": ur._evidence_urls(CURATED_DIR)}
+    return {
+        "index": ur.load_index(CURATED_DIR),
+        "evidence_urls": ur._evidence_urls(CURATED_DIR),
+    }
 
 
 def _validate(rows: list[dict[str, str]], checks: dict) -> None:
@@ -49,33 +52,138 @@ def _edited(by_id, rid: str, **changes: str) -> list[dict[str, str]]:
 
 PINNED = {
     # rate_id: (kind, value, low, high, currency, money year, factor, converted value, low, high)
-    "inst-granmorgu-saipem-2024": ("point", "10.00", "", "", "USD", "2024", "1.0000", "10.00", "", ""),
-    "inst-qatargas-mcdermott-2023": ("range", "", "3.95", "7.89", "USD", "2023", "1.0295", "", "4.07", "8.12"),
-    "inst-sakarya-subsea7-2023": ("lower_bound", "", "8.93", "", "USD", "2023", "1.0295", "", "9.19", ""),
-    "inst-payara-saipem-2019": ("upper_bound", "", "", "6.77", "USD", "2019", "1.2270", "", "", "8.31"),
-    "inst-mariner-subsea7-2013": ("point", "4.40", "", "", "USD", "2013", "1.3466", "5.93", "", ""),
-    "sub-payara-technipfmc-2020": ("range", "", "12.20", "24.39", "USD", "2020", "1.2119", "", "14.79", "29.56"),
-    "sub-jack-stmalo-cameron-2010": ("point", "19.17", "", "", "USD", "2010", "1.4385", "27.58", "", ""),
-    "flt-moho-nord-tlp-hhi-2013": ("point", "47945", "", "", "USD", "2013", "1.3466", "64563", "", ""),
+    "inst-granmorgu-saipem-2024": (
+        "point",
+        "10.00",
+        "",
+        "",
+        "USD",
+        "2024",
+        "1.0000",
+        "10.00",
+        "",
+        "",
+    ),
+    "inst-qatargas-mcdermott-2023": (
+        "range",
+        "",
+        "3.95",
+        "7.89",
+        "USD",
+        "2023",
+        "1.0295",
+        "",
+        "4.07",
+        "8.12",
+    ),
+    "inst-sakarya-subsea7-2023": (
+        "lower_bound",
+        "",
+        "8.93",
+        "",
+        "USD",
+        "2023",
+        "1.0295",
+        "",
+        "9.19",
+        "",
+    ),
+    "inst-payara-saipem-2019": (
+        "upper_bound",
+        "",
+        "",
+        "6.77",
+        "USD",
+        "2019",
+        "1.2270",
+        "",
+        "",
+        "8.31",
+    ),
+    "inst-mariner-subsea7-2013": (
+        "point",
+        "4.40",
+        "",
+        "",
+        "USD",
+        "2013",
+        "1.3466",
+        "5.93",
+        "",
+        "",
+    ),
+    "sub-payara-technipfmc-2020": (
+        "range",
+        "",
+        "12.20",
+        "24.39",
+        "USD",
+        "2020",
+        "1.2119",
+        "",
+        "14.79",
+        "29.56",
+    ),
+    "sub-jack-stmalo-cameron-2010": (
+        "point",
+        "19.17",
+        "",
+        "",
+        "USD",
+        "2010",
+        "1.4385",
+        "27.58",
+        "",
+        "",
+    ),
+    "flt-moho-nord-tlp-hhi-2013": (
+        "point",
+        "47945",
+        "",
+        "",
+        "USD",
+        "2013",
+        "1.3466",
+        "64563",
+        "",
+        "",
+    ),
 }
 
 
 @pytest.mark.parametrize("rid", sorted(PINNED))
 def test_pinned_rows(by_id, rid):
     row = by_id[rid]
-    got = tuple(row[c] for c in (
-        "VALUE_KIND", "RATE_VALUE", "RATE_LOW", "RATE_HIGH", "CURRENCY", "MONEY_YEAR",
-        "CONVERSION_FACTOR", "CONVERTED_VALUE", "CONVERTED_LOW", "CONVERTED_HIGH",
-    ))
+    got = tuple(
+        row[c]
+        for c in (
+            "VALUE_KIND",
+            "RATE_VALUE",
+            "RATE_LOW",
+            "RATE_HIGH",
+            "CURRENCY",
+            "MONEY_YEAR",
+            "CONVERSION_FACTOR",
+            "CONVERTED_VALUE",
+            "CONVERTED_LOW",
+            "CONVERTED_HIGH",
+        )
+    )
     assert got == PINNED[rid]
     assert row["CONVERSION_INDEX"] == "index_cpi"
     assert row["CONVERTED_MONEY_YEAR"] == "2024"
 
 
 def test_pinned_derivations(by_id):
-    assert by_id["inst-granmorgu-saipem-2024"]["DERIVATION"].startswith("RATE_VALUE = 1900 / (100 + 90)")
-    assert by_id["sub-payara-technipfmc-2020"]["DERIVATION"].startswith("RATE_LOW = 500 / 41; RATE_HIGH = 1000 / 41")
-    assert by_id["inst-sakarya-subsea7-2023"]["QUOTED_TEXT"].startswith("the contract is worth over $750 million")
+    assert by_id["inst-granmorgu-saipem-2024"]["DERIVATION"].startswith(
+        "RATE_VALUE = 1900 / (100 + 90)"
+    )
+    assert by_id["sub-payara-technipfmc-2020"]["DERIVATION"].startswith(
+        "RATE_LOW = 500 / 41; RATE_HIGH = 1000 / 41"
+    )
+    assert by_id["inst-sakarya-subsea7-2023"]["QUOTED_TEXT"].startswith(
+        "the contract is worth over $750 million"
+    )
 
 
 def test_every_derivation_reproduces_its_rate(rows):
@@ -85,11 +193,17 @@ def test_every_derivation_reproduces_its_rate(rows):
             continue
         for part in row["DERIVATION"].split(";"):
             column, formula = (s.strip() for s in part.split("=", 1))
-            arithmetic = formula.split("(", 1)[0] if formula.count("(") == 1 else formula.rsplit(" (", 1)[0]
+            arithmetic = (
+                formula.split("(", 1)[0]
+                if formula.count("(") == 1
+                else formula.rsplit(" (", 1)[0]
+            )
             expected = eval(arithmetic, {"__builtins__": {}})  # noqa: S307 - digits and operators only
             stored = row[column]
             places = len(stored.split(".", 1)[1]) if "." in stored else 0
-            assert float(stored) == pytest.approx(round(expected, places)), row["RATE_ID"]
+            assert float(stored) == pytest.approx(round(expected, places)), row[
+                "RATE_ID"
+            ]
 
 
 def test_composition(rows):
@@ -99,8 +213,12 @@ def test_composition(rows):
     assert len(valued) == 20 and len(todo) == 12
     by_cat = {c: sum(r["CATEGORY"] == c for r in valued) for c in ur.CATEGORIES}
     assert by_cat == {
-        "steel_plate": 0, "line_pipe": 0, "installation": 11,
-        "subsea_hardware": 6, "vessel_day_rate": 0, "floater": 3,
+        "steel_plate": 0,
+        "line_pipe": 0,
+        "installation": 11,
+        "subsea_hardware": 6,
+        "vessel_day_rate": 0,
+        "floater": 3,
     }
     # Categories with too few valued rows name the sources still to read.
     for category in ("steel_plate", "line_pipe", "subsea_hardware", "vessel_day_rate"):
@@ -114,13 +232,27 @@ def test_only_usd_rows_are_converted(rows):
 
 
 def test_select_requires_all_filters(rows):
-    km = ur.select(rows, category="installation", unit="mm_per_km", currency="USD", scope="epci_line")
+    km = ur.select(
+        rows,
+        category="installation",
+        unit="mm_per_km",
+        currency="USD",
+        scope="epci_line",
+    )
     assert len(km) == 10
     assert "inst-sangomar-sia-2020" not in {r["RATE_ID"] for r in km}
     with pytest.raises(ValueError, match="scope"):
-        ur.select(rows, category="installation", unit="mm_per_km", currency="USD", scope="any")
+        ur.select(
+            rows, category="installation", unit="mm_per_km", currency="USD", scope="any"
+        )
     with pytest.raises(ValueError, match="currency"):
-        ur.select(rows, category="installation", unit="mm_per_km", currency="usd", scope="epci_line")
+        ur.select(
+            rows,
+            category="installation",
+            unit="mm_per_km",
+            currency="usd",
+            scope="epci_line",
+        )
 
 
 def test_cli_summary(capsys):
@@ -130,27 +262,56 @@ def test_cli_summary(capsys):
 
 # ---- contract --------------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     "rid, changes, message",
     [
         ("inst-qatargas-mcdermott-2023", {"RATE_VALUE": "5.92"}, "fills exactly"),
-        ("inst-qatargas-mcdermott-2023", {"RATE_LOW": "8.00", "CONVERTED_LOW": "8.24"}, "below RATE_HIGH"),
+        (
+            "inst-qatargas-mcdermott-2023",
+            {"RATE_LOW": "8.00", "CONVERTED_LOW": "8.24"},
+            "below RATE_HIGH",
+        ),
         ("inst-sakarya-subsea7-2023", {"VALUE_KIND": "point"}, "fills exactly"),
-        ("inst-mariner-subsea7-2013", {"CONVERSION_FACTOR": "1.3000", "CONVERTED_VALUE": "5.72"}, "index ratio"),
+        (
+            "inst-mariner-subsea7-2013",
+            {"CONVERSION_FACTOR": "1.3000", "CONVERTED_VALUE": "5.72"},
+            "index ratio",
+        ),
         ("inst-mariner-subsea7-2013", {"CONVERTED_VALUE": "6.10"}, "factor"),
         ("inst-mariner-subsea7-2013", {"CONVERTED_CURRENCY": "EUR"}, "no FX"),
         ("inst-mariner-subsea7-2013", {"CONVERSION_INDEX": "index_made_up"}, "not in"),
-        ("inst-mariner-subsea7-2013", {"CONVERSION_FACTOR": ""}, "needs CONVERSION_FACTOR"),
-        ("inst-mariner-subsea7-2013", {"SOURCE_URL": "https://example.org/not-cited"}, "not cited"),
+        (
+            "inst-mariner-subsea7-2013",
+            {"CONVERSION_FACTOR": ""},
+            "needs CONVERSION_FACTOR",
+        ),
+        (
+            "inst-mariner-subsea7-2013",
+            {"SOURCE_URL": "https://example.org/not-cited"},
+            "not cited",
+        ),
         ("inst-mariner-subsea7-2013", {"EVIDENCE": "memory"}, "EVIDENCE"),
         ("inst-mariner-subsea7-2013", {"EVIDENCE": "read_at_source"}, "quote"),
         ("inst-mariner-subsea7-2013", {"DERIVATION": ""}, "formula"),
-        ("inst-mariner-subsea7-2013", {"PROVENANCE": "reported", "DERIVATION": ""}, "QUOTED_TEXT"),
+        (
+            "inst-mariner-subsea7-2013",
+            {"PROVENANCE": "reported", "DERIVATION": ""},
+            "QUOTED_TEXT",
+        ),
         ("inst-mariner-subsea7-2013", {"SCOPE": "everything"}, "SCOPE"),
         ("inst-mariner-subsea7-2013", {"CURRENCY": "usd"}, "ISO 4217"),
-        ("inst-mariner-subsea7-2013", {"SOURCE_URL": "http://www.offshore-technology.com/"}, "https"),
+        (
+            "inst-mariner-subsea7-2013",
+            {"SOURCE_URL": "http://www.offshore-technology.com/"},
+            "https",
+        ),
         ("inst-mariner-subsea7-2013", {"ACCESSED_DATE": "2027-01-01"}, "past date"),
-        ("inst-mariner-subsea7-2013", {"RATE_VALUE": "-4.40", "CONVERTED_VALUE": "-5.93"}, "positive"),
+        (
+            "inst-mariner-subsea7-2013",
+            {"RATE_VALUE": "-4.40", "CONVERTED_VALUE": "-5.93"},
+            "positive",
+        ),
         ("steel-plate-usgs-mcs", {"RATE_VALUE": "900"}, "carries no value"),
         ("steel-plate-usgs-mcs", {"PROVENANCE": "guess"}, "PROVENANCE"),
         ("steel-plate-usgs-mcs", {"CATEGORY": "concrete"}, "CATEGORY"),

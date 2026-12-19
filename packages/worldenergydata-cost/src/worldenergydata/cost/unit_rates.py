@@ -116,7 +116,9 @@ READ_AT_SOURCE = "read_at_source"
 EVIDENCE_FILES = ("contract_awards.csv", "cost_component_timeseries.csv")
 
 RATE_COLUMNS = ("RATE_VALUE", "RATE_LOW", "RATE_HIGH")
-CONVERTED = dict(zip(RATE_COLUMNS, ("CONVERTED_VALUE", "CONVERTED_LOW", "CONVERTED_HIGH")))
+CONVERTED = dict(
+    zip(RATE_COLUMNS, ("CONVERTED_VALUE", "CONVERTED_LOW", "CONVERTED_HIGH"))
+)
 CONVERSION_COLUMNS = (
     *CONVERTED.values(),
     "CONVERTED_CURRENCY",
@@ -152,7 +154,9 @@ def _number(text: str, what: str, key: str) -> float:
 
 def _year(text: str, what: str, key: str, today: date) -> int:
     if not YEAR.fullmatch(text) or not FIRST_YEAR <= int(text) <= today.year:
-        raise ValueError(f"{key}: {what} {text!r} must be a year {FIRST_YEAR}-{today.year}")
+        raise ValueError(
+            f"{key}: {what} {text!r} must be a year {FIRST_YEAR}-{today.year}"
+        )
     return int(text)
 
 
@@ -161,23 +165,38 @@ def _decimals(text: str) -> int:
 
 
 def _check_todo(row: dict[str, str], key: str) -> None:
-    filled = [c for c in (*RATE_COLUMNS, *CONVERSION_COLUMNS, "VALUE_KIND", "DERIVATION") if row[c]]
+    filled = [
+        c
+        for c in (*RATE_COLUMNS, *CONVERSION_COLUMNS, "VALUE_KIND", "DERIVATION")
+        if row[c]
+    ]
     if filled:
         raise ValueError(f"{key}: a todo row carries no value ({', '.join(filled)})")
 
 
 def _check_conversion(
-    row: dict[str, str], numbers: dict[str, float], key: str, index: Index | None, today: date
+    row: dict[str, str],
+    numbers: dict[str, float],
+    key: str,
+    index: Index | None,
+    today: date,
 ) -> None:
     filled = [c for c in CONVERSION_COLUMNS if row[c]]
     if not filled:
         return
-    for column in ("CONVERTED_CURRENCY", "CONVERTED_MONEY_YEAR", "CONVERSION_INDEX",
-                   "CONVERSION_INDEX_SOURCE", "CONVERSION_FACTOR"):
+    for column in (
+        "CONVERTED_CURRENCY",
+        "CONVERTED_MONEY_YEAR",
+        "CONVERSION_INDEX",
+        "CONVERSION_INDEX_SOURCE",
+        "CONVERSION_FACTOR",
+    ):
         if not row[column]:
             raise ValueError(f"{key}: a conversion needs {column}")
     if row["CONVERTED_CURRENCY"] != row["CURRENCY"]:
-        raise ValueError(f"{key}: no FX conversion is allowed; CONVERTED_CURRENCY must equal CURRENCY")
+        raise ValueError(
+            f"{key}: no FX conversion is allowed; CONVERTED_CURRENCY must equal CURRENCY"
+        )
     if not row["CONVERSION_INDEX_SOURCE"].startswith("https://"):
         raise ValueError(f"{key}: an https CONVERSION_INDEX_SOURCE is required")
     target = _year(row["CONVERTED_MONEY_YEAR"], "CONVERTED_MONEY_YEAR", key, today)
@@ -190,21 +209,29 @@ def _check_conversion(
             converted = _number(row[conv], conv, key)
             tolerance = 0.6 * 10 ** -_decimals(row[conv])
             if abs(converted - expected) > tolerance:
-                raise ValueError(f"{key}: {conv} {converted} != {column} x factor ({expected:.4f})")
+                raise ValueError(
+                    f"{key}: {conv} {converted} != {column} x factor ({expected:.4f})"
+                )
     if index is None:
         return
     series = index.get(row["CONVERSION_INDEX"])
     if series is None:
-        raise ValueError(f"{key}: CONVERSION_INDEX {row['CONVERSION_INDEX']!r} is not in {INDEX_CSV}")
+        raise ValueError(
+            f"{key}: CONVERSION_INDEX {row['CONVERSION_INDEX']!r} is not in {INDEX_CSV}"
+        )
     money_year = int(row["MONEY_YEAR"])
     for year in (money_year, target):
         if year not in series:
             raise ValueError(f"{key}: {row['CONVERSION_INDEX']} has no {year} value")
     if series[target][1] != row["CONVERSION_INDEX_SOURCE"]:
-        raise ValueError(f"{key}: CONVERSION_INDEX_SOURCE does not match the index's source")
+        raise ValueError(
+            f"{key}: CONVERSION_INDEX_SOURCE does not match the index's source"
+        )
     expected_factor = round(series[target][0] / series[money_year][0], 4)
     if abs(factor - expected_factor) > 5e-5:
-        raise ValueError(f"{key}: CONVERSION_FACTOR {factor} != index ratio {expected_factor}")
+        raise ValueError(
+            f"{key}: CONVERSION_FACTOR {factor} != index ratio {expected_factor}"
+        )
 
 
 def _check_valued(
@@ -220,7 +247,9 @@ def _check_valued(
     expected = set(KIND_COLUMNS[kind])
     filled = {c for c in RATE_COLUMNS if row[c]}
     if filled != expected:
-        raise ValueError(f"{key}: VALUE_KIND {kind} fills exactly {sorted(expected)}, found {sorted(filled)}")
+        raise ValueError(
+            f"{key}: VALUE_KIND {kind} fills exactly {sorted(expected)}, found {sorted(filled)}"
+        )
     numbers = {c: _number(row[c], c, key) for c in filled}
     if any(v <= 0 for v in numbers.values()):
         raise ValueError(f"{key}: rates must be positive")
@@ -245,21 +274,34 @@ def _check_valued(
         if not row["QUOTED_TEXT"]:
             raise ValueError(f"{key}: a row read at source must quote the text")
     elif evidence in EVIDENCE_FILES:
-        if evidence_urls is not None and row["SOURCE_URL"] not in evidence_urls[evidence]:
+        if (
+            evidence_urls is not None
+            and row["SOURCE_URL"] not in evidence_urls[evidence]
+        ):
             raise ValueError(f"{key}: SOURCE_URL is not cited in {evidence}")
     else:
-        raise ValueError(f"{key}: EVIDENCE must be {READ_AT_SOURCE!r} or one of {EVIDENCE_FILES}")
+        raise ValueError(
+            f"{key}: EVIDENCE must be {READ_AT_SOURCE!r} or one of {EVIDENCE_FILES}"
+        )
 
     if row["PROVENANCE"] == "reported":
         if row["DERIVATION"]:
-            raise ValueError(f"{key}: a reported row has no derivation; mark it derived")
+            raise ValueError(
+                f"{key}: a reported row has no derivation; mark it derived"
+            )
         quote = row["QUOTED_TEXT"].replace(",", "")
         missing = [row[c] for c in filled if row[c] not in quote]
         if missing:
-            raise ValueError(f"{key}: reported value(s) {missing} not found in QUOTED_TEXT")
+            raise ValueError(
+                f"{key}: reported value(s) {missing} not found in QUOTED_TEXT"
+            )
     else:
         derivation = row["DERIVATION"]
-        missing = [c for c in filled if not derivation.startswith(c) and f"; {c} =" not in derivation]
+        missing = [
+            c
+            for c in filled
+            if not derivation.startswith(c) and f"; {c} =" not in derivation
+        ]
         if missing:
             raise ValueError(f"{key}: DERIVATION must give a formula for {missing}")
 
@@ -300,7 +342,10 @@ def validate_rows(
             raise ValueError(f"{key}: COUNTRY must be ISO 3166 alpha-2 or XX")
         if row["ACCESSED_DATE"]:
             mp._check_date(row["ACCESSED_DATE"])
-            if len(row["ACCESSED_DATE"]) != 10 or date.fromisoformat(row["ACCESSED_DATE"]) > today:
+            if (
+                len(row["ACCESSED_DATE"]) != 10
+                or date.fromisoformat(row["ACCESSED_DATE"]) > today
+            ):
                 raise ValueError(f"{key}: ACCESSED_DATE must be a full past date")
 
         if row["PROVENANCE"] == "todo":
@@ -391,7 +436,8 @@ def select(
     if not CURRENCY.fullmatch(currency):
         raise ValueError("currency must be an ISO 4217 code")
     return [
-        r for r in rows
+        r
+        for r in rows
         if r["PROVENANCE"] != "todo"
         and r["CATEGORY"] == category
         and r["UNIT"] == unit
@@ -402,13 +448,17 @@ def select(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
-    parser.add_argument("--path", type=Path, help="CSV to validate instead of the curated file")
+    parser.add_argument(
+        "--path", type=Path, help="CSV to validate instead of the curated file"
+    )
     args = parser.parse_args(argv)
     rows = load_rates(path=args.path)
     print(f"{len(rows)} rows valid")
     counts = Counter((r["CATEGORY"], r["PROVENANCE"] == "todo") for r in rows)
     for category in CATEGORIES:
-        print(f"  {category}: {counts[(category, False)]} valued, {counts[(category, True)]} todo")
+        print(
+            f"  {category}: {counts[(category, False)]} valued, {counts[(category, True)]} todo"
+        )
     return 0
 
 
