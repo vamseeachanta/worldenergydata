@@ -3,6 +3,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 # Run tests with coverage
 result = subprocess.run(
@@ -19,7 +20,7 @@ result = subprocess.run(
     ],
     capture_output=True,
     text=True,
-    cwd="C:/Users/Sk Samdan/Desktop/github/worldenergydata",
+    cwd=Path(__file__).resolve().parents[1],
 )
 
 # Extract and print coverage percentage

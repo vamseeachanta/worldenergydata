@@ -29,17 +29,9 @@ class GitManager:
         
     def get_all_repos(self) -> List[str]:
         """Get list of all repository directories"""
-        repos = [
-            "doris", "aceengineer-admin", "aceengineer-website", 
-            "aceengineercode", "achantas-data", "achantas-media",
-            "mkt-a", "ai-native-traditional-eng", "assethold",
-            "assetutilities", "client-c", "digitalmodel",
-            "energy", "frontierdeepwater", "hobbies", "investments",
-            "OGManufacturing", "pyproject-starter", "client-b",
-            "sabithaandkrishnaestates", "client-d", "sd-work",
-            "client-f", "teamresumes", "worldenergydata"
-        ]
-        return [r for r in repos if (self.base_path / r).exists()]
+        if not self.base_path.is_dir():
+            return []
+        return sorted(p.name for p in self.base_path.iterdir() if (p / ".git").exists())
     
     def run_command(self, cmd: str, repo_path: Path) -> Tuple[bool, str]:
         """Run a shell command in the given repository"""
