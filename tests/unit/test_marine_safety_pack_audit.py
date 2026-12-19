@@ -1,7 +1,10 @@
 """Executable documentation contracts for issue #1351 (2026), defects 1–5."""
 
+import json
 import re
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPAT = ROOT / "src/worldenergydata/modules/marine_safety/docs"
@@ -11,24 +14,41 @@ CANONICAL = (
 )
 
 
-def test_compatibility_drafts_have_explicit_placeholders():
-    """Defects 1–2 require committed drafts rather than unfiled issue numbers."""
-    pack = (COMPAT / "agent-pack.md").read_text(encoding="utf-8")
-    assert "issue pending" not in pack.lower()
-    for name in ("Draft 1:", "Draft 4:"):
-        assert name in (COMPAT / "ISSUES_DRAFT.md").read_text(encoding="utf-8")
-    canonical_drafts = (CANONICAL / "ISSUES_DRAFT.md").read_text(encoding="utf-8")
-    referenced = set(
-        re.findall(
-            r"issue pending \((\d+)\)",
-            (CANONICAL / "agent-pack.md").read_text(),
-            re.IGNORECASE,
+# Issues filed from each draft on 19 December 2026. Canonical draft 9 was
+# already finished (#1239), so it has none.
+CANONICAL_ISSUES = {n: 2444 + n for n in range(1, 9)}
+COMPAT_ISSUES = {1: 2453, 4: 2454}
+
+
+@pytest.mark.parametrize(
+    ("docs", "issues"), [(CANONICAL, CANONICAL_ISSUES), (COMPAT, COMPAT_ISSUES)]
+)
+def test_every_draft_names_its_issue_and_the_pack_uses_it(docs, issues):
+    """Defects 1-2: no reference may point at a draft that was never filed."""
+    pack = (docs / "agent-pack.md").read_text(encoding="utf-8")
+    assert not re.search(r"issue pending|unfiled|draft \d", pack, re.IGNORECASE)
+    drafts = (docs / "ISSUES_DRAFT.md").read_text(encoding="utf-8")
+    filed = re.findall(r"^## Draft (\d+):.*\n\nFiled as #(\d+)", drafts, re.MULTILINE)
+    assert {int(n): int(issue) for n, issue in filed} == issues
+    for issue in issues.values():
+        assert f"#{issue}" in pack
+
+
+def test_expected_failures_name_filed_issues():
+    """Each expected failure belongs to the issue for its test file."""
+    entries = json.loads(
+        (ROOT / "tests/unit/marine_safety/baseline_failures.json").read_text(
+            encoding="utf-8"
         )
     )
-    available = set(re.findall(r"^## Draft (\d+):", canonical_drafts, re.MULTILINE))
-    assert referenced <= available
-    assert "Canonical issue drafts" in pack
-    assert "ISSUES_DRAFT.md" in pack
+    expected = {
+        "test_uscg_scraper.py": CANONICAL_ISSUES[3],
+        "test_validators.py": CANONICAL_ISSUES[4],
+        "test_correlation.py": CANONICAL_ISSUES[5],
+        "test_cause_statistics.py": CANONICAL_ISSUES[8],
+    }
+    found = {(Path(e["nodeid"].split("::")[0]).name, e["issue"]) for e in entries}
+    assert found == set(expected.items())
 
 
 def test_gate_c3_has_baseline_verdict_and_is_counted():
