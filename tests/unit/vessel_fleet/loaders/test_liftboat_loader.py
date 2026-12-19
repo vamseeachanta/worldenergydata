@@ -81,6 +81,11 @@ def test_historical_records_use_neutral_labels_and_consistent_keys():
 
 
 def test_seed_crosswalk_is_complete_and_preserves_ambiguous_labels():
+    """Every lift boat in the rig table has one crosswalk row, and no others.
+
+    The names are compared, not a digest of the rig table: the table also holds
+    drilling rigs, whose corrections do not affect this crosswalk.
+    """
     loader = LiftboatLoader()
     seed_path = Path(__file__).resolve().parents[4] / loader.manifest["seed"]["path"]
     with seed_path.open(newline="", encoding="utf-8") as stream:
@@ -92,10 +97,6 @@ def test_seed_crosswalk_is_complete_and_preserves_ambiguous_labels():
     assert generic["liftboat_id"] == ""
     assert generic["resolution"] == "unresolved"
     assert loader.get_by_name("LIFT BOAT") is None
-    assert (
-        hashlib.sha256(seed_path.read_bytes()).hexdigest()
-        == loader.manifest["seed"]["sha256"]
-    )
 
 
 def test_reported_rename_and_casualty_are_linked_without_fuzzy_matching():

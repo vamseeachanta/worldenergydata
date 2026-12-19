@@ -159,6 +159,117 @@ def test_builder_refuses_missing_address_and_bad_date(tmp_path: Path):
         BUILDER.build_snapshot(bad, tmp_path)
 
 
+def _maib_edited(path: Path, old: str, new: str) -> dict:
+    text = MAIB_SAMPLE.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return _inputs(maib=path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("Main_Event_L1", "Main_Event", "no column .*Main_Event_L1"),
+        ("Main_Event_L2", "Event_2", "no column .*Main_Event_L2"),
+        ("Main_Event_L3", "Event_3", "no column .*Main_Event_L3"),
+        ("Occurrence_Severity", "Severity", "no column .*Occurrence_Severity"),
+        ("Occurrences_Reported_To", "Reported_To", "no column .*Reported_To"),
+        ("Grounding / Stranding", "Ran Aground", "unmapped Main_Event_L1 .*Ran Agr"),
+        ("2020-01-01;2023-12-31", ";", "isoformat"),
+    ],
+)
+def test_builder_refuses_a_maib_file_that_changed_shape(
+    tmp_path: Path, old: str, new: str, message: str
+):
+    inputs = _maib_edited(tmp_path / "occurrences.csv", old, new)
+    with pytest.raises((RuntimeError, ValueError), match=message):
+        BUILDER.build_snapshot(inputs, tmp_path / "out")
+
+
+def test_builder_refuses_an_unmapped_maib_ship_type(tmp_path: Path):
+    vessels = tmp_path / "vessels.csv"
+    header = "Occurrence_Id;Ship_Craft_Type_L1;Ship_Craft_Type_L2;Ship_Craft_Type_L3"
+    inputs = _inputs(maib=MAIB_SAMPLE)
+    inputs["maib"]["vessels"] = vessels
+    vessels.write_text(f"{header}\n2020-001;Airship;;\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="unmapped Ship_Craft_Type_L1 .*Airship"):
+        BUILDER.build_snapshot(inputs, tmp_path / "out")
+    vessels.write_text(
+        f"{header}\n2020-001;Cargo ship;Liquid Cargo;Oil tanker\n", encoding="utf-8"
+    )
+    csv_path, _ = BUILDER.build_snapshot(inputs, tmp_path / "out")
+    out = mcp_tool(
+        {"source": "maib", "start_year": 2020, "end_year": 2023}
+        | {"vessel_type": "tanker"},
+        snapshot_path=csv_path,
+    )
+    assert [r["source_id"] for r in out["records"]] == ["2020-001"]
+
+
+def test_maib_occurrences_before_the_reporting_period_are_left_out(tmp_path: Path):
+    inputs = _maib_edited(
+        tmp_path / "o.csv", "2020-01-01;2023-12-31", "2021-01-01;2023-12-31"
+    )
+    csv_path, meta_path = BUILDER.build_snapshot(inputs, tmp_path / "out")
+    held = json.loads(meta_path.read_text(encoding="utf-8"))["sources"]["maib"]
+    assert (held["records_before_period"], held["records_held"]) == (3, 4)
+    assert held["first_year"] == 2021
+
+
+def test_maib_region_filter_is_refused(snapshot: Path):
+    """MAIB gives a coastal state; UK waters are more than the North Sea."""
+    payload = {"source": "maib", "start_year": 2020, "end_year": 2023}
+    with pytest.raises(McpInputError) as excinfo:
+        mcp_tool({**payload, "region": "north_sea"}, snapshot_path=snapshot)
+    assert excinfo.value.field == "region"
+    out = mcp_tool(payload, snapshot_path=snapshot)
+    assert {record["region"] for record in out["records"]} == {None}
+
+
+# ------------------------------------------------------------- held MAIB snapshot
+
+
+def test_held_snapshot_matches_maib_totals():
+    """The tool gives the totals counted directly from MAIB's own event codes.
+
+    Raw file sha256 029b2b65..., retrieved 19 Dec 2026, occurrences dated from
+    1 Jan 2020, counted by Main_Event_L1 and Main_Event_L2 without the importer.
+    """
+    out = mcp_tool({"source": "maib", "start_year": 2020, "end_year": 2026})
+    assert out["total"] == 9042
+    assert [row["count"] for row in out["count_by_year"]] == [
+        1215,
+        1499,
+        1256,
+        1592,
+        1515,
+        1508,
+        457,
+    ]
+    by_type: dict[str, int] = {}
+    for row in out["count_by_year_and_type"]:
+        by_type[row["incident_type"]] = (
+            by_type.get(row["incident_type"], 0) + row["count"]
+        )
+    assert by_type == {
+        "personnel_injury": 2470,  # Accident to person(s)
+        "collision": 548 + 675,  # Collision; Contact
+        "grounding": 913,
+        "fire": 438 + 4,  # Fire; Fire / Explosion without a level 2
+        "explosion": 40,
+        "flooding": 310,
+        "capsizing": 164,
+        "structural": 11,  # Hull Failure
+        # Damage / Loss Of Equipment; loss of propulsion, direction, electrical
+        "machinery_failure": 2040 + 1014 + 179 + 124,
+        # Loss Of Containment; Loss Of Control without a level 2; Heavy Weather
+        # Damage; Non-accidental Event; Missing; no event
+        "other": 99 + 2 + 5 + 3 + 1 + 2,
+    }
+    assert out["source"]["raw_files"][0]["sha256"].startswith("029b2b65")
+    assert any("2026-05-14" in note for note in out["notes"])
+
+
 # -------------------------------------------------------------------------- tool
 
 

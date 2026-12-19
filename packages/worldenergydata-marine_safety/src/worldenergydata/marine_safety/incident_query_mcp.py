@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Mapping
 
 TOOL_NAME = "marine_incident_query"
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 FUNCTION = "worldenergydata.marine_safety.cross_database.CrossDatabaseAnalyzer.query"
 MAX_RECORDS = 50
 SNAPSHOT_CSV = Path("data/modules/marine_safety/mcp/marine_incident_snapshot.csv")
@@ -51,6 +51,7 @@ INCIDENT_TYPES = (
     "flooding",
     "capsizing",
     "man_overboard",
+    "personnel_injury",
     "machinery_failure",
     "structural",
     "explosion",
@@ -171,7 +172,10 @@ MCP_INPUT_SCHEMA: dict = {
         "region": {
             "type": "string",
             "enum": list(REGIONS),
-            "description": "Optional normalised sea region (code, no unit).",
+            "description": (
+                "Optional normalised sea region (code, no unit). Refused for a "
+                "source whose regions are not classified (maib)."
+            ),
         },
     },
     "required": list(_REQUIRED),
@@ -304,6 +308,12 @@ def _check_payload(payload: object, meta: dict) -> dict:
             f"{source} vessel types are not classified in the snapshot (no "
             "linked vessel file); refused rather than report zero counts",
         )
+    if "region" in filters and not held["regions_classified"]:
+        raise McpInputError(
+            "region",
+            f"{source} gives a coastal state, not a sea region; refused rather "
+            "than count all UK waters as one sea",
+        )
     return dict(source=source, **years, **filters)
 
 
@@ -347,7 +357,7 @@ def mcp_tool(payload: dict, *, snapshot_path: Path | None = None) -> dict:
                 date=row["date"],
                 vessel_type=row["vessel_type"],
                 incident_type=row["incident_type"],
-                region=row["region"],
+                region=row["region"] or None,
                 source_address=held["address"],
             )
             for row in newest[:MAX_RECORDS]
@@ -369,7 +379,8 @@ def mcp_tool(payload: dict, *, snapshot_path: Path | None = None) -> dict:
                 f"{source} vessel types are not classified (no linked vessel "
                 "file); every record's vessel_type is 'other'."
             ]
-        ),
+        )
+        + list(held["notes"]),
         source=dict(
             publisher=held["publisher"],
             address=held["address"],

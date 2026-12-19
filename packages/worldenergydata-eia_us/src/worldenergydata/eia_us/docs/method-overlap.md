@@ -18,7 +18,9 @@ All method references below are relative to
 `packages/worldenergydata-eia_us/src/worldenergydata/eia_us/` unless qualified.
 The source revision is `f82ff2f186158d6f3fa4c457d4049f7ec08c1aeb`.
 The proposal records symbols, line ranges and whole-file SHA-256 digests at that
-revision; it does not derive engineering authority from a source-code citation.
+revision; they are not updated when a file is edited. A test fails when a method
+is added or removed, so that its entry is reviewed. The proposal does not derive
+engineering authority from a source-code citation.
 The source pack is the EIA US pack in #1267, section 9, based on
 `285d65c40896b17ccf44568e59f5b789d59c943e`. Its original empty inventory is
 historical evidence, not the inventory of the new proposal.
@@ -58,7 +60,7 @@ exactly once. Dataclass-generated methods are not source definitions.
 | Family | Definitions | Methods and overlap classification |
 | --- | ---: | --- |
 | Retrieval/cache | 13 | `client/eia_api.py`: cache expiry/storage, URL/key construction, parsing, fetch and request spacing. `fetch_series` orchestrates mock/cache/live paths; `_fetch_live` calls the local parser and cache plus `requests.get`. These are infrastructure, not independent production calculations. |
-| Normalisation/aggregation | 24 | State, regional, basin and country loaders transform caller records independently. State/regional annual sums, country maxima and DPR latest-period selection are local computations. `DrillingProductivityReport.load_all_basins` delegates to `BasinProductionLoader.load`. Scalar `BasinRecord.net_change_bopd` and vectorized `net_change_summary` compute the same addition independently. |
+| Normalisation/aggregation | 27 | `production/_inputs.py` holds three shared input checks (month, label, quantity) that the basin, Alaska and country loaders call. State, regional, basin and country loaders transform caller records with their own layout and units. State/regional annual sums, country maxima and DPR latest-period selection are local computations. `DrillingProductivityReport.load_all_basins` delegates to `BasinProductionLoader.load`. Scalar `BasinRecord.net_change_bopd` and vectorized `net_change_summary` compute the same addition independently. |
 | Decline | 7 | `arps_hyperbolic` owns the rate equation; `HyperbolicDeclineModel.predict` calls it and applies local switching/clipping. `ShaleDeclineResult.predict` delegates to the model. `ShaleDeclineAnalyzer.fit` uses SciPy's optimizer and owns guesses, fallback and diagnostics; it does not implement a second optimizer. |
 | Fiscal | 4 | Federal and state calculations perform their own revenue-based arithmetic; none delegates to another fiscal implementation. Current fiscal authority and effective-date qualification remain NOT_EVALUATED under #361. |
 | Production crosscheck | 2 | `GoMCrosscheck` stores a tolerance and computes local difference/relative error. No BSEE loader is called. The zero-reference substitution remains #1607; it is not an independently qualified acceptance rule. |

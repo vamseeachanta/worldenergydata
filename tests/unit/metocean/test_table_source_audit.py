@@ -1,8 +1,8 @@
 """Audit expectations follow issue #1262 and the checked-in source sidecar.
 
 No engineering values are exercised. The worked-example count is independent:
-the issue lists eight filenames; each sidecar record lacks an edition and a
-publication locator, so eight records need a decision and zero are verified.
+the issue lists eight filenames; four records cite a publication table and four
+lack one, and no maintainer has confirmed any, so eight need a decision.
 Synthetic complete citations below test metadata transitions, not a publication.
 """
 
@@ -18,6 +18,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data/modules/metocean"
 SCRIPT = ROOT / "scripts/maintenance/audit_metocean_table_sources.py"
+
+# The four API RP 2MET tables for US waters, whose extraction was not found.
+UNLOCATED = {
+    "api_rp2met_gom_extremes_by_region.csv",
+    "api_rp2met_hurricane_gom_extremes.csv",
+    "api_rp2met_us_zone_100yr_waves.csv",
+    "api_rp2met_us_zone_100yr_winds.csv",
+}
 
 
 @pytest.fixture
@@ -191,7 +199,8 @@ def test_current_worked_example(audit):
         json.loads((DATA / "table_sources.json").read_text(encoding="utf-8"))["tables"]
     )
     for row in report["maintainer_decisions"]:
-        assert row["missing_fields"] == ["edition", "table_or_clause"]
+        missing = ["edition", "table_or_clause"] if row["name"] in UNLOCATED else []
+        assert row["missing_fields"] == missing
         assert row["verification_status"] == "NOT_EVALUATED"
         assert row["required_evidence"]
         assert row["evidence"]
@@ -341,10 +350,9 @@ def test_record_cannot_override_computed_report_fields(audit, inputs):
         row["name"] != "synthetic_override.csv"
         for row in report["maintainer_decisions"]
     )
-    assert all(
-        row["missing_fields"] == ["edition", "table_or_clause"]
-        for row in report["maintainer_decisions"]
-    )
+    assert {
+        row["name"] for row in report["maintainer_decisions"] if row["missing_fields"]
+    } == UNLOCATED
 
 
 @pytest.mark.parametrize(

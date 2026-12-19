@@ -44,7 +44,7 @@ result = classifier.detect_hatch_maloperation(
 # Returns: {
 #     'is_hatch_incident': True,
 #     'confidence': 0.92,
-#     'reasoning': 'Text explicitly mentions engine room access hatch...',
+#     'reasoning': 'Hatch incident (about a hatch, door, cover or opening: ...',
 #     'matched_phrases': ['engine room access hatch left open']
 # }
 ```
@@ -55,7 +55,7 @@ result = classifier.detect_hatch_maloperation(
 
 **New Capabilities**:
 - ✅ **LLM-first detection** with regex fallback (configurable)
-- ✅ **Hybrid mode** combining LLM + regex for 95-98% accuracy
+- ✅ **Hybrid mode** using the model first and regex when it is unsure
 - ✅ **Detection method tracking** (llm, regex, hybrid)
 - ✅ **Confidence thresholds** for quality control
 - ✅ **Full backward compatibility** - existing code works unchanged
@@ -199,11 +199,14 @@ uv add worldenergydata --extra llm
 
 ### Detection Accuracy
 
-| Method | Precision | Recall | F1 Score |
-|--------|-----------|--------|----------|
-| **Regex Only** | 81.3% | 81.1% | 81.2% |
-| **LLM Only** | 93.1% | 95.6% | 94.3% |
-| **Hybrid (LLM + Regex)** | **94.5%** | **96.2%** | **95.3%** |
+No accuracy figures are published. Earlier versions of this page gave precision
+and recall "based on 5,000 incidents"; no such evaluation is in the repository,
+and the detector it described missed most clear hatch cases.
+
+What is tested: `facebook/bart-large-mnli` sorts all 23 hatch sentences and 20
+other sentences in `tests/unit/marine_safety/analysis/test_llm_classifier.py`
+correctly. The sentences were written for the test and are short, so this does
+not predict performance on real narratives. Check a sample of your own data.
 
 ### Processing Speed
 
@@ -337,7 +340,6 @@ is_hatch = analyzer.is_hatch_maloperation_incident(incident)
 
 ### Primary Model (Default)
 **facebook/bart-large-mnli**
-- ✅ Best accuracy for incident classification (85-90%)
 - ✅ Zero-shot capability (no training needed)
 - ✅ Multi-label support
 - ✅ Confidence scores
@@ -398,7 +400,6 @@ analyzer = HatchMaloperationAnalyzer(use_llm=False)
 3. `tests/modules/marine_safety/analysis/test_hatch_maloperation_integration.py` (420 lines)
 4. `tests/modules/marine_safety/analysis/conftest.py` (250 lines)
 5. `tests/modules/marine_safety/analysis/README_TESTS.md`
-6. `tests/modules/marine_safety/analysis/TEST_COVERAGE_SUMMARY.md`
 7. `docs/modules/marine_safety/LLM_INTEGRATION_GUIDE.md` (900+ lines)
 8. `docs/modules/marine_safety/INSTALLATION_LLM.md`
 9. `docs/modules/marine_safety/LLM_DOCUMENTATION_SUMMARY.md`

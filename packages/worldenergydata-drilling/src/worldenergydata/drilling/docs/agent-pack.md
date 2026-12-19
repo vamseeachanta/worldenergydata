@@ -21,7 +21,9 @@ Revision 7 retains the revision-4 cost contract and stronger arithmetic regressi
 for #1345, corrects row 50 to the historical code pin and qualifies C9 as a CPython output pin.
 The code revision and earlier evidence below remain historical pins; this revision does not refresh
 their source digests or qualify the duration model.
-Stale pin/enrollment checks remain tracked by #1804.
+The tests check that the pack and the map name the same revision and that every cited
+file and test exists. They do not compare the historical digests or line ranges with the
+current files (#1804). Three `TestBreakEven` tests reported below were replaced in #1345.
 Current model and calculator inputs are defined in [input-contracts.md](input-contracts.md).
 Revision 8 links that contract, which supersedes the historical input, sequence and empty-campaign
 findings below. The source pins, digests and method inventory retained here
