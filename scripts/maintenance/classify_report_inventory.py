@@ -125,6 +125,7 @@ def selection_rows(root, builder=BUILDER):
         add("build_lower_tertiary", f"{base}/{pattern}", gate)
     for sub, pattern, condition in (
         ("wells", "*_well.html", "wells/index.html"),
+        ("wells", "*_wells.html", "wells/index.html"),
         ("wells", "index.html", "wells/index.html"),
         ("assets", "*_assets.html", "assets"),
         ("norms", "*.html", "norms"),
