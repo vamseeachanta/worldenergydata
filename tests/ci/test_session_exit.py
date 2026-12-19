@@ -2,6 +2,7 @@
 
 import gc
 import importlib.util
+import weakref
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -39,3 +40,22 @@ def test_heap_freeze_moves_tracked_objects_out_of_collection():
     finally:
         gc.unfreeze()
 
+
+
+def test_collection_finish_freezes_the_collected_session():
+    conftest = _load_conftest()
+    try:
+        conftest.pytest_collection_finish(session=None)
+        assert gc.get_freeze_count() > 0
+        # A reference cycle made after the freeze is still collected.
+        class Node:
+            pass
+
+        made_later = Node()
+        made_later.self = made_later
+        alive = weakref.ref(made_later)
+        del made_later
+        gc.collect()
+        assert alive() is None
+    finally:
+        gc.unfreeze()

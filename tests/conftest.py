@@ -520,6 +520,18 @@ def _freeze_heap_before_interpreter_exit():
     gc.freeze()
 
 
+def pytest_collection_finish(session):
+    """Keep the collected session out of every later garbage collection.
+
+    Collection leaves each process with about 800,000 long-lived objects
+    (test modules, items, fixtures). Each full collection during the run, and
+    each explicit ``gc.collect()`` a test or library makes, re-scanned all of
+    them. Objects created by tests are not frozen and are collected as usual.
+    """
+    gc.collect()
+    gc.freeze()
+
+
 def pytest_configure(config):
     """Capture performance configuration and the initial tree state."""
     # Registered during configuration, so it runs after every exit handler
