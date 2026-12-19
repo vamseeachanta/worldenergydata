@@ -234,6 +234,7 @@ reports/lower_tertiary/lifecycle/tiber_lifecycle.html,current,scripts/build_page
 reports/lower_tertiary/lifecycle/wells/anchor_AP001_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/anchor_AP002_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/anchor_w6101_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/anchor_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A001_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A002_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A003_well.html,current,scripts/build_pages.py::build_lower_tertiary
@@ -242,9 +243,11 @@ reports/lower_tertiary/lifecycle/wells/big_foot_A006_well.html,current,scripts/b
 reports/lower_tertiary/lifecycle/wells/big_foot_A008_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A011-7102_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A011-7103_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/big_foot_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/cascade_chinook_CA006_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/cascade_chinook_CH002_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/cascade_chinook_CH004_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/cascade_chinook_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/index.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/jack_st_malo_PN001_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/jack_st_malo_PN002_well.html,current,scripts/build_pages.py::build_lower_tertiary
@@ -270,14 +273,17 @@ reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS009_well.html,current,scri
 reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS011_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS012_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS014_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/jack_st_malo_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/julia_DC101_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/julia_JU102_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/julia_JU104_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/julia_JU106_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/julia_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/shenandoah_SA007_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/shenandoah_SA008_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/shenandoah_SA009_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/shenandoah_SA010_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/shenandoah_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_SN105_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_SN109_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_SN110_well.html,current,scripts/build_pages.py::build_lower_tertiary
@@ -288,6 +294,7 @@ reports/lower_tertiary/lifecycle/wells/stones_SN208_well.html,current,scripts/bu
 reports/lower_tertiary/lifecycle/wells/stones_SN213_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_SN216_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_SN219_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/stones_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/well_lifecycle_template.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/portfolio_economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/shenandoah_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
