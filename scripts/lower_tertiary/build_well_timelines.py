@@ -12,15 +12,21 @@ a render-shaped ``WELL`` object stamped into ``well_lifecycle_template.html``
   - Production life band uses a **calendar-year scale** from first oil, with
     workover markers and a "today" marker.
 
+Each field also gets a well table (``<field_id>_wells.html``), and the
+wells index groups the timelines by field (#758).
+
 Usage
 -----
     python scripts/lower_tertiary/build_well_timelines.py
+    python scripts/lower_tertiary/build_well_timelines.py --tables-only
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+from html import escape
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -249,7 +255,7 @@ def facts_to_well(w: dict, field: dict, *, drilling_rows=()) -> dict:
         "sub": (
             f"API {w['api']} · {field.get('block', '')} · {field.get('operator', '')} · "
             f"{field.get('play', '')} — nested under the "
-            f"<a href=\"../{fid}_lifecycle.html\">{field['display_name']} field life-cycle</a>"
+            f'<a href="../{fid}_lifecycle.html">{field["display_name"]} field life-cycle</a>'
         ),
         "statusLabel": "Producing",
         "generated": GENERATED,
@@ -279,29 +285,176 @@ def render(well: dict) -> str:
     )
 
 
-def build_index(rows: list[dict]) -> str:
-    items = "\n".join(
-        f'      <li><a href="{r["file"]}">{r["title"]}</a><span>{r["cum"]}</span></li>'
-        for r in sorted(rows, key=lambda r: -r["cum_val"])
+_PAGE_CSS = """
+  body{{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef2f6;color:#0c1a28}}
+  @media (prefers-color-scheme:dark){{body{{background:#0a141f;color:#e8eef4}}}}
+  .w{{max-width:{width}px;margin:0 auto;padding:40px 16px}} h1{{font-size:26px;letter-spacing:-.02em;margin:0 0 4px}}
+  h2{{font-size:18px;margin:28px 0 8px;display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}}
+  h2 a.tbl{{font-size:13px;font-weight:600;color:#1f6fb2}}
+  p.sub,p.note{{color:#5a6b7b;margin:0 0 24px}} p.note{{font-size:12px;margin:16px 0 0}}
+  ul{{list-style:none;padding:0;margin:0;display:grid;gap:8px}}
+  li{{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;background:#fff;border:1px solid #d6e0ea;border-radius:10px;padding:14px 18px}}
+  @media (prefers-color-scheme:dark){{li{{background:#10202f;border-color:#24384b}} h2 a.tbl{{color:#7cb8ea}}}}
+  a{{font-weight:700;text-decoration:none;color:inherit}} li a{{font-size:16px}} li span{{font-family:ui-monospace,monospace;font-size:12px;color:#5a6b7b}}
+  nav.jump{{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:0 0 8px}} nav.jump a{{font-weight:600;color:#1f6fb2}}
+  @media (prefers-color-scheme:dark){{nav.jump a{{color:#7cb8ea}}}}
+  .scroll{{overflow-x:auto;background:#fff;border:1px solid #d6e0ea;border-radius:10px}}
+  @media (prefers-color-scheme:dark){{.scroll{{background:#10202f;border-color:#24384b}}}}
+  table{{border-collapse:collapse;width:100%;font-size:13px}}
+  th,td{{padding:8px 10px;border-bottom:1px solid #d6e0ea;text-align:left;white-space:nowrap}}
+  @media (prefers-color-scheme:dark){{th,td{{border-color:#24384b}}}}
+  th{{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5a6b7b}}
+  td.n,th.n{{text-align:right;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}}
+  td a{{color:#1f6fb2}} @media (prefers-color-scheme:dark){{td a{{color:#7cb8ea}}}}
+"""
+
+# (header, facts key, numeric?) for the per-field well table.
+TABLE_COLUMNS = (
+    ("Well", "slot", False),
+    ("API", "api", False),
+    ("Spud", "spud_date", False),
+    ("TD", "td_date", False),
+    ("Drill rig-days", "drilling_rig_days", True),
+    ("Complete rig-days", "completion_rig_days", True),
+    ("First oil", "first_oil", False),
+    ("Cum oil (MMbbl)", "cum_oil_mmbbl", True),
+    ("Workovers", "workovers", True),
+    ("Status", "status", False),
+)
+MISSING = "\u2014"
+
+
+def well_file(w: dict) -> str:
+    return f"{w['field_id']}_{w['slot']}_well.html"
+
+
+def field_table_file(field_id: str) -> str:
+    return f"{field_id}_wells.html"
+
+
+def wells_by_field(data: dict) -> dict[str, list[dict]]:
+    """Group the facts wells by field, in field display-name order.
+
+    Fails closed on a well whose field is not in the facts ``fields`` map.
+    """
+    fields = data["fields"]
+    grouped: dict[str, list[dict]] = {}
+    for w in data["wells"]:
+        if w["field_id"] not in fields:
+            raise ValueError(f"well {w.get('api')} has unknown field {w['field_id']!r}")
+        grouped.setdefault(w["field_id"], []).append(w)
+    order = sorted(grouped, key=lambda fid: fields[fid]["display_name"].casefold())
+    return {fid: grouped[fid] for fid in order}
+
+
+def table_cell(w: dict, key: str) -> str:
+    """Display text for one table cell; absent values show as a dash, never 0.
+
+    Rig-days of 0 are shown as a dash, the same rule the well page applies;
+    in the facts every zero comes with no TD date, so it is a gap, not a
+    zero-day well (#1062).
+    """
+    value = w.get(key)
+    if key == "workovers":
+        # Same split as the Workover card: abandonment labels are not workovers.
+        events = value or []
+        return str(sum(e.get("type") not in ABANDONMENT_LABELS for e in events))
+    if key in ("drilling_rig_days", "completion_rig_days"):
+        return f"{value:,g}" if value else MISSING
+    if value is None or value == "":
+        return MISSING
+    if key in ("spud_date", "td_date", "first_oil"):
+        return escape(_pretty(value))
+    if isinstance(value, (int, float)):
+        return f"{value:,g}"
+    return escape(str(value))
+
+
+def build_field_table(field_id: str, field: dict, wells: list[dict]) -> str:
+    """Per-field well table: one row per well, linked to its timeline page."""
+    name = escape(field["display_name"])
+    rows = sorted(wells, key=lambda w: (w.get("spud_date") or "9999", w["slot"]))
+    head = "".join(
+        f"<th{' class=n' if num else ''}>{escape(h)}</th>"
+        for h, _k, num in TABLE_COLUMNS
     )
+    body = []
+    for w in rows:
+        cells = []
+        for _h, key, num in TABLE_COLUMNS:
+            text = table_cell(w, key)
+            if key == "slot":
+                text = f'<a href="{escape(well_file(w))}">{text}</a>'
+            cells.append(f"<td{' class=n' if num else ''}>{text}</td>")
+        body.append("      <tr>" + "".join(cells) + "</tr>")
+    meta = " \u00b7 ".join(
+        escape(str(field[k]))
+        for k in ("block", "operator", "host", "play")
+        if field.get(k)
+    )
+    crumb = site_nav.crumb_for(
+        "field_wells", {"field_id": field_id, "field_name": field["display_name"]}
+    )
+    return f"""<meta charset="utf-8">
+<title>{name} wells</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>{_PAGE_CSS.format(width=1040)}</style>
+<div class="w">{crumb}<h1>{name} wells</h1>
+<p class="sub">{len(rows)} wells \u00b7 {meta} \u00b7 sorted by spud date \u00b7 <a href="index.html">all fields</a></p>
+<div class="scroll"><table>
+    <thead><tr>{head}</tr></thead>
+    <tbody>
+{chr(10).join(body)}
+    </tbody>
+</table></div>
+<p class="note">Sources: {escape(GENERATED)}. Rig-days are the workbook\u2019s drilling and completion days, not calendar spans. {MISSING} means the source has no value. Zero rig-days also show as {MISSING}, as on the well pages: in these facts every zero comes with no TD date (#1062). Workovers counts the same events as each well page\u2019s Workover card; temporary abandonment and plug and abandon are not counted.</p>
+</div>
+"""
+
+
+def build_index(data: dict) -> str:
+    """Wells index grouped by field, each group linking to its field table."""
+    fields = data["fields"]
+    groups = wells_by_field(data)
+    jump = " ".join(
+        f'<a href="#{escape(fid)}">{escape(fields[fid]["display_name"])}</a>'
+        for fid in groups
+    )
+    sections = []
+    for fid, wells in groups.items():
+        name = escape(fields[fid]["display_name"])
+        items = "\n".join(
+            f'      <li><a href="{escape(well_file(w))}">{name} \u00b7 {escape(w["slot"])}</a>'
+            f"<span>{(w.get('cum_oil_mmbbl') or 0):g} MMbbl</span></li>"
+            for w in sorted(wells, key=lambda w: -(w.get("cum_oil_mmbbl") or 0))
+        )
+        sections.append(
+            f'<h2 id="{escape(fid)}"><span>{name} \u00b7 {len(wells)} wells</span>'
+            f'<a class="tbl" href="{escape(field_table_file(fid))}">Well table \u2192</a></h2>\n'
+            f"<ul>\n{items}\n</ul>"
+        )
     return f"""<meta charset="utf-8">
 <title>Well Life-Cycle Timelines</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  body{{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef2f6;color:#0c1a28}}
-  @media (prefers-color-scheme:dark){{body{{background:#0a141f;color:#e8eef4}}}}
-  .w{{max-width:640px;margin:0 auto;padding:40px 24px}} h1{{font-size:26px;letter-spacing:-.02em;margin:0 0 4px}}
-  p.sub{{color:#5a6b7b;margin:0 0 24px}} ul{{list-style:none;padding:0;margin:0;display:grid;gap:8px}}
-  li{{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;background:#fff;border:1px solid #d6e0ea;border-radius:10px;padding:14px 18px}}
-  @media (prefers-color-scheme:dark){{li{{background:#10202f;border-color:#24384b}}}}
-  a{{font-weight:700;text-decoration:none;color:inherit;font-size:16px}} li span{{font-family:ui-monospace,monospace;font-size:12px;color:#5a6b7b}}
-</style>
+<style>{_PAGE_CSS.format(width=640)}</style>
 <div class="w">{site_nav.crumb_for("wells_index")}<h1>Well life-cycle timelines</h1>
-<p class="sub">Per-well granular deep-dives · draft tracers for #758 · sorted by cumulative oil</p>
-<ul>
-{items}
-</ul></div>
+<p class="sub">Per-well granular deep-dives \u00b7 {len(data["wells"])} wells in {len(groups)} fields \u00b7 grouped by field, sorted by cumulative oil</p>
+<nav class="jump">{jump}</nav>
+{chr(10).join(sections)}
+</div>
 """
+
+
+def write_tables(data: dict) -> None:
+    """Write the wells index and one well table per field from the facts."""
+    for fid, wells in wells_by_field(data).items():
+        name = field_table_file(fid)
+        (HERE / name).write_text(
+            build_field_table(fid, data["fields"][fid], wells), encoding="utf-8"
+        )
+        print(f"  wrote {name}  ({len(wells)} wells)")
+    (HERE / "index.html").write_text(build_index(data), encoding="utf-8")
+    print(f"  wrote index.html  ({len(data['wells'])} wells)")
 
 
 def _economics_context():
@@ -326,14 +479,23 @@ def _economics_context():
     return we, cfg, loader, rates_dir, revenue_map, field_facts, norms_path
 
 
-def main():
+def main(argv: list[str] | None = None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--tables-only",
+        action="store_true",
+        help="write only the wells index and per-field tables, not the well pages",
+    )
+    args = parser.parse_args([] if argv is None else argv)
     data = json.loads(FACTS.read_text(encoding="utf-8"))
+    if args.tables_only:
+        write_tables(data)
+        return
     fields = data["fields"]
     drilling_rows = load_benchmark_rows(DRILLING_CSV)
     we, econ_cfg, loader, rates_dir, revenue_map, field_facts, norms_path = (
         _economics_context()
     )
-    rows = []
     for w in data["wells"]:
         field = fields[w["field_id"]]
         well = facts_to_well(w, field, drilling_rows=drilling_rows)
@@ -352,7 +514,7 @@ def main():
         payload["norms"] = we.norms_comparison(w, w["field_id"], norms_path)
         payload["display"] = econ_cfg["display"]
         well["economics"] = payload
-        fname = f"{w['field_id']}_{w['slot']}_well.html"
+        fname = well_file(w)
         html = site_nav.inject_for(
             render(well),
             "well",
@@ -363,21 +525,11 @@ def main():
             },
         )
         (HERE / fname).write_text(html, encoding="utf-8")
-        cum = w.get("cum_oil_mmbbl") or 0
-        rows.append(
-            {
-                "file": fname,
-                "title": well["title"],
-                "cum": f"{cum:g} MMbbl",
-                "cum_val": cum,
-            }
-        )
         print(
             f"  wrote {fname}  (drill {w.get('drilling_rig_days')}/compl {w.get('completion_rig_days')} rig-days)"
         )
-    (HERE / "index.html").write_text(build_index(rows), encoding="utf-8")
-    print(f"  wrote index.html  ({len(rows)} wells)")
+    write_tables(data)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

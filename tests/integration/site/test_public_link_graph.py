@@ -74,6 +74,14 @@ def scoped_pages():
                 },
             )
         )
+    for fid, field in WELLS["fields"].items():
+        pages.append(
+            (
+                f"lifecycle/wells/{fid}_wells.html",
+                "field_wells",
+                {"field_id": fid, "field_name": field["display_name"]},
+            )
+        )
     for s in STAGES:
         pages.append(
             (
