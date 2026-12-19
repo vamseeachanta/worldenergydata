@@ -1,5 +1,10 @@
 # Plan for #403: feat(marketing): hurricane mooring risk-avoidance infographic from incident data
 
+> **Correction (2026-12-19, issue #2344):** the incident counts quoted in this plan
+> (65 records, 60 deaths and the per-file counts) come from invented sample files,
+> not real incidents. The infographic was withdrawn and the files were renamed to
+> `data/modules/marine_safety/synthetic/synthetic_*_incidents.csv`.
+
 > **Status:** plan-review
 > **Complexity:** T2
 > **Date:** 2026-05-12

@@ -58,20 +58,20 @@
       "modified": "2025-10-06"
     },
     {
-      "name": "fatality_incidents.csv",
-      "path": "input/fatality_incidents.csv",
+      "name": "synthetic_fatality_incidents.csv",
+      "path": "synthetic/synthetic_fatality_incidents.csv",
       "size_bytes": 3324,
       "modified": "2025-10-23"
     },
     {
-      "name": "foundering_incidents.csv",
-      "path": "input/foundering_incidents.csv",
+      "name": "synthetic_foundering_incidents.csv",
+      "path": "synthetic/synthetic_foundering_incidents.csv",
       "size_bytes": 2464,
       "modified": "2025-10-23"
     },
     {
-      "name": "hatch_incidents.csv",
-      "path": "input/hatch_incidents.csv",
+      "name": "synthetic_hatch_incidents.csv",
+      "path": "synthetic/synthetic_hatch_incidents.csv",
       "size_bytes": 4577,
       "modified": "2025-10-23"
     },

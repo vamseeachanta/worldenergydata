@@ -599,7 +599,6 @@ Every nonpassing node in the baseline is recorded below; dependency and database
 These shared-domain files mention the module and were discovered for follow-up; only the marine-safety-stats output node is executed here from the workflow file; complete cross-domain suites remain outside this revision's executed test set, C1, #2445.
 
 - [tests/workflows/test_durable_workflows.py:L178-L178]
-- [tests/modules/marketing/test_hurricane_mooring_risk_infographic.py:L18-L18]
 - [tests/test_query_api.py:L1-L1]
 - [tests/integration/test_data_symlink.py:L5-L5]
 - [tests/integration/cli/test_main_cli.py:L59-L59]

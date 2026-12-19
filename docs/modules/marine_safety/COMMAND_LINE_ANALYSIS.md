@@ -1,5 +1,12 @@
 # Marine Safety Incident Analysis - Command Line Interface
 
+> **Synthetic sample data (issue #2344).** The three sample incident files are
+> invented, not real events. They are kept in `data/modules/marine_safety/synthetic/`
+> as `synthetic_*_incidents.csv`, every row carries `data_status = synthetic`, and
+> the report loader and `marine-safety db seed` refuse them. Any count below that
+> comes from them (20, 15 and 30 rows, 65 in all) describes made-up rows, not
+> incidents; do not quote it.
+
 ## Overview
 
 The Marine Safety Incident Analysis module provides a complete command-line interface for analyzing marine incidents and generating professional HTML reports suitable for supervisor presentation.
@@ -46,12 +53,12 @@ Professional executive summary perfect for supervisor presentations:
    - Leading causes ranking
    - Detailed incident information
 
-## Sample Data Included
+## Synthetic Sample Data Included
 
-The module comes with realistic sample data (2024 incidents):
-- **30 hatch incidents** (20 actual + 10 non-incidents for validation)
-- **15 foundering events** (with fatality data)
-- **20 fatality incidents** (various causes)
+The module comes with invented sample rows, not real incidents (see the note above):
+- **30 synthetic hatch rows** (20 made-up events + 10 non-incidents for validation)
+- **15 synthetic foundering rows**
+- **20 synthetic fatality rows**
 
 ## Detection Methods
 
@@ -424,7 +431,7 @@ Reports include incident tables that can be copied/exported. For programmatic ac
 import pandas as pd
 from worldenergydata.marine_safety.analysis.incidents import HatchMaloperationAnalyzer
 
-df = pd.read_csv('data/modules/marine_safety/input/hatch_incidents.csv')
+df = pd.read_csv('data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv')
 analyzer = HatchMaloperationAnalyzer(use_llm=True)
 
 results = []
