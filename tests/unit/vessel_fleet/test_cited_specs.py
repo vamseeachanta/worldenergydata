@@ -64,6 +64,15 @@ def test_rounded_metric_figure_is_used_over_a_conversion_made_here(table):
     assert used["UNIT_AS_PRINTED"].tolist() == ["m"]
 
 
+def test_sheet_under_a_former_name_resolves_to_its_hull(table):
+    assert "Noble GreatWhite" not in set(table["HULL_NAME"])
+    bachmann = table[table["HULL_NAME"] == "Noble Claus Bachmann"]
+    assert set(bachmann["SHEET_NAME"]) == {"Noble GreatWhite"}
+    assert {"operating_draft_m", "displacement_t", "water_depth_rating_ft"} <= set(
+        bachmann["FIELD"]
+    )
+
+
 def test_unlabelled_draft_is_not_an_operating_draft(table):
     don = table[table["HULL_NAME"] == "Stena Don"]
     assert "operating_draft_m" not in set(don["FIELD"])

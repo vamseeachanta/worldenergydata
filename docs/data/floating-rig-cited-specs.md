@@ -34,6 +34,14 @@ The date read is the retrieval date in each owner's `manifest.yaml` under
 hosts cannot be reached from the session that built it. The extraction did not record
 page numbers, so `LOCATOR` names the section of the sheet. The sheets are one or two pages.
 
+## Licence and reuse
+
+No owner sheet states a licence, and no extraction manifest records one. The table holds
+factual specification values with their citations. It does not hold the sheets, which are
+kept outside this repository and are not redistributed. Permission to redistribute the sheets
+has not been established. A consumer should cite the owner sheet named in `SOURCE_URL`
+for each value.
+
 ## Rules
 
 - **Operating draft.** A draft is an operating draft only when the sheet labels it so.
@@ -65,7 +73,9 @@ This table does not take those estimates.
 
 ## Joining to the study
 
-A BSEE rig name links to a hull through `rig_name_links.csv` (`RIG_NAME` → `HULL_NAME`).
+A sheet issued under a former name is filed under its current hull through
+`rig_name_links.csv`; `SHEET_NAME` keeps the name printed on the sheet. Noble GreatWhite is
+filed under Noble Claus Bachmann this way. A BSEE rig name links to a hull through `rig_name_links.csv` (`RIG_NAME` → `HULL_NAME`).
 `cited_specs.used_values()` gives one row per hull, with one column per field. The digitalmodel
 riser fleet study copies `drilling_rigs.csv`. It picks these values up only once its refresh
 reads this table, or once the values are written into `drilling_rigs.csv`. Neither is done here.

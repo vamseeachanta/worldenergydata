@@ -305,6 +305,13 @@ def build(spec_root: Path = SPEC_ROOT, curated: Path = CURATED) -> pd.DataFrame:
     by_key = {
         rig_key(h): row for h, row in zip(hulls["HULL_NAME"], hulls.to_dict("records"))
     }
+    # A sheet may use a former name; the sourced name links resolve it to its hull.
+    links_file = curated / "rig_name_links.csv"
+    if links_file.exists():
+        links = pd.read_csv(links_file, dtype=str, keep_default_na=False)
+        for rig_name, hull_name in zip(links["RIG_NAME"], links["HULL_NAME"]):
+            if hull_name and rig_key(hull_name) in by_key:
+                by_key.setdefault(rig_key(rig_name), by_key[rig_key(hull_name)])
     rows: list[dict] = []
     for spec_file in sorted(spec_root.glob("*/extracted_specs.yaml")):
         owner = spec_file.parent.name
