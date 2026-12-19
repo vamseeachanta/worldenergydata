@@ -71,27 +71,63 @@ def test_curated_table_is_canonical_csv():
 def test_pinned_sample_loads_unchanged():
     rows = fo.load_observations(path=SAMPLE, today=TODAY)
     assert [r["OBSERVATION_ID"] for r in rows] == [
-        "syn-reported", "syn-range", "syn-derived", "syn-todo"
+        "syn-reported",
+        "syn-range",
+        "syn-derived",
+        "syn-todo",
     ]
     reported, ranged, derived, todo = rows
     assert (reported["OPEX_VALUE"], reported["UNIT"], reported["CURRENCY"]) == (
-        "1234.5", "mm_per_year", "USD"
+        "1234.5",
+        "mm_per_year",
+        "USD",
     )
-    assert (ranged["OPEX_LOW"], ranged["OPEX_HIGH"], ranged["MONEY_YEAR"]) == ("12", "18.5", "2020")
+    assert (ranged["OPEX_LOW"], ranged["OPEX_HIGH"], ranged["MONEY_YEAR"]) == (
+        "12",
+        "18.5",
+        "2020",
+    )
     assert derived["DERIVATION"].startswith("OPEX_VALUE = 1234.5 /")
     assert not any(todo[c] for c in fo.VALUE_COLUMNS)
 
 
 def test_select_requires_one_unit_currency_scope_and_basis():
     rows = fo.load_observations(path=SAMPLE, today=TODAY)
-    picked = fo.select(rows, unit="per_boe", currency="USD", cost_scope="production", price_basis="nominal")
+    picked = fo.select(
+        rows,
+        unit="per_boe",
+        currency="USD",
+        cost_scope="production",
+        price_basis="nominal",
+    )
     assert [r["OBSERVATION_ID"] for r in picked] == ["syn-derived"]
-    assert fo.select(rows, unit="per_boe", currency="GBP", cost_scope="lifting", price_basis="real",
-                     asset_scope="hub")[0]["OBSERVATION_ID"] == "syn-range"
+    assert (
+        fo.select(
+            rows,
+            unit="per_boe",
+            currency="GBP",
+            cost_scope="lifting",
+            price_basis="real",
+            asset_scope="hub",
+        )[0]["OBSERVATION_ID"]
+        == "syn-range"
+    )
     with pytest.raises(ValueError):
-        fo.select(rows, unit="usd_per_boe", currency="USD", cost_scope="production", price_basis="nominal")
+        fo.select(
+            rows,
+            unit="usd_per_boe",
+            currency="USD",
+            cost_scope="production",
+            price_basis="nominal",
+        )
     with pytest.raises(ValueError):
-        fo.select(rows, unit="per_boe", currency="usd", cost_scope="production", price_basis="nominal")
+        fo.select(
+            rows,
+            unit="per_boe",
+            currency="usd",
+            cost_scope="production",
+            price_basis="nominal",
+        )
 
 
 def test_cli_validates_a_given_file(capsys):
@@ -106,7 +142,11 @@ def test_cli_validates_a_given_file(capsys):
     ("oid", "changes", "message"),
     [
         ("syn-todo", {"OPEX_VALUE": "10"}, "todo row carries no value"),
-        ("syn-reported", {"QUOTED_TEXT": "Field A costs were high."}, "not found in QUOTED_TEXT"),
+        (
+            "syn-reported",
+            {"QUOTED_TEXT": "Field A costs were high."},
+            "not found in QUOTED_TEXT",
+        ),
         ("syn-reported", {"DERIVATION": "x"}, "mark it derived"),
         ("syn-derived", {"DERIVATION": ""}, "must show its derivation"),
         ("syn-reported", {"PAGE_REFERENCE": ""}, "PAGE_REFERENCE is required"),
@@ -118,7 +158,11 @@ def test_cli_validates_a_given_file(capsys):
         ("syn-range", {"MONEY_YEAR": ""}, "MONEY_YEAR"),
         ("syn-range", {"OPEX_HIGH": ""}, "needs both"),
         ("syn-range", {"OPEX_LOW": "19", "QUOTED_TEXT": "from 19 to 18.5"}, "exceeds"),
-        ("syn-range", {"OPEX_VALUE": "20", "QUOTED_TEXT": "12 to 18.5, 20"}, "outside its range"),
+        (
+            "syn-range",
+            {"OPEX_VALUE": "20", "QUOTED_TEXT": "12 to 18.5, 20"},
+            "outside its range",
+        ),
         ("syn-reported", {"OPEX_VALUE": "-1234.5"}, "positive"),
         ("syn-reported", {"SOURCE_URL": "http://example.invalid/ar-2022.pdf"}, "https"),
         ("syn-reported", {"ACCESSED_DATE": "2027-01-01"}, "full past date"),
