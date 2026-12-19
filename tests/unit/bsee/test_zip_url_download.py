@@ -70,7 +70,9 @@ def _zip_bytes():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("SampleRawData/", "")
-        archive.writestr("SampleRawData/mv_one.txt", "API,NAME\n1,Caf\xe9\n".encode("latin-1"))
+        archive.writestr(
+            "SampleRawData/mv_one.txt", "API,NAME\n1,Caf\xe9\n".encode("latin-1")
+        )
         archive.writestr("SampleRawData/mv_two.txt", "X\n5\n6\n")
     return buffer.getvalue()
 
