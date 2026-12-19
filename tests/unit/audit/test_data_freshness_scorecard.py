@@ -315,7 +315,7 @@ def test_generated_scorecard_fixture_consistency(tmp_path: Path):
 
 
 def test_committed_scorecard_row_schema_and_fixture_consistency():
-    """Legacy row keys match scorecard commit 632f2a93e0cd0d38d15d0da7314cc87ce783b306."""
+    """Every committed row carries the legacy keys plus fixture readiness."""
     root = Path(__file__).resolve().parents[3]
     scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
     legacy_keys = frozenset(
@@ -335,9 +335,30 @@ def test_committed_scorecard_row_schema_and_fixture_consistency():
     fixture_keys = legacy_keys | {"fixture_readiness"}
     row_schemas = {frozenset(entry) for entry in scorecard["modules"].values()}
 
-    assert row_schemas in ({legacy_keys}, {fixture_keys})
-    if row_schemas == {fixture_keys}:
-        _assert_fixture_consistency(root, scorecard)
+    # The committed scorecard was regenerated with fixture readiness on every
+    # row (issue 928), so a legacy row without the key is now drift.
+    assert row_schemas == {fixture_keys}, sorted(map(sorted, row_schemas))
+    _assert_fixture_consistency(root, scorecard)
+
+
+def test_committed_landman_row_matches_manifest_without_live_freshness():
+    """Landman stays fixture-free and non-live until issue 924 ships a fixture."""
+    root = Path(__file__).resolve().parents[3]
+    scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
+    manifest = yaml.safe_load((root / "module-manifest.yaml").read_text())
+    entry = next(row for row in manifest["modules"] if row["id"] == "landman")
+    row = scorecard["modules"]["landman"]
+
+    assert row["catalog_status"] == entry["catalog_status"]
+    assert row["in_scheduler"] == entry["in_scheduler"]
+    assert row["public_cli"] == entry["public_cli"]
+    assert row["fixture_readiness"] == (
+        "packaged" if entry.get("fixture_catalog") else "none"
+    )
+    # A packaged synthetic fixture never counts as live-source freshness.
+    assert row["freshness_status"] in {"missing", "unknown"}
+    assert row["dataset_count"] == row["record_count"] == 0
+    assert row["last_refresh"] is None
 
 
 def test_markdown_has_fixture_readiness_value_per_row(tmp_path: Path):
