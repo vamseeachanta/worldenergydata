@@ -1,5 +1,5 @@
 """
-Tests for EnigmaCalibrator — data-driven ENIGMA risk score calibration.
+Tests for SafetyCalibrator — data-driven Safety Analysis risk score calibration.
 
 Covers:
     TestSyntheticDataFrame  (14 tests)
@@ -30,13 +30,13 @@ from worldenergydata.safety_analysis import calibrator as calibrator_module
 from worldenergydata.safety_analysis.calibrator import (
     CalibrationRecord,
     CalibrationReport,
-    EnigmaCalibrator,
+    SafetyCalibrator,
 )
 from worldenergydata.safety_analysis.skill import (
     _VALID_ASSET_TYPES,
     _VALID_SCENARIOS,
-    EnigmaResult,
-    enigma_safety_analysis,
+    SafetyResult,
+    analyze_safety,
 )
 
 # ---------------------------------------------------------------------------
@@ -46,12 +46,12 @@ from worldenergydata.safety_analysis.skill import (
 
 @pytest.fixture()
 def synthetic_df() -> pd.DataFrame:
-    return EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=200)
+    return SafetyCalibrator.synthetic_hse_dataframe(n_incidents=200)
 
 
 @pytest.fixture()
-def fitted_calibrator(synthetic_df: pd.DataFrame) -> EnigmaCalibrator:
-    calibrator = EnigmaCalibrator()
+def fitted_calibrator(synthetic_df: pd.DataFrame) -> SafetyCalibrator:
+    calibrator = SafetyCalibrator()
     calibrator.fit(synthetic_df)
     return calibrator
 
@@ -63,7 +63,7 @@ def fitted_calibrator(synthetic_df: pd.DataFrame) -> EnigmaCalibrator:
 
 class TestSyntheticDataFrame:
     def test_returns_dataframe(self) -> None:
-        df = EnigmaCalibrator.synthetic_hse_dataframe()
+        df = SafetyCalibrator.synthetic_hse_dataframe()
         assert isinstance(df, pd.DataFrame)
 
     def test_has_required_columns(self, synthetic_df: pd.DataFrame) -> None:
@@ -74,7 +74,7 @@ class TestSyntheticDataFrame:
         assert len(synthetic_df) == 200
 
     def test_n_incidents_parameter_respected(self) -> None:
-        df = EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=50)
+        df = SafetyCalibrator.synthetic_hse_dataframe(n_incidents=50)
         assert len(df) == 50
 
     def test_incident_type_values_valid(self, synthetic_df: pd.DataFrame) -> None:
@@ -92,7 +92,7 @@ class TestSyntheticDataFrame:
         test inputs, not engineering limits or measured incident frequencies.
         """
         allowed = {"OPERATOR-A", "OPERATOR-B", "OPERATOR-C", "OPERATOR-D", "OPERATOR-E"}
-        df = EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=n_incidents)
+        df = SafetyCalibrator.synthetic_hse_dataframe(n_incidents=n_incidents)
 
         assert len(df) == n_incidents
         assert df["operator"].notna().all()
@@ -121,14 +121,14 @@ class TestSyntheticDataFrame:
         Issue #1240 (2026) requires the same codename convention for every row.
         These row counts are test inputs, not engineering acceptance limits.
         """
-        df = EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=n_incidents)
+        df = SafetyCalibrator.synthetic_hse_dataframe(n_incidents=n_incidents)
         assert len(df) == n_incidents
         assert df["operator"].str.fullmatch(r"OPERATOR-[A-E]").all()
 
     def test_synthetic_output_is_reproducible(self) -> None:
         """A fixed internal seed must reproduce the complete frame, labels included."""
-        first = EnigmaCalibrator.synthetic_hse_dataframe()
-        second = EnigmaCalibrator.synthetic_hse_dataframe()
+        first = SafetyCalibrator.synthetic_hse_dataframe()
+        second = SafetyCalibrator.synthetic_hse_dataframe()
         pd.testing.assert_frame_equal(first, second)
 
     def test_csv_preserves_operator_codenames(self, synthetic_df: pd.DataFrame) -> None:
@@ -145,39 +145,39 @@ class TestSyntheticDataFrame:
 
 class TestFit:
     def test_fit_returns_self(self, synthetic_df: pd.DataFrame) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         result = calibrator.fit(synthetic_df)
         assert result is calibrator
 
     def test_fitted_flag_true_after_fit(self, synthetic_df: pd.DataFrame) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         calibrator.fit(synthetic_df)
         assert calibrator._fitted is True
 
     def test_fit_empty_dataframe_does_not_crash(self) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         calibrator.fit(pd.DataFrame())
         assert calibrator._fitted is True
 
     def test_fit_missing_equipment_type_column_uses_fallback(self) -> None:
-        df = EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=100)
+        df = SafetyCalibrator.synthetic_hse_dataframe(n_incidents=100)
         df = df.drop(columns=["equipment_type"])
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         calibrator.fit(df)
         assert calibrator._fitted is True
 
     def test_calibrated_matrix_nonempty_after_fit(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         assert len(fitted_calibrator._calibrated_matrix) > 0
 
     def test_calibration_report_before_fit_raises_runtime_error(self) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         with pytest.raises(RuntimeError, match="fit\\(\\)"):
             calibrator.calibration_report()
 
     def test_fit_twice_overwrites_state(self, synthetic_df: pd.DataFrame) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         calibrator.fit(synthetic_df)
         first_report = calibrator.calibration_report()
         calibrator.fit(synthetic_df)
@@ -185,9 +185,9 @@ class TestFit:
         assert second_report.total_incidents_used == first_report.total_incidents_used
 
     def test_fit_without_incident_date_column(self) -> None:
-        df = EnigmaCalibrator.synthetic_hse_dataframe(n_incidents=100)
+        df = SafetyCalibrator.synthetic_hse_dataframe(n_incidents=100)
         df = df.drop(columns=["incident_date"])
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         calibrator.fit(df)
         assert calibrator._fitted is True
 
@@ -199,30 +199,30 @@ class TestFit:
 
 class TestCalibrationReport:
     def test_returns_calibration_report_instance(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         assert isinstance(report, CalibrationReport)
 
     def test_total_incidents_used_positive(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         assert report.total_incidents_used > 0
 
-    def test_years_covered_positive(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_years_covered_positive(self, fitted_calibrator: SafetyCalibrator) -> None:
         report = fitted_calibrator.calibration_report()
         assert report.years_covered > 0.0
 
     def test_records_is_list_of_calibration_records(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         assert isinstance(report.records, list)
         assert all(isinstance(r, CalibrationRecord) for r in report.records)
 
     def test_each_record_has_required_attributes(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         for rec in report.records:
@@ -233,7 +233,7 @@ class TestCalibrationReport:
             assert hasattr(rec, "data_driven")
 
     def test_calibrated_score_in_valid_range(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         for rec in report.records:
@@ -243,13 +243,13 @@ class TestCalibrationReport:
             )
 
     def test_coverage_pct_in_valid_range(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         assert 0.0 <= report.coverage_pct <= 100.0
 
     def test_to_dataframe_returns_dataframe_with_expected_columns(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         report = fitted_calibrator.calibration_report()
         df = report.to_dataframe()
@@ -272,24 +272,24 @@ class TestCalibrationReport:
 
 class TestRiskScore:
     def test_returns_tuple_of_float_and_bool(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         score, is_driven = fitted_calibrator.risk_score("riser", "corrosion")
         assert isinstance(score, float)
         assert isinstance(is_driven, bool)
 
-    def test_score_in_valid_range(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_score_in_valid_range(self, fitted_calibrator: SafetyCalibrator) -> None:
         score, _ = fitted_calibrator.risk_score("riser", "corrosion")
         assert 0.0 <= score <= 1.0
 
     def test_without_fit_returns_rule_based_score(self) -> None:
-        calibrator = EnigmaCalibrator()
+        calibrator = SafetyCalibrator()
         score, is_driven = calibrator.risk_score("platform", "fire_explosion")
         assert not is_driven
         assert 0.0 <= score <= 1.0
 
     def test_with_fit_some_combos_are_data_driven(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         found_data_driven = False
         for asset_type in _VALID_ASSET_TYPES:
@@ -302,8 +302,8 @@ class TestRiskScore:
                 break
         assert found_data_driven, "Expected at least one data-driven combo after fit"
 
-    def test_risk_level_consistent_with_enigma_thresholds(
-        self, fitted_calibrator: EnigmaCalibrator
+    def test_risk_level_consistent_with_safety_analysis_thresholds(
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         from worldenergydata.safety_analysis.skill import _risk_level_from_score
 
@@ -320,11 +320,11 @@ class TestRiskScore:
 
 
 class TestAssess:
-    def test_returns_dict(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_returns_dict(self, fitted_calibrator: SafetyCalibrator) -> None:
         result = fitted_calibrator.assess("platform", "fire_explosion")
         assert isinstance(result, dict)
 
-    def test_dict_has_required_keys(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_dict_has_required_keys(self, fitted_calibrator: SafetyCalibrator) -> None:
         result = fitted_calibrator.assess("platform", "fire_explosion")
         required = {
             "asset_type",
@@ -336,18 +336,18 @@ class TestAssess:
         }
         assert required.issubset(set(result.keys()))
 
-    def test_data_driven_key_present(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_data_driven_key_present(self, fitted_calibrator: SafetyCalibrator) -> None:
         result = fitted_calibrator.assess("riser", "overpressure")
         assert "data_driven" in result
 
     def test_confidence_is_valid_label(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         result = fitted_calibrator.assess("vessel", "corrosion")
         assert result["confidence"] in {"high", "medium", "low"}
 
     def test_works_for_all_six_asset_types(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         for asset_type in _VALID_ASSET_TYPES:
             result = fitted_calibrator.assess(asset_type, "fatigue")
@@ -361,22 +361,22 @@ class TestAssess:
 
 
 class TestCalibratedMatrix:
-    def test_returns_dataframe(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_returns_dataframe(self, fitted_calibrator: SafetyCalibrator) -> None:
         df = fitted_calibrator.calibrated_matrix_df()
         assert isinstance(df, pd.DataFrame)
 
     def test_row_index_is_asset_types(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         df = fitted_calibrator.calibrated_matrix_df()
         assert set(df.index) == set(_VALID_ASSET_TYPES)
 
-    def test_columns_are_scenarios(self, fitted_calibrator: EnigmaCalibrator) -> None:
+    def test_columns_are_scenarios(self, fitted_calibrator: SafetyCalibrator) -> None:
         df = fitted_calibrator.calibrated_matrix_df()
         assert set(df.columns) == set(_VALID_SCENARIOS)
 
     def test_all_values_in_valid_range(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         df = fitted_calibrator.calibrated_matrix_df()
         assert df.shape == (6, 6)
@@ -390,24 +390,22 @@ class TestCalibratedMatrix:
 
 
 class TestIntegrationWithSkill:
-    def test_enigma_safety_analysis_accepts_calibrator(
-        self, fitted_calibrator: EnigmaCalibrator
+    def test_analyze_safety_accepts_calibrator(
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
-        result = enigma_safety_analysis(
-            "riser", "corrosion", calibrator=fitted_calibrator
-        )
+        result = analyze_safety("riser", "corrosion", calibrator=fitted_calibrator)
         assert result is not None
 
-    def test_result_is_enigma_result_instance(
-        self, fitted_calibrator: EnigmaCalibrator
+    def test_result_is_safety_analysis_result_instance(
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
-        result = enigma_safety_analysis(
+        result = analyze_safety(
             "platform", "fire_explosion", calibrator=fitted_calibrator
         )
-        assert isinstance(result, EnigmaResult)
+        assert isinstance(result, SafetyResult)
 
     def test_risk_score_differs_from_uncalibrated_when_data_driven(
-        self, fitted_calibrator: EnigmaCalibrator
+        self, fitted_calibrator: SafetyCalibrator
     ) -> None:
         # Find at least one combo that is data-driven
         target_asset, target_scenario = None, None
@@ -422,8 +420,8 @@ class TestIntegrationWithSkill:
 
         assert target_asset is not None, "No data-driven combo found after fit"
 
-        uncalibrated = enigma_safety_analysis(target_asset, target_scenario)
-        calibrated = enigma_safety_analysis(
+        uncalibrated = analyze_safety(target_asset, target_scenario)
+        calibrated = analyze_safety(
             target_asset, target_scenario, calibrator=fitted_calibrator
         )
         # The calibrated score blends data with rule-based, so it may differ

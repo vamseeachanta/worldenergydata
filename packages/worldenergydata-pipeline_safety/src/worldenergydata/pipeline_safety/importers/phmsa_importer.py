@@ -188,6 +188,28 @@ def _safe_int(value: Any) -> int | None:
     return int(number)
 
 
+def _safe_count(value: Any) -> int | None:
+    """Number of persons: missing stays unknown; a negative count raises."""
+    count = _safe_int(value)
+    if count is not None and count < 0:
+        raise ValueError("consequence count must be nonnegative")
+    return count
+
+
+def _count_capacity(column: Any, dialect: Any) -> int:
+    """Largest integer that ``column`` stores in the connected database.
+
+    SQLite stores any integer column in up to 8 bytes
+    (https://www.sqlite.org/datatype3.html). Elsewhere the limit follows the column
+    type that the dialect emits: BIGINT has 8 bytes and INTEGER 4, as in
+    https://www.postgresql.org/docs/current/datatype-numeric.html. A type that is
+    not known here gets the 4-byte limit, which is the smaller of the two.
+    """
+    if dialect.name == "sqlite" or column.type.compile(dialect=dialect) == "BIGINT":
+        return 2**63 - 1
+    return 2**31 - 1
+
+
 def _safe_float(value: Any) -> float | None:
     """Missing stays unknown; malformed and explicit non-finite tokens raise."""
     if pd.isna(value) or (isinstance(value, str) and not value.strip()):
@@ -239,11 +261,9 @@ def _sum_columns(row: pd.Series, columns: list[str]) -> int | None:
     """A total is known only when every requested consequence count is known."""
     if not columns:
         return None
-    values = [_safe_int(_get_col(row, col)) for col in columns]
+    values = [_safe_count(_get_col(row, col)) for col in columns]
     if any(value is None for value in values):
         return None
-    if any(value < 0 for value in values):
-        raise ValueError("consequence count must be nonnegative")
     return sum(values)
 
 
@@ -395,9 +415,17 @@ class PHMSAImporter:
     ) -> list[dict[str, Any]]:
         """Normalize rows; count those that cannot be parsed or lack a field."""
         valid = []
+        dialect = self.db_session.get_bind().dialect
+        capacities = {
+            field: _count_capacity(PipelineIncident.__table__.c[field], dialect)
+            for field in ("fatalities", "injuries")
+        }
         for idx, row in rows.iterrows():
             try:
                 normalized = self._normalize_row(row, pipeline_type, era)
+                for field, capacity in capacities.items():
+                    if (normalized[field] or 0) > capacity:
+                        raise ValueError(f"{field} exceeds the database column limit")
             except (ValueError, TypeError, OverflowError) as exc:
                 logger.debug(
                     "Normalization error in %s row %s: %s",
@@ -549,10 +577,10 @@ class PHMSAImporter:
         loc = MID_LOCATION_COLUMNS
 
         # Fatalities and injuries - check both old and transitional names
-        fatalities = _safe_int(_get_col(row, "FAT"))
+        fatalities = _safe_count(_get_col(row, "FAT"))
         if fatalities is None:
             fatalities = _sum_columns(row, FATALITY_COLUMNS)
-        injuries = _safe_int(_get_col(row, "INJ"))
+        injuries = _safe_count(_get_col(row, "INJ"))
         if injuries is None:
             injuries = _sum_columns(row, INJURY_COLUMNS)
 
@@ -598,8 +626,8 @@ class PHMSAImporter:
         raw_report = _safe_str(_get_col(row, "RPTID"))
         report_number = f"{pipeline_type}_{raw_report}" if raw_report else None
 
-        fatalities = _safe_int(_get_col(row, "FAT"))
-        injuries = _safe_int(_get_col(row, "INJ"))
+        fatalities = _safe_count(_get_col(row, "FAT"))
+        injuries = _safe_count(_get_col(row, "INJ"))
 
         return {
             "report_number": report_number,

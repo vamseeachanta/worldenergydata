@@ -249,6 +249,12 @@ def render_report_html(facts) -> str:
             for key, value in facts["pre_tax_metrics"].items()
         ],
     )
+    costs = (facts.get("cashflow_basis") or {}).get("applied_costs_usd", {})
+    drilling_note = (
+        "Drilling capital uses the supplied monthly drilling days and the default FDAS rig rate."
+        if costs.get("drilling_capex")
+        else "Explicit drilling and development capital inputs are not supplied."
+    )
     url = str(source["url"])
     citation = _escape(url)
     if urlsplit(url).scheme in {"http", "https"}:
@@ -303,7 +309,7 @@ NOT a UK investment NPV. After-tax UK fiscal treatment is deferred to
 <section><h2>Concept screening</h2><p>Sparse metadata; relative screening is a chain-wiring demonstration, not a field-development recommendation.
 Water depth (m): {_display(facts['field_concept'].get('water_depth_m'))}.</p><div class="table-wrap">{concepts}</div></section>
 <section><h2>Pre-tax metrics</h2>{metrics}<p>The assumed oil price is an input scenario, not a fetched market quote.
-Explicit drilling and development capital inputs are not supplied. These cashflows cannot establish project value.</p>
+{drilling_note} These cashflows cannot establish project value.</p>
 {_cashflow_basis_html(facts.get('cashflow_basis'))}</section>
 <section><details><summary>Input echo</summary><pre>{echo}</pre></details></section>
 <footer><p>{citation} · {_escape(source['licence'])}</p><p>Refresh timestamp: {timestamp}</p>

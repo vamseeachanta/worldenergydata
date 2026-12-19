@@ -5,6 +5,13 @@ concept screening and pre-tax cashflow chain. The registered workflow uses only
 a bundled synthetic CSV and requires no network, credentials or licensed solver.
 The report is self-contained HTML with inline CSS and Python-generated SVG.
 
+Supply active drilling days by `YYYY-MM` under
+`report.drilling_timeline.drilling_monthly`. The chain requires drilling in
+at least one month and rejects empty production. Both example inputs assume ten
+drilling days in the preceding December for illustration. Replace these
+scenario values with the intended timeline, including any pre-production
+months. Live NSTA production does not establish drilling activity.
+
 ## Offline regeneration
 
 Run from the repository root in the declared workspace environment:
@@ -76,15 +83,17 @@ Sparse concept rankings demonstrate wiring, not a field-development recommendati
 The facts and HTML disclose the development system, its classification or
 unknown-depth fallback, variable opex rate, assumed first oil (the first selected
 observation, not the field's historical start), cashflow window and applied cost
-totals. Unknown depth uses the existing `subsea15` fallback with 12 USD/bbl
-variable opex. Explicit capital inputs are absent, but this fallback applies a
-default host term and adds assumed pre-production months. The existing engine
-incorrectly carries `HOST_CAPEX_MM = 300` into USD without scaling, applying
-300 USD rather than 300 million USD. The report exposes this defect; it does
-not establish a development cost or project value. The repair is recorded in
+totals. Drilling capital uses the FDAS loaded rig day rate. The offline example
+charges 10 days at 0.6 million USD/day, or 6,000,000 USD. Unknown depth uses
+the existing `subsea15` fallback with 12 USD/bbl variable opex. This fallback
+also applies a default host term and adds assumed pre-production months.
+The engine currently applies only 300 USD for the 300 million USD host
+assumption (`HOST_CAPEX_MM = 300`). The report discloses this scaling error.
+The repair is tracked in
 [the capital-scale follow-on](../../../docs/data-sources/ukcs/host-capex-scale-follow-up.md).
 
-The retained live report's disclosure update uses its committed normalized
+The retained live report predates the required drilling timeline and excludes
+drilling capital. Its disclosure update uses its committed normalized
 production observations and original source evidence, without a new download.
 Its production and cashflow totals and original refresh timestamp are preserved.
 Future shared citation-panel adoption is tracked in

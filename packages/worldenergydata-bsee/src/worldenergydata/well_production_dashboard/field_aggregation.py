@@ -29,7 +29,10 @@ from worldenergydata.bsee.reports.comprehensive.aggregators.field_aggregator_enh
     FieldAggregator as BSEEAggregator,
 )
 from worldenergydata.bsee.reports.comprehensive.models import Field, Lease, Well
-from worldenergydata.common.finance import net_present_value
+from worldenergydata.common.finance import (
+    internal_rate_of_return,
+    net_present_value,
+)
 
 # Import visualization components
 try:
@@ -788,29 +791,11 @@ class FieldEconomicSummary:
             cash_flows: Cash flow series
 
         Returns:
-            IRR as decimal
+            IRR as decimal; 0.0, with a logged warning, when there is no unique one
         """
-        # Simple IRR approximation using numpy
         try:
-            # Convert to numpy array
-            cf_array = cash_flows.values
-
-            # Use Newton's method to find IRR
-            irr = 0.1  # Initial guess
-            for _ in range(100):  # Max iterations
-                npv = net_present_value(cf_array, irr)
-                npv_prime = sum(
-                    -i * cf / (1 + irr) ** (i + 1) for i, cf in enumerate(cf_array)
-                )
-
-                if abs(npv) < 0.01:  # Convergence threshold
-                    break
-
-                if npv_prime != 0:
-                    irr = irr - npv / npv_prime
-
-            return irr
-        except Exception as e:
+            return internal_rate_of_return(cash_flows.values)
+        except ValueError as e:
             logger.warning(f"IRR calculation failed: {e}")
             return 0.0
 

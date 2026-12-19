@@ -47,11 +47,11 @@ from worldenergydata.safety_analysis.adapters import (
 
 # Calibrator
 from worldenergydata.safety_analysis.calibrator import (
-    HSE_TO_ENIGMA_MAP,
+    HSE_TO_SAFETY_MAP,
     MIN_INCIDENTS_FOR_CALIBRATION,
     CalibrationRecord,
     CalibrationReport,
-    EnigmaCalibrator,
+    SafetyCalibrator,
 )
 from worldenergydata.safety_analysis.config import AnalysisConfig
 from worldenergydata.safety_analysis.constants import (
@@ -126,21 +126,21 @@ from worldenergydata.safety_analysis.risk_index import (
 # Skill
 from worldenergydata.safety_analysis.skill import (
     SKILL_NAME,
-    EnigmaResult,
-    enigma_safety_analysis,
+    SafetyResult,
+    analyze_safety,
 )
 
 __version__ = "0.1.0"
 __all__ = [
     # Calibrator
-    "EnigmaCalibrator",
+    "SafetyCalibrator",
     "CalibrationReport",
     "CalibrationRecord",
-    "HSE_TO_ENIGMA_MAP",
+    "HSE_TO_SAFETY_MAP",
     "MIN_INCIDENTS_FOR_CALIBRATION",
     # Skill
-    "enigma_safety_analysis",
-    "EnigmaResult",
+    "analyze_safety",
+    "SafetyResult",
     "SKILL_NAME",
     # Config
     "AnalysisConfig",

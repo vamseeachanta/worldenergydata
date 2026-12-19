@@ -87,14 +87,11 @@ class Ukcs:
             adapter=UkcsAdapter(loader=_NstaFrameLoader(raw)),
             field_meta=report["field_meta"],
             field_name=report["field_name"],
+            drilling_timeline=report["drilling_timeline"],
             start=report.get("start"),
             end=report.get("end"),
             oil_price_usd_bbl=float(report.get("oil_price_usd_bbl", 75.0)),
         )
-        if chain["unified_production"].empty:
-            raise ValueError(
-                "No production observations for the selected field and period"
-            )
         facts = build_report_facts(
             chain,
             provenance=provenance,
@@ -178,6 +175,8 @@ class Ukcs:
             != field.strip().casefold()
         ):
             raise ValueError("field_meta.field_name must match report.field_name")
+        if "drilling_timeline" not in report:
+            raise ValueError("report.drilling_timeline is required")
         price = report.get("oil_price_usd_bbl", 75.0)
         try:
             valid_price = (

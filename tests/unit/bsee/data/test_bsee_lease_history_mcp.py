@@ -1,0 +1,234 @@
+"""bsee_lease_history MCP tool: wrapper, refusals, parity cases, snapshot (issue 2379)."""
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from worldenergydata.bsee.boem_lease_history import (
+    LEASE_HISTORY_INPUT_SCHEMA,
+    MEMBER_COLUMNS,
+    BoemLeaseSource,
+    lease_history,
+    load_lease_history_snapshot,
+    mcp_tool,
+)
+
+ROOT = Path(__file__).resolve().parents[4]
+FIXTURES = ROOT / "tests/fixtures/bsee/boem_raw"
+CASES = ROOT / "tests/fixtures/mcp/bsee_lease_history.json"
+
+
+@pytest.fixture(scope="module")
+def source():
+    return BoemLeaseSource(FIXTURES)
+
+
+def _call(payload, source):
+    return mcp_tool(payload, source=source, provenance={"p": 1})
+
+
+def _expected_rows(frame):
+    out = []
+    for record in frame.astype(object).to_dict("records"):
+        row = {}
+        for key, value in record.items():
+            if value is None or value is __import__("pandas").NA:
+                row[key] = None
+            elif hasattr(value, "isoformat"):
+                row[key] = value.isoformat()
+            elif hasattr(value, "item"):
+                row[key] = value.item()
+            else:
+                row[key] = value
+        out.append(row)
+    return out
+
+
+def test_lease_query_returns_the_function_rows(source):
+    result = _call({"lease": "OCS-G 28148"}, source)
+    assert result["rows"] == _expected_rows(lease_history("G28148", source=source))
+    assert result["leases"] == ["G28148"]
+    assert result["source"] == {"p": 1}
+    assert result["version"] == "1.0.0"
+
+
+def test_block_query_returns_the_function_rows(source):
+    result = _call({"area": "mc", "block": 252}, source)
+    assert result["rows"] == _expected_rows(lease_history("MC", 252, source=source))
+    assert result["query"] == {"area": "MC", "block": 252}
+    assert len(result["leases"]) > 1
+    dated = [r["event_date"] for r in result["rows"] if r["event_date"]]
+    assert dated == sorted(dated)
+
+
+def test_unknown_block_and_lease_are_refused_with_a_message(source):
+    block = _call({"area": "MC", "block": 9999}, source)
+    assert block["error"] == {"field": "block", "message": "No lease found on MC 9999"}
+    lease = _call({"lease": "G99999"}, source)
+    assert lease["error"]["field"] == "lease"
+    assert "G99999" in lease["error"]["message"]
+
+
+def test_as_of_returns_holders_in_force(source):
+    result = _call({"lease": "G28148", "as_of": "2022-01-01"}, source)
+    holders = result["holders_as_of"]
+    # The seven current lease_owners_main rows, effective 2021-08-01 (fixture).
+    assert len(holders) == 7
+    assert {h["effective_date"] for h in holders} == {"2021-08-01"}
+    by_aliquot = {}
+    for h in holders:
+        by_aliquot[h["aliquot"]] = by_aliquot.get(h["aliquot"], 0) + h["share_pct"]
+    assert {k: round(v, 3) for k, v in by_aliquot.items()} == {"A": 100.0, "B": 100.0}
+    assert all(r["event_date"] <= "2022-01-01" for r in result["rows"])
+
+
+def test_as_of_before_any_main_row_says_so(source):
+    result = _call({"lease": "G28148", "as_of": "2010-01-01"}, source)
+    assert result["holders_as_of"] == []
+    assert "No lease_owners_main row" in result["holders_message"]
+    owners = [r for r in result["rows"] if r["event"] == "owner"]
+    assert owners[0]["assignee"] == "Hunt Oil Company"
+
+
+@pytest.mark.parametrize(
+    "payload,field",
+    [
+        ({}, "area"),
+        ({"area": "MC"}, "block"),
+        ({"block": 252}, "area"),
+        ({"lease": "G28148", "area": "MC"}, "lease"),
+        ({"lease": "G28148", "block": 3}, "lease"),
+        ({"lease": "G-28148-X"}, "lease"),
+        ({"lease": 28148}, "lease"),
+        ({"area": "MCX", "block": 252}, "area"),
+        ({"area": "MC", "block": 0}, "block"),
+        ({"area": "MC", "block": 10000}, "block"),
+        ({"area": "MC", "block": "252"}, "block"),
+        ({"area": "MC", "block": True}, "block"),
+        ({"area": "MC", "block": 252.5}, "block"),
+        ({"lease": "G28148", "as_of": "2022-02-30"}, "as_of"),
+        ({"lease": "G28148", "as_of": "01/02/2022"}, "as_of"),
+        ({"lease": "G28148", "owner": "x"}, "owner"),
+    ],
+)
+def test_bad_input_is_refused_by_field_never_clipped(source, payload, field):
+    result = _call(payload, source)
+    assert result["error"]["field"] == field, result
+    assert "rows" not in result
+
+
+def test_non_object_payload_is_refused(source):
+    assert _call(["G28148"], source)["error"]["field"] == "payload"
+
+
+def test_validator_agrees_with_json_schema(source):
+    jsonschema = pytest.importorskip("jsonschema")
+    validator = jsonschema.Draft202012Validator(LEASE_HISTORY_INPUT_SCHEMA)
+    payloads = [
+        {"lease": "G28148"},
+        {"lease": "OCS-G 28148", "as_of": "2020-01-01"},
+        {"area": "WR", "block": 53},
+        {},
+        {"area": "MC"},
+        {"lease": "G28148", "area": "MC"},
+        {"lease": "G28148", "area": "MC", "block": 252},
+        {"area": "MC", "block": 0},
+        {"area": "MC", "block": "252"},
+        {"lease": 1},
+        {"x": 1, "lease": "G28148"},
+    ]
+    for payload in payloads:
+        error = _call(payload, source).get("error")
+        refused_by_schema = error is not None and "No " not in error["message"]
+        assert validator.is_valid(payload) != refused_by_schema, payload
+
+
+def test_parity_cases_match_the_tool(source):
+    fixture = json.loads(CASES.read_text(encoding="utf-8"))
+    for case in fixture["cases"]:
+        result = mcp_tool(case["input"], source=source, provenance=fixture["source"])
+        assert json.loads(json.dumps(result)) == case["expected"], case["name"]
+
+
+def _run_folder(tmp_path):
+    """A retrieval run built from the fixture members, as fetch writes it."""
+    run = tmp_path / "run"
+    run.mkdir()
+    archives = {}
+    for member in MEMBER_COLUMNS:
+        archive, name = member.split("/", 1)
+        raw_path = FIXTURES / member
+        if not raw_path.exists():
+            continue
+        raw = raw_path.read_bytes()
+        with zipfile.ZipFile(run / f"{archive}.zip", "a") as bundle:
+            bundle.writestr(name, raw)
+        archives.setdefault(archive, {"members": {}})["members"][member] = {
+            "zip_entry": name,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+    for archive, entry in archives.items():
+        body = (run / f"{archive}.zip").read_bytes()
+        entry.update(
+            file=f"{archive}.zip",
+            source_url=f"https://www.data.boem.gov/{archive}.zip",
+            sha256=hashlib.sha256(body).hexdigest(),
+            size_bytes=len(body),
+        )
+    (run / "manifest.json").write_text(
+        json.dumps(
+            {
+                "retrieved_utc": "2026-11-14T03:45:04Z",
+                "terms_urls": ["https://www.data.boem.gov/terms"],
+                "archives": archives,
+            }
+        )
+    )
+    return run
+
+
+def _build_module():
+    import importlib.util
+
+    path = ROOT / "scripts/bsee/build_lease_history_snapshot.py"
+    spec = importlib.util.spec_from_file_location("build_lease_history_snapshot", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_snapshot_round_trip_and_digest_check(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    out = tmp_path / "snap"
+    sidecar = module.build(_run_folder(tmp_path), out)
+    assert set(sidecar["members"]) == present
+    assert sidecar["source"]["retrieved_utc"] == "2026-11-14T03:45:04Z"
+    snap_source, provenance = load_lease_history_snapshot(out)
+    assert provenance == sidecar["source"]
+    assert (
+        mcp_tool({"area": "WR", "block": 53}, source=snap_source, provenance={})["rows"]
+        == _call({"area": "WR", "block": 53}, BoemLeaseSource(FIXTURES))["rows"]
+    )
+    member = sorted(present)[0]
+    (out / member).write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="digest"):
+        load_lease_history_snapshot(out)
+
+
+def test_snapshot_refuses_archive_that_differs_from_manifest(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    manifest = json.loads((run / "manifest.json").read_text())
+    first = next(iter(manifest["archives"].values()))
+    first["sha256"] = "0" * 64
+    (run / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="digest"):
+        module.build(run, tmp_path / "snap")
+    assert not (tmp_path / "snap").exists()

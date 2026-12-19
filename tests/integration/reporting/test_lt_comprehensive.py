@@ -118,6 +118,7 @@ class TestRendering:
         for fid in EXPECTED_FIELDS:
             assert fid in contents
 
+    @pytest.mark.slow
     def test_render_all_writes_three_outputs(self, tmp_path, report):
         paths = render_all(report, tmp_path)
         assert {"markdown", "html"} <= set(paths)

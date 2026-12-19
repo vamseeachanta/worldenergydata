@@ -247,6 +247,11 @@ class TestEconomicMetricsCalculator(unittest.TestCase):
         self.assertIsInstance(irr, float)
         self.assertTrue(-1 <= irr <= 10)  # Reasonable IRR range
 
+    def test_irr_with_abandonment_cost(self):
+        """-100, +230, -120 has rates of 50 % and -20 %; 50 % is the IRR (#2419)."""
+        irr = self.calculator.calculate_irr(np.array([-100.0, 230.0, -120.0]))
+        self.assertAlmostEqual(irr, 0.5, places=9)
+
     def test_calculate_payback_period(self):
         """Test payback period calculation."""
         cash_flows = (
