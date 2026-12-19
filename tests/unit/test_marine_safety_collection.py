@@ -110,7 +110,7 @@ def test_every_marine_safety_file_is_collected(marine_collection):
 
 
 def test_baseline_markers_are_exact_and_strict(marine_collection):
-    """Drafts define the node set; established causes define exception classes.
+    """Filed issues define the node set; established causes define exception classes.
 
     Gate C3 in the compatibility pack (2026) permits no omitted files, including
     known failures. Every listed failure must still collect and must retain a
@@ -126,18 +126,18 @@ def test_baseline_markers_are_exact_and_strict(marine_collection):
     items = {item["nodeid"]: item for item in data["items"]}
     expected = {entry["nodeid"] for entry in failures}
     assert len(expected) == len(failures), "Duplicate baseline node"
+    issues = tuple({f"#{entry['issue']}: " for entry in failures})
     actual = {
         node
         for node, item in items.items()
-        if item["reason"]
-        and "Canonical marine-safety docs/ISSUES_DRAFT.md" in item["reason"]
+        if item["reason"] and item["reason"].startswith(issues)
     }
     assert actual == expected
     for entry in failures:
         item = items[entry["nodeid"]]
         assert item["strict"] is True
         assert item["raises"] == entry["exception"]
-        assert "draft " + entry["draft"] + " (#1351)" in item["reason"]
+        assert item["reason"].startswith(f"#{entry['issue']}: ")
 
 
 def test_unavailable_classifier_dependencies_skip_collected_nodes(marine_collection):
