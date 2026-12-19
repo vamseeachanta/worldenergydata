@@ -59,7 +59,7 @@ def generate_catalog(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def catalog(generate_catalog):
-    """data/catalog.yaml as generated for this module, parsed once (about 1 s)."""
+    """data/catalog.yaml as generated for this module, parsed once (about 0.4 s a parse)."""
     with open(CATALOG_PATH) as f:
         return yaml.safe_load(f)
 
