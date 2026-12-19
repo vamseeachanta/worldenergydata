@@ -7,6 +7,7 @@ Reads source files downloaded by hand (no network here) through
 * ``marine_incident_snapshot.csv``: one row per dated incident with source,
   incident id, date, year and the normalised incident type, vessel type and
   region;
+
 Give each source's linked vessel file (``--<source>-vessels``): vessel types
 come only from it. Without one, every row of that source is ``other`` and the
 tool refuses a ``vessel_type`` filter for that source.
@@ -22,6 +23,11 @@ reported in every tool result. Supported sources: MAIB occurrences CSV and TSB
 occurrence CSV, the two importers ``CrossDatabaseAnalyzer`` reads. NTSB and USCG
 have no ``CrossDatabaseAnalyzer`` importer yet, so the tool refuses them.
 
+For MAIB the build also refuses a file that has lost a column it reads, or that
+holds a main event or ship type MAIB did not use before: such a value would be
+counted as "other" without notice. Occurrences before the start of MAIB's stated
+reporting period are left out and counted in the sidecar.
+
 Usage::
 
     uv run python scripts/mcp/build_marine_incident_snapshot.py \\
@@ -33,6 +39,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 import hashlib
 import json
@@ -54,6 +61,98 @@ from worldenergydata.marine_safety.incident_query_mcp import (
 FIXTURE_INPUT = {"source": "tsb", "start_year": 2020, "end_year": 2022}
 # Importer config key of the occurrence file for each supported source.
 _CONFIG_KEY = {"maib": "occurrences_file", "tsb": "occurrence_file"}
+
+# MAIB columns the snapshot depends on, and the level 1 codes mapped so far.
+MAIB_OCCURRENCE_COLUMNS = {
+    "Occurrence_Id",
+    "Local_Date_Main_Event",
+    "Main_Event_L1",
+    "Main_Event_L2",
+    "Coastal_State_Affected",
+    "Occurrences_Reported_From",
+    "Occurrences_Reported_To",
+}
+MAIB_VESSEL_COLUMNS = {
+    "Occurrence_Id",
+    "Ship_Craft_Type_L1",
+    "Ship_Craft_Type_L2",
+    "Ship_Craft_Type_L3",
+}
+MAIB_EVENTS = {
+    "",
+    "Accident to person(s)",
+    "Capsizing / Listing",
+    "Collision",
+    "Contact",
+    "Damage / Loss Of Equipment",
+    "Fire / Explosion",
+    "Flooding / Foundering",
+    "Grounding / Stranding",
+    "Heavy Weather Damage",
+    "Hull Failure",
+    "Loss Of Control",
+    "Missing",
+    "Non-accidental Event",
+}
+MAIB_SHIP_TYPES = {
+    "",
+    "Cargo ship",
+    "Fishing vessel",
+    "Fixed offshore drilling units",
+    "Inland waterway vessel",
+    "Navy ship",
+    "Passenger ship",
+    "Recreational craft",
+    "Service ship",
+    "Unknown",
+}
+
+
+def _maib_rows(path: Path, columns: set[str], coded: str, known: set[str]) -> list:
+    """Read a MAIB table; refuse a missing column or an unmapped code."""
+    with Path(path).open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter=";")
+        missing = columns - set(reader.fieldnames or ())
+        if missing:
+            raise RuntimeError(f"maib: {path.name} has no column {sorted(missing)}")
+        rows = list(reader)
+    new = {(row[coded] or "").strip() for row in rows} - known
+    if new:
+        raise RuntimeError(f"maib: unmapped {coded} values {sorted(new)}")
+    return rows
+
+
+def _maib_period(occurrences: Path, vessels: Path | None) -> tuple[str, str]:
+    """Check the MAIB files and return the reporting period they state."""
+    rows = _maib_rows(
+        occurrences, MAIB_OCCURRENCE_COLUMNS, "Main_Event_L1", MAIB_EVENTS
+    )
+    if vessels is not None:
+        _maib_rows(vessels, MAIB_VESSEL_COLUMNS, "Ship_Craft_Type_L1", MAIB_SHIP_TYPES)
+    periods = {
+        (row["Occurrences_Reported_From"], row["Occurrences_Reported_To"])
+        for row in rows
+    }
+    if len(periods) != 1:
+        raise RuntimeError(f"maib: expected one reporting period, got {len(periods)}")
+    start, end = periods.pop()
+    for value in (start, end):
+        dt.date.fromisoformat(value)
+    return start, end
+
+
+def _maib_notes(start: str, end: str, before: int) -> list[str]:
+    return [
+        f"MAIB states that the file covers occurrences reported from {start} to "
+        f"{end}; a year that is not over on the last date is part of a year.",
+        f"Occurrences dated before {start} (left out): {before}.",
+        "machinery_failure includes MAIB 'Damage / Loss Of Equipment' (such as a "
+        "parted mooring line) and loss of propulsion, steering or electrical "
+        "power. personnel_injury is MAIB 'Accident to person(s)', which does not "
+        "separate people overboard. collision includes contact with an object.",
+        "vessel_type is that of the first vessel listed for the occurrence. "
+        "region is empty: MAIB gives a coastal state, not a sea region.",
+    ]
 
 
 def _dump(value: object) -> str:
@@ -128,12 +227,19 @@ def build_snapshot(
                 f"{source}: {not_parsed} of {read} rows were not parsed; fix the "
                 "importer or pass --accept-unparsed to record the loss"
             )
+        start, notes = "", []
+        if source == "maib":
+            start, end = _maib_period(Path(spec["file"]), spec.get("vessels"))
+        before = 0
         dated = []
         for record in part.to_dict("records"):
             if (source, str(record["incident_id"])) in fake:
                 raise RuntimeError(f"{source}: synthetic id {record['incident_id']}")
             date = record["date"]
             if not isinstance(date, str) or len(date) < 10:
+                continue
+            if date[:10] < start:
+                before += 1
                 continue
             dated.append(
                 dict(
@@ -143,11 +249,15 @@ def build_snapshot(
                     year=int(date[:4]),
                     incident_type=record["incident_type"],
                     vessel_type=record["vessel_type"],
-                    region=record["region"],
+                    # MAIB gives a coastal state; the analyzer's region for it
+                    # puts all UK waters in the North Sea, so it is not held.
+                    region="" if source == "maib" else record["region"],
                 )
             )
         if not dated:
             raise RuntimeError(f"{source}: no dated records")
+        if source == "maib":
+            notes = _maib_notes(start, end, before)
         years = [row["year"] for row in dated]
         rows.extend(dated)
         meta_sources[source] = dict(
@@ -167,7 +277,10 @@ def build_snapshot(
             vessel_types_classified=spec.get("vessels") is not None,
             records_read=read,
             records_not_parsed=not_parsed,
-            records_undated=len(part) - len(dated),
+            regions_classified=source != "maib",
+            notes=notes,
+            records_before_period=before,
+            records_undated=len(part) - len(dated) - before,
             records_held=len(dated),
             first_year=min(years),
             last_year=max(years),

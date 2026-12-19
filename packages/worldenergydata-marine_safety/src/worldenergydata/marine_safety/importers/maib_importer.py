@@ -33,8 +33,15 @@ class MAIBImporter(BaseImporter):
         "less serious": "other",
     }
 
-    # Map MAIB main event types to our IncidentType enum
+    # Map MAIB main event types to our IncidentType enum. The first key found in
+    # the event text decides, so the longer phrases come first.
     EVENT_TYPE_MAPPINGS = {
+        "loss of propulsion": "loss_of_propulsion",
+        "loss of directional control": "loss_of_control",
+        "loss of electrical power": "equipment_failure",
+        "loss of equipment": "equipment_failure",
+        "hull failure": "structural_failure",
+        "heavy weather": "weather_related",
         "collision": "collision",
         "contact": "collision",
         "grounding": "grounding",
@@ -45,8 +52,8 @@ class MAIBImporter(BaseImporter):
         "capsizing": "capsizing",
         "listing": "other",
         "damage": "other",
-        "equipment": "other",
-        "machinery": "other",
+        "equipment": "equipment_failure",
+        "machinery": "equipment_failure",
         "accident to person": "personnel_injury",
         "person overboard": "personnel_injury",
         "injury": "personnel_injury",

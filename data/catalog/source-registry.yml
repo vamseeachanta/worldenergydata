@@ -155,6 +155,11 @@ modules:
       ntsb_carol:
         source_url: https://data.ntsb.gov
         update_frequency: quarterly
+      maib_occurrences:
+        source_url: https://maps.dft.gov.uk/maib-data-portal/csv-files/occurrences.csv
+        update_frequency: semiannual
+        refresh_command: python scripts/mcp/build_marine_incident_snapshot.py --output-dir data/modules/marine_safety/mcp
+        notes: "UK Open Government Licence v3.0. Contains public sector information licensed under the Open Government Licence v3.0."
 
   metocean:
     license: "US Government Public Domain / Open Data"
