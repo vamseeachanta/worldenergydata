@@ -1,0 +1,300 @@
+{
+  "feeds": {
+    "gas_storage_weekly": {
+      "category": "Weekly Working Gas in Underground Storage",
+      "csv": "eia_gas_storage_weekly.csv",
+      "csv_sha256": "71e26ba8b1b8400c06ae94f306e000ef62413063c3e7c09fb9abb1c6a4c9157c",
+      "dataset": "NG",
+      "release_date": "2026-12-17T16:11:49-05:00",
+      "rows": 7080,
+      "sha256": "31a88a192cd83dbd75ad53982b3a783629738ccc678f2a226c6e1829cbe26bd7",
+      "size_bytes": 4580307,
+      "url": "https://www.eia.gov/opendata/bulk/NG.zip"
+    },
+    "petroleum_weekly": {
+      "category": "Weekly Supply Estimates",
+      "csv": "eia_petroleum_weekly.csv",
+      "csv_sha256": "5d036fb63a2d8c263cc2f7bdc1f0ad7412d7185fb57c9f6f4e1a49d3956fa620",
+      "dataset": "PET",
+      "release_date": "2026-12-16T20:04:45-05:00",
+      "rows": 32695,
+      "sha256": "0a24daeb90b1952aa25ece6cd07b4ba9311865aa50a7086a15cb4ba71cb2bf73",
+      "size_bytes": 56233973,
+      "url": "https://www.eia.gov/opendata/bulk/PET.zip"
+    }
+  },
+  "licence": "US Government work, public domain (EIA copyright and reuse policy)",
+  "licence_url": "https://www.eia.gov/about/copyrights_reuse.php",
+  "manifest": "https://www.eia.gov/opendata/bulk/manifest.txt",
+  "retrieved_at_utc": "2026-12-19T06:24:44+00:00",
+  "rows": 39775,
+  "schema": "eia_weekly_series_snapshot.v1",
+  "series": [
+    {
+      "bulk_series_id": "PET.WCESTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WCESTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WCRSTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WCRSTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WCSSTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Crude Oil in SPR, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WCSSTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WTESTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1990-01-05",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks excluding SPR of Crude Oil and Petroleum Products, Weekly",
+      "null_values": 0,
+      "rows": 1928,
+      "series": "WTESTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WTTSTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1990-01-05",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Crude Oil and Petroleum Products, Weekly",
+      "null_values": 0,
+      "rows": 1928,
+      "series": "WTTSTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WGTSTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1990-01-05",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Total Gasoline, Weekly",
+      "null_values": 0,
+      "rows": 1928,
+      "series": "WGTSTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WDISTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WDISTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WKJSTUS1.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Ending Stocks of Kerosene-Type Jet Fuel, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WKJSTUS1",
+      "units": "Thousand Barrels"
+    },
+    {
+      "bulk_series_id": "PET.WCRFPUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1983-01-07",
+      "last_week": "2026-12-11",
+      "name": "U.S. Field Production of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 2290,
+      "series": "WCRFPUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WCRRIUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1982-08-20",
+      "last_week": "2026-12-11",
+      "name": "U.S. Refiner Net Input of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 2307,
+      "series": "WCRRIUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WGIRIUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1990-01-05",
+      "last_week": "2026-12-11",
+      "name": "U.S. Gross Inputs into Refineries, Weekly",
+      "null_values": 0,
+      "rows": 1928,
+      "series": "WGIRIUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WCRIMUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1990-01-05",
+      "last_week": "2026-12-11",
+      "name": "U.S. Imports of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 1928,
+      "series": "WCRIMUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WCRNTUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "2001-11-09",
+      "last_week": "2026-12-11",
+      "name": "U.S. Net Imports of Crude Oil, Weekly",
+      "null_values": 0,
+      "rows": 1310,
+      "series": "WCRNTUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WTTIMUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1991-02-08",
+      "last_week": "2026-12-11",
+      "name": "U.S. Imports of Crude Oil and Petroleum Products, Weekly",
+      "null_values": 0,
+      "rows": 1871,
+      "series": "WTTIMUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WTTNTUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1991-02-08",
+      "last_week": "2026-12-11",
+      "name": "U.S. Net Imports of Crude Oil and Petroleum Products, Weekly",
+      "null_values": 0,
+      "rows": 1871,
+      "series": "WTTNTUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "PET.WGFUPUS2.W",
+      "feed": "petroleum_weekly",
+      "first_week": "1991-02-08",
+      "last_week": "2026-12-11",
+      "name": "U.S. Product Supplied of Finished Motor Gasoline, Weekly",
+      "null_values": 0,
+      "rows": 1871,
+      "series": "WGFUPUS2",
+      "units": "Thousand Barrels per Day"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R48_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Lower 48 States Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R48_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R31_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly East Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R31_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R32_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Midwest Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R32_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R33_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly South Central  Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R33_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SSO_R33_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Salt Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SSO_R33_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SNO_R33_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Nonsalt Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SNO_R33_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R34_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Mountain Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R34_BCF",
+      "units": "Billion Cubic Feet"
+    },
+    {
+      "bulk_series_id": "NG.NW2_EPG0_SWO_R35_BCF.W",
+      "feed": "gas_storage_weekly",
+      "first_week": "2010-01-01",
+      "last_week": "2026-12-11",
+      "name": "Weekly Pacific Region Natural Gas Working Underground Storage, Weekly",
+      "null_values": 0,
+      "rows": 885,
+      "series": "NW2_EPG0_SWO_R35_BCF",
+      "units": "Billion Cubic Feet"
+    }
+  ],
+  "tool": "eia_weekly_series",
+  "tool_version": "1.0.0"
+}

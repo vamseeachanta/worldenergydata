@@ -1,0 +1,190 @@
+{
+  "cases": [
+    {
+      "expected_output": {
+        "coverage": {
+          "first_week": "1982-08-20",
+          "last_week": "2026-12-11"
+        },
+        "frequency": "weekly (week-ending date)",
+        "function": "worldenergydata.eia.bulk.weekly_feed_records",
+        "input": {
+          "end_date": "2026-12-11",
+          "feed": "petroleum_weekly",
+          "series": "WCESTUS1",
+          "start_date": "2026-11-01"
+        },
+        "notes": [
+          "Values are as published in the EIA bulk file; blank or withheld observations are null and are not filled.",
+          "EIA revises recent weeks; a later bulk release can differ."
+        ],
+        "release_date": "2026-12-16T20:04:45-05:00",
+        "row_count": 6,
+        "rows": [
+          {
+            "value": 414417.0,
+            "week_ending": "2026-11-06"
+          },
+          {
+            "value": 417797.0,
+            "week_ending": "2026-11-13"
+          },
+          {
+            "value": 418906.0,
+            "week_ending": "2026-11-20"
+          },
+          {
+            "value": 422194.0,
+            "week_ending": "2026-11-27"
+          },
+          {
+            "value": 424555.0,
+            "week_ending": "2026-12-04"
+          },
+          {
+            "value": 422481.0,
+            "week_ending": "2026-12-11"
+          }
+        ],
+        "series": "WCESTUS1",
+        "series_name": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly",
+        "snapshot_age_days": 0,
+        "source": {
+          "address": "https://www.eia.gov/opendata/bulk/PET.zip",
+          "bulk_series_id": "PET.WCESTUS1.W",
+          "category": "Weekly Supply Estimates",
+          "licence": "US Government work, public domain (EIA copyright and reuse policy)",
+          "licence_url": "https://www.eia.gov/about/copyrights_reuse.php",
+          "manifest": "https://www.eia.gov/opendata/bulk/manifest.txt",
+          "publisher": "U.S. Energy Information Administration (EIA)",
+          "release_date": "2026-12-16T20:04:45-05:00",
+          "retrieval_date": "2026-12-19",
+          "snapshot": "data/modules/eia_weekly/eia_petroleum_weekly.csv",
+          "snapshot_sha256": "5d036fb63a2d8c263cc2f7bdc1f0ad7412d7185fb57c9f6f4e1a49d3956fa620",
+          "source_sha256": "0a24daeb90b1952aa25ece6cd07b4ba9311865aa50a7086a15cb4ba71cb2bf73"
+        },
+        "tool": "eia_weekly_series",
+        "tool_version": "1.0.0",
+        "unit": "Thousand Barrels"
+      },
+      "input": {
+        "end_date": "2026-12-11",
+        "feed": "petroleum_weekly",
+        "series": "WCESTUS1",
+        "start_date": "2026-11-01"
+      }
+    },
+    {
+      "expected_output": {
+        "coverage": {
+          "first_week": "2010-01-01",
+          "last_week": "2026-12-11"
+        },
+        "frequency": "weekly (week-ending date)",
+        "function": "worldenergydata.eia.bulk.weekly_feed_records",
+        "input": {
+          "end_date": "2026-12-11",
+          "feed": "gas_storage_weekly",
+          "series": "NW2_EPG0_SWO_R48_BCF",
+          "start_date": "2026-11-01"
+        },
+        "notes": [
+          "Values are as published in the EIA bulk file; blank or withheld observations are null and are not filled.",
+          "EIA revises recent weeks; a later bulk release can differ."
+        ],
+        "release_date": "2026-12-17T16:11:49-05:00",
+        "row_count": 6,
+        "rows": [
+          {
+            "value": 3862.0,
+            "week_ending": "2026-11-06"
+          },
+          {
+            "value": 3882.0,
+            "week_ending": "2026-11-13"
+          },
+          {
+            "value": 3858.0,
+            "week_ending": "2026-11-20"
+          },
+          {
+            "value": 3834.0,
+            "week_ending": "2026-11-27"
+          },
+          {
+            "value": 3811.0,
+            "week_ending": "2026-12-04"
+          },
+          {
+            "value": 3756.0,
+            "week_ending": "2026-12-11"
+          }
+        ],
+        "series": "NW2_EPG0_SWO_R48_BCF",
+        "series_name": "Weekly Lower 48 States Natural Gas Working Underground Storage, Weekly",
+        "snapshot_age_days": 0,
+        "source": {
+          "address": "https://www.eia.gov/opendata/bulk/NG.zip",
+          "bulk_series_id": "NG.NW2_EPG0_SWO_R48_BCF.W",
+          "category": "Weekly Working Gas in Underground Storage",
+          "licence": "US Government work, public domain (EIA copyright and reuse policy)",
+          "licence_url": "https://www.eia.gov/about/copyrights_reuse.php",
+          "manifest": "https://www.eia.gov/opendata/bulk/manifest.txt",
+          "publisher": "U.S. Energy Information Administration (EIA)",
+          "release_date": "2026-12-17T16:11:49-05:00",
+          "retrieval_date": "2026-12-19",
+          "snapshot": "data/modules/eia_weekly/eia_gas_storage_weekly.csv",
+          "snapshot_sha256": "71e26ba8b1b8400c06ae94f306e000ef62413063c3e7c09fb9abb1c6a4c9157c",
+          "source_sha256": "31a88a192cd83dbd75ad53982b3a783629738ccc678f2a226c6e1829cbe26bd7"
+        },
+        "tool": "eia_weekly_series",
+        "tool_version": "1.0.0",
+        "unit": "Billion Cubic Feet"
+      },
+      "input": {
+        "end_date": "2026-12-11",
+        "feed": "gas_storage_weekly",
+        "series": "NW2_EPG0_SWO_R48_BCF",
+        "start_date": "2026-11-01"
+      }
+    }
+  ],
+  "note": "snapshot_age_days depends on the call date; the expected outputs use 'today' above.",
+  "refused": [
+    {
+      "field": "series",
+      "input": {
+        "end_date": "2026-12-11",
+        "feed": "petroleum_weekly",
+        "series": "WNOTASERIES",
+        "start_date": "2026-11-01"
+      },
+      "message": "series: 'WNOTASERIES' is not in the documented petroleum_weekly list: WCESTUS1, WCRSTUS1, WCSSTUS1, WTESTUS1, WTTSTUS1, WGTSTUS1, WDISTUS1, WKJSTUS1, WCRFPUS2, WCRRIUS2, WGIRIUS2, WCRIMUS2, WCRNTUS2, WTTIMUS2, WTTNTUS2, WGFUPUS2"
+    },
+    {
+      "field": "start_date",
+      "input": {
+        "end_date": "2010-02-05",
+        "feed": "gas_storage_weekly",
+        "series": "NW2_EPG0_SWO_R48_BCF",
+        "start_date": "2009-01-02"
+      },
+      "message": "start_date: 2009-01-02 is outside the snapshot coverage of NW2_EPG0_SWO_R48_BCF, 2010-01-01 to 2026-12-11; refused, not clipped"
+    },
+    {
+      "field": "end_date",
+      "input": {
+        "end_date": "2099-01-01",
+        "feed": "petroleum_weekly",
+        "series": "WCESTUS1",
+        "start_date": "2026-11-01"
+      },
+      "message": "end_date: 2099-01-01 is outside the snapshot coverage of WCESTUS1, 1982-08-20 to 2026-12-11; refused, not clipped"
+    }
+  ],
+  "today": "2026-12-19",
+  "tool": "eia_weekly_series",
+  "volatile_fields": [
+    "snapshot_age_days"
+  ]
+}
