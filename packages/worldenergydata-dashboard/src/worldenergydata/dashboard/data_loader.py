@@ -292,6 +292,15 @@ def _normalise_platform_columns(df: pd.DataFrame) -> pd.DataFrame:
     blank = int(df["API_WELL_NUMBER"].isna().sum())
     if blank > _MAX_BLANK_API_SHARE * len(df):
         raise ValueError(f"{blank} of {len(df)} rows have no API_WELL_NUMBER")
+    if "REGION_CODE" in df.columns:
+        # BSEE's borehole file also lists Pacific, Alaska and Atlantic wells;
+        # this dashboard maps the Gulf of Mexico region (code G) only.
+        df = df[df["REGION_CODE"] == "G"].reset_index(drop=True)
+    if "FIELD_NAME" not in df.columns and "BOTM_LEASE_NUMBER" in df.columns:
+        # The borehole file carries no field name. The dashboard's field filter
+        # lists the bottom-hole lease instead, labelled as such.
+        lease = df["BOTM_LEASE_NUMBER"].astype("string").str.strip()
+        df["FIELD_NAME"] = ("Lease " + lease).where(lease.notna() & (lease != ""))
     return df
 
 

@@ -209,6 +209,7 @@ class TestInfrastructureIntegration:
             assert field_data_path.parent == TEST_DATA.base_dir / "fields"
 
 
+@pytest.mark.slow
 @smoke
 def test_smoke_suite_executable():
     """Verify smoke test suite can be executed."""

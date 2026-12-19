@@ -278,6 +278,36 @@ def test_citations_resolve_to_real_fields_and_symbols(report):
     )
 
 
+def test_validation_parses_each_cited_source_once(report, monkeypatch):
+    """Fields cite the same few files; one validation parses each of them once."""
+    parsed = []
+
+    def counting(real):
+        def parse(*args, **kwargs):
+            parsed.append(1)
+            return real(*args, **kwargs)
+
+        return parse
+
+    monkeypatch.setattr(builder.yaml, "safe_load", counting(builder.yaml.safe_load))
+    monkeypatch.setattr(builder.ast, "parse", counting(builder.ast.parse))
+    builder._validate_report(report)
+    cited = set()
+    for econ in report.economics_run.results:
+        locators = [str(econ.citations.iloc[0]["code_id"])]
+        locators += list(builder._report_citations(report, econ)["code_id"])
+        for locator in locators:
+            relative, _, fragment = locator.partition("#")
+            if fragment and relative.endswith((".yml", ".py")):
+                cited.add(relative)
+    assert len(parsed) == len(cited) > 1
+    # A locator checked on its own still reads the file afresh.
+    assert builder._citation_resolves(
+        "config/analysis/lower_tertiary/fields/anchor.yml#field"
+    )
+    assert len(parsed) == len(cited) + 1
+
+
 def test_report_comparisons_use_one_decimal_place(report, tmp_path):
     import re
 

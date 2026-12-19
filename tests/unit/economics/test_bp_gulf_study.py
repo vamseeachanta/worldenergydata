@@ -18,6 +18,7 @@ def built():
     return study.build()
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_saved_results_match_a_fresh_run(built):
     saved = json.loads((model.DATA / "results.json").read_text(encoding="utf-8"))
     assert study.close(saved, json.loads(json.dumps(built[0])))
@@ -45,17 +46,20 @@ def test_operated_interests_and_royalty_come_from_boem_record():
     assert set(leases.royalty_pct) == {12.5, 18.75}
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_existing_well_crude_stays_below_bp_us_proved_developed(built):
     """All-US proved developed crude (599 MMbbl, 20-F 2025) bounds the Gulf part."""
     assert built[0]["checks"]["sec_price"]["existing_net_oil_mmbbl"] < 599
 
 
+@pytest.mark.slow
 def test_hindcast_factor_closes_the_pooled_volume():
     factor = model.hindcast_factor()
     pairs = [v for s in (2018, 2020) for v in model.hindcast(s, factor).values()]
     assert sum(p[0] for p in pairs) == pytest.approx(sum(p[1] for p in pairs), rel=1e-6)
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_infill_never_grows_a_hub(built):
     for hub in model.OPERATED + model.NON_OPERATED:
         assert (
@@ -64,6 +68,7 @@ def test_infill_never_grows_a_hub(built):
         )
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_new_hub_volumes_respect_the_stated_resource(built):
     for hub in model.NEW_HUBS:
         stated = model.load_yaml("assumptions.yml")["new_hubs"][hub][
@@ -81,6 +86,7 @@ def test_booked_case_recovers_no_more_than_boem_remaining():
         )
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_value_moves_the_right_way(built):
     base = built[0]["decks"]["mid"]["total"]["npv10"]
     t = built[0]["tornado"]
@@ -91,6 +97,7 @@ def test_value_moves_the_right_way(built):
     assert built[0]["decks"]["mid"]["total"]["npv8"] > base
 
 
+@pytest.mark.nightly_only  # shares the 5 s "built" study run
 def test_groups_add_up(built):
     for deck in built[0]["decks"].values():
         parts = sum(

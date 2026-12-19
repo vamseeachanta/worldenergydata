@@ -355,6 +355,7 @@ def test_regeneration_is_byte_identical(tmp_path, monkeypatch):
         assert (output / name).read_bytes() == (OUTPUT / name).read_bytes(), name
 
 
+@pytest.mark.slow
 def test_figures_render_committed_csvs(tmp_path, monkeypatch):
     from xml.etree import ElementTree
 

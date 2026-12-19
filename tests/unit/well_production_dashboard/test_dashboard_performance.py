@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 import pandas as pd
+import pytest
 
 # Add src to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))
@@ -81,6 +82,7 @@ class TestDashboardPerformance(unittest.TestCase):
                 f"Mock dashboard load time {load_time:.2f}s exceeds 3s limit",
             )
 
+    @pytest.mark.slow
     def test_chart_refresh_performance(self):
         """Test chart refresh completes within 500ms."""
         try:
@@ -161,6 +163,7 @@ class TestDashboardPerformance(unittest.TestCase):
             f"Max response time {max_response_time:.2f}s too high",
         )
 
+    @pytest.mark.nightly_only  # >5 s; skipped in the PR fast gate
     def test_large_dataset_handling(self):
         """Test handling of 1M+ data points."""
         # Generate 1M+ data points (1000 wells * 365 days = 365,000 rows, need more days)
@@ -252,6 +255,7 @@ class TestDashboardPerformance(unittest.TestCase):
             f"95th percentile response time {percentile_95:.0f}ms exceeds 300ms",
         )
 
+    @pytest.mark.slow
     def test_memory_usage(self):
         """Test memory usage remains reasonable with large datasets."""
         try:
@@ -357,6 +361,7 @@ class TestDashboardScalability(unittest.TestCase):
             f"Processing time scaling {time_ratio:.1f}x exceeds acceptable threshold",
         )
 
+    @pytest.mark.slow
     def test_query_optimization(self):
         """Test query optimization with indexed data."""
 

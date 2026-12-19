@@ -44,8 +44,26 @@ This document is the human-readable reference.
 | From  | To    | Factor  | Standard / Note                                     |
 |-------|-------|---------|-----------------------------------------------------|
 | `bbl` | `boe` | 1.0     | 1 barrel crude oil ≡ 1 BOE (definition)             |
-| `mcf` | `boe` | 0.178   | 6 MCF/BOE rule of thumb (SPE); ~1 BOE = 5.8 MMBTU  |
+| `mcf` | `boe` | 0.17862 | 1,036 Btu/cf (EIA, see below) / 5.8 MMBTU per BOE  |
 | `mwh` | `boe` | 0.5883  | 1 MWh ≈ 0.5883 BOE (derived from 5.8 MMBTU/BOE)    |
+
+**Gas heat content: 1,036 Btu per cubic foot.** It is set once, as
+`GAS_HEAT_CONTENT_BTU_PER_CF` in `constants.py`, and every gas-to-energy and gas-to-BOE
+factor in `common` follows from it. Source: US EIA,
+[Monthly Energy Review, September 2026, Table A4](https://www.eia.gov/totalenergy/data/monthly/pdf/mer_A_FULL.pdf)
+(p. 231), 2025 preliminary, dry production and total consumption.
+
+Release note, 19 Dec 2026 (#2414): `constants.py` used 1,028 Btu/cf, EIA's value for 2006.
+Gas converted to Btu or MMBTU rises by 0.78 %. The former BOE and GJ entries were rounded
+(0.177, 5.64 and 1.084), so MCF to BOE rises by 0.92 %, BOE to MCF falls by 0.74 % and
+MCF to GJ rises by 0.83 %. `mcf` to `boe` in `units.py` was 0.178 and rises by 0.35 %.
+The Texas RRC factor (0.1714) is a separate convention and is unchanged.
+
+Release note, 19 Dec 2026 (#2417): `gas_mcf_to_boe` in the BSEE adapters divided MCF by 5.8, which
+is MMBTU per BOE. It now uses the shared 0.17862, so its result rises by 3.6 %. The Btu-based GJ
+entries in `constants.py` follow from 1,055.056 J per Btu (NIST SP 811, B.8): Btu and MMBTU to GJ
+rise by 0.053 % (1.0545 to 1.055056 GJ per MMBTU), BOE and barrel of oil to GJ fall by 0.011 %
+(6.12 to 6.1193), and GJ to Btu and MMBTU change by less than 0.002 %.
 
 ---
 

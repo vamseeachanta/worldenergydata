@@ -8,9 +8,11 @@ and waterfall chart visualization.
 from typing import Any, Dict
 
 import numpy as np
-from scipy import optimize
 
-from worldenergydata.common.finance import net_present_value
+from worldenergydata.common.finance import (
+    internal_rate_of_return,
+    net_present_value,
+)
 
 from .views_utils import PLOTLY_AVAILABLE
 
@@ -41,21 +43,11 @@ class EconomicMetricsCalculator:
         return net_present_value(cash_flows, discount_rate)
 
     def calculate_irr(self, cash_flows: np.ndarray) -> float:
-        """Calculate Internal Rate of Return."""
+        """Calculate Internal Rate of Return; 0.0 when there is no unique one."""
         try:
-            # Use numpy's IRR calculation
-            irr = np.irr(cash_flows)
-            return irr if not np.isnan(irr) else 0.0
-        except Exception:
-            # Fallback to manual calculation
-            def npv_func(rate):
-                return self.calculate_npv(cash_flows, rate)
-
-            try:
-                result = optimize.brentq(npv_func, -0.99, 10.0)
-                return result
-            except Exception:
-                return 0.0
+            return internal_rate_of_return(cash_flows)
+        except ValueError:
+            return 0.0
 
     def calculate_payback_period(self, cash_flows: np.ndarray) -> float:
         """Calculate payback period in periods."""

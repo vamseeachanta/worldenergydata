@@ -393,7 +393,7 @@ def facts_to_field(
 
     return {
         "id": f["id"],
-        "wellsHref": "wells/" if well_files else None,
+        "wellsHref": f"wells/{f['id']}_wells.html" if well_files else None,
         "wellsCount": len(well_files),
         "assetsHref": (
             f"assets/{f['id']}_assets.html" if assets_page.exists() else None

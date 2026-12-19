@@ -164,6 +164,11 @@ class TestNPVAnalysis:
         irr = npv.calculate_irr()
         assert irr != 0.0
 
+    def test_irr_with_abandonment_cost(self):
+        """-100, +230, -120 has rates of 50 % and -20 %; 50 % is the IRR (#2419)."""
+        npv = NPVAnalysis(cash_flows=[-100.0, 230.0, -120.0])
+        assert npv.calculate_irr() == pytest.approx(0.5, abs=1e-9)
+
     def test_irr_empty(self):
         npv = NPVAnalysis()
         assert npv.calculate_irr() == 0.0

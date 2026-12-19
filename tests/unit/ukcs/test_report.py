@@ -55,6 +55,7 @@ def chain():
 
     return run_ukcs_reference_chain(
         adapter=UkcsAdapter(loader=Loader()),
+        drilling_timeline={"drilling_monthly": {"2024-01": 2}},
         field_name="Forties",
         field_meta={"field_name": "FORTIES", "water_depth_m": 128.0, "source": "NSTA"},
     )
@@ -164,7 +165,8 @@ def test_html_is_self_contained_and_labels_pre_tax(chain, provenance, badge):
     assert badge in soup.get_text()
     assert "chain_plumbing_pre_tax" in soup.get_text()
     assert "NOT a UK investment NPV" in soup.get_text()
-    assert "capital inputs are not supplied" in soup.get_text()
+    assert "supplied monthly drilling days" in soup.get_text()
+    assert "capital inputs are not supplied" not in soup.get_text()
     assert "After-tax UK fiscal treatment is deferred" in soup.get_text()
     assert soup.find(
         "a", href="https://github.com/vamseeachanta/worldenergydata/issues/736"

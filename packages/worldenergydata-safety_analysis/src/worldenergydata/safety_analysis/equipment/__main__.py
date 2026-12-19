@@ -6,7 +6,7 @@
 ::
 
     python -m worldenergydata.safety_analysis.equipment build \
-        --sources sources.json --out-dir out/
+        --sources sources.json --out-dir out/ [--report-matches report_matches.csv]
     python -m worldenergydata.safety_analysis.equipment section \
         --sources sources.json --equipment-class mooring_line --out section.md
     python -m worldenergydata.safety_analysis.equipment phmsa-sources \
@@ -38,10 +38,13 @@ from worldenergydata.safety_analysis.equipment.report_section import (
     build_section,
     render_markdown,
 )
+from worldenergydata.safety_analysis.equipment.safety_alerts import read_index
 from worldenergydata.safety_analysis.equipment.table import (
     SourceFile,
+    attach_report_urls,
     build_table,
     coverage,
+    read_report_matches,
     write_csv,
     write_summary,
 )
@@ -101,6 +104,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     build = sub.add_parser("build", help="write the table CSV and summary JSON")
     build.add_argument("--sources", required=True, type=Path)
     build.add_argument("--out-dir", required=True, type=Path)
+    build.add_argument(
+        "--report-matches",
+        type=Path,
+        help="report_matches.csv from worldenergydata.hse.report_index; fills report_url",
+    )
     section = sub.add_parser("section", help="write the HSE and safety appendix")
     section.add_argument("--sources", required=True, type=Path)
     section.add_argument(
@@ -116,6 +124,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--missing-data",
         default="",
         help="names the missing data and the issue raised for it",
+    )
+    section.add_argument(
+        "--alerts",
+        type=Path,
+        help="safety_alert_index.csv; lists the alerts that name this equipment",
     )
     section.add_argument("--out", required=True, type=Path)
     section.add_argument(
@@ -144,6 +157,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
 
     if args.command == "build":
+        if args.report_matches:
+            try:
+                filled = attach_report_urls(rows, read_report_matches(args.report_matches))
+            except (OSError, ValueError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            print(f"report_url filled on {filled} rows")
         write_csv(rows, args.out_dir / "equipment-failure-table.csv")
         write_summary(rows, stats, args.out_dir / "equipment-failure-summary.json")
         for line in coverage(rows):
@@ -166,8 +186,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             case_ids=args.case_id,
             letter=args.letter,
             missing_data=args.missing_data,
+            alerts=read_index(args.alerts) if args.alerts else (),
         )
-    except (ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -98,16 +98,19 @@ class TestCostPredictorFit:
 class TestCostPredictorPredict:
     """CostPredictor.predict() returns PredictionResult with expected fields."""
 
+    @pytest.mark.slow
     def test_predict_returns_prediction_result(self, trained_predictor, public_dataset):
         """predict() returns a PredictionResult instance."""
         result = trained_predictor.predict(public_dataset[0])
         assert isinstance(result, PredictionResult)
 
+    @pytest.mark.slow
     def test_prediction_cost_positive(self, trained_predictor, public_dataset):
         """Predicted cost_usd_mm should be > 0."""
         result = trained_predictor.predict(public_dataset[0])
         assert result.cost_usd_mm > 0.0
 
+    @pytest.mark.slow
     def test_prediction_includes_confidence_interval(
         self, trained_predictor, public_dataset
     ):
@@ -117,6 +120,7 @@ class TestCostPredictorPredict:
         assert result.ci_upper_usd_mm is not None
         assert result.ci_lower_usd_mm <= result.cost_usd_mm <= result.ci_upper_usd_mm
 
+    @pytest.mark.nightly_only  # >5 s; skipped in the PR fast gate
     def test_predict_batch_returns_list(self, trained_predictor, public_dataset):
         """predict_batch() returns a list of PredictionResult of correct length."""
         subset = public_dataset[:5]
@@ -124,6 +128,7 @@ class TestCostPredictorPredict:
         assert isinstance(results, list)
         assert len(results) == 5
 
+    @pytest.mark.slow
     def test_deeper_water_predicts_higher_cost(self, trained_predictor, public_dataset):
         """The model should retain the broad cost ordering of two training records."""
         # Find shallow and deep records from the public dataset
@@ -191,6 +196,7 @@ class TestCostPredictorCrossValidation:
         assert scores["mean_r2"] <= 1.0
 
 
+@pytest.mark.slow
 def test_all_predictor_paths_share_public_basis_and_inverse(
     monkeypatch, synthetic_escalator
 ):
@@ -223,6 +229,7 @@ def test_all_predictor_paths_share_public_basis_and_inverse(
     assert all(np.allclose(y, np.log(250)) for y in targets)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "method",
     [
@@ -256,6 +263,7 @@ def test_missing_index_coverage_escapes_every_predictor_path(
     assert predictor.predict(record) == before
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("already_fitted", [False, True])
 @pytest.mark.parametrize("failure_stage", ["pipeline_fit", "feature_names"])
 def test_failed_fit_preserves_model_state(

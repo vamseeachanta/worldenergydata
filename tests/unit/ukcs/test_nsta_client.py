@@ -258,6 +258,7 @@ class TestNSTAClientDownload:
             (None, 4, 4, [0, 4], [4, 1]),
             ({"attributes": None}, 4, None, [0, 4], [2000, 2000]),
             ({"attributes": None}, 2, 4, [0, 2, 4], [4, 3, 1]),
+            ({"attributes": None}, 1, 4, [0, 1, 2, 3, 4], [4, 3, 3, 2, 1]),
         ],
     )
     @patch("worldenergydata.ukcs.production.nsta_client.requests")
@@ -277,6 +278,8 @@ class TestNSTAClientDownload:
         The next offset is 4 and a four-row cap leaves 4 - 3 = 1 row.
         Two-entry pages consume offsets 0, 2, 4 and retain 1, 2, 1 rows;
         remaining counts are 4, 3, 1. Uncapped requests keep count 2000.
+        With one entry per page, the invalid second page advances the
+        offset by one and leaves the remaining count at three.
         Every case returns and caches exactly IDs 1, 3, 4, 5.
         """
         client = NSTAClient(cache_dir=str(tmp_path))

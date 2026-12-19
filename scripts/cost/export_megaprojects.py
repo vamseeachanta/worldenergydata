@@ -21,6 +21,34 @@ def write_csv(path, rows, columns):
         writer.writerows(rows)
 
 
+STAGE_ORDER = (
+    "pre_fid",
+    "sanctioned",
+    "under_construction",
+    "partially_operating",
+    "operating",
+    "paused",
+    "cancelled",
+)
+
+
+def stage_summary(sites):
+    """Campus count and stated capacity by stage. Capacity sums mix bases."""
+    out = []
+    for stage in STAGE_ORDER:
+        rows = [r for r in sites if r["STATUS"] == stage]
+        mws = [float(r["PLANNED_CAPACITY_MW"]) for r in rows if r["PLANNED_CAPACITY_MW"]]
+        out.append(
+            {
+                "STATUS": stage,
+                "CAMPUSES": len(rows),
+                "WITH_CAPACITY": len(mws),
+                "PLANNED_CAPACITY_MW": f"{sum(mws):.0f}",
+            }
+        )
+    return out
+
+
 def export(output: Path, root: Path = ROOT) -> None:
     lng = mp.load_lng_export_terminals(root)
     campuses = mp.load_data_center_campuses(root)
@@ -46,6 +74,34 @@ def export(output: Path, root: Path = ROOT) -> None:
 
     sites = [r for r in campuses if r["RECORD_TYPE"] == "campus"]
     write_csv(output / "data_center_campuses.csv", sites, mp.DATA_CENTERS.columns)
+    # Map points: campuses with coordinates, biggest first so small bubbles draw on top.
+    located = sorted(
+        (r for r in sites if r["LATITUDE"]),
+        key=lambda r: (-float(r["PLANNED_CAPACITY_MW"] or 0), r["CAMPUS_ID"]),
+    )
+    write_csv(
+        output / "data_center_map.csv",
+        located,
+        (
+            "CAMPUS_ID",
+            "CAMPUS",
+            "OWNER",
+            "BUILDER",
+            "COUNTRY",
+            "STATE_OR_REGION",
+            "LATITUDE",
+            "LONGITUDE",
+            "LOCATION_PRECISION",
+            "PLANNED_CAPACITY_MW",
+            "CAPACITY_BASIS",
+            "STATUS",
+        ),
+    )
+    write_csv(
+        output / "data_center_stages.csv",
+        stage_summary(sites),
+        ("STATUS", "CAMPUSES", "WITH_CAPACITY", "PLANNED_CAPACITY_MW"),
+    )
     review = []
     for spec, rows in ((mp.LNG, lng), (mp.DATA_CENTERS, campuses)):
         for source in mp.load_sources(spec, root):

@@ -86,6 +86,8 @@ jobs:
         run: uv sync --all-extras
 
       - name: Run tests
+        env:
+          WED_NIGHTLY: "1" # every test, as in the nightly full run
         run: uv run pytest tests/ -v --tb=short
 
   build:

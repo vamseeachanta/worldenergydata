@@ -128,6 +128,29 @@ worldenergydata bsee stats
 worldenergydata bsee stats --verbose
 ```
 
+### `bsee lease-history`
+
+Ownership and assignment timeline of an offshore lease, or of every lease on a
+block, from the BOEM raw lease files. Every row names the raw file and record
+it came from. See [modules/bsee/lease-history.md](modules/bsee/lease-history.md).
+
+```bash
+# Arguments
+TARGET                Area code (with BLOCK) or lease number
+BLOCK                 Block number when TARGET is an area code
+
+# Options
+--source, -s PATH     Folder with the four BOEM archives or extracted members
+                      (default: latest run under <data root>/modules/bsee/boem_lease_raw)
+--fetch               Download and validate the BOEM archives first (network)
+--output, -o PATH     Write the full timeline to .csv or .json
+
+# Examples
+worldenergydata bsee lease-history MC 252
+worldenergydata bsee lease-history G28148 -o g28148.csv
+worldenergydata bsee lease-history WR 53 --source tests/fixtures/bsee/boem_raw
+```
+
 ---
 
 ## Marine Safety Module

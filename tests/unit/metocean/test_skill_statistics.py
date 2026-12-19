@@ -460,6 +460,7 @@ class TestExtremeValueAnalysis:
         for i in range(1, len(return_levels)):
             assert return_levels[i] > return_levels[i - 1]
 
+    @pytest.mark.slow
     def test_return_periods_table_structure(self):
         """Test return periods table has correct structure."""
         df = generate_synthetic_wave_data(n_years=10, seed=42)
@@ -474,6 +475,7 @@ class TestExtremeValueAnalysis:
         assert "Lower 95% CI (m)" in results.columns
         assert "Upper 95% CI (m)" in results.columns
 
+    @pytest.mark.slow
     def test_confidence_intervals_ordering(self):
         """Test that confidence intervals are properly ordered."""
         df = generate_synthetic_wave_data(n_years=10, seed=42)
@@ -500,6 +502,7 @@ class TestExtremeValueAnalysis:
         # R-squared should be close to 1 for a good fit
         assert assessment["qq_r_squared"] > 0.9
 
+    @pytest.mark.slow
     def test_full_analysis_workflow(self):
         """Test complete analysis workflow runs without error."""
         results_df, data_summary, fit_assessment = run_extreme_value_analysis(
@@ -514,6 +517,7 @@ class TestExtremeValueAnalysis:
         assert data_summary["n_years"] == 5
         assert "shape_parameter" in fit_assessment
 
+    @pytest.mark.slow
     def test_reproducibility_with_seed(self):
         """Test that results are reproducible with same seed."""
         results1, _, _ = run_extreme_value_analysis(
@@ -533,6 +537,7 @@ class TestExtremeValueAnalysis:
 
         pd.testing.assert_frame_equal(results1, results2)
 
+    @pytest.mark.slow
     def test_different_seeds_produce_different_results(self):
         """Test that different seeds produce different results."""
         results1, _, _ = run_extreme_value_analysis(
