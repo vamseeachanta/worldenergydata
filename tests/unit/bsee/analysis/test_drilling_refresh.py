@@ -606,14 +606,14 @@ def test_configured_date_range_is_enforced(setup_run):
         ("war", "04/07/1988", 0),
         ("war", "04/08/1988", 0),
         ("war", "10/16/2026", 0),
-        ("war", "10/17/2026", 0),
-        ("war", "10/18/2026", 1),
+        ("war", "12/16/2026", 0),
+        ("war", "12/17/2026", 1),
         ("boreholes", "05/09/1947", 1),
         ("boreholes", "05/10/1947", 0),
         ("boreholes", "05/11/1947", 0),
         ("boreholes", "06/09/2026", 0),
-        ("boreholes", "06/10/2026", 0),
-        ("boreholes", "06/11/2026", 1),
+        ("boreholes", "07/04/2026", 0),
+        ("boreholes", "07/05/2026", 1),
     ],
 )
 def test_date_bounds_include_each_endpoint_independently(
