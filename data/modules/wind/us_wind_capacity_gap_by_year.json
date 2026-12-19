@@ -1,0 +1,98 @@
+{
+  "dataset": "us_wind_capacity_gap_by_year",
+  "file": "us_wind_capacity_gap_by_year.csv",
+  "row_count": 7,
+  "columns": [
+    "year",
+    "gap_mw",
+    "projects_eia_dates_later",
+    "later_mw",
+    "left_mw",
+    "left_pct_of_doe",
+    "finding"
+  ],
+  "retrieved": "2026-12-19",
+  "sources": [
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "18b37ac0aeb9e78da6fb0733dc857df2ed5c8f33dc506872fac7cdd61ab98a2c",
+      "title": "EIA-860M October 2026 file"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/archive/xls/december_generator2020.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "ce6b97997d25a7d0e1ac94b1881e9c337c849c3fdfb0eace856ab46f8285a13e",
+      "title": "EIA-860M December 2020 file, Operating and Planned tabs"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/archive/xls/december_generator2021.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "b66eab4a167c493d530d59792930f88e69bb934b88831e9795f0e779bd642698",
+      "title": "EIA-860M December 2021 file, Operating and Planned tabs"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/archive/xls/december_generator2022.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "dfae882d0a5c082c0bf3a8701c87d31eaba7664267f95222b1a7a67eeada6a20",
+      "title": "EIA-860M December 2022 file, Operating and Planned tabs"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860m/archive/xls/december_generator2023.xlsx",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
+      "sha256": "cb23a95036f99ad6f43c756c5c7d050953337149a452291760240abf881ebf00",
+      "title": "EIA-860M December 2023 file, Operating and Planned tabs"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/archive/xls/eia8602001.zip",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860/",
+      "sha256": "7b712f2535b7858e8b5e68e0fb903f598e9f5eed9c424d1c03f0a149665c95a2",
+      "title": "EIA-860 annual file 2001, existing and proposed generators"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/archive/xls/eia8602002.zip",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860/",
+      "sha256": "eb5ce706fd2870b97211ca7c0efcf2333c3f6f820a27d065c3b9e411f191cee9",
+      "title": "EIA-860 annual file 2002, existing and proposed generators"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/archive/xls/eia8602005.zip",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860/",
+      "sha256": "0290372ddf6f96cbb9ed013cc7ff40584e93a90ed0f2d7ec623d98ff2efe0283",
+      "title": "EIA-860 annual file 2005, existing and proposed generators"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/archive/xls/eia8602006.zip",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860/",
+      "sha256": "7a189a2e8059820a45456297167ba75a99d80a5bc97e36e4ede4697f000edaf4",
+      "title": "EIA-860 annual file 2006, existing and proposed generators"
+    },
+    {
+      "url": "https://www.eia.gov/survey/form/eia_860/instructions.pdf",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated in the document",
+      "sha256": "a8a620d9a3323914f1078881f9d6a31ca611263eb3616b64569efa9b1fa247c4",
+      "title": "Form EIA-860 instructions (1 MW plant threshold; generators in commercial operation)"
+    },
+    {
+      "url": "https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "see uswtdb_source.json and the metadata file in the archive",
+      "sha256": "aabd87ee12357819d40128282b43edef3b8c6f2a6df06fe4b7e882b72c04bee6",
+      "title": "US Wind Turbine Database release 9.1, 28 September 2026 (USGS, Berkeley Lab, American Clean Power); stored as uswtdbCSV.zip"
+    }
+  ],
+  "notes": [
+    "gap_mw = DOE total minus EIA total. left_mw = gap_mw minus later_mw.",
+    "finding: 'explained to within 1 %' when left_mw is at most 1 % of the DOE total; 'partly explained' when projects were found but more than 1 % is left; 'not established' when none was found."
+  ]
+}

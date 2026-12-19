@@ -38,6 +38,7 @@
     "The DOE file has no total for 2026, so that row has no DOE value. 26 of 27 years can be compared.",
     "The LBNL report pages (emp.lbl.gov) returned HTTP 403 and were not used. The same data file is listed on eta-publications.lbl.gov, which served it.",
     "The DOE 2026 edition restates earlier years; older editions of the report were not compared.",
-    "Source of the EIA statement on retirements: https://www.eia.gov/electricity/data/eia860m/ (page sha256 9bd4fa4efc85f3dbff110b81a79a3ac63f96ef77806e7b26d1680a1cc5678f81)."
+    "Source of the EIA statement on retirements: https://www.eia.gov/electricity/data/eia860m/ (page sha256 9bd4fa4efc85f3dbff110b81a79a3ac63f96ef77806e7b26d1680a1cc5678f81).",
+    "The explanation columns were revised on 19 December 2026 from the project list in us_wind_capacity_gap_projects.csv. The earlier text gave missing pre-2002 retirements as the cause for 2000 and 2001."
   ]
 }
