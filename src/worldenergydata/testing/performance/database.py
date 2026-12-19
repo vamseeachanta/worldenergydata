@@ -4,6 +4,7 @@ Performance database for storing test execution metrics.
 
 import json
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -65,6 +66,8 @@ class TestExecutionRecord:
 
 class PerformanceDatabase:
     """SQLite database for test performance metrics."""
+
+    _session = None  # (thread id, connection) while session() is open
 
     def __init__(self, db_path: Optional[Path] = None):
         """
@@ -212,6 +215,36 @@ class PerformanceDatabase:
         finally:
             conn.close()
 
+    @contextmanager
+    def session(self):
+        """Keep one connection open for record_execution calls in this thread.
+
+        Opening a connection and setting its pragmas takes longer than writing
+        a record, and a test session writes one record per test. Every record
+        is still committed before record_execution returns.
+        """
+        with self._get_connection() as conn:
+            previous = self._session
+            self._session = (threading.get_ident(), conn)
+            try:
+                yield
+            finally:
+                self._session = previous
+
+    @contextmanager
+    def _write_connection(self):
+        """The session connection in its own thread; otherwise a new connection."""
+        if self._session is None or self._session[0] != threading.get_ident():
+            with self._get_connection() as conn:
+                yield conn
+            return
+        conn = self._session[1]
+        try:
+            yield conn
+        except BaseException:
+            conn.rollback()  # a closed connection would drop the partial write too
+            raise
+
     def record_execution(self, record: TestExecutionRecord):
         """
         Record a test execution.
@@ -219,7 +252,7 @@ class PerformanceDatabase:
         Args:
             record: Test execution record
         """
-        with self._get_connection() as conn:
+        with self._write_connection() as conn:
             data = record.to_dict()
 
             conn.execute(
