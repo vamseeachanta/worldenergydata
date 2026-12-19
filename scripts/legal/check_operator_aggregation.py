@@ -5,6 +5,7 @@ Only relative report locations and severity are emitted, never matched text.
 """
 
 import argparse
+import os
 import re
 import stat
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE_POLICY = ".legal-deny-list.yaml"
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -149,10 +151,35 @@ def scan_reports(reports, rules):
     return int(blocked)
 
 
+def find_workspace_policy():
+    """Return the shared policy of a private fleet-ops checkout, or raise.
+
+    FLEET_OPS_ROOT, when set, is the only place searched.
+    """
+    named = os.environ.get("FLEET_OPS_ROOT")
+    roots = (
+        [Path(named)]
+        if named
+        else [
+            ROOT.parent / "fleet-ops",
+            Path.home() / "ws" / "fleet-ops",
+            Path.home() / "fleet-ops",
+        ]
+    )
+    for root in roots:
+        if (root / WORKSPACE_POLICY).is_file():
+            return root / WORKSPACE_POLICY
+    raise FileNotFoundError("shared policy not found")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, default=ROOT / "reports/hse")
-    parser.add_argument("--workspace-denylist", type=Path, required=True)
+    parser.add_argument(
+        "--workspace-denylist",
+        type=Path,
+        help=f"default: {WORKSPACE_POLICY} of the fleet-ops checkout",
+    )
     parser.add_argument(
         "--operator-denylist",
         type=Path,
@@ -160,7 +187,11 @@ def main():
     )
     args = parser.parse_args()
     try:
-        rules = load_rules(args.workspace_denylist) + load_rules(args.operator_denylist)
+        # "is None", not falsy: an empty argument must fail, not select the default.
+        workspace = args.workspace_denylist
+        if workspace is None:
+            workspace = find_workspace_policy()
+        rules = load_rules(workspace) + load_rules(args.operator_denylist)
         return scan_reports(args.reports, rules)
     except (OSError, UnicodeError, TypeError, ValueError, yaml.YAMLError, re.error):
         # Exception strings can contain restricted patterns or absolute paths.
