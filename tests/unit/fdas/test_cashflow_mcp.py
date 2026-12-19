@@ -130,3 +130,20 @@ def test_single_sign_stream_reports_undefined_not_nan():
     assert out["result"]["mirr_per_year"] is None
     assert out["result"]["payback_years"] is None
     assert {"irr_per_period", "mirr_per_year", "payback_years"} <= set(out["undefined"])
+
+
+def test_long_annual_stream_at_full_rate_does_not_overflow():
+    """Codex review on #2387: 2.0 ** 1198 overflows a float.
+
+    -1000 at t = 0, +1000 at t = 1 and +1000 at t = 1199, at 100 %/yr.
+    FV+ = 1000 * 2 ** 1198 + 1000; PV- = 1000; n = 1199, so
+    MIRR = exp((1198 ln 2 + ln(1 + 2 ** -1198)) / 1199) - 1, about 0.998844.
+    """
+    cashflows = [-1000, 1000] + [0] * 1197 + [1000]
+    out = mcp_tool(
+        {"cashflows": cashflows, "discount_rate_annual": 1.0, "period": "annual"}
+    )
+    expected = math.expm1(1198 * math.log(2.0) / 1199)
+    assert out["result"]["mirr_per_year"] == pytest.approx(expected, rel=1e-12)
+    assert "mirr_per_year" not in out["undefined"]
+    json.dumps(out, allow_nan=False)

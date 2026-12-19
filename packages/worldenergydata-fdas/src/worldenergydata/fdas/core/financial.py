@@ -107,29 +107,49 @@ def excel_like_mirr(
         1 / periods_per_year
     ) - 1.0
 
-    # Future value of positive cashflows (compounded forward at reinvestment rate)
-    fv_positive = sum(
-        cf * ((1.0 + period_reinvest_rate) ** (n_periods - t))
-        for t, cf in enumerate(trimmed_cashflows)
-        if cf > 0
+    growth_reinvest = 1.0 + period_reinvest_rate
+    growth_discount = 1.0 + period_discount_rate
+    if growth_reinvest <= 0.0 or growth_discount <= 0.0:
+        # A -100 % rate has no logarithm; keep the direct sums for this edge.
+        fv_positive = sum(
+            cf * (growth_reinvest ** (n_periods - t))
+            for t, cf in enumerate(trimmed_cashflows)
+            if cf > 0
+        )
+        pv_negative = sum(
+            cf / (growth_discount**t)
+            for t, cf in enumerate(trimmed_cashflows)
+            if cf < 0
+        )
+        if pv_negative >= 0 or fv_positive <= 0:
+            return np.nan, np.nan
+        mirr_period = (fv_positive / -pv_negative) ** (1.0 / n_periods) - 1.0
+        mirr_annual = (1.0 + mirr_period) ** periods_per_year - 1.0
+        return mirr_period, mirr_annual
+
+    # Future value of positive cashflows (compounded forward at the reinvestment
+    # rate) and present value of negative cashflows (discounted at the discount
+    # rate), both summed in log space: (1 + r) ** t overflows a float for long
+    # streams at high rates even when the MIRR itself is finite.
+    t = np.arange(trimmed_cashflows.size, dtype=float)
+    positive = trimmed_cashflows > 0
+    negative = trimmed_cashflows < 0
+    log_fv_positive = np.logaddexp.reduce(
+        np.log(trimmed_cashflows[positive])
+        + (n_periods - t[positive]) * np.log(growth_reinvest)
+    )
+    log_pv_negative = np.logaddexp.reduce(
+        np.log(-trimmed_cashflows[negative]) - t[negative] * np.log(growth_discount)
     )
 
-    # Present value of negative cashflows (discounted back at discount rate)
-    pv_negative = sum(
-        cf / ((1.0 + period_discount_rate) ** t)
-        for t, cf in enumerate(trimmed_cashflows)
-        if cf < 0
-    )
+    # MIRR per cashflow period: (FV+ / -PV-) ** (1 / n) - 1
+    log_growth = (log_fv_positive - log_pv_negative) / n_periods
+    mirr_period = float(np.expm1(log_growth))
 
-    # Validate intermediate calculations
-    if pv_negative >= 0 or fv_positive <= 0:
-        return np.nan, np.nan
-
-    # MIRR per cashflow period
-    mirr_period = (fv_positive / -pv_negative) ** (1.0 / n_periods) - 1.0
-
-    # Annualize (compound the period rate to a year; no-op for annual input)
-    mirr_annual = (1.0 + mirr_period) ** periods_per_year - 1.0
+    # Annualize (compound the period rate to a year; no-op for annual input).
+    # Overflow here gives inf, which callers report as not finite.
+    with np.errstate(over="ignore"):
+        mirr_annual = float(np.expm1(periods_per_year * log_growth))
 
     return mirr_period, mirr_annual
 
