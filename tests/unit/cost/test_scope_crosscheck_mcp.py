@@ -1,0 +1,290 @@
+"""MCP wrapper for the scope cost cross-check (#2377)."""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from worldenergydata.cost import scope_crosscheck as xc
+from worldenergydata.cost import scope_crosscheck_mcp as mcp
+
+REPO = Path(__file__).resolve().parents[3]
+EXAMPLE = REPO / "examples" / "cost_crosscheck_invented_scope.json"
+FIXTURE = REPO / "tests" / "fixtures" / "mcp" / "cost_scope_crosscheck.json"
+SCRIPT = REPO / "scripts" / "cost" / "build_cost_crosscheck_snapshot.py"
+WRAPPER_KEYS = {"tool", "tool_version", "function", "source"}
+
+
+@pytest.fixture(scope="module")
+def example():
+    return json.loads(EXAMPLE.read_text())
+
+
+@pytest.fixture(scope="module")
+def demo(example):
+    return mcp.mcp_tool(example, root=REPO)
+
+
+def test_example_matches_cross_check_and_cli(example, demo):
+    direct = json.loads(json.dumps(xc.cross_check(example, root=REPO), sort_keys=True))
+    assert {k: v for k, v in demo.items() if k not in WRAPPER_KEYS} == direct
+
+    typer = pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.cost_crosscheck import cost_crosscheck
+
+    app = typer.Typer()
+    app.command()(cost_crosscheck)
+    cli = CliRunner().invoke(app, [str(EXAMPLE), "--root", str(REPO)])
+    assert cli.exit_code == 0, cli.output
+    assert {k: v for k, v in demo.items() if k not in WRAPPER_KEYS} == json.loads(
+        cli.output
+    )
+
+
+def test_result_carries_version_and_sources(demo):
+    assert demo["tool"] == "cost_scope_crosscheck"
+    assert demo["tool_version"] == mcp.TOOL_VERSION
+    assert demo["function"] == {
+        "name": "worldenergydata.cost.scope_crosscheck.cross_check",
+        "schema_version": xc.SCHEMA_VERSION,
+    }
+    tables = {t["table"]: t for t in demo["source"]["tables"]}
+    assert set(tables) == {
+        "unit_rates",
+        "sanctioned_register",
+        "field_opex",
+        "cost_indices",
+    }
+    for table in tables.values():
+        assert "licence" in table and table["licence_note"]
+        assert table["source_addresses"]
+        for item in table["files"]:
+            assert item["path"].startswith("data/modules/cost/")
+            assert (
+                item["sha256"]
+                == demo["datasets"][table["table"]]["files"][item["path"]]
+            )
+    # Retrieval dates come from ACCESSED_DATE; rows without one are counted, not dated.
+    assert tables["sanctioned_register"]["retrieval_dates"]
+    opex = tables["field_opex"]
+    assert opex["retrieval_dates"] == []
+    assert opex["rows_without_retrieval_date"] == opex["rows_cited"] > 0
+    assert "not recorded" in opex["retrieval_date_note"]
+    series = tables["cost_indices"]["series_used"]
+    assert {s["component"] for s in series} == set(mcp.PUBLIC_INDEX_COMPONENTS)
+    assert all(s["retrieval_date"] for s in series)
+
+
+def test_escalation_is_public_ppi_only(demo, monkeypatch):
+    text = json.dumps(demo["elements"])
+    assert "ucci" not in text.lower()
+    assert "public_only=True" in demo["money_basis"]["method"]
+
+    real = xc.cross_check
+
+    def with_ucci(scope, root="."):
+        result = real(scope, root=root)
+        result["elements"][0]["quote"]["escalation"][
+            "index_used"
+        ] = "index_ucci[2013:2020]"
+        return result
+
+    monkeypatch.setattr(xc, "cross_check", with_ucci)
+    with pytest.raises(RuntimeError, match="index_ucci"):
+        mcp.mcp_tool(json.loads(EXAMPLE.read_text()), root=REPO)
+
+
+def test_public_index_first_year_matches_held_table():
+    with open(REPO / xc.INDICES, newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    first = max(
+        min(int(r["YEAR"]) for r in rows if r["COMPONENT"] == component)
+        for component in mcp.PUBLIC_INDEX_COMPONENTS
+    )
+    assert first == mcp.PUBLIC_INDEX_FIRST_YEAR
+
+
+def test_host_tonnes_without_enough_sources_says_no_reference_range(tmp_path):
+    # Copy the reference data, keeping floater rows from one source page only.
+    shutil.copytree(
+        REPO / "data/modules/cost/staging", tmp_path / "data/modules/cost/staging"
+    )
+    curated = tmp_path / xc.CURATED
+    curated.mkdir(parents=True)
+    for name in (
+        "field_opex_observations.csv",
+        "cost_component_timeseries.csv",
+        "reference_series.manifest.json",
+    ):
+        shutil.copyfile(REPO / xc.CURATED / name, curated / name)
+    with open(
+        REPO / xc.CURATED / "unit_rates.csv", newline="", encoding="utf-8"
+    ) as handle:
+        reader = csv.DictReader(handle)
+        rows = [r for r in reader if r["RATE_ID"] != "flt-martin-linge-topsides-2012"]
+        fields = reader.fieldnames
+    with open(curated / "unit_rates.csv", "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    result = mcp.mcp_tool({"quantities": {"host_tonnes": 20000}}, root=tmp_path)
+    (host,) = result["elements"]
+    assert host["element"] == "host_tonnes"
+    assert host["status"] == xc.NO_RANGE
+    assert host["reason"]
+    assert host.get("range") is None and host.get("scaled_range") is None
+    assert result["summary"]["no_reference_range"] == ["host_tonnes"]
+
+
+def test_host_tonnes_on_main_lists_its_source_rows():
+    result = mcp.mcp_tool({"quantities": {"host_tonnes": 20000}}, root=REPO)
+    (host,) = result["elements"]
+    if host["status"] == xc.RANGE:
+        assert len({r["source_url"] for r in host["source_rows"]}) >= xc.MIN_SOURCES
+    else:
+        assert host["reason"]
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"water_depth_m": 20000}, "water_depth_m"),
+        ({"quantities": {"wells": -1}}, "quantities.wells"),
+        ({"quantities": {"wells": 2.5}}, "quantities.wells"),
+        ({"quantities": {"surf_km": 30000}}, "quantities.surf_km"),
+        ({"quantities": {"pipelines": 1}}, "quantities.pipelines"),
+        (
+            {"quotes": {"trees": {"value": 80, "currency": "USD", "money_year": 1990}}},
+            "quotes.trees.money_year",
+        ),
+        (
+            {"quotes": {"trees": {"value": 80, "currency": "USD", "money_year": 2030}}},
+            "quotes.trees.money_year",
+        ),
+        (
+            {
+                "quotes": {
+                    "opex_per_boe": {
+                        "value": 5000,
+                        "currency": "USD",
+                        "money_year": 2026,
+                        "cost_scope": "production",
+                    }
+                }
+            },
+            "quotes.opex_per_boe.value",
+        ),
+        ({"fid_year": "2026"}, "fid_year"),
+        ({"colour": "red"}, "colour"),
+    ],
+)
+def test_out_of_range_input_is_refused_with_the_field(example, change, field):
+    payload = json.loads(json.dumps(example))
+    for key, value in change.items():
+        if isinstance(value, dict) and isinstance(payload.get(key), dict):
+            payload[key] = {**payload[key], **value}
+        else:
+            payload[key] = value
+    with pytest.raises(mcp.ScopeInputError) as caught:
+        mcp.mcp_tool(payload, root=REPO)
+    assert caught.value.field == field
+    assert str(caught.value).startswith(field)
+
+
+def test_cross_field_rule_names_the_field():
+    with pytest.raises(mcp.ScopeInputError) as caught:
+        mcp.mcp_tool(
+            {"quotes": {"trees": {"value": 1, "currency": "USD", "money_year": 2026}}},
+            root=REPO,
+        )
+    assert caught.value.field == "quotes.trees"
+    with pytest.raises(mcp.ScopeInputError, match="at least one"):
+        mcp.mcp_tool({"quantities": {}}, root=REPO)
+
+
+def test_output_is_deterministic(example, demo):
+    again = mcp.mcp_tool(example, root=REPO)
+    assert again == demo
+    assert json.dumps(again, sort_keys=True) == json.dumps(demo, sort_keys=True)
+    assert list(demo) == sorted(demo)
+
+
+def test_fixture_matches_the_function():
+    fixture = json.loads(FIXTURE.read_text())
+    assert fixture["tool"] == mcp.TOOL_NAME
+    assert fixture["input"] == json.loads(EXAMPLE.read_text())
+    assert (
+        mcp.mcp_tool(fixture["input"], root=REPO) == fixture["expected_output"]
+    ), "regenerate with scripts/cost/build_cost_crosscheck_snapshot.py --fixture"
+
+
+def _leaves(schema, path=""):
+    if schema.get("type") == "object":
+        for key, child in schema.get("properties", {}).items():
+            yield from _leaves(child, f"{path}.{key}" if path else key)
+    else:
+        yield path, schema
+
+
+def test_every_schema_field_states_its_unit():
+    units = (
+        "(m)",
+        "(year)",
+        "(count)",
+        "(km)",
+        "(t,",
+        "USD million",
+        "USD/boe",
+        "no unit",
+    )
+    for path, leaf in _leaves(mcp.MCP_INPUT_SCHEMA):
+        assert any(unit in leaf["description"] for unit in units), path
+
+
+def test_schema_fields_match_the_documented_input_schema():
+    documented = json.loads(
+        (REPO / "docs/modules/cost/scope_crosscheck_input.schema.json").read_text()
+    )
+    mine = mcp.MCP_INPUT_SCHEMA["properties"]
+    assert set(mine) == set(documented["properties"])
+    for key in ("quantities", "quotes"):
+        assert set(mine[key]["properties"]) == set(
+            documented["properties"][key]["properties"]
+        )
+
+
+def test_snapshot_sidecar_is_deterministic(tmp_path):
+    first = mcp.build_snapshot(tmp_path / "a", REPO)
+    second = mcp.build_snapshot(tmp_path / "b", REPO)
+    assert first == second
+    assert (tmp_path / "a/snapshot.json").read_bytes() == (
+        tmp_path / "b/snapshot.json"
+    ).read_bytes()
+    for item in first["files"]:
+        written = tmp_path / "a" / item["path"]
+        assert mcp._sha(written) == item["sha256"]
+        assert "retrieval_dates" in item and "rows_without_retrieval_date" in item
+    index = next(f for f in first["files"] if f["table"] == "cost_indices")
+    text = (tmp_path / "a" / index["path"]).read_text()
+    assert "index_ucci" not in text and "index_uoci" not in text
+    assert {s["component"] for s in index["series"]} == set(mcp.PUBLIC_INDEX_COMPONENTS)
+
+
+def test_snapshot_script_writes_bundle(tmp_path):
+    spec = importlib.util.spec_from_file_location("snapshot_script", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.main([str(tmp_path / "out"), "--root", str(REPO)])
+    sidecar = json.loads((tmp_path / "out/snapshot.json").read_text())
+    assert sidecar["tool"] == mcp.TOOL_NAME
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == sorted(
+        [f["path"] for f in sidecar["files"]] + ["snapshot.json"]
+    )
