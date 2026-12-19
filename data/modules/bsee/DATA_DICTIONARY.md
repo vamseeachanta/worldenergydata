@@ -1,264 +1,239 @@
-# BSEE Data Dictionary
+# BSEE data dictionary: `current/`
 
-> Comprehensive field definitions for BSEE datasets
-> Version: 1.0.0
-> Last Updated: 2025-08-21
+Every column in each file under `current/`, as the files were on 18 December 2026.
+Dates are month first. Units follow BSEE's field definitions; the files do not
+state them.
 
-## Table of Contents
-1. [Production Data](#production-data)
-2. [Wells Data](#wells-data)
-3. [Completions Data](#completions-data)
-4. [Operations Data](#operations-data)
-5. [Geology Data](#geology-data)
-6. [Infrastructure Data](#infrastructure-data)
+**Read [what is wrong with these files](README.md#what-is-wrong-with-current) first.**
+Other folders carry their own schema file.
 
----
+## `completions/completion_perforations.csv`
 
-## Production Data
+100 rows.
 
-### File: `current/production/production.csv`
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `PERF_TOP_MD` | Top of perforations, measured depth | ft | 0 |
+| `PERF_BOTM_TVD` | Base of perforations, true vertical depth | ft | 0 |
+| `PERF_TOP_TVD` | Top of perforations, true vertical depth | ft | 0 |
+| `PERF_BASE_MD` | Base of perforations, measured depth | ft | 0 |
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| WELL_API | String | Unique well identifier (API number) | "608174000100" |
-| PRODUCTION_DATE | Date | Month and year of production | "2024-01-01" |
-| OIL_BBL | Float | Oil production in barrels | 15234.5 |
-| GAS_MCF | Float | Gas production in thousand cubic feet | 8921.3 |
-| WATER_BBL | Float | Water production in barrels | 3421.0 |
-| DAYS_ON | Integer | Days well was producing | 28 |
-| FIELD_NAME | String | Field or area name | "Mars" |
-| OPERATOR | String | Operating company name | "Shell Offshore Inc" |
+## `completions/completion_properties.csv`
 
----
+100 rows.
 
-## Wells Data
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `COMP_LATITUDE` | Completion latitude | degrees | 0 |
+| `COMP_LONGITUDE` | Completion longitude | degrees | 0 |
+| `COMP_RSVR_NAME` | Reservoir name |  | 0 |
+| `COMP_INTERVAL_NAME` | Interval name |  | 0 |
 
-### File: `current/wells/well_data.csv`
+## `completions/completion_summary.csv`
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number (unique ID) | "608174000100" |
-| WELL_NAME | String | Common well name | "A-12" |
-| WELL_NAME_SUFFIX | String | Additional well identifier | "ST01" |
-| OPERATOR_NAME | String | Current operator | "BP Exploration" |
-| FIELD_NAME | String | Field name | "Thunder Horse" |
-| WATER_DEPTH | Float | Water depth in feet | 6050.0 |
-| TOTAL_DEPTH | Float | Total measured depth in feet | 28500.0 |
-| TVD | Float | True vertical depth in feet | 25800.0 |
-| SPUD_DATE | Date | Date drilling began | "2023-03-15" |
-| COMPLETION_DATE | Date | Date well completed | "2023-08-20" |
-| WELL_STATUS | String | Current status | "ACTIVE", "P&A", "SHUT-IN" |
-| WELL_TYPE | String | Type of well | "OIL", "GAS", "INJECTION" |
-| BOTTOM_LATITUDE | Float | Bottom hole latitude | 28.1234 |
-| BOTTOM_LONGITUDE | Float | Bottom hole longitude | -89.5678 |
-| SURFACE_LATITUDE | Float | Surface location latitude | 28.1111 |
-| SURFACE_LONGITUDE | Float | Surface location longitude | -89.5555 |
-| BLOCK_NUMBER | String | Lease block number | "MC 778" |
-| AREA_NAME | String | Area designation | "Mississippi Canyon" |
-| DISTRICT | String | BSEE district | "New Orleans" |
+100 rows.
 
-### File: `current/wells/well_directional_surveys.csv`
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `INTERVAL` | Completion interval |  | 0 |
+| `COMP_AREA_CODE` | Area code |  | 0 |
+| `COMP_BLOCK_NUMBER` | Block number |  | 0 |
+| `COMP_STATUS_CD` | Completion status code |  | 0 |
+| `VALUE` | Code value |  | 82 |
+| `VALUE_DESC` | Meaning of the code |  | 82 |
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| MEASURED_DEPTH | Float | Measured depth in feet | 15000.0 |
-| INCLINATION | Float | Hole angle in degrees | 35.5 |
-| AZIMUTH | Float | Direction in degrees | 245.3 |
-| TVD | Float | True vertical depth | 14850.0 |
-| NORTHING | Float | North coordinate | 1234.5 |
-| EASTING | Float | East coordinate | 5678.9 |
-| DOG_LEG_SEVERITY | Float | DLS in degrees/100ft | 2.3 |
-| SURVEY_DATE | Date | Date of survey | "2023-05-10" |
+## `geology/geology_markers.csv`
 
-### File: `current/wells/well_tubulars.csv`
+100 rows.
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| TUBULAR_TYPE | String | Type of tubular | "CASING", "TUBING" |
-| SIZE_OD | Float | Outside diameter in inches | 9.625 |
-| WEIGHT | Float | Weight in lbs/ft | 47.0 |
-| GRADE | String | Steel grade | "P-110" |
-| TOP_DEPTH | Float | Top of tubular in feet | 0.0 |
-| BOTTOM_DEPTH | Float | Bottom depth in feet | 15000.0 |
-| CEMENT_TOP | Float | Top of cement in feet | 12000.0 |
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `GEO_MARKER_NAME` | Geologic marker |  | 0 |
+| `TOP_MD` | Top, measured depth | ft | 0 |
 
----
+## `geology/hydrocarbon_bearing_interval.csv`
 
-## Completions Data
+100 rows.
 
-### File: `current/completions/completion_summary.csv`
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `SN_HC_BEARING_INTVL` | Record key |  | 0 |
+| `SN_EOR_FK` | Key of the end-of-operations report |  | 0 |
+| `INTERVAL_NAME` | Interval name |  | 0 |
+| `TOP_MD` | Top, measured depth | ft | 0 |
+| `BOTTOM_MD` | Base, measured depth | ft | 0 |
+| `HYDROCARBON_TYPE_CD` | Hydrocarbon code, for example O = oil, G = gas |  | 0 |
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| COMPLETION_DATE | Date | Date of completion | "2023-08-20" |
-| COMPLETION_TYPE | String | Type of completion | "GRAVEL PACK", "FRAC PACK" |
-| COMPLETION_NUMBER | Integer | Completion sequence | 1 |
-| TOP_MD | Float | Top measured depth | 24000.0 |
-| BOTTOM_MD | Float | Bottom measured depth | 24500.0 |
-| NET_PAY | Float | Net pay thickness in feet | 450.0 |
-| SAND_CONTROL | String | Sand control method | "GRAVEL PACK" |
+## `infrastructure/all_bsee_blocks.csv`
 
-### File: `current/completions/completion_perforations.csv`
+100 rows.
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| PERFORATION_DATE | Date | Date perforated | "2023-08-15" |
-| TOP_DEPTH | Float | Top perforation depth | 24100.0 |
-| BOTTOM_DEPTH | Float | Bottom perforation depth | 24400.0 |
-| SHOTS_PER_FOOT | Integer | Shot density | 12 |
-| SHOT_SIZE | Float | Charge size in inches | 0.75 |
-| PHASING | Integer | Degrees of phasing | 60 |
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `BOTM_FLD_NAME_CD` | Field code at the bottom of the hole |  | 0 |
 
-### File: `current/completions/completion_properties.csv`
+## `operations/ST_BP_and_tree_height.csv`
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| POROSITY | Float | Average porosity (%) | 28.5 |
-| PERMEABILITY | Float | Permeability in mD | 850.0 |
-| WATER_SATURATION | Float | Water saturation (%) | 22.0 |
-| ARTIFICIAL_LIFT | String | Lift method | "ESP", "GAS LIFT" |
-| PACKER_DEPTH | Float | Packer setting depth | 23800.0 |
+100 rows.
 
----
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `SN_EOR` | Key of the end-of-operations report |  | 0 |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NM_ST_SFIX` | Sidetrack number |  | 0 |
+| `WELL_NM_BP_SFIX` | Bypass number |  | 0 |
+| `SUBSEA_TREE_HEIGHT_AML` | Subsea tree height above the mudline | ft | 93 |
 
-## Operations Data
+## `operations/cut_casings.csv`
 
-### File: `current/operations/well_activity_summary.csv`
+100 rows.
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| ACTIVITY_DATE | Date | Date of activity | "2023-07-15" |
-| ACTIVITY_TYPE | String | Type of operation | "DRILLING", "WORKOVER" |
-| ACTIVITY_CODE | String | Specific activity code | "DRL", "WO", "P&A" |
-| RIG_NAME | String | Rig performing work | "Deepwater Horizon" |
-| DURATION_DAYS | Integer | Duration in days | 45 |
-| TOTAL_COST | Float | Cost in USD | 15000000.0 |
-| REMARKS | String | Activity notes | "Sidetrack from 15000'" |
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `CASING_SIZE` | Casing outside diameter | in | 0 |
+| `CASING_CUT_DATE` | Date of the cut |  | 0 |
+| `CASING_CUT_METHOD_CD` | Cut method code |  | 0 |
+| `CASING_CUT_DEPTH` | Depth of the cut from the mudline | ft | 0 |
+| `CASING_CUT_MDL_IND` | Position relative to the mudline, for example BELOW |  | 0 |
 
-### File: `current/operations/well_activity_bop_tests.csv`
+## `operations/well_activity_bop_tests.csv`
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| TEST_DATE | Date | Date of BOP test | "2023-06-01" |
-| TEST_TYPE | String | Type of test | "FUNCTION", "PRESSURE" |
-| TEST_PRESSURE | Float | Test pressure in PSI | 15000.0 |
-| DURATION_MINUTES | Integer | Test duration | 30 |
-| RESULT | String | Test result | "PASS", "FAIL" |
-| RAM_TYPE | String | Ram configuration | "BLIND SHEAR" |
+100 rows.
 
-### File: `current/operations/ST_BP_and_tree_height.csv`
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `BOP_TEST_DATE` | Date of the blowout preventer test |  | 47 |
+| `RAM_TST_PRSS` | Ram test pressure | psi | 47 |
+| `ANNULAR_TST_PRSS` | Annular test pressure | psi | 47 |
+| `BUS_ASC_NAME` | Company name |  | 0 |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| TREE_HEIGHT | Float | Subsea tree height in feet | 25.0 |
-| BOP_STACK_HEIGHT | Float | BOP stack height in feet | 55.0 |
-| TREE_MANUFACTURER | String | Tree manufacturer | "FMC Technologies" |
-| TREE_MODEL | String | Tree model number | "Enhanced Vertical" |
-| INSTALLATION_DATE | Date | Installation date | "2023-04-01" |
+## `operations/well_activity_open_hole.csv`
 
----
+100 rows.
 
-## Geology Data
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `BUS_ASC_NAME` | Company name |  | 0 |
+| `OPERATIONS_COMPLETED_DATE` | Date logging finished |  | 0 |
+| `TOOL_LOGGING_METHOD_NAME` | Logging method |  | 0 |
+| `LOG_INTV_TOP_MD` | Top of logged interval, measured depth | ft | 0 |
+| `LOG_INTV_BOTM_MD` | Base of logged interval, measured depth | ft | 0 |
+| `LOG_TOOL_TYPE_CODE` | Logging tool code |  | 0 |
 
-### File: `current/geology/geology_markers.csv`
+## `operations/well_activity_remarks.csv`
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| FORMATION_NAME | String | Geological formation | "Miocene Sand A" |
-| TOP_DEPTH_MD | Float | Top depth measured | 22000.0 |
-| TOP_DEPTH_TVD | Float | Top true vertical depth | 21500.0 |
-| FORMATION_AGE | String | Geological age | "Miocene" |
-| LITHOLOGY | String | Rock type | "SANDSTONE" |
+100 rows.
 
-### File: `current/geology/hydrocarbon_bearing_interval.csv`
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `WAR_START_DT` | Start of the report week |  | 0 |
+| `SN_WAR` | Key of the well activity report |  | 0 |
+| `TEXT_REMARK` | Operations remarks |  | 1 |
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| API_WELL_NUMBER | String | API well number | "608174000100" |
-| ZONE_NAME | String | Pay zone name | "Main Pay Sand" |
-| TOP_DEPTH | Float | Top of pay zone | 24000.0 |
-| BOTTOM_DEPTH | Float | Bottom of pay zone | 24450.0 |
-| NET_PAY | Float | Net pay thickness | 380.0 |
-| POROSITY_AVG | Float | Average porosity (%) | 28.0 |
-| PERMEABILITY_AVG | Float | Average permeability (mD) | 1200.0 |
-| OIL_SATURATION | Float | Oil saturation (%) | 78.0 |
-| GOR | Float | Gas-oil ratio (scf/bbl) | 650.0 |
+## `operations/well_activity_summary.csv`
 
----
+100 rows.
 
-## Infrastructure Data
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `WAR_START_DT` | Start of the report week |  | 0 |
+| `WAR_END_DT` | End of the report week |  | 0 |
+| `RIG_NAME` | Rig name |  | 8 |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `WELL_ACTIVITY_CD` | Activity code |  | 1 |
+| `DRILLING_MD` | Measured depth at the report date | ft | 8 |
+| `DRILL_FLUID_WGT` | Drilling fluid weight | lb/gal | 2 |
 
-### File: `current/infrastructure/all_bsee_blocks.csv`
+## `production/production.csv`
 
-| Field Name | Data Type | Description | Example |
-|------------|-----------|-------------|---------|
-| BLOCK_NUMBER | String | Official block number | "MC 778" |
-| AREA_CODE | String | Area code | "MC" |
-| AREA_NAME | String | Full area name | "Mississippi Canyon" |
-| BLOCK_LATITUDE | Float | Block center latitude | 28.1500 |
-| BLOCK_LONGITUDE | Float | Block center longitude | -89.5000 |
-| WATER_DEPTH_MIN | Float | Minimum water depth (ft) | 5800.0 |
-| WATER_DEPTH_MAX | Float | Maximum water depth (ft) | 6200.0 |
-| LEASE_NUMBER | String | Current lease number | "OCS-G-12345" |
-| OPERATOR | String | Current operator | "BP America" |
-| LEASE_DATE | Date | Lease effective date | "2020-01-01" |
-| EXPIRATION_DATE | Date | Lease expiration | "2030-01-01" |
-| ACREAGE | Float | Block area in acres | 5760.0 |
-| ACTIVE_WELLS | Integer | Number of active wells | 8 |
+100 rows.
 
----
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `PRODUCTION_DATE` | Production month end |  | 0 |
 
-## Data Type Definitions
+## `wells/well_data.csv`
 
-### Common Data Types
-- **String**: Text data, variable length
-- **Float**: Decimal numbers
-- **Integer**: Whole numbers
-- **Date**: ISO format (YYYY-MM-DD)
+57,281 rows.
 
-### Common Abbreviations
-- **API**: American Petroleum Institute
-- **BBL**: Barrels
-- **MCF**: Thousand Cubic Feet
-- **MD**: Measured Depth
-- **TVD**: True Vertical Depth
-- **BOP**: Blowout Preventer
-- **P&A**: Plugged and Abandoned
-- **ESP**: Electric Submersible Pump
-- **GOR**: Gas-Oil Ratio
-- **DLS**: Dog Leg Severity
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 57,181 |
+| `WELL_NAME` | Well name |  | 57,181 |
+| `WATER_DEPTH` | Water depth | ft | 57,181 |
+| `SURF_LATITUDE` | Surface latitude | degrees | 57,181 |
+| `WELL_NAME_SUFFIX` | Sidetrack and bypass code, for example ST00BP00 |  | 57,181 |
+| `COMPANY_NAME` | Operator |  | 57,181 |
+| `BOTM_FLD_NAME_CD` | Field code at the bottom of the hole |  | 57,181 |
+| `WELL_SPUD_DATE` | Date drilling began |  | 57,181 |
+| `TOTAL_DEPTH_DATE` | Date total depth was reached |  | 57,181 |
+| `BH_TOTAL_MD` | Total measured depth | ft | 57,181 |
+| `WELL_BORE_TVD` | True vertical depth; `*****` in some rows | ft | 352 |
+| `WELL_BP_ST_KICKOFF_MD` | Measured depth where a sidetrack or bypass starts | ft | 39,802 |
+| `BOREHOLE_STAT_DT` | Date of the status |  | 593 |
+| `BOREHOLE_STAT_CD` | Borehole status code, for example PA = permanently abandoned |  | 3 |
+| `CASING_CUT_CODE` | Casing cut code |  | 3,651 |
+| `UNDWTR_COMP_STUB` | Underwater completion stub, Y or N |  | 4 |
+| `SURF_LONGITUDE` | Surface longitude | degrees | 5 |
+| `BOTM_LATITUDE` | Bottom-hole latitude; `*****` in some rows | degrees | 389 |
+| `BOTM_LONGITUDE` | Bottom-hole longitude; `*****` in some rows | degrees | 389 |
 
-### Units of Measurement
-- **Depth**: Feet (ft)
-- **Pressure**: Pounds per Square Inch (PSI)
-- **Temperature**: Degrees Fahrenheit (°F)
-- **Volume (Oil/Water)**: Barrels (BBL)
-- **Volume (Gas)**: Thousand Cubic Feet (MCF)
-- **Permeability**: Millidarcies (mD)
-- **Porosity**: Percentage (%)
+## `wells/well_directional_surveys.csv`
 
-## Data Quality Notes
+Committed as a Git LFS pointer. The real file has 100 rows and these columns.
 
-### Missing Data Conventions
-- Numeric fields: NULL or -999.0
-- String fields: Empty string or "N/A"
-- Date fields: NULL or "1900-01-01"
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `INCL_ANG_DEG_VAL` | Inclination, whole degrees | degrees | 0 |
+| `INCL_ANG_MIN_VAL` | Inclination, minutes | arcminutes | 0 |
+| `SURVEY_POINT_MD` | Station measured depth | ft | 0 |
+| `WELL_N_S_CODE` | Direction quadrant, N or S |  | 0 |
+| `DIR_DEG_VAL` | Direction within the quadrant, whole degrees | degrees | 0 |
+| `DIR_MINS_VAL` | Direction within the quadrant, minutes | arcminutes | 0 |
+| `WELL_E_W_CODE` | Direction quadrant, E or W |  | 0 |
+| `SURVEY_POINT_TVD` | Station true vertical depth | ft | 0 |
+| `DELTA_X` | Longitude change from the previous station | degrees | 0 |
+| `DELTA_Y` | Latitude change from the previous station | degrees | 0 |
+| `SURF_LONGITUDE` | Surface longitude | degrees | 0 |
+| `SURF_LATITUDE` | Surface latitude | degrees | 0 |
 
-### Data Validation Rules
-1. API numbers must be 10-14 characters
-2. Depths must be positive values
-3. Dates must be in valid ISO format
-4. Coordinates must be within Gulf of Mexico bounds
+## `wells/well_tubulars.csv`
 
----
+100 rows.
 
-*For field-specific questions or to report data issues, please submit a GitHub issue.*
+| Column | Meaning | Unit | Blank rows |
+| --- | --- | --- | ---: |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `WAR_START_DT` | Start of the report week |  | 0 |
+| `WAR_END_DT` | End of the report week |  | 0 |
+| `CSNG_INTV_TYPE_CD` | Interval type code, for example C = casing, L = liner |  | 0 |
+| `CSNG_HOLE_SIZE` | Hole size | in | 0 |
+| `CASING_SIZE` | Casing outside diameter | in | 0 |
+| `CASING_WEIGHT` | Casing weight | lb/ft | 0 |
+| `CASING_GRADE` | Steel grade |  | 0 |
+| `CSNG_LINER_TEST_PRSS` | Casing or liner test pressure | psi | 9 |
+| `CSNG_SHOE_TEST_PRSS` | Shoe test, as equivalent mud weight | lb/gal | 20 |
+| `CSNG_CEMENT_VOL` | Cement volume; the file does not state a unit |  | 3 |
+| `SN_WAR_CSNG_INTV` | Record key |  | 0 |
+| `CSNG_SETTING_BOTM_MD` | Base of casing, measured depth | ft | 0 |
+| `CSNG_SETTING_TOP_MD` | Top of casing, measured depth | ft | 0 |

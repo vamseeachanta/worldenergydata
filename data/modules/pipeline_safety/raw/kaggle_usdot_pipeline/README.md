@@ -1,4 +1,4 @@
-# USDOT Oil Pipeline Accidents, 2010-Present (Kaggle curated)
+# US hazardous liquid pipeline accidents, 2010 to January 2017 (Kaggle copy)
 
 **Downloaded:** 2026-05-05
 **Source:** https://www.kaggle.com/datasets/usdot/pipeline-accidents
@@ -13,7 +13,7 @@
 |------|------|---------|--------|
 | `database.csv` | 908,056 B (~887 KB) | 2,795 | `1d4abf457565e2661b70f735c590a793204d59b3537c1995725d376dafc52c76` |
 
-## Schema (2,795 rows × 47 cols)
+## Schema (2,795 rows × 48 cols)
 
 Curated/renamed version of the PHMSA Form 7000-1 hazardous-liquid export with human-friendly column names:
 
@@ -39,13 +39,13 @@ Curated/renamed version of the PHMSA Form 7000-1 hazardous-liquid export with hu
 | `data/modules/pipeline_safety/raw/phmsa/extracted/hl*.xlsx` | XLSX | 1986–present (3 files) | 100+ cols, manual download |
 | `data/modules/pipeline_safety/raw/phmsa/extracted/gd*.xlsx` | XLSX | 1986–present (gas distribution) | 100+ cols |
 | `data/modules/hse/raw/kaggle_oil_facility_accidents/...csv` | CSV | 2010–2023 (hazardous liquid only) | 81 cols (raw upstream) |
-| **`data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/database.csv`** (this) | CSV | 2010–2019 (hazardous liquid only) | 47 cols (curated) |
+| **`data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/database.csv`** (this) | CSV | 2010–January 2017 (hazardous liquid only) | 48 cols (curated) |
 
 Use this dataset when:
 - You want a small, self-contained, in-repo CSV for examples / unit tests / docs
 - Curated column names ("All Costs") are more ergonomic than raw PHMSA codes (`EST_COST_OTHER`)
 
-For analysis covering 2019–present, prefer `kaggle_oil_facility_accidents` (more recent) or the in-repo PHMSA XLSX (currently maintained).
+For analysis from 2017 on, prefer `kaggle_oil_facility_accidents` (more recent) or the in-repo PHMSA XLSX (currently maintained).
 
 ## Re-acquisition
 
@@ -57,5 +57,7 @@ kaggle datasets download -d usdot/pipeline-accidents \
 
 ## Caveats
 
-- **2019 snapshot** — does not include 2020+ incidents. For continuing coverage use one of the alternatives listed above.
+- **Ends in January 2017.** The year 2017 has 2 records. The copy was last updated upstream in 2019, but no later accidents were added. Issue #1930 tracks newer data.
+- **Three longitudes have the wrong sign** (reports 20140063, 20140124 and 20140310), which puts sites in Texas, Alabama and Wyoming in Asia. Make them negative before mapping.
+- Volumes are in barrels and costs in US dollars, not adjusted for inflation.
 - "Oil Pipeline" is the dataset's marketing name; upstream coverage is all hazardous liquid (oil, refined products, CO2, etc.).

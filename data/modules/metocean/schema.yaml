@@ -70,11 +70,11 @@ datasets:
   - name: HMAX_100YR_MEAN_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: HMAX_100YR_RANGE_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: WAVE_STEEPNESS_RANGE
     type: string
     description: ''
@@ -90,11 +90,11 @@ datasets:
   - name: STORM_TIDE_MEAN_M
     type: float
     description: ''
-    unit: ''
+    unit: m
   - name: STORM_TIDE_RANGE_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: BASIS
     type: integer
     description: ''
@@ -115,7 +115,7 @@ datasets:
   - name: DEPTH_BAND
     type: string
     description: ''
-    unit: ''
+    unit: feet
   - name: HARD_GROWTH
     type: string
     description: ''

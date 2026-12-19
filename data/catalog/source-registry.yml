@@ -218,17 +218,30 @@ modules:
   wind:
     license: "Various Open Data"
     default_update_frequency: annual
-    datasets: {}
+    datasets:
+      uswtdb:
+        source_url: https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip
+        update_frequency: quarterly
+        refresh_command: python scripts/wind/refresh_uswtdb.py
+        notes: "US Government Public Domain. Release 9.1 (28 Sep 2026). The GeoJSON and SHP archives beside it are still release 3.2."
 
   oil_price:
-    license: "Public Data"
-    default_update_frequency: daily
-    datasets: {}
+    license: "US Government Public Domain"
+    default_update_frequency: monthly
+    datasets:
+      us_crude_oil_first_purchase_price:
+        source_url: https://www.eia.gov/opendata/bulk/PET.zip
+        update_frequency: monthly
+        refresh_command: python scripts/eia/refresh_prices.py --raw-dir <external_dir>
 
   pipeline_safety:
     license: "US Government Public Domain"
     default_update_frequency: annual
-    datasets: {}
+    datasets:
+      kaggle_usdot_pipeline:
+        source_url: https://www.kaggle.com/datasets/usdot/pipeline-accidents
+        update_frequency: static
+        notes: "CC0-1.0 copy of PHMSA hazardous liquid accidents, 2010 to January 2017. Not updated upstream since 2019; newer data is tracked in #1930."
 
   lng_terminals:
     license: "Various Government / Industry Open Data"
