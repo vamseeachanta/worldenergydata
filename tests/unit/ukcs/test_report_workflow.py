@@ -45,6 +45,7 @@ def cfg(tmp_path):
                 "source": "NSTA",
             },
             "oil_price_usd_bbl": 75.0,
+            "drilling_timeline": {"drilling_monthly": {"2024-01": 2}},
         },
     }
 
@@ -96,6 +97,13 @@ def test_unavailable_field_is_not_reported_as_zero_production(cfg):
     cfg["report"]["field_name"] = "Missing"
     cfg["report"]["field_meta"]["field_name"] = "Missing"
     with pytest.raises(ValueError, match="production"):
+        route(cfg)
+    assert not Path(cfg["Analysis"]["result_folder"]).exists()
+
+
+def test_missing_drilling_timeline_fails_before_outputs(cfg):
+    del cfg["report"]["drilling_timeline"]
+    with pytest.raises(ValueError, match="drilling_timeline"):
         route(cfg)
     assert not Path(cfg["Analysis"]["result_folder"]).exists()
 
@@ -269,14 +277,14 @@ def test_live_cache_file_cannot_escape_root_via_symlink(cfg, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "depth, system, rate, host, months, first_period",
+    "depth, system, rate, host, drilling, months, first_period",
     [
-        (128.0, "dry", 8.0, 0.0, 2, "2024-01"),
-        (None, "subsea15", 12.0, 300.0, 25, "2022-02"),
+        (128.0, "dry", 8.0, 0.0, 1_200_000, 2, "2024-01"),
+        (None, "subsea15", 12.0, 300.0, 1_600_000, 25, "2022-02"),
     ],
 )
 def test_cashflow_defaults_and_window_are_reconcilable(
-    cfg, depth, system, rate, host, months, first_period
+    cfg, depth, system, rate, host, drilling, months, first_period
 ):
     from bs4 import BeautifulSoup
 
@@ -306,9 +314,9 @@ def test_cashflow_defaults_and_window_are_reconcilable(
     assert costs["variable_opex"] == pytest.approx(
         sum(row["oil_bbl"] for row in facts["production_history"]) * rate
     )
-    assert (
-        costs["fixed_opex"] == costs["drilling_capex"] == costs["facilities_capex"] == 0
-    )
+    # Two days at the FDAS dry or subsea15 rate of 0.6 or 0.8 million USD/day.
+    assert costs["drilling_capex"] == pytest.approx(drilling)
+    assert costs["fixed_opex"] == costs["facilities_capex"] == 0
     assert facts["pre_tax_metrics"]["net_cashflow_usd"] == pytest.approx(
         facts["pre_tax_metrics"]["gross_revenue_usd"]
         - facts["pre_tax_metrics"]["royalty_usd"]
