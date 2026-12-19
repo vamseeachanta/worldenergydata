@@ -5,9 +5,11 @@ This package provides comprehensive statistical analysis capabilities for marine
 safety incident data including cause analysis, trend identification, and
 cross-tabulation studies.
 
-Note: cause_statistics and cause_report are in the flat namespace
-(worldenergydata.marine_safety.analysis.*). This re-exports them for
-backward compatibility.
+Note: this file is not executed. The redirect in worldenergydata._compat
+serves ``worldenergydata.modules.marine_safety.analysis`` as
+``worldenergydata.marine_safety.analysis``, which must provide every name in
+``__all__`` below. tests/unit/test_modules_compat.py checks all 14 names that
+the old marine safety paths declare.
 """
 
 from worldenergydata.marine_safety.analysis.cause_report import (
