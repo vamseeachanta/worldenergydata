@@ -7,7 +7,11 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 base="${1:-origin/main}"
 git fetch -q origin main 2>/dev/null || true
-changed=$( { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
+if ! git rev-parse --verify -q "$base" >/dev/null; then
+  echo "fast_check: base ref $base not found; fetch it or pass one as the first argument" >&2; exit 2
+fi
+committed=$(git diff --name-only "$base"...HEAD) || { echo "fast_check: cannot diff against $base" >&2; exit 2; }
+changed=$( { printf '%s\n' "$committed"; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 if [ -z "$changed" ]; then echo "fast_check: no changed files against $base"; exit 0; fi
 selection=$(printf '%s\n' "$changed" | python3 scripts/ci/select_test_targets.py --files-from -)
 echo "$selection"
