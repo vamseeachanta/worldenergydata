@@ -165,9 +165,33 @@ def test_empty_zero_and_small_bands_look_the_same():
 
 
 def test_band_edges_are_lower_limits():
-    values = {"a": 10, "b": 10, "c": 10, "d": 9.5, "e": 9.5, "f": 9.5}
+    values = {"a": 10, "b": 10, "c": 13, "d": 9.5, "e": 9.5, "f": 9.5}
     bands = release_size_bands(values, **POLICY)
-    assert [band["total"] for band in bands] == [28.5, 30.0, None]
+    assert [band["total"] for band in bands] == [28.5, 33.0, None]
+
+
+@pytest.mark.parametrize(
+    "edges, value",
+    [
+        ([10, 100], 10),  # 5 x 10 = 50, and no member is below 10
+        ([0, 10, 20], 19),  # 5 x 19 = 95, and no whole number is above 19
+        ([0, 9.5, 20], 10),  # the lowest whole number in the band
+        ([0, 9.5, 20], 9.5),
+        ([0, 1, 2], 1),  # a band that holds one whole number
+        ([-5, 10], 0),  # values are never negative
+        ([10], 10),  # a band without an upper limit
+    ],
+)
+def test_band_at_its_limit_would_give_every_value_away(edges, value):
+    policy = {"edges": edges, "min_members": 5, "max_share": 0.5}
+    bands = release_size_bands(dict.fromkeys("abcde", value), **policy)
+    assert all(band["members"] is None and band["total"] is None for band in bands)
+
+
+def test_one_member_off_the_limit_is_released():
+    policy = {"edges": [10, 20], "min_members": 5, "max_share": 0.5}
+    values = {"a": 10, "b": 10, "c": 10, "d": 10, "e": 15}
+    assert release_size_bands(values, **policy)[0]["total"] == 55.0
 
 
 @pytest.mark.parametrize(

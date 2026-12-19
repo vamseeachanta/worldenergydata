@@ -48,6 +48,8 @@ The Handbook on Statistical Disclosure Control, second edition, describes the ru
   the range a reader can work out for a hidden cell. `release_table` makes that range at least
   as wide as the threshold. The width is this repository's policy, not the handbook's.
 - Chapter 4, Table 4.2: the minimum number of members, and the limit on the largest member's share.
+- A band is also withheld when every member sits at its lowest value or highest whole number. Five
+  members totalling 50 in a band that starts at 10 must all be 10. This rule is this repository's own.
 
 ## What it does not protect against
 

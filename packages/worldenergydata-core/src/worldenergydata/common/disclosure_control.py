@@ -75,6 +75,9 @@ frequency rule and the (n, k) dominance rule, here with n = 1. A band is
 published as its number of members and their total only when it has at least
 ``min_members`` members and its largest member holds at most ``max_share`` of the
 total. Names are used for nothing but the input check and are never returned.
+A band is also withheld when all its members sit at its lowest value, or at its
+highest whole number: the total would then give every member's value exactly.
+This last rule is local, not from the handbook.
 
 Not covered: a member of a band who subtracts its own value, and bands of the
 same names published again for another period or another set of edges.
@@ -83,7 +86,7 @@ same names published again for another period or another set of edges.
 from collections import deque
 from collections.abc import Mapping, Sequence
 from itertools import pairwise
-from math import fsum, isfinite
+from math import ceil, fsum, isfinite
 from numbers import Real
 from typing import Literal, TypedDict
 
@@ -336,8 +339,9 @@ def release_size_bands(
     ``edges`` are the rising lower limits of the bands; the first must not be
     above any value. A band holds ``lower <= value < next lower``; the last has
     no upper limit. All bands are listed. A band that is empty, has too few
-    members, is dominated by one member or sums to zero is withheld, and the
-    output does not say which of these applies.
+    members, is dominated by one member or has every member at its lowest value
+    or highest whole number is withheld, and the output does not say which of
+    these applies.
 
     No overall count or total is returned, since it would reveal a withheld
     band. Do not publish one beside the bands.
@@ -368,9 +372,13 @@ def release_size_bands(
             if value >= lower and (upper is None or value < upper)
         ]
         total = fsum(members)
+        # At either limit of the band, count and total give every value exactly.
+        limits = {max(lower, 0), max(ceil(lower), 0)}
+        if upper is not None:
+            limits.add(ceil(upper) - 1)
         safe = (
             len(members) >= min_members
-            and total > 0
+            and not any(set(members) == {limit} for limit in limits)
             and max(members) <= max_share * total
         )
         bands.append(
