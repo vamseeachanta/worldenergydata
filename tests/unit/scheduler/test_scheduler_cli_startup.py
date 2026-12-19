@@ -109,3 +109,15 @@ def test_scheduler_cli_no_args_does_not_import_refresh_jobs():
             module.main([])
 
     assert exc_info.value.code == 0
+
+
+def test_fresh_import_leaves_no_second_copy_of_the_cli():
+    """A later test that patches the CLI must patch the module the code uses."""
+    before = importlib.import_module("worldenergydata.scheduler.cli")
+    with _fresh_modules(SCHEDULER_CLI_MODULES):
+        assert importlib.import_module("worldenergydata.scheduler.cli") is not before
+
+    import worldenergydata.scheduler.cli as cli
+
+    assert cli is before
+    assert sys.modules["worldenergydata.scheduler.cli"] is before

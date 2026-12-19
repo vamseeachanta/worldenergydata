@@ -166,17 +166,17 @@ class TestEiaUsRefreshJob:
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.write_refresh_metadata")
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIAIngestionSync")
     def test_output_dir_defaults_to_data_modules_eia(
-        self, mock_sync_cls, mock_write_metadata
+        self, mock_sync_cls, mock_write_metadata, tmp_path
     ):
         """Output directory defaults to 'data/modules/eia' when not specified in config.
 
-        The metadata writer is replaced because that folder is in the repository.
+        The metadata writer is replaced because that folder is the checkout's own.
         """
         from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
 
         mock_instance = MagicMock()
         mock_instance.run_all.return_value = []
-        mock_instance.output_dir = Path("data/modules/eia")
+        mock_instance.output_dir = tmp_path
         mock_sync_cls.return_value = mock_instance
 
         job = EiaUsRefreshJob()
