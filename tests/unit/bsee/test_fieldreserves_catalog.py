@@ -19,7 +19,7 @@ def test_annual_catalog_matches_fetch_and_supported_registry() -> None:
             assert get_specs_for_dir(info["registry_dir"])[0].zip_url.endswith(
                 archive.replace(" ", "%20")
             )
-    assert family["archives"]["2023 FldMoPro.zip"]["status"] == "fetch_only"
+    assert family["archives"]["2024 FldMoProd.zip"]["status"] == "fetch_only"
     assert (
         family["archives"]["appendbdelimit.zip"]["classification"]
         == "lease_to_field_index"

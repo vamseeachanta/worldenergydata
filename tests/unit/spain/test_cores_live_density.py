@@ -297,3 +297,74 @@ def _read_density_sidecar(tmp_path) -> dict:
     return json.loads(
         (tmp_path / "normalized" / "cores_oil_density_factors.json").read_text()
     )
+
+
+def test_documented_source_gap_is_unknown_and_other_gaps_still_fail():
+    """Only fields the registry lists as gaps may lack a factor."""
+    import math
+
+    from worldenergydata.spain.production.cores_density import (
+        CoresDensityCoverageError,
+        build_oil_conversion_audit,
+        load_crude_density_factors,
+        load_source_gap_fields,
+    )
+
+    factors, gaps = load_crude_density_factors(), load_source_gap_fields()
+    assert gaps == ("Albatros",)
+    audit = build_oil_conversion_audit(
+        ["Ayoluengo", "ALBATROS"], factors, source_gap_fields=gaps
+    )
+    assert audit.missing_fields == ("ALBATROS",)
+    assert audit.used_field_names == ("Ayoluengo",)
+    assert math.isnan(audit.bbl_per_tonne_for_field("Albatros"))
+    assert audit.bbl_per_tonne_for_field("Ayoluengo") > 5
+    with pytest.raises(CoresDensityCoverageError, match="New field"):
+        build_oil_conversion_audit(
+            ["Albatros", "New field"], factors, source_gap_fields=gaps
+        )
+    with pytest.raises(CoresDensityCoverageError, match="Albatros"):
+        build_oil_conversion_audit(["Albatros"], factors)
+
+
+def test_fixture_refresh_audits_only_the_sample_field(tmp_path):
+    """The committed sample holds one field, whatever the live run covered."""
+    from dataclasses import replace
+
+    from worldenergydata.spain.production.cores_density import (
+        build_oil_conversion_audit,
+        load_crude_density_factors,
+    )
+
+    audit = replace(
+        build_oil_conversion_audit(
+            ["Casablanca", "Ayoluengo", "Albatros"],
+            load_crude_density_factors(),
+            source_gap_fields=["Albatros"],
+        ),
+        registry_version="registry-v1",
+        registry_date="2026-07-07",
+    )
+    result = refresh_ayoluengo_fixture(
+        oil_frame=pd.DataFrame(
+            [{"field_name": "Ayoluengo", "year": 1968, "month": 1, "oil_bbl": 1.23456}]
+        ),
+        metadata={},
+        output_dir=tmp_path,
+        refreshed_at_utc="2026-12-18T00:00:00Z",
+        oil_conversion_audit=audit,
+    )
+
+    written = json.loads(result.metadata_path.read_text(encoding="utf-8"))
+    recorded = written["oil_conversion_audit"]
+    assert recorded["coverage_status"] == "complete"
+    assert recorded["used_fields"] == ["Ayoluengo"]
+    assert recorded["missing_fields"] == []
+    assert recorded["registry_version"] == "registry-v1"
+    assert list(written["conversion_factors"]["oil_tonnes_to_bbl_by_field"]) == [
+        "Ayoluengo"
+    ]
+    assert result.sample_path.read_bytes() == (
+        b"field_name,year,month,oil_bbl,gas_mcf\nAyoluengo,1968,1,1.23,\n"
+    )
+    assert b"\r" not in result.metadata_path.read_bytes()

@@ -9,8 +9,6 @@ Covers:
   - Sample/fallback data generation when real data absent
 """
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
@@ -252,6 +250,72 @@ class TestNoSilentSyntheticFallback:
         assert df["SEVERITY"].tolist() == ["HIGH"]
 
 
+class TestObservedTables:
+    """Real files: right folder, right columns, and no half-empty well table."""
+
+    WELLS = (
+        "API_WELL_NUMBER,WELL_NAME,COMPANY_NAME,BOTM_FLD_NAME_CD,"
+        "SURF_LATITUDE,SURF_LONGITUDE,BOREHOLE_STAT_CD\n"
+    )
+
+    @staticmethod
+    def _write(root, relative, text):
+        path = root / "modules" / "bsee" / "current" / relative
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_default_root_is_the_resolved_data_folder(self, tmp_path, monkeypatch):
+        from worldenergydata.common import data_resolver
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.setenv("WED_DATA_ROOT", str(tmp_path))
+        data_resolver._clear_cache()
+        try:
+            with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+                data_loader.load_platform_data(allow_synthetic=False)
+        finally:
+            monkeypatch.undo()
+            data_resolver._clear_cache()
+        assert str(tmp_path) in str(excinfo.value)
+
+    def test_bsee_columns_map_to_dashboard_names(self, tmp_path):
+        from worldenergydata.dashboard import data_loader
+
+        self._write(
+            tmp_path,
+            "wells/well_data.csv",
+            self.WELLS + "608174000100,001,Operator A,MC778,28.1,-88.5,PA\n",
+        )
+        df = data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+        row = df.iloc[0]
+        assert (row["LATITUDE"], row["LONGITUDE"]) == (28.1, -88.5)
+        assert row["OPERATOR_NAME"] == "Operator A"
+        assert row["FIELD_NAME"] == "MC778"
+        assert row["WELL_STATUS"] == "PA"
+
+    def test_wells_without_numbers_are_refused(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        rows = "608174000100,001,A,MC778,28.1,-88.5,PA\n,,,,,-88.6,PA\n"
+        self._write(tmp_path, "wells/well_data.csv", self.WELLS + rows)
+        with pytest.raises(DataSourceNotConfiguredError, match="1 of 2 rows"):
+            data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+
+    def test_production_without_volumes_is_refused(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        self._write(
+            tmp_path,
+            "production/production.csv",
+            "API_WELL_NUMBER,PRODUCTION_DATE\n608174000100,2/28/1987\n",
+        )
+        with pytest.raises(DataSourceNotConfiguredError, match="OIL_BBL"):
+            data_loader.load_production_data(data_dir=tmp_path, allow_synthetic=False)
+
+
 class TestSampleDataGenerators:
     """Tests for the internal sample/fallback data generators."""
 
@@ -281,3 +345,22 @@ class TestSampleDataGenerators:
         assert isinstance(df, pd.DataFrame)
         assert "INCIDENT_TYPE" in df.columns
         assert "SEVERITY" in df.columns
+
+
+def test_platform_columns_from_borehole_file_keep_gulf_rows_and_label_lease():
+    import pandas as pd
+
+    from worldenergydata.dashboard.data_loader import _normalise_platform_columns
+
+    frame = pd.DataFrame(
+        {
+            "API_WELL_NUMBER": ["1", "2"],
+            "SURF_LATITUDE": [28.0, 60.0],
+            "SURF_LONGITUDE": [-90.0, -150.0],
+            "REGION_CODE": ["G", "Y"],
+            "BOTM_LEASE_NUMBER": [" G1234", "Y0001"],
+        }
+    )
+    out = _normalise_platform_columns(frame)
+    assert out["API_WELL_NUMBER"].tolist() == ["1"]
+    assert out["FIELD_NAME"].tolist() == ["Lease G1234"]

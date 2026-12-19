@@ -229,7 +229,7 @@ datasets:
   - name: CASING_CUT_MDL_IND
     type: string
     description: ''
-    unit: feet
+    unit: ''
   row_count: 100
   size_bytes: 4497
   last_modified: '2025-07-31T11:24:19.689548+00:00'
@@ -419,7 +419,7 @@ datasets:
   - name: TOTAL_DEPTH_DATE
     type: datetime
     description: ''
-    unit: feet
+    unit: ''
   - name: BH_TOTAL_MD
     type: float
     description: ''
@@ -467,12 +467,60 @@ datasets:
   path: data/modules/bsee/current/wells/well_directional_surveys.csv
   format: csv
   columns:
-  - name: version https://git-lfs.github.com/spec/v1
+  - name: API_WELL_NUMBER
+    type: integer
+    description: ''
+    unit: ''
+  - name: INCL_ANG_DEG_VAL
+    type: integer
+    description: ''
+    unit: degrees
+  - name: INCL_ANG_MIN_VAL
+    type: integer
+    description: ''
+    unit: arcminutes
+  - name: SURVEY_POINT_MD
+    type: integer
+    description: ''
+    unit: feet
+  - name: WELL_N_S_CODE
     type: string
     description: ''
     unit: ''
-  row_count: 2
-  size_bytes: 129
+  - name: DIR_DEG_VAL
+    type: integer
+    description: ''
+    unit: degrees
+  - name: DIR_MINS_VAL
+    type: integer
+    description: ''
+    unit: arcminutes
+  - name: WELL_E_W_CODE
+    type: string
+    description: ''
+    unit: ''
+  - name: SURVEY_POINT_TVD
+    type: integer
+    description: ''
+    unit: feet
+  - name: DELTA_X
+    type: float
+    description: ''
+    unit: degrees
+  - name: DELTA_Y
+    type: float
+    description: ''
+    unit: degrees
+  - name: SURF_LONGITUDE
+    type: float
+    description: ''
+    unit: degrees
+  - name: SURF_LATITUDE
+    type: float
+    description: ''
+    unit: degrees
+  row_count: 100
+  size_bytes: 7931
   last_modified: '2025-07-31T11:24:19.783256+00:00'
 - name: well_tubulars.csv
   path: data/modules/bsee/current/wells/well_tubulars.csv
@@ -509,7 +557,7 @@ datasets:
   - name: CASING_WEIGHT
     type: float
     description: ''
-    unit: kg
+    unit: lb/ft
   - name: CASING_GRADE
     type: string
     description: ''

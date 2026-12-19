@@ -44,7 +44,7 @@ BSEE_TXT_CSV = (
 #: primary_member_patterns in config/bsee.yml (live-observed names).
 DATASET_MEMBERS = {
     "platform": ("PlatStrucRawData", "mv_platstruc_structures.txt"),
-    "pipeline_permit": ("PipePermRawData", "mv_pipeperm_applications.txt"),
+    "pipeline_permit": ("PipePermRawData", "mv_pipeperm_segments.txt"),
     "pipeline_location": ("PipeLocRawData", "mv_pipelinelocations.txt"),
     "deepwater_structure": ("PermStrucRawData", "mv_perm_platforms.txt"),
     "deepqual": ("DeepQualRawData", "mv_deep_water_field_leases.txt"),
@@ -575,6 +575,15 @@ class TestBseeCatalogConfig:
         assert (
             "https://www.data.bsee.gov/Platform/Files/PermStrucRawData.zip" not in urls
         )
+
+    def test_source_registry_lists_the_working_urls(self):
+        """data/catalog must give the address each archive is served from."""
+        root = DEFAULT_CATALOG_PATH.parents[1]
+        text = (root / "data/catalog/source-registry.yml").read_text(encoding="utf-8")
+        for key in ("deepwater_structure", "pipeline_location", "pipeline_permit"):
+            assert f"source_url: {BSEEWebScraper.URLS[key]}\n" in text, key
+        assert "/Platform/Files/PermStrucRawData.zip" not in text
+        assert "PipeLocAllRawData.zip" not in text
 
     def test_stale_urls_absent_from_bsee_source_tree(self):
         """Stronger drift guard (review R1-6): the two known-stale URLs

@@ -127,7 +127,7 @@ class MultivariateCalibration:
             Self (chainable).
 
         Raises:
-            ValueError: If df is empty or missing required columns.
+            ValueError: If df is empty or lacks a required column or value.
         """
         if df.empty:
             raise ValueError(
@@ -140,8 +140,8 @@ class MultivariateCalibration:
                 f"Training DataFrame missing required columns: {sorted(missing)}"
             )
 
-        self._training_df = df.copy()
         X, y, feature_names = build_feature_matrix(df)
+        self._training_df = df.copy()
         self._feature_names = feature_names
         self._coeffs, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
         self._fitted = True

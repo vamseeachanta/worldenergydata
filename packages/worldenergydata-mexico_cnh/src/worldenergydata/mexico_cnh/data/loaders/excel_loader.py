@@ -2,8 +2,9 @@
 # ABOUTME: Handles Spanish column names and data normalization
 
 import logging
+import unicodedata
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import pandas as pd
 
@@ -88,6 +89,24 @@ DTYPE_MAPPING: Dict[str, str] = {
     "formation": "string",
 }
 
+# A report that maps none of these columns was not understood (#1282)
+PRODUCTION_COLUMNS: List[str] = [
+    "oil_production",
+    "gas_production",
+    "water_production",
+    "condensate_production",
+    "cumulative_oil",
+    "cumulative_gas",
+]
+WELL_ID_COLUMNS: List[str] = ["well", "well_name", "well_id", "well_number"]
+
+
+def _header_key(header: object) -> str:
+    """Lowercase a header, drop accents and join its words with underscores."""
+    decomposed = unicodedata.normalize("NFKD", str(header))
+    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return "_".join(plain.lower().replace("_", " ").replace("-", " ").split())
+
 
 class CNHExcelLoader:
     """Load and parse CNH Excel exports.
@@ -171,11 +190,7 @@ class CNHExcelLoader:
         Returns:
             DataFrame with normalized English column names.
         """
-        # Normalize column names: lowercase, strip whitespace, replace spaces
-        df.columns = [
-            str(col).lower().strip().replace(" ", "_").replace("-", "_")
-            for col in df.columns
-        ]
+        df.columns = [_header_key(col) for col in df.columns]
 
         # Apply mapping
         rename_map = {}
@@ -188,6 +203,20 @@ class CNHExcelLoader:
             logger.debug(f"Renamed columns: {rename_map}")
 
         return df
+
+    @staticmethod
+    def _require_any(
+        df: pd.DataFrame,
+        wanted: Sequence[str],
+        report: str,
+        file_path: Union[str, Path],
+    ) -> None:
+        """Raise if no wanted column was mapped, instead of returning raw text."""
+        if not any(col in df.columns for col in wanted):
+            raise ValueError(
+                f"No {report} column recognised in {Path(file_path).name}: "
+                f"expected one of {list(wanted)}, found {list(df.columns)}"
+            )
 
     def _convert_dtypes(self, df: pd.DataFrame) -> pd.DataFrame:
         """Convert columns to appropriate data types.
@@ -229,20 +258,15 @@ class CNHExcelLoader:
 
         Returns:
             DataFrame with normalized production data.
+
+        Raises:
+            ValueError: If no production column is recognised.
         """
         df = self.load(file_path, sheet_name=sheet_name)
+        self._require_any(df, PRODUCTION_COLUMNS, "production", file_path)
 
         # Ensure numeric production columns
-        production_cols = [
-            "oil_production",
-            "gas_production",
-            "water_production",
-            "condensate_production",
-            "cumulative_oil",
-            "cumulative_gas",
-        ]
-
-        for col in production_cols:
+        for col in PRODUCTION_COLUMNS:
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
 
@@ -268,8 +292,12 @@ class CNHExcelLoader:
 
         Returns:
             DataFrame with normalized well data.
+
+        Raises:
+            ValueError: If no well name or identifier column is recognised.
         """
         df = self.load(file_path, sheet_name=sheet_name)
+        self._require_any(df, WELL_ID_COLUMNS, "well", file_path)
 
         # Ensure numeric coordinate columns
         coord_cols = ["latitude", "longitude", "x_coordinate", "y_coordinate"]

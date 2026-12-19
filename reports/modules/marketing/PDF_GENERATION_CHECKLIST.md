@@ -115,7 +115,7 @@ done
 grep -h "Email:" reports/modules/marketing/marketing_brochure_*.md | sort -u
 
 # Should show only ONE email address
-# Expected: Either vamsee.achanta@aceengineer.com OR achantav@gmail.com
+# Expected: Either vamsee.achanta@aceengineer.com OR owner.personal@example.com
 ```
 
 **Verify repository statistics are present:**
@@ -381,7 +381,7 @@ Files:
 
 Contact:
 --------
-Email: [vamsee.achanta@aceengineer.com OR achantav@gmail.com]
+Email: [vamsee.achanta@aceengineer.com OR owner.personal@example.com]
 GitHub: github.com/vamseeachanta/worldenergydata
 
 For more information, visit the repository or contact us via email.

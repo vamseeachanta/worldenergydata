@@ -797,3 +797,18 @@ def test_raw_hand_counts(recount):
     v = json.loads((recount / "verification.json").read_text())
     assert v["hand_counts"]["approvals_2025_03"] == HAND_APPROVALS_2025_03
     assert v["hand_counts"]["reports_2025_q1"] == HAND_REPORTS_2025_Q1
+
+
+def test_reading_an_archive_leaves_the_csv_field_limit_unchanged(tmp_path):
+    """The limit is process-wide: a raised one made unrelated tests use 14 GB."""
+    import csv
+    import zipfile
+
+    # One field above the default limit proves that the raised limit is in use.
+    long_text = "x" * (csv.field_size_limit() + 1)
+    with zipfile.ZipFile(tmp_path / "invented.zip", "w") as archive:
+        archive.writestr("invented.txt", f"CODE,REMARKS\r\nA,{long_text}\r\n")
+    before = csv.field_size_limit()
+    rows = cc.read_member(tmp_path, "invented.zip", "invented")
+    assert rows == [{"CODE": "A", "REMARKS": long_text}]
+    assert csv.field_size_limit() == before

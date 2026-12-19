@@ -11,6 +11,8 @@ from typing import Any, Dict, List
 
 import pandas as pd
 
+from ._inputs import parse_label, parse_month, parse_quantity
+
 logger = logging.getLogger(__name__)
 
 # Synthetic example labels, not an inventory of actual fields.
@@ -50,20 +52,24 @@ class AlaskaProductionLoader:
 
         Returns:
             DataFrame with columns: period, field, crude_bopd, ngl_bopd.
-            Empty DataFrame (same columns) if records is empty.
+            Empty DataFrame (same columns) if records is empty. A rate that
+            is absent or null stays unknown (NaN) and is never read as zero.
+
+        Raises:
+            ValueError: A period is not a YYYY-MM month, a field name is
+                missing, or a rate is negative, infinite or not a number.
         """
         if not records:
             return pd.DataFrame(columns=self._REQUIRED_COLS)
 
         rows = []
         for rec in records:
-            crude = float(rec.get("crude_bopd", 0.0))
             rows.append(
                 {
-                    "period": rec.get("period", ""),
-                    "field": rec.get("field", ""),
-                    "crude_bopd": max(crude, 0.0),
-                    "ngl_bopd": float(rec.get("ngl_bopd", 0.0)),
+                    "period": parse_month(rec),
+                    "field": parse_label(rec, "field"),
+                    "crude_bopd": parse_quantity(rec, "crude_bopd"),
+                    "ngl_bopd": parse_quantity(rec, "ngl_bopd"),
                 }
             )
 
@@ -78,19 +84,38 @@ class AlaskaProductionLoader:
         return df[df["period"] == period].copy()
 
     def annual_total(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Aggregate monthly records to annual totals per field.
+        """Sum the volume produced in the supplied months, per field and year.
+
+        Each month contributes its daily rate times the days in that month.
 
         Returns:
-            DataFrame with columns: field, year, crude_bopd, ngl_bopd.
-        """
-        if df.empty:
-            return pd.DataFrame(columns=["field", "year", "crude_bopd", "ngl_bopd"])
+            DataFrame with columns: field, year, months, crude_bbl, ngl_bbl.
+            ``months`` is the number of months supplied, so a total below 12
+            months is visible as a part year. An unknown rate in any supplied
+            month makes that total unknown (NaN).
 
-        df = df.copy()
-        df["year"] = df["period"].str[:4].astype(int)
+        Raises:
+            ValueError: A field has two rows for one month.
+        """
+        columns = ["field", "year", "months", "crude_bbl", "ngl_bbl"]
+        if df.empty:
+            return pd.DataFrame(columns=columns)
+        if df.duplicated(["field", "period"]).any():
+            raise ValueError("Duplicate field/month rows in annual_total")
+
+        month = pd.PeriodIndex(df["period"], freq="M")
+        volumes = pd.DataFrame(
+            {
+                "field": df["field"].to_numpy(),
+                "year": month.year,
+                "months": 1,
+                "crude_bbl": df["crude_bopd"].to_numpy() * month.days_in_month,
+                "ngl_bbl": df["ngl_bopd"].to_numpy() * month.days_in_month,
+            }
+        )
         return (
-            df.groupby(["field", "year"])[["crude_bopd", "ngl_bopd"]]
-            .sum()
+            volumes.groupby(["field", "year"])
+            .agg(lambda values: values.sum(min_count=len(values)))
             .reset_index()
         )
 

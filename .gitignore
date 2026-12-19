@@ -163,6 +163,7 @@ coordination/orchestration/*
 # These point to /mnt/ace bulk data and are host-specific — never commit.
 /data/modules/bsee/bin
 /data/modules/bsee/zip
+/data/modules/bsee/boem_lease_raw/
 /data/modules/hse/raw
 
 # OSHA raw data (regenerate: osha_acquirer.py)
@@ -367,3 +368,6 @@ examples/workflows/ukcs-reference-report/outputs/*
 # (worldenergydata.private_data.fdas_v30_dir). Keep local copies out of git.
 docs/modules/bsee/analysis/production/FDAS_V30/
 docs/modules/bsee/communications/email-review/
+
+# USWTDB map layers are built on demand from uswtdbCSV.zip (#2347)
+data/modules/wind/*.geojson

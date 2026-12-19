@@ -36,6 +36,7 @@ import yaml
 from tests.workflows.test_ci_triggers import _evaluate_expression, _render
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
+NIGHTLY = "main-full-run.yml"
 # Trusted jobs request either Linux architecture, or Linux x64 where needed.
 SELF_HOSTED_LINUX = "self-hosted Linux"
 TRUSTED_LABEL_SETS = ({"self-hosted", "linux"}, {"self-hosted", "linux", "x64"})
@@ -148,6 +149,12 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
             }:
                 assert job["runs-on"] == "ubuntu-latest"
                 assert set(events) <= {"push", "workflow_dispatch"}
+                continue
+            if path.name == NIGHTLY:
+                # The nightly full run (owner, 17 Dec 2026) is GitHub-hosted
+                # and only runs on trusted triggers.
+                assert job["runs-on"] == "ubuntu-latest", job_id
+                assert set(events) <= {"schedule", "workflow_dispatch"}
                 continue
             if isinstance(job["runs-on"], list):
                 assert events and set(events) <= {
@@ -346,7 +353,8 @@ def test_only_index_publish_jobs_are_hosted_on_trusted_events(event):
                 continue
             assert labels == "ubuntu-latest", (path.name, job_id, event, labels)
             hosted.add((path.name, job_id))
-    assert hosted == {
+    nightly = {(NIGHTLY, job_id) for job_id in load_workflow(NIGHTLY)["jobs"]}
+    assert hosted - nightly == {
         ("release.yml", "publish-testpypi"),
         ("release.yml", "publish-pypi"),
     }
@@ -426,15 +434,18 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
         "./.github/workflows/domain-matrix.yml"
     )
     caller = load_workflow("ci.yml")["jobs"]["domain-tests"]
-    # pytest-xdist goes into the job's own .venv, so tests that re-launch
-    # sys.executable never point at a `uv run --with` overlay environment in
-    # the runner's shared uv cache, which other jobs can remove mid-run.
+    # pytest-xdist (from the test extra) goes into the job's own .venv, so
+    # tests that re-launch sys.executable never point at a `uv run --with`
+    # overlay environment in the runner's shared uv cache, which other jobs
+    # can remove mid-run. The heavy extras stay out of the PR gate.
     assert caller["with"]["install-cmd"] == (
-        "uv sync --frozen --all-extras && uv pip install pytest-xdist==3.8.0"
+        "uv sync --frozen --extra dev --extra test"
     )
     assert caller["with"]["test-runner"] == (
-        "env WED_FAST_GATE=1 uv run --no-sync pytest"
+        "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
+        " --timeout=60"
     )
+    assert caller["with"]["python-version"] == "3.12"
     assert "--with" not in caller["with"]["test-runner"]
     workflow = load_workflow("domain-matrix.yml")
     assert "test-runner" in workflow[True]["workflow_call"]["inputs"]
@@ -610,10 +621,12 @@ def test_pr_gate_is_fast_only() -> None:
     assert "uv lock" not in lint_script
 
 
-def test_no_workflow_uses_github_schedule() -> None:
-    """The daily full run is dispatched by our own cron, not GitHub's schedule."""
+def test_only_the_nightly_full_run_uses_github_schedule() -> None:
+    """The nightly full run runs on GitHub's schedule (owner, 17 Dec 2026)."""
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        assert "schedule" not in _events(path), path.name
+        if path.name != NIGHTLY:
+            assert "schedule" not in _events(path), path.name
+    assert "schedule" in _events(WORKFLOWS / NIGHTLY)
 
 
 def test_pr_validation_keeps_main_advisory_job_removals() -> None:
@@ -624,7 +637,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 1), ("main-full-run.yml", 6)],
+    [("ci.yml", 1), ("domain-matrix.yml", 1)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int
@@ -650,3 +663,15 @@ def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
             for key in ("restore-cache", "save-cache"):
                 expression = options[key].removeprefix("${{").removesuffix("}}")
                 assert _evaluate_expression(expression, context) is expected
+
+
+def test_nightly_caches_only_the_small_pr_install() -> None:
+    """All-extras nightly jobs skip the uv cache; one job warms the PR cache."""
+    cached = {
+        job_id: step["with"]["enable-cache"]
+        for job_id, job in load_workflow(NIGHTLY)["jobs"].items()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        and "enable-cache" in step.get("with", {})
+    }
+    assert {job_id for job_id, on in cached.items() if on} == {"warm-pr-cache"}

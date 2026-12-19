@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from worldenergydata.cost.data_collection.public_dataset import load_public_dataset
-from worldenergydata.cost.timeseries.dataset import read_sanctioned_csv
+from worldenergydata.cost.timeseries.dataset import _opt_int, read_sanctioned_csv
 
 ROOT = Path(__file__).resolve().parents[3]
 SANCTIONED = ROOT / "data/modules/cost/curated/sanctioned_projects.csv"
@@ -76,3 +77,16 @@ def test_tiber_uses_combined_phase_one_budget():
     assert "phase 1" in field["capex"]["basis"].lower()
     assert "Guadalupe" in field["capex"]["basis"]
     assert field["status"] == "under_development"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"), [("", None), ("3", 3), ("3.0", 3), (" 2021 ", 2021)]
+)
+def test_optional_whole_number(text, expected):
+    assert _opt_int(text) == expected
+
+
+@pytest.mark.parametrize("text", ["2.7", "2021.5", "nan", "inf"])
+def test_optional_whole_number_rejects_other_values(text):
+    with pytest.raises(ValueError, match="whole number"):
+        _opt_int(text)

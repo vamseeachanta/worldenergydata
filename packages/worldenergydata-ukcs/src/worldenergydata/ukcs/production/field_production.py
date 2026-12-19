@@ -110,7 +110,9 @@ class UKCSFieldProductionLoader:
 
         if _RAW_WATER_COL in raw.columns:
             # Legacy fixture: thousand tonnes → bbl
-            result["water_bbl"] = _numeric(raw, _RAW_WATER_COL) * 1000.0 * TONNES_TO_BBL
+            result["water_bbl"] = (
+                _numeric(raw, _RAW_WATER_COL) * 1000.0 * WaterUnits.TONNE_TO_BBL
+            )
         else:
             # Current PPRS schema: m3 → bbl
             result["water_bbl"] = (

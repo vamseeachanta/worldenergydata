@@ -37,7 +37,7 @@ class AnalysisSummary:
 
     title: str
     headline: str  # one-line result, e.g. "Min fatigue life 18.4 yr at fairlead"
-    metrics: list[tuple[str, str]] = field(default_factory=list)  # (label, value)
+    metrics: list[tuple[str, str]] = field(default_factory=list)  # (value, label)
     method: str = ""
     basis: str = ""  # provenance/attribution for the analysis numbers
 
@@ -114,7 +114,7 @@ def render_html(
     metrics = "".join(
         f'<div class="metric"><div class="m-val">{_esc(v)}</div>'
         f'<div class="m-lab">{_esc(k)}</div></div>'
-        for k, v in analysis.metrics
+        for v, k in analysis.metrics
     )
     vintage = grounding.get("vintage_note", "")
     # Prevent incident text from closing the HTML script; JSON decoding is lossless.

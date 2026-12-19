@@ -75,6 +75,25 @@ def test_reference_chain_hibernia_is_dry_gbs_and_revenue_positive():
     assert math.isfinite(result["pre_tax_metrics"]["net_cashflow_usd"])
 
 
+def test_no_production_in_the_period_raises(monkeypatch):
+    """No observed month means no first-oil date; 1970 was invented (#1289)."""
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("screening and cashflow must not run without production")
+
+    module = "worldenergydata.canada.reference_chain"
+    monkeypatch.setattr(f"{module}.recommend", unexpected)
+    monkeypatch.setattr(f"{module}.CashflowEngine", unexpected)
+    with pytest.raises(ValueError, match="production is empty"):
+        run_canada_reference_chain(
+            adapter=CanadaAdapter(loader=FixtureCnloerLoader()),
+            field_meta=_field_meta(),
+            field_name="Hibernia",
+            start="2030-01",
+            end="2030-02",
+        )
+
+
 @pytest.fixture(params=[0.0, 17.0], ids=["default-capex", "changed-capex"])
 def host_assumptions(request, monkeypatch):
     """Exercise exact CAPEX oracles against both default and changed decks."""

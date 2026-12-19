@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from worldenergydata.field_development.landman import PENDING_ATTRS
+from worldenergydata.field_development.landman import pending_attributes
 
 if TYPE_CHECKING:
     from worldenergydata.common.fields_registry import FieldsRegistry
@@ -47,7 +47,8 @@ def _mapping(value):
 def _blocked_records(status, reason):
     records = {name: _state(status, (name,), reason) for name in _CONTRACTS}
     records["underwriting"]["subpanels"] = {
-        name: _state(status, (name,), reason) for name in ("hpht", "decommissioning")
+        name: _state(status, (name,), reason)
+        for name in ("hpht", "decommissioning", "well_plugging")
     }
     return records
 
@@ -126,11 +127,32 @@ def _decommissioning(risk):
     )
 
 
+def _well_plugging(badge):
+    missing = [
+        key
+        for key in ("ta_count", "com_count")
+        if type(badge.get(key)) is not int or badge[key] < 0
+    ]
+    if not _finite(badge.get("cost_musd")) or badge["cost_musd"] < 0:
+        missing.append("cost_musd")
+    if not isinstance(badge.get("basis"), str) or not badge["basis"].strip():
+        missing.append("basis")
+    return (
+        _state("unavailable", missing, "incomplete_evidence")
+        if missing
+        else _state("available")
+    )
+
+
 def _underwriting(risk):
     panels = {
         "hpht": _hpht(_mapping(risk.get("hpht"))),
         "decommissioning": _decommissioning(risk),
     }
+    # Preserve the two-panel contract of legacy producers. New payloads
+    # explicitly carry a null badge when no exposure can be estimated.
+    if "well_plugging" in risk:
+        panels["well_plugging"] = _well_plugging(_mapping(risk["well_plugging"]))
     states = [panel["status"] for panel in panels.values()]
     if all(status == "available" for status in states):
         status = "available"
@@ -159,8 +181,10 @@ def _landman(panel):
         )
     ):
         return _state("unavailable", ("lease_identifiers",), "absent_identifiers")
-    # The current producer explicitly defers these attributes for every lease.
-    return _state("partial", PENDING_ATTRS, "pending_attributes")
+    missing = pending_attributes(leases)
+    if missing:
+        return _state("partial", missing, "pending_attributes")
+    return _state("available")
 
 
 def lens_availability(

@@ -1,0 +1,15 @@
+{
+  "source_id": "bsee-data-center",
+  "edition": 2024,
+  "source_last_updated": "2026-12-14",
+  "data_as_of": "2025-01-01",
+  "retrieved_at_utc": "2026-12-18T20:54:51+00:00",
+  "freshness_status": "versioned_snapshot",
+  "engineering_readiness": "candidate_attribution_only",
+  "manifest": "manifest.json",
+  "row_counts": {
+    "2024sands": 13495,
+    "2024plays": 119,
+    "2024chronozones": 50
+  }
+}

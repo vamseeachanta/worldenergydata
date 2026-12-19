@@ -127,7 +127,13 @@ class NSTAClient:
             )
             response.raise_for_status()
             payload = response.json()
-            features = payload.get("features", [])
+            # ArcGIS reports a failed query inside an HTTP 200 reply.
+            if "error" in payload or not isinstance(payload.get("features"), list):
+                raise RuntimeError(
+                    f"NSTA query for {year} failed: "
+                    f"{payload.get('error', 'the reply has no feature list')}"
+                )
+            features = payload["features"]
             page_rows = [
                 feature["attributes"]
                 for feature in features

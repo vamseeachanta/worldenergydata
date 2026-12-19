@@ -7,6 +7,7 @@ This module provides:
 - Test collection filtering
 """
 
+import csv
 import hashlib
 import os
 import shutil
@@ -531,14 +532,25 @@ def pytest_runtestloop(session):
     pytest_runtest_setup lets a slow first ``PRAGMA journal_mode = WAL`` trip
     a short @pytest.mark.timeout. Building it here keeps it outside every alarm.
     """
-    if _executes_tests_here(session):
-        _get_performance_tracker(session.config)
-    yield
+    if not _executes_tests_here(session):
+        yield
+        return
+    tracker = _get_performance_tracker(session.config)
+    # Write every record of this worker through one open connection. Opening one
+    # per test took about 8 ms, and SQLite then checkpointed the WAL each time.
+    with tracker.db.session():
+        yield
+
+
+# csv.field_size_limit() is process-wide. A module that raised it at import made
+# later tests size their strings from a 1 GB limit: 14 GB of memory and 80 s each.
+_CSV_FIELD_LIMIT = 131072  # the csv module default
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
     """Called before test setup."""
+    csv.field_size_limit(_CSV_FIELD_LIMIT)
     _get_performance_tracker(item.config).start_test(item.nodeid)
 
 
@@ -577,11 +589,16 @@ def pytest_runtest_protocol(item, nextitem):
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session, exitstatus):
-    """Check tree preservation and report performance at session finish."""
+    """Check tree preservation after other plugins have written their reports."""
     try:
         _finish_tree_guard(session)
     finally:
         _restore_tree_guard_environment(session.config)
+
+
+@pytest.hookimpl(specname="pytest_sessionfinish", tryfirst=True)
+def pytest_report_performance(session):
+    """Read the worker database before pytest removes successful sessions' temp dirs."""
     if _performance_tracker:
         summary = _performance_tracker.get_session_summary()
 
@@ -593,7 +610,11 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"Average Duration: {summary['avg_duration']:.3f}s")
         print(f"Success Rate: {summary['success_rate']:.1f}%")
 
-        # Check for regressions
+        # Only a persistent database can have history from previous runs.
+        if _performance_db_path is None:
+            print("=" * 60)
+            return
+
         from worldenergydata.testing.performance import PerformanceAnalyzer
 
         analyzer = PerformanceAnalyzer(_performance_tracker.db)
@@ -617,10 +638,16 @@ def pytest_sessionfinish(session, exitstatus):
 # instead (for tests that crash the worker, which xfail cannot contain).
 _QUARANTINE_FILE = Path(__file__).resolve().parents[1] / "scripts/ci/quarantine.txt"
 
-# The PR fast gate sets WED_FAST_GATE=1. Tests marked artifact_currency check
-# that repo-wide generated artifacts (inventories, census, evidence maps) are
-# current; they run in the daily main full run, not on every PR.
+# Three kinds of run:
+# - nightly Main full run (WED_NIGHTLY=1): every test.
+# - PR fast gate (WED_FAST_GATE=1): the touched modules' tests, without
+#   artifact_currency (repo-wide generated artifacts: inventories, census,
+#   evidence maps), nightly_only (over five seconds) and network (outside hosts).
+# - full default run (neither): every test except nightly_only, network and
+#   slow (over one second), so the whole suite stays within two minutes on four
+#   processes. Slow tests still run in the PR gate for the modules a PR touches.
 _FAST_GATE_ENV = "WED_FAST_GATE"
+_NIGHTLY_ENV = "WED_NIGHTLY"
 
 
 def _canonical_node_id(node_id: str) -> str:
@@ -664,26 +691,35 @@ def _tests_needing_absent_workbooks():
     """
     from worldenergydata.private_data import fdas_v30_dir
 
-    if fdas_v30_dir().is_dir():
+    manifest = Path(__file__).parent / "requires_fdas_v30.txt"
+    # Synthetic pytest projects copy these hooks without the workbook tests.
+    if not manifest.is_file() or fdas_v30_dir().is_dir():
         return frozenset()
-    lines = (Path(__file__).parent / "requires_fdas_v30.txt").read_text(
-        encoding="utf-8"
-    )
+    lines = manifest.read_text(encoding="utf-8")
     return frozenset(
         line for line in lines.splitlines() if line and not line.startswith("#")
     )
 
 
 def pytest_collection_modifyitems(config, items):
-    """Apply the quarantine list, the private-workbook skip and the fast-gate skip."""
+    """Apply the quarantine list, the private-workbook skip and the run-kind skips."""
     needs_workbooks = _tests_needing_absent_workbooks()
     workbook_skip = pytest.mark.skip(
         reason="needs the FDAS V30 workbooks from the private llm-wiki-fdas repository"
     )
     quarantine = _load_quarantine()
     fast_gate = os.environ.get(_FAST_GATE_ENV) == "1"
+    nightly = os.environ.get(_NIGHTLY_ENV) == "1" and not fast_gate
+    full_default = not fast_gate and not nightly
     currency_skip = pytest.mark.skip(
         reason="artifact currency check: runs in the daily Main full run"
+    )
+    slow_skip = pytest.mark.skip(reason="slow test: runs in the nightly Main full run")
+    network_skip = pytest.mark.skip(
+        reason="network test: runs in the nightly Main full run"
+    )
+    over_one_second_skip = pytest.mark.skip(
+        reason="slow test (over 1 s): runs in the nightly Main full run and the PR gate"
     )
     kept, dropped = [], []
     for item in items:
@@ -699,6 +735,12 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(workbook_skip)
         if fast_gate and item.get_closest_marker("artifact_currency"):
             item.add_marker(currency_skip)
+        if not nightly and item.get_closest_marker("nightly_only"):
+            item.add_marker(slow_skip)
+        if not nightly and item.get_closest_marker("network"):
+            item.add_marker(network_skip)
+        if full_default and item.get_closest_marker("slow"):
+            item.add_marker(over_one_second_skip)
         kept.append(item)
     if dropped:
         config.hook.pytest_deselected(items=dropped)

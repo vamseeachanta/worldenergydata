@@ -279,7 +279,34 @@ def test_worked_example(tmp_path):
     assert brazil["freshness_status"] == "missing"
 
 
-def test_repository_contract_in_isolated_metadata_project(tmp_path):
+@pytest.fixture
+def contract_clock(monkeypatch):
+    """Set the validator's clock to the contract's newest refresh.
+
+    ``fresh`` rows expire by design. The tests check that the committed rows were
+    right when written; run the validator itself to learn what is overdue.
+    """
+    import validate_source_refresh_contract as validator
+
+    rows = json.loads(
+        (REPO_ROOT / "data/source-refresh-acceptance-contract.json").read_text()
+    )["sources"]
+    newest = max(row["last_successful_refresh"] or "" for row in rows)[:10]
+
+    class Clock(validator.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(newest + "T23:59:59+00:00")
+
+    monkeypatch.setattr(validator, "datetime", Clock)
+
+
+def test_committed_contract_is_valid_in_this_repository(contract_clock):
+    """Every data_location exists here, not only in a synthetic project."""
+    validate_contract(REPO_ROOT)
+
+
+def test_repository_contract_in_isolated_metadata_project(tmp_path, contract_clock):
     """Validate real metadata independently of unavailable local datasets.
 
     Only empty directories are supplied, as allowed by the contract validator
@@ -295,10 +322,14 @@ def test_repository_contract_in_isolated_metadata_project(tmp_path):
     )
     validate_contract(tmp_path)
     by_id = {row["module_id"]: row for row in contract["sources"]}
-    for module_id in ("sodir", "ukcs", "brazil_anp", "spain_cores"):
-        assert by_id[module_id]["source_data_latest_date"] is None
-        assert by_id[module_id]["last_successful_refresh"] is None
-    assert by_id["spain_cores"]["refresh_blocker_reason"]
+    for module_id in ("sodir", "ukcs", "spain_cores"):
+        row = by_id[module_id]
+        # The data is outside git, so a checkout cannot prove these fresh.
+        assert row["freshness_status"] == "stale"
+        assert row["source_data_latest_date"] <= row["last_successful_refresh"][:10]
+        assert row["record_count"] > 0
+    assert by_id["brazil_anp"]["source_data_latest_date"] is None
+    assert by_id["brazil_anp"]["last_successful_refresh"] is None
     assert by_id["spain_cores"]["freshness_grace_days"] is None
 
 

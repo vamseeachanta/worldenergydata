@@ -11,6 +11,7 @@ This example makes no runtime or avoided-test claim.
 | --- | --- | --- |
 | Initial | 2026-10-22 | Add reproducible inputs and outputs for advisory routing tools. |
 | Update | 2026-11-06 | Identify full mode and distinguish rename context from selected input. |
+| Update | 2026-12-17 | Include reverse-import dependent tests in full selection. |
 
 ## Inputs
 
@@ -67,7 +68,7 @@ mode=full
 R100 packages/worldenergydata-alpha/src/worldenergydata/alpha/api.py -> selector route (context only)
   scope=modules; targets=tests/unit/alpha
 R100 packages/worldenergydata-beta/src/worldenergydata/beta/api.py -> selector route
-  scope=modules; targets=tests/unit/beta
+  scope=modules; targets=tests/unit/beta tests/unit/alpha
 D src/worldenergydata/alpha/removed.py -> selector route
   scope=modules; targets=tests/unit/alpha
 scope=modules
@@ -81,8 +82,8 @@ shards:
 ## Interpretation
 
 The loose test is an orphan; unit tests have their own routes.
-Gamma has beta and alpha as reverse dependents, but in full mode a gamma-only source diff currently selects only gamma's home.
-The rename/deletion example selects alpha and beta. Fixing dependent selection remains a separate selector change.
+Gamma has beta and alpha as reverse dependents; full mode selects all three test homes for a gamma-only source diff.
+The rename/deletion example selects alpha and beta, including alpha as a dependent of beta.
 
 ## Sources
 

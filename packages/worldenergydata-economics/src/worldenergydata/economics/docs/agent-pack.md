@@ -13,7 +13,7 @@
 
 ## 1. Purpose and scope
 
-`calculate_npv` computes discounted net cash flow, `calculate_mirr` computes modified internal rate of return, and `build_cash_flow_schedule` constructs revenue, operating expenditure and carbon costs from production inputs. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L245] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L253-L309]
+`calculate_npv` computes discounted net cash flow, `calculate_mirr` computes modified internal rate of return, and `build_cash_flow_schedule` constructs revenue, operating expenditure and carbon costs from production inputs. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L247] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L255-L311]
 
 `carbon_npv_curve` sweeps carbon prices, `breakeven_carbon_price` searches for zero NPV, and `tornado_sensitivity` varies price, operating cost, carbon price and discount rate independently. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L98-L194] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L197-L313]
 
@@ -30,13 +30,13 @@ Package metadata classifies development status as Alpha; this is a metadata clas
 | `years` | Period labels, dimensionless integers | Required; equal list lengths | `CashFlowSchedule`; labels only. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L33-L79] |
 | `capex`, `revenue`, `opex`, `carbon_cost` | USD per period; positive expenditures are outflows, revenue inflows | Required; equal lengths; no value bounds enforced | `CashFlowSchedule`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L39-L79] |
 | `emission_tco2_per_period` | tCO2 per period | Default `None`; length checked when supplied | Optional schedule field. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L47-L79] |
-| `production_boe_per_year` | boe per annual period | Required; no numeric bounds enforced | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L253-L309] |
-| `oil_price_usd_per_boe`, `opex_usd_per_boe` | USD/boe | Required; flat scalars | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L276-L300] |
-| `capex_by_year` | USD per period | Required | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L280-L308] |
-| `carbon_cost_usd_per_tonne` | USD/tCO2 | Required | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L282-L300] |
-| `scope1_tco2_per_boe`, `scope2_tco2_per_boe` | tCO2/boe | Required; summed | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L284-L300] |
+| `production_boe_per_year` | boe per annual period | Required; no numeric bounds enforced | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L255-L311] |
+| `oil_price_usd_per_boe`, `opex_usd_per_boe` | USD/boe | Required; flat scalars | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L278-L302] |
+| `capex_by_year` | USD per period | Required | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L282-L310] |
+| `carbon_cost_usd_per_tonne` | USD/tCO2 | Required | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L284-L302] |
+| `scope1_tco2_per_boe`, `scope2_tco2_per_boe` | tCO2/boe | Required; summed | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L286-L302] |
 | `discount_rate` | Fraction per annual period | Required; greater than -1 | `calculate_npv`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L147-L161] |
-| `finance_rate`, `reinvestment_rate` | Fraction per period | Required; no explicit range check | `calculate_mirr`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L185-L236] |
+| `finance_rate`, `reinvestment_rate` | Fraction per period | Required; no explicit range check | `calculate_mirr`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L185-L238] |
 | `carbon_prices`, `search_upper` | USD/tCO2 | Sweep array; search upper default 2000 | Carbon API. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L98-L194] |
 | `swing_fraction` | Dimensionless fraction | Default 0.20; no explicit bound | Tornado API. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L197-L237] |
 
@@ -49,7 +49,7 @@ The interfaces contain no spatial coordinate, origin or phase fields; cash-flow 
 | Output | Unit / contents | Evidence |
 | --- | --- | --- |
 | `NPVResult` | NPV USD; net and discounted cash-flow lists USD; rate fraction | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L82-L101] |
-| `MIRRResult` | MIRR and rates fractions; negative PV and positive FV USD; interval count dimensionless | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L104-L129] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L245] |
+| `MIRRResult` | MIRR and rates fractions; negative PV and positive FV USD; interval count dimensionless | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L104-L129] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L247] |
 | `CarbonSensitivityResult` | Price array USD/tCO2; NPV array and zero-price base NPV USD; rate fraction | [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L39-L60] |
 | Breakeven | Price USD/tCO2 or `None` when the bracket has no sign change or the root call raises `ValueError` | [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L152-L194] |
 | `TornadoEntry` | Low/high/base NPV and absolute swing USD; scenario values in the varied input's unit | [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L64-L89] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L298-L313] |
@@ -60,11 +60,11 @@ NPV uses `CF[t] = revenue[t] - opex[t] - capex[t] - carbon_cost[t]` and `sum(CF[
 
 The published definition used for comparison is NumPy Financial, *Financial functions*, version 1.0.0, `npv`, Parameters, Warnings and Notes; its fixed interval must match the rate interval and its series begins at time zero. [NumPy Financial 1.0.0, npv definition](https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py#L712-L781)
 
-MIRR sets `n=len(CF)-1`, discounts negative cash flows at the finance rate, compounds nonnegative flows to `n` at the reinvestment rate, and returns `(FV/PV)**(1/n)-1`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L244]
+MIRR sets `n=len(CF)-1`, discounts negative cash flows at the finance rate, compounds nonnegative flows to `n` at the reinvestment rate, and returns `(FV/PV)**(1/n)-1`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L246]
 
-The published comparison definition is NumPy Financial, *Financial functions*, version 1.0.0, `mirr`, Parameters and implementation; its documented requirement for both signs differs from this module's negative-only guard, so it is not a drop-in validation oracle for all-negative schedules. [NumPy Financial 1.0.0, mirr definition](https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py#L784-L820) [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L218-L236]
+The published comparison definition is NumPy Financial, *Financial functions*, version 1.0.0, `mirr`, Parameters and implementation; its documented requirement for both signs differs from this module's negative-only guard, so it is not a drop-in validation oracle for all-negative schedules. [NumPy Financial 1.0.0, mirr definition](https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py#L784-L820) [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L220-L238]
 
-Carbon cost is production times the sum of the two supplied emission intensities times the supplied carbon price; revenue and operating cost are production times their respective unit prices. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L294-L308]
+Carbon cost is production times the sum of the two supplied emission intensities times the supplied carbon price; revenue and operating cost are production times their respective unit prices. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L296-L310]
 
 UNVERIFIED: no published carbon-accounting definition, reporting boundary, or standard edition is established by this arithmetic; the two supplied intensities are added without an accounting-method reference (issue pending (1)).
 
@@ -93,10 +93,10 @@ Proposed checks under AQG r0, section 10, Python calculations, and section 9, G5
 | G0 / C1 | Check NPV rate -1.5 using the existing invalid-rate test | Exactly 1 `ValueError`; count | [tests/unit/economics/test_dcf.py:L101-L105] |
 | G1 / C2 | Import public economics APIs through both offline test files and run the domain tests | 35 passed tests, 0 failed tests; count | [tests/unit/economics/test_dcf.py:L13-L20] [tests/unit/economics/test_carbon.py:L13-L23] |
 | G2 / C3 | `calculate_npv`, V1 | Absolute NPV difference at most 1e-6 USD | [tests/unit/economics/test_dcf.py:L68-L76] |
-| G2 / C4 | `calculate_mirr`, V2; use the unrounded closed form for an additional hand comparison | Absolute MIRR difference at most 1e-10 fraction for the hand comparison | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L228-L236] [tests/unit/economics/test_dcf.py:L222-L237] |
+| G2 / C4 | `calculate_mirr`, V2; use the unrounded closed form for an additional hand comparison | Absolute MIRR difference at most 1e-10 fraction for the hand comparison | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L230-L238] [tests/unit/economics/test_dcf.py:L222-L237] |
 | G2 / C5 | `build_cash_flow_schedule`, V3 | Absolute carbon-cost difference at most 1e-6 USD | [tests/unit/economics/test_dcf.py:L281-L295] |
 | G2 / C6 | `breakeven_carbon_price`, reconstruct the schedule at its returned price | Absolute NPV at most 1 USD | [tests/unit/economics/test_carbon.py:L153-L175] |
-| G3 | NOT_APPLICABLE: these functions contain no dynamic model or time integration | No dynamic check required | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L245] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L98-L194] |
+| G3 | NOT_APPLICABLE: these functions contain no dynamic model or time integration | No dynamic check required | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L247] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L98-L194] |
 | G4 | NOT_APPLICABLE: the interfaces accept cash-flow arrays, not diffraction geometry | No diffraction check required | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L29-L79] |
 | G5 / C7 | Compare section-4 node IDs and results with the offline test records at the pinned revision | 4 of 4 case records matched; 0 missing results; count | [tests/unit/economics/test_dcf.py:L68-L76] [tests/unit/economics/test_dcf.py:L222-L237] [tests/unit/economics/test_dcf.py:L281-L295] [tests/unit/economics/test_carbon.py:L90-L104] |
 
@@ -105,7 +105,7 @@ Additional diagnostic criteria for known gaps, without claiming an existing pass
 | Gate / check | Detection route | Proposed pass criterion | Evidence |
 | --- | --- | --- | --- |
 | G0 / D1 | Inspect a schedule with nonzero stored carbon cost and missing emissions before calling `carbon_npv_curve` | 0 missing-emission records admitted for sensitivity; count | [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L321-L345] |
-| G0 / D2 | Inspect `calculate_mirr` input length and both rates before evaluation | At least 2 samples; 0 nonfinite rates; both rates greater than -1 fraction | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L185-L236] |
+| G0 / D2 | Inspect `calculate_mirr` input length and both rates before evaluation | At least 2 samples; 0 nonfinite rates; both rates greater than -1 fraction | [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L185-L238] |
 | G5 / D3 | Inspect package-data patterns before asserting that this pack is excluded from a wheel | 0 `docs/agent-pack.md` members in a built wheel; count; build not performed | [packages/worldenergydata-economics/pyproject.toml:L54-L55] |
 
 ## 6. Known failure modes and pitfalls
@@ -113,9 +113,9 @@ sweep: not run (legacy pack)
 
 | Symptom / cause | Detection | Tracking |
 | --- | --- | --- |
-| Missing emissions become zero; the replacement schedule discards existing carbon costs when sensitivity is recalculated | D1; no existing missing-emission detection test exists in the two domain test files | Issue pending (2). [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L321-L345] |
-| One negative sample gives zero MIRR periods, then division by zero; finance and reinvestment rate domains are unchecked | D2; no existing one-sample detection test exists | Issue pending (3). [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L236] |
-| A local MIRR path and an independent FDAS financial path remain present; matching method names do not establish identical timing or error semantics | Compare time bases and guards before reusing reference values; no cross-surface parity test is established here | Consolidation (#735) redirects to economics reconciliation (#832). [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L244] [packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py:L62-L113] |
+| Corrected: missing emissions became zero, so a carbon price appeared to have no effect | The carbon price curve and the breakeven price now raise an error when a schedule has no emissions; explicit zeros are accepted | `tests/unit/economics/test_required_inputs.py::test_carbon_results_need_emissions`. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L321-L329] |
+| Finance and reinvestment rate domains are unchecked. Corrected: a schedule of one period divided by zero in MIRR | MIRR now raises an error for fewer than two cash flows; D2 still applies to the rates | `tests/unit/economics/test_required_inputs.py::test_mirr_needs_two_cash_flows`; issue pending (3). [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L238] |
+| A local MIRR path and an independent FDAS financial path remain present; matching method names do not establish identical timing or error semantics | Compare time bases and guards before reusing reference values; no cross-surface parity test is established here | Consolidation (#735) redirects to economics reconciliation (#832). [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L215-L246] [packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py:L62-L113] |
 | Result structures carry no formula provenance sidecar | Inspect result fields; no sidecar detection check exists in these tests | Citation tracking (#361). [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L82-L129] |
 | Package-data glob includes nested Markdown, so exclusion of the pack from distributions is not established | D3 | Issue pending (4). [packages/worldenergydata-economics/pyproject.toml:L54-L55] |
 
@@ -190,7 +190,7 @@ Repository-wide search inventory of financial arithmetic and calls (including sc
 
 ### Coverage record
 
-All three module Python files, the package README and metadata, and both economics test files are covered by this pack's citations. [packages/worldenergydata-economics/src/worldenergydata/economics/__init__.py:L1-L34] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L1-L309] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L1-L346] [packages/worldenergydata-economics/README.md:L1-L8] [packages/worldenergydata-economics/pyproject.toml:L1-L55] [tests/unit/economics/test_dcf.py:L1-L310] [tests/unit/economics/test_carbon.py:L1-L292]
+All three module Python files, the package README and metadata, and both economics test files are covered by this pack's citations. [packages/worldenergydata-economics/src/worldenergydata/economics/__init__.py:L1-L34] [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L1-L311] [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L1-L346] [packages/worldenergydata-economics/README.md:L1-L8] [packages/worldenergydata-economics/pyproject.toml:L1-L55] [tests/unit/economics/test_dcf.py:L1-L310] [tests/unit/economics/test_carbon.py:L1-L292]
 
 The readiness matrix records “2 tests”; this is a README-style claim, unverified as a test-node count, and must not be read as the domain's executed count. [docs/reports/2026-04-26-worldenergydata-capability-readiness-matrix.md:L78-L86]
 

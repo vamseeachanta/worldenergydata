@@ -36,7 +36,7 @@ datasets:
   - name: WATER_DEPTH_M
     type: integer
     description: ''
-    unit: feet
+    unit: m
   - name: RESOURCE_ESTIMATE
     type: string
     description: ''

@@ -169,3 +169,21 @@ def test_generated_posters_and_explorer_withhold_unresolved_shares(field_id):
     assert "NOT_EVALUATED" in poster["provenance"]
     assert any("NOT_EVALUATED" in value for _, value in poster["hostFacts"])
     assert not any(metric["k"] == "Operator WI" for metric in poster["metrics"])
+
+
+@pytest.mark.parametrize("wrong_id", [None, "anchor"])
+def test_unresolved_or_cross_field_lease_stops_build_before_publication(
+    tmp_path, monkeypatch, wrong_id
+):
+    builder = _load_builder()
+    lookup = builder.FIELDS_REGISTRY.by_lease
+    monkeypatch.setattr(
+        builder.FIELDS_REGISTRY,
+        "by_lease",
+        lambda key: wrong_id if key == "G16942" else lookup(key),
+    )
+    monkeypatch.setattr(builder, "HERE", tmp_path)
+    monkeypatch.setattr(builder.sys, "argv", ["build_lifecycle_posters"])
+    with pytest.raises(ValueError, match="resolve"):
+        builder.main()
+    assert not list(tmp_path.iterdir())

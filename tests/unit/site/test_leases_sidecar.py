@@ -393,3 +393,135 @@ def test_cli_explicit_inputs_and_missing_lease_field(case):
     assert list(data["fields"]) == ["beta"]
     assert data["fields"]["beta"]["leases"][0]["lease_num"] == "G00021"
     assert data["fields"]["beta"]["leases"][0]["missing"]
+
+
+def _add_artifact(snapshot, name, rows):
+    path = snapshot / name
+    _write(path, rows)
+    manifest_path = snapshot / "extract_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["artifacts"].append(
+        {"file": name, "sha256": _digest(path), "size_bytes": path.stat().st_size}
+    )
+    _write(manifest_path, manifest)
+
+
+def test_history_uses_designation_approvals_without_inventing_tenure(case):
+    # The same approval can recur on multiple assignment rows.
+    record = {
+        "LEASE_NUMBER": "OCS-G 00011",
+        "OPERATOR_NUM": "00123",
+        "operator_name": None,
+        "ASGN_EFF_DATE": "2000-01-01",
+        "LEASE_DESIG_DATE": "2003-01-01",
+    }
+    _add_artifact(
+        case[0],
+        "operators.json",
+        [
+            record,
+            dict(record, ASGN_EFF_DATE="2002-01-01"),
+            dict(record, LEASE_DESIG_DATE=None),
+            dict(record, LEASE_DESIG_DATE="2001-01-01"),
+        ],
+    )
+    result = _export(case)
+    row, missing = result["fields"]["alpha"]["leases"]
+    assert row["operator_of_record_history"] == [
+        {"designation_date": date, "operator_num": "00123", "operator_name": None}
+        for date in ("2001-01-01", "2003-01-01", None)
+    ]
+    assert missing["operator_of_record_history"] is None and missing["history_reason"]
+    assert result["metadata"]["input_sha256"]["operators.json"] == _digest(
+        case[0] / "operators.json"
+    )
+
+
+@pytest.mark.parametrize("fault", ["digest", "unregistered", "reassigned"])
+def test_historical_sources_fail_closed(case, fault):
+    if fault == "reassigned":
+        _add_artifact(
+            case[0], "registry.json", [{"lease_num": "G00011", "field_id": "beta"}]
+        )
+    else:
+        _add_artifact(case[0], "operators.json", [{"LEASE_NUMBER": "G00999"}])
+        if fault == "digest":
+            _write(case[0] / "operators.json", [])
+    with pytest.raises(ValueError, match="digest|Unregistered|different field"):
+        _export(case)
+    assert not case[2].exists()
+
+
+def test_offline_poster_and_explorer_render_same_escaped_sources(
+    case, tmp_path, monkeypatch
+):
+    from scripts.field_atlas import build_field_atlas as atlas
+    from scripts.lower_tertiary import build_lifecycle_posters as posters
+    from worldenergydata.field_development.landman import build_landman
+
+    def change(rows):
+        owner, second = rows[0]["current_owners"]
+        owner.update(owner_name="A & <B>", ASSIGNMENT_PCT=0.0)
+        second.update(owner_name="Synthetic", ASSIGNMENT_PCT=None)
+
+    _edit(case, "panel_values.json", change)
+    panel = _export(case)["fields"]["alpha"]
+    field = {
+        "id": "alpha",
+        "name": "Synthetic",
+        "landman": build_landman(
+            {}, ["G00011", "G00012"], [], {}, 959, lease_panel=panel
+        ),
+    }
+    assert "per_lease_working_interest" in field["landman"]["pending"]
+    roster = tmp_path / "roster.json"
+    _write(roster, [])
+    monkeypatch.setattr(atlas, "ROSTER", roster)
+    monkeypatch.setattr(atlas, "FEED", tmp_path / "absent.json")
+    poster = posters.render(field)
+    explorer = atlas.build()
+    assert "A & <B>" not in poster
+    start = "function renderLeasePanel("
+    poster_script = poster[poster.index(start) : poster.index('$("f-metrics")')]
+    atlas_script = explorer[
+        explorer.index(start) : explorer.index("// Concept & development")
+    ]
+    program = (
+        """
+const FIELD = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const target = {};
+const $ = () => target;
+const rb = name => '../lifecycle/' + name;
+function renderPoster() {
+"""
+        + poster_script
+        + """
+    return target.innerHTML;
+}
+function renderExplorer(f) {
+"""
+        + atlas_script
+        + """
+    return landman;
+}
+process.stdout.write(JSON.stringify([renderPoster(), renderExplorer(FIELD)]));
+"""
+    )
+    outputs = json.loads(
+        subprocess.run(
+            ["node", "-e", program],
+            input=json.dumps(field),
+            encoding="utf-8",
+            capture_output=True,
+            check=True,
+            timeout=10,
+        ).stdout
+    )
+    for html, base in zip(outputs, ("", "../lifecycle/")):
+        assert f'href="{base}_leases.json"' in html
+        assert "G00011" in html and "AA101" in html and "G00012" in html
+        assert "PROD" in html and "Expected 2030-01-01" in html
+        assert "A &amp; &lt;B&gt;" in html and "<B>" not in html
+        assert "0%" in html and "group B, aliquot 2" in html
+        assert "null" not in html and "undefined" not in html
+        assert "BSEE" in html and "2026-01-01" in html

@@ -1,7 +1,6 @@
 """Tests for fleet MPD capability flags — fleet_mpd module."""
 
 import pandas as pd
-import pytest
 
 from worldenergydata.drilling_pressure_management.fleet_mpd import (
     FLEET_MPD_DATA,
@@ -29,9 +28,9 @@ class TestFleetMPDData:
         names = {r.rig_name: r for r in FLEET_MPD_DATA}
         assert names["VALARIS DS-12"].mpd_system == "safekick_mpd"
 
-    def test_three_contractors_represented(self):
+    def test_contractors_follow_the_valaris_takeover(self):
         contractors = {r.contractor for r in FLEET_MPD_DATA}
-        assert "Valaris" in contractors
+        assert "Valaris" not in contractors
         assert "Transocean" in contractors
         assert "Noble" in contractors
 
@@ -92,10 +91,10 @@ class TestGetMPDCapableRigs:
 
 
 class TestGetContractorFleet:
-    def test_valaris_fleet_returns_only_valaris(self):
-        fleet = get_contractor_fleet("Valaris")
-        for rig in fleet:
-            assert rig.contractor == "Valaris"
+    def test_working_valaris_rigs_are_transocean(self):
+        names = {rig.rig_name for rig in get_contractor_fleet("Transocean")}
+        assert {"VALARIS DS-4", "VALARIS DS-8", "VALARIS DS-12"} <= names
+        assert "VALARIS DPS-5" not in names
 
     def test_transocean_fleet_returns_only_transocean(self):
         fleet = get_contractor_fleet("Transocean")
@@ -108,7 +107,7 @@ class TestGetContractorFleet:
             assert rig.contractor == "Noble"
 
     def test_each_contractor_has_at_least_three_rigs(self):
-        for contractor in ("Valaris", "Transocean", "Noble"):
+        for contractor in ("Transocean", "Noble"):
             fleet = get_contractor_fleet(contractor)
             assert (
                 len(fleet) >= 3
@@ -135,10 +134,9 @@ class TestFleetMPDSummary:
         df = fleet_mpd_summary()
         assert "mpd_capable_count" in df.columns
 
-    def test_all_three_contractors_in_summary(self):
+    def test_contractors_in_summary(self):
         df = fleet_mpd_summary()
         contractors = set(df["contractor"].tolist())
-        assert "Valaris" in contractors
         assert "Transocean" in contractors
         assert "Noble" in contractors
 

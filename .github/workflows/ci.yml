@@ -1,12 +1,15 @@
 name: CI
 
-# PR fast gate (owner ruling 28 Oct 2026): a pull request runs lint, the secret
-# scan and the touched-module tests only, finishing in minutes. Push to main
-# stays light (lint + secret scan). The full suite, type check, docs, package
-# build, lockfile and other generated-artifact currency checks moved to
-# "Main full run" (.github/workflows/main-full-run.yml), dispatched once a day
-# by the ace-linux-1 cron with `gh workflow run`; GitHub's schedule trigger is
-# not used. Required checks: Lint, Security Scan, Test (PR gate).
+# PR fast gate (owner rulings 28 Oct and 17 Dec 2026): a pull request runs
+# lint, the secret scan and the touched-module tests only, and should finish
+# in 2 to 3 minutes. Tests run on Python 3.12 only, without coverage, and
+# without the heavy torch/transformers extras (those tests skip cleanly).
+# A shared-code change also runs the tests of the modules that import it
+# (scripts/ci/select_test_targets.py). Push to main stays light (lint +
+# secret scan). The full suite on all extras, coverage, type check, docs,
+# package build, lockfile and other currency checks run in "Main full run"
+# (.github/workflows/main-full-run.yml) every night on GitHub-hosted runners.
+# Required checks: Lint, Security Scan, Test (PR gate).
 # Runners: pull request jobs use ubuntu-latest unless the repository variable
 # WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md); push stays self-hosted.
 on:
@@ -32,7 +35,7 @@ permissions:
   contents: read
 
 env:
-  PYTHON_VERSION_DEFAULT: "3.11"
+  PYTHON_VERSION_DEFAULT: "3.12"
 
 jobs:
   mode:
@@ -125,8 +128,9 @@ jobs:
   # (a module is mapped iff tests/unit/<module>/ exists; new modules auto-map,
   # guarded by tests/ci/test_select_test_targets.py). On core-path changes the
   # matrix fans out to EVERY domain on push/dispatch; on a pull request the
-  # selector's fast-gate mode runs the always-on shard + touched modules only
-  # (core changes no longer fan out; the daily Main full run covers the tree).
+  # selector's fast-gate mode runs the always-on shard + touched modules, plus
+  # the modules that import a changed shared module (packed into at most 8
+  # jobs); the nightly Main full run covers the whole tree.
   # The aggregate `pr-gate` job is the single required test check.
 
   # The discover -> test-domain (matrix) -> aggregate scaffolding now lives in
@@ -136,8 +140,8 @@ jobs:
   # scripts/ci/quarantine.txt, python-setup uv, max-parallel 10). The test
   # runner sets WED_FAST_GATE=1 so tests/conftest.py skips repo-wide
   # artifact-currency tests (they run in the daily Main full run).
-  # pytest-xdist is installed, pinned, into the job's own .venv and pytest runs
-  # from it with --no-sync. A `uv run --with` overlay would live in the
+  # pytest-xdist comes pinned from the test extra into the job's own .venv and
+  # pytest runs from it with --no-sync. A `uv run --with` overlay would live in the
   # runner's shared uv cache (builds-v0/.tmp*), where other jobs can remove it
   # mid-run; tests that re-launch sys.executable then find no interpreter.
   domain-tests:
@@ -151,8 +155,15 @@ jobs:
       (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
     uses: ./.github/workflows/domain-matrix.yml
     with:
-      install-cmd: uv sync --frozen --all-extras && uv pip install pytest-xdist==3.8.0
-      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest
+      python-version: "3.12"
+      # dev + test extras only: the llm/safety/cad extras pull several GB
+      # (torch, CUDA wheels) and their tests skip when absent. The nightly
+      # full run installs every extra.
+      install-cmd: uv sync --frozen --extra dev --extra test
+      # --no-cov: coverage roughly triples test time; the nightly run measures it.
+      # --timeout=60: a test that hangs (often on a network call) fails in a
+      # minute instead of holding the job; the nightly run allows 300 s.
+      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider --timeout=60
 
   lint:
     name: >-

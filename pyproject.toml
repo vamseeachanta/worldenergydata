@@ -100,7 +100,7 @@ dependencies = [
     "pandas>=2.3.3,<3.0",
     "scipy>=1.15.3,<2.0",
     # Visualization
-    "plotly>=7.2.0,<8.0",
+    "plotly>=5.18.0,<6.0",
     "dash>=4.5.1,<5.0",
     "seaborn>=0.13.2,<1.0",
     # HTTP client
@@ -130,7 +130,8 @@ dev = [
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
     "psutil>=7.2.2",
-    "black>=26.10.1",
+    # The PR gate checks the whole tree. Adopt the next style in a separate reformat.
+    "black>=25.9.0,<26.0",
     "flake8>=7.4.1",
     "isort>=9.0.2",
     "mypy>=2.4.1",
@@ -141,10 +142,14 @@ dev = [
 ]
 test = [
     "jsonschema>=4.0.0,<5.0",
+    # The F821 scan tests run the real tool; the NPV tests use the benchmark fixture.
+    "flake8>=7.4.1",
     "pytest>=9.2.0",
+    "pytest-benchmark>=5.1.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.16.0",
+    "pytest-xdist==3.8.0",
     "pytest-timeout>=2.4.0",
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
@@ -420,7 +425,7 @@ addopts = """\
 markers = [
     "unit: Unit tests (no external dependencies)",
     "integration: Integration tests (multiple components)",
-    "slow: Slow tests (>1 second execution)",
+    "slow: Tests over one second; left out of the full default run, run in the PR gate for touched modules and in the nightly Main full run (WED_NIGHTLY=1)",
     "llm: LLM/AI tests (external API calls)",
     "scrapy: Web scraping tests",
     "selenium: Browser automation tests",
@@ -432,13 +437,14 @@ markers = [
     "benchmark: Benchmark performance tests",
     "smoke: Smoke tests for quick validation",
     "regression: Regression tests for existing functionality",
-    "network: Tests requiring network access",
+    "network: Tests requiring network access; skipped unless WED_NIGHTLY=1 (nightly Main full run)",
     "credentialed: Optional publisher-account checks requiring environment credentials",
     "skip_ci: Tests to skip in CI/CD pipeline",
     "wip: Work-in-progress tests",
     "timeout: Tests with custom timeout settings",
     "asyncio: Asynchronous tests using pytest-asyncio",
     "contracts: Contract tests asserting assetutilities public API stability",
+    "nightly_only: Slow tests (over five seconds); skipped unless WED_NIGHTLY=1 (nightly Main full run)",
     "artifact_currency: Repo-wide generated-artifact currency checks; skipped in the PR fast gate (WED_FAST_GATE=1), run in the daily Main full run",
 ]
 

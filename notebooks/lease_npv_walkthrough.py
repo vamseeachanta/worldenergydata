@@ -69,11 +69,13 @@ deepwater = wells[wells["WATER_DEPTH"] > 1500].sort_values(
 target = deepwater.iloc[0]
 
 print("Selected well:")
-print(f"  Field code:   {target['BOTM_FLD_NAME_CD']}")
+print(f"  Lease:        {target['BOTM_LEASE_NUMBER']}")
 print(f"  Operator:     {target['COMPANY_NAME']}")
 print(f"  Water depth:  {target['WATER_DEPTH']:.0f} ft")
 print(f"  Spud date:    {target['WELL_SPUD_DATE']}")
-print(f"  Total depth:  {target['BH_TOTAL_MD']:.0f} ft MD")
+# BSEE writes '*****' where a depth does not fit its field; read it as missing.
+total_md = pd.to_numeric(target["BH_TOTAL_MD"], errors="coerce")
+print(f"  Total depth:  {total_md:.0f} ft MD")
 print(f"  Dev system:   {target['DEV_SYSTEM']}")
 
 # %% [markdown]
@@ -231,7 +233,7 @@ print(citations.to_string(index=False))
 #     project_revision_view=...,
 #     predictor_cost_usd_mm=abs(dev_capex_mm),
 #     operator=target["COMPANY_NAME"],
-#     project_name=target["BOTM_FLD_NAME_CD"],
+#     project_name=target["BOTM_LEASE_NUMBER"],
 # )
 # ```
 #

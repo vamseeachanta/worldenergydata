@@ -31,6 +31,31 @@ CHARTS = {
     "drilling-year-values": "drill_by_year",
     "drilling-area-values": "drill_top_areas",
 }
+QUALITY = "incinv-quality"
+ANNUAL = "incinv-annual-values"
+QUALITY_COLUMNS = ("defect", "count", "example_source_row_id", "rule")
+ANNUAL_COLUMNS = (
+    "year",
+    "severity proxy",
+    "investigation records [count]",
+    "partial year",
+)
+# What the refresh does with a record that has the defect. "flagged" defects stop
+# the refresh, so no record is ever dropped. "kept" records stay in every count.
+QUALITY_RULES = {
+    "missing_key": "flagged",
+    "duplicate_key": "flagged",
+    "invalid_date": "flagged",
+    "out_of_window_date": "flagged",
+    "unknown_code": "kept",
+}
+SEVERITY_LABELS = (
+    "fatality",
+    "major",
+    "injury_lost_time",
+    "serious",
+    "evacuation_muster",
+)
 KEYS = ("DATE_OCCURRED", "MILITARY_TIME", "AREA_BLOCK", "ACCIDENT_TYPE")
 COLUMNS = (*KEYS, "LEASE_NUMBER", "PANEL_DISTRICT", "STATUS")
 # Analyst-selected inventory terms; basis and limitations: docs/hse/public-refresh.md.
@@ -333,7 +358,133 @@ def _severity(text):
     return "other"
 
 
-def _qualify(config, qa):
+def _load_sibling(name):
+    """Load a standard-library-only module of this package from its file."""
+    path = Path(__file__).resolve().parent / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_hse_refresh_{path.stem}", path)
+    module = importlib.util.module_from_spec(spec)
+    # Dataclasses look their module up by name while the class is created.
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        del sys.modules[spec.name]
+    return module
+
+
+def _write_table(out, name, columns, rows, payload):
+    """Write one table as CSV and, with its source, as JSON."""
+    with (out / f"{name}.csv").open("w", encoding="utf-8", newline="\n") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(columns)
+        writer.writerows(rows)
+    _write_json(out / f"{name}.json", payload)
+
+
+def _source_fields(config, entry):
+    return {
+        "source_url": entry["url"],
+        "source_file": entry["file"],
+        "source_sha256": entry["sha256"],
+        "downloaded_at": entry["downloaded_at"],
+        "quantity": config["quantity"],
+        "unit": config["unit"],
+    }
+
+
+def _write_quality(config, entry, rows, window):
+    """Record every defect found, also when the defect stops the refresh.
+
+    The example is a data row number (the first row after the header is 1),
+    because the source has no unique incident id. ``unknown_code`` counts accident
+    types that match no severity term.
+    """
+    records = [
+        {
+            "key": (
+                "|".join(row[key] for key in KEYS) if all(map(row.get, KEYS)) else ""
+            ),
+            "date": row["DATE_OCCURRED"],
+            "code": _severity(row["ACCIDENT_TYPE"]),
+            "row": number,
+        }
+        for number, row in enumerate(rows, start=1)
+    ]
+    table = _load_sibling("importers/input_quality").summarize_input_quality(
+        records,
+        fields={"key": "key", "date": "date", "code": "code", "source_row_id": "row"},
+        date_window=window,
+        date_format="%m/%d/%Y",
+        allowed_codes=SEVERITY_LABELS,
+        rules=QUALITY_RULES,
+    )
+    _write_table(
+        Path(config["output_dir"]),
+        QUALITY,
+        QUALITY_COLUMNS,
+        [[row[column] for column in QUALITY_COLUMNS] for row in table],
+        {
+            "status": "evaluated",
+            **_source_fields(config, entry),
+            "row_count": len(rows),
+            "date_window": [bound.isoformat() for bound in window],
+            "rule_meaning": {
+                "flagged": "the refresh stops and publishes no analysis",
+                "kept": "the record stays in every count",
+            },
+            "defects": table,
+        },
+    )
+
+
+def _write_annual(config, entry, rows, window):
+    """Count all investigation records by year and severity proxy."""
+    statistics = _load_sibling("annual_statistics").build_annual_statistics(
+        (
+            {
+                "incident_id": str(number),
+                "incident_date": datetime.strptime(row["DATE_OCCURRED"], "%m/%d/%Y"),
+                "incident_type": _severity(row["ACCIDENT_TYPE"]),
+            }
+            for number, row in enumerate(rows, start=1)
+        ),
+        coverage_start=window[0],
+        coverage_end=window[1],
+        source_metadata=_source_fields(config, entry),
+    )
+    table = [
+        [row.year, row.incident_type, row.count, str(row.partial_coverage).lower()]
+        for row in statistics.rows
+    ]
+    _write_table(
+        Path(config["output_dir"]),
+        ANNUAL,
+        ANNUAL_COLUMNS,
+        table,
+        {
+            "status": "evaluated",
+            **statistics.source_metadata,
+            "coverage": [bound.isoformat() for bound in window],
+            "limitations": [
+                "Investigation records are not a complete incident census or a rate.",
+                "The severity proxy labels a record. It does not count injured or "
+                "deceased people, which the source does not state.",
+                "A year without a row has no record in this file, which is not "
+                "evidence of no incidents.",
+                "A partial year ends at the download date and is not comparable "
+                "with a full year.",
+            ],
+            "values": [dict(zip(ANNUAL_COLUMNS, row)) for row in table],
+        },
+    )
+
+
+def _qualify(config, qa, inspect=None):
+    """Return the checked rows and manifest, or raise QAError.
+
+    ``inspect`` receives the manifest entry, all rows and the date window once
+    they are readable, before any record defect stops the qualification.
+    """
     data_dir = Path(config["data_dir"])
     try:
         manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -369,6 +520,21 @@ def _qualify(config, qa):
     if any(None in row or any(value is None for value in row.values()) for row in rows):
         raise QAError("schema: malformed row")
     rows = [{k: v.strip() for k, v in row.items()} for row in rows]
+    try:
+        window = (
+            date.fromisoformat(config["earliest_date"]),
+            # A historical download cannot contain incidents after its retrieval date.
+            min(
+                date.fromisoformat(config.get("latest_date", date.today().isoformat())),
+                datetime.fromisoformat(
+                    entry["downloaded_at"].replace("Z", "+00:00")
+                ).date(),
+            ),
+        )
+    except ValueError as exc:
+        raise QAError("date_range: invalid configured range") from exc
+    if inspect is not None:
+        inspect(entry, rows, window)
     qa["missing_keys"] = sum(any(not row[key] for key in KEYS) for row in rows)
     qa["key_columns"] = list(KEYS)
     if qa["missing_keys"]:
@@ -382,16 +548,7 @@ def _qualify(config, qa):
         dates = [
             datetime.strptime(row["DATE_OCCURRED"], "%m/%d/%Y").date() for row in rows
         ]
-        lower = date.fromisoformat(config["earliest_date"])
-        upper = date.fromisoformat(config.get("latest_date", date.today().isoformat()))
-        # A historical download cannot contain incidents after its retrieval date.
-        upper = min(
-            upper,
-            datetime.fromisoformat(
-                entry["downloaded_at"].replace("Z", "+00:00")
-            ).date(),
-        )
-        if min(dates) < lower or max(dates) > upper:
+        if min(dates) < window[0] or max(dates) > window[1]:
             raise ValueError("outside configured range")
     except ValueError as exc:
         raise QAError("date_range: invalid or out-of-range incident date") from exc
@@ -417,6 +574,8 @@ def invalidate(config, reason):
     for name in (HEADLINES, INVENTORY, "incinv-qa.json", "incinv-manifest.json"):
         _write_json(out / name, qa)
     _csv_outputs(out)
+    _write_table(out, QUALITY, QUALITY_COLUMNS, [], qa)
+    _write_table(out, ANNUAL, ANNUAL_COLUMNS, [], qa)
     (out / HTML).write_text(
         '<!DOCTYPE html><html lang="en"><meta charset="utf-8">'
         "<title>HSE analysis not evaluated</title><h1>Not evaluated</h1>"
@@ -434,14 +593,20 @@ def analyze(config):
     cannot leave a successful JSON or values CSV from an earlier execution.
     """
     out, qa = invalidate(config, "refresh incomplete")
+    inspected = {}
+
+    def inspect(entry, rows, window):
+        inspected.update(entry=entry, window=window)
+        _write_quality(config, entry, rows, window)
+
     try:
-        rows, manifest = _qualify(config, qa)
+        rows, manifest = _qualify(config, qa, inspect)
     except (QAError, OSError, KeyError, TypeError, ValueError) as exc:
         qa["reason"] = (
             str(exc) if isinstance(exc, QAError) else "configuration: invalid input"
         )
         _write_json(out / "incinv-qa.json", qa)
-        for name in (HEADLINES, INVENTORY):
+        for name in (HEADLINES, INVENTORY, f"{ANNUAL}.json"):
             _write_json(out / name, {"status": "not_evaluated", "reason": qa["reason"]})
         raise QAError(qa["reason"]) from exc
     qa.update(status="pass", reason="all required checks passed")
@@ -536,6 +701,7 @@ def analyze(config):
         },
     }
     _csv_outputs(out, result)
+    _write_annual(config, inspected["entry"], rows, inspected["window"])
     _write_json(out / INVENTORY, inventory)
     _write_json(out / HEADLINES, result)
     return result

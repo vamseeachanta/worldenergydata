@@ -29,6 +29,7 @@ sources:
     licence: "US federal government work"
     terms_url: "https://www.bsee.gov/"
     kind: listing_page
+    link_patterns: ['/panel-investigation/', '\.pdf$']
     expect: html
     required: false
     enabled: true

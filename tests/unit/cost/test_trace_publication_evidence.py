@@ -221,6 +221,7 @@ def test_partial_overlay_preserves_unannotated_event_and_missing_source_fails():
         _apply(missing, [_annotation(missing)])
 
 
+@pytest.mark.nightly_only  # >5 s; skipped in the PR fast gate
 def test_cli_optional_overlay_deterministic_readback_and_protected_outputs(tmp_path):
     root = tmp_path / "curated"
     root.mkdir()

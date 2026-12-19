@@ -124,6 +124,18 @@ A scheduler-backed source may be marked `fresh` only when:
 
 Missing, failed, or stale manifests must not be represented as `fresh`.
 
+Refreshed data is normally kept outside git, so a checkout has no manifest and
+such a source stays `stale` in the contract, however recent the run. Its row then
+records the run in `last_successful_refresh` and `record_count`, and the newest
+date read from the data in `source_data_latest_date`. To count those runs in the
+scorecard, name the folder the jobs wrote to:
+
+```bash
+python scripts/audit/data_freshness_scorecard.py --data-root "$WORLDENERGYDATA_DATA_DIR"
+```
+
+The scorecard describes its `report_date`. It is not updated by later runs.
+
 A non-scheduler source may be marked `fresh` only when it has an accepted source-data date, a documented refresh/proof timestamp, and that proof is within `freshness_grace_days`.
 
 ## Static And Blocked Sources

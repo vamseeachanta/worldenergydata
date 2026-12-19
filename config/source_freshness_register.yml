@@ -1,0 +1,444 @@
+# Source freshness register: one row per external data source the package
+# ingests. scripts/audit/render_freshness_register.py renders it into
+# docs/data-freshness-register.md; tests/unit/audit/test_source_url_format.py
+# checks that every URL here (and in the rest of config/) is well formed and
+# that the doc matches this file.
+#
+# Fields
+#   newest_data        newest business date of data held in this repository
+#                      (ISO date, or null when the repo holds none)
+#   newest_data_basis  where that date came from (a file or the contract)
+#   publisher_cadence  update cadence read from the publisher's own page;
+#                      "unknown" when that page was not reachable when the
+#                      register was compiled
+#   repo_cadence       cadence the repository already records for the source
+#                      (scheduler, contract or source catalog); used for the
+#                      staleness check, not checked against the publisher
+#
+# Staleness rule: a source is flagged when its newest data is older than two
+# repo_cadence periods on as_of, i.e. at least one whole publishing cycle has
+# been missed beyond the one normally in flight.
+
+as_of: "2026-12-19"
+publisher_pages_note: >-
+  Publisher pages could not be opened from the session that compiled this
+  register (the network policy refused every publisher host), so every
+  publisher_cadence is "unknown". repo_cadence is what the repository already
+  records.
+
+sources:
+  - name: BSEE raw data (production, wells, WAR, APD, platforms, pipelines, leases)
+    publisher: Bureau of Safety and Environmental Enforcement
+    urls:
+      - https://www.data.bsee.gov/Main/RawData.aspx
+      - https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip
+      - https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip
+    fetched: Raw-data ZIP archives (OGOR-A/B production, WAR, boreholes, APD, structures, pipelines, leases)
+    newest_data: "2026-12-14"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (bsee)
+    publisher_cadence: unknown
+    repo_cadence: weekly
+    module: worldenergydata.bsee.data.refresh.url_registry; worldenergydata.scheduler.jobs.bsee_refresh; config/bsee.yml
+
+  - name: BSEE incidents, INCs and offshore incident statistics
+    publisher: Bureau of Safety and Environmental Enforcement
+    urls:
+      - https://www.data.bsee.gov/Other/Files/IncInvRawData.zip
+      - https://www.data.bsee.gov/Company/Files/INCSRawData.zip
+      - https://www.bsee.gov/stats-facts/offshore-incident-statistics
+    fetched: Incident investigation and INC raw archives; fiscal-year incident counts
+    newest_data: "2026-09-28"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (hse)
+    publisher_cadence: unknown
+    repo_cadence: weekly
+    module: worldenergydata.hse.public_refresh; worldenergydata.hse.incident_statistics
+
+  - name: BOEM Data Center (field reserves, paleo wells, APD permits)
+    publisher: Bureau of Ocean Energy Management
+    urls:
+      - https://www.data.boem.gov/Main/FieldReserves.aspx
+      - https://www.data.boem.gov/Permit/APD/Default.aspx
+    fetched: Annual reserves history, production master and Appendix B archives; APD permit pages
+    newest_data: "2024-12-31"
+    newest_data_basis: reserves vintage, data/modules/bsee/fieldreserves/FIELDRESERVES.md (2024 Hist.zip, as of 31 Dec 2024)
+    publisher_cadence: unknown
+    repo_cadence: annual
+    module: worldenergydata.bsee.fieldreserves_fetch; worldenergydata.bsee.paleowells.data_downloader; worldenergydata.vessel_fleet.collectors.boem_collector
+
+  - name: EIA Open Data (API v2 and bulk files)
+    publisher: U.S. Energy Information Administration
+    urls:
+      - https://api.eia.gov/v2
+      - https://www.eia.gov/opendata/bulk
+    fetched: US production, supply and price series (API with key, bulk ZIPs without)
+    newest_data: "2026-12-11"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (eia_us)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.eia.client; worldenergydata.eia.bulk; worldenergydata.eia_us.client.eia_api
+
+  - name: EIA crude oil first purchase price
+    publisher: U.S. Energy Information Administration
+    urls:
+      - https://www.eia.gov/opendata/bulk/PET.zip
+    fetched: Monthly US crude oil first purchase price (PET bulk file)
+    newest_data: "2026-09-30"
+    newest_data_basis: last row 2026-09, data/modules/oil_price/us_crude_oil_first_purchase_price.csv
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: scripts/eia/refresh_prices.py (data/modules/oil_price)
+
+  - name: EIA WTI Cushing spot price (monthly)
+    publisher: U.S. Energy Information Administration
+    urls:
+      - https://www.eia.gov/dnav/pet/PET_PRI_SPT_S1_M.htm
+    fetched: Monthly average WTI spot price snapshot
+    newest_data: "2026-11-15"
+    newest_data_basis: last row 2026-11, data/wti-monthly.csv (see data/wti-monthly.PROVENANCE.md)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.lower_tertiary.wti_prices
+
+  - name: FRED series (WTI, CPI)
+    publisher: Federal Reserve Bank of St. Louis
+    urls:
+      - https://api.stlouisfed.org/fred/series/observations
+      - https://fred.stlouisfed.org/series/CPIAUCSL
+    fetched: WTI daily series; CPI annual means for cost escalation
+    newest_data: "2026-01-01"
+    newest_data_basis: newest YEAR 2026, data/modules/cost/curated/cost_component_timeseries.csv
+    publisher_cadence: unknown
+    repo_cadence: annual
+    module: worldenergydata.lower_tertiary.wti_prices; data/modules/cost (cost_reference_refresh)
+
+  - name: SODIR FactMaps (Norway)
+    publisher: Norwegian Offshore Directorate
+    urls:
+      - https://factmaps.sodir.no/api/rest
+    fetched: Field, wellbore, licence and production feature layers
+    newest_data: "2026-12-17"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (sodir)
+    publisher_cadence: unknown
+    repo_cadence: daily
+    module: worldenergydata.sodir.api_client; worldenergydata.sodir.feature_service
+
+  - name: NSTA UKCS field production (PPRS)
+    publisher: North Sea Transition Authority
+    urls:
+      - https://opendata-nstauthority.hub.arcgis.com/
+      - https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/
+    fetched: Monthly field production (PPRS points) feature service
+    newest_data: "2026-09-30"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (ukcs)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.ukcs.production.nsta_client
+
+  - name: ANP open data (Brazil)
+    publisher: Agencia Nacional do Petroleo, Gas Natural e Biocombustiveis
+    urls:
+      - https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos
+    fetched: Monthly well and field production CSVs
+    newest_data: null
+    newest_data_basis: none in repo; refresh on 2026-12-18 could not connect (contract brazil_anp)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.brazil_anp.production.anp_client
+
+  - name: CORES statistics (Spain)
+    publisher: CORES
+    urls:
+      - https://www.cores.es/en/estadisticas
+    fetched: Crude oil production workbook
+    newest_data: "2026-12-14"
+    newest_data_basis: source publication date, data/source-refresh-acceptance-contract.json (spain_cores)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.spain.production.cores_source
+
+  - name: Mexico hydrocarbons statistics (SIH, SENER, datos.gob.mx)
+    publisher: Comision Nacional de Hidrocarburos / SENER
+    urls:
+      - https://sih.hidrocarburos.gob.mx
+      - https://hidrocarburos.energia.gob.mx/estadisticas/
+      - https://datos.gob.mx/busca/api/3
+    fetched: Field and well production dashboards and bulk statistics files
+    newest_data: null
+    newest_data_basis: none in repo (runtime fetched; scorecard mexico_cnh missing)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.mexico_cnh.bulk; worldenergydata.mexico_cnh.scrapers.sih_scraper; config/mexico_cnh.yml
+
+  - name: Alberta Energy Regulator and Petrinex
+    publisher: Alberta Energy Regulator
+    urls:
+      - https://www.aer.ca/providing-information/data-and-reports/statistical-reports/st37
+      - https://www.petrinex.gov.ab.ca/publicdata
+    fetched: ST37 well list, ST102 facilities, Petrinex public production
+    newest_data: null
+    newest_data_basis: none in repo (runtime fetched)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.canada.aer.api_client; config/canada.yml
+
+  - name: BC Energy Regulator
+    publisher: British Columbia Energy Regulator
+    urls:
+      - https://maps.bcer.gov.bc.ca
+      - https://data-bc-er.opendata.arcgis.com
+    fetched: Well and production open data layers
+    newest_data: null
+    newest_data_basis: none in repo (runtime fetched)
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.canada.bcer.api_client
+
+  - name: C-NLOER production statistics (Newfoundland and Labrador)
+    publisher: Canada-Newfoundland and Labrador Offshore Energy Regulator
+    urls:
+      - https://www.cnloer.ca/information/statistics/
+    fetched: Per-field monthly production PDFs
+    newest_data: null
+    newest_data_basis: repo sample is synthetic (packages/worldenergydata-canada/.../cnlopb/_metadata.json)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.canada.production.cnloer_loader
+
+  - name: CNSOER production (Nova Scotia)
+    publisher: Canada-Nova Scotia Offshore Energy Regulator
+    urls:
+      - https://cdn.cnsoer.ca/sites/default/files/2025-01/
+    fetched: Historical offshore production workbook
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.canada.production.cnsoer_loader
+
+  - name: Texas Railroad Commission
+    publisher: Railroad Commission of Texas
+    urls:
+      - https://mft.rrc.texas.gov
+      - https://webapps2.rrc.texas.gov/EWA
+      - https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/
+    fetched: Production ledger, wellbore, permit and completion bulk files
+    newest_data: null
+    newest_data_basis: none in repo (runtime fetched; scorecard texas_rrc missing)
+    publisher_cadence: unknown
+    repo_cadence: monthly (per-file nightly to monthly, texas_rrc data/source_catalog.yml)
+    module: worldenergydata.texas_rrc.api_client; config/texas_rrc.yml
+
+  - name: Kansas Geological Survey
+    publisher: Kansas Geological Survey
+    urls:
+      - https://www.kgs.ku.edu/PRS/Ora_Archive/ks_wells.zip
+      - https://www.kgs.ku.edu/PRS/Ora_Archive/kansas_proration_pressures.txt
+    fetched: Statewide well list and proration pressure files
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.modules.state_regulators.kansas_kgs.pipeline; config/kansas_kgs.yml
+
+  - name: Colorado ECMC
+    publisher: Colorado Energy and Carbon Management Commission
+    urls:
+      - https://ecmc.state.co.us/documents/data/downloads/production/monthly_prod.csv
+      - https://ecmc.state.co.us/cogisdb/Facility/FacilityDetail.aspx
+    fetched: Monthly and annual production CSVs, wells shapefile, facility detail pages
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.modules.state_regulators.colorado_ecmc.pipeline; config/colorado_ecmc.yml
+
+  - name: Oklahoma Corporation Commission
+    publisher: Oklahoma Corporation Commission
+    urls:
+      - https://oklahoma.gov/content/dam/ok/en/occ/documents/og/ogdatafiles/completions-wells-formations-base.xlsx
+    fetched: Completions, wells and formations workbook
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.modules.state_regulators.oklahoma_occ.pipeline; config/oklahoma_occ.yml
+
+  - name: NOPTA and DataVic (Australia)
+    publisher: National Offshore Petroleum Titles Administrator; State of Victoria
+    urls:
+      - https://gis.spatial.nopta.gov.au/gis/rest/services/Public?f=json
+      - https://discover.data.vic.gov.au/dataset/petroleum-wells-and-fields
+    fetched: Offshore well and title layers; Gippsland field metadata (no production)
+    newest_data: "2026-07-04"
+    newest_data_basis: sample extract date, packages/worldenergydata-australia/.../data/_metadata.json
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.australia.metadata.nopta_wells
+
+  - name: NUPRC production status reports (Nigeria)
+    publisher: Nigerian Upstream Petroleum Regulatory Commission
+    urls:
+      - https://www.nuprc.gov.ng/oil-production-status-report/
+    fetched: Monthly crude production status report files
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.west_africa.nigeria.nuprc_client
+
+  - name: EITI open data
+    publisher: Extractive Industries Transparency Initiative
+    urls:
+      - https://data.eiti.org
+    fetched: Country production and revenue summary data
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: annual
+    module: worldenergydata.west_africa.eiti.eiti_api
+
+  - name: Argentina and Colombia open data portals
+    publisher: Secretaria de Energia (AR); Datos Abiertos Colombia
+    urls:
+      - https://datos.energia.gob.ar/api/3/action/package_show
+      - https://www.datos.gov.co/api/views/fdvb-hsrf.json
+    fetched: CKAN and Socrata production datasets
+    newest_data: null
+    newest_data_basis: none in repo (runtime fetched)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.international_sources.client; worldenergydata.international_sources.argentina; worldenergydata.international_sources.colombia
+
+  - name: Metocean providers (NDBC, CO-OPS, Open-Meteo, ERDDAP, MET Norway, CMEMS, HYCOM, CDS)
+    publisher: NOAA; Open-Meteo; MET Norway; Copernicus; HYCOM
+    urls:
+      - https://www.ndbc.noaa.gov
+      - https://api.tidesandcurrents.noaa.gov/api/prod
+      - https://marine-api.open-meteo.com/v1/marine
+      - https://erddap.ioos.us/erddap
+      - https://api.met.no/weatherapi
+    fetched: Buoy, tide and modelled wave/wind time series for configured points
+    newest_data: "2026-12-18"
+    newest_data_basis: dataset field, data/source-refresh-acceptance-contract.json (metocean)
+    publisher_cadence: unknown
+    repo_cadence: daily
+    module: worldenergydata.metocean.constants; worldenergydata.metocean.clients
+
+  - name: Marine safety authorities (USCG, NTSB, ATSB, TSB, EMSA, MAIB, IMO GISIS)
+    publisher: USCG; NTSB; ATSB; TSB Canada; EMSA; UK MAIB; IMO
+    urls:
+      - https://www.dco.uscg.mil
+      - https://data.ntsb.gov/carol-main-public
+      - https://www.atsb.gov.au/publications
+      - https://portal.emsa.europa.eu/emcip-public
+    fetched: Marine casualty and investigation records and reports
+    newest_data: null
+    newest_data_basis: vintage not recorded; last inventory 2026-05-15 (data/modules/marine_safety/_metadata.json)
+    publisher_cadence: unknown
+    repo_cadence: manual
+    module: worldenergydata.marine_safety.scrapers; worldenergydata.marine_safety.acquirers
+
+  - name: BOEM raw lease files (lease owners, serial register, lease-area-block, deepwater fields)
+    publisher: Bureau of Ocean Energy Management
+    urls:
+      - https://www.data.boem.gov/Leasing/Files/LeaseOwnerRawData.zip
+      - https://www.data.boem.gov/Leasing/Files/SerialRegRawData.zip
+      - https://www.data.boem.gov/Leasing/Files/LABRawData.zip
+      - https://www.data.boem.gov/Other/Files/DeepQualRawData.zip
+    fetched: Lease ownership, assignment, remark, block and deepwater-field members for lease_history (raw files on external storage)
+    newest_data: null
+    newest_data_basis: raw archives and manifests live outside git (data/modules/bsee/boem_lease_raw)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.bsee.boem_lease_fetch; worldenergydata.bsee.boem_lease_history; worldenergydata.scheduler.jobs.boem_lease_refresh
+
+  - name: Monthly public HSE sources (UK HSE, OPRED, Havtil, NOPSEMA, CSB, PHMSA, USCG NRC, IMCA)
+    publisher: Various regulators
+    urls:
+      - https://www.hse.gov.uk/help/copyright.htm
+      - https://www.havtil.no/en/contact-us/loose-pages-contact-us/copyright/
+      - https://www.csb.gov/
+      - https://nrc.uscg.mil/
+    fetched: Enforcement notices, incident and spill reports (raw files on external storage)
+    newest_data: null
+    newest_data_basis: raw files and manifests live outside git (config/hse/monthly_sources.yml)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.hse.monthly_refresh; worldenergydata.scheduler.jobs.hse_sources_refresh
+
+  - name: OSHA severe injury reports
+    publisher: Occupational Safety and Health Administration
+    urls:
+      - https://www.osha.gov/severeinjury/xml/severeinjury.csv
+    fetched: Severe injury report CSV
+    newest_data: null
+    newest_data_basis: none in repo (external storage)
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.hse.acquirers.osha_fatalities_acquirer
+
+  - name: EPA Toxics Release Inventory (Envirofacts)
+    publisher: U.S. Environmental Protection Agency
+    urls:
+      - https://data.epa.gov/efservice
+    fetched: TRI facility release records
+    newest_data: null
+    newest_data_basis: none in repo (external storage)
+    publisher_cadence: unknown
+    repo_cadence: annual
+    module: worldenergydata.hse.acquirers.epa_tri_acquirer
+
+  - name: USGS earthquake catalog (FDSN)
+    publisher: U.S. Geological Survey
+    urls:
+      - https://earthquake.usgs.gov/fdsnws/event/1/
+    fetched: Earthquake events near offshore assets
+    newest_data: null
+    newest_data_basis: none in repo (runtime query)
+    publisher_cadence: unknown
+    repo_cadence: unknown
+    module: worldenergydata.safety_analysis.geohazard.usgs
+
+  - name: Baker Hughes rig count
+    publisher: Baker Hughes
+    urls:
+      - https://rigcount.bakerhughes.com/static-files/na-702b0e93-5e46-4a5c-8ba2-e11cd1e14d49
+    fetched: North America and international rig count workbooks
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: weekly
+    module: worldenergydata.vessel_fleet.collectors.baker_hughes_collector; worldenergydata.baker_hughes.loader
+
+  - name: GIE ALSI LNG transparency platform
+    publisher: Gas Infrastructure Europe
+    urls:
+      - https://alsi.gie.eu/api
+    fetched: LNG terminal inventory and send-out
+    newest_data: null
+    newest_data_basis: last collection 2026-06-24 returned 0 records (lng_terminals/_data/cache/gie_meta.json); job disabled (#458)
+    publisher_cadence: unknown
+    repo_cadence: weekly
+    module: worldenergydata.lng_terminals.collectors.gie_collector
+
+  - name: U.S. Wind Turbine Database
+    publisher: USGS / LBNL / ACP
+    urls:
+      - https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip
+    fetched: Turbine locations and attributes
+    newest_data: "2026-09-28"
+    newest_data_basis: source version, data/source-refresh-acceptance-contract.json (wind)
+    publisher_cadence: unknown
+    repo_cadence: quarterly
+    module: scripts/wind/refresh_uswtdb.py (data/modules/wind)
+
+  - name: IRENASTAT
+    publisher: International Renewable Energy Agency
+    urls:
+      - https://www.irena.org/Data/Downloads/IRENASTAT
+    fetched: Renewable capacity and generation statistics
+    newest_data: null
+    newest_data_basis: none in repo
+    publisher_cadence: unknown
+    repo_cadence: annual
+    module: worldenergydata.energy_mix.irena

@@ -726,10 +726,22 @@ class WellAPI12:
         import numpy as np
         import pandas as pd
 
-        survey_xyz = survey[["md", "inc", "az"]]
-        survey_xyz = survey_xyz.sort_values(by=["md"])
-        survey_xyz = survey_xyz.reset_index(drop=True)
+        survey_xyz = survey[["md", "inc", "az"]].copy()
+        # Azimuth has no meaning in a vertical station, so it may be absent there.
+        vertical = survey_xyz["inc"] == 0
+        survey_xyz.loc[vertical, "az"] = survey_xyz.loc[vertical, "az"].fillna(0)
+        incomplete = survey_xyz.isna().any(axis=1)
+        if incomplete.any():
+            # The path runs straight from one complete station to the next.
+            logger.warning(
+                "Survey: {} stations without depth, inclination or azimuth left out",
+                int(incomplete.sum()),
+            )
+            survey_xyz = survey_xyz[~incomplete]
+        survey_xyz = survey_xyz.sort_values(by=["md"], kind="stable")
         survey_xyz = survey_xyz.drop_duplicates(subset=["md"], keep="first")
+        # Positions are joined by row number below, so renumber after dropping.
+        survey_xyz = survey_xyz.reset_index(drop=True)
 
         survey_xyz.loc[:, "inc_diff"] = survey_xyz["inc"].diff()
         survey_xyz.loc[:, "md_diff"] = survey_xyz["md"].diff()
