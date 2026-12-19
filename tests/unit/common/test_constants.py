@@ -141,7 +141,7 @@ class TestUnitConversions:
 
         assert mcf[EnergyUnits.SCF] == 1000.0
         assert mcf[EnergyUnits.MMCF] == 0.001
-        assert mcf[EnergyUnits.MMBTU] == pytest.approx(1.028, rel=0.01)
+        assert mcf[EnergyUnits.MMBTU] == pytest.approx(1.036)
 
     def test_boe_conversions(self):
         """Test BOE conversions are correct."""
@@ -150,7 +150,7 @@ class TestUnitConversions:
         boe = UNIT_CONVERSIONS[EnergyUnits.BOE]
 
         assert boe[EnergyUnits.BARREL_OIL] == 1.0
-        assert boe[EnergyUnits.MCF] == pytest.approx(5.64, rel=0.01)
+        assert boe[EnergyUnits.MCF] == pytest.approx(5.598456, rel=1e-6)
         assert boe[EnergyUnits.MMBTU] == pytest.approx(5.8, rel=0.01)
 
     def test_mass_conversions(self):
@@ -212,7 +212,7 @@ class TestConvertUnits:
 
         result = convert_units(1.0, EnergyUnits.BOE, EnergyUnits.MCF)
 
-        assert result == pytest.approx(5.64, rel=0.01)
+        assert result == pytest.approx(5.598456, rel=1e-6)
 
     def test_string_input_units(self):
         """Test convert_units accepts string unit names."""
@@ -362,10 +362,9 @@ class TestHelperFunctions:
         """Test mcf_to_boe conversion."""
         from worldenergydata.common.constants import mcf_to_boe
 
-        # 5.64 MCF = 1 BOE, so 564 MCF = 100 BOE
-        result = mcf_to_boe(5.64)
+        result = mcf_to_boe(5.598456)
 
-        assert result == pytest.approx(1.0, rel=0.01)
+        assert result == pytest.approx(1.0, rel=1e-6)
 
     def test_mcf_to_boe_large_value(self):
         """Test mcf_to_boe with larger value."""
@@ -373,8 +372,8 @@ class TestHelperFunctions:
 
         result = mcf_to_boe(1000.0)
 
-        # 1000 MCF / 5.64 MCF per BOE = ~177 BOE
-        assert result == pytest.approx(177.0, rel=0.01)
+        # 1000 MCF x 1.036 MMBTU/MCF / 5.8 MMBTU/BOE
+        assert result == pytest.approx(178.6207, rel=1e-6)
 
     def test_boe_to_mcf(self):
         """Test boe_to_mcf conversion."""
@@ -382,7 +381,7 @@ class TestHelperFunctions:
 
         result = boe_to_mcf(1.0)
 
-        assert result == pytest.approx(5.64, rel=0.01)
+        assert result == pytest.approx(5.598456, rel=1e-6)
 
     def test_boe_to_mcf_large_value(self):
         """Test boe_to_mcf with larger value."""
@@ -390,7 +389,7 @@ class TestHelperFunctions:
 
         result = boe_to_mcf(100.0)
 
-        assert result == pytest.approx(564.0, rel=0.01)
+        assert result == pytest.approx(559.8456, rel=1e-6)
 
     def test_boe_to_mmbtu(self):
         """Test boe_to_mmbtu conversion."""
@@ -451,4 +450,54 @@ class TestConversionConsistency:
         mcf = convert_units(original_boe, EnergyUnits.BOE, EnergyUnits.MCF)
         back_boe = convert_units(mcf, EnergyUnits.MCF, EnergyUnits.BOE)
 
-        assert back_boe == pytest.approx(original_boe, rel=0.01)
+        assert back_boe == pytest.approx(original_boe, rel=1e-12)
+
+
+class TestGasHeatContent:
+    """Every gas energy factor follows from one sourced heat content (#2414)."""
+
+    def test_published_value(self):
+        # US EIA, Monthly Energy Review, September 2026, Table A4, 2025 (preliminary).
+        from worldenergydata.common.constants import GAS_HEAT_CONTENT_BTU_PER_CF
+
+        assert GAS_HEAT_CONTENT_BTU_PER_CF == 1036
+
+    @pytest.mark.parametrize(
+        "unit, cubic_feet",
+        [("SCF", 1), ("MCF", 1e3), ("MMCF", 1e6), ("BCF", 1e9), ("TCF", 1e12)],
+    )
+    def test_every_gas_entry_follows_from_it(self, unit, cubic_feet):
+        from worldenergydata.common.constants import (
+            GAS_HEAT_CONTENT_BTU_PER_CF,
+            UNIT_CONVERSIONS,
+            EnergyUnits,
+        )
+
+        btu = cubic_feet * GAS_HEAT_CONTENT_BTU_PER_CF
+        expected = {
+            EnergyUnits.BTU: btu,
+            EnergyUnits.MMBTU: btu / 1e6,
+            EnergyUnits.BOE: btu / 5.8e6,
+            EnergyUnits.GJ: btu * 1055.056 / 1e9,
+        }
+        factors = UNIT_CONVERSIONS[EnergyUnits(unit)]
+        checked = expected.keys() & factors.keys()
+        assert checked
+        for target in checked:
+            assert factors[target] == pytest.approx(expected[target], rel=1e-12), target
+
+    def test_unit_registry_uses_the_same_factor(self):
+        from worldenergydata.common import units
+        from worldenergydata.common.constants import mcf_to_boe
+
+        assert units.convert(1.0, "mcf", "boe") == mcf_to_boe(1.0)
+
+    def test_matches_assetutilities(self):
+        from assetutilities.units import registry
+
+        from worldenergydata.common.constants import GAS_HEAT_CONTENT_BTU_PER_CF
+
+        shared = getattr(registry, "GAS_HEAT_CONTENT_BTU_PER_CF", None)
+        if shared is None:
+            pytest.skip("the pinned assetutilities predates the shared constant")
+        assert GAS_HEAT_CONTENT_BTU_PER_CF == shared

@@ -53,3 +53,23 @@ Input order determines precedence, and the digest list includes all input
 files considered. Region labels support station lookup without spatial
 averaging. Readiness is `observations_only`. Design return periods require a
 separate analysis.
+
+## MCP tool `metocean_weibull_hs`
+
+`ndbc_analysis.mcp_tool(payload)` fits a two- or three-parameter Weibull
+distribution to significant wave height samples with `fit_weibull_hs`. It
+returns the shape, the scale (m) and the location (m; 0 for two parameters),
+and Hs (m) at each requested exceedance probability p. That Hs is
+loc + scale · (−ln p)^(1/shape), the inverse survival function of the fit.
+
+Inputs, from `WEIBULL_HS_INPUT_SCHEMA`:
+
+- `hs_m`: 30 to 200,000 values in metres, each > 0;
+- `n_params`: 2 or 3;
+- `exceedance_probabilities` (optional): up to 100 values strictly between 0 and 1.
+
+Bad input is refused, and the refusal names the field (`hs_m[i]` for one sample).
+Values are never clipped or dropped. Probabilities are per sample, so they give
+no return period. Every result carries `version` and `source` (method, SciPy
+version and licence). The caller supplies the data; nothing is bundled.
+Parity cases are in `tests/fixtures/mcp/metocean_weibull_hs.json`.

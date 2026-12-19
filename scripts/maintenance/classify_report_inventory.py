@@ -125,6 +125,7 @@ def selection_rows(root, builder=BUILDER):
         add("build_lower_tertiary", f"{base}/{pattern}", gate)
     for sub, pattern, condition in (
         ("wells", "*_well.html", "wells/index.html"),
+        ("wells", "*_wells.html", "wells/index.html"),
         ("wells", "index.html", "wells/index.html"),
         ("assets", "*_assets.html", "assets"),
         ("norms", "*.html", "norms"),
@@ -236,6 +237,8 @@ def classify_tree(root, builder=BUILDER):
         if not path.is_file() or path.suffix != ".html":
             continue
         relative = path.relative_to(root).as_posix()
+        if relative.startswith("reports/coverage/"):
+            continue  # pytest coverage output, git-ignored
         replacement = replacement_evidence(path, root)
         if replacement:
             classification, evidence = "superseded", replacement

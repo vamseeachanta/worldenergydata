@@ -21,6 +21,18 @@ except ImportError:
     BenchmarkFixture = None
 
 
+@pytest.fixture(autouse=True)
+def _needs_wall_clock(request):
+    """Skip timed tests where pytest-benchmark switched itself off.
+
+    Under xdist it runs the function once and keeps no statistics, so a time
+    budget cannot be checked. The nightly run times these tests without xdist.
+    """
+    if "benchmark" in request.fixturenames:
+        if getattr(request.getfixturevalue("benchmark"), "disabled", False):
+            pytest.skip("pytest-benchmark records no times here; run without -n")
+
+
 @pytest.fixture
 def benchmark_config(benchmark):
     """Configure benchmark settings for consistent performance testing."""

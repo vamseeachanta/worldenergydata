@@ -149,3 +149,82 @@ Top-level keys: `schema_version`, `scope`, `money_basis`, `elements`,
 figure, restated figure, escalation step, `source_url`, `page_reference`,
 `confidence` and notes. `datasets` gives each file's SHA-256 digest, with the
 path shown relative to `data/`.
+
+## MCP tool (`cost_scope_crosscheck`, #2377)
+
+Module: `worldenergydata.cost.scope_crosscheck_mcp`. Tests:
+`tests/unit/cost/test_scope_crosscheck_mcp.py`. Parity fixture:
+`tests/fixtures/mcp/cost_scope_crosscheck.json` (`tool`, `input`,
+`expected_output`, generated from the real function).
+
+```python
+from worldenergydata.cost.scope_crosscheck_mcp import MCP_INPUT_SCHEMA, mcp_tool
+
+result = mcp_tool(scope)              # JSON object in, JSON object out
+result = mcp_tool(scope, root=repo)   # reference data under a named root
+```
+
+`mcp_tool` checks the payload against `MCP_INPUT_SCHEMA` and then calls
+`cross_check`. Its output holds the same keys as the CLI, plus `tool`,
+`tool_version`, `function` (name and `schema_version`) and `source`. Keys are
+sorted, and the output records no call time, so two calls on the same data return
+the same JSON.
+
+Inputs and units (every schema description names its unit):
+
+| Field | Unit | Allowed range |
+|---|---|---|
+| `name`, `region`, `host_type`, `development_type` | text | nonempty |
+| `water_depth_m` | m | 0 to 11,000 |
+| `fid_year`, `award_year` | year | 1900 to 2200 |
+| `quantities.wells`, `trees`, `manifolds`, `risers` | count (whole number) | 0 to 500, 500, 100, 200 |
+| `quantities.surf_km`, `umbilical_km`, `tieback_km` | km | 0 to 1,000 |
+| `quantities.host_tonnes` | t | 0 to 1,000,000 |
+| `quotes.<element>.value` | USD million (millions of the quote currency) | 0 to 100,000 |
+| `quotes.opex_per_boe.value` | USD/boe (quote currency per boe) | 0 to 1,000 |
+| `quotes.*.money_year` | year | 1998 to 2026, the span of the held BLS PPI series |
+
+The quantity and quote upper limits are plausibility limits that catch unit
+slips. They are not taken from data, and they sit well above the largest values
+in the register. Input outside a range, of the wrong type, or with an unknown key
+is **refused**: `ScopeInputError` (a `ValueError`) is raised. Its `field`
+attribute and the start of its message give the field path, for example
+`quantities.wells`. Values are never clipped.
+
+Escalation uses the public BLS PPI path only (`public_only=True`). After each
+call the wrapper checks every `index_used` path and raises `RuntimeError` if any
+series other than `index_ppi_machinery` or `index_ppi_drilling` appears. The
+UCCI index is not redistributable and is never used.
+
+`source.tables` lists, for each table read (`unit_rates`, `sanctioned_register`,
+`field_opex`, `cost_indices`), the file paths with SHA-256 and repository address,
+the source addresses (`SOURCE_URL`) of the rows the result cites, and their
+retrieval dates from `ACCESSED_DATE`. Where a cited row has no recorded date,
+`rows_without_retrieval_date` counts it and `retrieval_date_note` says so; no date
+is supplied for it. On main, every `field_opex` row is a `todo` candidate with
+no date. Index retrieval dates come from
+`data/modules/cost/curated/reference_series.manifest.json`.
+
+Licence: the rows are facts with citation from public company and regulator
+disclosures, and no third-party table is copied. The reuse terms of the cited
+sources are not recorded for these tables, so `licence` is `null` and
+`licence_note` says why. The repository's MIT licence covers code only (see
+`data/modules/cost/curated/ABEX.md`, "Terms of use").
+
+On main, a `host_tonnes`-only scope returns a range: 3 floater rows from 2
+source pages, low confidence. When fewer than two sources hold valued rows, it
+returns `no reference range` with the reason. The tests check that case on a
+copy of the data that keeps one source page.
+
+Snapshot for an offline server (no network):
+
+```sh
+uv run python scripts/cost/build_cost_crosscheck_snapshot.py OUT_DIR \
+  [--fixture tests/fixtures/mcp/cost_scope_crosscheck.json]
+```
+
+The snapshot script writes the unit-rate, OPEX and four register CSVs unchanged.
+It writes `cost_component_timeseries.public_ppi.csv`, which holds only the two
+BLS PPI series, and `snapshot.json`, which gives each file's SHA-256, row count,
+source addresses, retrieval dates and licence note. `--fixture` regenerates the
+parity fixture. Regenerate it whenever a reference table changes.

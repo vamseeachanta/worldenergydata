@@ -179,6 +179,7 @@ def test_summary_rejects_empty_or_mixed_days():
         summarize_day(ndbc + coops)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
 def test_documented_example_matches_committed_table(tmp_path, line_ending):
     import csv

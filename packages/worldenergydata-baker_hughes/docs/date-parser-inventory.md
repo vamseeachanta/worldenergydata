@@ -18,7 +18,7 @@ classified by reading its `to_datetime` calls, not by running it.
 | `packages/worldenergydata-bsee/.../bsee/fieldreserves_loader.py` | 125 | Explicit | `%b-%Y`; an unreadable value raises an error |
 | `packages/worldenergydata-bsee/.../lower_tertiary/v30_reproducer.py` | 100 (199 explicit) | Inferred | Price `Month`; production dates use `%Y%m` |
 | `packages/worldenergydata-mexico_cnh/.../data/loaders/excel_loader.py` | 205 | Inferred | A value that cannot be read becomes blank |
-| `packages/worldenergydata-pipeline_safety/.../importers/phmsa_importer.py` | 220 | Inferred | One value at a time |
+| `packages/worldenergydata-pipeline_safety/.../importers/phmsa_importer.py` | 233 | Inferred | One value at a time |
 | `scripts/all_fields_economics.py` | 71 (45 explicit) | Inferred | Price `Month`; production dates use `%Y%m` |
 | `scripts/extract_all_well_data.py` | 39, 40 | Inferred | Spud and total-depth dates; a value that cannot be read becomes blank |
 | `scripts/extract_julia_well_data.py` | 27, 28 | Inferred | Spud and total-depth dates; a value that cannot be read becomes blank |

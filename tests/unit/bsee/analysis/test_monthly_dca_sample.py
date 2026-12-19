@@ -45,6 +45,7 @@ def test_sample_sources_fail_closed_after_tampering(tmp_path):
     )
 
 
+@pytest.mark.slow
 def test_sample_three_cases_and_output_readback(tmp_path):
     manifest = sample.build(ROOT / "data/economics/julia_life_to_date", tmp_path)
     assert manifest["criteria_version"] == "bsee-dca-sample-v1"
