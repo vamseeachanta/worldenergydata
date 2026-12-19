@@ -104,19 +104,50 @@ def test_vessel_feasibility_unknown_depth_noted():
 
 
 # --------------------------------------------------------------------------- #
-# Hardware picks (curated catalogs in this worktree)
+# Hardware picks
 # --------------------------------------------------------------------------- #
-def test_wet_tree_concept_picks_a_jumper():
+# Test values only, not catalog data: the curated tables are header-only since
+# #2343 removed every row without a checkable source.
+_JUMPER_CSV = (
+    "COMPONENT_ID,MANUFACTURER,OD_IN,WALL_THICKNESS_IN,LENGTH_FT,MATERIAL_GRADE,"
+    "PRESSURE_RATING_PSI,WEIGHT_AIR_KIPS,CONNECTION_TYPE,DATA_SOURCE,NOTES\n"
+    "TEST-RJ-LO,T,6.625,0.5,20,X-52,3000,1,flanged,test,x\n"
+    "TEST-RJ-HI,T,6.625,0.5,20,X-52,5000,1,flanged,test,x\n"
+)
+_MOORING_CSV = (
+    "COMPONENT_ID,COMPONENT_TYPE,MANUFACTURER,SIZE_MM,MBL_KN,WEIGHT_KG_PER_M,"
+    "MATERIAL,GRADE,DATA_SOURCE,NOTES\n"
+    "TEST-CH-1,chain,T,84,1000,100,steel,R3,test,x\n"
+    "TEST-CH-2,chain,T,84,2000,100,steel,R3,test,x\n"
+    "TEST-WR-1,wire_rope,T,76,9000,25,steel,,test,x\n"
+)
+
+
+@pytest.fixture
+def catalogs(tmp_path):
+    (tmp_path / "rigid_jumper_specs.csv").write_text(_JUMPER_CSV, encoding="utf-8")
+    (tmp_path / "mooring_components.csv").write_text(_MOORING_CSV, encoding="utf-8")
+    return tmp_path
+
+
+def test_wet_tree_concept_picks_a_jumper(catalogs):
     sc = ScoredConcept(concept_type=ConceptType.SUBSEA_TIEBACK, tree_type=TreeType.WET)
-    hp = hardware_picks(FieldConcept(name="X", water_depth_m=1200.0), sc)
+    hp = hardware_picks(FieldConcept(name="X", water_depth_m=1200.0), sc, catalogs)
     assert isinstance(hp, HardwarePicks)
-    assert hp.rigid_jumper_id  # catalog present in this worktree
+    assert hp.rigid_jumper_id == "TEST-RJ-HI"
 
 
-def test_floating_host_picks_mooring():
+def test_floating_host_picks_mooring(catalogs):
     sc = ScoredConcept(concept_type=ConceptType.SPAR, tree_type=TreeType.DRY)
+    hp = hardware_picks(FieldConcept(name="X", water_depth_m=2000.0), sc, catalogs)
+    assert hp.mooring_component_id == "TEST-CH-2"
+
+
+def test_empty_curated_catalogs_give_no_pick_and_say_so():
+    sc = ScoredConcept(concept_type=ConceptType.SEMISUB_FPS, tree_type=TreeType.WET)
     hp = hardware_picks(FieldConcept(name="X", water_depth_m=2000.0), sc)
-    assert hp.mooring_component_id
+    assert hp.rigid_jumper_id is None and hp.mooring_component_id is None
+    assert hp.note
 
 
 def test_dry_tree_fixed_jacket_no_hardware():

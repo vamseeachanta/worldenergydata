@@ -263,7 +263,10 @@ def hardware_picks(
     if scored.concept_type in _MOORED_HOSTS:
         hp.mooring_component_id = _pick_mooring(base / "mooring_components.csv")
     if hp.rigid_jumper_id is None and hp.mooring_component_id is None:
-        hp.note = "no catalog match (dry-tree fixed host, or catalogs unavailable)"
+        hp.note = (
+            "no catalog match (dry-tree fixed host, or catalogs unavailable; "
+            "the curated jumper and mooring tables hold no sourced rows, #2343)"
+        )
     return hp
 
 
