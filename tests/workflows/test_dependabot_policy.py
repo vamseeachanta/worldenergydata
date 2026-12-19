@@ -103,6 +103,7 @@ def selector():
     return module
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "path,domain",
     [

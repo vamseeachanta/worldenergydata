@@ -6,6 +6,8 @@ import runpy
 import zipfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 BUILD = runpy.run_path(str(ROOT / "scripts/wind/build_uswtdb_geojson.py"))
 HEADER = (
@@ -49,6 +51,7 @@ def test_invalid_archive_writes_nothing(tmp_path):
     assert not output.exists()
 
 
+@pytest.mark.slow
 def test_retained_archive_builds(tmp_path):
     output = tmp_path / "turbines.geojson"
     assert BUILD["main"]([str(output)]) == 0

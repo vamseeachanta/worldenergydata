@@ -96,6 +96,7 @@ def test_publication_gate(tmp_path):
     )
 
 
+@pytest.mark.slow
 def test_builder_agreement(tmp_path, monkeypatch):
     module = inventory_module()
     from scripts import build_pages as builder
@@ -414,6 +415,7 @@ def hostile_inventory(tmp_path):
     return caller, decoy, config, attributes, path
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("autocrlf", ["false", "true"])
 @pytest.mark.parametrize("source", ["global", "system", "injected"])
 def test_inventory_checkout_rejects_external_filter(
@@ -455,6 +457,7 @@ def test_inventory_checkout_rejects_external_filter(
     assert checkout == blob
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     ("autocrlf", "expected"), [("false", b"decoy\n"), ("true", b"decoy\r\n")]
 )
@@ -467,6 +470,7 @@ def test_inventory_checkout_without_lf_rule(
     assert checkout == expected
 
 
+@pytest.mark.slow
 def test_inventory_checkout_git_boundary(tmp_path, monkeypatch, hostile_inventory):
     caller, _, _, _, _ = hostile_inventory
     original, calls = subprocess.check_output, []
@@ -532,6 +536,7 @@ def test_inventory_checkout_git_boundary(tmp_path, monkeypatch, hostile_inventor
         _inventory_checkout_bytes(caller / "docs", tmp_path / "nested", "false")
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("autocrlf", ["false", "true"])
 def test_inventory_checkout_preserves_caller_state(
     tmp_path, monkeypatch, hostile_inventory, autocrlf

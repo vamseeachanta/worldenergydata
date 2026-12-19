@@ -46,6 +46,7 @@ def test_ci_tooling_change_on_pr_runs_ci_contract_suite(path):
     assert [s["name"] for s in m["include"]] == ["_always", "ci"]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "path",
     [
