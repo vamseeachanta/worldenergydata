@@ -115,4 +115,6 @@ def test_database_seed_refuses_the_samples(tmp_path):
 def test_hurricane_mooring_infographic_is_withdrawn():
     marketing = ROOT / "reports" / "modules" / "marketing"
     assert not list(marketing.glob("*hurricane_mooring*"))
-    assert not (ROOT / "scripts/marketing/generate_hurricane_mooring_risk_infographic.py").exists()
+    assert not (
+        ROOT / "scripts/marketing/generate_hurricane_mooring_risk_infographic.py"
+    ).exists()

@@ -651,15 +651,22 @@ class DataCatalogGenerator:
             "=" * 72,
             "",
             f"{'Module':<20} {'Datasets':>8} {'Real':>6} {'Stubs':>6}"
-            f" {'Stale':>6} {'Empty':>6}",
+            f" {'Stale':>6} {'Empty':>6} {'Synth':>6}",
             "-" * 72,
         ]
-        totals = {"datasets": 0, "real": 0, "stubs": 0, "stale": 0, "empty": 0}
+        totals = {
+            "datasets": 0,
+            "real": 0,
+            "stubs": 0,
+            "stale": 0,
+            "empty": 0,
+            "synthetic": 0,
+        }
 
         for mod_name in sorted(catalog.modules):
             mod = catalog.modules[mod_name]
             all_ds = mod.datasets + mod.binary_stores
-            counts = {"real": 0, "stubs": 0, "stale": 0, "empty": 0}
+            counts = {"real": 0, "stubs": 0, "stale": 0, "empty": 0, "synthetic": 0}
             for ds in all_ds:
                 if ds.data_status == "lfs_stub":
                     counts["stubs"] += 1
@@ -667,13 +674,15 @@ class DataCatalogGenerator:
                     counts["stale"] += 1
                 elif ds.data_status == "empty":
                     counts["empty"] += 1
+                elif ds.data_status == "synthetic":
+                    counts["synthetic"] += 1
                 else:
                     counts["real"] += 1
             n = len(all_ds)
             lines.append(
                 f"{mod_name:<20} {n:>8} {counts['real']:>6}"
                 f" {counts['stubs']:>6} {counts['stale']:>6}"
-                f" {counts['empty']:>6}"
+                f" {counts['empty']:>6} {counts['synthetic']:>6}"
             )
             totals["datasets"] += n
             for k in counts:
@@ -684,6 +693,7 @@ class DataCatalogGenerator:
             f"{'TOTAL':<20} {totals['datasets']:>8}"
             f" {totals['real']:>6} {totals['stubs']:>6}"
             f" {totals['stale']:>6} {totals['empty']:>6}"
+            f" {totals['synthetic']:>6}"
         )
         print("\n".join(lines))
 
