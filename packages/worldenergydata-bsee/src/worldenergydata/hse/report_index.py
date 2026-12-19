@@ -47,6 +47,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
+from worldenergydata.common.input_snapshot import freeze_inputs
+
 DISTRICT_SOURCE = "bsee_district_reports_listing"
 PANEL_SOURCE = "bsee_panel_reports_listing"
 SOURCE_KINDS = {DISTRICT_SOURCE: "district", PANEL_SOURCE: "panel"}
@@ -332,18 +335,31 @@ def parse_link(url: str, text: str, *, source_id: str, retrieved_utc: str = "") 
 # --- reading the stored listings and the incident file -------------------------
 
 
-def read_listing(root: Path, source_id: str) -> tuple[list[IndexRow], dict]:
-    """Index rows from ``<root>/<source_id>/latest.json`` and its month's ``links.json``."""
+def _listing_paths(root: Path, source_id: str) -> tuple[Path, Path]:
+    """Locate ``latest.json`` and the ``links.json`` of the month it names.
+
+    This discovery read only chooses paths; the build parses frozen bytes and
+    refuses a ``latest.json`` whose month changed after discovery.
+    """
     base = Path(root) / source_id
     latest_path = base / "latest.json"
     if not latest_path.is_file():
         raise FileNotFoundError(f"{source_id}: no latest.json under {base}")
-    latest = json.loads(latest_path.read_text(encoding="utf-8"))
-    month = latest.get("month", "")
+    month = json.loads(latest_path.read_text(encoding="utf-8")).get("month", "")
     links_path = base / month / "links.json"
     if not month or not links_path.is_file():
         raise FileNotFoundError(f"{source_id}: no links.json for month {month!r}")
-    links = json.loads(links_path.read_text(encoding="utf-8"))
+    return latest_path, links_path
+
+
+def _parse_listing(
+    source_id: str, latest_raw: bytes, links_raw: bytes, links_sha256: str, month: str
+) -> tuple[list[IndexRow], dict]:
+    """Index rows and provenance from frozen listing bytes."""
+    latest = json.loads(latest_raw.decode("utf-8"))
+    if latest.get("month", "") != month:
+        raise ValueError(f"{source_id}: latest.json changed during the build")
+    links = json.loads(links_raw.decode("utf-8"))
     retrieved = sorted(
         r.get("retrieved_utc", "") for r in latest.get("files", []) if r.get("retrieved_utc")
     )
@@ -357,22 +373,44 @@ def read_listing(root: Path, source_id: str) -> tuple[list[IndexRow], dict]:
         "month": month,
         "listing_urls": [r.get("url", "") for r in latest.get("files", [])],
         "retrieved_utc": stamp,
-        "links_sha256": hashlib.sha256(links_path.read_bytes()).hexdigest(),
+        "links_sha256": links_sha256,
         "links": len(links),
     }
     return rows, provenance
 
 
-def build_index(root: Path, source_ids: Sequence[str] = (DISTRICT_SOURCE, PANEL_SOURCE)):
-    """Index of every available listing; a missing listing is reported, not fatal."""
-    rows: dict[str, IndexRow] = {}
-    provenance, missing = [], []
+def read_listing(root: Path, source_id: str) -> tuple[list[IndexRow], dict]:
+    """Index rows from ``<root>/<source_id>/latest.json`` and its month's ``links.json``."""
+    latest_path, links_path = _listing_paths(root, source_id)
+    inputs = {"latest": latest_path, "links": links_path}
+    with freeze_inputs(inputs) as frozen:
+        return _parse_listing(
+            source_id,
+            frozen.bytes["latest"],
+            frozen.bytes["links"],
+            frozen.sha256["links"],
+            links_path.parent.name,
+        )
+
+
+def _discover(
+    root: Path, source_ids: Sequence[str]
+) -> tuple[dict[str, tuple[Path, Path]], list[str]]:
+    found, missing = {}, []
     for source_id in source_ids:
         try:
-            got, prov = read_listing(root, source_id)
+            found[source_id] = _listing_paths(root, source_id)
         except FileNotFoundError as exc:
             missing.append(str(exc))
-            continue
+    return found, missing
+
+
+def _index_from(
+    listings: Mapping[str, tuple[list[IndexRow], dict]], missing: list[str]
+) -> tuple[list[IndexRow], list[dict], list[str]]:
+    rows: dict[str, IndexRow] = {}
+    provenance = []
+    for got, prov in listings.values():
         provenance.append(prov)
         for row in got:
             rows.setdefault(row.url, row)
@@ -380,6 +418,13 @@ def build_index(root: Path, source_ids: Sequence[str] = (DISTRICT_SOURCE, PANEL_
         raise FileNotFoundError("no listing links found: " + "; ".join(missing))
     ordered = sorted(rows.values(), key=lambda r: (r.incident_date or "9999", r.url))
     return ordered, provenance, missing
+
+
+def build_index(root: Path, source_ids: Sequence[str] = (DISTRICT_SOURCE, PANEL_SOURCE)):
+    """Index of every available listing; a missing listing is reported, not fatal."""
+    found, missing = _discover(root, source_ids)
+    listings = {source_id: read_listing(root, source_id) for source_id in found}
+    return _index_from(listings, missing)
 
 
 def iso_date(text: str) -> str:
@@ -412,14 +457,19 @@ def _lease_of(text: str) -> str:
 
 def read_incidents(path: Path) -> list[Incident]:
     """Records of ``mv_acc_investigations.txt``; tab, comma or pipe delimited."""
-    raw = Path(path).read_bytes().decode("utf-8-sig", errors="replace")
+    return parse_incidents(Path(path).read_bytes(), Path(path).name)
+
+
+def parse_incidents(data: bytes, name: str) -> list[Incident]:
+    """Incident records from the bytes of an investigations file called ``name``."""
+    raw = data.decode("utf-8-sig", errors="replace")
     header = raw.splitlines()[0] if raw else ""
     delimiter = max(("\t", ",", "|"), key=header.count)
     reader = csv.DictReader(io.StringIO(raw), delimiter=delimiter)
     names = {n.strip().upper() for n in reader.fieldnames or ()}
     needed = {"DATE_OCCURRED", "AREA_BLOCK", "PANEL_DISTRICT"}
     if not needed <= names:
-        raise ValueError(f"{Path(path).name} lacks column(s): {', '.join(sorted(needed - names))}")
+        raise ValueError(f"{name} lacks column(s): {', '.join(sorted(needed - names))}")
     out = []
     for rec in reader:
         rec = {(k or "").strip().upper(): (v or "") for k, v in rec.items()}
@@ -573,44 +623,91 @@ def report_url_lookup(matches: Iterable[Mapping[str, str]]) -> dict[str, str]:
 # --- writing -------------------------------------------------------------------
 
 
-def _write(path: Path, columns: Sequence[str], rows: Iterable[Mapping]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=columns, lineterminator="\n")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({c: row[c] for c in columns})
+OUTPUTS = (
+    "report_index.csv",
+    "report_matches.csv",
+    "unmatched_reports.csv",
+    "unmatched_incidents.csv",
+    "report_counts.json",
+)
+
+
+def _csv_bytes(columns: Sequence[str], rows: Iterable[Mapping]) -> bytes:
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({c: row[c] for c in columns})
+    return buffer.getvalue().encode("utf-8")
 
 
 def run(sources_root: Path, incidents_path: Path, out_dir: Path) -> dict:
-    index, provenance, missing = build_index(sources_root)
-    incidents = read_incidents(incidents_path)
-    result = match(index, incidents)
+    """Build every output from frozen inputs, check them, then publish all five.
+
+    Inputs are hashed before the first parse and again after rendering; outputs
+    are staged and checked before any file under ``out_dir`` is replaced (#1048).
+    """
+    found, missing = _discover(sources_root, (DISTRICT_SOURCE, PANEL_SOURCE))
+    inputs: dict[str, Path] = {"incidents": Path(incidents_path)}
+    for source_id, (latest_path, links_path) in found.items():
+        inputs[f"{source_id}/latest"] = latest_path
+        inputs[f"{source_id}/links"] = links_path
+    summary: dict = {}
+
+    def render(frozen, stage) -> None:
+        listings = {
+            source_id: _parse_listing(
+                source_id,
+                frozen.bytes[f"{source_id}/latest"],
+                frozen.bytes[f"{source_id}/links"],
+                frozen.sha256[f"{source_id}/links"],
+                links_path.parent.name,
+            )
+            for source_id, (_, links_path) in found.items()
+        }
+        index, provenance, missed = _index_from(listings, missing)
+        incidents = parse_incidents(frozen.bytes["incidents"], Path(incidents_path).name)
+        result = match(index, incidents)
+        stage.write(
+            "report_index.csv", _csv_bytes(INDEX_COLUMNS, (r.as_record() for r in index))
+        )
+        stage.write("report_matches.csv", _csv_bytes(MATCH_COLUMNS, result.matches))
+        stage.write(
+            "unmatched_reports.csv",
+            _csv_bytes(UNMATCHED_REPORT_COLUMNS, result.unmatched_reports),
+        )
+        stage.write(
+            "unmatched_incidents.csv",
+            _csv_bytes(UNMATCHED_INCIDENT_COLUMNS, result.unmatched_incidents),
+        )
+        summary.update(
+            {
+                "listings": provenance,
+                "missing_listings": missed,
+                "incident_file": {
+                    "path_name": Path(incidents_path).name,
+                    "sha256": frozen.sha256["incidents"],
+                    "records": len(incidents),
+                },
+                "reports_indexed": len(index),
+                "reports_matched": len(result.matches),
+                "reports_unmatched": dict(
+                    Counter(r["reason"] for r in result.unmatched_reports)
+                ),
+                "matches_by_confidence": dict(
+                    Counter(m["confidence"] for m in result.matches)
+                ),
+                "unmatched_investigated_incidents": len(result.unmatched_incidents),
+                "by_year": counts_by_year(incidents, result),
+            }
+        )
+        stage.write(
+            "report_counts.json", (json.dumps(summary, indent=2) + "\n").encode("utf-8")
+        )
+
+    snapshot = build_artifacts(inputs, OUTPUTS, render)
     out_dir = Path(out_dir)
-    _write(out_dir / "report_index.csv", INDEX_COLUMNS, (r.as_record() for r in index))
-    _write(out_dir / "report_matches.csv", MATCH_COLUMNS, result.matches)
-    _write(out_dir / "unmatched_reports.csv", UNMATCHED_REPORT_COLUMNS, result.unmatched_reports)
-    _write(
-        out_dir / "unmatched_incidents.csv", UNMATCHED_INCIDENT_COLUMNS, result.unmatched_incidents
-    )
-    summary = {
-        "listings": provenance,
-        "missing_listings": missing,
-        "incident_file": {
-            "path_name": Path(incidents_path).name,
-            "sha256": hashlib.sha256(Path(incidents_path).read_bytes()).hexdigest(),
-            "records": len(incidents),
-        },
-        "reports_indexed": len(index),
-        "reports_matched": len(result.matches),
-        "reports_unmatched": dict(Counter(r["reason"] for r in result.unmatched_reports)),
-        "matches_by_confidence": dict(Counter(m["confidence"] for m in result.matches)),
-        "unmatched_investigated_incidents": len(result.unmatched_incidents),
-        "by_year": counts_by_year(incidents, result),
-    }
-    (out_dir / "report_counts.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
+    publish_artifacts(snapshot, {name: out_dir / name for name in OUTPUTS})
     return summary
 
 

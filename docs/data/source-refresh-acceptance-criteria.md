@@ -272,14 +272,90 @@ containing the executable inputs and record its identity in a later artifact
 change; do not embed an artifact commit that must hash itself. Generalized
 producer validation and its shallow-history matrix remain follow-up work.
 
+### Publishing a validated snapshot
+
+`worldenergydata.common.artifact_snapshot.publish_artifacts(snapshot, destinations)`
+is the shared publication step. `destinations` must name exactly the snapshot's
+output identities. It writes each validated buffer beside its canonical path,
+then replaces the targets in turn; if any write or replacement fails, already
+replaced targets are restored from backups (or removed if they were new), so a
+failed publication leaves the canonical outputs byte-for-byte as they were.
+Existing file modes are kept. It does not guard against concurrent writers of
+the same canonical paths.
+
 ### Generator migration inventory
 
-This is a bounded inventory of inspected entry points, not a claim that every
-manifest producer is covered. No generator is migrated by the snapshot helper.
+Read on 19 Dec 2026 (main at `6479ad5`): code that reads local input files and
+publishes a digest of them in a manifest, sidecar or report. Code that hashes
+only downloads, its own outputs or caller-supplied digests is left out. Paths
+are relative to the package `src/worldenergydata/` directory or the repository.
 
-| Entry point | Observed integrity handling | Follow-up migration |
-| --- | --- | --- |
-| Cost evidence builder under `scripts/cost/`, `build_outputs` | Frozen bytes, private staging, closing input/output checks and transactional replacement already exist locally | Reuse the shared snapshots; preserve output schemas and audit producer lineage separately |
-| `scripts/hf_export/build_explorer_results_bundle.py` | Hashes source buffers while loading; writes bundle and dataset card directly | Declare all inputs first; stage both outputs; revalidate and publish returned bytes |
-| `scripts/reporting/build_completion_intervention.py` | Checks archive pins, then parses live paths and later records source/code digests | Extract frozen archive bytes, capture all code/criteria inputs, stage the complete output set |
-| `scripts/lower_tertiary/build_phase_norms.py` | Records workbook and benchmark digests in generated metadata | Freeze before parsing, validate binary pins, close input/output checks before publication |
+**On the shared helpers**
+
+| Entry point | Note |
+| --- | --- |
+| `underwriting/evidence_bundle.py` | `freeze_inputs`; writes into a fresh directory after the closing check |
+| `hse/report_index.py` `run` | Migrated in #1048 follow-up: `build_artifacts` + `publish_artifacts`; listing month rechecked against frozen bytes |
+| `safety_analysis/equipment/table.py` `build_outputs` (CLI `build`) | Migrated in #1048 follow-up: recorded digests checked before any parse; table and summary staged |
+
+**Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
+
+- `cost/timeseries/evidence_pack.py` with `scripts/cost/build_big_foot_cost_map.py`
+
+**Before/after hash check, but rendering re-reads the live files**
+
+- `lower_tertiary/life_to_date.py` `build`
+- `cost/benchmarks.py` `write_benchmarks`
+- `cost/escalation.py` `build_projects` (staged)
+- `cost/monthly_refresh.py` `prepare` (staged, locked publication)
+- `cost/workbook_reconciliation/` curated CSV inputs
+- `scripts/ingest/bsee_binary_ingest.py` (staged)
+- `field_development/development_comparison.py`
+
+**Inputs hashed by a separate read with no closing check** (first to migrate)
+
+- `bsee/analysis/directional_survey_validation.py` `build_record`
+- `bsee/analysis/drilling_refresh.py` `analyse`
+- `hse/public_refresh.py` `analyze`
+- `hse/importers/offshore_importer.py` `export` (SQLite content digest)
+- `lower_tertiary/comprehensive_report.py` `write_manifest`
+- `cost/project_field_crosswalk.py` `build_manifest`
+- `cost/scope_crosscheck_mcp.py` `build_snapshot`
+- `texas_rrc/operators/io.py`; `texas_rrc/pressure_observations/sources.py` (staged)
+- `ukcs/ukcs.py` `build_facts`
+- `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
+- `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
+- `scripts/bsee/`: `build_dca_sample.py` (sources.json), `build_lease_history_snapshot.py`,
+  `build_pipeline_screening.py`, `build_well_status_snapshot.py`, `fetch_borehole_status.py`,
+  `fetch_leases.py --from-saved`, `fetch_sands_atlas.py`
+- `scripts/economics/bp_gulf/extract.py`; `scripts/eda/report.py`; `scripts/eia/build_weekly_snapshot.py`
+- `scripts/hf_export/publish_explorer_refresh_to_hf.py`
+- `scripts/lower_tertiary/`: `build_dc_republication_audit.py`, `build_phase_norms.py`,
+  `collect_life_to_date.py`, `run_parametric_economics.py`
+- `scripts/reporting/build_completion_intervention.py`; `scripts/reporting/build_wenergymix_report.py`
+
+**Hash the same buffer they parse; outputs written directly without a closing check**
+
+- `australia/metadata/nopta_wells.py`; `bsee/analysis/intervention/insight_workflow.py`;
+  `bsee/analysis/well_access_calibration/workflow.py`; `lower_tertiary/wti_prices.py`
+- `cost/timeseries/portfolio_trace.py` with `publication_evidence.py`
+- `texas_rrc/operator_screen/` (hashes the parsed bundle, not the file bytes)
+- `energy_mix/irena.py`; `field_development/atl24_metadata.py`; `underwriting/diligence.py`
+- `scripts/audit/check_capability_inventory.py`; `scripts/bsee/build_field_reserves_snapshot.py`;
+  `scripts/bsee/rebuild_well_data.py`; `scripts/cost/build_capex_estimator_report.py`;
+  `scripts/demo/_riser_config.py`, `_riser_results.py`; `scripts/field_atlas/build_leases_sidecar.py`;
+  `scripts/field_development/integrate_angola_catalog.py`;
+  `scripts/hf_export/build_explorer_results_bundle.py`, `build_field_development_dataset.py`;
+  `scripts/hse/build_safety_alert_index.py`; `scripts/wind/build_uswtdb_geojson.py`, `refresh_uswtdb.py`
+
+**Republish download-time or pinned digests** (decide per case whether they count)
+
+- `texas_rrc/production_atlas/io.py`; `colorado_ecmc/pipeline.py`, `facility_detail_pipeline.py`;
+  `oklahoma_occ/pipeline.py`; `safety_analysis/equipment/phmsa_files.py` `find_sources`
+- `scripts/bsee/build_jackup_activity.py`; `scripts/metocean/scope_sources.py`;
+  `scripts/marine_safety/incident_inputs.py`; `scripts/eia/refresh_prices.py`;
+  `scripts/cost/refresh_abex.py`; `scripts/hf_export/publish_dc_days_to_hf.py`
+
+Two digests are not plain file digests and need a stated basis when migrated:
+`analysis/small_operator_screen/__main__.py` concatenates input bytes without a
+separator, and `texas_rrc/operator_screen/` hashes a canonical JSON of parsed input.
