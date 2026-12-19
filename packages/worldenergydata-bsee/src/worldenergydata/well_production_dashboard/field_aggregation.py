@@ -363,7 +363,12 @@ class FieldAggregationDashboard:
         # Calculate field decline rate from the field total of each period
         field_oil = self._field_oil_by_period(wells)
         if field_oil:
-            metrics["field_decline_rate"] = self._calculate_decline_rate(field_oil)
+            # One missing period makes the rate unknown, wherever it falls.
+            metrics["field_decline_rate"] = (
+                np.nan
+                if pd.isna(field_oil).any()
+                else self._calculate_decline_rate(field_oil)
+            )
 
         # Calculate water cut
         total_fluids = sum(

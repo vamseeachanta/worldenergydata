@@ -99,9 +99,10 @@ def test_field_decline_without_dates_matches_rows_by_position(dashboard, wells):
     assert metrics["field_decline_rate"] == pytest.approx(0.10)
 
 
-def test_missing_volume_leaves_the_field_decline_unknown(dashboard, wells):
+@pytest.mark.parametrize("missing", [[0], [1], [2], [0, 1, 2]])
+def test_missing_volume_leaves_the_field_decline_unknown(dashboard, wells, missing):
     """A missing month is not zero production, so it must not show as decline."""
-    wells[1]["production_data"].loc[1, "oil_bbls"] = None
+    wells[1]["production_data"].loc[missing, "oil_bbls"] = None
     metrics = dashboard.calculate_field_metrics(wells)
     assert pd.isna(metrics["field_decline_rate"])
 
