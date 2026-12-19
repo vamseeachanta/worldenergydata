@@ -226,7 +226,7 @@ class CashflowEngine:
             rig_rate_mm_per_day: Rig rate in million USD per day
 
         Returns:
-            Dictionary mapping year-month to drilling CAPEX
+            Dictionary mapping year-month to drilling CAPEX in million USD
 
         Examples:
             >>> engine = CashflowEngine(assumptions_mgr)
@@ -636,9 +636,7 @@ class CashflowEngine:
                 "wells/drilling follow-on).",
                 self.dev_system,
             )
-        drilling_capex_monthly = self.calculate_drilling_capex(
-            drilling_monthly, rig_rate_mm
-        )
+        drilling_capex_mm = self.calculate_drilling_capex(drilling_monthly, rig_rate_mm)
 
         if self.fiscal_terms is not None or oil_prices_by_marker is not None:
             if production_monthly["YEAR_MONTH"].astype(str).duplicated().any():
@@ -685,7 +683,7 @@ class CashflowEngine:
             set(
                 list(prod_dict.keys())
                 + list(host_capex_monthly.keys())
-                + list(drilling_capex_monthly.keys())
+                + list(drilling_capex_mm.keys())
             )
         )
 
@@ -699,7 +697,7 @@ class CashflowEngine:
                 royalty_usd=royalty_monthly.get(month, 0.0),
                 variable_opex_usd=variable_opex_monthly.get(month, 0.0),
                 fixed_opex_usd=0.0,  # Would be calculated from production period
-                drilling_capex_usd=drilling_capex_monthly.get(month, 0.0),
+                drilling_capex_usd=drilling_capex_mm.get(month, 0.0) * 1_000_000,
                 facilities_capex_usd=0.0,
                 host_capex_usd=host_capex_monthly.get(month, 0.0),
             )

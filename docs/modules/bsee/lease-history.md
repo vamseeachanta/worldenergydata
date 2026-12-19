@@ -124,3 +124,33 @@ The fixtures carry no rows of `mv_serreg_lease_owner_remarks` or
 members (for example after BP's original 100 % on G32306) are covered by tests
 on synthetic rows, not by real records. A full-archive check of the acceptance
 blocks is still to be run where `www.data.boem.gov` is reachable.
+
+## MCP tool `bsee_lease_history`
+
+`boem_lease_history.mcp_tool(payload, source=..., provenance=...)` is the JSON
+wrapper behind the public MCP tool (issue 2379). Input schema:
+`LEASE_HISTORY_INPUT_SCHEMA`. Give either `lease` (`G28148`, `OCS-G 28148`) or
+`area` (two letters) with `block` (integer 1 to 9999). Optional `as_of`
+(`YYYY-MM-DD`) adds `holders_as_of` and keeps only the dated rows up to that
+date. `holders_as_of` lists the `lease_owners_main` rows effective on or before
+`as_of` whose termination date is blank or later. When none qualify, it says so
+in `holders_message`. Serial-register owner rows stay in `rows`.
+
+Bad input is refused with the field name in `error.field` and is never clipped.
+An unknown lease or block is refused with the reason. Every result carries
+`version` and `source`. Shared parity cases are in
+`tests/fixtures/mcp/bsee_lease_history.json`.
+
+The tool reads a bundled snapshot and never calls the network. To build one from
+a retrieval run written by `fetch_boem_lease_archives`:
+
+```sh
+uv run python scripts/bsee/build_lease_history_snapshot.py \
+  --run <retrieval run folder> --output-dir <snapshot directory>
+```
+
+This copies the ten members the module reads, with their bytes unchanged, and
+writes `lease_history_snapshot.json`. That file holds each member's sha256, size
+and row count, plus the archive addresses, retrieval date and terms.
+`load_lease_history_snapshot` checks every digest before use. Like the raw
+archives, the snapshot is not committed here.

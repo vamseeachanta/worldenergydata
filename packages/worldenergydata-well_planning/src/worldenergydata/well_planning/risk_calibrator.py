@@ -33,7 +33,7 @@ HSE_TO_RISK_MAP: dict[tuple[str, str], list[str]] = {
     ("regulatory", "compliance"): ["ST-002"],  # permit / compliance
 }
 
-MIN_INCIDENTS_FOR_CALIBRATION = 5  # lower than ENIGMA since well events are rarer
+MIN_INCIDENTS_FOR_CALIBRATION = 5  # lower than safety_analysis; well events are rarer
 
 _SEVERITY_WEIGHTS: dict[str, float] = {
     "fatality": 2.0,

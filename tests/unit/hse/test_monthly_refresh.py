@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -325,6 +326,73 @@ def test_manual_pending_and_present(tmp_path: Path) -> None:
     assert record["sha256"] == hashlib.sha256(archive()).hexdigest()
     assert record["mtime"].endswith("Z")
     assert summary["required_failures"] == []
+
+
+def _no_network(request: httpx.Request) -> httpx.Response:
+    pytest.fail("manual source attempted a request")
+
+
+def _drop(tmp_path: Path, age_days: float) -> None:
+    drop = tmp_path / "output/synthetic/manual"
+    drop.mkdir(parents=True, exist_ok=True)
+    path = drop / "manual.zip"
+    path.write_bytes(archive())
+    stamp = NOW.timestamp() - age_days * 86400
+    os.utime(path, (stamp, stamp))
+
+
+def test_stale_manual_source_named_when_nothing_dropped(tmp_path: Path) -> None:
+    row = source(kind="manual", manual_drop_dir="synthetic/manual")
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["stale_after_days"] == 35
+    assert summary["stale_manual_sources"] == [
+        {"source_id": "synthetic", "newest_file_utc": None, "age_days": None}
+    ]
+
+
+def test_stale_manual_source_named_when_newest_file_is_old(tmp_path: Path) -> None:
+    row = source(kind="manual", manual_drop_dir="synthetic/manual")
+    _drop(tmp_path, 36)
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "manual_present"
+    stale = summary["stale_manual_sources"]
+    assert [s["source_id"] for s in stale] == ["synthetic"]
+    assert stale[0]["age_days"] == 36
+
+
+def test_fresh_manual_source_is_not_stale(tmp_path: Path) -> None:
+    row = source(kind="manual", manual_drop_dir="synthetic/manual")
+    _drop(tmp_path, 35)
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["stale_manual_sources"] == []
+
+
+def test_automatic_and_disabled_sources_are_never_stale(tmp_path: Path) -> None:
+    disabled = source(
+        id="off", kind="manual", manual_drop_dir="off/manual", enabled=False
+    )
+    summary = refresh(tmp_path, response_handler(archive()), source(), disabled)
+    assert summary["stale_manual_sources"] == []
+
+
+def test_dry_run_reports_no_stale_sources(tmp_path: Path) -> None:
+    row = source(kind="manual", manual_drop_dir="synthetic/manual")
+    config = load_config(config_file(tmp_path, row))
+    result = run_refresh(config, tmp_path / "output", dry_run=True, now=NOW)
+    assert result["stale_manual_sources"] == []
+
+
+def test_shipped_config_keeps_blocked_sources_manual() -> None:
+    config = load_config(Path("config/hse/monthly_sources.yml"))
+    by_id = {s.id: s for s in config.sources}
+    for source_id in (
+        "uscg_nrc",
+        "tsb_canada_marsis",
+        "uscg_misle",
+        "phmsa_pipeline_incidents",
+    ):
+        assert by_id[source_id].kind == "manual"
+        assert by_id[source_id].manual_drop_dir == f"{source_id}/manual"
 
 
 def test_archive_member_traversal_never_extracted(tmp_path: Path) -> None:

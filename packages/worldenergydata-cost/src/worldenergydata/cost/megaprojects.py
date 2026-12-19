@@ -146,6 +146,14 @@ DATA_CENTERS = TableSpec(
         "STATUS",
         "STATUS_AS_OF",
         "NOTES",
+        "BUILDER",
+        "STAGE_EVIDENCE",
+        "CAPEX_INCLUDES_IT",
+        "LATITUDE",
+        "LONGITUDE",
+        "LOCATION_PRECISION",
+        "COORD_SOURCE",
+        "VERIFIED",
     ),
     derived_columns=("IT_MW", "COST_PER_MW_MM"),
 )
@@ -167,8 +175,13 @@ ENUMS = {
         "pre_fid",
     },
     "CAPACITY_BASIS": {"IT", "facility", "unspecified"},
+    # Data centers have no formal FID. pre_fid: announced or proposed with no
+    # binding owner commitment. sanctioned: binding commitment (financing,
+    # signed lease, contractor award or definitive owner decision) before
+    # reported construction. STAGE_EVIDENCE records the event for each row.
     "DC_STATUS": {
-        "announced",
+        "pre_fid",
+        "sanctioned",
         "under_construction",
         "partially_operating",
         "operating",
@@ -176,6 +189,7 @@ ENUMS = {
         "cancelled",
     },
     "BOOL": {"true", "false"},
+    "LOCATION_PRECISION": {"site", "town", "county", "region"},
 }
 
 PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
@@ -566,6 +580,32 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
                 errors.append(f"{rid}: {column} must be YYYY-MM or YYYY-MM-DD")
         if row["ANNOUNCEMENT_DATE"] and row["ANNOUNCEMENT_DATE"][:4] < "2020":
             errors.append(f"{rid}: ANNOUNCEMENT_DATE before 2020")
+        if row["VERIFIED"] not in ENUMS["BOOL"]:
+            errors.append(
+                f"{rid}: VERIFIED must be true (every figure has an opened source) or false"
+            )
+        if not row["STAGE_EVIDENCE"]:
+            errors.append(f"{rid}: STAGE_EVIDENCE required")
+        if row["CAPEX_INCLUDES_IT"] and (
+            row["CAPEX_INCLUDES_IT"] not in ENUMS["BOOL"] or not row["ANNOUNCED_CAPEX_MM"]
+        ):
+            errors.append(
+                f"{rid}: CAPEX_INCLUDES_IT must be true, false or blank, with a capex"
+            )
+        lat, lon = _num(row["LATITUDE"]), _num(row["LONGITUDE"])
+        if (lat is None) != (lon is None):
+            errors.append(f"{rid}: LATITUDE and LONGITUDE go together")
+        if lat is not None and lon is not None:
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                errors.append(f"{rid}: coordinates out of range")
+            if row["LOCATION_PRECISION"] not in ENUMS["LOCATION_PRECISION"]:
+                errors.append(f"{rid}: bad LOCATION_PRECISION")
+            if not row["COORD_SOURCE"]:
+                errors.append(f"{rid}: COORD_SOURCE required with coordinates")
+            if row["RECORD_TYPE"] != "campus":
+                errors.append(f"{rid}: a programme has no single location")
+        elif lat is None and (row["LOCATION_PRECISION"] or row["COORD_SOURCE"]):
+            errors.append(f"{rid}: coordinate fields without coordinates")
     derived = DERIVE[spec.name](row)
     for column, value in derived.items():
         if row.get(column, "") != value:
