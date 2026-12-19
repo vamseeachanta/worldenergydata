@@ -8,7 +8,8 @@
     python -m worldenergydata.safety_analysis.equipment build \
         --sources sources.json --out-dir out/ [--report-matches report_matches.csv]
     python -m worldenergydata.safety_analysis.equipment section \
-        --sources sources.json --equipment-class mooring_line --out section.md
+        --dataset data/modules/hse/equipment_failures \
+        --equipment-class mooring_line --out section.md
     python -m worldenergydata.safety_analysis.equipment phmsa-sources \
         --folder phmsa_pipeline_incidents/manual --out sources.json
 
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import load_cases
+from worldenergydata.safety_analysis.equipment.dataset import read_dataset
 from worldenergydata.safety_analysis.equipment.phmsa_files import (
     LANDING_URL,
     find_sources,
@@ -107,7 +109,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="report_matches.csv from worldenergydata.hse.report_index; fills report_url",
     )
     section = sub.add_parser("section", help="write the HSE and safety appendix")
-    section.add_argument("--sources", required=True, type=Path)
+    given = section.add_mutually_exclusive_group(required=True)
+    given.add_argument("--sources", type=Path, help="source list; files are read")
+    given.add_argument(
+        "--dataset",
+        type=Path,
+        help="stored offshore table, data/modules/hse/equipment_failures",
+    )
     section.add_argument(
         "--equipment-class", required=True, choices=sorted(EQUIPMENT_CLASSES)
     )
@@ -164,8 +172,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
         return 0
 
+    left_out = {}
     try:
-        rows, stats = build_table(load_sources(args.sources))
+        if getattr(args, "dataset", None):
+            rows, stats, manifest = read_dataset(args.dataset)
+            left_out = manifest["onshore_rows_left_out"]
+        else:
+            rows, stats = build_table(load_sources(args.sources))
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -184,6 +197,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             letter=args.letter,
             missing_data=args.missing_data,
             alerts=read_index(args.alerts) if args.alerts else (),
+            left_out=left_out.get(args.equipment_class, 0),
         )
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)

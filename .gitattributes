@@ -39,6 +39,7 @@ tests/unit/bsee/test_well_life_cycle.py text eol=lf
 *.a binary
 
 # Screening digests and readback use these exact LF bytes on every platform.
+data/modules/marine_safety/mcp/* text eol=lf
 data/modules/pipeline/screening/*.yaml text eol=lf
 data/modules/pipeline/screening/*.json text eol=lf
 data/modules/pipeline/screening/*.csv text eol=lf

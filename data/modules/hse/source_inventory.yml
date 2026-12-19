@@ -323,7 +323,7 @@ sources:
     format: JSON search API and PDF
     access: public_bulk
     held: "no"
-    held_note: An importer exists (importers/maib_importer.py); the held database has no MAIB rows.
+    held_note: The held database has no MAIB rows. 9,042 occurrences from the separate MAIB Data Portal are in data/modules/marine_safety/mcp.
     refresh: monthly
     refresh_script: python -m worldenergydata.hse.monthly_refresh (report list as JSON)
     last_run: "2026-11-12"

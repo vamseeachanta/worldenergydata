@@ -97,6 +97,7 @@ _KNOWN_INCIDENT_TYPES = {
     "flooding",
     "capsizing",
     "man_overboard",
+    "personnel_injury",
     "machinery_failure",
     "structural",
     "explosion",
@@ -117,8 +118,8 @@ _INCIDENT_TYPE_MAP = {
     "foundering": "flooding",
     "capsizing": "capsizing",
     "capsize": "capsizing",
-    "personnel_injury": "man_overboard",
-    "fatality": "man_overboard",
+    "personnel_injury": "personnel_injury",
+    "fatality": "personnel_injury",
     "man_overboard": "man_overboard",
     "person_overboard": "man_overboard",
     "equipment_failure": "machinery_failure",
@@ -222,19 +223,55 @@ def _normalize_vessel_type(raw: str) -> str:
     return "other"
 
 
+def _normalize_vessel_type_maib(vessel: dict) -> str:
+    """Map MAIB ship types to the unified vessel type.
+
+    MAIB states the type in levels: "Cargo ship" > "Liquid Cargo" > "Oil
+    tanker". Level 1 alone would make tankers, bulk carriers and container
+    ships all general cargo, and tugs and offshore vessels "other".
+    """
+    level1, level2, level3 = (
+        str(vessel.get(f"ship_type_l{level}") or "").strip().lower()
+        for level in (1, 2, 3)
+    )
+    if level1 == "fishing vessel":  # before level 2: "Fishing vessel" > "Dredger"
+        return "fishing"
+    if level2 in ("liquid cargo", "tanquer"):  # "Tanquer" is MAIB's spelling
+        return "tanker"
+    if level3 == "bulk carrier":
+        return "bulk_carrier"
+    if level3 == "container ship":
+        return "container"
+    if level1 == "passenger ship" or level2 == "passenger":
+        return "passenger"
+    if level2.startswith("tug"):
+        return "tug"
+    if level1 == "fixed offshore drilling units" or level2 in (
+        "offshore supply ship",
+        "other offshore ship",
+        "modu",
+        "floating platform",
+    ):
+        return "offshore"
+    return _normalize_vessel_type(level1 or str(vessel.get("vessel_type") or ""))
+
+
 def _normalize_region_maib(location: str) -> str:
-    """Map MAIB coastal_state / national_location to unified region."""
-    if not location:
-        return "north_sea"  # Default for MAIB (UK authority)
-    loc_lower = location.strip().lower()
-    if any(s in loc_lower for s in _NORTH_SEA_STATES):
+    """Map MAIB coastal_state / national_location to unified region.
+
+    Approximate: all UK waters count as North Sea. A place outside the listed
+    states, or no place, is "other".
+    """
+    loc_lower = (location or "").strip().lower()
+    if loc_lower == "uk":
+        return "north_sea"
+    if any(s in loc_lower for s in _NORTH_SEA_STATES - {"uk"}):
         return "north_sea"
     if any(s in loc_lower for s in _ATLANTIC_STATES):
         return "atlantic"
     if any(s in loc_lower for s in _MEDITERRANEAN_STATES):
         return "mediterranean"
-    # MAIB data is predominantly UK/North Sea
-    return "north_sea"
+    return "other"
 
 
 def _normalize_region_imo(location: str) -> str:
@@ -340,9 +377,7 @@ def _normalize_maib(parsed: dict) -> dict:
         "incident_id": str(parsed.get("source_incident_id", "")),
         "date": _normalize_date(parsed.get("incident_date")),
         "incident_type": _normalize_incident_type(parsed.get("incident_type", "")),
-        "vessel_type": _normalize_vessel_type(
-            vessel.get("ship_type_l1", "") or vessel.get("vessel_type", "")
-        ),
+        "vessel_type": _normalize_vessel_type_maib(vessel),
         "region": _normalize_region_maib(coastal_state),
         "fatalities": fat,
         "injuries": inj,

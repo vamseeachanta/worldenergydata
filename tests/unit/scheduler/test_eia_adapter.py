@@ -163,9 +163,15 @@ class TestEiaUsRefreshJob:
         df = pd.read_parquet(parquet_files[0])
         assert len(df) == 2
 
+    @patch("worldenergydata.scheduler.jobs.eia_us_refresh.write_refresh_metadata")
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIAIngestionSync")
-    def test_output_dir_defaults_to_data_modules_eia(self, mock_sync_cls, tmp_path):
-        """Output directory defaults to 'data/modules/eia' when not specified in config."""
+    def test_output_dir_defaults_to_data_modules_eia(
+        self, mock_sync_cls, mock_write_metadata
+    ):
+        """Output directory defaults to 'data/modules/eia' when not specified in config.
+
+        The metadata writer is replaced because that folder is in the repository.
+        """
         from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
 
         mock_instance = MagicMock()
@@ -181,6 +187,7 @@ class TestEiaUsRefreshJob:
         assert output_dir is not None
         assert Path(output_dir).is_absolute()
         assert Path(output_dir).parts[-3:] == ("data", "modules", "eia")
+        mock_write_metadata.assert_called_once_with("eia", output_dir, 0)
 
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIABulkClient")
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIAIngestionSync")
