@@ -1,7 +1,7 @@
 ---
 purpose: Public energy data library and CLI — BSEE, EIA, SODIR, UKCS, cost, economics, safety
 entry_points: [src/worldenergydata/cli/, packages/]
-test_command: "git diff --name-only origin/main...HEAD | python3 scripts/ci/select_test_targets.py -"
+test_command: "PYTHONPATH='src:../assetutilities/src' uv run python -m pytest --noconftest"
 depends_on: [assetutilities]
 maturity: beta
 ---
@@ -27,7 +27,7 @@ Python 3.12. A PR runs lint, the secret scan and the tests of the touched module
 Run the same selection locally before pushing:
 
 ```bash
-git diff --name-only origin/main...HEAD | python3 scripts/ci/select_test_targets.py -
+git diff --name-only origin/main...HEAD | python3 scripts/ci/select_test_targets.py --files-from -
 WED_FAST_GATE=1 uv run pytest --no-cov -p no:cacheprovider <xdist_targets printed above>
 ```
 
