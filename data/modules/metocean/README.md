@@ -13,13 +13,31 @@ to API RP 2MET-derived workbooks and pins its evidence to the original README
 revision. This attribution does not establish the source edition or the exact
 publication table or clause for any individual extraction.
 
-All eight records are `NOT_EVALUATED`, with `edition` and `table_or_clause` set
-to `null`. All eight names below therefore require a maintainer decision under
-issue #1262. The required evidence is the source edition, the publication table
-or clause, and confirmation that it corresponds to the attributed extraction.
-Repository section titles are descriptive labels, not verified publication
-locators. The shared citation below remains incomplete. A newer publication's
-edition must not be substituted for the unknown edition used by the workbooks.
+### Where the tables come from
+
+Two of the source workbooks were found, last changed on 14 and 15 August 2014. On 19 December
+2026 their rows were compared with two texts: the final draft of ISO 19901-1
+(ISO/FDIS 19901-1:2005) and the May 2010 ballot draft of the first edition of API RP 2MET,
+which adopts it. Table numbers and values are the same in both.
+
+| Table | Source | Rows that match |
+| --- | --- | --- |
+| `marine_growth_terminal_thickness.csv` | ISO 19901-1:2005, Table C.1 | 3 of 3 |
+| `metocean_regional_extremes.csv` | ISO 19901-1:2005, Tables C.5 to C.11 and C.13 to C.16 | 79 of 79 |
+| `metocean_temperature_ranges.csv` | ISO 19901-1:2005, Table C.12 | 6 of 7 |
+| `metocean_hs_tp_occurrence.csv` | ISO 19901-1:2005, Tables C.18 and C.19 | 17 of 17 |
+| `api_rp2met_*.csv` (4 tables) | Not identified; a likely table is recorded for each | Not compared |
+
+- **Copying error:** the workbook gives 19 °C as the upper sea-floor temperature at Haltenbank.
+  The table gives 9 °C. Correct any copy made from the workbook.
+- **North-west Atlantic:** the schema of `metocean_regional_extremes.csv` lists this region, but
+  the workbooks do not hold it. Its source is not known.
+- **Four US tables:** their layout matches Tables C.22 to C.24, C.38 and C.39 of the 2010 ballot
+  draft, but the extraction was not found, so no value was checked. The published first edition
+  (November 2014) could not be read for this comparison, and its table numbers may differ.
+
+All eight records stay `NOT_EVALUATED` until a maintainer decision under issue #1262 confirms
+them. The comparison was with the final draft, not the printed ISO standard.
 
 ### Reproduce the audit (worked example)
 
@@ -49,10 +67,10 @@ For the current inputs, the summary fields in the JSON answer are:
 ```
 
 The independent count comes from the eight filenames listed in issue #1262.
-Every record in [table_sources.json](table_sources.json) has a null edition and
-publication locator. Thus all eight appear in `maintainer_decisions`, sorted by
-filename, with `missing_fields` equal to `["edition", "table_or_clause"]`, plus
-the existing attribution, reason, required evidence and pinned evidence reference.
+All eight appear in `maintainer_decisions`, sorted by filename, with the
+attribution, reason, required evidence and pinned evidence reference. The four
+`api_rp2met_*` records also have `missing_fields` equal to
+`["edition", "table_or_clause"]`; the other four have none missing.
 This list is the unresolved-source list for maintainer decisions; it does not
 infer an edition from the API document title.
 
