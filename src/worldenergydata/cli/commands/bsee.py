@@ -1338,12 +1338,12 @@ def lease_history_command(
         worldenergydata bsee lease-history MC 252
         worldenergydata bsee lease-history G28148 -o g28148.csv
     """
+    import pandas as pd
+
     from worldenergydata.bsee.boem_lease_fetch import (
         fetch_boem_lease_archives,
         latest_run,
     )
-    import pandas as pd
-
     from worldenergydata.bsee.boem_lease_history import lease_history
 
     raw_root = get_data_root() / "modules" / "bsee" / "boem_lease_raw"

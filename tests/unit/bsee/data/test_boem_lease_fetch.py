@@ -33,20 +33,19 @@ def offline(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", denied)
 
 
+def _synthetic_value(column: str) -> str:
+    if "DATE" in column or column.endswith("_DT"):
+        return "1/1/2000"
+    return '"50"' if "PCT" in column else '"1"'
+
+
 def _member_bytes(member: str) -> bytes:
     path = FIXTURES / member
     if path.is_file():
         return path.read_bytes()
     # Members without a committed fixture: header plus one synthetic row.
     columns = MEMBER_COLUMNS[member]
-    row = ",".join(
-        "1/1/2000"
-        if "DATE" in c or c.endswith("_DT")
-        else '"50"'
-        if "PCT" in c
-        else '"1"'
-        for c in columns
-    )
+    row = ",".join(_synthetic_value(c) for c in columns)
     header = ",".join(f'"{c}"' for c in columns)
     return f"{header}\r\n{row}\r\n".encode("cp1252")
 
