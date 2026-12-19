@@ -1,0 +1,282 @@
+"""Per-operator one-pager from the small-operator screen (issue #1128).
+
+Uses the fixed synthetic OGOR-A sample ``fixtures/ogor_small_sample.csv`` and
+the policy of ``test_small_operator_screen_ogor``. Hand values for operator
+00002 (calendar days 31, 29 and 31 for January to March 2024):
+
+* Oil at 2024-03: wells ...002 and ...003 at 310 bbl / 31 d = 10 bopd each,
+  well ...004 at 0, well ...006 at 100 / 31 = 3.23 bopd -> 23.2 bopd from
+  4 reporting wells, 3 above zero.
+* Oil 2024-01 to 2024-03: 930 + 580 + 720 = 2,230 bbl.
+* Peers in the same fields: well ...001 of operator 00001 only; its rates
+  are 10, 5 and 2 bopd, which are the peer medians by month.
+* Idle: well ...004, 10 bopd in 2024-01, then 2 zero months.
+
+Golden files are in ``fixtures/onepager/``. To refresh them after an
+intended change, run this module with ``WED_UPDATE_GOLDEN=1`` and review the
+diff.
+"""
+
+import inspect
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from worldenergydata.analysis.small_operator_screen import onepager
+from worldenergydata.analysis.small_operator_screen.ogor_input import (
+    read_ogor_csv,
+    screen_data_from_ogor,
+)
+from worldenergydata.analysis.small_operator_screen.screen import run_screen
+from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
+    OGOR_COLUMN_NAMES,
+)
+
+from .test_small_operator_screen_ogor import FIXTURE, config
+
+GOLDEN = Path(__file__).parent / "fixtures" / "onepager"
+# Promotional words a factual engineering page should not use.
+MARKETING = (
+    "unlock",
+    "maximi",
+    "boost",
+    "guarantee",
+    "game-chang",
+    "world-class",
+    "cutting-edge",
+    "seamless",
+    "revolution",
+    "opportunit",
+    "upside",
+    "proven",
+    "best-in-class",
+    "leverage",
+)
+
+
+def _page(operator_no="00002", data=None, policy=None, sources=None):
+    data = data or screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    result = run_screen(data, policy or config())
+    result["input_sha256"] = "0" * 64
+    return onepager.build_page(
+        data,
+        result,
+        operator_no,
+        sources if sources is not None else [onepager.file_source(FIXTURE)],
+        retrieved=None,
+    )
+
+
+def test_summary_figures_match_hand_calculation():
+    page = _page()
+    summary = page["summary"]
+    assert page["operator_name"] == "OPERATOR BETA SYNTHETIC"
+    assert summary["wells_in_extract"] == 4
+    assert summary["wells_screened"] == 3
+    assert summary["wells_excluded"] == 1
+    assert summary["candidate_wells"] == 1
+    assert summary["fields"] == [("BSEE:XX001", 3), ("BSEE:XX002", 1)]
+    assert summary["oil_bopd_at_cutoff"] == pytest.approx(20 + 100 / 31)
+    assert summary["wells_reporting_at_cutoff"] == 4
+    assert summary["wells_producing_at_cutoff"] == 3
+    assert summary["oil_bbl_window"] == 2230
+    assert summary["rank"] == 2
+
+
+def test_trend_compares_operator_with_other_operators_in_same_fields():
+    trend = _page()["trend"]
+    assert trend["fields"] == ["BSEE:XX001", "BSEE:XX002"]
+    assert trend["peer_wells"] == 1 and trend["peer_operators"] == 1
+    assert [row["peer_median_bopd"] for row in trend["rows"]] == [10, 5, 2]
+    assert [row["operator_bopd"] for row in trend["rows"]][:2] == [30, 20]
+
+
+def test_idle_wells_and_candidate_inputs():
+    page = _page()
+    assert page["idle"] == [
+        {
+            "well_key": "608000000004",
+            "field_key": "BSEE:XX002",
+            "last_positive_month": "2024-01",
+            "prior_rate_bopd": 10,
+            "zero_months": 2,
+            "signal": "triggered",
+        }
+    ]
+    assert [row["well_key"] for row in page["candidates"]] == [
+        "608000000004",
+        "608000000002",
+        "608000000003",
+    ]
+    text = onepager.render_markdown(page)
+    assert "2 ≥ 1; prior 10.0 bopd" in text
+    assert "0.00 < 0.40; 10.0 vs 6.0, n=2" in text
+
+
+def test_every_registry_operator_renders_and_unknown_is_rejected():
+    data = screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    for row in data["registry"]:
+        page = _page(row["operator_no"], data=data)
+        assert f"Operator {row['operator_no']}" in onepager.render_html(page)
+    with pytest.raises(KeyError, match="not in the registry"):
+        _page("99999", data=data)
+
+
+def test_operator_outside_size_band_is_shown_not_ranked():
+    policy = config()
+    policy["max_operator_wells"] = 3  # operator 00002 supplies 4 wells
+    page = _page(policy=policy)
+    assert page["summary"]["rank"] is None
+    assert "not ranked: outside the 1–3 well size band" in onepager.render_markdown(
+        page
+    )
+
+
+def test_cannot_tell_section_is_mandatory():
+    for render in (onepager.render_html, onepager.render_markdown):
+        assert list(inspect.signature(render).parameters) == ["page"]
+    page = _page()
+    page["limits"] = []
+    for text in (onepager.render_html(page), onepager.render_markdown(page)):
+        assert "What this data cannot tell you" in text
+        for statement in onepager.CANNOT_TELL:
+            assert statement in text.replace("&#x27;", "'")
+
+
+def test_missing_values_render_as_explicit_gap_not_dash():
+    page = _page("00001")
+    html, markdown = onepager.render_html(page), onepager.render_markdown(page)
+    for text in (html, markdown):
+        assert "—" not in text and "None" not in text and "nan" not in text
+        assert "Retrieved: not captured" in text
+    page["summary"]["oil_bbl_window"] = None
+    assert "| Oil, 2024-01 to 2024-03 | not captured |" in (
+        onepager.render_markdown(page)
+    )
+
+
+def test_plain_language_self_contained_and_sourced():
+    page = _page()
+    html = onepager.render_html(page)
+    lowered = (html + onepager.render_markdown(page)).lower()
+    assert not [word for word in MARKETING if word in lowered]
+    assert "<script" not in html and "<link" not in html and "<img" not in html
+    assert not re.search(r"""(src|href)=["']?https?:""", html)
+    assert onepager.OGOR_URL in html
+    assert (
+        "ogor_small_sample.csv: 19 rows, production months 2024-01 to 2024-04" in html
+    )
+    assert onepager.file_source(FIXTURE)["sha256"] in html
+    assert "Screen cutoff 2024-03, lookback 3 months" in html
+
+
+@pytest.mark.parametrize("suffix", ["md", "html"])
+def test_golden_file(suffix):
+    page = _page()
+    text = (onepager.render_markdown if suffix == "md" else onepager.render_html)(page)
+    path = GOLDEN / f"operator-00002.{suffix}"
+    if os.environ.get("WED_UPDATE_GOLDEN") == "1":
+        path.write_text(text, encoding="utf-8")
+    assert text == path.read_text(encoding="utf-8")
+
+
+def _stress_data():
+    """Synthetic worst case: 24 wells, 8 fields, 12 months, 10 idle wells."""
+    rows = []
+    months = [f"2023{month:02d}" for month in range(4, 13)] + [
+        "202401",
+        "202402",
+        "202403",
+    ]
+    for number in range(24):
+        operator = "00009" if number < 16 else f"001{number:02d}"
+        for index, month in enumerate(months):
+            volume = 3100 - 40 * index * (number % 5)
+            if number < 10 and index >= 9:
+                volume = 0
+            row = dict.fromkeys(OGOR_COLUMN_NAMES, "")
+            row.update(
+                API_WELL_NUMBER=f"6080000{number:05d}",
+                COMPLETION_NAME="S01",
+                PRODUCTION_DATE=month,
+                PRODUCT_CODE="O",
+                MON_O_PROD_VOL=str(volume),
+                OPERATOR_NUM=operator,
+                SORT_NAME=f"OPERATOR {operator} SYNTHETIC LONG NAME AS REPORTED",
+                BOEM_FIELD=f"XX{number % 8:03d}",
+                FIRST_PROD_DATE=f"{2010 + number % 10}0101",
+            )
+            rows.append(row)
+    return screen_data_from_ogor(pd.DataFrame(rows), "2024-03")
+
+
+def _stress_policy():
+    policy = config()
+    policy["history_months"] = 12
+    policy["max_operator_wells"] = 50
+    policy["min_peers"] = 1
+    return policy
+
+
+def test_stress_case_holds_display_limits():
+    page = _page("00009", data=_stress_data(), policy=_stress_policy())
+    assert len(page["idle"]) == 10 and len(page["candidates"]) == 5
+    text = onepager.render_markdown(page)
+    assert "5 more idle wells are not shown." in text
+    assert "and 4 more" in text  # fields beyond the first four
+
+
+@pytest.mark.skipif(onepager.find_chrome() is None, reason="needs Chrome/Chromium")
+@pytest.mark.parametrize("case", ["fixture", "stress"])
+def test_html_prints_to_exactly_one_page(tmp_path, case):
+    if case == "fixture":
+        page = _page()
+    else:
+        sources = [
+            {
+                "file": f"ogora20{year}.csv",
+                "sha256": "f" * 64,
+                "rows": 60,
+                "first_month": f"20{year}-01",
+                "last_month": f"20{year}-12",
+            }
+            for year in range(10, 27)
+        ]
+        page = _page(
+            "00009", data=_stress_data(), policy=_stress_policy(), sources=sources
+        )
+    html = tmp_path / "page.html"
+    html.write_text(onepager.render_html(page), encoding="utf-8")
+    assert onepager.render_pdf(html, tmp_path / "page.pdf") == 1
+
+
+def test_command_line_writes_markdown_and_html(tmp_path):
+    policy = tmp_path / "policy.json"
+    policy.write_text('{"config": ' + __import__("json").dumps(config()) + "}")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "worldenergydata.analysis.small_operator_screen.onepager",
+            "--input",
+            str(policy),
+            "--ogor-csv",
+            str(FIXTURE),
+            "--operator",
+            "00001",
+            "--out-dir",
+            str(tmp_path / "out"),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    html = (tmp_path / "out" / "operator-00001.html").read_text()
+    assert "OPERATOR ALPHA SYNTHETIC" in html
+    assert (tmp_path / "out" / "operator-00001.md").exists()

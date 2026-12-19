@@ -12,6 +12,7 @@ anomaly; documented rework recovery and a field false-positive rate remain
 | --- | --- | --- |
 | 1 | 2026-10-20 | Introduce explainable ranking, sensitivity and an evidence gate for reproducible screening. |
 | 2 | 2026-12-19 | Build well inputs from the repository's BSEE OGOR-A layout and print top ranked rows with their inputs. |
+| 3 | 2026-12-19 | Link the per-operator one-pager built from this screen (`operator-onepager.md`, #1128). |
 
 ## Scope
 
@@ -264,6 +265,13 @@ synthetic worked example, and an idle threshold of 1 month.
 
 The gas well (`PRODUCT_CODE` `G`) is not screened. The well without a
 first-production date is listed under `excluded`.
+
+## Per-operator page
+
+`onepager.py` prints one page per operator from this screen's input and output:
+summary, production trend against other operators' wells in the same fields,
+idle wells, top wells with their inputs, limitations, and sources with dates.
+See `operator-onepager.md`.
 
 ## Validation and known limits
 
