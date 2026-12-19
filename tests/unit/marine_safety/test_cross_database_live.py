@@ -179,7 +179,7 @@ class TestLiveMAIBImporter:
             importer_config={"maib": {"occurrences_file": maib_fixture}}
         )
         result = analyzer.query(CrossDatabaseQuery(sources=["maib"]))
-        actual = set(result.data["severity"].unique())
+        actual = set(result.data["severity"].dropna().unique())
         assert actual.issubset(
             valid_severities
         ), f"Unexpected severity values: {actual - valid_severities}"
@@ -535,5 +535,6 @@ class TestCalcSeverity:
     def test_zero_casualties_returns_moderate(self):
         assert _calc_severity(0, 0) == "moderate"
 
-    def test_none_casualties_returns_moderate(self):
-        assert _calc_severity(None, None) == "moderate"
+    def test_none_casualties_returns_no_severity(self):
+        # Unknown counts do not establish a severity (#2450).
+        assert _calc_severity(None, None) is None

@@ -387,9 +387,10 @@ def test_maib_parse_with_missing_fields(maib_occurrence_csv, mock_session):
     assert parsed is not None
     assert parsed["source_incident_id"] == "OCC-MIN"
     assert parsed["incident_type"] == "other"  # Default when no event type matched
-    assert parsed["fatalities"] == 0
-    assert parsed["injuries"] == 0
-    assert parsed["missing"] == 0
+    # No persons file row: the counts are unknown, not zero (#2450).
+    assert parsed["fatalities"] is None
+    assert parsed["injuries"] is None
+    assert parsed["missing"] is None
 
 
 def test_maib_parse_invalid_record(maib_occurrence_csv, mock_session):
