@@ -75,3 +75,6 @@ examples/workflows/cost-disclosure-benchmark/outputs/operator_cost_benchmarking_
 
 # Preserve the exact exported bytes referenced by the sample DCA manifest.
 docs/reports/bsee-dca-sample/** -text
+
+# Issue #916: the evidence bundle pins the SHA-256 of its extract bytes.
+examples/underwriting/evidence-bundle/** text eol=lf
