@@ -62,12 +62,16 @@ FIXTURE_INPUT = {"source": "tsb", "start_year": 2020, "end_year": 2022}
 # Importer config key of the occurrence file for each supported source.
 _CONFIG_KEY = {"maib": "occurrences_file", "tsb": "occurrence_file"}
 
-# MAIB columns the snapshot depends on, and the level 1 codes mapped so far.
+# MAIB columns the snapshot depends on, and the level 1 codes mapped so far. The
+# importer reads a missing column as blank, which could change the incident type
+# without an error, so every column it classifies by is required here.
 MAIB_OCCURRENCE_COLUMNS = {
     "Occurrence_Id",
     "Local_Date_Main_Event",
     "Main_Event_L1",
     "Main_Event_L2",
+    "Main_Event_L3",
+    "Occurrence_Severity",
     "Coastal_State_Affected",
     "Occurrences_Reported_From",
     "Occurrences_Reported_To",

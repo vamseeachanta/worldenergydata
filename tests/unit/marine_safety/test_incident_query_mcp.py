@@ -170,6 +170,9 @@ def _maib_edited(path: Path, old: str, new: str) -> dict:
     ("old", "new", "message"),
     [
         ("Main_Event_L1", "Main_Event", "no column .*Main_Event_L1"),
+        ("Main_Event_L2", "Event_2", "no column .*Main_Event_L2"),
+        ("Main_Event_L3", "Event_3", "no column .*Main_Event_L3"),
+        ("Occurrence_Severity", "Severity", "no column .*Occurrence_Severity"),
         ("Occurrences_Reported_To", "Reported_To", "no column .*Reported_To"),
         ("Grounding / Stranding", "Ran Aground", "unmapped Main_Event_L1 .*Ran Agr"),
         ("2020-01-01;2023-12-31", ";", "isoformat"),
