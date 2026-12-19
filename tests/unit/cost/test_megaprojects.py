@@ -441,3 +441,140 @@ def test_new_metrics_have_field_level_sources(spec):
         for name in fields:
             if row.get(name):
                 assert name in supported[row[spec.key]], (row[spec.key], name)
+
+
+# --- data center stage, location and verification fields --------------------
+
+
+def dc_row(**overrides):
+    row = {c: "" for c in mp.DATA_CENTERS.input_columns}
+    row.update(
+        CAMPUS_ID="demo_dc",
+        CAMPUS="Demo campus",
+        RECORD_TYPE="campus",
+        COUNTRY="USA",
+        PLANNED_CAPACITY_MW="1000",
+        CAPACITY_BASIS="IT",
+        STATUS="pre_fid",
+        STATUS_AS_OF="2026-12",
+        STAGE_EVIDENCE="County rezoning approved; no lease or financing",
+        LATITUDE="32.45",
+        LONGITUDE="-99.73",
+        LOCATION_PRECISION="town",
+        COORD_SOURCE="US Census Bureau Gazetteer",
+        VERIFIED="true",
+    )
+    row.update(overrides)
+    row.update(mp.derive_data_center(row))
+    return row
+
+
+def dc_source(**overrides):
+    src = {
+        "CAMPUS_ID": "demo_dc",
+        "URL": "https://example.org/dc",
+        "PUBLISHER": "Example",
+        "PUBLISHED_DATE": "2026-11-01",
+        "ACCESSED_DATE": "2026-12-15",
+        "SUPPORTS": "PLANNED_CAPACITY_MW;STATUS",
+        "QUOTE": "",
+        "ACCESS_RESULT": "opened",
+    }
+    src.update(overrides)
+    return src
+
+
+def test_data_center_validator_accepts_good_row():
+    mp.validate(mp.DATA_CENTERS, [dc_row()], [dc_source()])
+    mp.validate(mp.DATA_CENTERS, [dc_row(STATUS="sanctioned")], [dc_source()])
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"STATUS": "announced"}, "bad STATUS"),
+        ({"STAGE_EVIDENCE": ""}, "STAGE_EVIDENCE required"),
+        ({"VERIFIED": ""}, "VERIFIED must be"),
+        ({"LONGITUDE": ""}, "go together"),
+        ({"LATITUDE": "95"}, "out of range"),
+        ({"LOCATION_PRECISION": "street"}, "LOCATION_PRECISION"),
+        ({"COORD_SOURCE": ""}, "COORD_SOURCE required"),
+        ({"RECORD_TYPE": "programme"}, "no single location"),
+        (
+            {"LATITUDE": "", "LONGITUDE": ""},
+            "coordinate fields without coordinates",
+        ),
+        ({"CAPEX_INCLUDES_IT": "true"}, "CAPEX_INCLUDES_IT"),
+        (
+            {
+                "ANNOUNCED_CAPEX_MM": "10000",
+                "CAPEX_CURRENCY": "USD",
+                "CAPEX_MONEY_YEAR": "2026",
+                "CAPEX_IS_ESTIMATE": "false",
+                "CAPEX_INCLUDES_IT": "maybe",
+            },
+            "CAPEX_INCLUDES_IT",
+        ),
+    ],
+)
+def test_data_center_validator_rejects(overrides, message):
+    with pytest.raises(ValueError, match=message):
+        mp.validate(mp.DATA_CENTERS, [dc_row(**overrides)], [dc_source()])
+
+
+def test_committed_campuses_have_stage_evidence_and_a_verified_flag():
+    rows = mp.load_data_center_campuses(ROOT)
+    assert {r["STATUS"] for r in rows} >= {
+        "pre_fid",
+        "sanctioned",
+        "under_construction",
+    }
+    assert all(r["STAGE_EVIDENCE"] and r["VERIFIED"] in {"true", "false"} for r in rows)
+    located = [r for r in rows if r["LATITUDE"]]
+    assert all(r["RECORD_TYPE"] == "campus" for r in located)
+    assert len(located) >= 0.8 * sum(r["RECORD_TYPE"] == "campus" for r in rows)
+
+
+def test_map_and_stage_exports(tmp_path):
+    export = runpy.run_path(str(ROOT / "scripts/cost/export_megaprojects.py"))
+    export["export"](tmp_path)
+    with (tmp_path / "data_center_map.csv").open(newline="", encoding="utf-8") as f:
+        points = list(csv.DictReader(f))
+    with (tmp_path / "data_center_stages.csv").open(newline="", encoding="utf-8") as f:
+        stages = list(csv.DictReader(f))
+    sites = [
+        r for r in mp.load_data_center_campuses(ROOT) if r["RECORD_TYPE"] == "campus"
+    ]
+    assert len(points) == sum(bool(r["LATITUDE"]) for r in sites)
+    mws = [float(p["PLANNED_CAPACITY_MW"] or 0) for p in points]
+    assert mws == sorted(mws, reverse=True)
+    assert [s["STATUS"] for s in stages] == list(export["STAGE_ORDER"])
+    assert sum(int(s["CAMPUSES"]) for s in stages) == len(sites)
+    for s in stages:
+        rows = [r for r in sites if r["STATUS"] == s["STATUS"]]
+        total = sum(
+            float(r["PLANNED_CAPACITY_MW"]) for r in rows if r["PLANNED_CAPACITY_MW"]
+        )
+        assert float(s["PLANNED_CAPACITY_MW"]) == pytest.approx(round(total))
+
+
+def test_stage_summary_counts_blank_capacity():
+    summary = runpy.run_path(str(ROOT / "scripts/cost/export_megaprojects.py"))[
+        "stage_summary"
+    ]
+    out = summary(
+        [
+            {"STATUS": "pre_fid", "PLANNED_CAPACITY_MW": "1000"},
+            {"STATUS": "pre_fid", "PLANNED_CAPACITY_MW": ""},
+            {"STATUS": "operating", "PLANNED_CAPACITY_MW": "250"},
+        ]
+    )
+    by = {r["STATUS"]: r for r in out}
+    assert by["pre_fid"] == {
+        "STATUS": "pre_fid",
+        "CAMPUSES": 2,
+        "WITH_CAPACITY": 1,
+        "PLANNED_CAPACITY_MW": "1000",
+    }
+    assert by["operating"]["PLANNED_CAPACITY_MW"] == "250"
+    assert by["cancelled"]["CAMPUSES"] == 0
