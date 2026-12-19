@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "source": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program",
+  "publisher": "US Bureau of Safety and Environmental Enforcement (BSEE)",
+  "licence": "US federal government work; no explicit licence statement found",
+  "retrieved_utc": "2026-12-19T13:00:34+00:00",
+  "rows": 618,
+  "repeats": 8,
+  "titles_withheld": 40,
+  "index_sha256": "d57920dd75edace2e98db1dae51b782552dbed3a7f4f1e247059b80ecbef87e0",
+  "counts": {
+    "alerts": 610,
+    "without_equipment_class": 409,
+    "by_equipment_class": {
+      "riser": 15,
+      "mooring_line": 7,
+      "pipeline": 17,
+      "jack_up": 2,
+      "lifting_rigging": 80,
+      "wellhead_conductor": 50,
+      "fpso_topsides": 38
+    },
+    "by_year_posted": {
+      "1972": 1,
+      "1975": 2,
+      "1976": 3,
+      "1977": 1,
+      "1978": 2,
+      "1981": 1,
+      "1983": 1,
+      "1984": 1,
+      "1986": 1,
+      "1991": 1,
+      "1993": 1,
+      "1996": 1,
+      "1999": 1,
+      "2001": 1,
+      "2006": 6,
+      "2007": 6,
+      "2008": 19,
+      "2009": 11,
+      "2010": 5,
+      "2011": 8,
+      "2012": 4,
+      "2013": 3,
+      "2014": 9,
+      "2015": 3,
+      "2016": 7,
+      "2017": 12,
+      "2018": 22,
+      "2019": 37,
+      "2020": 32,
+      "2021": 20,
+      "2022": 26,
+      "2023": 24,
+      "2024": 14,
+      "2025": 18,
+      "2026": 23,
+      "not given": 283
+    }
+  },
+  "pages": [
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program",
+      "retrieved_utc": "2026-12-19T13:00:22+00:00",
+      "sha256": "ab21de82cc64a1bc0ff3bd031c3d81beb63ab56e75b219bfbf01d7923f2d34f6",
+      "bytes": 109135
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=1",
+      "retrieved_utc": "2026-12-19T13:00:23+00:00",
+      "sha256": "4470fddb3336ccfa0b244cb099ac72a8276e1490e6f0535cf2b7a0499b4e63ef",
+      "bytes": 111226
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=2",
+      "retrieved_utc": "2026-12-19T13:00:24+00:00",
+      "sha256": "85e29f621e54181eba4375bb7d1ad08a5c8dcce29052d0ead344ffd7a7529a29",
+      "bytes": 110882
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=3",
+      "retrieved_utc": "2026-12-19T13:00:25+00:00",
+      "sha256": "486f47c16ea5ea894b74b99ec361aa9bbcc0c3f72b344b20359058c51742070f",
+      "bytes": 110510
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=4",
+      "retrieved_utc": "2026-12-19T13:00:26+00:00",
+      "sha256": "6e899fb90439426381b870eb7d106cae711edff0c85eddca7abfe4e883617fd7",
+      "bytes": 110479
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=5",
+      "retrieved_utc": "2026-12-19T13:00:27+00:00",
+      "sha256": "15b81c3f4fb9cccbc472e8fa928d540263e264c3e955d473335ea1994ddd3a9d",
+      "bytes": 108620
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=6",
+      "retrieved_utc": "2026-12-19T13:00:28+00:00",
+      "sha256": "56bf855ef7a7175450dc1cc7cb5e22f11d4957d05eb1b46d01b3d8c3f66f6e4c",
+      "bytes": 105631
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=7",
+      "retrieved_utc": "2026-12-19T13:00:29+00:00",
+      "sha256": "9d47476c1ae533bb8241f0e50d386aa355b387fe882c52ef5cb3a7384080b8fb",
+      "bytes": 106846
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=8",
+      "retrieved_utc": "2026-12-19T13:00:30+00:00",
+      "sha256": "84f1731c3ce156adde8d58d584406ee02dc732783985dbd834546c22b83d4014",
+      "bytes": 103908
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=9",
+      "retrieved_utc": "2026-12-19T13:00:31+00:00",
+      "sha256": "a3dc42e073c0446231f76f76ae9d04be48eb3834e6c70dc3860ed5b9aa184ac5",
+      "bytes": 105249
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=10",
+      "retrieved_utc": "2026-12-19T13:00:32+00:00",
+      "sha256": "1f7e546c348f4d44500bb91b72e5c2cac5e4e79f1f9ec21ff88b19e2a49efa66",
+      "bytes": 106012
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=11",
+      "retrieved_utc": "2026-12-19T13:00:33+00:00",
+      "sha256": "1c4fc500d111ee580f63f5362fd0db5366cea4b01e94e879c5fd118995e27ee0",
+      "bytes": 106126
+    },
+    {
+      "url": "https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program?page=12",
+      "retrieved_utc": "2026-12-19T13:00:34+00:00",
+      "sha256": "38d2c024acdc9f708d63b03750ddf381e0caab757d30ed71a071c6e6016e39be",
+      "bytes": 72385
+    }
+  ]
+}

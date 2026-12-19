@@ -16,6 +16,7 @@ the lessons for the design.
 | Initial | 2026-11-12 | Table, case register and appendix generator added so each engineering report can carry a cited HSE and safety appendix. |
 | [#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930) | 2026-12-18 | Loader for the PHMSA incident files of all four pipeline systems, with the item involved and a per-system summary. The agency files still need a browser download, so the coverage below is unchanged. |
 | [#1931](https://github.com/vamseeachanta/worldenergydata/issues/1931) | 2026-12-19 | `report_url` column, filled from the [investigation report index](investigation-report-index.md) with `build --report-matches`, so a BSEE row typed only by event links to the report that states its cause. |
+| [#1934](https://github.com/vamseeachanta/worldenergydata/issues/1934) | 2026-12-19 | `section --alerts` lists the BSEE safety alerts whose title names the equipment, from the [safety alert index](safety-alert-index.md). |
 
 ## Scope and limits
 
@@ -221,6 +222,10 @@ retrieval date. `links.json` maps each lesson (`"<case id>#<n>"`) to the report
 section that answers it. The command exits 1 and lists the open items while a
 lesson has no design response, the class has no records, or fewer than two
 cases are on file; `--allow-open` is for drafts.
+
+`--alerts data/modules/hse/safety_alerts/safety_alert_index.csv` adds, after the
+references, the BSEE safety alerts whose title names the equipment. They are not
+counted in the incident history.
 
 Two gaps are handled separately; in both the appendix is generated with
 `--allow-open`, and the text given with `--missing-data` names the missing data
