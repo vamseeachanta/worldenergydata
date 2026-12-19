@@ -407,6 +407,17 @@ def _manifest_series(root: Path, components) -> list[dict]:
     ]
 
 
+def _repo_path(label: str) -> str:
+    """Repository-relative path of a dataset label.
+
+    ``scope_crosscheck`` labels start at the first ``data`` path component, so a
+    checkout under e.g. ``/srv/data/repo`` gives ``data/repo/data/modules/...``.
+    Cut at the last ``data/modules/`` instead of treating the label as a path.
+    """
+    index = label.rfind("data/modules/")
+    return label[index:] if index >= 0 else label
+
+
 def _source_block(result: dict, root: Path) -> dict:
     cited = _cited(result)
     tables = []
@@ -417,7 +428,11 @@ def _source_block(result: dict, root: Path) -> dict:
             "table": name,
             "status": status.get("status", "not read"),
             "files": [
-                {"path": label, "sha256": digest, "address": REPO_URL + label}
+                {
+                    "path": _repo_path(label),
+                    "sha256": digest,
+                    "address": REPO_URL + _repo_path(label),
+                }
                 for label, digest in sorted(files.items())
             ],
             "doc": spec["doc"],
@@ -436,7 +451,7 @@ def _source_block(result: dict, root: Path) -> dict:
             rows = [
                 row
                 for label in sorted(files)
-                for row in _read_rows(root / label)
+                for row in _read_rows(root / _repo_path(label))
                 if row.get(spec["id_column"], "") in ids
             ]
             entry["rows_cited"] = len(rows)

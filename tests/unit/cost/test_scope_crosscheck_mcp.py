@@ -288,3 +288,15 @@ def test_snapshot_script_writes_bundle(tmp_path):
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == sorted(
         [f["path"] for f in sidecar["files"]] + ["snapshot.json"]
     )
+
+
+def test_source_block_holds_when_the_checkout_sits_under_a_data_folder(
+    tmp_path, example, demo
+):
+    # scope_crosscheck labels start at the first "data" path part, so a checkout
+    # under ".../data/<repo>" must not make the source block reread a wrong path.
+    root = tmp_path / "data" / "checkout"
+    shutil.copytree(REPO / "data/modules/cost", root / "data/modules/cost")
+    result = mcp.mcp_tool(example, root=root)
+    assert result["source"] == demo["source"]
+    assert result["elements"] == demo["elements"]
