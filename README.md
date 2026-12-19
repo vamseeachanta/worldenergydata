@@ -58,6 +58,7 @@ Every module is a sub-command: `worldenergydata <module> <command>`. Run `worlde
 | `landman` | Mineral ownership and lease records | Network |
 | `lng-terminals` | Global LNG terminal dataset | Network |
 | `cost-check` | Comparable-based scope cost ranges as JSON | A scope file |
+| `cost-crosscheck` | Scope quantities and quotes against unit-rate, register and OPEX ranges, with source rows | A scope file |
 | `dashboard` | Plotly Dash BSEE/FDAS dashboard | Local BSEE data |
 | `status`, `info`, `version` | Data freshness, module list, version | Nothing |
 
