@@ -60,10 +60,10 @@ Move files to project directory:
 cd ~/Downloads
 
 # Move to project
-mv imo_*.csv /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/
+mv imo_*.csv /path/to/worldenergydata/data/modules/marine_safety/raw/imo_gisis/
 
 # Verify
-cd /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis
+cd /path/to/worldenergydata/data/modules/marine_safety/raw/imo_gisis
 ls -lh imo_*.csv
 
 # Count records

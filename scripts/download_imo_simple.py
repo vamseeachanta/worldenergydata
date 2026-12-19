@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 IMO_SEARCH_URL = "https://gisis.imo.org/Public/MCIR/Search.aspx"
-OUTPUT_DIR = Path("/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis")
+OUTPUT_DIR = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file()) / "data/modules/marine_safety/raw/imo_gisis"
 
 # Date ranges to download (year by year)
 DATE_RANGES = [

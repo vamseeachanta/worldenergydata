@@ -173,7 +173,7 @@ def render_card(bundle: dict) -> str:
         "results. It consumes — and does not re-derive — the dedicated "
         "`worldenergydata` Hugging Face dataset contract owned by "
         "[#927](https://github.com/vamseeachanta/worldenergydata/issues/927) and "
-        "[workspace-hub#3427](https://github.com/vamseeachanta/workspace-hub/issues/3427): "
+        "workspace-hub #3427: "
         "public-data-only, immutable revisions, run identity, content hashes, and "
         "provenance to the exact source snapshot + code revision.",
         "",
