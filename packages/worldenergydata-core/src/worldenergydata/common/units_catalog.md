@@ -59,6 +59,12 @@ Gas converted to Btu or MMBTU rises by 0.78 %. The former BOE and GJ entries wer
 MCF to GJ rises by 0.83 %. `mcf` to `boe` in `units.py` was 0.178 and rises by 0.35 %.
 The Texas RRC factor (0.1714) is a separate convention and is unchanged.
 
+Release note, 19 Dec 2026 (#2417): `gas_mcf_to_boe` in the BSEE adapters divided MCF by 5.8, which
+is MMBTU per BOE. It now uses the shared 0.17862, so its result rises by 3.6 %. The Btu-based GJ
+entries in `constants.py` follow from 1,055.056 J per Btu (NIST SP 811, B.8): Btu and MMBTU to GJ
+rise by 0.053 % (1.0545 to 1.055056 GJ per MMBTU), BOE and barrel of oil to GJ fall by 0.011 %
+(6.12 to 6.1193), and GJ to Btu and MMBTU change by less than 0.002 %.
+
 ---
 
 ## Python Usage
