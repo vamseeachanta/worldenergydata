@@ -54,7 +54,7 @@ vessel day rates, and floater hull and topsides per tonne. Public sources only.
 | `SCOPE` | See vocabulary |
 | `SCOPE_NOTE` | Free text: what is inside the number |
 | `REGION`, `COUNTRY` | Where the work is; `COUNTRY` is ISO 3166 alpha-2 or `XX` for global |
-| `PROJECT` | Project or market the figure comes from |
+| `SOURCE_CONTEXT` | Project or market the figure comes from. Deliberately not named `PROJECT`, so this file stays out of the project register and its crosswalk |
 | `PROVENANCE` | `reported`, `derived`, `todo` |
 | `DERIVATION` | Formula with inputs, required for `derived` |
 | `EVIDENCE` | `read_at_source`, or the curated repo file whose cited row supplied the inputs (for example `contract_awards.csv`) |
@@ -78,6 +78,7 @@ vessel day rates, and floater hull and topsides per tonne. Public sources only.
 | `sps_package` | Trees with manifolds and controls, divided by tree count |
 | `fabrication` | Hull or topsides construction, divided by stated weight |
 | `vessel_charter` | Vessel day rate |
+| `unstated` | The source does not say whether installation is included |
 
 ## Evidence
 
@@ -87,7 +88,9 @@ inputs come from a row in that curated file, which already cites the same
 `SOURCE_URL`; the loader checks that the URL is present there. The first seed
 of this file (December 2026) was built in a session whose network did not
 reach public source hosts, so every valued row has repo-file evidence and every
-steel and line-pipe row is still `todo`.
+steel and line-pipe row is still `todo`. Source titles copied from those files
+have em and en dashes replaced by a colon or hyphen, because the repo's CSVs
+forbid them; no other text was changed.
 
 ## Conversion
 
