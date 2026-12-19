@@ -57,6 +57,7 @@ class HseSection:
     open_items: list[str] = field(default_factory=list)
     missing_data: str = ""
     alerts: list[SafetyAlert] = field(default_factory=list)
+    left_out: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -71,6 +72,7 @@ class HseSection:
             "open_items": self.open_items,
             "missing_data": self.missing_data,
             "safety_alerts": [a.url for a in self.alerts],
+            "onshore_records_left_out": self.left_out,
         }
 
 
@@ -85,6 +87,7 @@ def build_section(
     letter: str = "F",
     missing_data: str = "",
     alerts: Sequence[SafetyAlert] = (),
+    left_out: int = 0,
 ) -> HseSection:
     """Assemble the section for ``equipment_class``.
 
@@ -95,6 +98,9 @@ def build_section(
 
     ``alerts`` is the BSEE safety alert index; those whose title names the class
     are listed after the references.
+
+    ``left_out`` is the number of onshore records of the class that an offshore
+    table leaves out; the text states it.
 
     ``design_links`` maps ``"<case id>#<lesson number>"`` to the report section
     that answers that lesson. A lesson without a link is listed in
@@ -155,6 +161,7 @@ def build_section(
         open_items=open_items,
         missing_data=" ".join(missing_data.split()),
         alerts=alerts_for(alerts, equipment_class),
+        left_out=left_out,
     )
 
 
@@ -214,7 +221,13 @@ def render_markdown(section: HseSection, *, max_records: int = 12) -> str:
     out += [
         "",
         "The records are matched to the equipment by rules on the source's own "
-        "fields. A cause is listed only where the source states it.",
+        "fields. A cause is listed only where the source states it."
+        + (
+            f" This appendix counts offshore records only; {section.left_out:,} "
+            "onshore records of the same sources are left out."
+            if section.left_out
+            else ""
+        ),
         "",
         f"### {L}.2 Incident history",
         "",
