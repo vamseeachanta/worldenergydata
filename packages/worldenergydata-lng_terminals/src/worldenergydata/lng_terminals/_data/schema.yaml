@@ -5,6 +5,10 @@ datasets:
   path: data/modules/lng_terminals/curated/terminals_seed.csv
   format: csv
   columns:
+  - name: terminal_id
+    type: string
+    description: 'Stable id. For export plants it equals PLANT_ID in cost/curated/lng_operating_plants.csv or LNG_PROJECT_ID in cost/curated/megaprojects_lng_export_terminals.csv'
+    unit: ''
   - name: terminal_name
     type: string
     description: ''
@@ -76,6 +80,34 @@ datasets:
   - name: data_confidence
     type: string
     description: ''
+    unit: ''
+  - name: cost_project_ids
+    type: string
+    description: 'Semicolon list of LNG_PROJECT_ID values in cost/curated/megaprojects_lng_export_terminals.csv'
+    unit: ''
+  - name: verification_status
+    type: string
+    description: 'verified (figures in verified_fields are stated at source_url) or unverified'
+    unit: ''
+  - name: verified_fields
+    type: string
+    description: 'Semicolon list of columns the cited source states'
+    unit: ''
+  - name: source_locator
+    type: string
+    description: 'Table, page or quote where the source states the figure'
+    unit: ''
+  - name: source_accessed_date
+    type: string
+    description: 'Date the source page was opened (YYYY-MM-DD)'
+    unit: ''
+  - name: coord_source_url
+    type: string
+    description: 'Page that states the coordinates'
+    unit: ''
+  - name: source_note
+    type: string
+    description: 'How the row was sourced and what is not covered'
     unit: ''
   row_count: 227
   size_bytes: 32265
