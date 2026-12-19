@@ -1,0 +1,68 @@
+"""The PR fast gate (WED_FAST_GATE=1) skips slow and network tests only."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _load_root_conftest():
+    spec = importlib.util.spec_from_file_location(
+        "_fast_gate_root_conftest", REPO_ROOT / "tests/conftest.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _Item:
+    """The parts of a pytest item that the collection hook reads."""
+
+    def __init__(self, name, *markers):
+        self.nodeid = f"tests/unit/fake/test_fake.py::{name}"
+        self.markers = [getattr(pytest.mark, marker) for marker in markers]
+
+    def get_closest_marker(self, name):
+        for mark in reversed(self.markers):
+            if mark.name == name:
+                return mark
+        return None
+
+    def add_marker(self, mark):
+        self.markers.append(mark)
+
+    def skip_reason(self):
+        mark = self.get_closest_marker("skip")
+        return mark.kwargs.get("reason") if mark else None
+
+
+def _collect(monkeypatch, fast_gate):
+    conftest = _load_root_conftest()
+    monkeypatch.setattr(conftest, "_load_quarantine", lambda: {})
+    monkeypatch.setattr(conftest, "_tests_needing_absent_workbooks", frozenset)
+    if fast_gate:
+        monkeypatch.setenv("WED_FAST_GATE", "1")
+    else:
+        monkeypatch.delenv("WED_FAST_GATE", raising=False)
+    items = {
+        "plain": _Item("test_plain"),
+        "network": _Item("test_network", "network"),
+        "slow": _Item("test_slow", "nightly_only"),
+        "currency": _Item("test_currency", "artifact_currency"),
+    }
+    conftest.pytest_collection_modifyitems(config=None, items=list(items.values()))
+    return {name: item.skip_reason() for name, item in items.items()}
+
+
+def test_fast_gate_skips_network_slow_and_currency_tests(monkeypatch):
+    reasons = _collect(monkeypatch, fast_gate=True)
+    assert reasons["plain"] is None
+    assert "network test" in reasons["network"]
+    assert "slow test" in reasons["slow"]
+    assert "artifact currency" in reasons["currency"]
+
+
+def test_nightly_run_keeps_every_test(monkeypatch):
+    assert set(_collect(monkeypatch, fast_gate=False).values()) == {None}

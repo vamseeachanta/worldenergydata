@@ -33,6 +33,8 @@ WED_FAST_GATE=1 uv run pytest --no-cov -p no:cacheprovider <xdist_targets printe
 
 The full suite runs every night on main (`.github/workflows/main-full-run.yml`).
 A slow test moves to the nightly run; never skip or weaken a check to save time.
+Mark a test over 5 s `nightly_only` and a test that calls an outside host `network`
+(or stub the call); the PR run skips both and stops any test after 60 s.
 
 ## Repo rules
 

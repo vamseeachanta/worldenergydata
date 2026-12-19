@@ -117,6 +117,7 @@ class TestCostPredictorPredict:
         assert result.ci_upper_usd_mm is not None
         assert result.ci_lower_usd_mm <= result.cost_usd_mm <= result.ci_upper_usd_mm
 
+    @pytest.mark.nightly_only  # >5 s; skipped in the PR fast gate
     def test_predict_batch_returns_list(self, trained_predictor, public_dataset):
         """predict_batch() returns a list of PredictionResult of correct length."""
         subset = public_dataset[:5]
