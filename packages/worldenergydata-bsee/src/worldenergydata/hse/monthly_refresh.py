@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -38,6 +38,10 @@ from worldenergydata.hse.monthly_refresh_fetch import (
 # public server to send a large archive, short enough that an unattended
 # monthly job cannot wait without end on a stalled connection.
 REQUEST_TIMEOUT_S = 300
+
+# A manual source is stale when its newest dropped file is older than this
+# many days (monthly cadence plus a few days of slack).
+MANUAL_STALE_DAYS = 35
 
 
 @dataclass(frozen=True)
@@ -299,6 +303,33 @@ def _manual(source: SourceConfig, root: Path, manifest: dict) -> None:
         manifest["reason"] = "Download manually from " + ", ".join(source.urls)
 
 
+def _stale_manual(sources: list[dict], now: datetime | None) -> list[dict]:
+    """Name enabled manual sources with no dropped file or only an old one."""
+    current = now if now is not None else datetime.now(timezone.utc)
+    limit = timedelta(days=MANUAL_STALE_DAYS)
+    stale = []
+    for item in sources:
+        if item.get("kind") != "manual" or item["status"] not in {
+            "manual_pending",
+            "manual_present",
+        }:
+            continue
+        times = [
+            datetime.fromisoformat(f["mtime"].replace("Z", "+00:00"))
+            for f in item["files"]
+        ]
+        newest = max(times) if times else None
+        if newest is None or current - newest > limit:
+            stale.append(
+                {
+                    "source_id": item["source_id"],
+                    "newest_file_utc": _utc(newest) if newest else None,
+                    "age_days": (current - newest).days if newest else None,
+                }
+            )
+    return stale
+
+
 def _downloads(
     source: SourceConfig, fetcher: CitizenFetcher, manifest: dict, timestamp: str | None
 ) -> dict[str, bytes]:
@@ -423,6 +454,7 @@ def _run_source(
         "source_id": source.id,
         "month": month,
         "status": "success",
+        "kind": source.kind,
         "files": [],
         "authority": source.authority,
         "description": source.description,
@@ -521,6 +553,8 @@ def run_refresh(
             for s in sources
             if s["source_id"] in required and s["status"] not in passing
         ],
+        "stale_manual_sources": [] if dry_run else _stale_manual(sources, now),
+        "stale_after_days": MANUAL_STALE_DAYS,
         "started_at_utc": started,
         "finished_at_utc": _utc(now),
         "config_path": config.path,
@@ -560,6 +594,13 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{source['source_id']} {source['status']} "
             f"{source['bytes']} bytes {source['rows']} rows",
+            file=sys.stderr if args.json else sys.stdout,
+        )
+    for stale in result["stale_manual_sources"]:
+        newest = stale["newest_file_utc"] or "no file dropped"
+        print(
+            f"stale manual source {stale['source_id']}: newest file {newest} "
+            f"(limit {result['stale_after_days']} days)",
             file=sys.stderr if args.json else sys.stdout,
         )
     if args.json:
