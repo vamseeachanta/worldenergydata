@@ -207,7 +207,7 @@ def calculate_mirr(
                     "Reinvestment Rate",
                     (
                         f"{reinvestment_rate:.2%}"
-                        if reinvestment_rate
+                        if reinvestment_rate is not None
                         else "Same as discount"
                     ),
                 )
