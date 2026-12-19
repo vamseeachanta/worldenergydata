@@ -168,6 +168,14 @@ def test_deterministic_output(tmp_path):
     assert b"\r" not in first
 
 
+def test_generated_coverage_html_is_not_a_report(tmp_path):
+    module = inventory_module()
+    put(tmp_path, "reports/a.html")
+    put(tmp_path, "reports/coverage/htmlcov/index.html")
+    rows = module.classify_tree(tmp_path, BUILDER)
+    assert [row["path"] for row in rows] == ["reports/a.html"]
+
+
 def test_check_rejects_stale_csv(tmp_path, monkeypatch):
     module = inventory_module()
     target = put(tmp_path, "docs/modules/report-inventory.csv", "stale")
