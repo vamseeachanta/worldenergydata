@@ -368,9 +368,7 @@ def _casualty_count(value: Any) -> Optional[int]:
     return int(value)
 
 
-def _calc_severity(
-    fatalities: Optional[int], injuries: Optional[int]
-) -> Optional[str]:
+def _calc_severity(fatalities: Optional[int], injuries: Optional[int]) -> Optional[str]:
     """Return the severity label, or None when the counts do not establish it.
 
     One known fatality makes an incident "fatal" whatever the injury count.
