@@ -185,9 +185,12 @@ def test_escaped_text_is_decoded_and_hash_covers_supplied_bytes():
     assert meta["operator"] == 'Synthétic "Op" Ltd'
     # Re-serialising the same content gives other bytes and another digest.
     assert meta["source"]["sha256"] == hashlib.sha256(raw).hexdigest()
-    assert meta["source"]["sha256"] != hashlib.sha256(
-        json.dumps(json.loads(raw), ensure_ascii=False).encode()
-    ).hexdigest()
+    assert (
+        meta["source"]["sha256"]
+        != hashlib.sha256(
+            json.dumps(json.loads(raw), ensure_ascii=False).encode()
+        ).hexdigest()
+    )
 
 
 @pytest.mark.parametrize(
