@@ -93,3 +93,15 @@ def test_project_only_rows_match_megaproject_capacity(seed, plants, projects):
                 assert float(row["capacity_mtpa"]) == pytest.approx(
                     float(projects[tid]["CAPACITY_MTPA"])
                 )
+
+
+def test_loader_keeps_shared_id_and_field_level_sources():
+    from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
+
+    terminals = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
+    sabine = terminals["sabine_pass_lng"]
+    citation = sabine.sources[0]
+    assert citation.fields_sourced == ["capacity_mtpa", "latitude", "longitude"]
+    assert citation.access_date.isoformat() == "2026-12-17"
+    unverified = terminals["ras_laffan_lng_qat"].sources[0]
+    assert unverified.fields_sourced == []
