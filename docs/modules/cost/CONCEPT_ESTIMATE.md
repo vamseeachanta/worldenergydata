@@ -9,6 +9,7 @@ each in USD of a stated money year. It adds no cost model. It calls the
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 0 | 2026-12-19 | First version: CAPEX from the scope check, restated to any money year; OPEX and ABEX not evaluated; leave-one-out back-test. |
+| 1 | 2026-12-19 | Report the supplied table's digest during a hold-out, and ship an invented benchmark table so the documented command runs. |
 
 ## Python and command line
 
@@ -31,11 +32,14 @@ result.as_dict()
 
 ```sh
 worldenergydata cost-estimate examples/cost_estimate_invented_concept.json \
-  --benchmarks reports/cost/unit_cost_benchmarks.csv \
+  --benchmarks examples/cost_estimate_invented_benchmarks.csv \
   --indices data/modules/cost/curated/cost_component_timeseries.csv
 ```
 
-The example scope is **invented**. Input: [concept_estimate_input.schema.json](concept_estimate_input.schema.json).
+The example scope and its one-row benchmark table are **invented**; they show the
+output shape and are not engineering inputs. For a real concept, drop
+`--benchmarks` to use `reports/cost/unit_cost_benchmarks.csv` and give labels from
+that table. Input: [concept_estimate_input.schema.json](concept_estimate_input.schema.json).
 `money_year` defaults to 2026. `held_out_projects` takes benchmark ids such as
 `PROJECT:Anchor`. Labels (`host_type`, `region`, `development_type`) must match
 the benchmark table exactly; the scope check rejects an unknown host label.
@@ -51,7 +55,7 @@ or a missing table.
 | `capex.range` | One entry per metric (`capex_per_well`, `capex_per_kboed`, ...): `p10`, `p50`, `p90` in USD million, `n`, `quantity`, `comparables`, `matched_group`. Metrics are alternative whole-project ranges and must not be added. `null` when no comparables. |
 | `capex.comparables`, `capex.comparable_count` | Union of benchmark project ids used. |
 | `capex.indicative` | True with fewer than five comparables, a relaxed grouping key or an unbenchmarked quantity. |
-| `capex.sources` | Benchmark and index table paths with SHA-256 digests. |
+| `capex.sources` | Benchmark and index table paths with SHA-256 digests of those files; with a hold-out, `held_out_table_sha256` is the digest of the filtered copy that was matched. |
 | `capex.escalation` | `from_basis` (`USD_2026`), `to_year`, `factor`, `index_path`, `public_only` (always true), and the index note. |
 | `capex.limitations`, `capex.unbenchmarked_elements` | As returned by the scope check, plus hold-out and escalation notes. |
 | `opex`, `abex` | `{"status": "NOT_EVALUATED", "reason": ...}` for now. |

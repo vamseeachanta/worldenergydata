@@ -219,3 +219,34 @@ def test_cli_prints_json_and_fails_cleanly(table, tmp_path):
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 1
     assert "error" in json.loads(result.stdout)
+
+
+def test_held_out_sources_keep_the_supplied_table_digest(scope, table):
+    import hashlib
+
+    other = row(
+        host_type="fixed",
+        comparables="invented-f;invented-g;invented-h;invented-i;invented-j",
+    )
+    path = table(row(), other)
+    capex = estimate(scope, path, held_out_projects=["invented-f"])["capex"]
+    assert capex["status"] == "EVALUATED"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert capex["sources"]["benchmark_sha256"] == digest
+    assert capex["sources"]["held_out_table_sha256"] != digest
+
+
+def test_documented_example_command_runs():
+    from worldenergydata.cli.main import app
+
+    args = [
+        "cost-estimate",
+        (ROOT / "examples/cost_estimate_invented_concept.json").as_posix(),
+        "--benchmarks",
+        (ROOT / "examples/cost_estimate_invented_benchmarks.csv").as_posix(),
+        "--indices",
+        INDICES.as_posix(),
+    ]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["capex"]["status"] == "EVALUATED"

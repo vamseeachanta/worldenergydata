@@ -180,15 +180,18 @@ def _capex(
                 check = {
                     "range": None,
                     "reason": "no close comparables",
-                    "benchmark_sha256": check["benchmark_sha256"],
                     "limitations": [
                         "No benchmark row with this host label remains after hold-out."
                     ],
                 }
+    # Provenance names the supplied table; a hold-out's temporary copy is reported
+    # separately because it is deleted before this function returns.
     sources = {
         "benchmark_table": str(benchmark_path),
-        "benchmark_sha256": check.get("benchmark_sha256") or _sha256(benchmark_path),
+        "benchmark_sha256": _sha256(benchmark_path),
     }
+    if held_out and check.get("benchmark_sha256"):
+        sources["held_out_table_sha256"] = check["benchmark_sha256"]
     if check["range"] is None:
         return {
             "status": NO_COMPARABLES,

@@ -1,0 +1,2 @@
+metric,unit,water_depth_band,region,development_type,host_type,n,p10,p50,p90,indicative_only,comparables,cost_basis
+capex_per_well,USD_MM_2026/well,deep,invented_region,subsea,floating,5,10,20,30,false,invented-a;invented-b;invented-c;invented-d;invented-e,USD_2026
