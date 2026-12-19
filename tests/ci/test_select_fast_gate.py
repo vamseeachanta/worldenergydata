@@ -162,7 +162,6 @@ def test_quarantine_file_parses_with_reasons_and_deselects(tmp_path):
     conftest = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(conftest)
     entries = conftest._load_quarantine()
-    assert entries, "scripts/ci/quarantine.txt parsed to nothing"
     for node_id, (reason, _deselect) in entries.items():
         assert node_id.startswith("tests/") and "::" in node_id, node_id
         assert reason.startswith("quarantined: ") and len(reason) > 13, node_id

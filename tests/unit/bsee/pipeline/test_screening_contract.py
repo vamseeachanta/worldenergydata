@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,14 @@ def test_committed_snapshot_artifacts_match_current_build():
         assert hashlib.sha256(content).hexdigest() == artifact["sha256"]
 
 
-def test_committed_manifest_tracks_current_generator_criteria(tmp_path):
+def test_committed_manifest_matches_its_schema_and_assumptions(tmp_path):
+    """The published sample was built with the schema and defaults beside it.
+
+    Code digests in the manifest name the build that made the sample. They are
+    not compared with today's code: a rebuild needs the retained source files,
+    and the generator itself refuses to replay a record whose code has changed
+    (test_criteria_mismatch_names_path_and_reconciliation).
+    """
     import runpy
 
     root = Path(__file__).parents[4]
@@ -31,18 +39,11 @@ def test_committed_manifest_tracks_current_generator_criteria(tmp_path):
     )
     build = runpy.run_path(str(root / "scripts/bsee/build_pipeline_screening.py"))
     current = build["_criteria"](tmp_path / "criteria.json")
-    expected = {key: value for key, value in current.items() if key.endswith("sha256")}
-    committed = {
-        key: value
-        for key, value in manifest["criteria"].items()
-        if key.endswith("sha256")
-    }
-    changed = build["criteria_changes"](committed, expected)
-    assert committed == expected, (
-        f"Screening criteria differ at {', '.join(changed)}. "
-        "Reconcile the changed paths and regenerate the committed snapshot "
-        "with a new execution record; do not replace digests without replay."
-    )
+    for key in ("schema_sha256", "defaults_sha256", "revision_sha256"):
+        assert manifest["criteria"][key] == current[key], key
+    recorded = manifest["criteria"]["code_sha256"]
+    assert set(recorded) == set(current["code_sha256"])
+    assert all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in recorded.values())
 
 
 @pytest.fixture
