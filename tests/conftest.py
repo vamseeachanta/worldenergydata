@@ -536,9 +536,9 @@ def pytest_runtestloop(session):
         yield
         return
     tracker = _get_performance_tracker(session.config)
-    # Keep one connection open per worker. Otherwise SQLite checkpoints and
-    # deletes the WAL on the last close after every single test.
-    with tracker.db._get_connection():
+    # Write every record of this worker through one open connection. Opening one
+    # per test took about 8 ms, and SQLite then checkpointed the WAL each time.
+    with tracker.db.session():
         yield
 
 
