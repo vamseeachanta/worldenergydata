@@ -308,6 +308,7 @@ modules:
       module_present: true
       datasets: 14
       sample_only: true
+      # Correction 2026-12-19 (#2344): the three incident CSVs are invented sample rows (now synthetic/synthetic_*), not real incidents.
       notable: "fatality_incidents.csv 20 rows; foundering_incidents.csv 15 rows; hatch_incidents.csv 30 rows; plus JSON manifests"
     scheduler:
       manifest_in_scheduler: false

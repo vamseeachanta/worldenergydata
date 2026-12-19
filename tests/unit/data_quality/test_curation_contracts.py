@@ -172,9 +172,9 @@ def test_rigid_jumper_ratings_stay_below_yield_pressure():
     assert (jumpers["PRESSURE_RATING_PSI"] < yield_pressure).all()
 
 
-def test_invented_incidents_are_labelled_where_they_are_kept_and_published():
-    folder = MODULES / "marine_safety" / "input"
+def test_invented_incidents_are_labelled_and_nothing_publishes_them():
+    folder = MODULES / "marine_safety" / "synthetic"
     assert "not real" in (folder / "README.md").read_text(encoding="utf-8")
+    # The hurricane mooring infographic built on them was withdrawn (#2344).
     reports = ROOT / "reports" / "modules" / "marketing"
-    for page in reports.glob("hurricane_mooring_risk_avoidance_infographic*.html"):
-        assert "invented sample data" in page.read_text(encoding="utf-8"), page.name
+    assert not list(reports.glob("*hurricane_mooring*"))
