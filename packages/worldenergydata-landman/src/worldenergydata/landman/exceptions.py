@@ -45,6 +45,18 @@ class ProviderError(LandmanError):
 
     default_code = "PROVIDER_ERROR"
 
+    @classmethod
+    def unavailable(
+        cls, provider: str, reason: str, cause: Optional[Exception] = None
+    ) -> "ProviderError":
+        """Create the error for a provider that cannot be used."""
+        return cls(
+            message=f"Provider '{provider}' is unavailable: {reason}",
+            error_code="PROVIDER_UNAVAILABLE",
+            details={"provider": provider, "reason": reason},
+            cause=cause,
+        )
+
 
 class StateNotSupportedError(ProviderError):
     """Raised when a state is not supported by the provider."""

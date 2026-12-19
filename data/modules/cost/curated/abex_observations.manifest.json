@@ -1,0 +1,25 @@
+{
+  "bsee_lease_count": 369,
+  "bsee_row_count": 2169,
+  "retrieved_date": "2026-12-14",
+  "row_count": 2200,
+  "sha256": "7c322df54576b00050676060ca6ad6c54772745d5f248a15e9b94e65a13a448e",
+  "sources": {
+    "decomcost": {
+      "sha256": "08e08611c0bf32cc2161321dc00106eb1a1fe5bcf6d9d4188389018d1b2954e7",
+      "url": "https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip"
+    },
+    "fieldreserves_master": {
+      "sha256": "a58c829fefbcfd2cb0e1cdf9089fc323d9d7eaf3c93bac8d2bcdaf73877c71b8",
+      "url": "https://www.data.boem.gov/FieldReserves/Files/mastdatadelimit.zip"
+    },
+    "permits": {
+      "sha256": "ad31ae62dbc5d099a47536496d6288669e340dd778f989e1c5e131711b6d6ed3",
+      "url": "https://www.data.bsee.gov/Pipeline/Files/PipePermRawData.zip"
+    },
+    "platstruc": {
+      "sha256": "c0920a4e930747c5ad208b2370604aa88b3c60574fdf91c0bf9ceb75c12df577",
+      "url": "https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip"
+    }
+  }
+}

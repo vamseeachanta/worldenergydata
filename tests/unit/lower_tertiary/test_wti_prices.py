@@ -382,10 +382,9 @@ class TestLocalSnapshot:
 class TestWtiInputGuard:
     @pytest.fixture
     def loader(self) -> Callable[[str | None], pd.DataFrame]:
-        path = Path(wti_prices.__file__).resolve().parents[5] / (
-            "docs/modules/bsee/analysis/production/FDAS_V30/"
-            "ogora_to_chronological.py"
-        )
+        from worldenergydata.private_data import fdas_v30_dir
+
+        path = fdas_v30_dir() / "ogora_to_chronological.py"
         return cast(
             Callable[[str | None], pd.DataFrame],
             runpy.run_path(str(path))["load_wti_monthly"],
@@ -414,11 +413,11 @@ class TestProvenance:
         metadata = json.loads(note.split("```json\n", 1)[1].split("\n```", 1)[0])
         reconstructed = snapshot.read_bytes().replace(b"\n", b"\r\n")
         expected_hash = (
-            "c45da80c522345e9c6e4631cf6dfe566b49099ec4ceba284671c110703d15473"
+            "e2c62281ec354402de16ad4673edb69512331a8e4eaec848d991bc1f6f984700"
         )
         assert hashlib.sha256(reconstructed).hexdigest() == expected_hash
         assert metadata["mirror_snapshot"]["sha256"] == expected_hash
-        assert len(reconstructed) == metadata["mirror_snapshot"]["size_bytes"] == 8786
+        assert len(reconstructed) == metadata["mirror_snapshot"]["size_bytes"] == 8823
 
     def test_emitter_establishes_real_content_identity(self) -> None:
         snapshot = wti_prices.LOCAL_SNAPSHOT_PATH
@@ -426,7 +425,7 @@ class TestProvenance:
         metadata = json.loads(note.split("```json\n", 1)[1].split("\n```", 1)[0])
         result = wti_prices.emit_wti_provenance(snapshot.read_bytes(), metadata)
         assert "content-identical; line endings normalised" in result
-        assert "removal of 490 CR bytes" in result
+        assert "removal of 492 CR bytes" in result
 
     @pytest.mark.parametrize("invalid", ["hash", "size", "missing"])
     def test_emitter_does_not_assert_unestablished_identity(self, invalid: str) -> None:
@@ -463,7 +462,7 @@ class TestProvenance:
             json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         sidecar = snapshot.with_suffix(".PROVENANCE.md").read_text()
-        assert len(rows) - 1 == 489
+        assert len(rows) - 1 == 491
         assert f"({len(rows) - 1} rows)" in sidecar
         assert f"Parsed-values SHA-256 as retrieved: `{digest}`" in sidecar
         assert f"Parsed-values SHA-256 as committed: `{digest}`" in sidecar
@@ -547,3 +546,26 @@ class TestBoundedMirrorFetch:
         assert "https://api.github.com/repositories/574746314" in (
             calls[0]["headers"]["User-Agent"]
         )
+
+
+def test_fred_failure_log_never_carries_the_key(monkeypatch, caplog):
+    """An HTTP error from requests quotes the full URL, key included (#431)."""
+    import requests
+
+    from worldenergydata.lower_tertiary import wti_prices
+
+    key = "synthetic-fred-key"
+    monkeypatch.setenv("FRED_API_KEY", key)
+
+    def refuse(url, *, params, timeout):
+        response = requests.Response()
+        response.status_code = 403
+        response.url = requests.Request("GET", url, params=params).prepare().url
+        return response
+
+    monkeypatch.setattr(wti_prices.requests, "get", refuse)
+    after, through = pd.Timestamp("2026-01-01"), pd.Timestamp("2026-02-01")
+    with caplog.at_level("DEBUG"):
+        assert wti_prices._fetch_fred_prices(after, through) is None
+    assert key not in caplog.text
+    assert "HTTPError (HTTP status 403)" in caplog.text

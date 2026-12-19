@@ -9,7 +9,7 @@ from typing import Any
 
 import pandas as pd
 
-ACE_BSEE_BIN_ROOT = Path("external-data/modules/bsee/bin")
+ACE_BSEE_BIN_ROOT = Path("/mnt/ace/worldenergydata/data/modules/bsee/bin")
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ class FieldInfrastructureError(ValueError):
 def default_bsee_bin_root() -> Path:
     """Return the preferred local BSEE bin root.
 
-    The mounted `external-data` tier is preferred because it carries the large
+    The mounted `/mnt/ace` tier is preferred because it carries the large
     downloaded BSEE binary tables. The repo-local data resolver remains the
     fallback for developer and CI environments.
     """
@@ -54,7 +54,7 @@ def build_field_infrastructure_bundle(
     Args:
         query: Field name, field code, or lease number.
         data_root: Directory containing BSEE bin subdirectories. Defaults to
-            `external-data/modules/bsee/bin` when available.
+            `/mnt/ace/worldenergydata/data/modules/bsee/bin` when available.
     """
     root = Path(data_root) if data_root is not None else default_bsee_bin_root()
     deepqual = _read_table(root, "deepqual/mv_deep_water_field_leases.bin")

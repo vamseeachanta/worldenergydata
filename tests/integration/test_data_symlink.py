@@ -3,7 +3,7 @@
 These tests verify the partial-symlink data architecture introduced by #359:
 - Git repo holds smaller modules in-tree (BSEE current, paleowells,
   marine_safety, vessel_hull_models, schemas, catalogs — ~389 MB total)
-- external-data/ holds the bulk relocated subtrees
+- /mnt/ace/worldenergydata/data/ holds the bulk relocated subtrees
   (HSE raw 6.7 GB, BSEE bin 2.5 GB, BSEE zip 230 MB)
 - scripts/setup-data-link.sh wires the relocated subtrees as PER-PATH
   symlinks INSIDE the repo's data/ tree (NOT a whole-tree symlink — that
@@ -38,7 +38,7 @@ from worldenergydata.common.data_resolver import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 SETUP_SCRIPT = PROJECT_ROOT / "scripts" / "setup-data-link.sh"
-EXTERNAL_DATA = PROJECT_ROOT / "external-data"
+ACE_MOUNT = Path("/mnt/ace/worldenergydata")
 
 # The three relocated subtrees per RELOCATION-LOG.md (2026-03-24).
 # Each (repo_path, ace_path) pair: repo_path is where the symlink lives,
@@ -46,37 +46,37 @@ EXTERNAL_DATA = PROJECT_ROOT / "external-data"
 RELOCATED_SUBTREES = [
     (
         DATA_DIR / "modules" / "bsee" / "bin",
-        EXTERNAL_DATA / "modules" / "bsee" / "bin",
+        ACE_MOUNT / "data" / "modules" / "bsee" / "bin",
     ),
     (
         DATA_DIR / "modules" / "bsee" / "zip",
-        EXTERNAL_DATA / "modules" / "bsee" / "zip",
+        ACE_MOUNT / "data" / "modules" / "bsee" / "zip",
     ),
     (
         DATA_DIR / "modules" / "hse" / "raw",
-        EXTERNAL_DATA / "modules" / "hse" / "raw",
+        ACE_MOUNT / "data" / "modules" / "hse" / "raw",
     ),
 ]
 
-_ace_mount_exists = EXTERNAL_DATA.exists()
+_ace_mount_exists = ACE_MOUNT.exists()
 _all_relocated_links_present = all(p.is_symlink() for p, _ in RELOCATED_SUBTREES)
 
 
 def _require_symlink_or_skip():
     """Distinguish legitimate skip from deployment drift.
 
-    Skip when external-data isn't mounted on this host (e.g., CI without the mount).
-    FAIL when external-data IS present but the per-subtree symlinks aren't wired —
+    Skip when /mnt/ace isn't mounted on this host (e.g., CI without the mount).
+    FAIL when /mnt/ace IS present but the per-subtree symlinks aren't wired —
     that's the bug pattern from #298/#359/#368: precondition-skipif silently
-    masking a broken deployment. external-data data exists, the catalog claims it's
+    masking a broken deployment. /mnt/ace data exists, the catalog claims it's
     reachable, but the symlink wiring was never done.
     """
     if not _ace_mount_exists:
-        pytest.skip("external-data mount not present on this host")
+        pytest.skip("/mnt/ace mount not present on this host")
     missing = [str(p) for p, _ in RELOCATED_SUBTREES if not p.is_symlink()]
     if missing:
         pytest.fail(
-            f"Drift detected: {EXTERNAL_DATA} exists but per-subtree symlinks are "
+            f"Drift detected: {ACE_MOUNT} exists but per-subtree symlinks are "
             f"missing at: {missing}. Run scripts/setup-data-link.sh. "
             f"See #359 for context."
         )
@@ -103,13 +103,13 @@ def test_setup_data_link_script_exists():
 
 
 # ---------------------------------------------------------------------------
-# b) Relocated subtrees resolve through per-path symlinks to external-data
+# b) Relocated subtrees resolve through per-path symlinks to /mnt/ace
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.integration
 def test_relocated_subtrees_resolve_to_ace():
-    """Each per-subtree symlink resolves to its external-data counterpart."""
+    """Each per-subtree symlink resolves to its /mnt/ace counterpart."""
     _require_symlink_or_skip()
     for link, expected_target in RELOCATED_SUBTREES:
         assert link.is_symlink(), f"{link} is not a symlink"
@@ -157,7 +157,7 @@ def test_bsee_bin_accessible_via_symlink():
     """BSEE binary subtree (relocated) is reachable AND non-empty.
 
     Targets data/modules/bsee/bin/ specifically — checking get_module_data('bsee')
-    alone would pass even with NO external-data mounted because bsee/ has in-repo
+    alone would pass even with NO /mnt/ace mounted because bsee/ has in-repo
     children (current/, paleowells/, schema.yaml, etc.). The point of this
     test is that the RELOCATED subtree is wired correctly.
     """
@@ -179,7 +179,7 @@ def test_hse_raw_accessible_via_symlink():
 
     Targets data/modules/hse/raw/ specifically. get_module_data('hse')
     alone has the in-repo hse_incidents.db + schema.yaml siblings, so a
-    looser check would pass even when external-data isn't mounted. The relocated
+    looser check would pass even when /mnt/ace isn't mounted. The relocated
     subtree is what this test gates on.
     """
     _require_symlink_or_skip()

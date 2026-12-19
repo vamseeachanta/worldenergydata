@@ -99,7 +99,7 @@ layer and covered by fixture tests.
 ## Deliverable
 
 The deliverable will refresh official Texas RRC GoDrive directory datasets into
-`external-data/modules/texas_rrc` with deterministic selection
+`/mnt/ace/worldenergydata/data/modules/texas_rrc` with deterministic selection
 rules, no repo-local raw output, atomic batch promotion, and manifests that can
 support downstream well lifecycle, GIS, production, field development, and
 architecture analysis.
@@ -361,7 +361,7 @@ PYTHONPATH="$(printf '%s:' packages/*/src)src" \
 python -m worldenergydata.cli.main texas-rrc refresh \
   --source well_gis_layers \
   --dry-run \
-  --output-root external-data/modules/texas_rrc
+  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc
 ```
 
 The live smoke will list the official row count and selected files without
@@ -377,7 +377,7 @@ downloading raw data.
 - CLI dry-run will show directory fanout count and selected files without
   downloads.
 - Refresh will write raw files only under
-  `external-data/modules/texas_rrc`.
+  `/mnt/ace/worldenergydata/data/modules/texas_rrc`.
 - A failed batch will not leave valid-looking partial data in the final raw
   directory.
 - Multi-file manifests will include per-file checksum, byte size, effective

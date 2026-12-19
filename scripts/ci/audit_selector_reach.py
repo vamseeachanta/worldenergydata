@@ -130,9 +130,11 @@ def audit(root: Path) -> dict:
     """
     selector = load_selector()
     tracked = _tracked_files(root)
+    # The tree does not change during an audit, so every path shares one import scan.
+    graph = selector.dependency_graph(root)
     tests = []
     for path in test_files(root):
-        result = selector.select([path], root)
+        result = selector.select([path], root, graph=graph)
         targets = result["xdist"] + result["seq"]
         tests.append(
             {
@@ -172,7 +174,7 @@ def audit(root: Path) -> dict:
             for p in _inventory_files(root, base)
             if tracked is None or p.relative_to(root).as_posix() in tracked
         )
-        selections = [selector.select([path], root) for path in paths]
+        selections = [selector.select([path], root, graph=graph) for path in paths]
         targets = sorted({t for s in selections for t in s["xdist"] + s["seq"]})
         sources.append(
             {

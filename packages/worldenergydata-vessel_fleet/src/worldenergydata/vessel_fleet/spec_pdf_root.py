@@ -5,7 +5,7 @@ from pathlib import Path
 
 SPEC_PDF_ROOT_ENV = "WORLDENERGYDATA_SPEC_PDF_ROOT"
 _DEFAULT_SPEC_PDF_ROOT = Path(
-    "external-data/modules/vessel_fleet/raw/spec_pdfs"
+    "/mnt/ace/worldenergydata/data/modules/vessel_fleet/raw/spec_pdfs"
 )
 
 

@@ -123,7 +123,7 @@ examples/marine_safety/
 
 ```bash
 # Install the worldenergydata package
-cd .
+cd /mnt/github/workspace-hub/worldenergydata
 pip install -e .
 ```
 

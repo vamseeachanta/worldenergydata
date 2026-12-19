@@ -22,6 +22,7 @@ from typing import Tuple
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 # Disable pandas pyarrow string inference which causes issues with column creation
@@ -340,6 +341,7 @@ def run_extreme_value_analysis(
     return_periods: list[int] = None,
     seed: int = 42,
     verbose: bool = True,
+    n_bootstrap: int = 100,
 ) -> Tuple[pd.DataFrame, dict, dict]:
     """
     Run complete extreme value analysis workflow.
@@ -349,6 +351,7 @@ def run_extreme_value_analysis(
         return_periods: Return periods to calculate
         seed: Random seed for reproducibility
         verbose: Whether to print formatted results
+        n_bootstrap: Bootstrap samples per return period
 
     Returns:
         Tuple of (results_df, data_summary, fit_assessment)
@@ -366,7 +369,7 @@ def run_extreme_value_analysis(
     shape, loc, scale = fit_gev_distribution(annual_max)
 
     # Step 4: Calculate return periods
-    results_df = calculate_return_periods_table(annual_max, return_periods)
+    results_df = calculate_return_periods_table(annual_max, return_periods, n_bootstrap)
 
     # Prepare summaries
     data_summary = {
@@ -389,6 +392,11 @@ def run_extreme_value_analysis(
 # ============================================================================
 # PYTEST TEST FUNCTIONS
 # ============================================================================
+
+
+# Structure and seeding do not depend on the sample count; the interval-ordering
+# test keeps the full 100.
+N_BOOTSTRAP_FAST = 20
 
 
 class TestExtremeValueAnalysis:
@@ -456,7 +464,9 @@ class TestExtremeValueAnalysis:
         """Test return periods table has correct structure."""
         df = generate_synthetic_wave_data(n_years=10, seed=42)
         annual_max = extract_annual_maxima(df)
-        results = calculate_return_periods_table(annual_max, [1, 10, 100])
+        results = calculate_return_periods_table(
+            annual_max, [1, 10, 100], N_BOOTSTRAP_FAST
+        )
 
         assert len(results) == 3
         assert "Return Period (years)" in results.columns
@@ -493,7 +503,11 @@ class TestExtremeValueAnalysis:
     def test_full_analysis_workflow(self):
         """Test complete analysis workflow runs without error."""
         results_df, data_summary, fit_assessment = run_extreme_value_analysis(
-            n_years=5, return_periods=[1, 10, 100], seed=42, verbose=False
+            n_years=5,
+            return_periods=[1, 10, 100],
+            seed=42,
+            verbose=False,
+            n_bootstrap=N_BOOTSTRAP_FAST,
         )
 
         assert len(results_df) == 3
@@ -502,15 +516,39 @@ class TestExtremeValueAnalysis:
 
     def test_reproducibility_with_seed(self):
         """Test that results are reproducible with same seed."""
-        results1, _, _ = run_extreme_value_analysis(n_years=5, seed=123, verbose=False)
-        results2, _, _ = run_extreme_value_analysis(n_years=5, seed=123, verbose=False)
+        results1, _, _ = run_extreme_value_analysis(
+            n_years=5,
+            return_periods=[10, 100],
+            seed=123,
+            verbose=False,
+            n_bootstrap=N_BOOTSTRAP_FAST,
+        )
+        results2, _, _ = run_extreme_value_analysis(
+            n_years=5,
+            return_periods=[10, 100],
+            seed=123,
+            verbose=False,
+            n_bootstrap=N_BOOTSTRAP_FAST,
+        )
 
         pd.testing.assert_frame_equal(results1, results2)
 
     def test_different_seeds_produce_different_results(self):
         """Test that different seeds produce different results."""
-        results1, _, _ = run_extreme_value_analysis(n_years=5, seed=123, verbose=False)
-        results2, _, _ = run_extreme_value_analysis(n_years=5, seed=456, verbose=False)
+        results1, _, _ = run_extreme_value_analysis(
+            n_years=5,
+            return_periods=[10, 100],
+            seed=123,
+            verbose=False,
+            n_bootstrap=N_BOOTSTRAP_FAST,
+        )
+        results2, _, _ = run_extreme_value_analysis(
+            n_years=5,
+            return_periods=[10, 100],
+            seed=456,
+            verbose=False,
+            n_bootstrap=N_BOOTSTRAP_FAST,
+        )
 
         # Results should differ
         assert not results1["Hs (m)"].equals(results2["Hs (m)"])

@@ -1,7 +1,7 @@
 # Texas RRC Source Catalog
 
 This catalog defines the first onshore pilot for `worldenergydata`: Texas RRC
-field-development data stored under `external-data`. Official Texas RRC datasets are
+field-development data stored under `/mnt/ace`. Official Texas RRC datasets are
 the durable source of record. PatchOps and RRC EWA web-form queries are
 validation and query-prototyping surfaces.
 
@@ -19,6 +19,18 @@ validation and query-prototyping surfaces.
 | `field_lease_operator` | Field, lease, operator, P-4, docket, and organization context | Source-specific | Mixed | Partial |
 | `rrc_ewa_lease_query_validation` | API-to-lease lookup and specific lease production query validation | Service-managed | Web form/CSV | Validation only |
 | `patchops_rrc_validation` | RRC well, production, and pipeline query validation | Service-managed | MCP/PostGIS tools | Validation only |
+
+## Wellbore File Selection
+
+RRC lists one wellbore file per month, dated in its name, beside an undated
+`OG_WELLBORE_EWA_Report.csv` that it last changed on 2 December 2020. Until
+18 December 2026 the refresh took the undated file, so every snapshot held wells
+only to November 2020. It now takes the newest dated file and records that name
+as `remote_filename` in the snapshot manifest. The local file name is unchanged,
+so a refresh replaces the old snapshot.
+
+A wellbore manifest without `remote_filename` points to the 2020 file. Refresh it
+and rebuild the lifecycle spine, field metrics and pressure outputs made from it.
 
 ## Partial-Source Caveats
 

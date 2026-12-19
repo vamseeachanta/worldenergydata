@@ -1,0 +1,127 @@
+SERIES,SCOPE,PERIOD,VALUE,UNIT,PROVENANCE,SOURCE_ID,NOTE
+exports_volume,United States,2016,186841,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2017,707542,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2018,1083118,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2019,1819547,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2020,2389963,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2021,3560818,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2022,3865643,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2023,4343027,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2024,4367170,MMcf,sourced,eia_n9133us2,
+exports_volume,United States,2025,5508984,MMcf,sourced,eia_n9133us2,
+exports_rate,United States,2025,15.1,Bcf/d,sourced,eia_tie_67864,
+exports_rate,United States,2026H1,17.4,Bcf/d,sourced,eia_tie_68064,
+exports_rate_forecast,United States,2026,17.7,Bcf/d,sourced,eia_steo_2026_12,STEO December 2026
+exports_rate_forecast,United States,2027,19.2,Bcf/d,sourced,eia_steo_2026_12,STEO December 2026
+capacity_additions,United States,2025-2029,13.9,Bcf/d,sourced,eia_tie_66384,planned additions North America outlook
+capacity_under_construction_2025_fids,United States,2025,7.2,Bcf/d,sourced,eia_tie_67264,four FIDs in 2025
+world_trade,World,2023,401.42,Mt,sourced,igu_wlr_2024,
+world_trade,World,2024,411.24,Mt,sourced,igu_wlr_2025,
+world_trade,World,2025,436.98,Mt,sourced,igu_wlr_2026,
+world_trade,World,2025,428,Mt,sourced,giignl_2026,GIIGNL measure; differs from IGU
+exports_mass,United States,2023,84.53,Mt,sourced,igu_wlr_2025,
+exports_mass,United States,2024,88.42,Mt,sourced,igu_wlr_2026,
+exports_mass,Australia,2024,81.04,Mt,sourced,igu_wlr_2025,
+exports_mass,Qatar,2024,77.23,Mt,sourced,igu_wlr_2025,
+exports_mass,Russia,2024,33.53,Mt,sourced,igu_wlr_2025,
+exports_mass,United States,2025,110.74,Mt,sourced,igu_wlr_2026,Figure 3.1
+exports_mass,Qatar,2025,81.5,Mt,sourced,igu_wlr_2026,Figure 3.1
+exports_mass,Australia,2025,80.3,Mt,sourced,igu_wlr_2026,Figure 3.1
+exports_mass,Russia,2025,30.5,Mt,sourced,igu_wlr_2026,Figure 3.1
+us_share_of_world_exports,United States,2025,26,%,sourced,eia_tie_67864,
+us_share_of_world_exports,United States,2024,21,%,sourced,eia_tie_67864,
+spot_share_of_trade,World,2025,35,%,sourced,giignl_2026,contracts of 4 years or less
+spas_signed_volume,World,2025,71.6,Mtpa,sourced,giignl_2026,83 long-term SPAs
+capacity_sanctioned,World,2025,68.4,Mtpa,sourced,igu_wlr_2026,
+capacity_under_construction_or_approved,World,2025,234.3,Mtpa,sourced,igu_wlr_2026,47.8% in the US
+exports_by_destination,Netherlands,2025,645838,MMcf,sourced,eia_poe_destination,
+exports_by_destination,France,2025,533054,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Egypt,2025,435314,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Spain,2025,373117,MMcf,sourced,eia_poe_destination,
+exports_by_destination,United Kingdom,2025,372214,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Turkiye,2025,362921,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Germany,2025,355838,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Italy,2025,352513,MMcf,sourced,eia_poe_destination,
+exports_by_destination,South Korea,2025,250461,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Poland,2025,229442,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Netherlands,2024,463769,MMcf,sourced,eia_poe_destination,
+exports_by_destination,France,2024,354824,MMcf,sourced,eia_poe_destination,
+exports_by_destination,Japan,2024,335944,MMcf,sourced,eia_poe_destination,
+exports_by_destination,South Korea,2024,289232,MMcf,sourced,eia_poe_destination,
+exports_by_destination,India,2024,256045,MMcf,sourced,eia_poe_destination,
+exports_by_destination,China,2024,212837,MMcf,sourced,eia_poe_destination,
+exports_by_destination,China,2025,546,MMcf,sourced,eia_poe_destination,
+exports_share_by_region,Europe,2024,53.0,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Asia,2024,33.2,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Middle East and Africa,2024,4.7,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Americas,2024,9.2,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Europe,2025,68.4,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Asia,2025,16.3,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Middle East and Africa,2025,9.3,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Americas,2025,6.0,%,derived,eia_poe_destination,sum of destination-country rows by region
+exports_share_by_region,Europe,2025-01..11,68,%,sourced,eia_tie_67224,EIA statement
+price_henry_hub,United States,2023,2.53,USD/MMBtu,sourced,eia_rngwhhd,
+price_henry_hub,United States,2024,2.19,USD/MMBtu,sourced,eia_rngwhhd,
+price_henry_hub,United States,2025,3.52,USD/MMBtu,sourced,eia_rngwhhd,
+price_henry_hub_forecast,United States,2026,3.42,USD/MMBtu,sourced,eia_steo_2026_12,
+price_henry_hub_forecast,United States,2027,2.91,USD/MMBtu,sourced,eia_steo_2026_12,
+price_us_lng_export,United States,2016,4.71,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2017,4.69,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2018,5.2,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2019,5.21,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2020,5.64,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2021,7.62,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2022,12.24,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2023,7.57,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2024,6.41,USD/Mcf,sourced,eia_n9133us3,
+price_us_lng_export,United States,2025,7.92,USD/Mcf,sourced,eia_n9133us3,
+price_ttf,Europe,2023,13.11,USD/MMBtu,sourced,wb_pink_2026_01,
+price_lng_japan_cif,Japan,2023,14.39,USD/MMBtu,sourced,wb_pink_2026_01,
+price_ttf,Europe,2024,10.96,USD/MMBtu,sourced,wb_pink_2026_01,
+price_lng_japan_cif,Japan,2024,12.85,USD/MMBtu,sourced,wb_pink_2026_01,
+price_ttf,Europe,2025,11.96,USD/MMBtu,sourced,wb_pink_2026_01,
+price_lng_japan_cif,Japan,2025,12.02,USD/MMBtu,sourced,wb_pink_2026_01,
+price_jkm,North East Asia,2025,12.16,USD/MMBtu,sourced,igu_wlr_2026,
+price_ttf,Europe,2026H1,14.74,USD/MMBtu,sourced,eia_tie_68064,
+price_jkm,North East Asia,2026H1,15.56,USD/MMBtu,sourced,eia_tie_68064,
+fleet_vessels,World,2025,899,vessels,sourced,giignl_2026,all LNG tankers incl. 54 FSRUs and 82 bunkering and small-scale
+fleet_capacity,World,2025,136,million m3,sourced,giignl_2026,
+fleet_vessels_active_carriers,World,2025,804,vessels,sourced,igu_wlr_2026,incl. 49 FSRUs and 11 FSUs
+fleet_vessels_active_carriers,World,2024,742,vessels,sourced,igu_wlr_2025,
+orderbook_vessels,World,2025,343,vessels,sourced,giignl_2026,"55 million m3, 42% of fleet capacity"
+deliveries_vessels,World,2025,79,vessels,sourced,giignl_2026,"average 175,586 m3"
+voyages,World,2025,6870,voyages,sourced,igu_wlr_2026,
+newbuild_price,South Korea,2025,250,USD million,sourced,igu_wlr_2026,"174,000 m3 two-stroke, about USD 250 to 255 million"
+newbuild_size,World,2025,174000,m3,sourced,igu_wlr_2026,most common newbuild size
+charter_rate,Atlantic and Pacific,2025-10..11,60000,USD/day,sourced,igu_wlr_2026,"two-stroke spot, above this level; peaks above 100,000"
+charter_rate,East of Suez,2025,90400,USD/day,sourced,igu_wlr_2026,"2025 peak, X-DF/ME-GI"
+charter_rate,Atlantic and Pacific,2026-03-05,300000,USD/day,sourced,igu_wlr_2026,peak after Hormuz disruption
+charter_rate,Atlantic and Pacific,2026-02,14250,USD/day,sourced,igu_wlr_2026,early February 2026
+voyage_days_us_gulf_to_japan,Panama,2026,29,days,sourced,igu_wlr_2026,Sabine Pass to Kawasaki
+voyage_days_us_gulf_to_japan,Suez,2026,45,days,sourced,igu_wlr_2026,Sabine Pass to Kawasaki
+voyage_days_us_gulf_to_japan,Cape of Good Hope,2026,49,days,sourced,igu_wlr_2026,Sabine Pass to Kawasaki
+voyage_days_us_gulf_to_japan,Panama,2016,20,days,sourced,eia_tie_26892,
+voyage_days_us_gulf_to_japan,Suez,2016,31,days,sourced,eia_tie_26892,
+voyage_days_us_gulf_to_japan,Cape of Good Hope,2016,34,days,sourced,eia_tie_26892,
+panama_transit_cost,Panama,2016,0.2,USD/MMBtu,sourced,eia_tie_26892,"round trip, average 3.5 Bcf carrier"
+boil_off_rate,World,2026,0.1,%/day,sourced,igu_wlr_2026,"new membrane carriers laden, usually below"
+fixed_fee,Sabine Pass lowest,2014,2.25,USD/MMBtu,sourced,spl_10k_2014,"BG, lowest"
+fixed_fee,Sabine Pass highest,2014,3.0,USD/MMBtu,sourced,spl_10k_2014,"KOGAS, GAIL, Total, Centrica"
+fixed_fee_revenue,Sabine Pass T1-4,2014,2.3,USD billion/yr,sourced,spl_10k_2014,
+fixed_fee,IGU assumption,2026,2.75,USD/MMBtu,sourced,igu_wlr_2026,HH*115% + 2.75
+hh_multiplier,Cheniere,2025,115,% of Henry Hub,sourced,cheniere_10k_2025,
+om_expense,Cheniere,2025,1966,USD million,sourced,cheniere_10k_2025,
+om_expense,Cheniere,2024,1857,USD million,sourced,cheniere_10k_2025,
+lng_loaded,Cheniere,2025,2424,TBtu,sourced,cheniere_10k_2025,volumes loaded and recognized; the operational volumes line reads about 2400
+lng_loaded,Cheniere,2024,2327,TBtu,sourced,cheniere_10k_2025,
+om_expense,Venture Global,2025,975,USD million,sourced,vg_q4_2025,
+om_expense,Venture Global,2024,589,USD million,sourced,vg_q4_2025,
+lng_exported,Venture Global,2025,1415.4,TBtu,sourced,vg_q4_2025,380 cargoes
+lng_exported,Venture Global,2024,508.4,TBtu,sourced,vg_q4_2025,Plaquemines ramp-up
+fuel_share_of_feed,United States,2023,14,%,sourced,eia_tie_57261,
+fuel_share_of_feed_range_low,United States,2024,7,%,sourced,eia_lng_explained,
+fuel_share_of_feed_range_high,United States,2024,15,%,sourced,eia_lng_explained,
+levelised_liquefaction_cost,World operating,2026,2.86,USD/MMBtu,sourced,gecf_2026_05,"capex and opex, no gas"
+levelised_liquefaction_cost,North America operating,2026,2.56,USD/MMBtu,sourced,gecf_2026_05,median
+levelised_liquefaction_cost,World under construction,2026,2.76,USD/MMBtu,sourced,gecf_2026_05,
+levelised_liquefaction_cost,World proposed,2026,4.25,USD/MMBtu,sourced,gecf_2026_05,

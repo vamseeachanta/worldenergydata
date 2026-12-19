@@ -116,7 +116,8 @@ class RawSnapshotRefresher:
     ) -> SnapshotManifest:
         retrieved_at = self._timestamp()
         plan = self.discover_directory_source(source_id, selection, rows_per_page)
-        staging = plan.target_path / f".staging-{source_id}-{retrieved_at}"
+        stamp = retrieved_at.replace(":", "")  # Windows refuses colons in names
+        staging = plan.target_path / f".staging-{source_id}-{stamp}"
         try:
             artifacts = download_directory_files(
                 plan,
@@ -175,10 +176,12 @@ class RawSnapshotRefresher:
             )
             if not download_godrive_file_to:
                 raise ValueError("Transport does not support official GoDrive files")
+            pattern = self.catalog[plan.source_id].get("remote_filename_pattern")
             artifact = download_godrive_file_to(
                 plan.download_url,
                 part_path,
                 plan.target_path.name,
+                **({"dated_pattern": pattern} if pattern else {}),
             )
             self._validate_artifact(artifact)
             return artifact
@@ -231,6 +234,7 @@ class RawSnapshotRefresher:
             checksum_sha256=artifact.checksum_sha256,
             byte_size=artifact.byte_size,
             status="downloaded",
+            remote_filename=artifact.remote_filename,
         )
         self._write_manifest(manifest)
         return manifest
@@ -355,13 +359,7 @@ class RawSnapshotRefresher:
 
     def _reject_repo_output_root(self) -> None:
         repo_root = self._find_repo_root(Path(__file__).resolve())
-        if repo_root is None:
-            return
-        resolved = self.output_root.resolve()
-        # The git-ignored external-data tier is the portable off-repo store.
-        if resolved.is_relative_to((repo_root / "external-data").resolve()):
-            return
-        if resolved.is_relative_to(repo_root):
+        if repo_root and self.output_root.resolve().is_relative_to(repo_root):
             raise ValueError("Raw refresh output_root must not be inside git worktree")
 
     @staticmethod

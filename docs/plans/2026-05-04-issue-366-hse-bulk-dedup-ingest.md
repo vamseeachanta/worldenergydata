@@ -3,10 +3,10 @@
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/366
 **Status:** plan-review
 **Tier:** T3 (large-data ingest pipeline)
-**Data location:** `external-data/modules/hse/raw/`
+**Data location:** `/mnt/ace/worldenergydata/data/modules/hse/raw/`
 
 ## Context
-6.8 GB of HSE data at `external-data`:
+6.8 GB of HSE data at `/mnt/ace`:
 - OSHA violations: 11 fragmented CSVs (91–163 MB each), ~7M rows, oil & gas subset
 - Freshness: 2026-02-10 (stale)
 
@@ -14,7 +14,7 @@
 
 ### Task 1 — Inventory and assess data quality
 ```bash
-for f in external-data/modules/hse/raw/osha_violation*.csv; do
+for f in /mnt/ace/worldenergydata/data/modules/hse/raw/osha_violation*.csv; do
   echo "$f: $(wc -l < $f) rows"
 done
 ```
@@ -54,5 +54,5 @@ Once ingested, `HSEIncidentsQuery.query(source="osha")` should read from Parquet
 ## Acceptance Criteria
 - Deduplicated Parquet file exists at `data/modules/hse/osha_violations_*.parquet`
 - Row count and dedup stats documented in script output
-- Requires `external-data` to be mounted (documented in script header)
+- Requires `/mnt/ace` to be mounted (documented in script header)
 - `data/catalog.yaml` updated

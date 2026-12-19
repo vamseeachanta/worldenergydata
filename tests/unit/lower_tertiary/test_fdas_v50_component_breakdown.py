@@ -15,7 +15,7 @@ REPORT = (
 def _section_45() -> str:
     md = REPORT.read_text(encoding="utf-8")
     return md.split("## 4.5 Economics reconciliation", 1)[1].split(
-        "## 4.6 Roy's V50 script", 1
+        "## 4.6 FDAS's V50 script", 1
     )[0]
 
 

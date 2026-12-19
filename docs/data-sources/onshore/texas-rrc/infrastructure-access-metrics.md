@@ -11,10 +11,10 @@ The command uses direct Texas RRC source-derived artifacts only.
 
 | Input | Upstream source | Refresh cycle | Local path |
 | --- | --- | --- | --- |
-| Well GIS layers | `well_gis_layers` official RRC GoDrive directory | Twice weekly | `external-data/modules/texas_rrc/raw/gis/wells` |
-| Pipeline GIS layers | `pipeline_gis_layers` official RRC GoDrive directory | Twice weekly | `external-data/modules/texas_rrc/raw/gis/pipelines` |
-| Field-development metrics | Lifecycle plus production field atlas | Follows #664 inputs | `external-data/modules/texas_rrc/curated/field_development/metrics` |
-| Lifecycle spine | Well lifecycle normalization | Follows lifecycle inputs | `external-data/modules/texas_rrc/curated/well_lifecycle/spine` |
+| Well GIS layers | `well_gis_layers` official RRC GoDrive directory | Twice weekly | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/gis/wells` |
+| Pipeline GIS layers | `pipeline_gis_layers` official RRC GoDrive directory | Twice weekly | `/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/gis/pipelines` |
+| Field-development metrics | Lifecycle plus production field atlas | Follows #664 inputs | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics` |
+| Lifecycle spine | Well lifecycle normalization | Follows lifecycle inputs | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine` |
 
 PatchOps remains validation-only. Its nearest-pipeline and well/area query
 surface maps to the internal shapefile loaders and screening functions, but it
@@ -50,7 +50,7 @@ uv run worldenergydata texas-rrc build-infrastructure-access-metrics \
 The command writes:
 
 ```text
-external-data/modules/texas_rrc/curated/infrastructure/access/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/
 +-- field_infrastructure_access.csv
 +-- field_infrastructure_access.parquet
 +-- field_infrastructure_access_quality.json
@@ -58,7 +58,7 @@ external-data/modules/texas_rrc/curated/infrastructure/access/
 ```
 
 Writes are staged under `.staging-infrastructure-access-*` before promotion.
-By default, writes outside `external-data/modules/texas_rrc`
+By default, writes outside `/mnt/ace/worldenergydata/data/modules/texas_rrc`
 are rejected.
 
 ## Stable Columns

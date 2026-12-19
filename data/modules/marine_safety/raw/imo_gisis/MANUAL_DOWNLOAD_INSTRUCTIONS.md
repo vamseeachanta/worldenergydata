@@ -22,7 +22,7 @@ Since automated download is encountering field detection issues, here's how to m
 1. Your current search (2018-09-01 to 2025-10-08) shows 1,668 results
 2. Click the **Download** button (📥 icon above results table)
 3. Save as: `imo_2018_2025_full.csv`
-4. Move to: `./data/modules/marine_safety/raw/imo_gisis/`
+4. Move to: `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/`
 
 ### Step 2: Download Historical Data (if available)
 
@@ -51,7 +51,7 @@ Try extending the date range backwards:
 After downloading, check files:
 
 ```bash
-ls -lh ./data/modules/marine_safety/raw/imo_gisis/*.csv
+ls -lh /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/*.csv
 ```
 
 Each CSV should contain:
@@ -116,7 +116,7 @@ If the full download fails or times out, download year by year:
 ### Verify Files
 
 ```bash
-cd ./data/modules/marine_safety/raw/imo_gisis
+cd /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis
 
 # Check file sizes
 ls -lh *.csv
@@ -142,10 +142,10 @@ If you prefer command-line file moving:
 
 ```bash
 # From your Downloads folder to project
-cp ~/Downloads/imo_*.csv ./data/modules/marine_safety/raw/imo_gisis/
+cp ~/Downloads/imo_*.csv /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/
 
 # Or if files have different names
-mv ~/Downloads/gisis_export.csv ./data/modules/marine_safety/raw/imo_gisis/imo_2018_2025_full.csv
+mv ~/Downloads/gisis_export.csv /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/imo_2018_2025_full.csv
 ```
 
 ---

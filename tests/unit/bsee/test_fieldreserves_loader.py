@@ -24,9 +24,9 @@ def test_history_preserves_codes_and_types_with_citations() -> None:
     assert str(df.YEAR.dtype) == "Int64"
     assert str(df.ORIGINAL_OIL_RESERVES.dtype) == "Float64"
     assert df.REMAINING_BOE.iloc[1] == 180
-    assert df.SOURCE_URL.str.endswith("2023%20Hist.zip").all()
+    assert df.SOURCE_URL.str.endswith("2024%20Hist.zip").all()
     assert df.SOURCE_SHA256.str.fullmatch("[0-9a-f]{64}").all()
-    assert df.SOURCE_MEMBER.eq("2023 HIST/2023 OFFLDHIST.xlsx").all()
+    assert df.SOURCE_MEMBER.eq(loader.HISTORY_MEMBER).all()
 
 
 def test_master_keeps_each_field_lease_and_first_production_date() -> None:
@@ -72,6 +72,6 @@ def test_master_source_hash_marker_is_preserved_not_zero() -> None:
 def test_monthly_access_only_reports_missing_decoder() -> None:
     with pytest.raises(NotImplementedError, match="Access"):
         loader.load_monthly(
-            archive("2023 FldMoPro/2023 FldMoProd.accdb", b"synthetic"),
+            archive(loader.MONTHLY_MEMBER, b"synthetic"),
             retrieved_utc="2026-10-11T00:00:00Z",
         )

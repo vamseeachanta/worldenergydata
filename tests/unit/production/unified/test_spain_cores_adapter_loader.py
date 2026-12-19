@@ -162,7 +162,8 @@ def test_fetch_merges_separate_oil_and_gas_loader_frames():
         (2024, 2),
     ]
     assert list(out["oil_bbl"]) == pytest.approx([73.3, 87.96])
-    assert list(out["gas_mcf"]) == pytest.approx([3290.0, 0.0])
+    # The gas file has no February row, so that month is unknown, not zero.
+    assert list(out["gas_mcf"]) == pytest.approx([3290.0, float("nan")], nan_ok=True)
     assert set(out["source"]) == {"cores"}
 
 

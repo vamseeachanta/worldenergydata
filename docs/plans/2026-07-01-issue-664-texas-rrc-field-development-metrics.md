@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/664
 **Status:** plan-review
-**Tier:** T2 (direct-source hardening, lifecycle-production join, `external-data` output contract, CLI, tests)
+**Tier:** T2 (direct-source hardening, lifecycle-production join, `/mnt/ace` output contract, CLI, tests)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -24,7 +24,7 @@ Issues [#660](https://github.com/vamseeachanta/worldenergydata/issues/660),
 [#663](https://github.com/vamseeachanta/worldenergydata/issues/663), and
 [#669](https://github.com/vamseeachanta/worldenergydata/issues/669) will be
 treated as completed prerequisite code. Implementation will still verify the
-actual `external-data` filesystem before building metrics because the field metrics
+actual `/mnt/ace` filesystem before building metrics because the field metrics
 join depends on curated lifecycle and production artifacts, not only merged
 source code.
 
@@ -32,10 +32,10 @@ Implementation will use these direct Texas RRC source-derived artifacts:
 
 | Input | Expected path | Required behavior |
 |---|---|---|
-| Lifecycle spine | `external-data/modules/texas_rrc/curated/well_lifecycle/spine/well_lifecycle_spine.csv` | Load as the well/API source of record and fail closed if absent unless `--build-missing-lifecycle` is passed |
-| Production atlas | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.parquet` | Load field-level atlas rows and preserve PDQ lease-level caveats |
-| Lifecycle quality | `external-data/modules/texas_rrc/curated/well_lifecycle/spine/well_lifecycle_quality.json` | Copy source gaps into the field-development quality report |
-| Production quality | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas_quality.json` | Copy unavailable water/well-count metric gaps into the field-development quality report |
+| Lifecycle spine | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine/well_lifecycle_spine.csv` | Load as the well/API source of record and fail closed if absent unless `--build-missing-lifecycle` is passed |
+| Production atlas | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.parquet` | Load field-level atlas rows and preserve PDQ lease-level caveats |
+| Lifecycle quality | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine/well_lifecycle_quality.json` | Copy source gaps into the field-development quality report |
+| Production quality | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas_quality.json` | Copy unavailable water/well-count metric gaps into the field-development quality report |
 
 PatchOps, EWA web forms, and third-party scraper code will remain validation
 surfaces only. They will not be durable inputs for this issue.
@@ -102,7 +102,7 @@ joining the curated lifecycle spine and the field-level production atlas. It
 will write:
 
 ```text
-external-data/modules/texas_rrc/curated/field_development/metrics/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/
   field_development_metrics.csv
   field_development_metrics.parquet
   field_development_metrics_quality.json
@@ -284,7 +284,7 @@ Verification:
 uv run --no-sync pytest tests/unit/texas_rrc/test_field_development_metrics.py -q
 ```
 
-### Task 4 - Add quality report and `external-data` output writer
+### Task 4 - Add quality report and `/mnt/ace` output writer
 
 Create `field_development/quality.py` with:
 
@@ -355,7 +355,7 @@ Verification:
 uv run --no-sync pytest tests/unit/texas_rrc/test_field_development_cli.py -q
 ```
 
-### Task 6 - Build and verify `external-data` artifacts
+### Task 6 - Build and verify `/mnt/ace` artifacts
 
 Run focused and module-level checks:
 

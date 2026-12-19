@@ -53,8 +53,11 @@ scheduler_datasets:
     url_key: pipeline_permit
     registry_dir: ~  # not in url_registry.py regular specs
     output_file: bsee_pipeline_permits.parquet
+    # Corrected 2026-12-18: the archive holds mv_pipeperm_segments.txt (one
+    # row per pipeline segment, with permit status and dates) and
+    # mv_pipeperm_submittals.txt. No "applications" member exists.
     primary_member_patterns:
-      - mv_pipeperm_applications.txt
+      - mv_pipeperm_segments.txt
     timeout_s: 600
     approx_size_mb: 9
 
@@ -101,14 +104,14 @@ scheduler_datasets:
 # No scheduler installation or weekly execution is implied by this entry.
 fieldreserves_annual:
   cadence: annual
-  vintage: 2023
+  vintage: 2024
   entry_point: scripts/bsee/fetch_fieldreserves_family.py
   cache_root: caller_required
   archives:
-    "2023 FldMoPro.zip":
+    "2024 FldMoProd.zip":
       status: fetch_only
       reason: Access-only archive; decoder unavailable
-    "2023 Hist.zip":
+    "2024 Hist.zip":
       status: supported
       registry_dir: fieldreserves_history
     mastproddelimit.zip:

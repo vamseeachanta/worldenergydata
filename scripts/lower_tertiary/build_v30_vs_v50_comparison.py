@@ -76,7 +76,7 @@ def main() -> None:
     )
     L.append(f"- **Generated:** {meta50.get('extraction_date','?')}")
     L.append(
-        "- **Source:** new BSEE OGOR-A `.bin` (latest) re-run of Roy Shilling's "
+        "- **Source:** new BSEE OGOR-A `.bin` (latest) re-run of FDAS's "
         "rerun-with-latest-ogora request; same lease mapping, cost assumptions, "
         "royalty/opex rates, and 10%/yr discounting as V30."
     )

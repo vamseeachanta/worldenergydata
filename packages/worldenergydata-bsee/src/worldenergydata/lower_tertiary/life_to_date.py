@@ -367,8 +367,12 @@ def verify_criteria(data_dir):
     digest = hashlib.sha256((data_dir / "criteria.json").read_bytes()).hexdigest()
     if digest != execution["criteria_sha256"]:
         raise ValueError("criteria digest does not match the established record")
-    established = datetime.fromisoformat(execution["criteria_established_at"])
-    started = datetime.fromisoformat(execution["first_economic_run_started_at"])
+    established = datetime.fromisoformat(
+        execution["criteria_established_at"].replace("Z", "+00:00")
+    )
+    started = datetime.fromisoformat(
+        execution["first_economic_run_started_at"].replace("Z", "+00:00")
+    )
     if established >= started:
         raise ValueError("criteria were not established before the first run")
     return execution

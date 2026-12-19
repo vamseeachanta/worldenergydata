@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -16,6 +16,7 @@ from worldenergydata.spain.production.cores_density import (
     CoresOilConversionAudit,
     build_oil_conversion_audit,
     load_crude_density_factors,
+    load_source_gap_fields,
     normalize_field_key,
 )
 from worldenergydata.spain.production.cores_loader import (
@@ -69,6 +70,7 @@ class CoresLiveProductionLoader:
         sheet_name: str = "Production",
         oil_density_registry_path: Path | None = None,
         allow_default_density: bool = False,
+        unknown_for_source_gaps: bool = False,
     ):
         self.cache_root = Path(cache_root)
         self.source = source or CoresWorkbookSource(cache_root=self.cache_root)
@@ -84,6 +86,9 @@ class CoresLiveProductionLoader:
         if not isinstance(allow_default_density, bool):
             raise ValueError("allow_default_density must be boolean")
         self.allow_default_density = allow_default_density
+        if not isinstance(unknown_for_source_gaps, bool):
+            raise ValueError("unknown_for_source_gaps must be boolean")
+        self.unknown_for_source_gaps = unknown_for_source_gaps
         self.oil_conversion_audit: CoresOilConversionAudit | None = None
 
     def refresh(self, *, force_refresh: bool = False) -> dict[str, Any]:
@@ -159,10 +164,21 @@ class CoresLiveProductionLoader:
     ) -> CoresOilConversionAudit:
         field_names = extract_cores_field_names(raw)
         factors = load_crude_density_factors(self.oil_density_registry_path)
-        return build_oil_conversion_audit(
+        registry = self._density_registry_metadata()
+        audit = build_oil_conversion_audit(
             field_names,
             factors,
             allow_default_density=self.allow_default_density,
+            source_gap_fields=(
+                load_source_gap_fields(self.oil_density_registry_path)
+                if self.unknown_for_source_gaps
+                else ()
+            ),
+        )
+        return replace(
+            audit,
+            registry_version=registry.get("registry_version"),
+            registry_date=registry.get("registry_date"),
         )
 
     def _write_oil_density_sidecar(self, audit: CoresOilConversionAudit) -> None:
@@ -176,6 +192,7 @@ class CoresLiveProductionLoader:
             )
             + "\n",
             encoding="utf-8",
+            newline="\n",
         )
 
     def _oil_density_sidecar_payload(self, audit: CoresOilConversionAudit) -> dict:
@@ -226,7 +243,9 @@ def refresh_ayoluengo_fixture(
     output.mkdir(parents=True, exist_ok=True)
     sample_path = output / "ayoluengo_oil_sample.csv"
     metadata_path = output / "_metadata.json"
-    sample.to_csv(sample_path, index=False)
+    sample.to_csv(sample_path, index=False, float_format="%.2f", lineterminator="\n")
+    if oil_conversion_audit is not None:
+        oil_conversion_audit = oil_conversion_audit.for_field("Ayoluengo")
     metadata_path.write_text(
         json.dumps(
             _fixture_metadata(
@@ -240,6 +259,7 @@ def refresh_ayoluengo_fixture(
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return FixtureRefreshResult(sample_path=sample_path, metadata_path=metadata_path)
 
@@ -315,8 +335,8 @@ def _fixture_density_metadata(
         "oil_conversion_audit": {
             "schema_version": 1,
             "generated_at": generated_at,
-            "registry_version": "fixture-refresh-density-audit",
-            "registry_date": generated_at[:10],
+            "registry_version": audit.registry_version,
+            "registry_date": audit.registry_date,
             "conversion_basis": "cited_field_density_factors",
             "coverage_status": _coverage_status(audit),
             "oil_field_count": len(audit.used_field_names)

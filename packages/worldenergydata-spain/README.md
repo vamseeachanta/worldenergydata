@@ -23,7 +23,7 @@ CORES files include a non-data `Start` sheet before the production data.
 Library code accepts a caller-supplied cache root; the operational target is:
 
 ```text
-external-data/spain/cores/
+/mnt/ace/worldenergydata/data/spain/cores/
   raw/
   normalized/
   metadata/
@@ -37,7 +37,7 @@ from pathlib import Path
 from worldenergydata.spain.production import CoresLiveProductionLoader
 
 loader = CoresLiveProductionLoader(
-    cache_root=Path("external-data/spain/cores")
+    cache_root=Path("/mnt/ace/worldenergydata/data/spain/cores")
 )
 loader.refresh(force_refresh=True)
 production = loader.load_all_production()
@@ -56,7 +56,7 @@ does not re-download or re-parse the raw workbooks.
 
 ```bash
 uv run python scripts/spain/build_cores_field_development_report.py \
-  --cache-root external-data/spain/cores \
+  --cache-root /mnt/ace/worldenergydata/data/spain/cores \
   --output-html reports/field_development/spain_cores.html \
   --output-json reports/field_development/spain_cores.json
 ```

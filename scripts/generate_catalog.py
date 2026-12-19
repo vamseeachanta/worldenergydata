@@ -4,14 +4,14 @@ Scans ``data/modules/`` for CSV, Parquet, JSON, binary, and zip data files,
 infers column schemas (name, type, unit), and writes per-module and
 aggregated catalogs.
 
-Supports external data roots (e.g. ``external-data/``)
+Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
 via ``--external-data-root`` or the ``WED_DATA_ROOT`` env var.
 
 Usage:
     python scripts/generate_catalog.py
     python scripts/generate_catalog.py --module bsee
     python scripts/generate_catalog.py --dry-run
-    python scripts/generate_catalog.py --external-data-root external-data
+    python scripts/generate_catalog.py --external-data-root /mnt/ace/worldenergydata/data
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ _UNIT_HINTS = {
     "reach_m": "m",
     "tension_t": "tonnes",
     "capacity_t": "tonnes",
-    "tonnage": "tonnes",
+    "tonnage": "GT",
     "displacement": "tonnes",
     "area_m2": "m2",
     "speed_knots": "knots",
@@ -104,6 +104,32 @@ _UNIT_HINTS = {
     "capex_usd": "USD",
     "storage_m3": "m3",
 }
+# Checked before the word hints, so WATER_DEPTH_M is metres and not feet.
+# Order matters: a longer suffix comes before the shorter one it ends with.
+_UNIT_SUFFIXES = (
+    ("_kg_per_m", "kg/m"),
+    ("_kgm", "kg/m"),
+    ("_usd_million", "USD million"),
+    ("_usd_mm", "USD million"),
+    ("_mtpa", "MTPA"),
+    ("_kips", "kips"),
+    ("_psi", "psi"),
+    ("_pct", "%"),
+    ("_percent", "%"),
+    ("_mw", "MW"),
+    ("_kn", "kN"),
+    ("_mm", "mm"),
+    ("_m2", "m2"),
+    ("_m3", "m3"),
+    ("_ft", "feet"),
+    ("_in", "inches"),
+    ("_m", "m"),
+    ("_t", "tonnes"),
+)
+# Flags, dates and head counts that contain a word such as "depth" or "capacity".
+_UNITLESS_SUFFIXES = ("_date", "_dt", "_ind", "quarters_capacity")
+# Pipe weight is reported per foot, not as a mass.
+_UNIT_HINTS = {"casing_weight": "lb/ft", **_UNIT_HINTS}
 _MODULE_DESC = {
     "bsee": "Bureau of Safety and Environmental Enforcement - GOM data",
     "fdas": "Field Development Analysis System - enhanced well data",
@@ -261,8 +287,14 @@ def _infer_type(values: list[str]) -> str:
     return "string"
 
 
-def _infer_unit(col: str) -> str:
+def _infer_unit(col: str, typ: str = "") -> str:
+    """Unit from the column name: an explicit suffix first, then a word hint."""
     low = col.lower()
+    if typ == "datetime" or low.endswith(_UNITLESS_SUFFIXES):
+        return ""
+    for suffix, unit in _UNIT_SUFFIXES:
+        if low.endswith(suffix):
+            return unit
     for hint, unit in _UNIT_HINTS.items():
         if hint in low:
             return unit
@@ -270,7 +302,7 @@ def _infer_unit(col: str) -> str:
 
 
 def _col_schema(name: str, typ: str) -> dict:
-    return {"name": name, "type": typ, "description": "", "unit": _infer_unit(name)}
+    return {"name": name, "type": typ, "description": "", "unit": _infer_unit(name, typ)}
 
 
 def _mtime_iso(path: Path) -> str:
@@ -539,7 +571,7 @@ def _resolve_external_root(cli_value: str | None) -> Path | None:
     """Resolve external data root from CLI arg, env var, or auto-detect."""
     path_str = cli_value or os.environ.get("WED_DATA_ROOT")
     if not path_str:
-        default = Path("external-data")
+        default = Path("/mnt/ace/worldenergydata/data")
         if default.is_dir():
             return default
         return None
@@ -722,8 +754,8 @@ def main() -> None:
     ap.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. external-data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects external-data if present.",
+        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
+        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
     )
     ap.add_argument(
         "--follow-symlinks",

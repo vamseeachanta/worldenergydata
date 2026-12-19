@@ -91,6 +91,33 @@ REQUIRED_FIT_COLUMNS = {
 }
 
 
+_NUMERIC_COLUMNS = ("water_depth_m", "well_depth_m", "year_drilling", "cost_usd_mm")
+
+
+def _check_input(df: pd.DataFrame) -> None:
+    """Raise ValueError where a required value is missing or not a finite number."""
+    absent = sorted(REQUIRED_FIT_COLUMNS - set(df.columns))
+    if absent:
+        raise ValueError(f"DataFrame missing required columns: {absent}")
+
+    bad: dict[str, int] = {}
+    for column in sorted(REQUIRED_FIT_COLUMNS):
+        values = df[column]
+        if column in _NUMERIC_COLUMNS:
+            numbers = pd.to_numeric(values, errors="coerce").to_numpy(
+                dtype=float, na_value=np.nan
+            )
+            count = int((~np.isfinite(numbers)).sum())
+        else:
+            count = int(values.isna().sum())
+        if count:
+            bad[column] = count
+    if bad:
+        raise ValueError(
+            f"Missing or non-finite values in required columns (rows per column): {bad}"
+        )
+
+
 # ---------------------------------------------------------------------------
 # Feature matrix builder
 # ---------------------------------------------------------------------------
@@ -111,7 +138,13 @@ def build_feature_matrix(
 
     Returns:
         (X, y, feature_names) tuple.
+
+    Raises:
+        ValueError: If a required column is absent or holds a missing or
+            non-finite value. Such a row is never read as zero cost or depth.
     """
+    _check_input(df)
+
     regions_all = sorted(PROXY_REGIONS)
     activities_all = sorted(a.value for a in ActivityType)
     bands_all = sorted(b.value for b in WaterDepthBand)
@@ -123,34 +156,34 @@ def build_feature_matrix(
         features: list[float] = [1.0]  # intercept
 
         # Numeric features
-        features.append(float(row.get("water_depth_m", 0.0)))
-        features.append(float(row.get("well_depth_m", 0.0)))
-        features.append(float(row.get("year_drilling", 2020)))
-        features.append(1.0 if row.get("hpht", False) else 0.0)
+        features.append(float(row["water_depth_m"]))
+        features.append(float(row["well_depth_m"]))
+        features.append(float(row["year_drilling"]))
+        features.append(1.0 if row["hpht"] else 0.0)
         features.append(1.0 if row.get("subsea", True) else 0.0)
 
         # One-hot: region
-        region = str(row.get("region", "gom")).lower()
+        region = str(row["region"]).lower()
         for r in regions_all:
             features.append(1.0 if region == r else 0.0)
 
         # One-hot: activity_type
-        act = str(row.get("activity_type", "drilling")).lower()
+        act = str(row["activity_type"]).lower()
         for a in activities_all:
             features.append(1.0 if act == a else 0.0)
 
         # One-hot: water_depth_band
-        band = classify_water_depth_band(float(row.get("water_depth_m", 0.0))).value
+        band = classify_water_depth_band(float(row["water_depth_m"])).value
         for b in bands_all:
             features.append(1.0 if band == b else 0.0)
 
         # Interaction: region x hpht
-        hpht_flag = 1.0 if row.get("hpht", False) else 0.0
+        hpht_flag = 1.0 if row["hpht"] else 0.0
         for r in regions_all:
             features.append((1.0 if region == r else 0.0) * hpht_flag)
 
         rows.append(features)
-        y_vals.append(float(row.get("cost_usd_mm", 0.0)))
+        y_vals.append(float(row["cost_usd_mm"]))
 
     feature_names: list[str] = (
         [

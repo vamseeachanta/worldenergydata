@@ -52,23 +52,23 @@ datasets:
   - name: PONTOON_LENGTH_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: PONTOON_WIDTH_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: PONTOON_HEIGHT_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: COLUMN_DIAMETER_M
     type: string
     description: ''
-    unit: ''
+    unit: m
   - name: COLUMN_SPACING_M
     type: float
     description: ''
-    unit: ''
+    unit: m
   - name: COLUMN_COUNT
     type: integer
     description: ''

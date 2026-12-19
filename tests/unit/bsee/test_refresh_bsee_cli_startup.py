@@ -51,12 +51,8 @@ def test_refresh_bsee_all_module_import_does_not_load_download_dependencies():
     assert hasattr(module, "main")
 
 
-def test_refresh_dry_run_subprocess_regression_pin():
-    """Regression pin: an installed workspace prints a plan without PYTHONPATH.
-
-    The uninstalled system interpreter is checked separately before and after
-    the bootstrap change; workspace-root discovery carries the import guard.
-    """
+def test_refresh_dry_run_plans_war_and_borehole_without_pythonpath():
+    """Running the script directly must discover both archives from the checkout."""
     import os
     import subprocess
 
@@ -71,7 +67,9 @@ def test_refresh_dry_run_subprocess_regression_pin():
         timeout=120,
     )
     assert result.returncode == 0, result.stderr
-    assert "DRY-RUN: would download" in result.stderr
+    for archive in ("eWellWARRawData.zip", "BoreholeRawData.zip"):
+        url = f"https://www.data.bsee.gov/Well/Files/{archive}"
+        assert f"DRY-RUN: would download {url}" in result.stderr
     assert "BSEE DATA REFRESH SUMMARY" in result.stdout
     assert "Total downloaded: 0.0 MB" in result.stdout
 
@@ -98,20 +96,6 @@ def test_workspace_bootstrap_roots_and_idempotent_path(tmp_path, monkeypatch):
     bootstrap_workspace(tmp_path)
     bootstrap_workspace(tmp_path)
     assert sys.path == [str(path) for path in expected] + ["unrelated"]
-
-
-def test_make_data_recipes_use_workspace_environment():
-    """Both data recipes execute the refresh CLI through uv."""
-    import re
-
-    makefile = (REPO_ROOT / "Makefile").read_text()
-    for target in ("data", "data-dry"):
-        match = re.search(
-            rf"(?m)^{target}:[^\n]*\n(?P<recipe>(?:\t[^\n]*\n)+)", makefile
-        )
-        assert match is not None, target
-        assert "uv run python scripts/refresh_bsee_all.py" in match["recipe"], target
-    assert "--dry-run" in match["recipe"]
 
 
 def test_refresh_dry_run_no_network_regression_pin(monkeypatch, capsys):
@@ -158,8 +142,8 @@ def test_edited_make_data_chain_uses_shared_bootstrap():
         ), script.name
 
 
-def test_make_data_dry_run_environment_supports_namespace_import():
-    """Issue #1066: use the actual recipe environment without invoking downloads."""
+def test_make_data_recipes_can_import_registry_without_installed_workspace():
+    """Exercise the failing import with only the source roots from make."""
     import os
     import shlex
     import subprocess
@@ -173,11 +157,22 @@ def test_make_data_dry_run_environment_supports_namespace_import():
             text=True,
         )
         tokens = shlex.split(dry.stdout.strip())
-        assignment = next(token for token in tokens if token.startswith("PYTHONPATH="))
+        assignment, *command = tokens
+        assert assignment.startswith("PYTHONPATH=")
+        # Passing the script directly to uv selects its inline dependencies.
+        expected = ["uv", "run", "scripts/refresh_bsee_all.py"]
+        if target == "data-dry":
+            expected.append("--dry-run")
+        assert command == expected
         env = os.environ.copy()
         env["PYTHONPATH"] = assignment.partition("=")[2]
         result = subprocess.run(
-            [sys.executable, "-S", "-c", "import worldenergydata.bsee"],
+            [
+                sys.executable,
+                "-S",
+                "-c",
+                "from worldenergydata.bsee.data.refresh.url_registry import get_all_specs",
+            ],
             check=False,
             cwd=REPO_ROOT,
             env=env,

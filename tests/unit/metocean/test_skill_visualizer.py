@@ -207,7 +207,7 @@ def create_wave_rose(
 def main() -> None:
     """Generate wave rose demo and save to HTML."""
     # Define output path
-    output_dir = Path("./reports/metocean")
+    output_dir = Path("/mnt/github/workspace-hub/worldenergydata/reports/metocean")
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / "test_wave_rose.html"
 

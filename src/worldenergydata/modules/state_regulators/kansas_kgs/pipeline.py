@@ -1,6 +1,6 @@
 """Raw → normalized → curated pipeline for the Kansas KGS ingest (#725).
 
-Outputs (all under the external-data storage contract, nothing in git):
+Outputs (all under the /mnt/ace storage contract, nothing in git):
 
 - ``normalized/pressure/proration_pressures.parquet``
 - ``normalized/wells/wells_master.parquet``

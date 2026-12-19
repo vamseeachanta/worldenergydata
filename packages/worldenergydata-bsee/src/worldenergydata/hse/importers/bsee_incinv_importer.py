@@ -13,7 +13,7 @@ Maps records to the HSEIncident database model.
 
 Usage:
     # As module — use DataResolver so the path resolves correctly whether
-    # data/ is in-repo or symlinked to external-data per #359.
+    # data/ is in-repo or symlinked to /mnt/ace per #359.
     from worldenergydata.common.data_resolver import get_module_data
     from worldenergydata.hse.importers.bsee_incinv_importer import BSEEIncInvImporter
 

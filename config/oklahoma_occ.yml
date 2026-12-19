@@ -1,9 +1,9 @@
 # Oklahoma Corporation Commission direct-source ingest (#740).
-# Heavy raw/normalized/curated data stays under external-data.
+# Heavy raw/normalized/curated data stays under /mnt/ace.
 module: oklahoma_occ
 
 storage:
-  base_dir: external-data/modules/oklahoma_occ
+  base_dir: /mnt/ace/worldenergydata/data/modules/oklahoma_occ
   raw_dir: raw
   normalized_dir: normalized
   curated_dir: curated

@@ -13,7 +13,7 @@ from pathlib import Path
 from datetime import datetime
 
 # Configuration
-INPUT_DIR = Path("./data/modules/marine_safety/raw/imo_gisis")
+INPUT_DIR = Path("/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis")
 OUTPUT_FILE = INPUT_DIR / "imo_gisis_collated.csv"
 SUMMARY_FILE = INPUT_DIR / "collation_summary.json"
 

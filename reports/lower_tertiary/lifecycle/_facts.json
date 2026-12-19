@@ -73,23 +73,8 @@
     "play": "Lower Tertiary Wilcox",
     "host_type": "Semisubmersible FPU",
     "water_depth_ft": 5180,
-    "working_interest": [
-      {
-        "name": "Chevron",
-        "wi": 62.5,
-        "operator": true
-      },
-      {
-        "name": "Equinor",
-        "wi": 25,
-        "operator": false
-      },
-      {
-        "name": "TotalEnergies",
-        "wi": 12.5,
-        "operator": false
-      }
-    ],
+    "working_interest": [],
+    "working_interest_status": "contradicted",
     "capex_bn_usd": 5.6,
     "plateau_mbopd": 75,
     "gor_scf": 1100,
@@ -104,13 +89,13 @@
       "projected_cop_year": null
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/anchor.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/anchor.yml",
       "https://www.offshore-technology.com/projects/anchor-oil-and-gas-field-gulf-of-mexico/",
       "https://www.ogj.com/exploration-development/article/14073529/chevron-sanctions-anchor-project-in-deepwater-us-gulf-of-mexico",
       "https://www.rigzone.com/news/57b_deepwater_project_wins_chevron_approval-12-dec-2019-160556-article/",
       "https://www.nsenergybusiness.com/projects/anchor-field-development-project/"
     ],
-    "provenance": "Primary facts (operator, working interests, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests (Chevron 62.5% / Equinor 25% / TotalEnergies 12.5%) per YAML; note older Offshore Technology page still lists pre-Equinor split (Chevron 62.86% / Total 37.14%). water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
+    "provenance": "Primary facts (operator, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests NOT_EVALUATED: the undated field split conflicts with current BSEE lease assignments retrieved 2026-10-11, approved 2020-01-27. The two leases record 62.86% for the operator and 37.14% across the other two legal entities; the extract does not establish a reconciled field-level split. water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
     "reservoir": {
       "formation": "Paleocene Wilcox (Wilcox 1–4)",
       "hpht_class": "ultra-HPHT",
@@ -154,7 +139,7 @@
       "data_through": "2024-12-31"
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/cascade_chinook.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/cascade_chinook.yml",
       "https://www.offshore-technology.com/projects/cascadechinook/",
       "https://www.offshore-mag.com/production/article/16763672/petrobras-cascade-chinook-inaugurate-fpso-production-in-gom",
       "https://www.ogj.com/drilling-production/production-operations/field-start-ups/article/17273738/petrobras-reports-startup-of-chinook-field-in-deepwater-gulf",
@@ -204,7 +189,7 @@
       "data_through": "2024-12-31"
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/jack_st_malo.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/jack_st_malo.yml",
       "https://chevroncorp.gcs-web.com/news-releases/news-release-details/chevron-announces-first-oil-jackst-malo-project-gulf-mexico",
       "https://www.offshore-technology.com/projects/jackstmalodeepwaterp/",
       "https://www.offshore-mag.com/field-development/article/16758344/chevron-advances-deepwater-frontier-with-jack-st-malo-project",
@@ -264,7 +249,7 @@
       }
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/julia.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/julia.yml",
       "https://www.offshore-technology.com/projects/julia-field-gulf-mexico/",
       "https://corporate.exxonmobil.com/news/news-releases/2016/0419_exxonmobil-starts-production-at-julia-oil-field-in-the-gulf-of-mexico",
       "https://www.offshore-mag.com/production/article/16770401/exxonmobil-starts-up-julia-oil-field-in-the-deepwater-gulf-of-mexico",
@@ -320,7 +305,7 @@
       }
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/kaskida.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/kaskida.yml",
       "https://www.offshore-mag.com/regional-reports/us-gulf-of-mexico/article/55129532/bp-takes-fid-on-gom-kaskida-project",
       "https://www.enerdata.net/publications/daily-energy-news/bp-takes-fid-kaskida-project-us-gulf-mexico-80-kbd.html",
       "https://jpt.spe.org/bp-oks-20k-psi-kaskida-project-in-gulf-of-mexico",
@@ -382,7 +367,7 @@
       }
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/north_platte.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/north_platte.yml",
       "https://www.nsenergybusiness.com/projects/sparta-development-project/",
       "https://www.equinor.com/news/20231220-final-investment-decision-sparta",
       "https://jpt.spe.org/new-neighborhood-shell-sanctions-sparta-project-in-deepwater-us-gulf-of-mexico",
@@ -450,7 +435,7 @@
       "data_through": "2024-12-31"
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/shenandoah.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/shenandoah.yml",
       "https://www.offshore-technology.com/projects/shenandoah-deepwater-oil-field/",
       "https://www.nsenergybusiness.com/projects/shenandoah-field-development/",
       "https://www.ogj.com/general-interest/article/14210157/beacon-offshore-advances-ultra-deepwater-shenandoah-project",
@@ -505,7 +490,7 @@
       "projected_cop_year": null
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/stones.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/stones.yml",
       "https://www.offshore-technology.com/projects/stones-field-gulf-mexico/",
       "https://www.offshore-mag.com/subsea/article/16754767/shell-takes-ultra-deepwater-to-record-depths-with-stones",
       "https://www.nsenergybusiness.com/projects/stones-oil-and-gas-project/"
@@ -556,7 +541,7 @@
       "incident": null
     },
     "sources": [
-      "./config/analysis/lower_tertiary/fields/tiber.yml",
+      "/mnt/local-analysis/worldenergydata/config/analysis/lower_tertiary/fields/tiber.yml",
       "https://www.offshore-mag.com/regional-reports/us-gulf-of-mexico/news/55319939/bp-bp-issues-fid-for-tiber-guadalupe-project",
       "https://www.oilfieldtechnology.com/drilling-and-production/30092025/bp-approves-tiber-guadalupe-project-in-the-gulf-of-mexico/",
       "https://www.worldoil.com/news/2025/9/29/bp-sanctions-5-billion-tiber-guadalupe-deepwater-project-in-u-s-gulf/",

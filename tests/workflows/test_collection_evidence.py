@@ -19,7 +19,8 @@ def _workflow():
 
 def _contract(workflow):
     job = workflow["jobs"]["full-suite"]
-    assert job["strategy"]["matrix"]["python-version"] == ["3.10", "3.11", "3.12"]
+    # Python 3.12 only (owner, 17 Dec 2026).
+    assert job["strategy"]["matrix"]["python-version"] == ["3.12"]
     assert not job.get("continue-on-error", False)
     steps = job["steps"]
     collect = next(step for step in steps if step.get("id") == "collection")
@@ -39,6 +40,7 @@ def _contract(workflow):
     assert "$GITHUB_OUTPUT" in selection["run"]
     assert "$TEST_TARGETS tests/integration tests/performance" in collect["run"]
     assert "--collect-only" in collect["run"]
+    assert "--no-cov" in collect["run"]
     assert "-p no:cacheprovider" in collect["run"]
     command = (
         collect["run"]
@@ -109,10 +111,11 @@ def _run_collection(tmp_path, script, case):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrapper = bin_dir / "uv"
+    # Load only the plugin that provides --no-cov in this isolated process.
     wrapper.write_text(
         "#!/bin/sh\n"
         'if [ "$3" = pytest ]; then\n'
-        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest "$@"\n'
+        '  shift 3; exec "$COLLECTION_PYTHON" -m pytest -p pytest_cov.plugin "$@"\n'
         "fi\n"
         'shift 3; exec "$COLLECTION_PYTHON" "$@"\n',
         encoding="utf-8",
@@ -252,3 +255,31 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
         "targets",
         "tests/ci tests/modules tests/test_top.py tests/unit",
     ]
+
+
+def test_daily_run_bounds_test_duration():
+    job = _workflow()["jobs"]["full-suite"]
+    assert job["runs-on"] == "ubuntu-latest"
+    steps = {step["name"]: step for step in job["steps"]}
+    parallel = steps["Run tests with coverage"]
+    sequential = steps["Run sequential tests (integration / performance)"]
+    # "auto" counts physical cores: half the CPUs of a hosted runner.
+    assert "-n logical" in parallel["run"]
+    assert "--with pytest-xdist" not in parallel["run"]
+    for step in (parallel, sequential, steps["Check collection contract"]):
+        assert "--timeout=300" in step["run"]
+    assert "steps.test-targets.outcome == 'success'" in sequential["if"]
+
+
+def test_pull_request_jobs_use_every_cpu_and_the_warmed_cache():
+    """``-n auto`` counts physical cores: half the CPUs of a hosted runner."""
+    folder = WORKFLOW.parent
+    matrix = yaml.safe_load((folder / "domain-matrix.yml").read_text(encoding="utf-8"))
+    steps = matrix["jobs"]["test-domain"]["steps"]
+    run = next(s["run"] for s in steps if s["name"].startswith("Run domain tests"))
+    assert "XDIST=(-n logical --maxprocesses=4 --dist=worksteal)" in run
+    gate = yaml.safe_load((folder / "ci.yml").read_text(encoding="utf-8"))
+    install = gate["jobs"]["domain-tests"]["with"]["install-cmd"]
+    # The nightly cache job must install what the pull request jobs restore.
+    warm = _workflow()["jobs"]["warm-pr-cache"]["steps"][-1]["run"]
+    assert install in warm

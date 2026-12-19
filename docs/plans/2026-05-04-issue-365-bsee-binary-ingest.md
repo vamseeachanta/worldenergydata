@@ -3,10 +3,10 @@
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/365
 **Status:** plan-review
 **Tier:** T3 (new ingest pipeline for local data)
-**Data location:** `external-data/modules/bsee/{bin,zip}/`
+**Data location:** `/mnt/ace/worldenergydata/data/modules/bsee/{bin,zip}/`
 
 ## Context
-2.7 GB of BSEE binary/zip data at `external-data` is not queryable. Key files:
+2.7 GB of BSEE binary/zip data at `/mnt/ace` is not queryable. Key files:
 - `BoreholeRawData.zip` (3.5 MB) + extracted txt (13.6 MB)
 - `eWellWARRawData.zip` (127.9 MB) + decompressed pkl (6 MB)
 - `rig_fleet_full.bin` (422 KB)
@@ -15,8 +15,8 @@
 
 ### Task 1 — Inventory and document binary formats
 ```bash
-ls external-data/modules/bsee/bin/ 2>/dev/null | head -20
-ls external-data/modules/bsee/zip/ 2>/dev/null | head -20
+ls /mnt/ace/worldenergydata/data/modules/bsee/bin/ 2>/dev/null | head -20
+ls /mnt/ace/worldenergydata/data/modules/bsee/zip/ 2>/dev/null | head -20
 ```
 For each archive, identify format and expected schema.
 
@@ -29,7 +29,7 @@ For each binary/zip tier:
 ### Task 3 — Ingest BoreholeRawData
 ```python
 import zipfile, pandas as pd
-with zipfile.ZipFile("external-data/.../BoreholeRawData.zip") as z:
+with zipfile.ZipFile("/mnt/ace/.../BoreholeRawData.zip") as z:
     with z.open(z.namelist()[0]) as f:
         df = pd.read_csv(f, sep="\t")
 df.to_csv("data/modules/bsee/borehole/YYYYMMDD.csv", index=False)
@@ -45,4 +45,4 @@ Add entries for new ingested datasets with row counts and timestamps.
 - `data/modules/bsee/borehole/` and `data/modules/bsee/war/` contain ingested CSV files
 - `data/catalog.yaml` updated with new entries
 - Script runs idempotently (re-run overwrites with fresh data)
-- Requires `external-data` to be mounted (document in script header)
+- Requires `/mnt/ace` to be mounted (document in script header)

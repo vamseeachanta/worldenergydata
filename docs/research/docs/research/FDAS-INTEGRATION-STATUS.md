@@ -21,7 +21,7 @@
 6. Documentation Review Summary (Quality assessment) - 7.6KB
 
 **Key Findings:**
-- Roy's FDAS code: 1,749 lines of proven financial analysis
+- FDAS's code: 1,749 lines of proven financial analysis
 - Integration timeline: 6 weeks with 1 developer
 - Development cost: $38,400
 - Expected ROI: 25-250x (conservative to optimistic)
@@ -33,7 +33,7 @@
 
 ### Source Code Analysis ✅
 
-**Location:** `docs/modules/bsee/analysis/production/FDAS_V30/`
+**Location:** `/home/vamsee/Downloads/FDAS_V30/`
 
 **4 Core Python Files Analyzed:**
 1. `generate_financial_summary.py` (474 lines) - NPV/MIRR engine
@@ -300,7 +300,7 @@ docs/research/
 
 ### Source Code
 ```
-docs/modules/bsee/analysis/production/FDAS_V30/
+/home/vamsee/Downloads/FDAS_V30/
 ├── generate_financial_summary.py      # Financial engine
 ├── build_multi_year_lease_matrix1.py  # Production processing
 ├── ogora_to_chronological.py          # Chronological analysis

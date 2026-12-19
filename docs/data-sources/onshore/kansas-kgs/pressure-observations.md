@@ -11,14 +11,14 @@ Kansas Geological Survey bulk files:
 Raw, normalized, and curated outputs live under:
 
 ```text
-external-data/modules/kansas_kgs/
+/mnt/ace/worldenergydata/data/modules/kansas_kgs/
 ```
 
 Build command:
 
 ```bash
 worldenergydata kansas-kgs build-pressure-observations \
-  --root external-data/modules/kansas_kgs
+  --root /mnt/ace/worldenergydata/data/modules/kansas_kgs
 ```
 
 Use `--refresh` to re-fetch the official KGS bulk files before building. Without

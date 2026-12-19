@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/663
 **Status:** plan-approved
-**Tier:** T2 (official PDQ production normalization, multi-level aggregation, `external-data` output contract, CLI, tests)
+**Tier:** T2 (official PDQ production normalization, multi-level aggregation, `/mnt/ace` output contract, CLI, tests)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -12,7 +12,7 @@ Issue dependencies [#660](https://github.com/vamseeachanta/worldenergydata/issue
 [#661](https://github.com/vamseeachanta/worldenergydata/issues/661), and
 [#662](https://github.com/vamseeachanta/worldenergydata/issues/662) are closed.
 The implementation will consume the official Texas RRC `production_pdq`
-snapshot refreshed under `external-data/modules/texas_rrc`.
+snapshot refreshed under `/mnt/ace/worldenergydata/data/modules/texas_rrc`.
 PatchOps and EWA will remain validation-only surfaces.
 
 The source catalog defines `production_pdq` as a monthly official GoDrive file
@@ -20,7 +20,7 @@ with raw path `raw/production/pdq` and curated path
 `curated/production/field_atlas`. The existing `PDQLoader` and
 `ProductionProcessor` already provide useful field mappings, date parsing, and
 numeric coercion; the atlas implementation will reuse those conventions while
-preserving deterministic output ordering and `external-data` persistence semantics.
+preserving deterministic output ordering and `/mnt/ace` persistence semantics.
 
 ## Deliverable
 
@@ -28,7 +28,7 @@ The deliverable will build a deterministic production atlas from local official
 PDQ raw snapshots and will write:
 
 ```text
-external-data/modules/texas_rrc/curated/production/field_atlas/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/
   production_field_atlas.csv
   production_field_atlas.parquet
   production_field_atlas_quality.json
@@ -91,7 +91,7 @@ positive monthly rows will drive the current production horizon so unfiled
 scheduled cycles do not mark active producers inactive. Operator concentration
 will use BOE share within each aggregate and roll up by stable operator number.
 
-### Task 3 - Persist curated `external-data` outputs
+### Task 3 - Persist curated `/mnt/ace` outputs
 
 Create `worldenergydata.texas_rrc.production_atlas.io` with
 `write_production_atlas_outputs(...)` and `load_production_atlas(...)`.
@@ -100,7 +100,7 @@ Writes will stage under `.staging-production-field-atlas-*` and then promote
 CSV, Parquet, quality JSON, and manifest JSON. The manifest will copy raw source
 URL/checksum/retrieval metadata from the direct refresh manifest when available.
 The output root will default to and be enforced under
-`external-data/modules/texas_rrc`, with an explicit non-ACE
+`/mnt/ace/worldenergydata/data/modules/texas_rrc`, with an explicit non-ACE
 override only for isolated tests.
 
 ### Task 4 - Add CLI and docs

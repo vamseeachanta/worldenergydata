@@ -15,7 +15,7 @@ curated store. Owner comes from the YAML ``owner:`` key.
 parsers.rig_summary and reports drift against the YAML instead of applying
 (review loop; the YAML stays the SSOT — image-only or manually-patched
 entries are skipped). PDFs resolve from WORLDENERGYDATA_SPEC_PDF_ROOT or
-external-data/modules/vessel_fleet/raw/spec_pdfs. YAML inputs
+/mnt/ace/worldenergydata/data/modules/vessel_fleet/raw/spec_pdfs. YAML inputs
 and curated outputs continue to resolve from --data-dir. Incomplete PDF
 availability or hash mismatch exits 3 (takes precedence over drift); extraction
 failure exits 4; drift exits 1; a complete check without drift exits 0.

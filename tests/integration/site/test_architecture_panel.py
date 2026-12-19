@@ -165,6 +165,7 @@ def _assert_saved_architecture(out, field_ids):
     assert {path.name for path in out.iterdir()} == {
         "index.html",
         "_explorer.json",
+        "_leases.json",
         *(f"{fid}_lifecycle.html" for fid in field_ids),
     }
     fields = json.loads((out / "_explorer.json").read_text(encoding="utf-8"))["fields"]

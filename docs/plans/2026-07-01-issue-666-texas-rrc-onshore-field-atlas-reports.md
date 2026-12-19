@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/666
 **Status:** plan-approved
-**Tier:** T2 (HTML report generation, field-page fanout, manifest/provenance, `external-data` output contract, CLI, tests)
+**Tier:** T2 (HTML report generation, field-page fanout, manifest/provenance, `/mnt/ace` output contract, CLI, tests)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -22,16 +22,16 @@ Issues [#663](https://github.com/vamseeachanta/worldenergydata/issues/663),
 [#664](https://github.com/vamseeachanta/worldenergydata/issues/664), and
 [#665](https://github.com/vamseeachanta/worldenergydata/issues/665) are closed
 and will be treated as required source-code prerequisites. Implementation will
-still verify the live `external-data` filesystem before building reports because the
+still verify the live `/mnt/ace` filesystem before building reports because the
 report output depends on curated data artifacts, not only merged source code.
 
-The current direct-source artifact inventory on `external-data` is:
+The current direct-source artifact inventory on `/mnt/ace` is:
 
 | Input | Current rows | Expected path | Planned use |
 |---|---:|---|---|
-| Field-development metrics | 67,082 | `external-data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Field list, rankings, lifecycle summary, operator/lease context, maturity, activity score |
-| Infrastructure access metrics | 61,518 | `external-data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Pipeline-access class, distances, nearby pipeline counts, GIS caveats |
-| Production atlas | 470,505 | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Field rows and lease rows for production and top lease/operator detail |
+| Field-development metrics | 67,082 | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Field list, rankings, lifecycle summary, operator/lease context, maturity, activity score |
+| Infrastructure access metrics | 61,518 | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Pipeline-access class, distances, nearby pipeline counts, GIS caveats |
+| Production atlas | 470,505 | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Field rows and lease rows for production and top lease/operator detail |
 
 PatchOps will remain validation-only. Report content will use direct Texas RRC
 source-derived artifacts only.
@@ -77,7 +77,7 @@ source-derived artifacts only.
 The deliverable will publish a Texas RRC onshore field atlas under:
 
 ```text
-external-data/modules/texas_rrc/curated/reports/field_atlas/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/
   index.html
   fields/
     <district>-<field_number>-<field_slug>.html
@@ -360,7 +360,7 @@ Verification:
 uv run --no-sync pytest tests/unit/texas_rrc/test_field_atlas_report_cli.py -q
 ```
 
-### Task 6 - Documentation and direct `external-data` publication run
+### Task 6 - Documentation and direct `/mnt/ace` publication run
 
 Add `docs/data-sources/onshore/texas-rrc/field-atlas-reports.md` documenting:
 
@@ -378,7 +378,7 @@ After tests pass, run:
 uv run --no-sync worldenergydata texas-rrc publish-field-atlas-reports --require-sources
 ```
 
-The run will write the report artifacts under `external-data`. If the repository
+The run will write the report artifacts under `/mnt/ace`. If the repository
 virtual environment is slow or unavailable, implementation may use a temporary
 Python target outside the repo, but it must remove that target before closeout
 and must record the exact command used in the PR.
@@ -386,16 +386,16 @@ and must record the exact command used in the PR.
 Verification:
 
 ```bash
-test -f external-data/modules/texas_rrc/curated/reports/field_atlas/index.html
-test -f external-data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.csv
-test -f external-data/modules/texas_rrc/curated/reports/field_atlas/manifest.json
+test -f /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/index.html
+test -f /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.csv
+test -f /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/manifest.json
 ```
 
 ## Acceptance Criteria Mapping
 
 | Acceptance criterion | Planned evidence |
 |---|---|
-| Report generation produces an all-fields HTML index and per-field deep-dive HTML pages from local curated inputs. | Tasks 2, 3, 4, and 5 tests plus `external-data` publication run |
+| Report generation produces an all-fields HTML index and per-field deep-dive HTML pages from local curated inputs. | Tasks 2, 3, 4, and 5 tests plus `/mnt/ace` publication run |
 | Reports include production profile, lifecycle summary, infrastructure access metrics, operator/lease context, source provenance, and data caveats. | Tasks 2 and 3 rendering tests |
 | Machine-readable outputs include field summary CSV/Parquet and manifest/provenance files. | Task 4 I/O tests and manifest assertions |
 | Tests cover report rendering from fixtures, missing-domain caveats, and stable links/filenames. | Tasks 1, 2, 3, 4, and 5 tests |
@@ -459,7 +459,7 @@ test -x scripts/legal/legal-sanity-scan.sh && scripts/legal/legal-sanity-scan.sh
 
 - The implementation will fail closed on missing required sources when
   `--require-sources` is passed.
-- The report output root will default to `external-data` and reject non-ACE writes
+- The report output root will default to `/mnt/ace` and reject non-ACE writes
   unless tests explicitly pass `allow_non_ace_root=True`.
 - All generated links will be relative and stable.
 - Null metrics will be visible as missing, not silently converted to zero.

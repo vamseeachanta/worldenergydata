@@ -1,0 +1,84 @@
+{
+  "source_id": "bsee-data-center",
+  "edition": 2024,
+  "source_page": "https://www.data.bsee.gov/Main/GandG.aspx",
+  "files": [
+    {
+      "file": "source-page.html",
+      "source_url": "https://www.data.bsee.gov/Main/GandG.aspx",
+      "retrieved_at_utc": "2026-12-18T20:54:42+00:00",
+      "sha256": "3802e88e0c8fe84a988371cf78d3dce4c8d4a28f5792005e70f169ae9de0ad30",
+      "size_bytes": 163341,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "disclaimer.html",
+      "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "retrieved_at_utc": "2026-12-18T20:54:43+00:00",
+      "sha256": "64153767ca5b252488c65e4ddf6a882319cdf5350b012e3db2b86eb222bba803",
+      "size_bytes": 28180,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "atlas-2024.zip",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:54:51+00:00",
+      "sha256": "dbd5e5143ec3243ef48d409c62afd8b654f4f33867cdb5eba6a4962bc3555fed",
+      "size_bytes": 33005789,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "atlas-2024.xlsx",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:54:51+00:00",
+      "sha256": "0cfa5dfb44c79f35827ecf35812b3000f4843993f45bd6e448eed2fe8a6c70c8",
+      "size_bytes": 11300068,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "2024sands.csv",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:54:57+00:00",
+      "sha256": "812892a210539cb3286c8f4e7c76beb2dbbf8ee54df27d16aea7d55c970027ba",
+      "size_bytes": 5822062,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "2024plays.csv",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:54:57+00:00",
+      "sha256": "ecedb1557b9e8914497e78c1c843b0d0a2a7265f1ff18394547d57e4b000debb",
+      "size_bytes": 7302,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "2024chronozones.csv",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:54:57+00:00",
+      "sha256": "9fc384f052a8987772bf4596ff8b42b0906b1fa5fd6d4c7101bbe2f732ea6591",
+      "size_bytes": 1281,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    },
+    {
+      "file": "2024xref_oper-comp.csv",
+      "source_url": "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip",
+      "retrieved_at_utc": "2026-12-18T20:55:02+00:00",
+      "sha256": "9b7c40b108b7a203efba39e86bf9157d63d9e3af461d6d912ee0b71e5cfecf1f",
+      "size_bytes": 7168285,
+      "terms_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+      "terms": "Source disclaimer: working database; errors may exist; not a legal document; not for navigational use. No explicit reuse licence is stated on the download page."
+    }
+  ],
+  "row_counts": {
+    "2024sands": 13495,
+    "2024plays": 119,
+    "2024chronozones": 50
+  }
+}

@@ -1,38 +1,47 @@
-# Rig days summary
+## Communications
 
-Published day totals for well 608124009500, kept as data for the day basis
-comparison. Analysis code reads fixed lines in this file, so keep line
-numbers stable when editing.
+### 2025-06-02
 
-Drilling days run from spud to total depth. Every day after total depth,
-including logging, appraisal and suspension, counts as completion.
-The weekly activity remarks cover operations after total depth.
+Vamsee thanks for the update, I have been wrestling with ChatGPT (and my lack of programming knowledge) but currently are in the process of developing these scripts.  The mv_war_main_prop_remark.txt file appears to have the information we need to determine total completion days on the well.  I have attached several scripts and the results.  This is still a work in progress but you can take a look and see what I am trying to do.
 
-Line 18 holds the published totals by weekly activity code.
-Line 25 holds the drilling day formula.
-Line 33 holds the preferred completion day formula.
+If you look at the remarks parsed file, each sn_war number appears to correspond to 1 week +/- of ops and the text summarized the entire week. You can see that the dates are consecutive and there are gaps and restarts, but the total number of days would be the total number of days of completion – i.e. ops after td date. So the drilling days are the days from spud to td and everything else is completion.  This should make it simpler for our purposes and is all we really need. I still need to verify that prop_remark.txt file does not include any drilling, so I need to qc it on multiple wells.
 
-## Summary
+These scripts were done on Stones, what I am trying to now is move over to Julia and see if I can consolidate them into “One Big Beautiful Script” LOL!
 
-- Rig days by weekly activity code
+If you guys have any suggestions let me know.   I am plodding along in between daily stuff 😊
+
+FDAS.
+
+## Summary and Way Forward
+
+- Rig Days by War
 {"COM": 87, "DRL": 151, "PND": 49, "TA": 21}
 
-- Rig days by milestone
-{"drilling_days": 156, "completion_days": null, "rig_days": 156}
+- Rig Days by Milestone
+{"drilling_days": 156, "completion_days": ?, "rig_days": 156}
 
-### Drilling days
+### Drilling Days
 
 Drilling_days = (td_date - spud_date) + 1
 
-### Completion days
+### Completion Days
 
-Three candidate methods for completion days:
+Looking at your notes, we can mix and match. If so, we came up with 3 methods as follows
 method 1: Completion days = COM + PND + TA
-method 2: completion days from the full weekly record span:
- completion days = max(WAR_END_DT) - min(WAR_START_DT) - drilling_days
-method 3: Completion days = max(WAR_END_DT) - td_date + 1 (preferred method)
+Method 2: Take the maximum of all WAR_END_DT and do the following:
+ completion days = max(WAR_END_DT) - min(WAR_START_DT) - drilling_days (or)
+method 3: Completion days = max(WAR_END_DT) - td_date + 1 (MOST PREFERRED Method)
 
-## Related notes
+Please let us know which method (or a better method) for calculating completion days?
 
-- [Rig days by weekly activity record](rig_days_by_WAR.md)
-- [Rig days by milestone](rig_days_by_milestone.md)
+## Rig By WAR
+
+[by WAR count](rig_days_by_WAR.md)
+
+## Rig By Milestone
+
+[by Milestone](rig_days_by_milestone.md)
+
+---
+
+*Last updated: 2025-07-24*

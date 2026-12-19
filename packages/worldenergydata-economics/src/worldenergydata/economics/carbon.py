@@ -321,12 +321,12 @@ def tornado_sensitivity(
 def _get_emissions(schedule: CashFlowSchedule) -> np.ndarray:
     """Extract emission volumes (tCO2/period) from schedule.
 
-    Falls back to zeros if ``emission_tco2_per_period`` is not set.
+    Raises ValueError if ``emission_tco2_per_period`` is not set.
     """
-    if schedule.emission_tco2_per_period is not None:
-        return np.asarray(schedule.emission_tco2_per_period, dtype=float)
-    n = len(schedule.years)
-    return np.zeros(n, dtype=float)
+    if schedule.emission_tco2_per_period is None:
+        raise ValueError("emission_tco2_per_period is required; pass zeros for none")
+
+    return np.asarray(schedule.emission_tco2_per_period, dtype=float)
 
 
 def _schedule_at_price(

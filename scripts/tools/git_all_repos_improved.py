@@ -223,7 +223,7 @@ def commit_and_push_improved(repo_path: Path) -> Tuple[str, dict]:
 
 def main():
     """Main execution"""
-    base_dir = Path("..")
+    base_dir = Path("/mnt/github/github")
     
     # Get all repository directories
     repos = [d for d in base_dir.iterdir() 

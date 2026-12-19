@@ -11,7 +11,7 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-WORKSPACE_ROOT="../workspace-hub"
+WORKSPACE_ROOT="/mnt/github/workspace-hub"
 REGISTRY_FILE="$WORKSPACE_ROOT/config/ai_agents/ai-agents-registry.json"
 BACKUP_DIR="$WORKSPACE_ROOT/.agent-backups"
 UPDATE_LOG="$WORKSPACE_ROOT/config/ai_agents/agent-updates.log"

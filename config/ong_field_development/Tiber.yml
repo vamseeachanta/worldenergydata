@@ -1,5 +1,5 @@
 # Auto-generated field input — scripts/gen_field_inputs.py
-# BOEM blocks mirror example-engineering config/ong_field_development; enriched with BSEE leases + validated economics.
+# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.
 field:
   nickname: Tiber
   id: tiber
@@ -35,6 +35,6 @@ validated_economics:
   wellbores: 2
 public_metadata: {}
 provenance:
-  boem_source: example-engineering/config/ong_field_development/Tiber.yml
+  boem_source: aceengineercode/config/ong_field_development/Tiber.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
   economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

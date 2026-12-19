@@ -255,7 +255,7 @@ Successfully downloaded and collated **13,160 marine casualty records** spanning
 ## Files Generated
 
 **Raw Data:**
-- Location: `./data/modules/marine_safety/raw/imo_gisis/`
+- Location: `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/`
 - 6 original CSV files (2.7 MB total)
 
 **Processed Data:**

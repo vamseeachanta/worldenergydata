@@ -100,7 +100,7 @@ dependencies = [
     "pandas>=2.3.3,<3.0",
     "scipy>=1.15.3,<2.0",
     # Visualization
-    "plotly>=7.2.0,<8.0",
+    "plotly>=5.18.0,<6.0",
     "dash>=4.5.1,<5.0",
     "seaborn>=0.13.2,<1.0",
     # HTTP client
@@ -130,7 +130,8 @@ dev = [
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
     "psutil>=7.2.2",
-    "black>=26.10.1",
+    # The PR gate checks the whole tree. Adopt the next style in a separate reformat.
+    "black>=25.9.0,<26.0",
     "flake8>=7.4.1",
     "isort>=9.0.2",
     "mypy>=2.4.1",
@@ -145,6 +146,7 @@ test = [
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.16.0",
+    "pytest-xdist==3.8.0",
     "pytest-timeout>=2.4.0",
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
@@ -439,6 +441,7 @@ markers = [
     "timeout: Tests with custom timeout settings",
     "asyncio: Asynchronous tests using pytest-asyncio",
     "contracts: Contract tests asserting assetutilities public API stability",
+    "nightly_only: Slow tests (over ten seconds); skipped in the PR fast gate (WED_FAST_GATE=1), run in the nightly Main full run",
     "artifact_currency: Repo-wide generated-artifact currency checks; skipped in the PR fast gate (WED_FAST_GATE=1), run in the daily Main full run",
 ]
 
@@ -493,9 +496,9 @@ members = ["packages/*"]
 # assetutilities ships the deterministic workflow-API contract (workflow_api:
 # ResultEnvelope, run_workflow) on `main`, but the published PyPI 0.1.x does not.
 # Source it from git (workspace-hub#3286), pinned to a release tag rather than a
-# branch so assetutilities main cannot change this environment (local-operations#577).
+# branch so assetutilities main cannot change this environment (fleet-ops#577).
 # Tag v0.2.1 resolves to assetutilities commit dcae00f: the same tree as v0.2.0 (49072a4),
-# re-cut as a parentless commit after the 23 Nov lean reset (local-operations#577).
+# re-cut as a parentless commit after the 23 Nov lean reset (fleet-ops#577).
 assetutilities = { git = "https://github.com/vamseeachanta/assetutilities.git", tag = "v0.2.1" }
 worldenergydata-core = { workspace = true }
 # Phase 2 batch 1 (#529): isolated/leaf domain members, resolved from the

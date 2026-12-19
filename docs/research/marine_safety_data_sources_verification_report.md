@@ -1,7 +1,7 @@
 # Marine Safety Data Sources Verification Report
 
 **Report Date:** 2025-10-03
-**Specification Reviewed:** ./specs/modules/analysis/marine/MARINE_SAFETY_SPEC.md
+**Specification Reviewed:** /mnt/github/workspace-hub/worldenergydata/specs/modules/analysis/marine/MARINE_SAFETY_SPEC.md
 **Section Analyzed:** Section 3 - Data Sources
 **Agent Role:** Research & Analysis Specialist
 

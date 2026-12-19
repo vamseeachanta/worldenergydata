@@ -28,7 +28,7 @@ startup/help paths free of live-source imports.
 For operator runs that should persist outside the checkout, set:
 
 ```yaml
-output_dir: external-data/spain/cores
+output_dir: /mnt/ace/worldenergydata/data/spain/cores
 refresh_fixture: false
 ```
 

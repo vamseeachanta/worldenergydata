@@ -143,12 +143,12 @@ Successfully completed Phase 2 of the marine safety database implementation, imp
 ### Files Created
 
 **Importers:**
-1. `./src/worldenergydata/modules/marine_safety/importers/tsb_importer.py`
-2. `./src/worldenergydata/modules/marine_safety/importers/maib_importer.py`
+1. `/mnt/github/workspace-hub/worldenergydata/src/worldenergydata/modules/marine_safety/importers/tsb_importer.py`
+2. `/mnt/github/workspace-hub/worldenergydata/src/worldenergydata/modules/marine_safety/importers/maib_importer.py`
 
 **Import Scripts:**
-1. `./scripts/import_tsb_data.py`
-2. `./scripts/import_maib_data.py`
+1. `/mnt/github/workspace-hub/worldenergydata/scripts/import_tsb_data.py`
+2. `/mnt/github/workspace-hub/worldenergydata/scripts/import_maib_data.py`
 
 ### Key Implementation Details
 
@@ -343,7 +343,7 @@ python scripts/analyze_marine_safety_database.py \\
 ### Database Location
 
 ```
-./data/modules/marine_safety/marine_safety.db
+/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/marine_safety.db
 ```
 
 **Size:** ~50 MB

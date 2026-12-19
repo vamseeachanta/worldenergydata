@@ -1,12 +1,12 @@
 # FDAS Implementation Plan
 **Author:** Analysis Team
 **Date:** 2025-10-03
-**Source:** `docs/modules/bsee/analysis/production/FDAS_V30`
+**Source:** `/home/vamsee/Downloads/FDAS_V30`
 **Target:** WorldEnergyData Repository
 
 ## Executive Summary
 
-Roy's latest FDAS code represents a complete financial analysis system for deepwater field development. This plan outlines integration into the WorldEnergyData repository with proper alignment to BSEE data structures.
+FDAS's latest code represents a complete financial analysis system for deepwater field development. This plan outlines integration into the WorldEnergyData repository with proper alignment to BSEE data structures.
 
 ## Source Code Analysis
 

@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from worldenergydata.private_data import fdas_v30_dir
+
 try:
     from worldenergydata.lower_tertiary.v30_reproducer import (
         reproduce_v30_production,
@@ -51,9 +53,7 @@ def v30_production():
     """V30 default (no end_date) -- identical to WRK-009."""
     if not REPRODUCER_AVAILABLE:
         pytest.skip("V30 reproducer not available")
-    if not (
-        PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30/leases.xlsx"
-    ).exists():
+    if not (fdas_v30_dir() / "leases.xlsx").exists():
         pytest.skip("V30 leases workbook not available in this checkout")
     try:
         return reproduce_v30_production()
@@ -66,9 +66,7 @@ def extended_production():
     """Extended production through Oct 2025."""
     if not REPRODUCER_AVAILABLE:
         pytest.skip("V30 reproducer not available")
-    if not (
-        PROJECT_ROOT / "docs/modules/bsee/analysis/production/FDAS_V30/leases.xlsx"
-    ).exists():
+    if not (fdas_v30_dir() / "leases.xlsx").exists():
         pytest.skip("V30 leases workbook not available in this checkout")
     try:
         return reproduce_v30_production(end_date="2025-10-31")

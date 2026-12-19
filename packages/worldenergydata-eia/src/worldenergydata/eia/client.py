@@ -13,7 +13,9 @@ Pagination: offset + length query params.
 
 import logging
 import os
+import time
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote_plus
 
 import requests
 
@@ -29,6 +31,14 @@ GAS_STORAGE_WEEKLY_PATH: str = "natural-gas/stor/sum/dcu/nus/w"
 
 # Default page size for paginated requests
 DEFAULT_PAGE_SIZE: int = 5000
+
+# Upper bound on pages per request, so a missing total cannot loop forever
+MAX_PAGES: int = 1000
+
+# Extra attempts after a rate limit, a server error or a connection failure,
+# and the wait before the first of them (doubled each time)
+MAX_RETRIES: int = 2
+RETRY_WAIT_SECONDS: float = 2.0
 
 
 # ── Error classes ──────────────────────────────────────────────────────────────
@@ -102,8 +112,15 @@ class EIAFeedClient:
         Returns:
             List of record dicts. Each record preserves all original fields
             from the API response, with 'value' coerced to float (or None).
+
+        Raises:
+            EIAFeedError: If ``response.data`` is missing or is not a list. An
+                explicit empty list is a valid answer.
         """
-        data_items: List[Dict[str, Any]] = raw.get("response", {}).get("data", [])
+        response = raw.get("response") if isinstance(raw, dict) else None
+        data_items = response.get("data") if isinstance(response, dict) else None
+        if not isinstance(data_items, list):
+            raise EIAFeedError("EIA API response has no response.data list.")
         records: List[Dict[str, Any]] = []
         for item in data_items:
             record = dict(item)
@@ -119,6 +136,46 @@ class EIAFeedClient:
         return records
 
     # ── Fetch helpers ─────────────────────────────────────────────────────────
+
+    def _redact(self, text: object) -> str:
+        """Remove the API key from text that may quote the request URL."""
+        clean = str(text).replace(self.api_key, "REDACTED")
+        return clean.replace(quote_plus(self.api_key), "REDACTED")
+
+    def _request_page(self, url: str, params: Dict[str, Any]) -> requests.Response:
+        """GET one page, retrying failures that can pass, and return a 200 response.
+
+        Raises:
+            EIAFeedError: On a non-200 status or a network failure. The message
+                never carries the API key, and the original exception is not
+                chained because its text quotes the full request URL.
+        """
+        message = ""
+        for attempt in range(MAX_RETRIES + 1):
+            if attempt:
+                wait = RETRY_WAIT_SECONDS * 2 ** (attempt - 1)
+                logger.warning("%s Retrying in %.0f s.", message, wait)
+                time.sleep(wait)
+            try:
+                response = requests.get(url, params=params, timeout=self.timeout)
+            except (requests.ConnectionError, requests.Timeout) as exc:
+                message = f"EIA API request failed: {self._redact(exc)}"
+                continue
+            except requests.RequestException as exc:
+                message = f"EIA API request failed: {self._redact(exc)}"
+                break
+            if response.status_code == 200:
+                return response
+            if response.status_code == 429:
+                message = "EIA API rate limit exceeded. Retry after backoff."
+                continue
+            message = (
+                f"EIA API returned status {response.status_code}: "
+                f"{self._redact(response.text)[:200]}"
+            )
+            if response.status_code < 500:
+                break
+        raise EIAFeedError(message)
 
     def _get(
         self,
@@ -138,7 +195,8 @@ class EIAFeedClient:
             Flat list of all record dicts across all pages.
 
         Raises:
-            EIAFeedError: On HTTP error status (non-200) or network failures.
+            EIAFeedError: On HTTP error status (non-200), a network failure, a
+                body without a data list, or more than ``MAX_PAGES`` pages.
         """
         url = self.build_endpoint_url(path)
         params: Dict[str, Any] = {
@@ -161,33 +219,34 @@ class EIAFeedClient:
         all_records: List[Dict[str, Any]] = []
         offset = 0
 
-        while True:
+        for _ in range(MAX_PAGES):
             params["offset"] = offset
             logger.debug("EIA GET %s offset=%d", url, offset)
 
             try:
-                response = requests.get(url, params=params, timeout=self.timeout)
-            except requests.exceptions.RequestException as exc:
-                raise EIAFeedError(f"EIA API request failed: {exc}") from exc
-
-            if response.status_code == 429:
-                raise EIAFeedError("EIA API rate limit exceeded. Retry after backoff.")
-            if response.status_code != 200:
+                raw = self._request_page(url, params).json()
+            except ValueError:
                 raise EIAFeedError(
-                    f"EIA API returned status {response.status_code}: "
-                    f"{response.text[:200]}"
-                )
-
-            raw = response.json()
+                    "EIA API returned a body that is not JSON."
+                ) from None
             page_records = self.parse_response(raw)
             all_records.extend(page_records)
 
             # Same EIA documentation, length/offset section: total can be a
             # decimal string, and offset counts rows skipped, not page sizes.
-            total = int(raw.get("response", {}).get("total", 0))
+            # Without a total, only an empty page shows that the rows ended.
+            total = raw["response"].get("total")
             offset += len(page_records)
-            if offset >= total or not page_records:
+            if not page_records:
+                if total is not None and offset < int(total):
+                    logger.warning(
+                        "EIA GET %s ended at %d of %s rows", url, offset, total
+                    )
                 break
+            if total is not None and offset >= int(total):
+                break
+        else:
+            raise EIAFeedError(f"EIA API did not finish within {MAX_PAGES} pages.")
 
         return all_records
 

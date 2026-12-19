@@ -80,7 +80,7 @@ WorldEnergyData is a comprehensive Python data library providing data and lifecy
 
 ### Contact Information
 
-- **Email:** support@aceengineer.com
+- **Email:** vamsee.achanta@aceengineer.com
 - **GitHub:** github.com/vamseeachanta/worldenergydata
 - **Repository:** WorldEnergyData - Energy data analysis and lifecycle management
 

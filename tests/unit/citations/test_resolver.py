@@ -35,8 +35,8 @@ def test_sibling_candidates_are_bounded(tmp_path, monkeypatch):
     monkeypatch.setattr(resolver, "__file__", str(nested))
     candidates = resolver._sibling_candidates()
     assert len(candidates) == 8
-    assert candidates[0] == nested.parent / "reference-wiki"
-    assert all(path.name == "reference-wiki" for path in candidates)
+    assert candidates[0] == nested.parent / "llm-wiki"
+    assert all(path.name == "llm-wiki" for path in candidates)
 
 
 @pytest.mark.parametrize("source", ["override", "environment"])
@@ -61,7 +61,7 @@ def test_unconfigured_message():
     with pytest.raises(CitationResolutionError, match="LLM_WIKI_PATH") as caught:
         resolver.resolve_wiki_base()
     assert "resolver_unconfigured" in caught.value.reason
-    assert "reference-wiki" in str(caught.value)
+    assert "llm-wiki" in str(caught.value)
 
 
 @pytest.mark.parametrize("overlay", [False, True])

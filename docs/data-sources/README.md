@@ -21,7 +21,6 @@ Documentation for all energy data sources integrated into WorldEnergyData
 - [NPV Analysis Refactoring Summary](bsee\analysis\economics\NPV\NPV_REFACTORING_SUMMARY.md)
 - [Power Markets](bsee\analysis\economics\power_markets.md)
 - [Revenues](bsee\analysis\economics\revenues.md)
-- [Field Layout](bsee\analysis\field\field_layout.md)
 - [Julia Api12 Resolution](bsee\analysis\julia_api12_resolution.md)
 - [Cummulative Production](bsee\analysis\production\cummulative_production.md)
 - [Normalization For Laterals](bsee\analysis\production\normalization_for_laterals.md)
@@ -32,16 +31,11 @@ Documentation for all energy data sources integrated into WorldEnergyData
 
 **Data:**
 - [BoreHole COdes](bsee\data\analysis_data.md)
-- [Apm Data Rev1](bsee\data\apm_data_rev1.md)
 - [Summary](bsee\data\clean_up\data_explaination.md)
 - [Data For Analysis](bsee\data\clean_up\data_for_analysis.md)
-- [Data Rev1](bsee\data\data_rev1.md)
-- [Drilling Data Rev1](bsee\data\drilling_data_rev1.md)
 - [ANCHOR Field Data Filtering Solution](bsee\data\field_anchor\ANCHOR_Field_Data_Filtering.md)
-- [No Of Wells](bsee\data\field_jsm\no_of_wells.md)
 - [Notes](bsee\data\production\notes.md)
 - [Horizontal Reach](bsee\data\survey\horizontal_reach.md)
-- [Well Count](bsee\data\well\well_count.md)
 - [Well Activity Cd Description](bsee\data\WELL_ACTIVITY_CD\well_activity_cd_description.md)
 - [Well Api Number](bsee\data\well_api_number.md)
 

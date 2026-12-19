@@ -1,7 +1,7 @@
 # Texas RRC Field Architecture Dossiers
 
 Field architecture dossiers are a screening packet built from direct Texas RRC
-curated artifacts already stored under `external-data/modules/texas_rrc`.
+curated artifacts already stored under `/mnt/ace/worldenergydata/data/modules/texas_rrc`.
 They extend the onshore field-development workflow from source inventory,
 lifecycle, production, infrastructure access, field-atlas reporting, and
 opportunity ranking into a bounded per-field dossier set.
@@ -37,7 +37,7 @@ worldenergydata texas-rrc build-field-architecture-dossiers --dry-run
 The default output directory is:
 
 ```text
-external-data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_architecture_dossiers/
 ```
 
 The packet contains:

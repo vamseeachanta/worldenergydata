@@ -9,6 +9,7 @@ import pytest
 from openpyxl import load_workbook
 
 from worldenergydata.fdas.reports import v50_workbook
+from worldenergydata.private_data import fdas_v30_dir
 
 
 @pytest.fixture
@@ -79,13 +80,7 @@ def test_summary_and_metadata_roundtrip(tmp_path, summary, metadata):
 
 def test_schema_matches_frozen_workbook():
     """The committed lineage workbook is the independent schema reference."""
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[4]
-    source = (
-        root
-        / "docs/modules/bsee/analysis/production/FDAS_V30/financial_project_summary.xlsx"
-    )
+    source = fdas_v30_dir() / "financial_project_summary.xlsx"
     with closing(load_workbook(source, read_only=True)) as book:
         assert (
             tuple(next(book["Project_Summary"].values))

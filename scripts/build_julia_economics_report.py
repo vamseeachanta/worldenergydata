@@ -220,7 +220,7 @@ WELL_SECTIONS = """
     <h2>Well &amp; drilling engineering</h2>
     <div class="lead">Julia's development is %d wellbores (%d producing) drilled to ~30,000 ft MD beneath %s ft of
       water, %s total rig-days (≈ $%.2fB of MODU time at $0.8M/day). Campaign %s → %s. Drilling data is the
-      real BSEE/FDAS V30 per-well record; methodology mirrors example-engineering <code>ong_field_development</code>.</div>
+      real BSEE/FDAS V30 per-well record; methodology mirrors aceengineercode <code>ong_field_development</code>.</div>
     <h3>Drilling campaign timeline</h3>
     <div class="lead2">spud → TD (solid) plus completion (faded); ★ = producing bore. A lone 2008 wildcat, then the 2014–2019 development campaign.</div>
     %s

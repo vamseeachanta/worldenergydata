@@ -62,7 +62,7 @@ Parallel work check:
 
 ### Live CORES oil-field scope
 
-The current operational cache under `external-data/spain/cores`
+The current operational cache under `/mnt/ace/worldenergydata/data/spain/cores`
 contains these oil-producing CORES field names in
 `normalized/cores_oil_production.csv`:
 
@@ -138,7 +138,7 @@ Each registry entry will carry `accepted_for_conversion`; entries with
 
 - Production data will remain direct CORES data; the density registry will only
   convert CORES metric tonnes to barrels.
-- Durable live outputs will stay under `external-data`; repository changes will be
+- Durable live outputs will stay under `/mnt/ace`; repository changes will be
   code, tests, committed fixtures, and small cited metadata only.
 - The parser will stay pure and fixture-testable. It will receive an optional
   `CoresOilConversionAudit` built from validated cited factors and will not
@@ -687,7 +687,7 @@ focused density-registry test file.
 
 29. `tests/unit/spain/test_cores_field_development_report.py::test_render_html_keeps_density_provenance_self_contained`
     - Render HTML with complete density provenance.
-    - Expect no `external-data`, no `src=`, strict JSON, and visible conversion
+    - Expect no `/mnt/ace`, no `src=`, strict JSON, and visible conversion
       source metadata.
 
 ## Acceptance Criteria

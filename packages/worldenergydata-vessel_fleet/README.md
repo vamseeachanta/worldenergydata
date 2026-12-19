@@ -148,3 +148,44 @@ records. No yield strength, allowable stress or grade conversion is assigned.
 Consumers require the applicable specification edition and material certificate
 before engineering use. The packaged data is the basis of the ratio example,
 not independent certification of the original catalog dimensions.
+
+## Rig owners after mergers
+
+Spec sheets name the owner on the day they were read. Closed deals since then
+are in `data/rig_ownership_events.yml`, one sourced event per deal, and
+`ownership.apply_ownership` applies them. `selection.load_spec_fleet()` returns
+today's owner in `OWNER` and the spec-sheet contractor in `SPEC_SHEET_OWNER`.
+
+To record a deal, add an event and run
+`python scripts/vessel_fleet/apply_rig_ownership.py`, then
+`python scripts/vessel_fleet/build_rig_selector.py`.
+
+## One hull per rig
+
+BSEE lists the same rig under several names. `DIAMOND OCEAN BLACKHAWK` and
+`Noble BlackHawk` are one drillship. Two tables in `_data/curated/` sort this out:
+
+| File | One row is |
+| --- | --- |
+| `rig_hulls.csv` | One hull: type, IMO number, owner, status, and a source for each |
+| `rig_name_links.csv` | One name in `drilling_rigs`: its hull, or the reason it has none |
+
+`rig_hulls.apply_hulls` copies owner, status, IMO number and `HULL_NAME` onto
+`drilling_rigs`. The ownership script above runs it too, and adds a row for any
+listed hull the table lacks.
+
+- Every rig reported to BSEE since 2015 has a hull or a stated reason. Older
+  names are linked only when they match a listed hull.
+- `RIG_STATUS` is the status in the cited source on `STATUS_DATE`. `contracted`
+  means a firm contract now or ahead. `active_fleet` means the owner lists the
+  rig without saying more. `left_fleet` means the rig is gone from the owner's
+  list and no sale was sourced.
+- For `sold`, `retired` and `left_fleet`, `OWNER` is the last sourced owner.
+- `OWNER_BASIS` says how the owner is known. `name_on_regulator_record` is the
+  weakest: the owner is inferred from the rig name.
+- IMO numbers come from the DNV register, the US Coast Guard or VesselFinder.
+  A blank means none was found.
+- `RIG_TYPE` in `rig_hulls.csv` follows the owner. BSEE types in
+  `drilling_rigs` are unchanged and sometimes wrong: it calls some drillships
+  jackups.
+- `OPERATOR` in `drilling_rigs` is still empty.

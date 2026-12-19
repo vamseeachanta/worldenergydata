@@ -1981,7 +1981,7 @@
           },
           {
             "type": "empty_section",
-            "description": "Section appears empty or too brief: Communications (Roy, Vamsee, Chuck, Samdan)",
+            "description": "Section appears empty or too brief: Communications (project team)",
             "line_number": 0,
             "severity": "info",
             "suggestion": "Add content to section or remove if not needed"

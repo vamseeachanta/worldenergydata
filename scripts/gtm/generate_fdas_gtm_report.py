@@ -4,7 +4,7 @@ ABOUTME: GTM demo report generator for FDAS field development economics.
 ABOUTME: Produces a self-contained interactive Plotly HTML report for client delivery.
 
 Run from worldenergydata root:
-    ./.venv/bin/python \
+    /mnt/local-analysis/workspace-hub/worldenergydata/.venv/bin/python \
         scripts/gtm/generate_fdas_gtm_report.py
 """
 

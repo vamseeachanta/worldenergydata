@@ -3,7 +3,7 @@
 ## Run Analysis (One Command)
 
 ```bash
-cd .
+cd /mnt/github/workspace-hub/worldenergydata
 bash scripts/marine_safety/analyze_incidents.sh
 ```
 
@@ -71,7 +71,7 @@ The script automatically processes these input files:
 ### In Web Browser:
 Copy this URL to your browser:
 ```
-file://./reports/marine_safety/YYYYMMDD_HHMMSS/executive_summary.html
+file:///mnt/github/workspace-hub/worldenergydata/reports/marine_safety/YYYYMMDD_HHMMSS/executive_summary.html
 ```
 (Replace YYYYMMDD_HHMMSS with the timestamp from your analysis)
 
@@ -171,7 +171,7 @@ The script will automatically detect and use LLM!
 ### "Command not found"
 Make sure you're in the repository root:
 ```bash
-cd .
+cd /mnt/github/workspace-hub/worldenergydata
 pwd  # Should show the worldenergydata directory
 ```
 

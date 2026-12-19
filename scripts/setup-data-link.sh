@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Setup partial data symlinks for worldenergydata.
 #
-# Per the 2026-03-24 relocation (RELOCATION-LOG.md at external-data),
+# Per the 2026-03-24 relocation (RELOCATION-LOG.md at /mnt/ace/worldenergydata),
 # bulk public data (~9.4 GB across HSE raw + BSEE bin/zip) lives outside the
 # git repo. Smaller modules (BSEE current, paleowells, marine_safety,
 # vessel_hull_models, etc.) stay in the repo. This script wires the three
@@ -9,7 +9,7 @@
 # everything else untouched.
 #
 # Usage:
-#   ./scripts/setup-data-link.sh                                 # use default external-data
+#   ./scripts/setup-data-link.sh                                 # use default /mnt/ace
 #   ./scripts/setup-data-link.sh /custom/path/worldenergydata/data
 #   ./scripts/setup-data-link.sh --check                         # verify-only, no changes
 #
@@ -20,7 +20,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-DEFAULT_TARGET="${WED_DATA_ROOT:-$PROJECT_ROOT/external-data}"
+DEFAULT_TARGET="/mnt/ace/worldenergydata/data"
 
 CHECK_ONLY=0
 TARGET=""
@@ -35,7 +35,6 @@ for arg in "$@"; do
     esac
 done
 TARGET="${TARGET:-$DEFAULT_TARGET}"
-if [[ -d "$TARGET" ]]; then TARGET="$(cd "$TARGET" && pwd -P)"; fi
 
 # Subtrees that were relocated. Each entry is "<repo-relative-path>:<target-relative-path>".
 # Paths are repo-relative under data/ and target-relative under TARGET/.

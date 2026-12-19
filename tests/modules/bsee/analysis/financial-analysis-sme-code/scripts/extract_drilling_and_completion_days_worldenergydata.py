@@ -49,7 +49,7 @@ def to_dt(series: pd.Series) -> pd.Series:
 lease_file = "leases.xlsx"
 if not os.path.exists(lease_file):
     # Try to find it in the original SME directory
-    lease_file = "docs/modules/bsee/data/SME_Roy_attachments/2025-08-20/leases.xlsx"
+    lease_file = "docs/modules/bsee/data/SME_attachments/2025-08-20/leases.xlsx"
     if not os.path.exists(lease_file):
         raise FileNotFoundError(
             f"Could not find leases.xlsx in current directory or SME directory"

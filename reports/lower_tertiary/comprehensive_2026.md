@@ -1,7 +1,7 @@
 # Lower Tertiary Comprehensive Field Report
 
-**Revision: C**
-**Issue date:** 2026-10-15
+**Revision: D**
+**Issue date:** 2026-12-17
 **Fields:** 10 GoM Lower Tertiary fields
 
 ---
@@ -9,12 +9,12 @@
 ## Executive Summary
 
 - Economic basis: constant scenario oil price $70.0/bbl; discount rate 10.0%; before corporate tax. Costs are assumed (unsourced configuration value, #651), at the configuration dates.
-- Portfolio totals: 10 fields, $55,500 M aggregate scenario capex
+- Portfolio totals: 10 fields, $52,500 M aggregate scenario capex
 - Strongest economics: **Shenandoah** (NPV $8,569.8 M @ 10.0%, breakeven $26.3/bbl)
 - Marginal at base case: Julia (NPV < 0 at $70.0/bbl with documented decline-curve cashflow)
-- Operator concentration: Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 39.9% across two fields.
-- Dominant tech generation: **Subsea 20K** (5 fields, $31,400 M total scenario capex)
-- Pre-FID configurations: 3 fields classified pre-FID; current sanction status is not established. Capital estimates are assumed.
+- Operator concentration: Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 41.1% across two fields.
+- Dominant tech generation: **Subsea 20K** (5 fields, $28,400 M total scenario capex)
+- Pre-FID configurations: 2 fields classified pre-FID; current sanction status is not established. Capital estimates are assumed.
 - Caveats: cashflow basis is documented decline-curve (OGOR-grounded follow-up under #367); HSE coverage minimum-viable pending #366; live cost benchmarking pending #343 + #344
 
 ---
@@ -26,6 +26,7 @@
 | A | 2026-10-14 | First issue combines ten-field scenario economics, source references and explicit data gaps to support comparisons on a stated assumption basis. |
 | B | 2026-10-14 | Public sources and retrieval dates are attached to their input keys; unsourced field inputs are labelled as assumptions. Contradicted or unverified working interests are excluded from concentration comparisons. |
 | C | 2026-10-15 | Operator citation corrected to exclude evidence predating the configured role; share lines qualified by configuration working interests and scenario capex; reporting tests collected by CI so publication contracts run on pull requests. |
+| D | 2026-12-17 | Concentration comparisons rebuilt from the current configuration, excluding all three fields with contradicted or unverified working interests. |
 
 Revision history: each row identifies an issue and its reason.
 
@@ -46,7 +47,7 @@ Oil-price deck: $70.0/bbl, constant nominal scenario; discount rate: 10.0%; rein
 | north_platte | North Platte | pre_fid | TotalEnergies | 6,000.0 | 75.0 | 1,777.4 | 15.6 | Not established | 5.0 | 57.9 | documented_decline_curve_v1 | -1,165.4 | 306.0 | 1,777.4 | 3,248.8 | 6,191.5 |
 | shenandoah | Shenandoah | under_development | Beacon Offshore Energy | 1,800.0 | 100.0 | 8,569.8 | 91.7 | Not established | 2.0 | 26.3 | documented_decline_curve_v1 | 4,646.1 | 6,608.0 | 8,569.8 | 10,531.7 | 14,455.4 |
 | stones | Stones | producing | Shell | 3,800.0 | 50.0 | 1,384.9 | 16.8 | Not established | 5.0 | 55.9 | documented_decline_curve_v1 | -576.9 | 404.0 | 1,384.9 | 2,365.8 | 4,327.7 |
-| tiber | Tiber | pre_fid | BP | 8,000.0 | 80.0 | 295.9 | 10.7 | Not established | 7.0 | 68.1 | documented_decline_curve_v1 | -2,843.1 | -1,273.6 | 295.9 | 1,865.3 | 5,004.3 |
+| tiber | Tiber-Guadalupe (Phase 1) | under_development | BP | 5,000.0 | 80.0 | 3,295.9 | 22.1 | Not established | 4.0 | 49.0 | documented_decline_curve_v1 | 156.9 | 1,726.4 | 3,295.9 | 4,865.3 | 8,004.3 |
 
 Portfolio economics, using the economic basis above.
 
@@ -58,7 +59,7 @@ Portfolio economics, using the economic basis above.
 |---|---|---|---|---|---|---|---|---|
 | Dry Tree | 1 | big_foot | 5,200.0 | 9.5 | 547.5 | 2,577.4 | 52.5 | recoverable_mmbbl_proxy uses plateau×20yr — OGOR-grounded follow-up under #367 |
 | Subsea 15K | 3 | cascade_chinook, jack_st_malo, stones | 14,200.0 | 8.9 | 1,598.7 | 8,005.4 | 51.3 | recoverable_mmbbl_proxy uses plateau×20yr — OGOR-grounded follow-up under #367 |
-| Subsea 20K | 5 | anchor, kaskida, north_platte, shenandoah, tiber | 31,400.0 | 9.8 | 3,285.0 | 15,264.2 | 53.4 | recoverable_mmbbl_proxy uses plateau×20yr — OGOR-grounded follow-up under #367 |
+| Subsea 20K | 5 | anchor, kaskida, north_platte, shenandoah, tiber | 28,400.0 | 8.7 | 3,285.0 | 18,264.2 | 49.6 | recoverable_mmbbl_proxy uses plateau×20yr — OGOR-grounded follow-up under #367 |
 | Tieback 15K | 1 | julia | 4,700.0 | 18.9 | 248.2 | -1,403.0 | 91.0 | recoverable_mmbbl_proxy uses plateau×20yr — OGOR-grounded follow-up under #367 |
 
 Technology comparisons, using a plateau-equivalent recovery proxy.
@@ -67,16 +68,16 @@ Technology comparisons, using a plateau-equivalent recovery proxy.
 
 | company | field_count | sum_wi_capex_mm_usd | sum_wi_plateau_thousand_bbl_per_day | share_capex_pct | hhi_contribution |
 |---|---|---|---|---|---|
-| BP | 2 | 18,000.0 | 200.0 | 39.9 | 1,592.9 |
-| TotalEnergies | 2 | 6,700.0 | 84.4 | 14.9 | 220.7 |
-| Chevron | 2 | 6,620.0 | 91.9 | 14.7 | 215.5 |
-| Equinor | 3 | 5,180.0 | 56.4 | 11.5 | 131.9 |
-| Shell | 1 | 3,800.0 | 50.0 | 8.4 | 71.0 |
-| ExxonMobil | 1 | 2,350.0 | 17.0 | 5.2 | 27.2 |
-| Beacon Offshore Energy | 1 | 1,800.0 | 100.0 | 4.0 | 15.9 |
-| Marubeni Oil & Gas | 1 | 650.0 | 9.4 | 1.4 | 2.1 |
+| BP | 2 | 15,000.0 | 200.0 | 41.1 | 1,688.9 |
+| TotalEnergies | 1 | 6,000.0 | 75.0 | 16.4 | 270.2 |
+| Shell | 1 | 3,800.0 | 50.0 | 10.4 | 108.4 |
+| Equinor | 2 | 3,780.0 | 37.6 | 10.4 | 107.3 |
+| Chevron | 1 | 3,120.0 | 45.0 | 8.5 | 73.1 |
+| ExxonMobil | 1 | 2,350.0 | 17.0 | 6.4 | 41.5 |
+| Beacon Offshore Energy | 1 | 1,800.0 | 100.0 | 4.9 | 24.3 |
+| Marubeni Oil & Gas | 1 | 650.0 | 9.4 | 1.8 | 3.2 |
 
-Cascade/Chinook and Jack/St. Malo excluded: working interests contradicted or unverified. Shares and concentration index use only the remaining fields. Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 39.9% across two fields.
+Anchor and Cascade/Chinook and Jack/St. Malo excluded: working interests contradicted or unverified. Shares and concentration index use only the remaining fields. Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 41.1% across two fields.
 
 ### HSE per Field (minimum-viable; full coverage pending #366)
 
@@ -108,7 +109,7 @@ HSE availability; missing counts are not measured zeroes.
 | north_platte | TotalEnergies | 6,000.0 | Not established | Not established | no_data_pending_#343 | Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view. |
 | shenandoah | Beacon Offshore Energy | 1,800.0 | Not established | Not established | no_data_pending_#343 | Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view. |
 | stones | Shell | 3,800.0 | Not established | Not established | no_data_pending_#343 | Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view. |
-| tiber | BP | 8,000.0 | Not established | Not established | no_data_pending_#343 | Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view. |
+| tiber | BP | 5,000.0 | Not established | Not established | no_data_pending_#343 | Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view. |
 
 Cost comparison availability, using scenario capital costs.
 
@@ -145,9 +146,9 @@ Oil-price sensitivity, using the field economic basis.
 
 | input | publisher | code_id | revision | basis | source_id | title | url | retrieved | sha256 | http_status |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Capex $5,600.0 M | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.capex.total_mm_usd | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Plateau 75.0 thousand bbl/day | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.production_profile.plateau_rate_mbopd | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Opex $15.0/boe | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.opex_per_boe | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Capex $5,600.0 M | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.capex.total_mm_usd | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Plateau 75.0 thousand bbl/day | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.production_profile.plateau_rate_mbopd | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Opex $15.0/boe | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.opex_per_boe | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Oil price $70.0/bbl | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Royalty 12.5% | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | discount_rate: 10.0% | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed, based on previous experience | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
@@ -156,17 +157,17 @@ Oil-price sensitivity, using the field economic basis.
 | project_years: 20 | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed, based on previous experience | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | plateau_years: 3 | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed, based on previous experience | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| First-oil schedule | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.first_oil | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Data cutoff | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.data_through | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Operator | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.operator | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Status | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.status | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Working-interest shares | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.partners | sha256:d20c5e685f139b2ac202a481c4b82d79e5eed8345afbae491f3ad5d712b6113a | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| First-oil schedule | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.first_oil | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Data cutoff | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.data_through | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Operator | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.operator | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Status | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.status | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Working-interest shares | worldenergydata | config/analysis/lower_tertiary/fields/anchor.yml#field.partners | sha256:772ab64524a22d28dec09ad8ae02f7d2a6c0c28ffb7361f3d878403b1f3cbaa8 | assumed (unsourced configuration value, #651); working interests contradicted or unverified; excluded from concentration | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Technology classification | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | NPV, rates, payback, breakeven and sensitivities | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | computed from the scenario inputs above | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -220,7 +221,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -276,7 +277,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -332,7 +333,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -386,7 +387,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -440,7 +441,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -494,7 +495,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -548,7 +549,7 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
@@ -602,32 +603,32 @@ Oil-price sensitivity, using the field economic basis.
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 
-### Tiber (`tiber`)
+### Tiber-Guadalupe (Phase 1) (`tiber`)
 
-- **Status:** pre_fid
+- **Status:** under_development
 - **Operator:** BP
 - **First oil:** 2030-01-01
-- **Capex:** $8,000 M total
+- **Capex:** $5,000 M total
 - **Plateau:** 80 thousand bbl/day
-- **NPV @ 10.0%:** $295.9 M
-- **Payback:** 7.0 years
-- **Breakeven oil price:** $68.1/bbl
+- **NPV @ 10.0%:** $3,295.9 M
+- **Payback:** 4.0 years
+- **Breakeven oil price:** $49.0/bbl
 - **Cashflow basis:** `documented_decline_curve_v1`
-- Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).
+- Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2025-09-29; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).
 
 **Sensitivity:**
 
 | oil_price_usd_per_bbl | npv_mm_usd |
 |---|---|
-| 50.0 | -2,843.1 |
-| 60.0 | -1,273.6 |
-| 70.0 | 295.9 |
-| 80.0 | 1,865.3 |
-| 100.0 | 5,004.3 |
+| 50.0 | 156.9 |
+| 60.0 | 1,726.4 |
+| 70.0 | 3,295.9 |
+| 80.0 | 4,865.3 |
+| 100.0 | 8,004.3 |
 
 Oil-price sensitivity, using the field economic basis.
 
@@ -635,8 +636,8 @@ Oil-price sensitivity, using the field economic basis.
 
 | input | publisher | code_id | revision | basis | source_id | title | url | retrieved | sha256 | http_status |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Capex $8,000.0 M | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.capex.total_mm_usd | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Plateau 80.0 thousand bbl/day | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.production_profile.plateau_rate_mbopd | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Capex $5,000.0 M | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.capex.total_mm_usd | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Plateau 80.0 thousand bbl/day | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.production_profile.plateau_rate_mbopd | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Opex $15.0/boe | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_OPEX_PER_BOE | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Oil price $70.0/bbl | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Royalty 12.5% | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
@@ -646,17 +647,17 @@ Oil-price sensitivity, using the field economic basis.
 | project_years: 20 | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed, based on previous experience | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | plateau_years: 3 | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed, based on previous experience | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| First-oil schedule | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.first_oil | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Data cutoff | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.data_through | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Operator | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.operator | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
-| Status | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.status | sha256:19cb8fc299c730625a00ace219310d65d33214d63ca31c5f4f210698870787f5 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| First-oil schedule | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.first_oil | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Data cutoff | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.data_through | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Operator | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.operator | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
+| Status | worldenergydata | config/analysis/lower_tertiary/fields/tiber.yml#field.status | sha256:7c80922ef61ed6281cf4a1f0bc8d3b0789d23d1dd437b0b2b48da837b2cbc0cb | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Working-interest shares | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | Technology classification | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | assumed (unsourced configuration value, #651) | Not established | Not established | Not established | Not established | Not established | Not applicable |
 | NPV, rates, payback, breakeven and sensitivities | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field | sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32 | computed from the scenario inputs above | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Portfolio totals and technology comparisons | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed; plateau-equivalent recovery proxy, not reserves | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | Operator concentration | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | computed from eligible configuration working interests; contradicted or unverified interests excluded | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 | HSE and disclosed-cost completeness | worldenergydata | packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field | sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165 | not established; placeholder values are not measurements | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
-| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:39d98264b26ddc5de9f21137b74d92bae67ec03155099d940ec617d59457f75a | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
+| Report revision and issue date | worldenergydata | config/analysis/lower_tertiary/comprehensive_revision.yml | sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d | issued revision record | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable |
 
 Numeric-input and calculation references; source digests are in the companion manifest.
 

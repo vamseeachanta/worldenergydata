@@ -38,3 +38,4 @@ class SnapshotManifest:
     status: str
     error: str | None = None
     artifacts: tuple[SnapshotArtifactManifest, ...] = ()
+    remote_filename: str | None = None

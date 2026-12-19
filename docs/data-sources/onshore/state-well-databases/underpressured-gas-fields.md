@@ -63,7 +63,7 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
    Colorado is loaded and warning-tracked, but is not gate-required until a
    real pressure-bearing source is available.
 
-Outputs: `external-data/modules/pressure_screen/curated/`
+Outputs: `/mnt/ace/worldenergydata/data/modules/pressure_screen/curated/`
 (`well_screen_earliest.parquet`, `underpressured_field_ranking.parquet`,
 `screen_summary.json`).
 

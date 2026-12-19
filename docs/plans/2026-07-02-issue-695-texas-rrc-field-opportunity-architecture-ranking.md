@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/695
 **Status:** implemented
-**Tier:** T2 (screening score contract, architecture-signal classification, `external-data` output contract, CLI, tests, docs)
+**Tier:** T2 (screening score contract, architecture-signal classification, `/mnt/ace` output contract, CLI, tests, docs)
 **Client:** N/A
 **Project:** worldenergydata onshore field development
 
@@ -23,19 +23,19 @@ Issues [#664](https://github.com/vamseeachanta/worldenergydata/issues/664),
 [#665](https://github.com/vamseeachanta/worldenergydata/issues/665), and
 [#666](https://github.com/vamseeachanta/worldenergydata/issues/666) are closed
 and will be treated as required source-code prerequisites. Implementation will
-still verify the live `external-data` filesystem before building rankings because
+still verify the live `/mnt/ace` filesystem before building rankings because
 the ranking output depends on curated direct-source artifacts, not only merged
 source code.
 
-The current direct-source artifact inventory on `external-data` is:
+The current direct-source artifact inventory on `/mnt/ace` is:
 
 | Input | Current rows | Current source gaps | Expected path | Planned use |
 |---|---:|---|---|---|
-| Field-atlas summary | 67,082 | none | `external-data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.csv` | Primary per-field input for lifecycle, production scale, remaining activity, operator context, infrastructure access, caveats, report links |
-| Field-atlas manifest | 67,082 rows / 67,082 pages | none | `external-data/modules/texas_rrc/curated/reports/field_atlas/manifest.json` | Input provenance, generated timestamp, upstream input paths, code revision, report output references |
-| Field-development metrics | 67,082 | none | `external-data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Upstream fallback when the field-atlas summary is absent or stale |
-| Infrastructure access metrics | 61,518 | none | `external-data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Upstream fallback for GIS-derived pipeline access class and quality caveats |
-| Production atlas | 470,505 | production metric gaps for water and well count | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Upstream fallback for production totals and lease/operator detail if the report summary is absent |
+| Field-atlas summary | 67,082 | none | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/field_atlas_summary.csv` | Primary per-field input for lifecycle, production scale, remaining activity, operator context, infrastructure access, caveats, report links |
+| Field-atlas manifest | 67,082 rows / 67,082 pages | none | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/manifest.json` | Input provenance, generated timestamp, upstream input paths, code revision, report output references |
+| Field-development metrics | 67,082 | none | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` | Upstream fallback when the field-atlas summary is absent or stale |
+| Infrastructure access metrics | 61,518 | none | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` | Upstream fallback for GIS-derived pipeline access class and quality caveats |
+| Production atlas | 470,505 | production metric gaps for water and well count | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` | Upstream fallback for production totals and lease/operator detail if the report summary is absent |
 
 PatchOps will remain validation-only. The ranking will use direct Texas RRC
 source-derived artifacts only.
@@ -117,7 +117,7 @@ is economically superior.
 The deliverable will publish Texas RRC field opportunity rankings under:
 
 ```text
-external-data/modules/texas_rrc/curated/analysis/field_opportunities/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/
   field_opportunity_rankings.csv
   field_opportunity_rankings.parquet
   field_opportunity_summary.html
@@ -347,7 +347,7 @@ Write failing tests that prove:
 
 - CSV, Parquet, quality JSON, manifest JSON, and HTML are written under the
   field-opportunity output directory
-- non-`external-data` output roots are rejected unless explicitly allowed for tests
+- non-`/mnt/ace` output roots are rejected unless explicitly allowed for tests
 - stale outputs are removed through the same staging/promote pattern used by
   the #666 report writer
 - manifest JSON includes scoring version, weights, command, source gaps, input
@@ -428,14 +428,14 @@ Verification:
 uv run --no-sync pytest tests/unit/texas_rrc/test_field_opportunity_cli.py -q
 ```
 
-### Task 6 - Publish to `external-data` and verify
+### Task 6 - Publish to `/mnt/ace` and verify
 
 After the tests pass, run a bounded smoke build:
 
 ```bash
 uv run --no-sync worldenergydata texas-rrc build-field-opportunities \
-  --root external-data/modules/texas_rrc \
-  --output-root external-data/modules/texas_rrc \
+  --root /mnt/ace/worldenergydata/data/modules/texas_rrc \
+  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
   --require-sources \
   --max-fields 100
 ```
@@ -444,19 +444,19 @@ Then run the full publication:
 
 ```bash
 uv run --no-sync worldenergydata texas-rrc build-field-opportunities \
-  --root external-data/modules/texas_rrc \
-  --output-root external-data/modules/texas_rrc \
+  --root /mnt/ace/worldenergydata/data/modules/texas_rrc \
+  --output-root /mnt/ace/worldenergydata/data/modules/texas_rrc \
   --require-sources
 ```
 
 Verify the output directory:
 
 ```bash
-test -s external-data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.csv
-test -s external-data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.parquet
-test -s external-data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_summary.html
-test -s external-data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_quality.json
-test -s external-data/modules/texas_rrc/curated/analysis/field_opportunities/manifest.json
+test -s /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.csv
+test -s /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_rankings.parquet
+test -s /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_summary.html
+test -s /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/field_opportunity_quality.json
+test -s /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/analysis/field_opportunities/manifest.json
 ```
 
 Final verification:
@@ -480,7 +480,7 @@ PR closeout instead of claiming the legal scan passed.
 | Field names can repeat across districts. | Key and sort by `district, field_number`; keep field name descriptive only. |
 | #666 manifest code revision includes `+dirty` because the artifact was generated before merge. | Treat it as provenance, not as a source gap; record it in the downstream manifest. |
 | PatchOps could accidentally become an input dependency. | Keep PatchOps out of source loading and docs as validation-only context. |
-| Full 67,082-row publication can expose runtime or output-size issues. | Keep `--max-fields` for bounded smoke tests, then run full `external-data` publication and verify output file presence. |
+| Full 67,082-row publication can expose runtime or output-size issues. | Keep `--max-fields` for bounded smoke tests, then run full `/mnt/ace` publication and verify output file presence. |
 
 ## Approval Gate
 

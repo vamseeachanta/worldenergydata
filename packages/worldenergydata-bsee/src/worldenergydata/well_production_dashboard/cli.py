@@ -88,9 +88,12 @@ class DashboardCLI:
         if not self.dashboard:
             self.dashboard = WellProductionDashboard()
 
+        if wells:
+            self.dashboard.load_well_data(well_ids=list(wells))
+
         output_path = output or f"well_dashboard_report.{format}"
         if hasattr(self.dashboard, "export_to_pdf") and format == "pdf":
-            return self.dashboard.export_to_pdf(wells=wells, output_path=output_path)
+            return self.dashboard.export_to_pdf(output_path=output_path)
         return self.export(format=format, output_path=output_path)
 
     def verify(self, well_id: Optional[str] = None):

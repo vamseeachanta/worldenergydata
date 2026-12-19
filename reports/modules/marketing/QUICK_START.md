@@ -84,4 +84,4 @@ Link to specific brochures from main README
 
 See [GENERATION_SUMMARY.md](GENERATION_SUMMARY.md) for full details.
 
-Contact: support@aceengineer.com
+Contact: vamsee.achanta@aceengineer.com

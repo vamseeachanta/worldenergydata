@@ -140,13 +140,12 @@ Landman help and FDAS help load none of:
 
 Each family probe additionally requires its selected command module and rejects
 all other command-family modules. Bare import and root help load no families.
-No unit assertion depends on wall-clock performance. Installed-console smoke
-checks retain their existing 20-second bound and include Landman and FDAS help.
-Their node, `test_root_help_info_and_version_are_bounded_safe`, is listed in
-`scripts/ci/quarantine.txt` and deselected by the PR gate. These smoke additions
-therefore provide local coverage only. Gated lazy-dispatch coverage comes from
-`tests/unit/cli/test_lazy_dispatch.py`, including the selected-family import
-checks described above.
+No unit assertion depends on wall-clock performance. The smoke checks in
+`tests/unit/cli/test_cli_smoke.py` run the console script installed beside the
+running interpreter, including Landman and FDAS help, and fail when it is
+missing. They run in the PR gate since 18 Dec 2026; their 60-second limit only
+guards against a hang. The selected-family import checks described above are in
+`tests/unit/cli/test_lazy_dispatch.py`.
 
 ## Compatibility and review
 

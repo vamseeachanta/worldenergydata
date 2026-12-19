@@ -268,7 +268,14 @@ class CostModelCalibration:
         asset_types = ["jacket", "well_p_and_a", "subsea_tree", "pipeline_km", "fpso"]
         asset_weights = [0.40, 0.30, 0.15, 0.10, 0.05]
 
-        operators = ["Shell", "BP", "Chevron", "ExxonMobil", "ConocoPhillips"]
+        # Synthetic rows must not be attributed to real companies (#1240).
+        operators = [
+            "OPERATOR-A",
+            "OPERATOR-B",
+            "OPERATOR-C",
+            "OPERATOR-D",
+            "OPERATOR-E",
+        ]
         years = rng.integers(2010, 2024, size=n_records)
 
         chosen_types = rng.choice(asset_types, size=n_records, p=asset_weights)

@@ -26,6 +26,7 @@ from worldenergydata.vessel_fleet.parsers.numeric import (
     parse_int_from_label,
     parse_numeric,
 )
+from worldenergydata.vessel_fleet.quality.dimensions import repair_dimensions
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,12 @@ def _map_heavy_lift_row(row: dict[str, str]) -> Optional[dict[str, Any]]:
     if not name:
         return None
 
+    loa, beam, draft = repair_dimensions(
+        _ft_to_m(row.get("loa_ft")),
+        _ft_to_m(row.get("beam_ft")),
+        _ft_to_m(row.get("draft_ft")),
+    )
+
     return {
         "VESSEL_NAME": name,
         "VESSEL_CATEGORY": _VESSEL_CATEGORY,
@@ -79,9 +86,9 @@ def _map_heavy_lift_row(row: dict[str, str]) -> Optional[dict[str, Any]]:
         "STATUS": _clean_str(row.get("current_status")),
         "DATA_SOURCE": DATA_SOURCE_HEAVY_LIFT,
         "DATA_SOURCE_URL": _clean_str(row.get("source_url")),
-        "LOA_M": _ft_to_m(row.get("loa_ft")),
-        "BEAM_M": _ft_to_m(row.get("beam_ft")),
-        "DRAFT_M": _ft_to_m(row.get("draft_ft")),
+        "LOA_M": loa,
+        "BEAM_M": beam,
+        "DRAFT_M": draft,
         "DP_CLASS": parse_int_from_label(row.get("dp_class")),
         "MAIN_CRANE_CAPACITY_T": parse_numeric(row.get("primary_lift_capacity_t")),
         "MAIN_CRANE_REACH_M": _ft_to_m(row.get("primary_lift_radius_ft")),
@@ -102,6 +109,9 @@ def _map_pipelay_row(row: dict[str, str]) -> Optional[dict[str, Any]]:
 
     # Prefer loaded draft (the deeper operating value); fall back to light.
     draft = _ft_to_m(row.get("draft_load_ft")) or _ft_to_m(row.get("draft_light_ft"))
+    loa, beam, draft = repair_dimensions(
+        _ft_to_m(row.get("loa_ft")), _ft_to_m(row.get("beam_ft")), draft
+    )
 
     accommodation = parse_numeric(row.get("accommodation_persons"))
 
@@ -117,8 +127,8 @@ def _map_pipelay_row(row: dict[str, str]) -> Optional[dict[str, Any]]:
         "STATUS": _clean_str(row.get("current_status")),
         "DATA_SOURCE": DATA_SOURCE_PIPELAY,
         "DATA_SOURCE_URL": _clean_str(row.get("source_url")),
-        "LOA_M": _ft_to_m(row.get("loa_ft")),
-        "BEAM_M": _ft_to_m(row.get("beam_ft")),
+        "LOA_M": loa,
+        "BEAM_M": beam,
         "DRAFT_M": draft,
         "DP_CLASS": parse_int_from_label(row.get("dp_class")),
         "QUARTERS_CAPACITY": int(accommodation) if accommodation is not None else None,

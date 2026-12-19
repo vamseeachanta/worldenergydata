@@ -160,7 +160,7 @@ coordination/orchestration/*
 # ============================================================
 
 # Per-host relocation symlinks created by scripts/setup-data-link.sh (#359).
-# These point to external-data bulk data and are host-specific — never commit.
+# These point to /mnt/ace bulk data and are host-specific — never commit.
 /data/modules/bsee/bin
 /data/modules/bsee/zip
 /data/modules/hse/raw
@@ -265,7 +265,7 @@ data/bsee/
 # Large docs (regenerable or legacy)
 docs/data_science/*.pdf
 docs/data_science/ref/*.pdf
-docs/modules/bsee/data/SME_Roy_attachments/
+docs/modules/bsee/data/SME_*attachments/
 docs/modules/bsee/_legacy/
 docs/modules/bsee/legacy/
 docs/modules/bsee/superseded/
@@ -298,7 +298,7 @@ reports/coverage/
 results/modules/marine_safety/
 
 # Nested clones (not submodules)
-example-offshore/
+frontierdeepwater/
 
 # Claude Flow artifacts (transient)
 **/.claude-flow/
@@ -363,7 +363,10 @@ examples/workflows/ukcs-reference-report/outputs/*
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_report.html
 !examples/workflows/ukcs-reference-report/outputs/ukcs_reference_report_facts.json
 
-# Local datasets and legacy source links
-/external-data/
-/data/raw/legacy_production/source
-/data/raw/legacy_safety/source
+# FDAS client material lives in the private llm-wiki-fdas repository
+# (worldenergydata.private_data.fdas_v30_dir). Keep local copies out of git.
+docs/modules/bsee/analysis/production/FDAS_V30/
+docs/modules/bsee/communications/email-review/
+
+# USWTDB map layers are built on demand from uswtdbCSV.zip (#2347)
+data/modules/wind/*.geojson

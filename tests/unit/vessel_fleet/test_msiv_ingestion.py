@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from worldenergydata.vessel_fleet.collectors import msiv_collector as collector
+from worldenergydata.vessel_fleet.collectors import offrepo_msiv_collector as collector
 
 
 def matrix(**overrides):

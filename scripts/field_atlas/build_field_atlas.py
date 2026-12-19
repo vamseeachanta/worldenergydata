@@ -55,6 +55,8 @@ def build() -> str:
         countries = json.loads(FEED.read_text(encoding="utf-8")).get("countries", [])
     countries_json = json.dumps(countries, ensure_ascii=False)
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    renderer = Path(__file__).with_name("lease_panel.js").read_text(encoding="utf-8")
+    template = template.replace("/* LEASE_PANEL_RENDERER */", renderer)
     return site_nav.inject_for(
         template.replace("__ROSTER_JSON__", roster_json).replace(
             "__COUNTRIES_JSON__", countries_json

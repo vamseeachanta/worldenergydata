@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Fetch/export the 2023 Atlas or derive roster candidates from retained exports."""
+"""Fetch/export a sands Atlas edition or derive 2023 roster candidates.
+
+Attribution uses the 2023 edition; run other editions with --manifest-only.
+"""
 
 import argparse
 import csv
@@ -13,7 +16,7 @@ from worldenergydata.bsee.atlas import (
     load_atlas,
     public_xref_evidence,
 )
-from worldenergydata.bsee.atlas_fetch import fetch_atlas
+from worldenergydata.bsee.atlas_fetch import EDITIONS, fetch_atlas
 from worldenergydata.common.fields_registry import load_fields
 from worldenergydata.field_development.data_availability import require_available_source
 
@@ -34,7 +37,9 @@ def verify_retained_files(directory: Path, manifest: dict) -> None:
         raise ValueError("manifest files must be safe basenames")
     if len(set(names)) != len(names):
         raise ValueError("manifest contains duplicate file records")
-    if not {"2023sands.csv", "2023plays.csv", "2023chronozones.csv"}.issubset(names):
+    edition = manifest.get("edition", 2023)
+    consumed = {f"{edition}{table}.csv" for table in ("sands", "plays", "chronozones")}
+    if not consumed.issubset(names):
         raise ValueError("manifest must pin every consumed table")
     for record in records:
         path = directory / record["file"]
@@ -98,6 +103,7 @@ def parse_args(root: Path) -> argparse.Namespace:
         "--reuse", action="store_true", help="offline: use retained CSV exports"
     )
     parser.add_argument("--mdb-export", default="mdb-export")
+    parser.add_argument("--edition", type=int, choices=EDITIONS, default=2023)
     parser.add_argument(
         "--roster",
         type=Path,
@@ -115,9 +121,13 @@ def parse_args(root: Path) -> argparse.Namespace:
         help="explicitly replace the committed manifest with this run's manifest",
     )
     parser.add_argument(
-        "--output", type=Path, default=root / "data/modules/bsee/atlas/2023"
+        "--output", type=Path, help="default: data/modules/bsee/atlas/<edition>"
     )
     args = parser.parse_args()
+    if args.edition != 2023 and not args.manifest_only:
+        parser.error("attribution supports the 2023 edition; add --manifest-only")
+    if args.output is None:
+        args.output = root / "data/modules/bsee/atlas" / str(args.edition)
     if not args.data_dir:
         parser.error(
             "set BSEE_ATLAS_DATA_DIR or --data-dir to an external data directory"
@@ -133,12 +143,14 @@ def main() -> None:
     args = parse_args(root)
     roster_path = None if args.manifest_only else require_available_source(args.roster)
     directory = Path(args.data_dir).resolve()
-    schema = root / "data/modules/bsee/atlas/2023/schema.json"
+    schema = root / "data/modules/bsee/atlas" / str(args.edition) / "schema.json"
     manifest = (
         json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
         if args.reuse
-        else fetch_atlas(directory, schema, args.mdb_export)
+        else fetch_atlas(directory, schema, args.mdb_export, args.edition)
     )
+    if manifest.get("edition", 2023) != args.edition:
+        raise ValueError("retained manifest is for another Atlas edition")
     verify_retained_files(directory, manifest)
     check_or_update_manifest(
         args.output / "manifest.json", manifest, args.update_manifest

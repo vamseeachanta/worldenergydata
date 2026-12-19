@@ -13,7 +13,7 @@ READINESS_SCRIPT="${SKILL_PATH}/check_readiness.sh"
 # Check if readiness skill exists
 if [ ! -f "$READINESS_SCRIPT" ]; then
     # Fallback to workspace-hub location
-    WORKSPACE_HUB="${WORKSPACE_HUB:-../workspace-hub}"
+    WORKSPACE_HUB="${WORKSPACE_HUB:-/mnt/github/workspace-hub}"
     READINESS_SCRIPT="${WORKSPACE_HUB}/.claude/skills/workspace-hub/repo-readiness/check_readiness.sh"
 fi
 

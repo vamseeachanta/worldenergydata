@@ -183,7 +183,7 @@ Repository-wide method search includes `scripts/`, not only package source; the 
 
 | Other implementation / consumer | Distinction and evidence |
 | --- | --- |
-| `economics.dcf` | Separate NPV over net component cashflow and separate finance/reinvestment MIRR. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L244] |
+| `economics.dcf` | Separate NPV over net component cashflow and separate finance/reinvestment MIRR. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L137-L246] |
 | BSEE financial calculator | NPV accepts a monthly rate directly; separate MIRR function. [packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/cash_flow_calculator.py:L427-L484] |
 | Lower-tertiary reproducer | Separate trimmed monthly MIRR implementation; regression context, not an independent standard. [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_financial_reproducer.py:L273-L287] |
 | `scripts/all_fields_economics.py` | Separate trimmed NPV and annualized MIRR. [scripts/all_fields_economics.py:L73-L87] |
@@ -250,7 +250,6 @@ Markdown documentation mentioning FDAS was indexed across `docs/`; broader histo
 | [docs/modules/bsee/analysis/production/FDAS_V30/QUICKSTART.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/bsee/analysis/production/FDAS_V30/README_PRODUCTION_RETRIEVAL.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/bsee/analysis/production/lt_v30_v50_code_reconciliation.md:L110-L112] | INDEXED; broader review deferred, issue pending (3) |
-| [docs/modules/bsee/communications/email-review/reviewed/2026-07-08-fdas-canonicalization.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/cost/REFRESH_PROCEDURE.md:L8-L10] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/modules/fdas/DEPLOYMENT-CHECKLIST.md:L1-L3] | READ |
 | [docs/modules/fdas/USER-GUIDE.md:L1-L3] | READ |

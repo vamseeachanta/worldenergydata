@@ -57,12 +57,16 @@ REQUIRED_COLUMNS = [
 
 _VALID_REGIONS = ["gom", "north_sea", "brazil", "west_africa", "asia_pacific"]
 
+# Synthetic rows must not be attributed to real companies (#1240).
 _OPERATORS_BY_REGION: dict[str, list[str]] = {
-    "gom": ["Shell", "BP", "Chevron", "ExxonMobil", "Murphy", "LLOG", "Hess"],
-    "north_sea": ["Equinor", "BP", "Shell", "TotalEnergies", "Aker BP"],
-    "brazil": ["Petrobras", "TotalEnergies", "Shell", "BP"],
-    "west_africa": ["Shell", "TotalEnergies", "ExxonMobil", "Chevron", "BP"],
-    "asia_pacific": ["Woodside", "Shell", "Chevron", "ConocoPhillips"],
+    region: [f"OPERATOR-{letter}" for letter in letters]
+    for region, letters in {
+        "gom": "ABCDEFG",
+        "north_sea": "ABCDE",
+        "brazil": "ABCD",
+        "west_africa": "ABCDE",
+        "asia_pacific": "ABCD",
+    }.items()
 }
 
 

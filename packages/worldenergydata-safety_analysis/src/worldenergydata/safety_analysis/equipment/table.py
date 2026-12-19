@@ -17,7 +17,7 @@ import csv
 import datetime as dt
 import json
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
@@ -25,6 +25,14 @@ from worldenergydata.safety_analysis.equipment.classify import (
     COLUMNS,
     EquipmentFailureRow,
     classify_records,
+    phmsa_cause_is_known,
+    phmsa_field,
+)
+from worldenergydata.safety_analysis.equipment.phmsa_files import (
+    LAYOUT_AGENCY,
+    PHMSA_SYSTEMS,
+    read_file,
+    sha256_of,
 )
 from worldenergydata.safety_analysis.equipment.taxonomy import (
     BASIS_SOURCE_CODED,
@@ -37,15 +45,12 @@ from worldenergydata.safety_analysis.equipment.taxonomy import (
 
 # Sources whose record layout has a coded cause field. A record of such a
 # source can still leave the field blank.
-CAUSE_FIELD_SOURCES = frozenset({"phmsa_hazardous_liquid"})
+CAUSE_FIELD_SOURCES = frozenset(PHMSA_SYSTEMS)
 
-# Text encodings by source: the BSEE export is Windows-1252. UTF-8 files are
+# Text encodings by source: the BSEE export is Windows-1252. Other files are
 # read as "utf-8-sig", which drops a leading byte-order mark before the CSV
 # reader sees the first column name, quoted or not.
-_ENCODINGS = {
-    "bsee_incident_investigations": "cp1252",
-    "phmsa_hazardous_liquid": "utf-8-sig",
-}
+_ENCODINGS = {"bsee_incident_investigations": "cp1252"}
 
 
 @dataclass(frozen=True)
@@ -58,6 +63,9 @@ class SourceFile:
     retrieved: str  # ISO date the file was downloaded
     title: str = ""
     licence: str = ""
+    sha256: str = ""  # checked against the file when given
+    retrieved_utc: str = ""
+    retrieved_basis: str = ""
 
     def __post_init__(self) -> None:
         if not self.url.startswith("https://"):
@@ -81,6 +89,15 @@ class SourceStats:
     records_classified: int
     first_date: str
     last_date: str
+    sha256: str = ""
+    retrieved_utc: str = ""
+    retrieved_basis: str = ""
+    # PHMSA files only: whether the file is the agency file (the source of
+    # record), what its header lacks, and coded causes the map does not name.
+    layout: str = ""
+    missing_columns: list[str] = field(default_factory=list)
+    unmapped_causes: list[str] = field(default_factory=list)
+    records_without_date: int = 0
 
     def as_record(self) -> dict:
         return dict(self.__dict__)
@@ -89,11 +106,6 @@ class SourceStats:
 # Each group lists alternative column names; one of each group must be present.
 REQUIRED_HEADERS: dict[str, tuple[tuple[str, ...], ...]] = {
     "bsee_incident_investigations": (("DATE_OCCURRED",), ("ACCIDENT_TYPE",)),
-    "phmsa_hazardous_liquid": (
-        ("REPORT_NUMBER", "Report Number"),
-        ("LOCAL_DATETIME", "Accident Date/Time"),
-        ("CAUSE", "Cause Category"),
-    ),
 }
 _DELIMITERS = ("\t", ",", "|")
 
@@ -104,8 +116,11 @@ def read_records(source: SourceFile) -> list[dict]:
     The delimiter is taken from the header line (tab, comma or pipe), because
     the agency text exports are tab-separated and the curated exports are
     comma-separated. A file without the columns its classifier needs is an
-    error, so a wrong layout cannot pass as zero matching records.
+    error, so a wrong layout cannot pass as zero matching records. PHMSA files
+    can also be workbooks or ZIP archives; see ``phmsa_files``.
     """
+    if source.source_id in PHMSA_SYSTEMS:
+        return read_file(source.path, source.source_id)[0]
     encoding = _ENCODINGS.get(source.source_id, "utf-8-sig")
     with open(source.path, encoding=encoding, errors="replace", newline="") as fh:
         header = fh.readline()
@@ -146,7 +161,17 @@ def build_table(
     rows: list[EquipmentFailureRow] = []
     stats: list[SourceStats] = []
     for source in sources:
-        records = read_records(source)
+        digest = sha256_of(source.path)
+        if source.sha256 and source.sha256.lower() != digest:
+            raise ValueError(
+                f"{source.source_id}: {source.path.name} does not match its "
+                "recorded SHA-256"
+            )
+        layout, missing = "", []
+        if source.source_id in PHMSA_SYSTEMS:
+            records, layout, missing = read_file(source.path, source.source_id)
+        else:
+            records = read_records(source)
         got = classify_records(
             source.source_id, records, source_url=source.url, retrieved=source.retrieved
         )
@@ -166,11 +191,23 @@ def build_table(
                 records_classified=len({r.source_record_id for r in got}),
                 first_date=all_dates[0] if all_dates else "",
                 last_date=all_dates[-1] if all_dates else "",
+                sha256=digest,
+                retrieved_utc=source.retrieved_utc,
+                retrieved_basis=source.retrieved_basis,
+                layout=layout,
+                missing_columns=missing,
+                unmapped_causes=_unmapped_causes(records) if layout else [],
+                records_without_date=len(records) - len(all_dates),
             )
         )
         rows.extend(got)
     rows.sort(key=lambda r: (r.equipment_class, r.date, r.source_record_id))
     return rows, stats
+
+
+def _unmapped_causes(records: Iterable[dict]) -> list[str]:
+    causes = {phmsa_field(record, "cause") for record in records}
+    return sorted(c for c in causes if not phmsa_cause_is_known(c))
 
 
 def classify_date(source_id: str, record: dict) -> str:
@@ -179,7 +216,7 @@ def classify_date(source_id: str, record: dict) -> str:
 
     if source_id == "bsee_incident_investigations":
         return c.iso_date(record.get("DATE_OCCURRED", ""))
-    if source_id == "phmsa_hazardous_liquid":
+    if source_id in PHMSA_SYSTEMS:
         return c.iso_date(c.phmsa_field(record, "date"))
     return ""
 
@@ -245,6 +282,9 @@ def summarise(rows: Sequence[EquipmentFailureRow]) -> dict:
         "by_subclass": dict(
             sorted(Counter(r.equipment_subclass for r in rows).items())
         ),
+        "by_item_involved": dict(
+            sorted(Counter(r.item_involved for r in rows).items())
+        ),
         "by_decade": dict(sorted(decades.items())),
         "by_failure_mode": [
             {"key": k, "label": FAILURE_MODES[k].label, "records": n}
@@ -299,11 +339,44 @@ def coverage(rows: Sequence[EquipmentFailureRow]) -> list[dict]:
     return out
 
 
+def phmsa_systems(
+    rows: Sequence[EquipmentFailureRow], stats: Sequence[SourceStats]
+) -> list[dict]:
+    """One entry per pipeline system: records, dates, layout and causes.
+
+    A system that was not read has ``records`` zero and ``read`` false, so a
+    table built without one of the four files says so.
+    """
+    read = {s.source_id: s for s in stats}
+    out = []
+    for source_id, system in PHMSA_SYSTEMS.items():
+        own = [r for r in rows if r.source_id == source_id]
+        found = read.get(source_id)
+        out.append(
+            {
+                "source_id": source_id,
+                "title": system.title,
+                "read": found is not None,
+                "source_of_record": bool(found and found.layout == LAYOUT_AGENCY),
+                "records": len(own),
+                "first_date": found.first_date if found else "",
+                "last_date": found.last_date if found else "",
+                "cause_stated": sum(1 for r in own if r.mechanism not in NO_CAUSE),
+                "cause_blank": sum(
+                    1 for r in own if r.mechanism_basis != BASIS_SOURCE_CODED
+                ),
+                "offshore_risers": sum(1 for r in own if r.item_involved == "riser"),
+            }
+        )
+    return out
+
+
 def write_summary(
     rows: Sequence[EquipmentFailureRow], stats: Sequence[SourceStats], path: Path
 ) -> dict:
     payload = {
         "sources": [s.as_record() for s in stats],
+        "phmsa_systems": phmsa_systems(rows, stats),
         "coverage": coverage(rows),
         "by_class": {key: summarise(query(rows, key)) for key in EQUIPMENT_CLASSES},
     }

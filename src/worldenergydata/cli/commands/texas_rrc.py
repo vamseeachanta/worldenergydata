@@ -416,7 +416,7 @@ def refresh(
         help="List configured Texas RRC refresh sources",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Raw data output root",
     ),
@@ -441,7 +441,7 @@ def refresh(
         help="GoDrive directory rows requested per page",
     ),
 ) -> None:
-    """Refresh official Texas RRC raw snapshots into the external-data contract."""
+    """Refresh official Texas RRC raw snapshots into the /mnt/ace contract."""
     from worldenergydata.texas_rrc.raw_refresh import (
         DirectorySelection,
         RawSnapshotRefresher,
@@ -532,12 +532,12 @@ def _print_lifecycle_summary(row_count: int, source_gaps) -> None:
 @app.command("normalize-lifecycle")
 def normalize_lifecycle(
     raw_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--raw-root",
         help="Root containing Texas RRC raw lifecycle snapshots",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated lifecycle outputs",
     ),
@@ -554,7 +554,7 @@ def normalize_lifecycle(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
 ) -> None:
     """Normalize local official Texas RRC raw snapshots into a lifecycle spine."""
@@ -648,12 +648,12 @@ def _print_pressure_observation_outputs(manifest) -> None:
 @app.command("build-pressure-observations")
 def build_pressure_observations_command(
     raw_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--raw-root",
         help="Root containing Texas RRC raw completion and wellbore snapshots",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated pressure-observation outputs",
     ),
@@ -670,7 +670,7 @@ def build_pressure_observations_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
 ) -> None:
     """Build Texas RRC well pressure observations from local official data."""
@@ -797,12 +797,12 @@ def _run_build_production_atlas(
 @app.command("build-production-atlas")
 def build_production_atlas_command(
     raw_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--raw-root",
         help="Root containing Texas RRC raw PDQ production snapshots",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated production atlas outputs",
     ),
@@ -819,7 +819,7 @@ def build_production_atlas_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     chunksize: int = typer.Option(
         1_000_000,
@@ -995,12 +995,12 @@ def _run_build_field_development_metrics(
 @app.command("build-field-development-metrics")
 def build_field_development_metrics_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing curated Texas RRC lifecycle and production artifacts",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated field-development metric outputs",
     ),
@@ -1027,7 +1027,7 @@ def build_field_development_metrics_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     chunksize: int = typer.Option(
         1_000_000,
@@ -1081,12 +1081,12 @@ def _print_infrastructure_access_outputs(manifest) -> None:
 @app.command("build-infrastructure-access-metrics")
 def build_infrastructure_access_metrics_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing Texas RRC curated metrics and raw GIS layers",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated infrastructure access metric outputs",
     ),
@@ -1114,7 +1114,7 @@ def build_infrastructure_access_metrics_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     rows_per_page: int = typer.Option(
         1000,
@@ -1287,12 +1287,12 @@ def _print_field_architecture_portfolio_outputs(manifest) -> None:
 @app.command("publish-field-atlas-reports")
 def publish_field_atlas_reports_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing curated Texas RRC field, production, and access inputs",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated field-atlas report outputs",
     ),
@@ -1309,7 +1309,7 @@ def publish_field_atlas_reports_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     max_fields: int | None = typer.Option(
         None,
@@ -1351,12 +1351,12 @@ def publish_field_atlas_reports_command(
 @app.command("build-field-opportunities")
 def build_field_opportunities_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing curated Texas RRC field-atlas report inputs",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated field-opportunity ranking outputs",
     ),
@@ -1373,7 +1373,7 @@ def build_field_opportunities_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     max_fields: int | None = typer.Option(
         None,
@@ -1413,12 +1413,12 @@ def build_field_opportunities_command(
 @app.command("build-field-architecture-dossiers")
 def build_field_architecture_dossiers_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing curated Texas RRC opportunity and context inputs",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated field-architecture dossier outputs",
     ),
@@ -1435,7 +1435,7 @@ def build_field_architecture_dossiers_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
     max_fields: int = typer.Option(
         25,
@@ -1486,12 +1486,12 @@ def build_field_architecture_dossiers_command(
 @app.command("build-field-architecture-portfolio")
 def build_field_architecture_portfolio_command(
     root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--root",
         help="Root containing curated Texas RRC field-architecture dossier inputs",
     ),
     output_root: Path = typer.Option(
-        Path("external-data/modules/texas_rrc"),
+        Path("/mnt/ace/worldenergydata/data/modules/texas_rrc"),
         "--output-root",
         help="Root for curated field-architecture portfolio outputs",
     ),
@@ -1508,7 +1508,7 @@ def build_field_architecture_portfolio_command(
     allow_non_ace_output: bool = typer.Option(
         False,
         "--allow-non-ace-output",
-        help="Allow non-external-data output roots for isolated tests or sandboxes",
+        help="Allow non-/mnt/ace output roots for isolated tests or sandboxes",
     ),
 ) -> None:
     """Build Texas RRC field architecture portfolio action report."""

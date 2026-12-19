@@ -11,10 +11,11 @@ import math
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[1]
 BIN_DIR = REPO / "data/modules/bsee/bin/historical_production_yearly"
-V30 = REPO / "docs/modules/bsee/analysis/production/FDAS_V30"
+V30 = fdas_v30_dir()
 JULIA_LEASE = "G20351"
 FIRST_OIL = pd.Timestamp("2016-03-01")
 

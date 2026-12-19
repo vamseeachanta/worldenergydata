@@ -9,10 +9,16 @@
         --sources sources.json --out-dir out/
     python -m worldenergydata.safety_analysis.equipment section \
         --sources sources.json --equipment-class mooring_line --out section.md
+    python -m worldenergydata.safety_analysis.equipment phmsa-sources \
+        --folder phmsa_pipeline_incidents/manual --out sources.json
 
-``sources.json`` is a list of objects with ``source_id``, ``path``, ``url``,
-``retrieved`` (YYYY-MM-DD), and optionally ``title`` and ``licence``. A relative
-``path`` resolves against the JSON file's directory.
+``phmsa-sources`` lists the PHMSA files a person downloaded, with their URL,
+retrieval time (UTC) and SHA-256.
+
+``sources.json`` is a list of objects with ``source_id``, ``path``, ``url`` and
+``retrieved`` (YYYY-MM-DD), and optionally ``title``, ``licence``, ``sha256``,
+``retrieved_utc`` and ``retrieved_basis``. A relative ``path`` resolves against
+the JSON file's directory.
 """
 
 from __future__ import annotations
@@ -24,6 +30,10 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import load_cases
+from worldenergydata.safety_analysis.equipment.phmsa_files import (
+    LANDING_URL,
+    find_sources,
+)
 from worldenergydata.safety_analysis.equipment.report_section import (
     build_section,
     render_markdown,
@@ -55,9 +65,31 @@ def load_sources(path: Path) -> list[SourceFile]:
                 retrieved=item["retrieved"],
                 title=item.get("title", ""),
                 licence=item.get("licence", ""),
+                sha256=item.get("sha256", ""),
+                retrieved_utc=item.get("retrieved_utc", ""),
+                retrieved_basis=item.get("retrieved_basis", ""),
             )
         )
     return out
+
+
+def _phmsa_sources(args: argparse.Namespace) -> int:
+    try:
+        entries, skipped = find_sources(
+            args.folder, url=args.url, retrieved_utc=args.retrieved_utc
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    for entry in entries:
+        print(f"{entry['source_id']:34s} {entry['sha256'][:12]} {entry['retrieved']}")
+    for name in skipped:
+        print(
+            f"skipped (earlier form or not an incident file): {name}", file=sys.stderr
+        )
+    return 0
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -89,7 +121,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     section.add_argument(
         "--allow-open", action="store_true", help="exit 0 with open items"
     )
+    listing = sub.add_parser(
+        "phmsa-sources", help="list the manually downloaded PHMSA files"
+    )
+    listing.add_argument("--folder", required=True, type=Path)
+    listing.add_argument("--url", default=LANDING_URL, help="page or file address")
+    listing.add_argument(
+        "--retrieved-utc",
+        help="download time, for example 2026-12-18T14:00:00Z "
+        "(default: the file's modification time)",
+    )
+    listing.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
+
+    if args.command == "phmsa-sources":
+        return _phmsa_sources(args)
 
     try:
         rows, stats = build_table(load_sources(args.sources))

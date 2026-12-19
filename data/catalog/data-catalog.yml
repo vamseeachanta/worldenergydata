@@ -5656,20 +5656,6 @@ modules:
     path: data/modules/wind
     domains:
     - renewable
-    datasets:
-    - name: uswtdb_v3_2_20201014_codebook
-      path: data/modules/wind/uswtdb_v3_2_20201014_codebook.xlsx
-      format: xlsx
-      domain: renewable
-      size_bytes: 15779
-      row_count: null
-      columns: null
-      update_frequency: annual
-      source_url: null
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
+    datasets: []
     binary_stores: []
     documentation: {}

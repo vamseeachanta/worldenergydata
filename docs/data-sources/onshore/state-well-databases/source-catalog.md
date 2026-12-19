@@ -8,7 +8,7 @@ for bulk-downloadable well data, with a specific focus on **initial/shut-in
 pressure and well-test observations** needed by the under-pressured
 gas/condensate screen (#708). It follows the Texas RRC pilot pattern
 (`docs/data-sources/onshore/texas-rrc/source-catalog.md`): official state
-sources are the durable source of record; heavy data lives under `external-data`,
+sources are the durable source of record; heavy data lives under `/mnt/ace`,
 the repository carries only catalogs, loaders, validators, tests, and report
 builders.
 
@@ -71,7 +71,7 @@ KCC (the regulator) publishes essentially no bulk data itself; its filings are d
 | Dataset | Coverage/fields | URL | Format | Refresh cadence | License/cost | Status |
 |---|---|---|---|---|---|---|
 | Wells master (RBDMS) | All OK wells: API, name, operator, status, type, surface lat/lon, county, PLSS, footages, + deep-link to imaged well records | https://oklahoma.gov/occ/divisions/oil-gas/oil-gas-data.html → https://oklahoma.gov/content/dam/ok/en/occ/documents/og/ogdatafiles/rbdms-wells.csv (+ data dictionary `rbdms-wells-data-dictionary.xlsx`) | CSV (also shapefile: `.../og/esri/files/RBDMS_WELLS.zip`) | Nightly | Free, public | VERIFIED (sampled header + rows) |
-| **Completions (1002A extract), 2010-present** | Per completion/formation: API, dates (spud/completion/first prod), TD/TVD, BH location, formation name/code/depth, perf top/bottom, acid/frac, casing, and **initial test block: Test_Date, Oil_BBL_Per_Day, Oil_Gravity, Gas_MCF_Per_Day, GOR, Water_BBL_Per_Day, Pumping_Flowing, Shut_In_Pressure, Choke_Size, Flow_Tubing_Pressure** | `.../ogdatafiles/completions-wells-formations-base.xlsx` (76 MB) + `-daily.xlsx` + `-data-dictionary.xlsx` | XLSX | ~Daily (base last-mod 2026-06-30) | Free, public | VERIFIED + IMPLEMENTED ([#740](https://github.com/vamseeachanta/worldenergydata/issues/740); live `external-data` snapshot 2026-07-03) |
+| **Completions (1002A extract), 2010-present** | Per completion/formation: API, dates (spud/completion/first prod), TD/TVD, BH location, formation name/code/depth, perf top/bottom, acid/frac, casing, and **initial test block: Test_Date, Oil_BBL_Per_Day, Oil_Gravity, Gas_MCF_Per_Day, GOR, Water_BBL_Per_Day, Pumping_Flowing, Shut_In_Pressure, Choke_Size, Flow_Tubing_Pressure** | `.../ogdatafiles/completions-wells-formations-base.xlsx` (76 MB) + `-daily.xlsx` + `-data-dictionary.xlsx` | XLSX | ~Daily (base last-mod 2026-06-30) | Free, public | VERIFIED + IMPLEMENTED ([#740](https://github.com/vamseeachanta/worldenergydata/issues/740); live `/mnt/ace` snapshot 2026-07-03) |
 | Completions legacy (pre-2010) | Historical completions from old Oracle DB (97 MB) | `.../ogdatafiles/completions-wells-legacy.xlsx` | XLSX | Static (last-mod 2025-07-15) | Free, public | VERIFIED file exists; **field list UNVERIFIED** (may or may not carry test pressures) |
 | Intent to Drill | Master (154 MB) + 7-day files, w/ formations | `.../ogdatafiles/ITD-wells-formations-base.xlsx`, `ITD-wells-formations-daily.xlsx`, dictionary | XLSX | Daily | Free, public | VERIFIED (HEAD 200) |
 | UIC injection volumes | Annual volumes 2006–2025 (+ Arbuckle daily 1012D 2012–2026) | `.../ogdatafiles/20XX-uic-injection-volumes.xlsx`, `dly1012d_20XX.xlsx` | XLSX | Weekly for recent years | Free, public | VERIFIED (links scraped) |
@@ -93,7 +93,7 @@ OGS (Oklahoma Geological Survey / OPIC well data library) is a physical archive 
 The Oklahoma completion-pressure lane now has a direct-source pipeline:
 
 ```text
-external-data/modules/oklahoma_occ/
+/mnt/ace/worldenergydata/data/modules/oklahoma_occ/
   raw/
     completions-wells-formations-base.xlsx
     completions-wells-formations-data-dictionary.xlsx
@@ -174,14 +174,14 @@ live scout on 2026-07-04 fetched one official FacilityDetail page
 (`api=12339345`, 50,740 bytes), parsed 11 initial-test rows, and found two
 candidate pressure observations: `CASING_PRESS=1700` and `TUBING_PRESS=1300`
 for the NIOBRARA (`NBRR`) interval. The sample output lives under
-`external-data/modules/colorado_ecmc/source_discovery/`.
+`/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/`.
 
 There is still **no bulk download of the Form 5A test or tops tables**. The
 [#751](https://github.com/vamseeachanta/worldenergydata/issues/751) production
 lane derives a capped source list from the official WELLS GIS ZIP, fetches live
 FacilityDetail pages with identity checks and status sidecars, parses every
 Initial Test Data block, and emits candidate-only pressure observations under
-`external-data/modules/colorado_ecmc/facility_detail_ingest/`.
+`/mnt/ace/worldenergydata/data/modules/colorado_ecmc/facility_detail_ingest/`.
 Bradenhead (Form 17) annulus-pressure
 tests exist as imaged forms only. MIT (Form 21) test data is a genuine
 structured monthly bulk download, but it is engineering integrity pressure, not
@@ -201,7 +201,7 @@ config/colorado_ecmc_facility_detail_ingest.yml
 Default heavy-output layout:
 
 ```text
-external-data/modules/colorado_ecmc/facility_detail_ingest/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/facility_detail_ingest/
   source_lists/facility_detail_source_list.parquet
   raw/facility_detail/status/{fetched,failed,skipped}.jsonl
   raw/facility_detail/html/{api_fragment}.html
@@ -227,7 +227,7 @@ screen-promotable rows.
 The bounded source-discovery lane now writes:
 
 ```text
-external-data/modules/colorado_ecmc/source_discovery/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/
   raw/facility_detail/12339345.html
   raw/facility_detail/manifest.json
   parsed/facility_detail_initial_tests.parquet
@@ -246,7 +246,7 @@ is the gated follow-up for production ingest.
 The Colorado bulk lane now writes a direct-source ECMC snapshot:
 
 ```text
-external-data/modules/colorado_ecmc/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/
   raw/
     production/2025_prod_reports.csv
     production/monthly_prod.csv
@@ -380,11 +380,11 @@ PA DEP publishes **no structured well-test or pressure data in bulk** — extrac
 
 ## Storage-Contract Extension
 
-Each ingested state extends the existing `external-data` contract with a sibling
+Each ingested state extends the existing `/mnt/ace` contract with a sibling
 module directory mirroring the `texas_rrc` layout:
 
 ```text
-external-data/modules/<state>_<agency>/
+/mnt/ace/worldenergydata/data/modules/<state>_<agency>/
   raw/         # official downloads, verbatim, with manifest
   normalized/  # typed, schema-stable tables (parquet)
   curated/     # analysis-ready outputs (e.g., pressure/well_pressure_observations)
@@ -433,7 +433,7 @@ Ranked by value-per-effort for the under-pressured screen (#708):
    `Shut_In_Pressure` and `Flow_Tubing_Pressure` per formation completion,
    plus TD/TVD and formation depth for the gradient denominator. The live
    [#740](https://github.com/vamseeachanta/worldenergydata/issues/740)
-   pipeline writes `external-data/.../oklahoma_occ/` raw, normalized, curated,
+   pipeline writes `/mnt/ace/.../oklahoma_occ/` raw, normalized, curated,
    and quality outputs and feeds the multi-state screen. Pre-2010 legacy XLSX
    interpretation and Form 1016 image extraction remain later OCR/acquisition
    lanes.

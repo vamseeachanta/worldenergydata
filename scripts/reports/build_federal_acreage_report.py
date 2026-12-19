@@ -8,7 +8,6 @@ Only the requested HTML output is written. No live records are acquired.
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import re
@@ -16,6 +15,7 @@ from html import escape
 from pathlib import Path
 
 from worldenergydata.federal_acreage import FixtureRecordProvider, evaluate
+from worldenergydata.federal_acreage.evidence import PILOT_AREA_TOLERANCE_ACRES
 
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs/reports/modules/wfederalacreage"
@@ -44,28 +44,6 @@ def calculation_digests() -> dict[str, str]:
     }
 
 
-def area_tolerance() -> float:
-    """Read the existing software policy rather than duplicating its value."""
-    tree = ast.parse((MODULE / "evidence.py").read_text(encoding="utf-8"))
-    check = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "_check_area"
-    )
-    limits = [
-        node.comparators[0].value
-        for node in ast.walk(check)
-        if isinstance(node, ast.Compare)
-        and isinstance(node.ops[0], ast.Gt)
-        and isinstance(node.comparators[0], ast.Constant)
-    ]
-    if len(limits) != 1:
-        raise ValueError(
-            "Area policy changed; review the report basis before rebuilding"
-        )
-    return float(limits[0])
-
-
 def example_result():
     provider = FixtureRecordProvider(EXAMPLE)
     return evaluate(provider.tract, *provider.records_for_tract(provider.tract))
@@ -86,7 +64,7 @@ def example_metrics(result) -> dict[str, float]:
         overlap=next(
             item.acres for item in result.exceptions if item.kind == "overlap"
         ),
-        tolerance=area_tolerance(),
+        tolerance=PILOT_AREA_TOLERANCE_ACRES,
         zero=0,
     )
     if any(value is None for value in values.values()):

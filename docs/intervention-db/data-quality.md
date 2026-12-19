@@ -173,7 +173,7 @@ These bite when joining the BSEE well/intervention data to vessel/rig fleet data
 - Honest-data framing mirror: **digitalmodel #903**.
 
 Underlying BSEE tables (not committed to this repo; real `.bin` extracts on
-`external-data`):
+`/mnt/ace`):
 `permstruc/mv_subsea_boreholes.bin`, `war/mv_war_main.bin`,
 `offshorestats/mv_sbwd_wells.bin`. The tree-height sample CSV **is** committed at
 `data/modules/bsee/current/operations/ST_BP_and_tree_height.csv`.

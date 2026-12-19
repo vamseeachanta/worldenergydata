@@ -20,14 +20,14 @@ worldenergydata bsee infrastructure-bundle \
 
 The command defaults to downloaded local data at:
 
-`external-data/modules/bsee/bin`
+`/mnt/ace/worldenergydata/data/modules/bsee/bin`
 
 Override the data root when needed:
 
 ```bash
 worldenergydata bsee infrastructure-bundle \
   --field "Julia" \
-  --data-root external-data/modules/bsee/bin \
+  --data-root /mnt/ace/worldenergydata/data/modules/bsee/bin \
   --output reports/bsee/field_infrastructure/julia
 ```
 

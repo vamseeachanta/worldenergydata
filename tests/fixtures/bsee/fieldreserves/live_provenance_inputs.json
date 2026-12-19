@@ -5,70 +5,70 @@
       "http_status": 200,
       "payload_sha256": "26e79a765d202cda76c230e4db7dd81f4588a2d63fb5c341521b8a615a3d7b8c",
       "payload_size_bytes": 21033,
-      "retrieved_utc": "2026-10-12T04:41:42.074574Z",
+      "retrieved_utc": "2026-12-18T20:38:15.479614Z",
       "url": "https://www.data.boem.gov/robots.txt"
     },
     {
       "http_status": 200,
       "payload_sha256": "2e77757d7c92f4652eaca11891165e2e0a9a75cf55a8ef52753d6d5dc3dfb037",
       "payload_size_bytes": 26209,
-      "retrieved_utc": "2026-10-12T04:41:46.567023Z",
+      "retrieved_utc": "2026-12-18T20:38:17.908218Z",
       "url": "https://www.data.boem.gov/Main/HtmlPage.aspx?page=Disclaimer"
     },
     {
       "http_status": 200,
-      "payload_sha256": "abb62e9247508a87bf07d1206f5814b7ac1a8fb19bb174120d88306d199a4ef4",
-      "payload_size_bytes": 86726,
-      "retrieved_utc": "2026-10-12T04:41:49.099248Z",
-      "url": "https://www.data.boem.gov/Main/HtmlPage.aspx?page=estimated2023"
+      "payload_sha256": "7f367fca97acf7731a692a16e4c2aa8b9833e63d2cce55d64655b9e1250de873",
+      "payload_size_bytes": 86708,
+      "retrieved_utc": "2026-12-18T20:38:20.435380Z",
+      "url": "https://www.data.boem.gov/Main/HtmlPage.aspx?page=estimated2024"
     },
     {
       "http_status": 200,
-      "payload_sha256": "19003a305c1109c1b5072c8df667ea9d8b2e5b5315a5ea3882deced57ecc8f23",
-      "payload_size_bytes": 51368,
-      "retrieved_utc": "2026-10-12T04:42:21.622475Z",
+      "payload_sha256": "82ef14bddf1ace2a09247d11c6cab3417c01d961c914ad00cdb1a2acf1d8ec36",
+      "payload_size_bytes": 51367,
+      "retrieved_utc": "2026-12-18T20:38:22.984647Z",
       "url": "https://www.data.boem.gov/Main/FieldReserves.aspx"
     },
     {
       "http_status": 200,
-      "payload_sha256": "73f40ee3a418f1b560be8174dddd784d1887c7798827d37c0eb7efb954999457",
-      "payload_size_bytes": 9196732,
-      "retrieved_utc": "2026-10-12T04:42:54.911002Z",
-      "url": "https://www.data.boem.gov/FieldReserves/Files/2023%20FldMoPro.zip"
+      "payload_sha256": "bbdc7cff0cce48fcb0b8dd47b5fc126bcd600a759ed2fe772adbe3453ea3d210",
+      "payload_size_bytes": 9500197,
+      "retrieved_utc": "2026-12-18T20:38:35.160403Z",
+      "url": "https://www.data.boem.gov/FieldReserves/Files/2024%20FldMoProd.zip"
     },
     {
       "http_status": 200,
-      "payload_sha256": "1e0de3013b1ffd338cd0b08237738bee865c976eb144d3ae83cc9d7e7108056b",
-      "payload_size_bytes": 5477852,
-      "retrieved_utc": "2026-10-12T04:42:58.156866Z",
-      "url": "https://www.data.boem.gov/FieldReserves/Files/2023%20Hist.zip"
+      "payload_sha256": "8366f35a271b8a29b97bdfde55d08844cbde15a51319d6449c72b806f2f02d53",
+      "payload_size_bytes": 13699769,
+      "retrieved_utc": "2026-12-18T20:38:47.989247Z",
+      "url": "https://www.data.boem.gov/FieldReserves/Files/2024%20Hist.zip"
     },
     {
       "http_status": 200,
-      "payload_sha256": "37cd0059b8f742555a8a631911cb834d6ff0178bf1ac9bf87e0e163b3cacb063",
-      "payload_size_bytes": 150568,
-      "retrieved_utc": "2026-10-12T04:43:30.811466Z",
+      "payload_sha256": "689a570514af96f7e07a96d96b85b2aa538777a5c8f6be68fe27f2cf04dddfdf",
+      "payload_size_bytes": 150749,
+      "retrieved_utc": "2026-12-18T20:38:50.581813Z",
       "url": "https://www.data.boem.gov/FieldReserves/Files/mastproddelimit.zip"
     },
     {
       "http_status": 200,
-      "payload_sha256": "be33a6de08f7f4ea7252de134d2f8818fbba489a464949f993a714b3f1e82c03",
-      "payload_size_bytes": 57936,
-      "retrieved_utc": "2026-10-12T04:43:33.342643Z",
+      "payload_sha256": "78007d9f98095f5a9f3be9115dc4178b03038be23464fbc9fd806df36b3b4683",
+      "payload_size_bytes": 57949,
+      "retrieved_utc": "2026-12-18T20:38:53.109673Z",
       "url": "https://www.data.boem.gov/FieldReserves/Files/appendbdelimit.zip"
     },
     {
       "http_status": 200,
       "payload_sha256": "c90f3fad5c4d550aa7af2961a8c304277c95bddcb193487670eb630f514415cd",
       "payload_size_bytes": 28537,
-      "retrieved_utc": "2026-10-12T04:43:37.815555Z",
+      "retrieved_utc": "2026-12-18T20:38:55.691275Z",
       "url": "https://www.data.boem.gov/Main/HtmlPage.aspx?page=fieldNames2"
     },
     {
       "http_status": 200,
       "payload_sha256": "1693482f710553cc5bcb797890d1e4268ca1021c612c2000d6ec5fafbb8bb4ab",
       "payload_size_bytes": 27384,
-      "retrieved_utc": "2026-10-12T04:43:41.267817Z",
+      "retrieved_utc": "2026-12-18T20:38:58.160772Z",
       "url": "https://www.data.boem.gov/Main/HtmlPage.aspx?page=appendixB"
     }
   ],

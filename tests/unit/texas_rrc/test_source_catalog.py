@@ -1,6 +1,6 @@
 """Tests for the Texas RRC source catalog and storage contract."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -117,12 +117,14 @@ def test_source_catalog_paths_stay_under_texas_rrc_ace_root():
 
     catalog = load_source_catalog()
 
-    assert SOURCE_CATALOG_ROOT == Path("external-data/modules/texas_rrc").resolve()
+    assert SOURCE_CATALOG_ROOT == Path(
+        "/mnt/ace/worldenergydata/data/modules/texas_rrc"
+    )
     for entry in catalog.values():
         for field in ("raw_path", "normalized_path", "curated_path"):
-            path = Path(entry[field])
+            path = PurePosixPath(entry[field])
             assert path.is_absolute()
-            assert path.is_relative_to(SOURCE_CATALOG_ROOT)
+            assert path.is_relative_to(SOURCE_CATALOG_ROOT.as_posix())
 
 
 def test_source_catalog_rejects_paths_outside_texas_rrc_ace_root():
@@ -134,8 +136,8 @@ def test_source_catalog_rejects_paths_outside_texas_rrc_ace_root():
             "format": "csv",
             "refresh_cadence": "nightly",
             "raw_path": "/tmp/raw",
-            "normalized_path": "external-data/modules/texas_rrc/normalized/bad",
-            "curated_path": "external-data/modules/texas_rrc/curated/bad",
+            "normalized_path": "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/bad",
+            "curated_path": "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/bad",
             "availability_status": "available",
             "download_strategy": "unsupported_live_refresh",
             "source_of_record": True,
@@ -203,4 +205,32 @@ def test_source_catalog_docs_exist_and_label_partial_sources():
     assert "PDF" in source_text
     assert "PatchOps" in source_text
     assert "RRC EWA" in source_text
-    assert "external-data/modules/texas_rrc" in storage_text
+    assert "/mnt/ace/worldenergydata/data/modules/texas_rrc" in storage_text
+
+
+def test_source_catalog_rejects_relative_paths():
+    from worldenergydata.texas_rrc.source_catalog import (
+        load_source_catalog,
+        validate_source_catalog,
+    )
+
+    entry = {**load_source_catalog()["wellbore_query"], "raw_path": "data/raw"}
+    with pytest.raises(ValueError, match="is not absolute"):
+        validate_source_catalog({"wellbore_query": entry})
+
+
+def test_source_pages_are_official_and_not_the_retired_zip_addresses():
+    from worldenergydata.texas_rrc.source_catalog import load_source_catalog
+
+    for source_id, entry in load_source_catalog().items():
+        assert not entry["source_url"].endswith(".zip"), source_id
+
+
+def test_wellbore_query_selects_the_monthly_file_not_the_2020_copy():
+    import re
+
+    from worldenergydata.texas_rrc.source_catalog import load_source_catalog
+
+    pattern = load_source_catalog()["wellbore_query"]["remote_filename_pattern"]
+    assert re.fullmatch(pattern, "OG_WELLBORE_EWA_Report_2026-12-02.csv")
+    assert not re.fullmatch(pattern, "OG_WELLBORE_EWA_Report.csv")

@@ -1,9 +1,9 @@
 # Colorado ECMC official pressure-source discovery (#749).
-# Heavy raw/parsed/report evidence stays under external-data.
+# Heavy raw/parsed/report evidence stays under /mnt/ace.
 module: colorado_ecmc_source_discovery
 
 storage:
-  base_dir: external-data/modules/colorado_ecmc/source_discovery
+  base_dir: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery
 
 facility_detail:
   base_url: https://ecmc.state.co.us/cogisdb/Facility/FacilityDetail.aspx

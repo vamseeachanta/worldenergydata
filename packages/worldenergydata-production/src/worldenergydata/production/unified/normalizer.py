@@ -115,8 +115,8 @@ class Normalizer:
         """Identify fields with gaps in their monthly time-series.
 
         A gap is defined as a missing (year, month) pair within the
-        field's production period.  NaN rows are included in the gap
-        count.
+        field's production period.  A month whose volumes are all NaN
+        counts as missing; repeated rows for a month count once.
 
         Args:
             df: Normalised production DataFrame.
@@ -136,12 +136,12 @@ class Normalizer:
         gaps: List[dict] = []
 
         for (region, field), group in df.groupby(["region", "field_name"]):
-            # Build expected contiguous range
-            min_period = group["year"].min() * 12 + group["month"].min()
-            max_period = group["year"].max() * 12 + group["month"].max()
-            expected_count = max_period - min_period + 1
-            actual_count = len(group)
-            gap_months = expected_count - actual_count
+            # Months on one continuous count, so a year end is not a break
+            period = group["year"] * 12 + group["month"]
+            volumes = group[[c for c in _NUMERIC_COLS if c in group.columns]]
+            reported = period[volumes.notna().any(axis=1)]
+            expected_count = int(period.max() - period.min()) + 1
+            gap_months = expected_count - int(reported.nunique())
 
             if gap_months > 0:
                 gaps.append(

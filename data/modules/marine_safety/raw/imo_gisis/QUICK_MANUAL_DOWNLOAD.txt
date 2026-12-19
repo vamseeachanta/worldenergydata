@@ -61,10 +61,10 @@ AFTER DOWNLOAD
 
 Move files to project:
 cd ~/Downloads
-mv imo_*.csv ./data/modules/marine_safety/raw/imo_gisis/
+mv imo_*.csv /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis/
 
 Verify:
-cd ./data/modules/marine_safety/raw/imo_gisis
+cd /mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/imo_gisis
 ls -lh imo_*.csv
 wc -l imo_*.csv
 

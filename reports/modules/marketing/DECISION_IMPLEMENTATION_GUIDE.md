@@ -171,10 +171,10 @@ tests/modules/wind/
 
 ## Decision 2: Contact Email Address
 
-**Issue**: Discrepancy between brochure email (support@aceengineer.com) and git config (support@aceengineer.com)
+**Issue**: Discrepancy between brochure email (vamsee.achanta@aceengineer.com) and git config (owner.personal@example.com)
 
-**Current Email in Brochures**: support@aceengineer.com
-**Git Config Email**: support@aceengineer.com
+**Current Email in Brochures**: vamsee.achanta@aceengineer.com
+**Git Config Email**: owner.personal@example.com
 
 ### Option A: Keep aceengineer.com (No Action Required)
 
@@ -185,7 +185,7 @@ tests/modules/wind/
 **Verification Only**:
 ```bash
 # Just verify all brochures have consistent email
-grep -r "support@aceengineer.com" reports/modules/marketing/*.md
+grep -r "vamsee.achanta@aceengineer.com" reports/modules/marketing/*.md
 
 # Expected result: All 8 brochures show this email
 ```
@@ -194,7 +194,7 @@ grep -r "support@aceengineer.com" reports/modules/marketing/*.md
 
 ### Option B: Change to gmail.com
 
-**If you confirm**: "Please update all brochures to use support@aceengineer.com"
+**If you confirm**: "Please update all brochures to use owner.personal@example.com"
 
 **Files to Update**: All 8 brochure files + GENERATION_SUMMARY.md
 
@@ -209,17 +209,17 @@ for file in marketing_brochure_*.md; do
 done
 
 # Replace email in all brochures
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' marketing_brochure_*.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' marketing_brochure_*.md
 
 # Update GENERATION_SUMMARY.md
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' GENERATION_SUMMARY.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' GENERATION_SUMMARY.md
 
 # Update QUICK_START.md
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' QUICK_START.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' QUICK_START.md
 
 # Verify replacements
 echo "Verifying email updates..."
-grep -l "support@aceengineer.com" *.md | wc -l  # Should show 10 files
+grep -l "owner.personal@example.com" *.md | wc -l  # Should show 10 files
 
 # Return to repo root
 cd ../../..
@@ -229,7 +229,7 @@ git add reports/modules/marketing/*.md
 
 git commit -m "Update contact email across all marketing brochures
 
-- Changed from support@aceengineer.com to support@aceengineer.com
+- Changed from vamsee.achanta@aceengineer.com to owner.personal@example.com
 - Updated all 8 brochures for consistency
 - Updated GENERATION_SUMMARY.md and QUICK_START.md
 - Aligns with git config user email
@@ -254,7 +254,7 @@ grep -r "aceengineer.com" reports/modules/marketing/*.md
 # Expected: No results
 
 # Verify gmail.com is present in all brochures
-grep -r "support@aceengineer.com" reports/modules/marketing/*.md | wc -l
+grep -r "owner.personal@example.com" reports/modules/marketing/*.md | wc -l
 # Expected: 10 results (8 brochures + GENERATION_SUMMARY + QUICK_START)
 ```
 
@@ -277,9 +277,9 @@ rm reports/modules/marketing/marketing_brochure_wind_energy_data_integration.md
 
 # Second: Execute Option B for email (update to gmail.com)
 cd reports/modules/marketing/
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' marketing_brochure_*.md
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' GENERATION_SUMMARY.md
-sed -i 's/support@aceengineer.com/support@aceengineer.com/g' QUICK_START.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' marketing_brochure_*.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' GENERATION_SUMMARY.md
+sed -i 's/vamsee.achanta@aceengineer.com/owner.personal@example.com/g' QUICK_START.md
 cd ../../..
 
 # Single commit for both changes
@@ -292,7 +292,7 @@ Wind Energy Changes:
 - Updated GENERATION_SUMMARY.md to reflect 7 brochures
 
 Email Changes:
-- Changed from support@aceengineer.com to support@aceengineer.com
+- Changed from vamsee.achanta@aceengineer.com to owner.personal@example.com
 - Updated all 7 remaining brochures for consistency
 - Aligns with git config user email
 
@@ -351,7 +351,7 @@ sudo apt-get install -y pandoc texlive-xetex
 **Generate PDFs**:
 ```bash
 # Navigate to repo root
-cd .
+cd /mnt/github/workspace-hub/worldenergydata
 
 # Generate PDFs for all brochures
 python scripts/reporting/generate_marketing_brochures.py --pdf

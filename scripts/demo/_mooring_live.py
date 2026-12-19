@@ -33,11 +33,11 @@ from worldenergydata.hse.grounding_card import AnalysisSummary
 
 REPO = Path(__file__).resolve().parents[2]
 COMPONENTS = REPO / "data/modules/subsea/curated/mooring_components.csv"
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "../digitalmodel"))
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0
-DFF = 3.0
+DFF = 3.0  # required life = design life x DFF, as digitalmodel checks it
 N_LINES = 8
 
 
@@ -121,18 +121,20 @@ def build_live_analysis() -> AnalysisSummary:
         rows, key=lambda r: float(r["total_damage"])
     )  # governing = min fatigue life
     life = float(gov["fatigue_life_years"])
-    rel = "above" if life >= DESIGN_LIFE_YEARS else "below"
+    required = DESIGN_LIFE_YEARS * DFF
+    rel = "above" if life > required else "equal to" if life == required else "below"
     return AnalysisSummary(
         title=f"Mooring Fatigue — {N_LINES}-line {comp['GRADE']} {comp['SIZE_MM']}mm chain (deepwater spread)",
         headline=(
             f"Minimum fatigue life {life:,.0f} yr at {gov['line_id']} — "
-            f"{rel} the {DESIGN_LIFE_YEARS:.0f}-yr design basis."
+            f"{rel} the required {required:,.0f} yr "
+            f"({DESIGN_LIFE_YEARS:.0f}-yr design life x DFF {DFF:g})."
         ),
         metrics=[
             (f"{life:,.0f} yr", "Min fatigue life"),
             (f"{float(gov['total_damage']):.3f}", "Max damage / line"),
             (gov["line_id"], "Governing line"),
-            (f"{DESIGN_LIFE_YEARS:.0f} yr", "Design basis"),
+            (f"{required:,.0f} yr", "Required life"),
         ],
         method=(
             "Live digitalmodel mooring_fatigue — T-N screening (DNV-RP-C203 S-N curve D, "

@@ -240,7 +240,7 @@ worldenergydata/
 ## Contact
 
 For questions or improvements:
-- **Email:** support@aceengineer.com
+- **Email:** vamsee.achanta@aceengineer.com
 - **Repository:** github.com/vamseeachanta/worldenergydata
 
 ---

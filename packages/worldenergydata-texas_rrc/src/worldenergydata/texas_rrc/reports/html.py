@@ -51,7 +51,7 @@ def render_index_html(summary: pd.DataFrame, pages: tuple[FieldAtlasPage, ...]) 
             "Infrastructure Access", rows, "infrastructure_access_class"
         ),
         "</div>",
-        _footer("Sources: Texas RRC curated direct-source artifacts under external-data."),
+        _footer("Sources: Texas RRC curated direct-source artifacts under /mnt/ace."),
         "</main>",
         "</body></html>",
     ]

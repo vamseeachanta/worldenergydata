@@ -1638,4 +1638,4 @@ reporter.generate_report(
 - [bsee-data-extractor](../bsee-data-extractor/SKILL.md) - Production data for forecasts
 - [hse-risk-analyzer](../hse-risk-analyzer/SKILL.md) - Risk-adjusted NPV with safety data
 - [production-forecaster](../production-forecaster/SKILL.md) - Decline curve production forecasts
-- [engineering-report-generator](../workspace-hub/.claude/skills/development/engineering-report-generator/SKILL.md) - Report generation
+- [engineering-report-generator](/mnt/github/workspace-hub/.claude/skills/development/engineering-report-generator/SKILL.md) - Report generation

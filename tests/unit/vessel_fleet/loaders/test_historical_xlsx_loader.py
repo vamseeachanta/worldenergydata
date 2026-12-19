@@ -17,7 +17,7 @@ from worldenergydata.vessel_fleet.loaders.historical_xlsx_loader import (
     normalize_to_records,
 )
 
-_REAL_BASE = Path("external-data/gdrive/shared-with-me")
+_REAL_BASE = Path("/mnt/ace/gdrive/shared-with-me")
 
 
 @pytest.fixture
@@ -114,7 +114,7 @@ def test_load_drive_fleet_missing_dir_returns_empty(tmp_path):
 
 @pytest.mark.skipif(
     not (_REAL_BASE / DRIVE_FLEET_FILES[0]).exists(),
-    reason="Drive corpus xlsx not present on external-data",
+    reason="Drive corpus xlsx not present on /mnt/ace",
 )
 def test_load_real_drive_fleet_spreadsheets():
     df = load_drive_fleet_spreadsheets(_REAL_BASE)

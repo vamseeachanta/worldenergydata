@@ -956,11 +956,10 @@ class EnhancedDashboardAPI(DashboardAPI):
 
         # Generate default admin token
         admin_token = self.authenticator.generate_token("admin", "admin")
-        logger.info(f"Admin token: {admin_token}")
 
         # Generate default API key
         api_key = self.authenticator.generate_api_key("default_client")
-        logger.info(f"Default API key: {api_key}")
+        # Both are credentials: they go to the caller, never to the log.
 
         return {
             "admin_token": admin_token,

@@ -605,7 +605,8 @@ U.S. mineral ownership, lease records, and BLM claims.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata landman --help` | `bounded-safe` | Show available commands |
-| `worldenergydata landman search` | `data-required` | Search mineral records |
+| `worldenergydata landman search` | `data-required` | Search mineral records. No record provider is implemented yet, so it fails with that message |
+| `worldenergydata landman county-info` | `fixture-only` | Show a county clerk's contact and search details |
 
 ```bash
 # Safety: bounded-safe
@@ -613,6 +614,9 @@ worldenergydata landman --help
 
 # Safety: data-required
 worldenergydata landman search --county "Midland" --state TX
+
+# Safety: fixture-only — uses bundled reference data
+worldenergydata landman county-info --county "Midland" --state TX
 ```
 
 ---

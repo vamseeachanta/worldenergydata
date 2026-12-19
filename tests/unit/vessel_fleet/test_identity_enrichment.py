@@ -3,7 +3,7 @@
 """Tests for the identity-enrichment fields added in #619.
 
 CI-safe: loads the two package-data YAMLs directly with PyYAML and asserts the
-identity contract (imo well-formedness + per-IMO provenance). No external-data or
+identity contract (imo well-formedness + per-IMO provenance). No /mnt/ace or
 main-checkout dependency.
 """
 

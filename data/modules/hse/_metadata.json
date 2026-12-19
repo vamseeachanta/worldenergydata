@@ -51,7 +51,7 @@
     }
   },
   "has_external_data": true,
-  "external_data_root": "external-data/modules/hse",
+  "external_data_root": "/mnt/ace/worldenergydata/data/modules/hse",
   "files": [
     {
       "name": "_metadata.json",

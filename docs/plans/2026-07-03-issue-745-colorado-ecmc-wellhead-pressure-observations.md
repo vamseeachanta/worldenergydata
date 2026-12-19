@@ -2,7 +2,7 @@
 
 **Issue:** https://github.com/vamseeachanta/worldenergydata/issues/745
 **Status:** implemented
-**Tier:** T2 (new direct-source state ingest, `external-data` raw snapshot, curated pressure observations, screen integration, docs)
+**Tier:** T2 (new direct-source state ingest, `/mnt/ace` raw snapshot, curated pressure observations, screen integration, docs)
 **Client:** N/A
 **Project:** worldenergydata onshore pressure screen
 **Lane:** codex
@@ -16,7 +16,7 @@ pushed, marked `status:plan-review`, and explicitly approved by the user. The
 approved implementation will use TDD: tests will be written before production
 code for ECMC source manifesting, production CSV parsing, API/depth/field joins,
 pressure-kind semantics, curated observation quality stats, screen
-normalization, live `external-data` refresh, and docs.
+normalization, live `/mnt/ace` refresh, and docs.
 
 ### Issue and dependency status
 
@@ -125,7 +125,7 @@ Relevant existing patterns:
 
 - `src/worldenergydata/modules/state_regulators/oklahoma_occ/pipeline.py`
   writes official direct-source raw files, manifest JSON, normalized parquet,
-  curated parquet, and quality JSON under `external-data`.
+  curated parquet, and quality JSON under `/mnt/ace`.
 - `src/worldenergydata/modules/state_regulators/oklahoma_occ/parsers.py`
   isolates source parsing from pipeline orchestration and fail-closes on
   missing required columns.
@@ -160,7 +160,7 @@ Relevant existing patterns:
 The approved implementation will create or refresh:
 
 ```text
-external-data/modules/colorado_ecmc/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/
   raw/
     production/
       2025_prod_reports.csv
@@ -182,7 +182,7 @@ external-data/modules/colorado_ecmc/
 The approved screen run will refresh:
 
 ```text
-external-data/modules/pressure_screen/curated/
+/mnt/ace/worldenergydata/data/modules/pressure_screen/curated/
   well_screen_earliest.parquet
   underpressured_field_ranking.parquet
   screen_summary.json
@@ -322,8 +322,8 @@ Colorado basin-centered-gas examples.
 
    ```yaml
    - name: colorado_ecmc_production
-     path: external-data/modules/colorado_ecmc/curated/pressure/well_pressure_observations.parquet
-     quality_path: external-data/modules/colorado_ecmc/curated/pressure/colorado_ecmc_pressure_observation_quality.json
+     path: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/curated/pressure/well_pressure_observations.parquet
+     quality_path: /mnt/ace/worldenergydata/data/modules/colorado_ecmc/curated/pressure/colorado_ecmc_pressure_observation_quality.json
      schema: colorado_ecmc_production_v1
      state: CO
      era: production_report_late_life
@@ -332,7 +332,7 @@ Colorado basin-centered-gas examples.
 4. Add `CO: {min_wells: 1}` to the participation gate.
 5. Re-run focused screen tests and commit only adapter/config/test changes.
 
-### Task 5: Refresh live `external-data` outputs and documentation
+### Task 5: Refresh live `/mnt/ace` outputs and documentation
 
 **Files:**
 
@@ -349,7 +349,7 @@ Colorado basin-centered-gas examples.
      --config config/colorado_ecmc.yml
    ```
 
-2. Verify `external-data` outputs exist and quality stats are internally
+2. Verify `/mnt/ace` outputs exist and quality stats are internally
    consistent:
 
    ```bash
@@ -358,7 +358,7 @@ Colorado basin-centered-gas examples.
    import json
    import pandas as pd
 
-   base = Path('external-data/modules/colorado_ecmc')
+   base = Path('/mnt/ace/worldenergydata/data/modules/colorado_ecmc')
    obs = pd.read_parquet(base / 'curated/pressure/well_pressure_observations.parquet')
    quality = json.loads((base / 'curated/pressure/colorado_ecmc_pressure_observation_quality.json').read_text())
    assert len(obs) == quality['curated_count']
@@ -377,7 +377,7 @@ Colorado basin-centered-gas examples.
      --config config/underpressured_screen.yml
    ```
 
-4. Update docs with live Colorado counts, refresh cadence, `external-data` paths,
+4. Update docs with live Colorado counts, refresh cadence, `/mnt/ace` paths,
    pressure-kind caveats, and source limitations.
 5. Run focused tests, black/isort, ruff, legal scan, and commit docs plus any
    live-run code/config fixes.
@@ -411,7 +411,7 @@ bash scripts/legal/legal-sanity-scan.sh
 ```
 
 PR closeout will also include GitHub Actions status and an issue comment with
-live row counts, files refreshed under `external-data`, residual source limitations,
+live row counts, files refreshed under `/mnt/ace`, residual source limitations,
 and follow-on recommendations.
 
 ## Risks and Controls

@@ -735,7 +735,7 @@ def build_html(doc: dict, freq: dict, lines: dict[str, int]) -> str:
     <nav class="capability" aria-label="WAR activity-code definitions navigation">
       <a href="#" class="active">Activity codes</a>
       <a href="wo-april-2026-qaqc-hub.html">QA/QC hub</a>
-      <a href="roy-rig-days-validation.html">Basis</a>
+      <a href="fdas-rig-days-validation.html">Basis</a>
       <a href="wo-april-2026-validation.html">Matrix</a>
       <a href="{ISSUE}/1065" class="ext">#1065</a>
       <a href="{BLOB}/{YAML_REPO_PATH}" class="ext">Definitions YAML</a>

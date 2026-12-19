@@ -1,4 +1,4 @@
-"""Loader for additional off-repo ``external-data`` fleet sources (#595).
+"""Loader for additional off-repo ``/mnt/ace`` fleet sources (#595).
 
 Ingests two further off-repo fleet datasets into the vessel-fleet schema by
 explicit path (no environment variables -- the caller passes the directory):
@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from worldenergydata.vessel_fleet.collectors.msiv_collector import (
+from worldenergydata.vessel_fleet.collectors.offrepo_msiv_collector import (
     _find_spec_table_with_header,
     _parse_crane,
     _parse_dp,
@@ -353,5 +353,5 @@ def combine(
         records.extend(load_heavy_lift_csvs(heavy_lift_dir))
     if msiv_dir is not None:
         records.extend(parse_msiv_dir(msiv_dir))
-    logger.info("Combined %d external-data fleet records", len(records))
+    logger.info("Combined %d /mnt/ace fleet records", len(records))
     return records

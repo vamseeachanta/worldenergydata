@@ -117,13 +117,29 @@ class Enricher:
                 if field_name == "sources":
                     merged_data[field_name] = existing_list + new_list
                 elif field_name == "aliases":
-                    merged_data[field_name] = list(set(existing_list + new_list))
+                    merged_data[field_name] = list(
+                        dict.fromkeys(existing_list + new_list)
+                    )
                 else:
                     merged_data[field_name] = existing_list + new_list
                 continue
 
             existing_val = merged_data.get(field_name)
             new_val = new_data.get(field_name)
+
+            if (
+                field_name in _SUB_MODEL_FIELDS
+                and existing_val is not None
+                and new_val is not None
+            ):
+                # An empty field in the new record never erases a known value.
+                for key, value in new_val.items():
+                    if value is not None and (
+                        existing_val.get(key) is None
+                        or new_priority > existing_priority
+                    ):
+                        existing_val[key] = value
+                continue
 
             # Fill empty fields or overwrite with higher-priority source
             if (existing_val is None and new_val is not None) or (

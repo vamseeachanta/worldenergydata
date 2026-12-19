@@ -237,7 +237,7 @@ def test_build_form5a_pressure_candidates_converts_initial_test_pressures():
                 "max_tvd_ft": 7041,
                 "max_md_ft": 14829,
                 "source_url": "https://ecmc.example/facility?api=12332498",
-                "raw_path": "external-data/raw/12332498.html",
+                "raw_path": "/mnt/ace/raw/12332498.html",
                 "sha256": "abc123",
             },
             {
@@ -254,7 +254,7 @@ def test_build_form5a_pressure_candidates_converts_initial_test_pressures():
                 "max_tvd_ft": 7041,
                 "max_md_ft": 14829,
                 "source_url": "https://ecmc.example/facility?api=12332498",
-                "raw_path": "external-data/raw/12332498.html",
+                "raw_path": "/mnt/ace/raw/12332498.html",
                 "sha256": "abc123",
             },
         ]

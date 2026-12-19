@@ -14,7 +14,7 @@ Datasets:
 
 Usage:
     # Use DataResolver so the path resolves correctly whether data/ is in-repo
-    # or symlinked to external-data per #359.
+    # or symlinked to /mnt/ace per #359.
     from worldenergydata.common.data_resolver import get_module_data
     from worldenergydata.hse.acquirers.osha_fatalities_acquirer import (
         OSHAFatalitiesAcquirer,

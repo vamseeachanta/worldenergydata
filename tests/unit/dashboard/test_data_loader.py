@@ -9,8 +9,6 @@ Covers:
   - Sample/fallback data generation when real data absent
 """
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
@@ -68,10 +66,11 @@ class TestLoadProductionData:
         """Function must accept an optional data_dir path argument."""
         from worldenergydata.dashboard.data_loader import load_production_data
 
-        # Empty directory - should return fallback sample data, not raise
+        # Empty directory + explicit opt-in (conftest) -> labelled sample data
         df = load_production_data(data_dir=tmp_path)
         assert isinstance(df, pd.DataFrame)
         assert len(df) > 0
+        assert df.attrs["data_kind"] == "synthetic"
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +186,134 @@ class TestLoadIncidentData:
 # ---------------------------------------------------------------------------
 # Sample data generator tests
 # ---------------------------------------------------------------------------
+
+
+class TestNoSilentSyntheticFallback:
+    """Default raises; synthetic only on explicit opt-in, then labelled."""
+
+    @pytest.mark.parametrize(
+        "loader", ["load_production_data", "load_platform_data", "load_incident_data"]
+    )
+    def test_missing_file_raises_by_default(self, loader, tmp_path, monkeypatch):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+            getattr(data_loader, loader)(data_dir=tmp_path)
+        message = str(excinfo.value)
+        assert str(tmp_path) in message
+        assert "allow_synthetic=True" in message
+        assert data_loader.SYNTHETIC_ENV_VAR in message
+
+    def test_unreadable_file_raises_by_default(self, tmp_path, monkeypatch):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text("NO_DATE_COLUMN\n1\n", encoding="utf-8")
+        with pytest.raises(DataSourceNotConfiguredError, match="failed to read"):
+            data_loader.load_incident_data(data_dir=tmp_path)
+
+    def test_explicit_argument_overrides_setting(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        # The autouse fixture sets the env opt-in; allow_synthetic=False wins.
+        with pytest.raises(DataSourceNotConfiguredError):
+            data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+
+    def test_opt_in_argument_returns_labelled_sample(self, tmp_path, monkeypatch):
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        df = data_loader.load_production_data(data_dir=tmp_path, allow_synthetic=True)
+        assert df.attrs["data_kind"] == "synthetic"
+        assert (df["DATA_KIND"] == "synthetic").all()
+
+    def test_real_file_is_labelled_observed(self, tmp_path, monkeypatch):
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
+        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            "INCIDENT_DATE,INCIDENT_TYPE,SEVERITY,AREA_NAME\n"
+            "2021-05-01,Near Miss,high,Green Canyon\n",
+            encoding="utf-8",
+        )
+        df = data_loader.load_incident_data(data_dir=tmp_path)
+        assert df.attrs["data_kind"] == "observed"
+        assert "DATA_KIND" not in df.columns
+        assert df["SEVERITY"].tolist() == ["HIGH"]
+
+
+class TestObservedTables:
+    """Real files: right folder, right columns, and no half-empty well table."""
+
+    WELLS = (
+        "API_WELL_NUMBER,WELL_NAME,COMPANY_NAME,BOTM_FLD_NAME_CD,"
+        "SURF_LATITUDE,SURF_LONGITUDE,BOREHOLE_STAT_CD\n"
+    )
+
+    @staticmethod
+    def _write(root, relative, text):
+        path = root / "modules" / "bsee" / "current" / relative
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_default_root_is_the_resolved_data_folder(self, tmp_path, monkeypatch):
+        from worldenergydata.common import data_resolver
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        monkeypatch.setenv("WED_DATA_ROOT", str(tmp_path))
+        data_resolver._clear_cache()
+        try:
+            with pytest.raises(DataSourceNotConfiguredError) as excinfo:
+                data_loader.load_platform_data(allow_synthetic=False)
+        finally:
+            monkeypatch.undo()
+            data_resolver._clear_cache()
+        assert str(tmp_path) in str(excinfo.value)
+
+    def test_bsee_columns_map_to_dashboard_names(self, tmp_path):
+        from worldenergydata.dashboard import data_loader
+
+        self._write(
+            tmp_path,
+            "wells/well_data.csv",
+            self.WELLS + "608174000100,001,Operator A,MC778,28.1,-88.5,PA\n",
+        )
+        df = data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+        row = df.iloc[0]
+        assert (row["LATITUDE"], row["LONGITUDE"]) == (28.1, -88.5)
+        assert row["OPERATOR_NAME"] == "Operator A"
+        assert row["FIELD_NAME"] == "MC778"
+        assert row["WELL_STATUS"] == "PA"
+
+    def test_wells_without_numbers_are_refused(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        rows = "608174000100,001,A,MC778,28.1,-88.5,PA\n,,,,,-88.6,PA\n"
+        self._write(tmp_path, "wells/well_data.csv", self.WELLS + rows)
+        with pytest.raises(DataSourceNotConfiguredError, match="1 of 2 rows"):
+            data_loader.load_platform_data(data_dir=tmp_path, allow_synthetic=False)
+
+    def test_production_without_volumes_is_refused(self, tmp_path):
+        from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+        from worldenergydata.dashboard import data_loader
+
+        self._write(
+            tmp_path,
+            "production/production.csv",
+            "API_WELL_NUMBER,PRODUCTION_DATE\n608174000100,2/28/1987\n",
+        )
+        with pytest.raises(DataSourceNotConfiguredError, match="OIL_BBL"):
+            data_loader.load_production_data(data_dir=tmp_path, allow_synthetic=False)
 
 
 class TestSampleDataGenerators:

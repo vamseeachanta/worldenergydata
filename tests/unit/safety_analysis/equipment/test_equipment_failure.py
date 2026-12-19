@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -765,7 +766,9 @@ def test_reference_names_no_company_and_carries_the_digest():
         for word in ("exxon", "equinor", "shell"):
             assert word not in ref, case.id
         assert case.sha256 and case.sha256 in case.reference()
-        assert "Available from https://www.bsee.gov/" in case.reference()
+        assert re.search(
+            r"Available from https://www\.(bsee|ntsb)\.gov/", case.reference()
+        )
 
 
 def test_bad_digest_is_refused():

@@ -8,6 +8,11 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.baker_hughes.loader import (
+    _validate_dimension_types,
+    _validated_dates,
+)
+
 
 def _dimension_completeness(
     df: pd.DataFrame, column: str, optional: bool
@@ -22,6 +27,7 @@ def _dimension_completeness(
             "missing_count": None,
         }, None
 
+    _validate_dimension_types(df[column], column)
     missing = df[column].isna() | df[column].map(
         lambda value: isinstance(value, str) and not value.strip()
     )
@@ -94,7 +100,8 @@ def generate_report(df: pd.DataFrame, source: str) -> dict[str, Any]:
     if "date" in df.columns and df["date"].notna().any():
         if not pd.api.types.is_datetime64_any_dtype(df["date"]):
             raise ValueError("date values must already be parsed as pandas datetimes")
-        observed_dates = df["date"].dropna()
+        # Reject times and timezones; .date() below would drop them silently.
+        observed_dates = _validated_dates(df["date"], "date").dropna()
         report["date_range"] = {
             "min": str(observed_dates.min().date()),
             "max": str(observed_dates.max().date()),

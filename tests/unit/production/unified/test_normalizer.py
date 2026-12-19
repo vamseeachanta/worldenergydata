@@ -136,3 +136,35 @@ class TestNormalizerCoverageGaps:
         df = pd.DataFrame(columns=list(STANDARD_COLUMNS))
         gaps = normalizer.find_coverage_gaps(df)
         assert gaps == []
+
+    @pytest.mark.parametrize(
+        ("periods", "gap_months"),
+        [
+            ([(2020, 12), (2021, 1)], None),  # a year end is not a gap
+            ([(2020, 11), (2021, 2)], 2),
+            ([(2020, 1), (2020, 1), (2020, 3)], 1),  # a repeat hides nothing
+        ],
+    )
+    def test_gap_count_uses_calendar_months(self, periods, gap_months):
+        rows = [
+            {"region": "ncs", "field_name": "F", "year": y, "month": m, "oil_bbl": 1.0}
+            for y, m in periods
+        ]
+        gaps = Normalizer().find_coverage_gaps(pd.DataFrame(rows))
+        assert [gap["gap_months"] for gap in gaps] == (
+            [] if gap_months is None else [gap_months]
+        )
+
+    def test_month_without_any_volume_is_a_gap(self):
+        df = pd.DataFrame(
+            {
+                "region": "ncs",
+                "field_name": "F",
+                "year": 2020,
+                "month": [1, 2, 3],
+                "oil_bbl": [1.0, None, 0.0],
+                "gas_mcf": [None, None, None],
+            }
+        )
+        gaps = Normalizer().find_coverage_gaps(df)
+        assert [gap["gap_months"] for gap in gaps] == [1]  # zero is a report

@@ -1,7 +1,7 @@
 # Gemini Adversarial Plan Re-review — Issue #353
 
-Agent loading error: Failed to load agent from ../workspace-hub/.gemini/agents/gsd-debugger.md: Validation failed: Agent Definition:
-Unrecognized key(s) in object: 'permissionMode'Agent loading error: Failed to load agent from ../workspace-hub/.gemini/agents/gsd-executor.md: Validation failed: Agent Definition:
+Agent loading error: Failed to load agent from /mnt/local-analysis/workspace-hub/.gemini/agents/gsd-debugger.md: Validation failed: Agent Definition:
+Unrecognized key(s) in object: 'permissionMode'Agent loading error: Failed to load agent from /mnt/local-analysis/workspace-hub/.gemini/agents/gsd-executor.md: Validation failed: Agent Definition:
 Unrecognized key(s) in object: 'permissionMode'Verdict: MINOR
 Findings:
 - [minor] `test_scheduler_status_design_is_explicit` is not a verifiable unit test -> replace with a concrete behavioral assertion (e.g., `test_scheduler_status_invokes_lazy_factory_when_default`).

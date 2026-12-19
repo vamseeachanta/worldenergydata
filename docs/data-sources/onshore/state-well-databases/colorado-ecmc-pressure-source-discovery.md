@@ -55,7 +55,7 @@ config/colorado_ecmc_source_discovery.yml
 and wrote:
 
 ```text
-external-data/modules/colorado_ecmc/source_discovery/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/source_discovery/
   raw/facility_detail/12339345.html
   raw/facility_detail/manifest.json
   parsed/facility_detail_initial_tests.parquet
@@ -114,7 +114,7 @@ The default configuration is capped (`max_requests: 5`) and writes heavy
 outputs under:
 
 ```text
-external-data/modules/colorado_ecmc/facility_detail_ingest/
+/mnt/ace/worldenergydata/data/modules/colorado_ecmc/facility_detail_ingest/
   source_lists/
   raw/facility_detail/html/
   raw/facility_detail/status/
@@ -160,7 +160,7 @@ Any future statewide run or screen activation should keep these controls:
 
 - use an approved source list from the wells/facilities spine;
 - carry a hard throttle and retry/backoff policy;
-- write raw HTML and manifests under `external-data`;
+- write raw HTML and manifests under `/mnt/ace`;
 - support resume after interruption;
 - count coverage by API/facility and parse status;
 - fail closed on parser drift;

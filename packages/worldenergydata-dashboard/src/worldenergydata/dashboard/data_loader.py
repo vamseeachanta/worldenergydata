@@ -2,13 +2,18 @@
 Dashboard data loader — BSEE production, platform, and FDAS incident data.
 
 Each public function returns a pandas DataFrame with a guaranteed schema.
-When the real data files are absent, a synthetic sample is returned so the
-dashboard always starts without requiring the ~300 MB BSEE binary data.
+When a real data file is absent or unreadable the loader raises
+:class:`~worldenergydata.common.exceptions.DataSourceNotConfiguredError`
+naming the expected path. Synthetic sample data is returned only on explicit
+opt-in — ``allow_synthetic=True`` or the setting
+``WED_DASHBOARD_ALLOW_SYNTHETIC=1`` (``worldenergydata dashboard --synthetic``)
+— and is then labelled: a ``DATA_KIND`` column and ``attrs["data_kind"]``
+equal to ``"synthetic"``. Real frames carry ``attrs["data_kind"] == "observed"``.
 
 Public API:
-    load_production_data(data_dir=None) -> pd.DataFrame
-    load_platform_data(data_dir=None)   -> pd.DataFrame
-    load_incident_data(data_dir=None)   -> pd.DataFrame
+    load_production_data(data_dir=None, allow_synthetic=None) -> pd.DataFrame
+    load_platform_data(data_dir=None, allow_synthetic=None)   -> pd.DataFrame
+    load_incident_data(data_dir=None, allow_synthetic=None)   -> pd.DataFrame
 
 Internal helpers (also exported for testing):
     _sample_production_data() -> pd.DataFrame
@@ -19,16 +24,81 @@ Internal helpers (also exported for testing):
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.data_resolver import get_data_root_safe
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
 logger = logging.getLogger(__name__)
 
-# Default data root relative to this file's package location
-_DEFAULT_DATA_ROOT = Path(__file__).parent.parent.parent.parent.parent / "data"
+# Setting that opts the dashboard into labelled synthetic sample data.
+SYNTHETIC_ENV_VAR = "WED_DASHBOARD_ALLOW_SYNTHETIC"
+
+
+def synthetic_allowed(allow_synthetic: Optional[bool] = None) -> bool:
+    """Resolve the opt-in: an explicit argument wins, else the env setting."""
+    if allow_synthetic is not None:
+        return bool(allow_synthetic)
+    value = os.environ.get(SYNTHETIC_ENV_VAR, "")
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _load_or_sample(
+    source: str,
+    csv_path: Path,
+    read: Callable[[], pd.DataFrame],
+    sample: Callable[[], pd.DataFrame],
+    allow_synthetic: Optional[bool],
+) -> pd.DataFrame:
+    """Read ``csv_path``; on absence/failure raise unless synthetic is opted in."""
+    cause: Optional[Exception] = None
+    if csv_path.exists():
+        try:
+            df = read()
+            df.attrs["data_kind"] = "observed"
+            logger.info("Loaded %s from %s (%d rows)", source, csv_path, len(df))
+            return df
+        except Exception as exc:  # noqa: BLE001 - re-raised below unless opted in
+            cause = exc
+    reason = (
+        f"failed to read {csv_path}: {type(cause).__name__}: {cause}"
+        if cause is not None
+        else f"file not found: {csv_path}"
+    )
+    if not synthetic_allowed(allow_synthetic):
+        raise DataSourceNotConfiguredError(
+            source=source,
+            reason=reason,
+            configure=f"a readable CSV at {csv_path} (or pass data_dir=<root>)",
+            opt_in=f"allow_synthetic=True or {SYNTHETIC_ENV_VAR}=1",
+            cause=cause,
+        )
+    logger.warning("%s: %s — using labelled SYNTHETIC sample data", source, reason)
+    df = sample()
+    df["DATA_KIND"] = "synthetic"
+    df.attrs["data_kind"] = "synthetic"
+    return df
+
+
+# Largest share of rows without a well number that still counts as a well table.
+_MAX_BLANK_API_SHARE = 0.01
+
+
+def _data_root(data_dir: Optional[Path]) -> Path:
+    """Use ``data_dir`` when given, else WED_DATA_ROOT or the checkout's data/."""
+    return Path(data_dir) if data_dir is not None else get_data_root_safe()
+
+
+def _require_columns(df: pd.DataFrame, columns: tuple[str, ...]) -> None:
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"missing columns {missing}")
+
 
 # Gulf of Mexico bounding box used for synthetic coordinates
 _GOM_LAT = (24.5, 30.5)
@@ -75,104 +145,108 @@ _INCIDENT_TYPES = [
 
 def load_production_data(
     data_dir: Optional[Path] = None,
+    allow_synthetic: Optional[bool] = None,
 ) -> pd.DataFrame:
     """
     Load BSEE monthly production data.
 
     Attempts to read from <data_dir>/modules/bsee/current/production/production.csv.
-    Falls back to synthetic sample data when the file does not exist.
+    Raises DataSourceNotConfiguredError when the file is missing or unreadable,
+    unless synthetic data is explicitly allowed (see `allow_synthetic`).
 
     Args:
         data_dir: Root data directory.  Defaults to the repo-level ``data/``
                   folder.  Pass a custom path in tests or when data lives
                   elsewhere.
+        allow_synthetic: Opt in to labelled synthetic sample data when the
+            file is missing. `None` reads WED_DASHBOARD_ALLOW_SYNTHETIC.
 
     Returns:
         DataFrame with columns:
           WELL_API, PRODUCTION_DATE, OIL_BBL, GAS_MCF, WATER_BBL,
           FIELD_NAME, OPERATOR
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "bsee" / "current" / "production" / "production.csv"
 
-    if csv_path.exists():
-        try:
-            df = pd.read_csv(csv_path, parse_dates=["PRODUCTION_DATE"])
-            df = _normalise_production_columns(df)
-            logger.info("Loaded production data from %s (%d rows)", csv_path, len(df))
-            return df
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Failed to read %s: %s — using sample data", csv_path, exc)
-
-    logger.debug("Production CSV not found at %s — using sample data", csv_path)
-    return _sample_production_data()
+    return _load_or_sample(
+        "dashboard.production",
+        csv_path,
+        lambda: _normalise_production_columns(
+            pd.read_csv(csv_path, parse_dates=["PRODUCTION_DATE"])
+        ),
+        _sample_production_data,
+        allow_synthetic,
+    )
 
 
 def load_platform_data(
     data_dir: Optional[Path] = None,
+    allow_synthetic: Optional[bool] = None,
 ) -> pd.DataFrame:
     """
     Load BSEE well / platform location data.
 
     Attempts to read from <data_dir>/modules/bsee/current/wells/well_data.csv.
-    Falls back to synthetic sample data when the file does not exist.
+    Raises DataSourceNotConfiguredError when the file is missing or unreadable,
+    unless synthetic data is explicitly allowed (see `allow_synthetic`).
 
     Args:
         data_dir: Root data directory.
+        allow_synthetic: Opt in to labelled synthetic sample data when the
+            file is missing. `None` reads WED_DASHBOARD_ALLOW_SYNTHETIC.
 
     Returns:
         DataFrame with columns:
           API_WELL_NUMBER, WELL_NAME, OPERATOR_NAME, FIELD_NAME,
-          SURFACE_LATITUDE (as LATITUDE), SURFACE_LONGITUDE (as LONGITUDE),
-          WELL_STATUS, WATER_DEPTH, AREA_NAME
+          LATITUDE, LONGITUDE (from SURF_LATITUDE, SURF_LONGITUDE),
+          WELL_STATUS, WATER_DEPTH; AREA_NAME in synthetic data only
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "bsee" / "current" / "wells" / "well_data.csv"
 
-    if csv_path.exists():
-        try:
-            df = pd.read_csv(csv_path)
-            df = _normalise_platform_columns(df)
-            logger.info("Loaded platform data from %s (%d rows)", csv_path, len(df))
-            return df
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Failed to read %s: %s — using sample data", csv_path, exc)
-
-    logger.debug("Platform CSV not found at %s — using sample data", csv_path)
-    return _sample_platform_data()
+    return _load_or_sample(
+        "dashboard.platforms",
+        csv_path,
+        lambda: _normalise_platform_columns(pd.read_csv(csv_path)),
+        _sample_platform_data,
+        allow_synthetic,
+    )
 
 
 def load_incident_data(
     data_dir: Optional[Path] = None,
+    allow_synthetic: Optional[bool] = None,
 ) -> pd.DataFrame:
     """
     Load FDAS incident severity data.
 
     Attempts to read from <data_dir>/modules/fdas/incidents.csv.
-    Falls back to synthetic sample data when the file does not exist.
+    Raises DataSourceNotConfiguredError when the file is missing or unreadable,
+    unless synthetic data is explicitly allowed (see `allow_synthetic`).
 
     Args:
         data_dir: Root data directory.
+        allow_synthetic: Opt in to labelled synthetic sample data when the
+            file is missing. `None` reads WED_DASHBOARD_ALLOW_SYNTHETIC.
 
     Returns:
         DataFrame with columns:
           INCIDENT_ID, INCIDENT_DATE, INCIDENT_YEAR, INCIDENT_TYPE,
           SEVERITY, AREA_NAME, OPERATOR, DESCRIPTION
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "fdas" / "incidents.csv"
 
-    if csv_path.exists():
-        try:
-            df = pd.read_csv(csv_path, parse_dates=["INCIDENT_DATE"])
-            df = _normalise_incident_columns(df)
-            logger.info("Loaded incident data from %s (%d rows)", csv_path, len(df))
-            return df
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Failed to read %s: %s — using sample data", csv_path, exc)
-
-    logger.debug("Incident CSV not found at %s — using sample data", csv_path)
-    return _sample_incident_data()
+    return _load_or_sample(
+        "dashboard.incidents",
+        csv_path,
+        lambda: _normalise_incident_columns(
+            pd.read_csv(csv_path, parse_dates=["INCIDENT_DATE"])
+        ),
+        _sample_incident_data,
+        allow_synthetic,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +266,7 @@ def _normalise_production_columns(df: pd.DataFrame) -> pd.DataFrame:
         "OPERATOR": "OPERATOR",
     }
     df = df.rename(columns={k: v for k, v in rename.items() if k in df.columns})
+    _require_columns(df, ("OIL_BBL", "GAS_MCF", "WATER_BBL"))
     # Ensure numeric volumes
     for col in ("OIL_BBL", "GAS_MCF", "WATER_BBL"):
         if col in df.columns:
@@ -200,13 +275,23 @@ def _normalise_production_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _normalise_platform_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Map BSEE well_data.csv coordinate columns to standard names."""
+    """Map BSEE well_data.csv columns to dashboard names.
+
+    Rejects a table whose rows have lost their well numbers: its columns cannot
+    be trusted to describe the same well, so a map of it would be wrong.
+    """
     rename_map = {
-        "SURFACE_LATITUDE": "LATITUDE",
-        "SURFACE_LONGITUDE": "LONGITUDE",
-        "OPERATOR_NAME": "OPERATOR_NAME",
+        "SURF_LATITUDE": "LATITUDE",
+        "SURF_LONGITUDE": "LONGITUDE",
+        "COMPANY_NAME": "OPERATOR_NAME",
+        "BOTM_FLD_NAME_CD": "FIELD_NAME",
+        "BOREHOLE_STAT_CD": "WELL_STATUS",
     }
     df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
+    _require_columns(df, ("API_WELL_NUMBER", "LATITUDE", "LONGITUDE"))
+    blank = int(df["API_WELL_NUMBER"].isna().sum())
+    if blank > _MAX_BLANK_API_SHARE * len(df):
+        raise ValueError(f"{blank} of {len(df)} rows have no API_WELL_NUMBER")
     return df
 
 
@@ -233,7 +318,7 @@ def _normalise_incident_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Synthetic sample data (fallback when real data absent)
+# Synthetic sample data (explicit opt-in only; see _load_or_sample)
 # ---------------------------------------------------------------------------
 
 

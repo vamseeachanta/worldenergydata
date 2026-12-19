@@ -4,10 +4,10 @@
 """Curate per-development BOEM recoverable reserves + discovery dates.
 
 Inputs (raw bins, refreshed by scripts/refresh_bsee_all.py):
-- fieldreserves_tables/2023_tables_xlsx_public__2023_table_4_final.bin —
+- fieldreserves_tables/2024_tables_xlsx_public__2024_table_4_all.bin —
   raw header=None grid of BOEM's annual Table 4 (all GoM fields, keyed on
   FIELD_NAME_CODE, Original/Remaining BOE reserves P10/P50/P90/MEAN +
-  cumulative production, 31-Dec-2023 vintage).
+  cumulative production, 31-Dec-2024 vintage).
 - deepqual/mv_deep_water_field_leases.bin — one row per lease:
   FIELD_NAME_CODE, FLD_DISCVR_DATE, FLD_FIRST_PROD (field-level first
   production — preferred), FIRST_PROD_DATE (per-LEASE first production —
@@ -38,10 +38,10 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-VINTAGE = "31-Dec-2023"
-SOURCE_NAME = "BOEM Reserves Inventory Program, 2023 Tables (Table 4)"
+VINTAGE = "31-Dec-2024"
+SOURCE_NAME = "BOEM Reserves Inventory Program, 2024 Tables (Table 4)"
 SOURCE_URL = (
-    "https://www.data.boem.gov/FieldReserves/Files/2023%20Tables%20xlsx%20Public.zip"
+    "https://www.data.boem.gov/FieldReserves/Files/2024%20Tables%20xlsx%20Public.zip"
 )
 DEEPQUAL_SOURCE = "BSEE Deepwater Qualified Fields (DeepQualRawData.zip)"
 
@@ -54,7 +54,7 @@ OPERATOR_ANNOUNCED_MMBOE = {
 }
 DISCREPANCY_THRESHOLD = 0.20
 
-T4_BIN = "data/modules/bsee/bin/fieldreserves_tables/2023_tables_xlsx_public__2023_table_4_final.bin"
+T4_BIN = "data/modules/bsee/bin/fieldreserves_tables/2024_tables_xlsx_public__2024_table_4_all.bin"
 DEEPQUAL_BIN = "data/modules/bsee/bin/deepqual/mv_deep_water_field_leases.bin"
 BRIDGE = "config/input/lt_field_name_codes.yaml"
 OUT_CSV = "data/modules/offshore_assets/curated/lt_reserves_discovery.csv"
@@ -141,6 +141,8 @@ def build_lt_table(
         orig = t4i.loc[booked, "ORIG_RESERVES_MEAN_MMBOE"].sum() if booked else None
         cum = t4i.loc[booked, "CUM_PROD_MMBOE"].sum() if booked else None
         rem = t4i.loc[booked, "REM_RESERVES_MEAN_MMBOE"].sum() if booked else None
+        # The 2024 tables carry unrounded estimates; keep thousands of BOE.
+        orig, cum, rem = (None if v is None else round(v, 3) for v in (orig, cum, rem))
 
         dq_codes = [c for c in codes if c in dqi.index]
 
@@ -212,8 +214,8 @@ def main() -> None:
     curated, discrepancies = build_lt_table(
         bridge, t4, deepqual, vintage=VINTAGE, access_date=args.access_date
     )
-    curated.to_csv(root / OUT_CSV, index=False)
-    discrepancies.to_csv(root / OUT_DISC, index=False)
+    curated.to_csv(root / OUT_CSV, index=False, lineterminator="\n")
+    discrepancies.to_csv(root / OUT_DISC, index=False, lineterminator="\n")
     print(f"Wrote {OUT_CSV} ({len(curated)} developments)")
     print(f"Wrote {OUT_DISC} ({len(discrepancies)} discrepancies)")
 

@@ -8,15 +8,15 @@ datasets:
   - name: nps_in
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: od_mm
     type: float
     description: ''
-    unit: ''
+    unit: mm
   - name: od_in
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: schedule
     type: string
     description: ''
@@ -24,15 +24,15 @@ datasets:
   - name: wt_mm
     type: float
     description: ''
-    unit: ''
+    unit: mm
   - name: wt_in
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: weight_kgm
     type: float
     description: ''
-    unit: kg
+    unit: kg/m
   - name: grade_range
     type: string
     description: ''
@@ -59,7 +59,7 @@ datasets:
   - name: Thickness_mm
     type: float
     description: ''
-    unit: ''
+    unit: mm
   - name: Material
     type: string
     description: ''
@@ -71,7 +71,7 @@ datasets:
   - name: Max_Pressure_psi
     type: integer
     description: ''
-    unit: ''
+    unit: psi
   - name: Temperature_C
     type: float
     description: ''
@@ -79,15 +79,15 @@ datasets:
   - name: Corrosion_Impact_Percent
     type: float
     description: ''
-    unit: ''
+    unit: '%'
   - name: Thickness_Loss_mm
     type: float
     description: ''
-    unit: ''
+    unit: mm
   - name: Material_Loss_Percent
     type: float
     description: ''
-    unit: ''
+    unit: '%'
   - name: Time_Years
     type: integer
     description: ''

@@ -25,7 +25,7 @@
 
 ### Documents and data consulted
 - Issue #403 — created in response to the user request; this is the implementation tracking issue.
-- `~/Downloads/Hurricane Planning and Mooring R0-4revisions.docx` — reviewed source document. Key themes: hurricane preparation planning, mooring analysis, port/refuge decision trees, dock geometry, bollard/fender loads, storm surge, changing wind/wave/current directions, crew readiness, and survivability by storm category.
+- `/home/vamsee/Downloads/Hurricane Planning and Mooring R0-4revisions.docx` — reviewed source document. Key themes: hurricane preparation planning, mooring analysis, port/refuge decision trees, dock geometry, bollard/fender loads, storm surge, changing wind/wave/current directions, crew readiness, and survivability by storm category.
 - `data/modules/marine_safety/input/fatality_incidents.csv` — 20 fatality incident rows.
 - `data/modules/marine_safety/input/foundering_incidents.csv` — 15 foundering/loss-of-vessel pathway rows.
 - `data/modules/marine_safety/input/hatch_incidents.csv` — 30 hatch/watertight integrity rows, including 20 event rows and 10 explicit `None`/non-incident controls.
@@ -43,7 +43,7 @@
 - `#403` — OPEN — `feat(marketing): hurricane mooring risk-avoidance infographic from incident data` — https://github.com/vamseeachanta/worldenergydata/issues/403 — labels: `enhancement`, `priority:medium`, `cat:data`, `cat:business`
 
 **File existence** (`stat` 2026-05-12T09:26:18Z):
-- EXISTS: `~/Downloads/Hurricane Planning and Mooring R0-4revisions.docx` — 20,011 bytes
+- EXISTS: `/home/vamsee/Downloads/Hurricane Planning and Mooring R0-4revisions.docx` — 20,011 bytes
 - EXISTS: `data/modules/marine_safety/input/fatality_incidents.csv` — 3,324 bytes
 - EXISTS: `data/modules/marine_safety/input/foundering_incidents.csv` — 2,464 bytes
 - EXISTS: `data/modules/marine_safety/input/hatch_incidents.csv` — 4,577 bytes

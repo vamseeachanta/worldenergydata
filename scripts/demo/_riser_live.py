@@ -29,11 +29,11 @@ import yaml
 
 from worldenergydata.hse.grounding_card import AnalysisSummary
 
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "../digitalmodel"))
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0
-DFF = 10.0  # DNV-OS-F201 riser fatigue design factor
+DFF = 10.0  # DNV-OS-F201 riser; required life = design life x DFF
 
 # Representative steel catenary riser (SCR) in the touchdown zone — 10.75" x 22 mm
 # API 5L X65, with an illustrative long-term wave stress histogram + a VIV case.
@@ -98,18 +98,20 @@ def build_live_analysis() -> AnalysisSummary:
     rows = run_dm_riser_fatigue()
     gov = max(rows, key=lambda r: float(r["total_damage"]))
     life = float(gov["fatigue_life_years"])
-    rel = "above" if life >= DESIGN_LIFE_YEARS else "below"
+    required = DESIGN_LIFE_YEARS * DFF
+    rel = "above" if life > required else "equal to" if life == required else "below"
     return AnalysisSummary(
         title="Riser Fatigue — SCR touchdown zone, 10.75″ API 5L X65",
         headline=(
             f"Minimum fatigue life {life:,.0f} yr at the {gov['segment_id']} — "
-            f"{rel} the {DESIGN_LIFE_YEARS:.0f}-yr design basis (DFF {DFF:g})."
+            f"{rel} the required {required:,.0f} yr "
+            f"({DESIGN_LIFE_YEARS:.0f}-yr design life x DFF {DFF:g})."
         ),
         metrics=[
             (f"{life:,.0f} yr", "Min fatigue life"),
             (f"{float(gov['wave_damage']):.3f}", "Wave damage"),
             (f"{float(gov['viv_damage']):.3f}", "VIV damage"),
-            (f"{DESIGN_LIFE_YEARS:.0f} yr", "Design basis"),
+            (f"{required:,.0f} yr", "Required life"),
         ],
         method=(
             "Live digitalmodel riser_fatigue — DNV-RP-C203 S-N (curve F1, seawater w/ CP), "

@@ -7,9 +7,9 @@ publishes onshore field-atlas reports from direct curated Texas RRC sources.
 
 | Source | Refresh cycle | Required artifact |
 |---|---:|---|
-| Field-development metrics | After lifecycle and production atlas refresh | `external-data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` |
-| Infrastructure access metrics | After RRC GIS refresh and field-development metrics | `external-data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` |
-| Production atlas | Monthly, after the last Saturday PDQ refresh | `external-data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` |
+| Field-development metrics | After lifecycle and production atlas refresh | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/field_development/metrics/field_development_metrics.csv` |
+| Infrastructure access metrics | After RRC GIS refresh and field-development metrics | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/access/field_infrastructure_access.csv` |
+| Production atlas | Monthly, after the last Saturday PDQ refresh | `/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas/production_field_atlas.csv` |
 
 The report publisher is read-only against upstream sources. It does not refresh,
 normalize, or rebuild lifecycle, production, or GIS artifacts.
@@ -32,7 +32,7 @@ Use `--allow-non-ace-output` only for isolated tests or sandbox publication.
 ## Published Layout
 
 ```text
-external-data/modules/texas_rrc/curated/reports/field_atlas/
+/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reports/field_atlas/
   index.html
   fields/
     <district>-<field_number>-<field_slug>.html

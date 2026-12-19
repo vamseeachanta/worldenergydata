@@ -12,7 +12,7 @@ files in the repository.
 to the external storage mount:
 
 ```
-data/ -> external-data/
+data/ -> /mnt/ace/worldenergydata/data/
 ```
 
 The `DataResolver` (`src/worldenergydata/common/data_resolver.py`) resolves
@@ -27,8 +27,8 @@ paths in this order:
 | Location | Contents | Size |
 |---|---|---|
 | **Git repo** `data/modules/` | Processed CSVs, catalogs, small datasets | ~400 MB |
-| **Mount** `external-data/.../data/modules/bsee/` | BSEE binary files, zipped archives | ~2.7 GB |
-| **Mount** `external-data/.../data/modules/hse/` | HSE raw OSHA CSV files | ~6.7 GB |
+| **Mount** `/mnt/ace/.../data/modules/bsee/` | BSEE binary files, zipped archives | ~2.7 GB |
+| **Mount** `/mnt/ace/.../data/modules/hse/` | HSE raw OSHA CSV files | ~6.7 GB |
 
 ## CI / testing
 
@@ -40,7 +40,7 @@ See `tests/integration/test_data_symlink.py` for the full verification suite.
 
 ## Reference
 
-`RELOCATION-LOG.md` on `external-data/` documents the original file
+`RELOCATION-LOG.md` on `/mnt/ace/worldenergydata/` documents the original file
 moves and checksums.
 
 ## Retired capability PDFs

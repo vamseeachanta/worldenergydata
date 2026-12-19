@@ -3,7 +3,7 @@ issue: 350
 issue_url: https://github.com/vamseeachanta/worldenergydata/issues/350
 generated_at: '2026-04-26'
 mode: audit-only
-working_tree: .
+working_tree: /mnt/local-analysis/workspace-hub/worldenergydata
 branch: main
 catalog_source: data/catalog.yaml
 catalog_generated_at: '2026-04-16T15:21:25.490431+00:00'

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 import responses
 
+from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
 from worldenergydata.hse.importers.bsee_incidents_importer_url import (
     BSEEIncidentsImporterURL,
 )
@@ -19,6 +20,12 @@ from worldenergydata.hse.importers.bsee_penalties_importer_url import (
 from worldenergydata.hse.importers.bsee_statistics_importer_url import (
     BSEEStatisticsImporterURL,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_retry_delay(monkeypatch):
+    """Keep every retry attempt, without the 10 s wait between them."""
+    monkeypatch.setattr(BSEEWebScraper, "RETRY_DELAY", 0)
 
 
 class TestBSEEIncidentsImporterURLIntegration:

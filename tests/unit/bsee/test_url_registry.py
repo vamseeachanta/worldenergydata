@@ -16,6 +16,7 @@ EXPECTED_DIRS = {
     "apiraw",
     "approvals",
     "assignments",
+    "borehole",
     "companydetails",
     "decomcost",
     "deepqual",
@@ -54,9 +55,9 @@ def test_all_specs_cover_all_stub_directories():
     assert actual_dirs == EXPECTED_DIRS
 
 
-def test_total_expected_bins_is_138():
+def test_total_expected_bins_is_139():
     total = sum(len(spec.expected_bins) for spec in get_all_specs())
-    assert total == 138
+    assert total == 139
 
 
 def test_war_spec_requires_both_consumer_tables():
@@ -67,12 +68,21 @@ def test_war_spec_requires_both_consumer_tables():
     assert specs[0] in get_regular_specs()
 
 
+def test_fmp_spec_names_the_tables_the_infrastructure_reader_uses():
+    """BSEE's archive holds the ``_all`` tables; the shorter names are gone."""
+    (spec,) = get_specs_for_dir("fmp")
+    assert spec.expected_bins == ["mv_fmplist_all.bin", "mv_fmp_meas_locations_all.bin"]
+
+
 def test_fieldreserves_family_supported_specs():
     history = get_specs_for_dir("fieldreserves_history")
     production = get_specs_for_dir("fieldreserves_production_master")
     assert len(history) == len(production) == 1
-    assert history[0].zip_url.endswith("2023%20Hist.zip")
-    assert history[0].expected_bins == ["2023_offldhist__2023_offldhist.bin"]
+    assert history[0].zip_url.endswith("2024%20Hist.zip")
+    assert history[0].expected_bins == [
+        "2024_reserve_history_for_fields_goa_ocs_region_december_31_2024"
+        "__2024_offldhist.bin"
+    ]
     assert production[0].zip_url.endswith("mastproddelimit.zip")
     assert production[0].expected_bins == ["mastproddelimit.bin"]
 
@@ -93,9 +103,9 @@ def test_fieldreserves_specs_registered():
     assert tables[0].zip_url.startswith(BOEM_BASE_URL)
     assert "%20" in tables[0].zip_url  # spaces in the upstream filename
     assert set(tables[0].expected_bins) == {
-        "2023_tables_xlsx_public__2023_table_4_final.bin",
-        "2023_tables_xlsx_public__2023_table_5_final.bin",
-        "2023_tables_xlsx_public__hist_2023.bin",
+        "2024_tables_xlsx_public__2024_table_4_all.bin",
+        "2024_tables_xlsx_public__2024_table_5_top_50_remaing.bin",
+        "2024_tables_xlsx_public__hist_2024.bin",
     }
     master = get_specs_for_dir("fieldreserves_master")
     assert len(master) == 1

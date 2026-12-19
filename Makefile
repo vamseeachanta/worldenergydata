@@ -44,16 +44,15 @@ clean:
 # BSEE data management
 .PHONY: data data-dry
 
-# Prerequisites: install uv and run `uv sync` once.
-# Source: issue #1066 (namespace-package import failure).
+# Run the script directly so uv uses its inline dependencies without a workspace sync.
 BSEE_PYTHONPATH := src:packages/worldenergydata-core/src:packages/worldenergydata-bsee/src
 
-# Issue 1066 notes: eWell WAR bulk contains only reports submitted since April 2004.
+# eWell WAR April 2004 coverage floor: reported, not confirmed from an agency page.
 data:  ## Download BSEE datasets (~300 MB, ~8 min)
-	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run python scripts/refresh_bsee_all.py
+	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run scripts/refresh_bsee_all.py
 
 data-dry:  ## Show what data would be downloaded
-	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run python scripts/refresh_bsee_all.py --dry-run
+	PYTHONPATH="$(BSEE_PYTHONPATH)" uv run scripts/refresh_bsee_all.py --dry-run
 
 # Existing local data only; pickle sources need an explicit --trust-pickles.
 .PHONY: unpack-bsee
@@ -63,47 +62,11 @@ BSEE_INGEST_ARGS ?=
 unpack-bsee:  ## Convert local BSEE binary/ZIP tables and update the catalog
 	$(BSEE_INGEST_PYTHON) scripts/ingest/bsee_binary_ingest.py --source-root "$(BSEE_SOURCE_ROOT)" $(BSEE_INGEST_ARGS)
 
-# Parallel file processing example
-process-files:
-	@echo "📁 Processing files in parallel..."
-	@python -c "from .common.parallel_utils import ParallelProcessor; \
-	            p = ParallelProcessor(); \
-	            p.process_files(['*.py'], lambda x: print(f'Processing {x}'))"
-
 # Benchmark parallel vs sequential
 benchmark:
 	@echo "📊 Benchmarking parallel processing..."
 	@time $(MAKE) all
 	@echo "Parallel processing is MANDATORY for efficiency!"
-
-# Git Management Commands (MANDATORY)
-.PHONY: git-sync git-commit git-push git-pr git-clean git-status git-flow
-
-git-sync:
-	@python .git-commands/slash_commands.py sync
-
-git-commit:
-	@python .git-commands/slash_commands.py commit
-
-git-push:
-	@python .git-commands/slash_commands.py push
-
-git-pr:
-	@python .git-commands/slash_commands.py pr
-
-git-clean:
-	@python .git-commands/slash_commands.py clean
-
-git-status:
-	@python .git-commands/slash_commands.py status
-
-git-flow:
-	@python .git-commands/slash_commands.py flow
-
-# Parallel Git operations for efficiency
-git-parallel: parallel-check
-	@echo "🚀 Running Git operations in parallel..."
-	@$(MAKE) -j3 git-sync git-status git-clean
 
 # Local normalized inputs and generated outputs are supplied explicitly.
 .PHONY: onepager

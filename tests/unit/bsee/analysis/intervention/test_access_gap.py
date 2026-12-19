@@ -1,5 +1,5 @@
 # ABOUTME: Unit tests for the UDW intervention access-gap synthesis (worldenergydata #638, capstone of #626).
-# ABOUTME: Synthetic demand/supply/gap arithmetic + parameter overrides + depth-eligibility + a real-YAML smoke check; CI-safe, no external-data dep.
+# ABOUTME: Synthetic demand/supply/gap arithmetic + parameter overrides + depth-eligibility + a real-YAML smoke check; CI-safe, no /mnt/ace dep.
 
 """Unit tests for worldenergydata.bsee.analysis.intervention.access_gap."""
 
@@ -312,7 +312,7 @@ class TestParameterOverrides:
 
 
 class TestRealCommittedYamls:
-    """End-to-end against the real committed YAMLs (no external-data dependency)."""
+    """End-to-end against the real committed YAMLs (no /mnt/ace dependency)."""
 
     def test_real_build_headline_and_bands(self):
         res = build_access_gap()

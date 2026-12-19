@@ -18,7 +18,7 @@ from worldenergydata.bsee.analysis.intervention.intervention_demand import (
     summarize,
 )
 
-_REAL_WAR = Path("external-data/modules/bsee/bin/war/mv_war_main.bin")
+_REAL_WAR = Path("/mnt/ace/worldenergydata/data/modules/bsee/bin/war/mv_war_main.bin")
 
 
 def _frame() -> pd.DataFrame:
@@ -168,7 +168,7 @@ def test_build_demand_writes_yaml(tmp_path):
 
 
 @pytest.mark.skipif(
-    not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (external-data)"
+    not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )
 def test_real_data_sane_structure():
     war = load_war(war_path=_REAL_WAR)

@@ -1,28 +1,31 @@
 sources:
   production_pdq:
-    source_url: "https://www.rrc.texas.gov/media/ebxnoxbm/pdq-dump.zip"
+    source_url: "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#production-data-table"
     download_url: "https://mft.rrc.texas.gov/link/1f5ddb8d-329a-4459-b7f8-177b4f5ee60d"
     download_strategy: "official_godrive_file"
     snapshot_filename: "PDQ_DSV.zip"
     format: "zip_csv"
     refresh_cadence: "monthly_last_saturday"
-    raw_path: "external-data/modules/texas_rrc/raw/production/pdq"
-    normalized_path: "external-data/modules/texas_rrc/normalized/production/pdq"
-    curated_path: "external-data/modules/texas_rrc/curated/production/field_atlas"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/production/pdq"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/production/pdq"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/production/field_atlas"
     availability_status: "available"
     source_of_record: true
     caveats: "Production Data Query Dump covers production from 1993 to current at lease/field/operator granularity, not clean per-well allocation."
 
   wellbore_query:
-    source_url: "https://www.rrc.texas.gov/media/kywh5qsj/wellboredump.zip"
+    source_url: "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#oil-and-gas-well-data-table"
     download_url: "https://mft.rrc.texas.gov/link/650649b7-e019-4d77-a8e0-d118d6455381"
     download_strategy: "official_godrive_file"
     snapshot_filename: "OG_WELLBORE_EWA_Report.csv"
+    # RRC also lists an undated file of that name, last changed on 2 Dec 2020.
+    # The monthly file carries its date in the name; the newest one is taken.
+    remote_filename_pattern: 'OG_WELLBORE_EWA_Report_(\d{4}-\d{2}-\d{2})\.csv'
     format: "zip_ascii"
     refresh_cadence: "monthly_beginning"
-    raw_path: "external-data/modules/texas_rrc/raw/wellbore/query"
-    normalized_path: "external-data/modules/texas_rrc/normalized/wellbore/query"
-    curated_path: "external-data/modules/texas_rrc/curated/well_lifecycle/spine"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/wellbore/query"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/wellbore/query"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/spine"
     availability_status: "available"
     source_of_record: true
     caveats: "Wellbore Query Data supports district, lease, county, field, operator, permit, API, schedule, and well type searches."
@@ -34,9 +37,9 @@ sources:
     snapshot_filename: "daf420.dat"
     format: "ascii"
     refresh_cadence: "nightly"
-    raw_path: "external-data/modules/texas_rrc/raw/permits/drilling"
-    normalized_path: "external-data/modules/texas_rrc/normalized/permits/drilling"
-    curated_path: "external-data/modules/texas_rrc/curated/well_lifecycle/permits"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/permits/drilling"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/permits/drilling"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/permits"
     availability_status: "available"
     source_of_record: true
     caveats: "Daily drilling permit master/trailer files include latitudes and longitudes, but source schemas vary across daily and month-end products."
@@ -48,9 +51,9 @@ sources:
     directory_refresh_policy: "latest_by_filename_date"
     format: "zip_ascii_pdf"
     refresh_cadence: "nightly"
-    raw_path: "external-data/modules/texas_rrc/raw/completions"
-    normalized_path: "external-data/modules/texas_rrc/normalized/completions"
-    curated_path: "external-data/modules/texas_rrc/curated/well_lifecycle/completions"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/completions"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/completions"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/completions"
     availability_status: "partial"
     source_of_record: true
     caveats: "Completion information includes structured submitted/approved forms, but richer W-2/G-1 forms and imaged completion files require form/PDF handling."
@@ -62,9 +65,9 @@ sources:
     directory_refresh_policy: "latest_by_filename_date"
     format: "zip_pdf"
     refresh_cadence: "daily"
-    raw_path: "external-data/modules/texas_rrc/raw/directional_surveys"
-    normalized_path: "external-data/modules/texas_rrc/normalized/directional_surveys"
-    curated_path: "external-data/modules/texas_rrc/curated/well_lifecycle/directional_surveys"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/directional_surveys"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/directional_surveys"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/well_lifecycle/directional_surveys"
     availability_status: "partial"
     source_of_record: true
     caveats: "Directional survey applications are daily zipped PDF images; structured MD/inc/azimuth stations are not available from the public bulk dump without PDF extraction."
@@ -76,9 +79,9 @@ sources:
     directory_refresh_policy: "all_files"
     format: "shapefile"
     refresh_cadence: "twice_weekly"
-    raw_path: "external-data/modules/texas_rrc/raw/gis/wells"
-    normalized_path: "external-data/modules/texas_rrc/normalized/gis/wells"
-    curated_path: "external-data/modules/texas_rrc/curated/infrastructure/well_layers"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/gis/wells"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/gis/wells"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/well_layers"
     availability_status: "available"
     source_of_record: true
     caveats: "Well Layers by County are ArcView shapefiles keyed by FIPS code and refreshed twice weekly."
@@ -90,9 +93,9 @@ sources:
     directory_refresh_policy: "all_files"
     format: "shapefile"
     refresh_cadence: "twice_weekly"
-    raw_path: "external-data/modules/texas_rrc/raw/gis/pipelines"
-    normalized_path: "external-data/modules/texas_rrc/normalized/gis/pipelines"
-    curated_path: "external-data/modules/texas_rrc/curated/infrastructure/pipeline_layers"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/gis/pipelines"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/gis/pipelines"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/infrastructure/pipeline_layers"
     availability_status: "available"
     source_of_record: true
     caveats: "Pipeline Layers by County are ArcView shapefiles keyed by FIPS code and refreshed twice weekly."
@@ -102,9 +105,9 @@ sources:
     download_strategy: "official_index_required"
     format: "mixed_ascii_csv"
     refresh_cadence: "source_specific"
-    raw_path: "external-data/modules/texas_rrc/raw/reference/field_lease_operator"
-    normalized_path: "external-data/modules/texas_rrc/normalized/reference/field_lease_operator"
-    curated_path: "external-data/modules/texas_rrc/curated/reference/field_lease_operator"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/reference/field_lease_operator"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/reference/field_lease_operator"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/reference/field_lease_operator"
     availability_status: "partial"
     source_of_record: true
     caveats: "Field, lease, operator, P-4, docket, and organization data are spread across several RRC datasets and must be reconciled by source-specific keys."
@@ -115,9 +118,9 @@ sources:
     download_strategy: "validation_only"
     format: "web_form_csv"
     refresh_cadence: "service_managed"
-    raw_path: "external-data/modules/texas_rrc/raw/validation/rrc_ewa_lease_query"
-    normalized_path: "external-data/modules/texas_rrc/normalized/validation/rrc_ewa_lease_query"
-    curated_path: "external-data/modules/texas_rrc/curated/validation/rrc_ewa_lease_query"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/validation/rrc_ewa_lease_query"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/validation/rrc_ewa_lease_query"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/validation/rrc_ewa_lease_query"
     availability_status: "validation_only"
     source_of_record: false
     validates:
@@ -130,9 +133,9 @@ sources:
     download_strategy: "validation_only"
     format: "mcp_postgis_tools"
     refresh_cadence: "service_managed"
-    raw_path: "external-data/modules/texas_rrc/raw/validation/patchops_rrc"
-    normalized_path: "external-data/modules/texas_rrc/normalized/validation/patchops_rrc"
-    curated_path: "external-data/modules/texas_rrc/curated/validation/patchops_rrc"
+    raw_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/raw/validation/patchops_rrc"
+    normalized_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/normalized/validation/patchops_rrc"
+    curated_path: "/mnt/ace/worldenergydata/data/modules/texas_rrc/curated/validation/patchops_rrc"
     availability_status: "validation_only"
     source_of_record: false
     validates:

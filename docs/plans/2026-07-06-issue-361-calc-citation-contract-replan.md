@@ -12,7 +12,7 @@ page's `code_id`, `publisher` and `revision` to match exactly. Errors carry the
 citation's `code_id`. The section locator remains a human assertion.
 
 Resolve the wiki root in this order: explicit override, `LLM_WIKI_PATH`, then a
-bounded search for a sibling `reference-wiki` clone. Support standalone `wikis/` and
+bounded search for a sibling `llm-wiki` clone. Support standalone `wikis/` and
 overlay `knowledge/wikis/` layouts. Reject invalid explicit configuration instead
 of falling back. Preserve canonical clone validation, path redaction and the
 resolution-state cache, without deprecated aliases or machine-specific paths.

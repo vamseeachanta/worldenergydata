@@ -18,7 +18,7 @@ from worldenergydata.bsee.analysis.intervention.rlwi_war_coverage import (
     probe_vessel,
 )
 
-_REAL_WAR = Path("external-data/modules/bsee/bin/war/mv_war_main.bin")
+_REAL_WAR = Path("/mnt/ace/worldenergydata/data/modules/bsee/bin/war/mv_war_main.bin")
 
 # A synthetic WAR rig-name vocabulary where DEEP/SEA are common (df > 2) but
 # HARVEY/EVOLUTION/PERFORMER/VENTURE are rare, exercising the distinctiveness
@@ -276,7 +276,7 @@ def test_build_coverage_writes_yaml(tmp_path):
 
 # --- real-data smoke test ---------------------------------------------------
 @pytest.mark.skipif(
-    not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (external-data)"
+    not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )
 def test_real_data_confirms_no_light_intervention_in_deepwater():
     result = build_coverage(war_path=_REAL_WAR, max_df=DEFAULT_MAX_TOKEN_DF)

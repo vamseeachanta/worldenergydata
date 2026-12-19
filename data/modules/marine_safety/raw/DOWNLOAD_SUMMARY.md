@@ -245,7 +245,7 @@
 ## 📂 DIRECTORY STRUCTURE
 
 ```
-./data/modules/marine_safety/raw/
+/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/
 ├── DOWNLOAD_SUMMARY.md (this file)
 ├── download_datasets.py (Python acquisition script)
 │

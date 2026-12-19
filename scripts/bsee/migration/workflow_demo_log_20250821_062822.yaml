@@ -1,7 +1,7 @@
 workflow_demo_log:
   timestamp: '2025-08-21T06:28:22.132439'
   mode: simulation
-  base_path: .
+  base_path: /mnt/github/github/worldenergydata
   steps:
   - timestamp: '2025-08-21T06:28:22.132146'
     step: baseline_metrics

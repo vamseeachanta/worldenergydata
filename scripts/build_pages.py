@@ -450,7 +450,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         if (wells_src / "index.html").exists():
             wells_dst = lifecycle_dst / "wells"
             wells_dst.mkdir(parents=True, exist_ok=True)
-            for html in sorted(wells_src.glob("*_well.html")):
+            for html in sorted(wells_src.glob("*_well.html")) + sorted(
+                wells_src.glob("*_wells.html")
+            ):
                 shutil.copy2(html, wells_dst / html.name)
             shutil.copy2(wells_src / "index.html", wells_dst / "index.html")
         # Per-field asset drill-downs (field → facility → asset → component → engineering).
@@ -476,13 +478,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
                 lifecycle_src / "_performance.json",
                 lifecycle_dst / "_performance.json",
             )
-        if (lifecycle_src / "_explorer.json").exists():
-            # enriched field payloads + wells contract fetched by the
-            # field-atlas one-page Explorer shell (#946)
-            shutil.copy2(
-                lifecycle_src / "_explorer.json",
-                lifecycle_dst / "_explorer.json",
-            )
+        for name in ("_explorer.json", "_leases.json"):
+            if (lifecycle_src / name).exists():
+                shutil.copy2(lifecycle_src / name, lifecycle_dst / name)
 
     # --- Calendar cycle-time front door (issue #775) ---
     # Self-contained HTML (inline CSS + inline-SVG charts) built by
@@ -576,8 +574,8 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
                     "modeled and operator-announced columns are flagged, not recomputed."
                 ),
                 data_limits=(
-                    "BOEM reserves reflect the 31-Dec-2023 vintage (developments with "
-                    "later first oil are unbooked); STOIIP has no government source and "
+                    "The BOEM cross-check table uses the 31-Dec-2023 vintage, with a note "
+                    "on the 31-Dec-2024 vintage below it; STOIIP has no government source and "
                     "is deliberately excluded."
                 ),
             ),
@@ -591,9 +589,9 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
         shutil.copy2(drill_html, PUBLIC / "dc-drilldown.html")
 
     # --- Rig-day basis validation against owner anchors (self-contained) ---
-    roy_qa_html = REPORTS / "lower_tertiary" / "roy-rig-days-validation.html"
-    if roy_qa_html.exists():
-        shutil.copy2(roy_qa_html, PUBLIC / "roy-rig-days-validation.html")
+    rig_days_qa_html = REPORTS / "lower_tertiary" / "fdas-rig-days-validation.html"
+    if rig_days_qa_html.exists():
+        shutil.copy2(rig_days_qa_html, PUBLIC / "fdas-rig-days-validation.html")
 
     # --- BSEE WAR activity-code definitions (self-contained, #1065) ---
     codes_html = REPORTS / "lower_tertiary" / "war-activity-codes.html"
@@ -1181,9 +1179,9 @@ def build_index() -> None:
             "reconciliation matrix &mdash; 253 wellbores across 11 "
             "developments.</p></a>"
         )
-    if (PUBLIC / "roy-rig-days-validation.html").exists():
+    if (PUBLIC / "fdas-rig-days-validation.html").exists():
         cards.append(
-            '<a class="card" href="roy-rig-days-validation.html">'
+            '<a class="card" href="fdas-rig-days-validation.html">'
             "<h3>Rig-Day Basis Validation &rarr;</h3>"
             "<p>The WAR activity-code basis checked against the domain owner's "
             "own hand-worked figures &mdash; every anchor found, its delta, and "
@@ -1276,7 +1274,7 @@ def build_index() -> None:
         + _field_development_section()
         + _safety_section()
         + f'<h2>Lower-Tertiary economics &amp; benchmarking</h2><div class="cards">'
-        f'{"".join(cards)}</div>' + econ_table + "<h2>How this works</h2>"
+        f"{''.join(cards)}</div>" + econ_table + "<h2>How this works</h2>"
         "<p>Every analysis here is computed by unit-tested domain code, frozen into a "
         "report artifact, and rendered to static HTML. There is no server and no API "
         "key &mdash; the numbers are identical for everyone, every time. Where the "

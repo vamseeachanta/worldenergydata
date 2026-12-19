@@ -81,11 +81,11 @@ The merged Spain package already provides the parser seam this issue will reuse:
 ### Boundary decisions
 
 - Full live workbook and normalized all-field output will be written under a
-  caller-supplied `external-data` cache root during execution, not hardcoded in
+  caller-supplied `/mnt/ace` cache root during execution, not hardcoded in
   library code.
 - Repo-tracked fixture output will stay small: the implementation will refresh
   the Ayoluengo oil fixture and metadata for adapter conformance, while full
-  live oil/gas normalized frames will remain in `external-data`.
+  live oil/gas normalized frames will remain in `/mnt/ace`.
 - The downloader will use standard-library HTTP by default unless the repo
   already exposes a shared downloader helper that fits this package boundary.
 - Scheduler wiring will stay deferred to [#809](https://github.com/vamseeachanta/worldenergydata/issues/809).
@@ -108,10 +108,10 @@ The merged Spain package already provides the parser seam this issue will reuse:
 | Unit tests | `tests/unit/spain/test_cores_live.py` |
 | Adapter integration tests | `tests/unit/production/unified/test_spain_cores_adapter_loader.py` |
 
-Planned execution output under `external-data`:
+Planned execution output under `/mnt/ace`:
 
 ```text
-external-data/spain/cores/
+/mnt/ace/worldenergydata/data/spain/cores/
   raw/
     crude-oil-production.xlsx
     gas-production.xlsx
@@ -135,7 +135,7 @@ The implementation will add a live Spain CORES refresh lane that can:
 2. Download oil and gas XLSX workbooks with atomic writes and SHA-256 metadata.
 3. Reuse the existing `CoresProductionLoader` parser for both workbooks.
 4. Read the CORES `Production` worksheet explicitly for both live workbooks.
-5. Write full normalized oil/gas/all-product frames to `external-data`.
+5. Write full normalized oil/gas/all-product frames to `/mnt/ace`.
 6. Refresh the committed Ayoluengo oil fixture and `_metadata.json`.
 7. Expose a live loader facade with `load_oil_production()`,
    `load_gas_production()`, `load_all_production()`, and
@@ -213,14 +213,14 @@ unified = adapter.fetch(ProductionQuery(regions=["spain"], fields=["Ayoluengo"])
 ## Acceptance Criteria
 
 - The live downloader will fetch both official CORES XLSX workbooks from direct
-  source URLs and write raw artifacts under `external-data`.
+  source URLs and write raw artifacts under `/mnt/ace`.
 - Full normalized oil, gas, and merged production CSVs will be written under
-  `external-data/spain/cores/normalized/`.
+  `/mnt/ace/worldenergydata/data/spain/cores/normalized/`.
 - The committed Ayoluengo fixture and metadata will be refreshable from live
   source data.
 - Metadata will carry source URL, statistics page, update date, last-modified,
   SHA-256, row counts, refresh timestamp, and conversion constants.
-- No library code will hardcode `external-data`; the cache root will be supplied by
+- No library code will hardcode `/mnt/ace`; the cache root will be supplied by
   caller/config/environment.
 - Focused tests will pass:
   `tests/unit/spain/test_cores_live.py`,
@@ -235,7 +235,7 @@ unified = adapter.fetch(ProductionQuery(regions=["spain"], fields=["Ayoluengo"])
 |---|---|
 | CORES page link drift | Discover by dataset label and known suffix; fail closed if crude/gas links cannot be validated. |
 | Workbook layout drift | Select the `Production` sheet explicitly, reuse the existing parser, and add a live-workbook smoke check that reports missing Year/Month/field columns clearly. |
-| Large generated data in repo | Keep full live output under `external-data`; commit only small conformance fixture and metadata. |
+| Large generated data in repo | Keep full live output under `/mnt/ace`; commit only small conformance fixture and metadata. |
 | Misleading conversion precision | Preserve documented default constants and metadata; defer per-field density/API corrections to [#807](https://github.com/vamseeachanta/worldenergydata/issues/807). |
 | Network flakiness | Use cache reuse by default, force-refresh opt-in, atomic writes, and metadata status. |
 
@@ -245,7 +245,7 @@ Plan-stage review will use an adversarial Codex inline pass focused on:
 
 - direct-source reliability and link-drift handling;
 - avoiding a duplicate parser;
-- `external-data` cache behavior without hardcoded absolute paths in library code;
+- `/mnt/ace` cache behavior without hardcoded absolute paths in library code;
 - fixture refresh scope versus full generated data scope;
 - scheduler boundary with [#809](https://github.com/vamseeachanta/worldenergydata/issues/809).
 

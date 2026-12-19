@@ -62,16 +62,16 @@ def main() -> int:
     if not args.skip_web:
         # Step 2: Contractor fleet collection
         logger.info("=== Step 2: Contractor Fleet Collection ===")
-        _run_step("collect_drilling_fleet.py")
-        _run_step("collect_construction_fleet.py")
+        for script in ("collect_drilling_fleet.py", "collect_construction_fleet.py"):
+            steps_ok = _run_step(script) and steps_ok
 
         # Step 3: Registry enrichment
         logger.info("=== Step 3: Maritime Registry Enrichment ===")
-        _run_step("enrich_from_registries.py")
+        steps_ok = _run_step("enrich_from_registries.py") and steps_ok
 
         # Step 4: Government data
         logger.info("=== Step 4: Government Data Enrichment ===")
-        _run_step("enrich_from_government.py")
+        steps_ok = _run_step("enrich_from_government.py") and steps_ok
 
     # Step 5: Fuse and deduplicate
     logger.info("=== Step 5: Fusion & Deduplication ===")

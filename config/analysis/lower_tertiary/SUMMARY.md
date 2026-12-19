@@ -190,7 +190,7 @@ Compares calculated results with paper benchmarks:
 
 ### Full Analysis
 ```bash
-cd .
+cd /mnt/github/workspace-hub/worldenergydata
 python scripts/lower_tertiary_analysis.py
 ```
 

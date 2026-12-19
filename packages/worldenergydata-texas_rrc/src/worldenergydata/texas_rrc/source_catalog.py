@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
 
 import yaml
 
-_CATALOG_PREFIX = Path("external-data/modules/texas_rrc")
-SOURCE_CATALOG_ROOT = _CATALOG_PREFIX.resolve()
+SOURCE_CATALOG_ROOT = Path("/mnt/ace/worldenergydata/data/modules/texas_rrc")
 SOURCE_CATALOG_PATH = Path(__file__).parent / "data" / "source_catalog.yml"
 
 REQUIRED_SOURCE_FIELDS = {
@@ -48,16 +47,6 @@ def load_source_catalog(path: Path | None = None) -> dict[str, dict[str, Any]]:
     if not isinstance(catalog, dict):
         raise ValueError("Texas RRC source catalog must contain a 'sources' mapping")
 
-    # Resolve the bundled portable references before enforcing containment.
-    for entry in catalog.values():
-        if isinstance(entry, dict):
-            for field in ("raw_path", "normalized_path", "curated_path"):
-                value = entry.get(field)
-                if isinstance(value, str) and Path(value).is_relative_to(
-                    _CATALOG_PREFIX
-                ):
-                    relative = Path(value).relative_to(_CATALOG_PREFIX)
-                    entry[field] = str(SOURCE_CATALOG_ROOT / relative)
     validate_source_catalog(catalog)
     return catalog
 
@@ -107,16 +96,17 @@ def validate_source_catalog(catalog: dict[str, dict[str, Any]]) -> None:
             )
 
         for field in ("raw_path", "normalized_path", "curated_path"):
-            _validate_catalog_path(source_id, field, Path(entry[field]))
+            _validate_catalog_path(source_id, field, PurePosixPath(entry[field]))
 
 
-def _validate_catalog_path(source_id: str, field: str, path: Path) -> None:
+def _validate_catalog_path(source_id: str, field: str, path: PurePosixPath) -> None:
+    # The catalog holds Linux paths. Check them as such, so it also loads on Windows.
     if not path.is_absolute():
         raise ValueError(f"Catalog entry '{source_id}' field '{field}' is not absolute")
-    if not path.is_relative_to(SOURCE_CATALOG_ROOT):
+    if not path.is_relative_to(SOURCE_CATALOG_ROOT.as_posix()):
         raise ValueError(
             f"Catalog entry '{source_id}' field '{field}' must stay under "
-            f"{SOURCE_CATALOG_ROOT}"
+            f"{SOURCE_CATALOG_ROOT.as_posix()}"
         )
 
 

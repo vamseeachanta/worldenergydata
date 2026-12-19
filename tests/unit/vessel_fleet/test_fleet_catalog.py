@@ -3,7 +3,7 @@
 """Tests for ``fleet_catalog``.
 
 CI-safe: classification is pure; the builder runs against tiny synthetic curated
-CSVs + a synthetic seed written to ``tmp_path`` (no external-data or main-checkout
+CSVs + a synthetic seed written to ``tmp_path`` (no /mnt/ace or main-checkout
 dependency). One skip-if-missing test runs against the real seed + curated dir.
 """
 
@@ -251,7 +251,9 @@ _PKG_ROOT = (
 _REAL_SEED = _PKG_ROOT / "data/intervention_vessels_seed.yml"
 # The committed, git-tracked curated CSVs (CI-available, not the main checkout).
 _PKG_CURATED = _PKG_ROOT / "_data/curated"
-_REAL_CURATED = Path("./data/modules/vessel_fleet/curated")
+_REAL_CURATED = Path(
+    "/mnt/local-analysis/worldenergydata/data/modules/vessel_fleet/curated"
+)
 
 
 @pytest.mark.skipif(

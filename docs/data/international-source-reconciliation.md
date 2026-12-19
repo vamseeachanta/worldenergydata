@@ -11,6 +11,7 @@ downloaded during this reconciliation. External storage is **NOT_EVALUATED**.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-20 | Separate implementation completion from data acceptance and correct stale refresh metadata. |
+| 2 | 2026-12-18 | Record live refreshes of Norway, UK and Spain, and the failed connection to Brazil. |
 
 ## Evidence and method
 
@@ -44,13 +45,13 @@ evidence, whose full repository-relative paths are listed in the register.
 
 | Source | Issue evidence | Capability in this checkout | Scheduler / output | Interpretation |
 | --- | --- | --- | --- | --- |
-| Norway (`sodir`) | #716 closed | Loader-backed adapter and `sodir/reference_chain.py` | `sodir_refresh` / `modules/sodir` | Chain tests use injected inputs. The scheduled job writes blocks, wellbores and fields; it does not materialize the monthly-production loader cache. |
+| Norway (`sodir`) | #716 closed | Loader-backed adapter and `sodir/reference_chain.py` | `sodir_refresh` / `modules/sodir` | Chain tests use injected inputs. The scheduled job writes every row of blocks, wellbores and fields (11,864 rows on 18 Dec 2026); it does not materialize the monthly-production loader cache. |
 | UK (`ukcs`) | #717 closed | NSTA loader and `ukcs/reference_chain.py` | `ukcs_refresh` / `modules/ukcs` | Synthetic compatibility inputs remain. A successful reference-chain test does not run the refresh job or retain production downloads. |
-| Brazil (`brazil_anp`) | #718 and #459 closed | Monthly official ZIP client and `brazil_anp/reference_chain.py` | `brazil_anp_refresh` / `modules/brazil_anp` | #459 was repaired through the monthly download path. Contract freshness is `missing`, with no active endpoint blocker; current accepted output/vintage is unproven. |
+| Brazil (`brazil_anp`) | #718 and #459 closed | Monthly official ZIP client and `brazil_anp/reference_chain.py` | `brazil_anp_refresh` / `modules/brazil_anp` | #459 was repaired through the monthly download path. Contract freshness is `missing`, with no active endpoint blocker. A run on 18 Dec 2026 could not connect to the source host; current accepted output/vintage is unproven. |
 | Canada | #719 closed | Production-text parser and `canada/reference_chain.py`; default loader is a labeled synthetic fixture | No registered job / expected `modules/canada` | Code explicitly defers live PDF fetch/cache. Issue closure does not establish live ingestion; source redistribution restrictions remain relevant. |
 | Mexico (`mexico_cnh`) | #720 open | Existing SIH scraper | No registered job / expected `modules/mexico_cnh` | Replacement direct-source loader and scheduled chain are not established by package existence. Continue under #720. |
 | West Africa | #919 open | NUPRC and EITI clients | No registered job / expected `modules/west_africa` | Clients do not establish scheduled ingestion or a country chain. Continue under #919. |
-| Spain (`spain_cores`) | #763, #806, #807, #809, #810 closed | Live workbook loader, reference chain and report | `spain_cores_refresh` / `spain/cores` | Historical cache and success evidence exists outside `data/modules`. Current strict config rejects missing accepted density factors; closure of #807 records that remaining limitation. |
+| Spain (`spain_cores`) | #763, #806, #807, #809, #810 closed | Live workbook loader, reference chain and report | `spain_cores_refresh` / `spain/cores` | Historical cache and success evidence exists outside `data/modules`. A run on 18 Dec 2026 stored 4,988 rows. Oil barrels stay unknown for Albatros, which has no accepted density factor; any other uncovered field stops the run. |
 | Australia | #721 closed | Metadata reference chain, explicitly screening-only | No registered job / expected `modules/australia` | Production is unavailable. #831 documents seed/real/screening distinctions; closure cannot be interpreted as production ingestion. |
 
 Norway, UK and Brazil jobs require an explicit output directory. Scheduler
@@ -63,11 +64,11 @@ specific operational cause of any historical missing directory.
 Spain's density qualification comes from
 [`crude_density_factors.json`](../../packages/worldenergydata-spain/src/worldenergydata/spain/data/cores/crude_density_factors.json),
 whose `coverage_status` and `source_gap_fields` retain a source gap, and
-`scheduler_config.yml`, whose `allow_default_density` is false. The contract's
-`refresh_blocker_reason` records this external source requirement without
-reopening the closed implementation issue. No new freshness grace period is
-assumed: Spain's `freshness_grace_days` remains null. Counts, accepted refresh
-time and source-data date also remain null until inspected evidence supports them.
+`scheduler_config.yml`, whose `allow_default_density` is false and
+`unknown_for_source_gaps` is true. The gap no longer stops the refresh: the
+listed field gets unknown barrels. Counts, refresh time and source date come from
+the run of 18 December 2026. No new freshness grace period is assumed: Spain's
+`freshness_grace_days` remains null.
 
 ## Offline comparison
 

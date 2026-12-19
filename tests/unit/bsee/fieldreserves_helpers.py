@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.fieldreserves_loader import HISTORY_MEMBER, HISTORY_SHEET
+
 FIXTURES = Path(__file__).parents[2] / "fixtures/bsee/fieldreserves"
 
 
@@ -20,5 +22,5 @@ def history_archive() -> bytes:
     df = pd.read_csv(FIXTURES / "synthetic_history.csv")
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as x:
-        df.to_excel(x, sheet_name="2023 OFFLDHIST", index=False)
-    return archive("2023 HIST/2023 OFFLDHIST.xlsx", output.getvalue())
+        df.to_excel(x, sheet_name=HISTORY_SHEET, index=False)
+    return archive(HISTORY_MEMBER, output.getvalue())

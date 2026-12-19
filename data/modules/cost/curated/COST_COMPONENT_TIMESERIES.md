@@ -3,7 +3,7 @@
 **Dataset:** `data/modules/cost/curated/cost_component_timeseries.csv`
 **Issue:** [#844](https://github.com/vamseeachanta/worldenergydata/issues/844)
 **Contract:** every row validates against `worldenergydata.cost.timeseries.schema.CostObservation`
-**Accessed:** research rows 2026-07-14; FRED reference rows 2026-11-12 (see `reference_series.manifest.json`)
+**Accessed:** research rows 2026-07-14; FRED reference rows 2026-12-18 (see `reference_series.manifest.json`)
 
 `year × cost-component × band`, with full provenance on every row.
 

@@ -216,7 +216,7 @@ TOTAL:       255,166+ incidents
 
 **Expected Recovery:** 30,000+ additional records
 
-**Files:** `./data/modules/marine_safety/raw/bard/Accidents_1995-2012.csv`
+**Files:** `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/bard/Accidents_1995-2012.csv`
 
 ---
 
@@ -227,7 +227,7 @@ TOTAL:       255,166+ incidents
 - `emsa_report_2022.pdf`
 - `emsa_report_2023.pdf`
 
-**Location:** `./data/modules/marine_safety/raw/emsa_reports/`
+**Location:** `/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw/emsa_reports/`
 
 **Extraction Strategy:**
 - Use PDF parsing library (pdfplumber, tabula-py, or PyPDF2)

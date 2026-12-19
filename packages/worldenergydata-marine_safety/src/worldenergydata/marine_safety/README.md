@@ -659,12 +659,15 @@ marine-safety refresh all --start-year 2022 --end-year 2023 --verbose
 The `correlate` command group provides cross-source incident correlation and linking capabilities.
 
 #### `marine-safety correlate find-matches`
-Find potential matching incidents across different data sources based on date, location, vessel name, and other attributes.
+Find incidents from different agencies that may describe the same event. Two incidents match only when their dates are within the tolerance, and when they also share a vessel or a place. Each pair is shown once.
 
 **Options:**
-- `--threshold FLOAT` - Similarity threshold (0.0-1.0, default: 0.7)
-- `--max-days INT` - Maximum days between incidents to consider as potential match (default: 3)
-- `--output PATH` - Output file for match results
+- `--source TEXT` - Compare one source with the others (all, ntsb, imo, atsb, uscg; default: all)
+- `--min-confidence FLOAT` - Minimum confidence (0.0-1.0, default: 0.7)
+- `--date-tolerance INT` - Maximum days between the two incidents (default: 3)
+- `--location-threshold FLOAT` - Maximum distance in km (default: 50)
+- `--limit INT` - Stop after this many incidents
+- `--db-url TEXT` - Database to use instead of the configured one
 - `--verbose` - Enable verbose output
 
 **Examples:**
@@ -672,30 +675,22 @@ Find potential matching incidents across different data sources based on date, l
 # Find matches with default settings
 marine-safety correlate find-matches
 
-# Find matches with stricter threshold
-marine-safety correlate find-matches --threshold 0.85
-
-# Export matches to file
-marine-safety correlate find-matches --output matches.json --verbose
+# Find matches for one source with a stricter threshold
+marine-safety correlate find-matches --source ntsb --min-confidence 0.85
 ```
 
 #### `marine-safety correlate link`
-Create links between related incidents identified through correlation analysis.
+Store a link between two incidents. Give each by its agency record number, with the source in front when two agencies use the same number.
 
 **Options:**
-- `--source-id TEXT` - Source incident ID
-- `--target-id TEXT` - Target incident ID
-- `--relationship TEXT` - Relationship type (same_incident, related, followup)
-- `--confidence FLOAT` - Confidence score (0.0-1.0)
-- `--verbose` - Enable verbose output
+- `--confidence FLOAT` - Confidence score (0.0-1.0, default: 1.0)
+- `--match-type TEXT` - manual, imo, name, location or combined (default: manual)
+- `--db-url TEXT` - Database to use instead of the configured one
 
 **Examples:**
 ```bash
-# Link two incidents
-marine-safety correlate link --source-id NTSB-2023-001 --target-id USCG-2023-456 --relationship same_incident --confidence 0.95
-
-# Link with automatic relationship detection
-marine-safety correlate link --source-id ATSB-2023-001 --target-id IMO-2023-789 --verbose
+marine-safety correlate link MAR22MA001 MO-2022-001
+marine-safety correlate link ntsb:MAR22MA001 atsb:MO-2022-001 --match-type imo
 ```
 
 #### `marine-safety correlate stats`
@@ -1165,7 +1160,7 @@ Equipment/systems involved.
 ```
 
 **See Full Schema:**
-- [Optimized Schema SQL](./specs/modules/analysis/marine/MARINE_SAFETY_SPEC.md)
+- [Optimized Schema SQL](/mnt/github/workspace-hub/worldenergydata/specs/modules/analysis/marine/MARINE_SAFETY_SPEC.md)
 - [Entity Relationship Diagram](docs/marine_safety_erd.png) *(to be generated)*
 
 ---

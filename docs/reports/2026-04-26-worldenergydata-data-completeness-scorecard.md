@@ -3,7 +3,7 @@
 - **Issue**: [#350](https://github.com/vamseeachanta/worldenergydata/issues/350)
 - **Run date**: 2026-04-26
 - **Mode**: Audit / read-only — no downloads, no code changes
-- **Working tree**: `.` @ branch `main` (clean at start)
+- **Working tree**: `/mnt/local-analysis/workspace-hub/worldenergydata` @ branch `main` (clean at start)
 - **Author artifact**: planning-only; orchestrator review
 
 ---

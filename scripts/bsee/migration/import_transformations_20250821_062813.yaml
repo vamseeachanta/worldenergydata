@@ -1,6 +1,6 @@
 transformation_report:
   timestamp: '2025-08-21T06:28:13.525399'
-  base_path: .
+  base_path: /mnt/github/github/worldenergydata
   transformation_rules:
     worldenergydata.data_collectors.bsee_data_collector: worldenergydata.bsee.data_collection
     worldenergydata.analysis.production_analysis: worldenergydata.bsee.analysis

@@ -4,7 +4,7 @@ Walks ``data/modules/`` and writes a ``_metadata.json`` file in each module
 directory summarising file counts, total sizes, format breakdown, and
 last-refresh timestamps.
 
-Supports external data roots (e.g. ``external-data/``)
+Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
 via ``--external-data-root`` or the ``WED_DATA_ROOT`` env var so that
 large binary and raw data hosted outside the repo are included in the
 size and file counts.
@@ -12,8 +12,8 @@ size and file counts.
 Usage:
     python scripts/generate_metadata.py
     python scripts/generate_metadata.py --module bsee
-    python scripts/generate_metadata.py --external-data-root external-data
-    WED_DATA_ROOT=external-data python scripts/generate_metadata.py
+    python scripts/generate_metadata.py --external-data-root /mnt/ace/worldenergydata/data
+    WED_DATA_ROOT=/mnt/ace/worldenergydata/data python scripts/generate_metadata.py
 """
 
 from __future__ import annotations
@@ -187,7 +187,7 @@ def _resolve_external_root(cli_value: str | None) -> Path | None:
     """Resolve external data root from CLI arg, env var, or auto-detect."""
     path_str = cli_value or os.environ.get("WED_DATA_ROOT")
     if not path_str:
-        default = Path("external-data")
+        default = Path("/mnt/ace/worldenergydata/data")
         if default.is_dir():
             return default
         return None
@@ -274,7 +274,7 @@ def generate_all_metadata(
         f"Scanned {len(results)} modules, {total_files} files, {_humanize_bytes(total_size)}"
     )
     if ext_count:
-        print(f"  {ext_count} module(s) include external (external-data) data")
+        print(f"  {ext_count} module(s) include external (/mnt/ace) data")
     if written:
         print(f"Wrote {len(written)} metadata files:")
         for fp in written:
@@ -297,8 +297,8 @@ def main() -> None:
     ap.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. external-data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects external-data if present.",
+        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
+        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
     )
     ap.add_argument(
         "--follow-symlinks",

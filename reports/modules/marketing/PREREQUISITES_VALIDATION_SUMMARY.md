@@ -38,7 +38,7 @@ All marketing brochures have been validated and are structurally ready for PDF g
 - [x] **File Existence:** All 8 brochures present
 - [x] **File Size:** All 2,974-3,344 bytes (adequate, >1KB threshold met)
 - [x] **Required Sections:** All have "## Overview", "### Key Capabilities", "## Key Benefits"
-- [x] **Email Consistency:** All use support@aceengineer.com
+- [x] **Email Consistency:** All use vamsee.achanta@aceengineer.com
 - [x] **Repository Statistics:** All 8 include "years of development" metrics
 - [x] **About Section:** All 8 include "About WorldEnergyData" section
 - [x] **Git Working Tree:** Clean (nothing to commit, working tree clean)
@@ -146,8 +146,8 @@ sudo apt-get install -y texlive-xetex texlive-fonts-recommended texlive-fonts-ex
 **Issue:** Discrepancy between brochures and git config
 
 **Current State:**
-- Brochures use: `support@aceengineer.com`
-- Git config uses: `support@aceengineer.com`
+- Brochures use: `vamsee.achanta@aceengineer.com`
+- Git config uses: `owner.personal@example.com`
 - All 8 brochures are consistent with each other (aceengineer.com)
 
 **Options Available:**
@@ -158,7 +158,7 @@ sudo apt-get install -y texlive-xetex texlive-fonts-recommended texlive-fonts-ex
 - Current state maintained
 
 **Option B: Change to gmail.com**
-- Updates all 8 brochures to `support@aceengineer.com`
+- Updates all 8 brochures to `owner.personal@example.com`
 - Also updates GENERATION_SUMMARY.md and QUICK_START.md
 - Uses sed-based batch replacement with backup
 - Ready-to-execute procedures: DECISION_IMPLEMENTATION_GUIDE.md lines 196-248

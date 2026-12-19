@@ -36,7 +36,7 @@ datasets:
   - name: capacity_mtpa
     type: float
     description: ''
-    unit: tonnes
+    unit: MTPA
   - name: year_commissioned
     type: integer
     description: ''
@@ -52,7 +52,7 @@ datasets:
   - name: water_depth_m
     type: float
     description: ''
-    unit: feet
+    unit: m
   - name: storage_m3
     type: integer
     description: ''
@@ -64,7 +64,7 @@ datasets:
   - name: capex_usd_million
     type: float
     description: ''
-    unit: USD
+    unit: USD million
   - name: source
     type: string
     description: ''

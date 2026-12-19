@@ -72,9 +72,9 @@ No relevant wiki pages — this is an internal repo audit, not a domain-knowledg
 - MISSING (new — this plan creates): `docs/gtm/capability-inventory.md`
 
 **Gap proofs:**
-- `ls ./scripts/audit 2>&1` → "No such file or directory" → confirms directory does not exist
-- `ls ./docs/gtm 2>&1` → "No such file or directory" → confirms output directory does not exist
-- `grep -c "check_capability_inventory" ./scripts/analysis/analyze_coverage.py` → 0 → no prior implementation
+- `ls /mnt/local-analysis/workspace-hub/worldenergydata/scripts/audit 2>&1` → "No such file or directory" → confirms directory does not exist
+- `ls /mnt/local-analysis/workspace-hub/worldenergydata/docs/gtm 2>&1` → "No such file or directory" → confirms output directory does not exist
+- `grep -c "check_capability_inventory" /mnt/local-analysis/workspace-hub/worldenergydata/scripts/analysis/analyze_coverage.py` → 0 → no prior implementation
 
 **Line excerpts** (MODULE_INDEX.md header, lines 1–4):
 ```

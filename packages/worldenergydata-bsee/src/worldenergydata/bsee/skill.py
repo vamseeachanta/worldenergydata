@@ -1,20 +1,26 @@
 """
-ABOUTME: Zero-config agent-callable wrapper for the BSEE field pipeline.
-ABOUTME: Exposes bsee_field_pipeline(field_name) -> BseeFieldResult.
+ABOUTME: Agent-callable wrapper for the BSEE field pipeline.
+ABOUTME: Exposes bsee_field_pipeline(field_name, production_data=...) -> BseeFieldResult.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional, Union
 
 import pandas as pd
 
+from worldenergydata.common.exceptions import DataSourceNotConfiguredError
+
 SKILL_NAME = "bsee_field_pipeline"
 
+_PRODUCTION_COLUMNS = ["oil_bbl", "gas_mcf", "water_bbl"]
+
 # ---------------------------------------------------------------------------
-# Synthetic data catalogue used when live BSEE binary files are unavailable.
-# Covers the three most-referenced deepwater Gulf of Mexico fields.
+# Synthetic demonstration catalogue, used ONLY with synthetic=True.
+# Covers the three most-referenced deepwater Gulf of Mexico fields; the
+# profiles are invented decline curves, not BSEE observations.
 # ---------------------------------------------------------------------------
 
 _SYNTHETIC_FIELDS: dict[str, dict] = {
@@ -69,11 +75,15 @@ class BseeFieldResult:
 
     Attributes:
         field_name: Normalised BSEE field name (upper-case).
-        operator: Primary operator name.
+        operator: Primary operator name ("unknown" if the supplied
+            production data does not name one).
         data: Monthly production DataFrame with columns:
             year, month, oil_bbl, gas_mcf, water_bbl.
-        summary: Aggregated statistics dict.
-        source: Always "bsee".
+        summary: Aggregated statistics dict (includes ``data_kind``).
+        source: "bsee" for caller-supplied production data; "synthetic"
+            for the opt-in demonstration profile.
+        data_kind: "observed" or "synthetic"; also set on
+            ``data.attrs["data_kind"]`` and ``summary["data_kind"]``.
     """
 
     field_name: str
@@ -81,6 +91,7 @@ class BseeFieldResult:
     data: pd.DataFrame
     summary: dict
     source: str = "bsee"
+    data_kind: str = field(default="observed")
 
 
 # ---------------------------------------------------------------------------
@@ -133,8 +144,16 @@ def _build_synthetic_production(
                 }
             )
 
-    df = pd.DataFrame(rows)
+    return _filter_and_subset(pd.DataFrame(rows), parameters, start, end)
 
+
+def _filter_and_subset(
+    df: pd.DataFrame,
+    parameters: Optional[list[str]] = None,
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+) -> pd.DataFrame:
+    """Apply YYYY-MM date bounds and the optional production column subset."""
     # Apply date filters
     if start:
         yr_s, mo_s = int(start[:4]), int(start[5:7])
@@ -148,9 +167,62 @@ def _build_synthetic_production(
     if parameters:
         keep += [c for c in parameters if c in df.columns]
     else:
-        keep += ["oil_bbl", "gas_mcf", "water_bbl"]
+        keep += [c for c in _PRODUCTION_COLUMNS if c in df.columns]
 
-    return df[keep].reset_index(drop=True)
+    return df[keep].sort_values(["year", "month"]).reset_index(drop=True)
+
+
+def _load_observed_production(
+    production_data: Union[pd.DataFrame, str, Path], normalised: str
+) -> tuple[pd.DataFrame, str]:
+    """Read caller-supplied monthly production and select ``normalised``.
+
+    Accepts a DataFrame or a CSV/Parquet path with columns ``year``,
+    ``month`` and at least one of ``oil_bbl``/``gas_mcf``/``water_bbl``;
+    optional ``field_name`` (rows are filtered to the requested field) and
+    ``operator`` columns. Raises rather than inventing missing values.
+    """
+    if isinstance(production_data, pd.DataFrame):
+        df = production_data.copy()
+    else:
+        path = Path(production_data)
+        if not path.exists():
+            raise DataSourceNotConfiguredError(
+                source="bsee.field_production",
+                reason=f"production_data file not found: {path}",
+                configure="bsee_field_pipeline(..., production_data=<existing CSV/Parquet path or DataFrame>)",
+                opt_in="bsee_field_pipeline(..., synthetic=True)",
+            )
+        df = (
+            pd.read_parquet(path)
+            if path.suffix.lower() in {".parquet", ".pq"}
+            else pd.read_csv(path)
+        )
+
+    missing = {"year", "month"} - set(df.columns)
+    if missing or not set(_PRODUCTION_COLUMNS) & set(df.columns):
+        raise ValueError(
+            "production_data needs columns year, month and at least one of "
+            f"{_PRODUCTION_COLUMNS}; got {list(df.columns)}"
+        )
+
+    if "field_name" in df.columns:
+        df = df[df["field_name"].astype(str).str.strip().str.upper() == normalised]
+        if df.empty:
+            raise DataSourceNotConfiguredError(
+                source="bsee.field_production",
+                reason=f"production_data has no rows for field {normalised!r}",
+                configure="production_data containing monthly rows for this field",
+                opt_in="bsee_field_pipeline(..., synthetic=True)",
+            )
+
+    operator = "unknown"
+    if "operator" in df.columns:
+        operators = df["operator"].dropna().astype(str).str.strip()
+        operators = operators[operators != ""]
+        if not operators.empty:
+            operator = str(operators.mode().iloc[0])
+    return df, operator
 
 
 def _compute_summary(df: pd.DataFrame) -> dict:
@@ -206,41 +278,78 @@ def bsee_field_pipeline(
     parameters: Optional[list[str]] = None,
     start: Optional[str] = None,
     end: Optional[str] = None,
+    *,
+    production_data: Union[pd.DataFrame, str, Path, None] = None,
+    synthetic: bool = False,
     **kwargs,
 ) -> BseeFieldResult:
-    """Zero-config agent-callable wrapper for the BSEE field production pipeline.
+    """Agent-callable wrapper for the BSEE field production pipeline.
 
-    Internally wires all required components with sensible defaults and uses
-    cached/synthetic data when live BSEE binary files are unavailable.
+    Summarises monthly production for one field from ``production_data``.
+    No BSEE field-name production source is wired in automatically, so
+    without ``production_data`` this raises
+    :class:`~worldenergydata.common.exceptions.DataSourceNotConfiguredError`
+    rather than inventing a profile. ``synthetic=True`` returns the built-in
+    demonstration decline curve instead, labelled ``data_kind="synthetic"``
+    and ``source="synthetic"``.
 
     Args:
         field_name: BSEE field name, e.g. "Atlantis", "Thunder Horse", "Mars".
         parameters: Optional subset of production columns to include in the
             returned DataFrame. Supported: ["oil_bbl", "gas_mcf", "water_bbl"].
-            Defaults to all three columns.
+            Defaults to all available columns.
         start: Optional start date filter as "YYYY-MM" string.
         end: Optional end date filter as "YYYY-MM" string.
+        production_data: Real monthly production — a DataFrame or CSV/Parquet
+            path with ``year``, ``month`` and production columns; optional
+            ``field_name`` (filtered to ``field_name``) and ``operator``.
+        synthetic: Explicit opt-in to the invented demonstration profile.
+            Off by default; cannot be combined with ``production_data``.
         **kwargs: Ignored; accepted for forward-compatibility.
 
     Returns:
         :class:`BseeFieldResult` with field_name, operator, data DataFrame,
-        summary dict, and source="bsee".
+        summary dict, source and data_kind.
     """
     normalised = field_name.strip().upper()
-    meta = _SYNTHETIC_FIELDS.get(normalised, _DEFAULT_FIELD_META)
 
-    df = _build_synthetic_production(
-        meta,
-        parameters=parameters,
-        start=start,
-        end=end,
-    )
+    if synthetic and production_data is not None:
+        raise ValueError("Pass production_data or synthetic=True, not both")
+
+    if production_data is not None:
+        observed, operator = _load_observed_production(production_data, normalised)
+        df = _filter_and_subset(observed, parameters=parameters, start=start, end=end)
+        source, data_kind = "bsee", "observed"
+    elif synthetic:
+        meta = _SYNTHETIC_FIELDS.get(normalised, _DEFAULT_FIELD_META)
+        df = _build_synthetic_production(
+            meta,
+            parameters=parameters,
+            start=start,
+            end=end,
+        )
+        operator = meta["operator"]
+        source, data_kind = "synthetic", "synthetic"
+    else:
+        raise DataSourceNotConfiguredError(
+            source="bsee.field_production",
+            reason=f"no production data supplied for field {normalised!r}",
+            configure=(
+                "bsee_field_pipeline(field_name, production_data=<DataFrame or "
+                "CSV/Parquet path with year, month, oil_bbl/gas_mcf/water_bbl>)"
+            ),
+            opt_in="bsee_field_pipeline(field_name, synthetic=True)",
+        )
+
     summary = _compute_summary(df)
+    summary["data_kind"] = data_kind
+    df.attrs["data_kind"] = data_kind
 
     return BseeFieldResult(
         field_name=normalised,
-        operator=meta["operator"],
+        operator=operator,
         data=df,
         summary=summary,
-        source="bsee",
+        source=source,
+        data_kind=data_kind,
     )

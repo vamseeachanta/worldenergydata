@@ -103,9 +103,9 @@ artifacts exist.
   normalization logic.
 - The job will require an explicit `output_dir`, matching SODIR, UKCS, and
   Brazil ANP live-refresh safety behavior.
-- Production code will not hardcode `external-data`; `config/scheduler/scheduler_config.yml`
+- Production code will not hardcode `/mnt/ace`; `config/scheduler/scheduler_config.yml`
   will use `data/spain/cores`, and operators can point a deployed config at
-  `external-data/spain/cores`.
+  `/mnt/ace/worldenergydata/data/spain/cores`.
 - The job will write full raw, normalized, and source metadata under the
   configured output directory:
 
@@ -257,7 +257,7 @@ file-size, and focused-function guardrails.
   `output_dir: data/spain/cores`, `refresh_fixture: true`, and
   `fixture_output_dir: packages/worldenergydata-spain/src/worldenergydata/spain/data/cores`.
 - `packages/worldenergydata-scheduler/README.md` will document Spain CORES as a
-  scheduler-orchestrated source domain and show the `external-data` deployment path
+  scheduler-orchestrated source domain and show the `/mnt/ace` deployment path
   as configuration, not library code.
 - `tests/unit/scheduler/test_spain_cores_refresh.py` will cover the new job.
 - `tests/unit/scheduler/test_jobs.py` will include `SpainCoresRefreshJob` in
@@ -312,7 +312,7 @@ file-size, and focused-function guardrails.
    - Load `config/scheduler/scheduler_config.yml`.
    - Expect the Spain job entry to include `enabled: true`,
      `output_dir: data/spain/cores`, `refresh_fixture: true`,
-     `fixture_output_dir`, and no absolute `external-data` hardcode in repo config.
+     `fixture_output_dir`, and no absolute `/mnt/ace` hardcode in repo config.
 
 9. `test_scheduler_passes_repo_root_to_jobs`
    - Register a capture job.
@@ -348,8 +348,8 @@ file-size, and focused-function guardrails.
   scheduler success manifest under one caller-configured data root, including
   when `output_dir` is relative and `run_once(...)` is called from a different
   cwd.
-- Production code will not hardcode `external-data`; the README will document
-  `external-data/spain/cores` as an operator-supplied config
+- Production code will not hardcode `/mnt/ace`; the README will document
+  `/mnt/ace/worldenergydata/data/spain/cores` as an operator-supplied config
   value.
 - The repo scheduler config will enable committed fixture refresh through
   `refresh_fixture: true`, and the job will call `refresh_ayoluengo_fixture(...)`
@@ -381,7 +381,7 @@ uv run python -m pytest tests/unit/spain/test_cores_live.py -q
 | Scheduler package cannot import Spain in installed environments | Add `worldenergydata-spain` to scheduler package dependencies and keep job imports lazy. |
 | Duplicate CORES parsing logic diverges from [#806](https://github.com/vamseeachanta/worldenergydata/issues/806) | Wrap `CoresLiveProductionLoader` and `refresh_ayoluengo_fixture(...)`; do not parse workbooks in scheduler code. |
 | Scheduler job dirties a non-repo deployment checkout | The repo default will satisfy [#809](https://github.com/vamseeachanta/worldenergydata/issues/809) with `refresh_fixture: true`; deployment configs can override `refresh_fixture: false`. |
-| `external-data` path leaks into library code | Use config-driven `output_dir`; add tests/docs that distinguish operational path from code defaults. |
+| `/mnt/ace` path leaks into library code | Use config-driven `output_dir`; add tests/docs that distinguish operational path from code defaults. |
 | Relative output paths diverge between job output and scheduler manifest | Pass `_scheduler_repo_root` from `DataScheduler.run_once(...)` into job config and test from a cwd outside the repo root. |
 | Retry layer repeats deterministic source failures | Return failure with the exception text; consider `retryable=False` only if tests identify deterministic CORES validation failures that should not retry immediately. |
 | Record counts become inconsistent | Count rows from `load_all_production()` after refresh and pass that count to `write_refresh_metadata(...)`. |
