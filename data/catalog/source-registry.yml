@@ -33,6 +33,10 @@ modules:
         source_url: https://epoch.ai/data-insights/ai-datacenter-cost-breakdown
         update_frequency: quarterly
         notes: "Cited inputs for the NPV and IRR of a representative 1 GW AI campus, with sources in ai_campus_economics_sources.csv. Judgement rows are marked. Validate with python -m worldenergydata.cost.ai_campus_economics."
+      ai_campus_operator_cases:
+        source_url: https://s205.q4cdn.com/133937190/files/content_files/CoreWeave-3Q26-Transcript-_1_.pdf
+        update_frequency: quarterly
+        notes: "Derived: campus return with each operator's stated price and contract length (ai_compute_contracts.csv) beside the base case. Model in digitalmodel. Validate with python -m worldenergydata.cost.ai_campus_operator_cases."
   bsee:
     source_base_url: https://www.data.bsee.gov
     license: "US Government Public Domain"
