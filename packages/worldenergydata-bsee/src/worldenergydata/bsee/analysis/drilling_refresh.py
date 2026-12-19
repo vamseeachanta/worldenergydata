@@ -22,6 +22,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+from worldenergydata.bsee.analysis.war_activity_codes import activity_codes
 from worldenergydata.bsee.analysis.war_rig_days import MAX_PLAUSIBLE_SPAN_DAYS
 
 
@@ -616,6 +617,102 @@ def write_data_quality(
     return result
 
 
+YEARLY_REASONS = {
+    "missing_activity_code": (
+        "The WAR report has no activity record, or its activity code is blank."
+    ),
+    "unknown_activity_code": (
+        "The activity code is not in war_activity_codes.yml, the list of codes "
+        "observed in earlier WAR files. BSEE publishes no code list."
+    ),
+    "reversed_dates": QUALITY_REASONS["reversed_dates"],
+    "implausible_span": QUALITY_REASONS["implausible_span"],
+}
+
+
+def yearly_defects(tables: dict) -> list[dict]:
+    """Defects of WAR reports by the year of the report's start date.
+
+    One row per year and defect, zeros included. ``affected_share`` divides the
+    reports with the defect by all reports that start in that year. A start date
+    that cannot be read gives the year ``None``. Defects can overlap.
+    """
+    codes: dict[str, list[str]] = {}
+    for row in tables["activity"]:
+        codes.setdefault(row["SN_WAR"], []).append(row["WELL_ACTIVITY_CD"])
+    known = activity_codes()
+    reports: Counter = Counter()
+    affected: dict[tuple, list[str]] = {}
+    for row in tables["war"]:
+        bounds = []
+        for column in ("WAR_START_DT", "WAR_END_DT"):
+            try:
+                bounds.append(_timestamp(row[column]))
+            except ValueError:
+                bounds.append(None)
+        start, end = bounds
+        year = start.year if start else None
+        span = (end - start).days if start and end else 0
+        found = codes.get(row["SN_WAR"], [""])
+        reports[year] += 1
+        for defect, present in (
+            ("missing_activity_code", "" in found),
+            ("unknown_activity_code", any(c and c not in known for c in found)),
+            ("reversed_dates", span < 0),
+            ("implausible_span", span > MAX_PLAUSIBLE_SPAN_DAYS),
+        ):
+            if present:
+                affected.setdefault((year, defect), []).append(_public_key(row))
+    rows = []
+    for year in sorted(reports, key=lambda value: (value is None, value or 0)):
+        for defect in YEARLY_REASONS:
+            records = affected.get((year, defect), [])
+            rows.append(
+                {
+                    "year": year,
+                    "defect": defect,
+                    "count": len(records),
+                    "reports": reports[year],
+                    "affected_share": len(records) / reports[year],
+                    "example_id": min(records) if records else None,
+                    "rule": "flagged",
+                }
+            )
+    return rows
+
+
+def write_yearly_quality(
+    output: Path, tables: dict, qa: dict, *, synthetic: bool = False
+) -> dict:
+    """Write the yearly table after checking its totals against the source QA."""
+    rows = yearly_defects(tables)
+    totals: Counter = Counter()
+    for row in rows:
+        totals[row["defect"]] += row["count"]
+    for check in ("reversed_dates", "implausible_span"):
+        if totals[check] != qa["tables"]["war"]["checks"][check]:
+            raise QualityError("yearly defect counts disagree with source QA counts")
+    headers = list(rows[0])
+    result = {
+        "columns": headers,
+        "rows": rows,
+        "reasons": YEARLY_REASONS,
+        "basis": (
+            "All WAR reports in the source, by year of WAR_START_DT. Counts can "
+            "overlap across defects."
+        ),
+        "sources": qa["sources"],
+        "synthetic": synthetic,
+    }
+    _csv(
+        output / "data_quality_by_year.csv",
+        headers,
+        [[row[key] for key in headers] for row in rows],
+    )
+    _json(output / "data_quality_by_year.json", result)
+    return result
+
+
 def _products(
     tables: dict, config: dict, population: set[str], sources: list, quality: dict
 ) -> dict:
@@ -897,6 +994,9 @@ def analyse(config: dict) -> dict:
         _json(output / "qa.json", qa)
         if qa["failures"]:
             raise QualityError("QA not-evaluated: see qa.json")
+        write_yearly_quality(
+            output, tables, qa, synthetic=config.get("synthetic", False)
+        )
     except Exception as exc:
         if isinstance(exc, OSError):
             message = f"configured file is unavailable ({type(exc).__name__})"
