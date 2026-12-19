@@ -23,9 +23,18 @@ JUMPERS = "rigid_jumper_specs"
 MOORING = "mooring_components"
 
 REMOVED = {
-    "RJ-08-NOV-10K", "RJ-08-HYD-15K", "RJ-10-CAM-5K", "RJ-10-NOV-10K",
-    "RJ-10-HYD-15K", "RJ-12-CAM-5K", "RJ-12-NOV-10K", "RJ-12-HYD-15K",
-    "RJ-08-CAM-10K", "RJ-10-CAM-10K", "MC-AN-VLA-15", "MC-AN-SEPLA-20",
+    "RJ-08-NOV-10K",
+    "RJ-08-HYD-15K",
+    "RJ-10-CAM-5K",
+    "RJ-10-NOV-10K",
+    "RJ-10-HYD-15K",
+    "RJ-12-CAM-5K",
+    "RJ-12-NOV-10K",
+    "RJ-12-HYD-15K",
+    "RJ-08-CAM-10K",
+    "RJ-10-CAM-10K",
+    "MC-AN-VLA-15",
+    "MC-AN-SEPLA-20",
 }
 
 
