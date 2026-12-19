@@ -19,20 +19,14 @@ allowed_roots:
   - _archive
 
   # Agent/tooling and repo metadata roots intentionally tracked today
-  - .ai
   - .claude
   - .codex
-  - .common
   - .gemini
-  - .git-commands
   - .github
-  - .planning
-  - .slash-commands
 
   # Approved root files
   - AGENTS.md
   - CLAUDE.md
-  - .command-registry.json
   - .coveragerc
   - .flake8
   - .gitattributes
