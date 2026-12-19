@@ -163,6 +163,56 @@ class TestPerformanceAnalyzer:
             assert trends["total_tests_run"] == 50
             assert trends["duration_trend"] == "increasing"
 
+    @staticmethod
+    def _record_days(db, days):
+        """Store {days ago: [(duration in seconds, status), ...]} at UTC noon."""
+        noon = datetime.utcnow().replace(hour=12, minute=0, second=0, microsecond=0)
+        for days_ago, runs in days.items():
+            for duration, status in runs:
+                db.record_execution(
+                    TestExecutionRecord(
+                        test_name="test_value",
+                        module="tests/test_module.py",
+                        duration=duration,
+                        status=status,
+                        timestamp=noon - timedelta(days=days_ago),
+                    )
+                )
+
+    def test_trend_rates_equal_the_hand_slopes(self, tmp_path):
+        """Daily means 1, 2, 3 s rise by 1 s a day; 100, 50, 0 % fall by 50.
+
+        Day means: (0.5 + 1.5)/2 = 1, (1 + 3)/2 = 2 and (2 + 4)/2 = 3 s.
+        """
+        db = PerformanceDatabase(tmp_path / "test.db")
+        self._record_days(
+            db,
+            {
+                3: [(0.5, "passed"), (1.5, "passed")],
+                2: [(1.0, "passed"), (3.0, "failed")],
+                1: [(2.0, "failed"), (4.0, "failed")],
+            },
+        )
+        trends = PerformanceAnalyzer(db).analyze_trends(days=7)
+        assert (trends["total_days"], trends["total_tests_run"]) == (3, 6)
+        assert trends["avg_test_duration"] == pytest.approx(2.0)
+        assert trends["duration_trend_rate"] == pytest.approx(1.0)
+        assert trends["success_rate_trend_rate"] == pytest.approx(-50.0)
+        assert trends["success_rate_trend"] == "declining"
+
+    def test_change_compares_the_last_seven_days_with_the_days_before(self, tmp_path):
+        """Three days at 2 s, then seven at 3 s: (3 - 2) / 2 = +50 %."""
+        db = PerformanceDatabase(tmp_path / "test.db")
+        self._record_days(
+            db,
+            {day: [(2.0 if day > 7 else 3.0, "passed")] for day in range(1, 11)},
+        )
+        trends = PerformanceAnalyzer(db).analyze_trends(days=30)
+        assert trends["total_days"] == 10
+        assert trends["historical_avg_duration"] == pytest.approx(2.0)
+        assert trends["recent_avg_duration"] == pytest.approx(3.0)
+        assert trends["recent_performance_change"] == pytest.approx(50.0)
+
     def test_identify_slow_tests(self):
         """Test identifying slow tests."""
         with tempfile.TemporaryDirectory() as tmpdir:
