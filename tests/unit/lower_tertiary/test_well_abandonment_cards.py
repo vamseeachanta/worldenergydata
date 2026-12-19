@@ -15,6 +15,9 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
+# Issue 770: every Abandon card ends with these two lines, whatever the history.
+CONTEXT_HREF = "../norms/abandon.html"
+LIABILITY = "Decommissioning liability is not evaluated."
 TA = {"date": "2020-02-03", "type": "Temporary abandonment"}
 PA = {"date": "2022-10-23", "type": "Plug & abandon"}
 
@@ -99,10 +102,13 @@ def test_abandonment_observations_reach_card_and_calendar(builders, events):
     assert abandon["big"] == (
         f"{len(events)} observed milestone" + ("s" if len(events) != 1 else "")
     )
-    assert abandon["li"][:-1] == [
+    assert abandon["li"][: len(events)] == [
         f"{event['date']} · {event['type']}" for event in events
     ]
-    assert "final well status is not established" in abandon["li"][-1].lower()
+    status, liability, link = abandon["li"][len(events) :]
+    assert "final well status is not established" in status.lower()
+    assert liability == LIABILITY
+    assert f'href="{CONTEXT_HREF}"' in link
     assert _card(payload, "Workover")["big"] == "0 events"
     assert _card(payload, "Workover")["li"][0] == "none to date"
     assert "overview" in _card(payload, "Workover")["li"][-1]
@@ -154,11 +160,43 @@ def test_absence_of_abandonment_history_does_not_assert_status(builders, history
 
     payload = timeline.facts_to_well(well, {"display_name": "Synthetic Field"})
 
-    assert _card(payload, "Abandon") == {
-        "t": "Abandon",
-        "big": "—",
-        "li": ["No abandonment milestone in the supplied history."],
-    }
+    abandon = _card(payload, "Abandon")
+    assert abandon["t"] == "Abandon"
+    assert abandon["big"] == "—"
+    assert abandon["li"][:3] == [
+        "No abandonment milestone in the supplied history.",
+        "Final well status is not established.",
+        LIABILITY,
+    ]
+    assert f'href="{CONTEXT_HREF}"' in abandon["li"][3]
+    assert len(abandon["li"]) == 4
+
+
+@pytest.mark.parametrize("events", [[], [TA], [PA], [TA, PA]])
+def test_abandon_card_states_no_liability_figure_and_one_context_link(
+    builders, events
+):
+    _, timeline = builders
+    payload = timeline.facts_to_well(_well(events), {"display_name": "Synthetic Field"})
+
+    assert [card["t"] for card in payload["cards"]].count("Abandon") == 1
+    text = " ".join(_card(payload, "Abandon")["li"]) + _card(payload, "Abandon")["big"]
+    # No cost, price or liability figure is derived for the card.
+    for marker in ("$", "USD", "MM$", "cost", "budget"):
+        assert marker not in text
+    assert "no P&A" not in text and "still producing" not in text
+    assert text.count("<a ") == 1
+
+
+def test_abandon_context_link_resolves_in_source_and_published_layout():
+    wells = REPO / "reports/lower_tertiary/lifecycle/wells"
+    target = (wells / CONTEXT_HREF).resolve()
+    assert target == (REPO / "reports/lower_tertiary/lifecycle/norms/abandon.html")
+    assert target.is_file()
+    # build_pages.py publishes wells/ and norms/ as siblings under lifecycle/.
+    pages = (REPO / "scripts/build_pages.py").read_text(encoding="utf-8")
+    assert 'lifecycle_dst / "wells"' in pages
+    assert 'lifecycle_dst / "norms"' in pages
 
 
 def test_observed_card_roundtrips_through_render(builders, tmp_path, monkeypatch):

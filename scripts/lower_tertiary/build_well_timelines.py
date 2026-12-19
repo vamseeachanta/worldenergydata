@@ -88,20 +88,35 @@ def _pretty(v):
     return p[0]
 
 
+# Issue 770: the well facts carry no filed P&A status and no sourced cost, so
+# every Abandon card says liability is not evaluated and links the stage page.
+# Href follows the published lifecycle/ layout in build_pages.py (wells/ and
+# norms/ are siblings).
+ABANDON_CONTEXT = [
+    "Decommissioning liability is not evaluated.",
+    '<a href="../norms/abandon.html">Plug &amp; abandonment context →</a>',
+]
+
+
 def _abandonment_card(events: list[dict]) -> dict:
     """Describe supplied observations without asserting authoritative status."""
     if not events:
         return {
             "t": "Abandon",
             "big": "—",
-            "li": ["No abandonment milestone in the supplied history."],
+            "li": [
+                "No abandonment milestone in the supplied history.",
+                "Final well status is not established.",
+            ]
+            + ABANDON_CONTEXT,
         }
     count = len(events)
     return {
         "t": "Abandon",
         "big": f"{count} observed milestone" + ("s" if count != 1 else ""),
         "li": [f"{event['date']} · {event['type']}" for event in events]
-        + ["Final well status is not established by these milestones."],
+        + ["Final well status is not established by these milestones."]
+        + ABANDON_CONTEXT,
     }
 
 
