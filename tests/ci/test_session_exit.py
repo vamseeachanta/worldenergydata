@@ -65,3 +65,18 @@ def test_heap_freeze_moves_tracked_objects_out_of_collection():
         "conftest._freeze_heap_before_interpreter_exit()\n"
         "assert gc.get_freeze_count() > 0\n"
     )
+
+
+def test_collection_finish_freezes_the_collected_session():
+    _run_in_fresh_interpreter(
+        "conftest.pytest_collection_finish(session=None)\n"
+        "assert gc.get_freeze_count() > 0\n"
+        "class Node:\n"
+        "    pass\n"
+        "made_later = Node()\n"
+        "made_later.self = made_later\n"
+        "alive = weakref.ref(made_later)\n"
+        "del made_later\n"
+        "gc.collect()\n"
+        "assert alive() is None, 'a cycle made after the freeze was not collected'\n"
+    )
