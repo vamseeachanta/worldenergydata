@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "rows": 1069,
+  "rows_by_equipment_class": {
+    "riser": 13,
+    "mooring_line": 7,
+    "pipeline": 28,
+    "jack_up": 6,
+    "lifting_rigging": 343,
+    "wellhead_conductor": 79,
+    "fpso_topsides": 593
+  },
+  "onshore_rows_left_out": {
+    "pipeline": 2777
+  },
+  "table_sha256": "58cb0379c36017aede0b47ad3588db8c86f77eac3f7d47f3af927e7b45ee4faf",
+  "sources": [
+    {
+      "source_id": "bsee_incident_investigations",
+      "title": "BSEE Incident Investigations raw data",
+      "url": "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+      "licence": "US federal government data; working database, see the site disclaimer",
+      "retrieved": "2026-12-19",
+      "records_read": 2035,
+      "records_classified": 1032,
+      "first_date": "1995-01-04",
+      "last_date": "2026-09-28",
+      "sha256": "602349a3f74a1bdfc4167fcfbe0911cf0edc59cc79afa522407d3509f9ec8679",
+      "retrieved_utc": "",
+      "retrieved_basis": "",
+      "layout": "",
+      "missing_columns": [],
+      "unmapped_causes": [],
+      "records_without_date": 0
+    },
+    {
+      "source_id": "phmsa_hazardous_liquid",
+      "title": "PHMSA hazardous liquid accident reports, 2010 to January 2017 (curated copy)",
+      "url": "https://www.kaggle.com/datasets/usdot/pipeline-accidents",
+      "licence": "CC0-1.0",
+      "retrieved": "2026-05-05",
+      "records_read": 2795,
+      "records_classified": 2795,
+      "first_date": "2010-01-01",
+      "last_date": "2017-01-09",
+      "sha256": "1d4abf457565e2661b70f735c590a793204d59b3537c1995725d376dafc52c76",
+      "retrieved_utc": "",
+      "retrieved_basis": "",
+      "layout": "curated_export",
+      "missing_columns": [],
+      "unmapped_causes": [],
+      "records_without_date": 0
+    }
+  ]
+}
