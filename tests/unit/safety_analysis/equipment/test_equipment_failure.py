@@ -998,3 +998,67 @@ def test_report_matches_without_columns_is_an_error(source_files, tmp_path):
         )
         == 2
     )
+
+
+# --- frozen inputs and staged outputs (#1048) ----------------------------------
+def _seed(out: Path) -> dict[str, bytes]:
+    from worldenergydata.safety_analysis.equipment.table import SUMMARY_FILE, TABLE_FILE
+
+    out.mkdir()
+    before = {TABLE_FILE: b"previous table\n", SUMMARY_FILE: b"previous summary\n"}
+    for name, data in before.items():
+        (out / name).write_bytes(data)
+    return before
+
+
+def test_build_outputs_publishes_hashes_of_the_bytes_classified(source_files, tmp_path):
+    import hashlib
+
+    from worldenergydata.safety_analysis.equipment.table import build_outputs
+
+    rows, stats, filled = build_outputs(source_files, tmp_path / "out")
+    summary = json.loads((tmp_path / "out" / "equipment-failure-summary.json").read_text())
+    expected = {
+        s.source_id: hashlib.sha256(s.path.read_bytes()).hexdigest() for s in source_files
+    }
+    assert {s["source_id"]: s["sha256"] for s in summary["sources"]} == expected
+    assert filled is None and len(rows) == len(read_csv(tmp_path / "out" / "equipment-failure-table.csv"))
+
+
+def test_source_changed_mid_build_fails_and_keeps_outputs(
+    source_files, tmp_path, monkeypatch
+):
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+    from worldenergydata.safety_analysis.equipment import table
+
+    out = tmp_path / "out"
+    before = _seed(out)
+    real = table.classify_records
+
+    def classify_then_mutate(source_id, records, **kwargs):
+        source_files[0].path.write_text("changed\n", encoding="utf-8")
+        return real(source_id, records, **kwargs)
+
+    monkeypatch.setattr(table, "classify_records", classify_then_mutate)
+    with pytest.raises(InputIntegrityError) as caught:
+        table.build_outputs(source_files, out)
+    assert caught.value.reason == "changed"
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_recorded_digest_mismatch_fails_before_any_parse(
+    source_files, tmp_path, monkeypatch
+):
+    from dataclasses import replace
+
+    from worldenergydata.safety_analysis.equipment import table
+
+    out = tmp_path / "out"
+    before = _seed(out)
+    pinned = [replace(source_files[0], sha256="0" * 64), source_files[1]]
+    parsed = []
+    monkeypatch.setattr(table, "read_records", lambda *a, **k: parsed.append(a) or [])
+    with pytest.raises(ValueError, match="does not match its recorded SHA-256"):
+        table.build_outputs(pinned, out)
+    assert parsed == []
+    assert {name: (out / name).read_bytes() for name in before} == before

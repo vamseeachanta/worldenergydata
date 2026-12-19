@@ -1,11 +1,13 @@
 """Private output staging paired with frozen-input revalidation.
 
 Implements the snapshot/staging contract in issue #1048. SHA-256 is specified
-by RFC 6234 (2011), section 6. No publication or implicit network access occurs.
+by RFC 6234 (2011), section 6. ``build_artifacts`` never publishes;
+``publish_artifacts`` writes only validated snapshot bytes. No network access occurs.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
@@ -135,3 +137,67 @@ def build_artifacts(
                 {identity: len(raw) for identity, raw in contents.items()}
             ),
         )
+
+
+def _umask() -> int:
+    current = os.umask(0)
+    os.umask(current)
+    return current
+
+
+def _neighbor(target: Path, suffix: str) -> Path:
+    with NamedTemporaryFile(
+        dir=target.parent, prefix=f".{target.name}.", suffix=suffix, delete=False
+    ) as stream:
+        return Path(stream.name)
+
+
+def publish_artifacts(
+    snapshot: ArtifactSnapshot, destinations: Mapping[str, Path]
+) -> None:
+    """Replace canonical files with validated snapshot bytes, all or none.
+
+    ``destinations`` maps every output identity of the snapshot to its canonical
+    path. Each file is first written beside its target; targets are then
+    replaced in order. If any step fails, replaced targets are restored from
+    their backups (or removed if they did not exist) and the error is raised,
+    so existing canonical outputs stay byte-for-byte unchanged. This is not
+    protection against concurrent writers of the same canonical paths.
+    """
+    if set(destinations) != set(snapshot.bytes):
+        raise ValueError("destinations must name exactly the snapshot outputs")
+    order = tuple(snapshot.bytes)
+    targets = {identity: Path(destinations[identity]) for identity in order}
+    if len({path.absolute() for path in targets.values()}) != len(targets):
+        raise ValueError("destinations must be distinct paths")
+    prepared: dict[str, Path] = {}
+    backups: dict[str, Path] = {}
+    replaced: list[str] = []
+    try:
+        for identity in order:
+            target = targets[identity]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            prepared[identity] = _neighbor(target, ".tmp")
+            prepared[identity].write_bytes(snapshot.bytes[identity])
+            if target.exists():
+                backups[identity] = _neighbor(target, ".bak")
+                backups[identity].write_bytes(target.read_bytes())
+                mode = target.stat().st_mode & 0o777
+            else:
+                mode = 0o666 & ~_umask()
+            prepared[identity].chmod(mode)
+            if identity in backups:
+                backups[identity].chmod(mode)
+        for identity in order:
+            os.replace(prepared[identity], targets[identity])
+            replaced.append(identity)
+    except BaseException:
+        for identity in reversed(replaced):
+            if identity in backups:
+                os.replace(backups[identity], targets[identity])
+            else:
+                targets[identity].unlink(missing_ok=True)
+        raise
+    finally:
+        for path in (*prepared.values(), *backups.values()):
+            path.unlink(missing_ok=True)
