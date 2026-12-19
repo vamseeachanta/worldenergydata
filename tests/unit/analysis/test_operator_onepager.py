@@ -105,6 +105,7 @@ def test_idle_wells_and_candidate_inputs():
             "last_positive_month": "2024-01",
             "prior_rate_bopd": 10,
             "zero_months": 2,
+            "gap_before_zeros": False,
             "signal": "triggered",
         }
     ]
@@ -116,6 +117,59 @@ def test_idle_wells_and_candidate_inputs():
     text = onepager.render_markdown(page)
     assert "2 ≥ 1; prior 10.0 bopd" in text
     assert "0.00 < 0.40; 10.0 vs 6.0, n=2" in text
+
+
+def _gap_data(rows):
+    """Operator 00007, one field: (api, month, product, volume) rows."""
+    frame = []
+    for api, month, product, volume in rows:
+        row = dict.fromkeys(OGOR_COLUMN_NAMES, "")
+        row.update(
+            API_WELL_NUMBER=api,
+            COMPLETION_NAME="S01",
+            PRODUCTION_DATE=month,
+            PRODUCT_CODE=product,
+            MON_O_PROD_VOL=volume,
+            OPERATOR_NUM="00007",
+            SORT_NAME="OPERATOR GAP SYNTHETIC",
+            BOEM_FIELD="XX009",
+            FIRST_PROD_DATE="20200101",
+        )
+        frame.append(row)
+    return screen_data_from_ogor(pd.DataFrame(frame), "2024-03")
+
+
+def test_reporting_gap_before_zero_run_is_unknown_not_no_production():
+    # 310 bbl in January, no February report, zero in March.
+    data = _gap_data(
+        [
+            ("608000000071", "202401", "O", "310"),
+            ("608000000071", "202403", "U", "0"),
+        ]
+    )
+    page = _page("00007", data=data)
+    (row,) = page["idle"]
+    assert row["last_positive_month"] == "2024-01"
+    assert row["prior_rate_bopd"] == 10
+    assert row["zero_months"] is None and row["gap_before_zeros"]
+    assert row["signal"] == "not evaluated"  # screen cannot count the run
+    text = onepager.render_markdown(page)
+    assert "not captured: unreported or blank month before the zeros" in text
+    assert "no earlier production" not in text and "below threshold" not in text
+
+
+def test_blank_cutoff_volume_is_listed_as_unknown():
+    data = _gap_data(
+        [
+            ("608000000072", "202401", "O", "310"),
+            ("608000000072", "202403", "O", ""),
+        ]
+    )
+    page = _page("00007", data=data)
+    assert page["idle"] == [] and page["unreported"] == ["608000000072"]
+    assert "blank volume for 2024-03 (unknown, not zero): 608000000072" in (
+        onepager.render_markdown(page)
+    )
 
 
 def test_every_registry_operator_renders_and_unknown_is_rejected():

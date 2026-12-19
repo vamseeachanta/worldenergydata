@@ -134,11 +134,16 @@ def _idle(
     wells: list[dict], screened: dict, as_of: str
 ) -> tuple[list[dict], list[str]]:
     """Wells with zero oil at the cutoff after earlier production, and wells
-    with no report for the cutoff month (unknown, not zero)."""
+    whose cutoff month is unreported or blank (unknown, not zero).
+
+    The zero run is counted only while months are reported as zero. If a
+    missing or blank month interrupts it before a positive month, the last
+    positive month is still shown but the run length is unknown.
+    """
     idle, unreported = [], []
     for well in wells:
         rates = _rates(well)
-        if as_of not in rates:
+        if rates.get(as_of) is None:
             unreported.append(well["well_key"])
             continue
         if rates[as_of] != 0:
@@ -146,21 +151,30 @@ def _idle(
         cursor = as_of
         while rates.get(cursor) == 0:
             cursor = _shift(cursor, -1)
-        prior = rates.get(cursor)
+        contiguous = (rates.get(cursor) or 0) > 0
+        earlier = [
+            month
+            for month, rate in rates.items()
+            if month < as_of and rate and rate > 0
+        ]
+        last = max(earlier) if earlier else None
         row = screened.get(well["well_key"])
         signal = row["signals"]["idle"] if row else None
+        if signal is None:
+            status = None
+        elif signal["status"] != "EVALUATED":
+            status = "not evaluated"
+        else:
+            status = "triggered" if signal["triggered"] else "below threshold"
         idle.append(
             {
                 "well_key": well["well_key"],
                 "field_key": well["field_key"],
-                "last_positive_month": cursor if prior else None,
-                "prior_rate_bopd": prior if prior else None,
-                "zero_months": (_months_between(cursor, as_of) if prior else None),
-                "signal": (
-                    None
-                    if signal is None
-                    else "triggered" if signal["triggered"] else "below threshold"
-                ),
+                "last_positive_month": last,
+                "prior_rate_bopd": rates[last] if last else None,
+                "zero_months": _months_between(cursor, as_of) if contiguous else None,
+                "gap_before_zeros": bool(last) and not contiguous,
+                "signal": status,
             }
         )
     idle.sort(key=lambda row: (-(row["prior_rate_bopd"] or 0), row["well_key"]))
@@ -376,7 +390,11 @@ def _idle_rows(page: dict) -> list[list[str]]:
             row["field_key"] or GAP,
             row["last_positive_month"] or "no earlier production in extract",
             _num(row["prior_rate_bopd"], 1, "bopd"),
-            _num(row["zero_months"], 0),
+            (
+                f"{GAP}: unreported or blank month before the zeros"
+                if row.get("gap_before_zeros")
+                else _num(row["zero_months"], 0)
+            ),
             row["signal"] or "well not screened",
         ]
         for row in page["idle"][:MAX_IDLE_ROWS]
@@ -531,7 +549,7 @@ def render_markdown(page: dict) -> str:
     if page["unreported"]:
         lines += [
             "",
-            f"No report for {page['as_of']} (unknown, not zero): "
+            f"No report or blank volume for {page['as_of']} (unknown, not zero): "
             + ", ".join(page["unreported"])
             + ".",
         ]
@@ -695,7 +713,7 @@ def render_html(page: dict) -> str:
         idle = f"<p>No well reported zero oil at {escape(page['as_of'])}.</p>"
     if page["unreported"]:
         idle += (
-            f"<p>No report for {escape(page['as_of'])} (unknown, not zero): "
+            f"<p>No report or blank volume for {escape(page['as_of'])} (unknown, not zero): "
             f"{escape(', '.join(page['unreported']))}.</p>"
         )
     if page["candidates"]:
