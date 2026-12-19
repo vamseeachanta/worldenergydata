@@ -636,9 +636,9 @@ def main() -> None:
         action="store_true",
         help="Refresh datasets that are already real data (not just LFS "
         "stubs).  Each replaced bin is backed up to <name>.bak-<UTCstamp>. "
-        "NOTE: OGOR-A year mapping is stale (no ogora2025delimit entry, and "
-        "ogoradelimit now = the current in-progress year); for recent "
-        "production use scripts/refresh_bsee_ogor_recent.py instead.",
+        "OGOR-A years run from 1996 to OGOR_A_LAST_FINALIZED_YEAR in "
+        "url_registry.py; ogoradelimit is the year in progress.  For the "
+        "recent years only, use scripts/refresh_bsee_ogor_recent.py.",
     )
     args = parser.parse_args()
 
