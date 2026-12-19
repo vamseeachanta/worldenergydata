@@ -39,7 +39,9 @@ snapshot is built.
 The tool refuses a snapshot whose CSV SHA-256 differs from the sidecar, whose sidecar does not
 record `data_kind: live`, or that holds any id of the built-in synthetic set. The builder
 refuses rows that were read but not parsed unless `--accept-unparsed` is given; the count is
-then reported in every result.
+then reported in every result. Vessel types come only from each source's linked vessel file
+(`--maib-vessels`, `--tsb-vessels`); without one, every record of that source is `other` and a
+`vessel_type` filter for that source is refused rather than answered with zero counts.
 
 | Source | Licence | Builder support |
 |---|---|---|

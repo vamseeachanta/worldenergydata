@@ -355,3 +355,49 @@ def test_parity_fixture_matches_tool(snapshot: Path):
     assert fixture["tool"] == "marine_incident_query"
     out = mcp_tool(dict(fixture["input"]), snapshot_path=snapshot)
     assert json.loads(json.dumps(out)) == fixture["expected_output"]
+
+
+# ------------------------------------------------------------------ vessel types
+
+
+def test_vessel_filter_refused_without_vessel_file(snapshot: Path):
+    """No linked vessel file: every row is 'other', so the filter is refused."""
+    payload = {"source": "tsb", "start_year": 2020, "end_year": 2022}
+    with pytest.raises(McpInputError) as excinfo:
+        mcp_tool({**payload, "vessel_type": "fishing"}, snapshot_path=snapshot)
+    assert excinfo.value.field == "vessel_type"
+    assert "not classified" in str(excinfo.value)
+    out = mcp_tool(payload, snapshot_path=snapshot)
+    assert any("vessel types are not classified" in note for note in out["notes"])
+
+
+def test_vessel_file_is_forwarded_and_recorded(tmp_path: Path):
+    vessels = tmp_path / "vessel.csv"
+    vessels.write_text(
+        "OccNo,VesselTypeDisplayEng\nM2020-001,Fishing\nM2020-002,Tanker\n",
+        encoding="utf-8",
+    )
+    inputs = _inputs(tsb=TSB_SAMPLE)
+    inputs["tsb"]["vessels"] = vessels
+    csv_path, meta_path = BUILDER.build_snapshot(inputs, tmp_path / "out")
+    held = json.loads(meta_path.read_text(encoding="utf-8"))["sources"]["tsb"]
+    assert held["vessel_types_classified"] is True
+    assert [f["role"] for f in held["raw_files"]] == ["occurrences", "vessels"]
+    out = mcp_tool(
+        {
+            "source": "tsb",
+            "start_year": 2020,
+            "end_year": 2022,
+            "vessel_type": "fishing",
+        },
+        snapshot_path=csv_path,
+    )
+    assert [r["source_id"] for r in out["records"]] == ["M2020-001"]
+    assert not any("not classified" in note for note in out["notes"])
+
+
+def test_missing_vessel_file_is_refused(tmp_path: Path):
+    inputs = _inputs(tsb=TSB_SAMPLE)
+    inputs["tsb"]["vessels"] = tmp_path / "absent.csv"
+    with pytest.raises(ValueError, match="vessel file"):
+        BUILDER.build_snapshot(inputs, tmp_path / "out")

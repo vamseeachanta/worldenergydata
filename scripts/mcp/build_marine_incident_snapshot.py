@@ -7,6 +7,10 @@ Reads source files downloaded by hand (no network here) through
 * ``marine_incident_snapshot.csv``: one row per dated incident with source,
   incident id, date, year and the normalised incident type, vessel type and
   region;
+Give each source's linked vessel file (``--<source>-vessels``): vessel types
+come only from it. Without one, every row of that source is ``other`` and the
+tool refuses a ``vessel_type`` filter for that source.
+
 * ``marine_incident_snapshot.json``: sidecar with the CSV SHA-256, and per
   source the publisher, address, retrieval date, licence, attribution line,
   SHA-256 of each raw file, rows read, rows not parsed, undated rows and the
@@ -98,12 +102,16 @@ def build_snapshot(
         dt.date.fromisoformat(spec["retrieved"])  # refuses a malformed date
         if not str(spec.get("address", "")).strip():
             raise ValueError(f"{source}: source address is required")
-    analyzer = CrossDatabaseAnalyzer(
-        importer_config={
-            s: {_CONFIG_KEY[s]: Path(spec["file"])} for s, spec in inputs.items()
-        },
-        allow_synthetic=False,
-    )
+        vessels = spec.get("vessels")
+        if vessels is not None and not Path(vessels).is_file():
+            # The importers skip a missing vessel file silently; refuse here.
+            raise ValueError(f"{source}: vessel file {vessels} not found")
+    config = {}
+    for source, spec in inputs.items():
+        config[source] = {_CONFIG_KEY[source]: Path(spec["file"])}
+        if spec.get("vessels") is not None:
+            config[source]["vessels_file"] = Path(spec["vessels"])
+    analyzer = CrossDatabaseAnalyzer(importer_config=config, allow_synthetic=False)
     result = analyzer.query(CrossDatabaseQuery(sources=sorted(inputs)))
     if result.data_freshness != "live" or result.data.attrs.get("data_kind") != "live":
         raise RuntimeError("analyzer did not return live-only data")
@@ -147,8 +155,16 @@ def build_snapshot(
             address=spec["address"],
             retrieval_date=spec["retrieved"],
             raw_files=[
-                dict(name=Path(spec["file"]).name, sha256=_file_sha256(spec["file"]))
+                dict(name=Path(path).name, role=role, sha256=_file_sha256(path))
+                for role, path in (
+                    ("occurrences", spec["file"]),
+                    ("vessels", spec.get("vessels")),
+                )
+                if path is not None
             ],
+            # Vessel types come only from the linked vessel file; without it
+            # every row is "other" and the tool refuses a vessel_type filter.
+            vessel_types_classified=spec.get("vessels") is not None,
             records_read=read,
             records_not_parsed=not_parsed,
             records_undated=len(part) - len(dated),
@@ -192,6 +208,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     for source in sorted(_CONFIG_KEY):
         parser.add_argument(f"--{source}-occurrences", type=Path)
+        parser.add_argument(
+            f"--{source}-vessels", type=Path, help="linked vessel file (vessel types)"
+        )
         parser.add_argument(f"--{source}-address")
         parser.add_argument(f"--{source}-retrieved", help="YYYY-MM-DD")
     parser.add_argument("--accept-unparsed", action="store_true")
@@ -207,7 +226,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         retrieved = getattr(args, f"{source}_retrieved")
         if not address or not retrieved:
             parser.error(f"--{source}-address and --{source}-retrieved are required")
-        inputs[source] = dict(file=path, address=address, retrieved=retrieved)
+        inputs[source] = dict(
+            file=path,
+            vessels=getattr(args, f"{source}_vessels"),
+            address=address,
+            retrieved=retrieved,
+        )
     csv_path, meta_path = build_snapshot(
         inputs, args.output_dir, accept_unparsed=args.accept_unparsed, label=args.label
     )

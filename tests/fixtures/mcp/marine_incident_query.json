@@ -61,7 +61,8 @@
     },
     "notes": [
       "Incident, vessel and region codes are normalised from the source classification by cross_database; the mapping is approximate.",
-      "Rows read from the source file: 7; not parsed: 0; without a readable date (left out of the snapshot): 0."
+      "Rows read from the source file: 7; not parsed: 0; without a readable date (left out of the snapshot): 0.",
+      "tsb vessel types are not classified (no linked vessel file); every record's vessel_type is 'other'."
     ],
     "records": [
       {
@@ -131,6 +132,7 @@
       "raw_files": [
         {
           "name": "tsb_occurrence_sample.csv",
+          "role": "occurrences",
           "sha256": "ba1a240328060c04d32904fed596e104b4663959710c95ddba0fbe365a66e7de"
         }
       ],

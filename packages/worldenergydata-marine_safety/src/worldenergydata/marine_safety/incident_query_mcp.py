@@ -298,6 +298,12 @@ def _check_payload(payload: object, meta: dict) -> dict:
             if payload[field] not in allowed:
                 raise McpInputError(field, f"must be one of {', '.join(allowed)}")
             filters[field] = payload[field]
+    if "vessel_type" in filters and not held.get("vessel_types_classified"):
+        raise McpInputError(
+            "vessel_type",
+            f"{source} vessel types are not classified in the snapshot (no "
+            "linked vessel file); refused rather than report zero counts",
+        )
     return dict(source=source, **years, **filters)
 
 
@@ -355,7 +361,15 @@ def mcp_tool(payload: dict, *, snapshot_path: Path | None = None) -> dict:
             f"Rows read from the source file: {held['records_read']}; not "
             f"parsed: {held['records_not_parsed']}; without a readable date "
             f"(left out of the snapshot): {held['records_undated']}.",
-        ],
+        ]
+        + (
+            []
+            if held.get("vessel_types_classified")
+            else [
+                f"{source} vessel types are not classified (no linked vessel "
+                "file); every record's vessel_type is 'other'."
+            ]
+        ),
         source=dict(
             publisher=held["publisher"],
             address=held["address"],
