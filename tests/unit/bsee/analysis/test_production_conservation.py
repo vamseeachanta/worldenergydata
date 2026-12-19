@@ -162,7 +162,12 @@ def ogor():
     # Two wells on G00001 in the same month; G00003 is not in the lease table.
     return pd.DataFrame(
         {
-            "API_WELL_NUMBER": ["608124000100", "608124000200", "608124000300", "608124000400"],
+            "API_WELL_NUMBER": [
+                "608124000100",
+                "608124000200",
+                "608124000300",
+                "608124000400",
+            ],
             "LEASE_NUMBER": ["G00001", "G00001", "G00002", "G00003"],
             "COMPLETION_NAME": ["S01", "S01", "S01", "S01"],
             "PRODUCTION_DATE": [202001, 202001, 202001, 202001],
