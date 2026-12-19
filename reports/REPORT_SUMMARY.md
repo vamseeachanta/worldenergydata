@@ -9,7 +9,7 @@
 ## Report Details
 
 **File:** `IMO_GISIS_Executive_Report.html`
-**Location:** `/mnt/github/workspace-hub/worldenergydata/reports/`
+**Location:** `reports/`
 **Size:** 132 KB
 **Type:** Self-contained HTML (no external dependencies except Plotly CDN)
 
@@ -117,10 +117,10 @@ Automatically generated insights including:
 ### Opening the Report
 ```bash
 # Option 1: Command line
-xdg-open /mnt/github/workspace-hub/worldenergydata/reports/IMO_GISIS_Executive_Report.html
+xdg-open reports/IMO_GISIS_Executive_Report.html
 
 # Option 2: Browser
-# Navigate to: file:///mnt/github/workspace-hub/worldenergydata/reports/IMO_GISIS_Executive_Report.html
+# Navigate to: file:///path/to/worldenergydata/reports/IMO_GISIS_Executive_Report.html
 
 # Option 3: File manager
 # Double-click the HTML file

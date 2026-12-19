@@ -5,7 +5,7 @@
 ### 1. Install Dependencies
 
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Install Python requirements
 pip install -r scripts/requirements_imo_download.txt

@@ -67,10 +67,12 @@ Run from the repository with Python and PyYAML available:
 
 ```sh
 bash scripts/legal/check-operator-aggregation.sh \
-  --workspace-denylist ../workspace-hub/.legal-deny-list.yaml
+  --workspace-denylist <path-to-shared-deny-list.yaml>
 ```
 
-The workspace policy path is required explicitly, so worktrees and standalone
+The shared policy is kept outside this public repository; this repository's own
+`.legal-deny-list.yaml` has the same format but covers fewer patterns and does not
+replace it. The workspace policy path is required explicitly, so worktrees and standalone
 checkouts cannot silently omit that half of the union. `--reports` selects a
 report directory (default `reports/hse/`). `--operator-denylist` permits a
 specific local policy version. Both lists are validated before any scanning;

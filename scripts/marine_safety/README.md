@@ -191,7 +191,7 @@ INFO: Generating reports...
 Reports generated in: reports/marine_safety/20251022_200205
 
 View the executive summary:
-  file:///mnt/github/workspace-hub/worldenergydata/reports/marine_safety/20251022_200205/executive_summary.html
+  file:///path/to/worldenergydata/reports/marine_safety/20251022_200205/executive_summary.html
 ```
 
 ## For Developers

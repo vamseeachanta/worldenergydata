@@ -44,7 +44,6 @@ Small-scale components for mooring and subsea visualization:
 ## Related Engineering Tools
 
 The following tools in the workspace can consume hull geometry from this collection.
-See `workspace-hub/docs/DATA_RESIDENCE_POLICY.md` for the cross-repo data handoff contract.
 
 ### MarineTraffic API
 Vessel specification lookup by IMO/MMSI number. Provides dimensions (LOA, beam, draft), vessel type, and flag data to enrich hull model metadata.
