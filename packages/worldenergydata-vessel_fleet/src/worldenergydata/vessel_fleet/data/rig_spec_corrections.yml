@@ -1,0 +1,100 @@
+# Corrections to curated/drilling_rigs (issue 2298), read against the owner's
+# own page. Applied by quality/rig_consistency.py and
+# scripts/vessel_fleet/apply_rig_corrections.py; run it after any rebuild of the
+# table. `set` holds the new values; null means unknown, because no source was
+# found. HULL_FORM_TYPE and HULL_LIBRARY_REF follow from the type and length.
+# Lengths in metres, drafts in metres, displacement in tonnes, water depth in feet.
+schema_version: 1
+retrieved: '2026-12-19'
+corrections:
+  - rigs: [DEEPWATER ASGARD]
+    set: {RIG_TYPE: drillship}
+    source_url: https://www.deepwater.com/documents/RigSpecs/Deepwater%20Asgard.pdf
+    reason: The sheet calls it a DSME 12000 ultra-deepwater drillship, 238 x 42 m.
+  - rigs: [DIAMOND OCEAN BLACKHAWK]
+    set: {RIG_TYPE: drillship}
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-BlackHawk-Rig-Summary.pdf
+    reason: The sheet calls it an ultra-deepwater drillship, Gusto P10,000 design.
+  - rigs: [DIAMOND OCEAN BLACKHORNET]
+    set: {RIG_TYPE: drillship}
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-BlackHornet-Rig-Summary.pdf
+    reason: The sheet calls it an ultra-deepwater drillship, Gusto P10,000 design.
+  - rigs: [DIAMOND OCEAN BLACKLION]
+    set: {RIG_TYPE: drillship, DRAFT_M: 11.0}
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-BlackLion-Rig-Summary.pdf
+    reason: Ultra-deepwater drillship, Gusto P10,000 design. Operating draft is 36 ft (11.0 m), not 21 m.
+  - rigs: [DIAMOND OCEAN BLACKRHINO]
+    set:
+      RIG_TYPE: drillship
+      DATA_SOURCE_URL: https://noblecorp.com/rig/noble-blackrhino/
+    source_url: https://noblecorp.com/rig/noble-blackrhino/
+    reason: Noble lists it as a drillship, Gusto P10,000 design. The earlier sheet address returns 404.
+  - rigs: [MAERSK VIKING]
+    set: {RIG_TYPE: drillship, DISPLACEMENT_TONNES: null}
+    source_url: https://noblecorp.com/wp-content/uploads/2026/03/Noble-Viking-Rig-Summary.pdf
+    reason: Rig type on the sheet is drillship, 748 x 137.8 ft. It gives no displacement; 45,000 t was a semisubmersible default.
+  - rigs: [NOBLE FAYE KOZACK (FKA KHAMSIN)]
+    set: {RIG_TYPE: drillship, DISPLACEMENT_TONNES: null}
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-Faye-Kozack-Rig-Summary.pdf
+    reason: Rig type on the sheet is drillship, 748 x 137 ft. It gives no displacement; 16,000 t was a jack-up default.
+  - rigs: [Noble Courage]
+    set:
+      RIG_TYPE: semi_submersible
+      DATA_SOURCE_URL: https://noblecorp.com/rig/noble-courage/
+    source_url: https://noblecorp.com/rig/noble-courage/
+    reason: Rig type on the page is semisubmersible, 244 x 244 ft. The earlier sheet address returns 404.
+  - rigs: [Noble GreatWhite]
+    set:
+      RIG_TYPE: semi_submersible
+      DATA_SOURCE_URL: https://noblecorp.com/rig/noble-claus-bachmann/
+    source_url: https://noblecorp.com/rig/noble-claus-bachmann/
+    reason: Now named Noble Claus Bachmann. Rig type on the page is semisubmersible, main deck 315 x 255 ft. The earlier sheet address returns 404.
+  - rigs: [Noble Developer]
+    set:
+      RIG_TYPE: semi_submersible
+      DISPLACEMENT_TONNES: 53197.0
+      DATA_SOURCE_URL: https://noblecorp.com/rig/noble-developer/
+    source_url: https://noblecorp.com/rig/noble-developer/
+    reason: Rig type on the page is semisubmersible, DSS21 design, displacement 53,197 t. The earlier sheet address returns 404.
+  - rigs: [Noble Deliverer]
+    set:
+      RIG_TYPE: semi_submersible
+      DISPLACEMENT_TONNES: null
+      DATA_SOURCE_URL: https://noblecorp.com/wp-content/uploads/2026/05/Noble-Deliverer-Rig-Summary.pdf
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-Deliverer-Rig-Summary.pdf
+    reason: Rig type on the sheet is semisubmersible, DSS21 design. It gives no displacement; 105,000 t was a drillship default.
+  - rigs: [Noble Discoverer]
+    set:
+      RIG_TYPE: semi_submersible
+      DISPLACEMENT_TONNES: null
+      DATA_SOURCE_URL: https://noblecorp.com/wp-content/uploads/2026/05/Noble-Discoverer-Rig-Summary.pdf
+    source_url: https://noblecorp.com/wp-content/uploads/2026/05/Noble-Discoverer-Rig-Summary.pdf
+    reason: Rig type on the sheet is semisubmersible, DSS21 design. It gives no displacement; 105,000 t was a drillship default.
+  - rigs: [ABAN ABRAHAM]
+    set: {BEAM_M: null}
+    source_url: null
+    reason: A 136.55 m beam is not possible for a 148.74 m drillship. No published beam was found.
+  - rigs: [DEEPSEA  ATLANTIC]
+    set: {LOA_M: null, BEAM_M: null, DIMENSION_CONFIDENCE: null}
+    source_url: https://odfjelldrilling.com/rig/deepsea-atlantic
+    reason: 32.92 x 23.77 m cannot be the hull of a 57,200 t unit. The owner's page gives no length or beam.
+  - rigs: [DEEPSEA STAVANGER]
+    set: {LOA_M: null, BEAM_M: null, DIMENSION_CONFIDENCE: null}
+    source_url: https://odfjelldrilling.com/rig/deepsea-stavanger
+    reason: 32.92 x 23.77 m cannot be the hull of a 57,200 t unit. The owner's page gives no length or beam.
+  - rigs: [NOBLE DANNY ADKINS, NOBLE JIM DAY]
+    set: {LOA_M: null, BEAM_M: null}
+    source_url: null
+    reason: A 12.04 m beam is not possible for these semisubmersibles. No owner's sheet was found, and the vessel registers disagree.
+  - rigs: [SCARABEO 5]
+    set:
+      WATER_DEPTH_RATING_FT: 6562.0
+      DATA_SOURCE_URL: https://report.eni.com/factbook-2013/en/business-segments/engineering-construction/drilling-vessels.html
+    source_url: https://report.eni.com/factbook-2013/en/business-segments/engineering-construction/drilling-vessels.html
+    reason: The owner's 2013 factbook gives a maximum water depth of 2,000 m (6,562 ft).
+  - rigs: [SCARABEO 8]
+    set:
+      WATER_DEPTH_RATING_FT: 10007.0
+      DATA_SOURCE_URL: https://www.havtil.no/en/supervision/acknowledgements-of-compliance/granted/scarabeo-8-saipem/
+    source_url: https://www.havtil.no/en/supervision/acknowledgements-of-compliance/granted/scarabeo-8-saipem/
+    reason: The Norwegian regulator gives 70 to 3,050 m (10,007 ft). The old 1,969 ft was the moored depth only.
