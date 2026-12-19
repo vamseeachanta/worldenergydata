@@ -1,0 +1,13 @@
+{
+  "invented": true,
+  "region": "invented_region",
+  "water_depth_m": 1500,
+  "development_type": "subsea",
+  "host_type": "floating",
+  "wells": 2,
+  "subsea_trees": 2,
+  "surf_km": 3,
+  "peak_boepd": 20000,
+  "field_life_years": 20,
+  "money_year": 2026
+}

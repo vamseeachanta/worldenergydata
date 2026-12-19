@@ -54,6 +54,7 @@ COLUMNS = (
     "retrieved",
     "item_involved",
     "item_source_text",
+    "report_url",
 )
 
 
@@ -80,6 +81,7 @@ class EquipmentFailureRow:
     retrieved: str = ""
     item_involved: str = NOT_STATED
     item_source_text: str = ""
+    report_url: str = ""  # BSEE investigation report(s), from the report index
 
     def as_record(self) -> dict:
         return asdict(self)

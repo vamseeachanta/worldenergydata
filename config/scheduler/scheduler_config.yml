@@ -30,6 +30,17 @@ jobs:
     # Monthly pull of every public HSE source in config/hse/monthly_sources.yml
     # (raw files and manifests live on external storage, not in git).
 
+  - name: boem_lease_refresh
+    interval: monthly
+    day: 3
+    time: "03:45"
+    enabled: true
+    output_dir: data/modules/bsee/boem_lease_raw
+    # Monthly pull of the four BOEM raw lease archives behind
+    # worldenergydata.bsee.boem_lease_history.lease_history (#1927).
+    # Validated before writing; each run is a timestamped folder with a
+    # manifest. About 12 MB per run; raw files stay out of git.
+
   - name: sodir_refresh
     interval: daily
     time: "03:00"

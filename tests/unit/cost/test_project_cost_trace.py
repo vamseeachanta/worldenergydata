@@ -238,6 +238,7 @@ def test_output_rejects_tampered_result(tmp_path):
         write_trace_outputs(replace(result, events=result.events * 2), tmp_path)
 
 
+@pytest.mark.slow
 def test_builder_cli_writes_readable_outputs_and_protects_inputs(tmp_path):
     """CLI output counts must equal an independent union of input project names."""
     import os

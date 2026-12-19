@@ -30,6 +30,10 @@ _JOB_SPECS: tuple[tuple[str, str], ...] = (
     ("bsee_refresh", "worldenergydata.scheduler.jobs.bsee_refresh.BseeRefreshJob"),
     ("hse_refresh", "worldenergydata.scheduler.jobs.hse_refresh.HseRefreshJob"),
     (
+        "boem_lease_refresh",
+        "worldenergydata.scheduler.jobs.boem_lease_refresh.BoemLeaseRefreshJob",
+    ),
+    (
         "hse_sources_refresh",
         "worldenergydata.scheduler.jobs.hse_sources_refresh.HseSourcesRefreshJob",
     ),

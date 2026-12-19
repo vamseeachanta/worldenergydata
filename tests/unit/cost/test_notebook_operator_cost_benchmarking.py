@@ -8,6 +8,7 @@ from pathlib import Path
 from runpy import run_path
 
 import pandas as pd
+import pytest
 
 
 def test_notebook_exposes_tabular_views_with_citations(tmp_path, monkeypatch):
@@ -43,6 +44,7 @@ def test_notebook_exposes_tabular_views_with_citations(tmp_path, monkeypatch):
         }
 
 
+@pytest.mark.slow
 def test_notebook_runs_and_matches_committed_facts(tmp_path):
     root = Path(__file__).resolve().parents[3]
     result = subprocess.run(
