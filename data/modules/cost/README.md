@@ -16,6 +16,7 @@ frozen assumption set rather than a sourced, time-varying basis.
 | `curated/sanctioned_projects.csv` | Deepwater projects with disclosed FID CAPEX and scope — the **top-down anchor** the bottom-up component series is cross-checked against. |
 | `curated/COST_COMPONENT_TIMESERIES.md` | Provenance doc for the component series. |
 | `curated/SANCTIONED_PROJECTS.md` | Provenance doc for the project table. |
+| `staging/<region>-2016-2026.csv` | Sanctioned-project cost register 2016-2026 in four region tranches (Americas, Asia-Pacific/Caspian, Europe, Africa/Middle East), with cost-driving quantities. Loaded and checked by `worldenergydata.cost.sanctioned_register`; see the [schema](../../../docs/modules/cost/SANCTIONED_REGISTER_2016_2026.md). |
 | `curated/sanctioned_project_cost_years.csv` | Reviewed statement/historical cost-year decisions with verbatim held evidence. |
 | `curated/sanctioned_projects_2026.csv` | **Derived view**, not a disclosure input: original nominal fields plus 2026 USD, index path, factor, trace and input digests; separate sanctioned and actual/revised rows. |
 | `curated/project_field_crosswalk.csv` | Cost project locators linked to held field-development catalog IDs, or explicit unmatched reasons. |

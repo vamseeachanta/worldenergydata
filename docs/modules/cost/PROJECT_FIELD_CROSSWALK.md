@@ -76,10 +76,10 @@ is JSON with the following keys:
 
 Table 1. Evidence fields are revalidated against the inventory and linked ID.
 
-The held snapshot contains 227 projects, with 9 mapped and 218 explained
-(227/227 accounted for, exceeding the issue's 90% mapped-or-explained criterion).
-The 43 Asia-Pacific and Caspian staging projects and the 66 Europe staging
-projects are all explained with the reason class "Outside catalog scope
+The held snapshot contains 268 projects, with 9 mapped and 259 explained
+(268/268 accounted for, exceeding the issue's 90% mapped-or-explained criterion).
+The 43 Asia-Pacific and Caspian staging projects, the 66 Europe staging
+projects and the 41 Africa and Middle East staging projects are all explained with the reason class "Outside catalog scope
 (non-GoM)"; none receives a catalog ID. Of the 33 Americas staging projects,
 14 outside the Gulf of Mexico carry the same reason class. The 16 Mexico
 projects carry "Outside catalog scope (Mexican Gulf of Mexico; catalog holds US
@@ -114,8 +114,8 @@ Inventory includes all PROJECT- or PROJECT_ID-bearing CSVs recursively under
 `data/modules/cost/curated/` and `staging/`, excluding exactly the crosswalk
 itself. Other CSVs do not add projects. The four current register tables
 (sanctions, awards, statements, revisions) are required. Malformed CSVs fail
-loudly. Staging currently holds the Asia-Pacific and Caspian, Europe and
-Americas tranches; adding or removing a staging project intentionally requires
+loudly. Staging currently holds the Asia-Pacific and Caspian, Europe, Americas
+and Africa and Middle East tranches; adding or removing a staging project intentionally requires
 reconciliation and manifest refresh in the same change.
 
 This inventory rule includes `sanctioned_projects_2026.csv` (a derived
