@@ -142,7 +142,10 @@ dev = [
 ]
 test = [
     "jsonschema>=4.0.0,<5.0",
+    # The F821 scan tests run the real tool; the NPV tests use the benchmark fixture.
+    "flake8>=7.4.1",
     "pytest>=9.2.0",
+    "pytest-benchmark>=5.1.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.16.0",
