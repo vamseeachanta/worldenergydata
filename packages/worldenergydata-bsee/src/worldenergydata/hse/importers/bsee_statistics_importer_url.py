@@ -26,10 +26,11 @@ class BSEEStatisticsImporterURL(BSEEStatisticsImporter):
         - Aggregated safety statistics and incident counts
         - Updated regularly by BSEE
 
-    TODO: The exact raw data download URL for incident statistics should be
-        confirmed from the BSEE data portal. The current URL follows the
-        standard BSEE naming convention. Production data (ProductionRawData.zip)
-        is NOT the correct source for safety statistics.
+    The download address below served a web page, not a zip, on 2026-11-12 and
+    2026-12-18, so this importer has no working source. BSEE publishes yearly
+    totals instead, without the operator and facility fields this importer needs:
+    see ``worldenergydata.hse.incident_statistics`` and
+    ``data/modules/hse/incident_statistics/annual_counts.csv``.
 
     Usage:
         importer = BSEEStatisticsImporterURL(db_session)

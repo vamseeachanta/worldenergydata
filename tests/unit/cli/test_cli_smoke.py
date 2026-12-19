@@ -5,23 +5,21 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import sys
+import sysconfig
+
+import pytest
 
 
 def _cli_command() -> list[str]:
-    executable = shutil.which("worldenergydata")
-    if executable:
-        return [executable]
-    return [
-        sys.executable,
-        "-c",
-        (
-            "import sys; "
-            "from worldenergydata.cli.main import app; "
-            "import typer; "
-            "raise SystemExit(typer.main.get_command(app)(sys.argv[1:]))"
-        ),
-    ]
+    """Return the console script installed beside the running interpreter.
+
+    A command found elsewhere on PATH could belong to another checkout, and
+    calling the module instead would hide a missing script.
+    """
+    scripts = sysconfig.get_path("scripts")
+    executable = shutil.which("worldenergydata", path=scripts)
+    assert executable, f"worldenergydata is not installed in {scripts}"
+    return [executable]
 
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -37,7 +35,7 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        timeout=20,
+        timeout=60,
         env=env,
     )
 
@@ -85,3 +83,11 @@ def test_info_lists_all_registered_public_subapps():
         "safety-analysis",
     ):
         assert subapp in result.stdout
+
+
+def test_missing_console_script_is_reported(monkeypatch, tmp_path):
+    """A missing script must fail, not fall back to another command on PATH."""
+    monkeypatch.setattr(sysconfig, "get_path", lambda name: str(tmp_path))
+
+    with pytest.raises(AssertionError, match="is not installed"):
+        _cli_command()

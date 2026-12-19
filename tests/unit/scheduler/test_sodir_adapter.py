@@ -95,6 +95,8 @@ def test_fetches_current_sodir_featureserver_contract(mock_cls, job, config):
             "where": "1=1",
             "outFields": "*",
             "returnGeometry": "false",
+            "orderByFields": "OBJECTID ASC",
+            "resultOffset": 0,
             "resultRecordCount": 1000,
             "f": "json",
         },
@@ -156,7 +158,7 @@ def test_writes_parquet_files(mock_cls, job, config, tmp_path):
 
 @patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
 def test_partial_failure_continues(mock_cls, job, config, tmp_path):
-    """On API error for one endpoint, adapter logs warning and continues."""
+    """One failed endpoint keeps the others but the run is not a success."""
 
     def _partial_fail(endpoint, params=None):
         table = params.get("table") if params else None
@@ -172,8 +174,11 @@ def test_partial_failure_continues(mock_cls, job, config, tmp_path):
 
     result = job.run(config)
 
-    # Still succeeds overall (partial)
-    assert result.status == "success"
+    assert result.status == "failure"
+    assert "wellbores" in result.error_msg
+    assert result.records_updated == len(FAKE_BLOCKS) + len(FAKE_FIELDS)
+    # No freshness signal for an incomplete set
+    assert not (tmp_path / "_metadata.json").exists()
     # Blocks and fields written
     assert (tmp_path / "sodir_blocks.parquet").exists()
     assert (tmp_path / "sodir_fields.parquet").exists()
@@ -216,3 +221,85 @@ def test_records_updated_counts_all_rows(mock_cls, job, config):
 
     expected_total = len(FAKE_BLOCKS) + len(FAKE_WELLBORES) + len(FAKE_FIELDS)
     assert result.records_updated == expected_total
+
+
+# ---------------------------------------------------------------------------
+# Test 6: whole tables are read, page by page
+# ---------------------------------------------------------------------------
+
+
+def _paged_get(total, calls=None):
+    """Serve ``total`` rows per layer the way ArcGIS pages them."""
+
+    def _get(endpoint, params=None):
+        if calls is not None:
+            calls.append(dict(params))
+        start = params["resultOffset"]
+        stop = min(start + params["resultRecordCount"], total)
+        return {
+            "features": [{"attributes": {"OBJECTID": i}} for i in range(start, stop)],
+            "exceededTransferLimit": stop < total,
+        }
+
+    return _get
+
+
+@patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
+def test_reads_every_page(mock_cls, job, config, tmp_path):
+    """A layer larger than one reply is stored whole, each row once."""
+    mock_cls.return_value.get.side_effect = _paged_get(2345)
+
+    result = job.run(config)
+
+    assert result.status == "success"
+    df = pd.read_parquet(tmp_path / "sodir_wellbores.parquet")
+    assert df["OBJECTID"].tolist() == list(range(2345))
+    assert result.records_updated == 2345 * len(SODIR_DATASETS)
+
+
+@patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
+def test_explicit_limit_stops_early(mock_cls, job, config, tmp_path):
+    calls = []
+    mock_cls.return_value.get.side_effect = _paged_get(2345, calls)
+
+    result = job.run({**config, "max_records": 1200})
+
+    assert result.status == "success"
+    assert len(pd.read_parquet(tmp_path / "sodir_blocks.parquet")) == 1200
+    assert [c["resultRecordCount"] for c in calls[:2]] == [1000, 200]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"error": {"code": 400, "message": "Invalid query"}},
+        {"features": [], "exceededTransferLimit": True},
+        {"features": []},
+    ],
+)
+@patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
+def test_error_or_empty_reply_is_a_failure(mock_cls, job, config, tmp_path, reply):
+    """A failed query inside HTTP 200 must not pass as a refresh."""
+    mock_cls.return_value.get.return_value = reply
+
+    result = job.run(config)
+
+    assert result.status == "failure"
+    assert not list(tmp_path.glob("*.parquet"))
+
+
+@patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
+def test_endless_paging_is_a_failure(mock_cls, job, config, monkeypatch):
+    monkeypatch.setattr("worldenergydata.scheduler.jobs.sodir_refresh._MAX_PAGES", 3)
+    mock_cls.return_value.get.side_effect = _paged_get(10**9)
+
+    assert job.run(config).status == "failure"
+
+
+@patch("worldenergydata.scheduler.jobs.sodir_refresh.SodirAPIClient")
+def test_nonpositive_limit_is_rejected(mock_cls, job, config):
+    result = job.run({**config, "max_records": 0})
+
+    assert result.status == "failure"
+    assert result.retryable is False
+    mock_cls.return_value.get.assert_not_called()

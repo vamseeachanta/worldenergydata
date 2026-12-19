@@ -1,5 +1,5 @@
 {
-  "revision": "2",
+  "revision": "3",
   "summary": {
     "api12": "177114156300",
     "record_count": 109,
@@ -27,6 +27,11 @@
       "revision": "2",
       "date": "2026-10-18",
       "change": "Refresh the method digest after optional borehole-date handling; station results are unchanged"
+    },
+    {
+      "revision": "3",
+      "date": "2026-12-18",
+      "change": "Refresh the method digest after repeated and incomplete stations are handled; station results are unchanged"
     }
   ],
   "source": {
@@ -89,11 +94,11 @@
     "stations.csv": "fca147bb9eab935d36825f987964f23e6d5aa51bbbcf506fa3ddb1d8496a7790",
     "source.json": "19c9a815c3939e0902fff150ace53a740f4450f5c7b07b3f8051a7c2d2f46554",
     "criteria.json": "bb04abbb7f60c354b150bea768fd07cc294ea69cf00510dba809fe1382140801",
-    "revision.json": "2381fe625f89da6e4e67b733c0cba0f9903f59270c9ef2937352229bc66cb9da",
+    "revision.json": "b28f9928f06ca1e59dd72ec02ff0a50fc9fe637db5720f1c94bfab87c711d474",
     "execution.json": "1f1d4ec32f1a07676c986dbf93ab273b7f046e251fdeec34afb71a5ef980f9ca"
   },
   "method_digests": {
-    "well_api12.py": "f5509b06db7675876b8ac1b54a9feacc87d26934cd38bccf9fd819f748680f26",
+    "well_api12.py": "a3626c92f7bf81df0f45e862b1b68fc4949463e807583479f0b340fedde40f79",
     "directional_survey_validation.py": "51c216340056db0028a7ad787bd89690ef16c3671dc0af828561da4db34fbe3f"
   },
   "datum": {

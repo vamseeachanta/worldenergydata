@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "record_count": 161,
+  "record_count": 163,
   "crane_rating_count": 20,
   "source_count": 31,
   "sources": {
@@ -323,8 +323,8 @@
   },
   "files": {
     "construction_evidence.json": {
-      "sha256": "9e4f89c63c8d1a6290525c41af6641683d92751c1cf558355506a805e85cd383",
-      "size_bytes": 161076
+      "sha256": "dff931c9c00f4228abb068e4ea45fb4d00274e83438e7b23b82d6eb3e3fd4581",
+      "size_bytes": 162078
     },
     "construction_crane_ratings.csv": {
       "sha256": "60f8ce1f1f5c6405080ad448bbe4948ff9e7cb3b5af04a399681fe7492f63d42",

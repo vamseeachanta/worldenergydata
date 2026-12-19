@@ -150,3 +150,20 @@ class TestLowerTertiaryFieldInputs:
             expected_project_npv, rel=1e-6
         )
         assert summary["Field"] == "Sample Field"
+
+    def test_summary_reports_oil_gas_and_boe_in_stated_units(self, econ_config):
+        monthly = pd.DataFrame(
+            {
+                "date": pd.to_datetime(["2024-01-01", "2024-02-01"]),
+                "oil_bbl": [2_000_000.0, 1_000_000.0],
+                "gas_mcf": [4_000_000.0, 2_000_000.0],
+            }
+        )
+        profile = {"first_oil": "2024-01-01", "capex": {"total_mm_usd": 150.0}}
+
+        summary = summarize_field_financials(monthly, profile, econ_config)
+
+        assert summary["Oil (MMBO)"] == pytest.approx(3.0)
+        assert summary["Gas (BCF)"] == pytest.approx(6.0)  # 6 million Mcf
+        # 6 Mcf per boe: 3 MMbbl + 6 Bcf / 6 = 4 MMboe
+        assert summary["BOE (MMBOE)"] == pytest.approx(4.0)

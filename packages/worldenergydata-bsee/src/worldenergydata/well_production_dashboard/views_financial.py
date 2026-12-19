@@ -29,9 +29,9 @@ class EconomicMetricsCalculator:
         gas_production: np.ndarray,
         gas_price: np.ndarray,
     ) -> np.ndarray:
-        """Calculate total revenue from production."""
+        """Calculate revenue in $ from oil (bbl, $/bbl) and gas (mcf, $/mcf)."""
         oil_revenue = oil_production * oil_price
-        gas_revenue = gas_production * gas_price / 1000  # Convert mcf to $
+        gas_revenue = gas_production * gas_price
         return oil_revenue + gas_revenue
 
     def calculate_npv(

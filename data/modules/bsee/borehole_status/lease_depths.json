@@ -1,0 +1,28 @@
+{
+  "source": "reports/lower_tertiary/lifecycle/_explorer.json",
+  "source_revision": "b0cbf89882a097f930843b9e868a50c2fba2dacc",
+  "source_sha256": "cf9778d579d74360553b787273bb0d5ba79ea88082a0d4624e1f9d47f4213566",
+  "basis": "Retained per-lease water depths from the committed poster landman panels; originally attributed there to the lease workbook. Feet, not metres.",
+  "water_depth_ft": {
+    "G16942": 5190,
+    "G31751": 5080,
+    "G31752": 5080,
+    "G16965": 8200,
+    "G16997": 8900,
+    "G17015": 6820,
+    "G17016": 6820,
+    "G18745": 6820,
+    "G18753": 6820,
+    "G20394": 6820,
+    "G21245": 7240,
+    "G20351": 7335,
+    "G19555": 5860,
+    "G25792": 5860,
+    "G30876": 5840,
+    "G32460": 4230,
+    "G25232": 5840,
+    "G31938": 5800,
+    "G17001": 9525,
+    "G25782": 4130
+  }
+}

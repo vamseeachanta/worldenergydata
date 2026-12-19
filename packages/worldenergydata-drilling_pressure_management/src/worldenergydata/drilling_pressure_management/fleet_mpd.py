@@ -1,6 +1,6 @@
 """
 ABOUTME: MPD capability flags for drillship and semisubmersible fleets.
-ABOUTME: Covers Valaris, Transocean, Noble contractor fleets.
+ABOUTME: Covers the Transocean (with the former Valaris rigs) and Noble fleets.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ class RigMPDCapability:
 
     rig_name: str
     rig_type: str  # "drillship" | "semisubmersible" | "jackup"
-    contractor: str  # "Valaris" | "Transocean" | "Noble" | "Diamond" | etc.
+    contractor: str  # owner today, e.g. "Transocean" | "Noble"
     mpd_capable: bool
     mpd_system: Optional[str]  # system_id from MPD_SYSTEMS or None
     mpd_manufacturer: Optional[str]
@@ -27,11 +27,11 @@ class RigMPDCapability:
 
 
 FLEET_MPD_DATA: list[RigMPDCapability] = [
-    # --- Valaris fleet ---
+    # --- Former Valaris fleet: Transocean bought Valaris on 1 December 2026 ---
     RigMPDCapability(
         rig_name="VALARIS DS-12",
         rig_type="drillship",
-        contractor="Valaris",
+        contractor="Transocean",
         mpd_capable=True,
         mpd_system="safekick_mpd",
         mpd_manufacturer="Safekick (Halliburton)",
@@ -42,7 +42,7 @@ FLEET_MPD_DATA: list[RigMPDCapability] = [
     RigMPDCapability(
         rig_name="VALARIS DS-8",
         rig_type="drillship",
-        contractor="Valaris",
+        contractor="Transocean",
         mpd_capable=True,
         mpd_system="microflux_weatherford",
         mpd_manufacturer="Weatherford International",
@@ -53,7 +53,7 @@ FLEET_MPD_DATA: list[RigMPDCapability] = [
     RigMPDCapability(
         rig_name="VALARIS DS-4",
         rig_type="drillship",
-        contractor="Valaris",
+        contractor="Transocean",
         mpd_capable=False,
         mpd_system=None,
         mpd_manufacturer=None,
@@ -64,13 +64,13 @@ FLEET_MPD_DATA: list[RigMPDCapability] = [
     RigMPDCapability(
         rig_name="VALARIS DPS-5",
         rig_type="semisubmersible",
-        contractor="Valaris",
+        contractor="Valaris (retired)",
         mpd_capable=False,
         mpd_system=None,
         mpd_manufacturer=None,
         mpd_certification_year=None,
         deepwater_capable=True,
-        notes="8,000 ft semisubmersible; no MPD fitted",
+        notes="8,000 ft semisubmersible; no MPD fitted; retired February 2025",
     ),
     # --- Transocean fleet ---
     RigMPDCapability(

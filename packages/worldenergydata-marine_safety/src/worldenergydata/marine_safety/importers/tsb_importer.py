@@ -25,11 +25,11 @@ logger = get_logger(__name__)
 class TSBImporter(BaseImporter):
     """Import Canadian TSB marine occurrence data."""
 
-    # Map TSB occurrence types to our IncidentType enum
+    # Map TSB event types (AccIncTypeDisplayEng) to our IncidentType enum.
+    # OccTypeDisplayEng holds the occurrence class (Accident, Incident,
+    # Serious incident), which says nothing about the event, so it is not
+    # mapped (#2382: every "Accident" used to become a collision).
     INCIDENT_TYPE_MAPPINGS = {
-        "accident": "collision",
-        "incident": "other",
-        "serious incident": "fire",
         "grounding": "grounding",
         "collision": "collision",
         "capsizing": "capsizing",
@@ -167,12 +167,11 @@ class TSBImporter(BaseImporter):
         return occno
 
     def _determine_incident_type(self, raw_record: Dict[str, Any]) -> str:
-        """Determine incident type from occurrence and accident type fields."""
-        occ_type = raw_record.get("OccTypeDisplayEng", "").strip().lower()
-        acc_type = raw_record.get("AccIncTypeDisplayEng", "").strip().lower()
+        """Determine incident type from the event type field only."""
+        acc_type = (raw_record.get("AccIncTypeDisplayEng") or "").strip().lower()
 
         for key_word, mapped_type in self.INCIDENT_TYPE_MAPPINGS.items():
-            if key_word in occ_type or key_word in acc_type:
+            if key_word in acc_type:
                 return mapped_type
         return "other"
 

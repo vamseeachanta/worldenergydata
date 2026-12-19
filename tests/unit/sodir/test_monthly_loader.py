@@ -1,5 +1,6 @@
 """Tests for SODIR monthly production loader."""
 
+import math
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -19,7 +20,8 @@ class TestConversionConstants:
         assert SM3_TO_BBL == 6.2898
 
     def test_msm3_to_mcf_conversion_factor(self):
-        assert MSM3_TO_MCF == 35.3147
+        # 1 Sm3 is 35.3147 cubic feet, so 1e6 Sm3 is 35,314.7 thousand cubic feet.
+        assert MSM3_TO_MCF == pytest.approx(35_314.7)
 
 
 class TestMonthlyProductionLoader:
@@ -139,7 +141,7 @@ class TestMonthlyProductionLoader:
     def test_convert_gas_msm3_to_mcf(self, loader):
         msm3_value = 1.0  # 1 million Sm3
         mcf = loader.convert_msm3_to_mcf(msm3_value)
-        assert mcf == pytest.approx(35.3147)
+        assert mcf == pytest.approx(35_314.7)
 
     def test_convert_sm3_to_bbl_zero(self, loader):
         assert loader.convert_sm3_to_bbl(0.0) == 0.0
@@ -214,6 +216,8 @@ class TestMonthlyProductionLoader:
         }
         df = loader_with_client.load_field_production("EDVARD GRIEG")
         assert "gas_mcf" in df.columns
+        # 0.12 billion Sm3 = 120 million Sm3
+        assert df["gas_mcf"].iloc[0] == pytest.approx(120 * 35_314.7)
 
     def test_load_production_empty_response(self, loader_with_client):
         loader_with_client.api_client.get.return_value = {"data": []}
@@ -221,12 +225,34 @@ class TestMonthlyProductionLoader:
         assert isinstance(df, pd.DataFrame)
         assert len(df) == 0
 
-    def test_parse_raw_record_handles_missing_fields(self, loader):
+    @pytest.mark.parametrize("value", [None, "", "n/a", "nan", float("inf")])
+    def test_parse_raw_record_keeps_unusable_volume_unknown(self, loader, value):
         record = loader.parse_raw_record(
-            {"fldName": "TEST", "prfYear": 2020, "prfMonth": 1}
+            {
+                "fldName": "TEST",
+                "prfYear": 2020,
+                "prfMonth": 1,
+                "prfPrdOilNetMillSm3": value,
+                "prfPrdGasNetBillSm3": 0,
+            }
         )
-        assert record["oil_sm3"] == 0.0
-        assert record["gas_sm3"] == 0.0
+        assert math.isnan(record["oil_sm3"])
+        assert math.isnan(record["ngl_sm3"])  # key not in the record
+        assert record["gas_sm3"] == 0.0  # a reported zero stays zero
+
+    @pytest.mark.parametrize("missing", ["prfYear", "prfMonth"])
+    def test_parse_raw_record_needs_a_period(self, loader, missing):
+        raw = {"fldName": "TEST", "prfYear": 2020, "prfMonth": 1}
+        raw[missing] = None
+        with pytest.raises(ValueError, match="no prfYear or prfMonth"):
+            loader.parse_raw_record(raw)
+
+    def test_unknown_volume_stays_unknown_after_conversion(self, loader_with_client):
+        loader_with_client.api_client.get.return_value = {
+            "data": [{"fldName": "TEST", "prfYear": 2020, "prfMonth": 1}]
+        }
+        df = loader_with_client.load_all_production()
+        assert df[["oil_bbl", "gas_mcf"]].isna().all(axis=None)
 
     def test_cache_key_generation(self, loader_with_client):
         key = loader_with_client._cache_key("EDVARD GRIEG")

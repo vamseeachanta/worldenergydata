@@ -292,30 +292,37 @@ modules:
       path: data/modules/bsee/current/wells/well_data.csv
       format: csv
       domain: drilling
-      size_bytes: 4135645
-      row_count: 57281
+      size_bytes: 10983370
+      row_count: 57533
       columns:
       - API_WELL_NUMBER
       - WELL_NAME
-      - WATER_DEPTH
-      - SURF_LATITUDE
       - WELL_NAME_SUFFIX
+      - BOTM_LEASE_NUMBER
+      - BOTM_AREA_CODE
+      - BOTM_BLOCK_NUMBER
       - COMPANY_NAME
-      - BOTM_FLD_NAME_CD
       - WELL_SPUD_DATE
-      - TOTAL_DEPTH_DATE
       - BH_TOTAL_MD
       - WELL_BORE_TVD
+      - WELL_TD_SS
+      - RKB_ELEVATION
       - WELL_BP_ST_KICKOFF_MD
+      - TOTAL_DEPTH_DATE
       - BOREHOLE_STAT_DT
+      - WELL_TYPE_CODE
       - BOREHOLE_STAT_CD
       - CASING_CUT_CODE
+      - WATER_DEPTH
       - UNDWTR_COMP_STUB
+      - SURF_LEASE_NUMBER
+      - SURF_LATITUDE
       - SURF_LONGITUDE
       - BOTM_LATITUDE
       - BOTM_LONGITUDE
+      - REGION_CODE
       update_frequency: quarterly
-      source_url: https://www.data.bsee.gov/Well/Files/APDRawData.zip
+      source_url: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
       last_modified: '2025-07-31'
       description: null
       last_refreshed: null
@@ -5656,20 +5663,6 @@ modules:
     path: data/modules/wind
     domains:
     - renewable
-    datasets:
-    - name: uswtdb_v3_2_20201014_codebook
-      path: data/modules/wind/uswtdb_v3_2_20201014_codebook.xlsx
-      format: xlsx
-      domain: renewable
-      size_bytes: 15779
-      row_count: null
-      columns: null
-      update_frequency: annual
-      source_url: null
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
+    datasets: []
     binary_stores: []
     documentation: {}

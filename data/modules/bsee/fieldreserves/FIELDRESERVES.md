@@ -4,22 +4,22 @@ Refs [issue 855](https://github.com/vamseeachanta/worldenergydata/issues/855),
 [issue 847](https://github.com/vamseeachanta/worldenergydata/issues/847) and
 [issue 844](https://github.com/vamseeachanta/worldenergydata/issues/844).
 
-The 2023 vintage names are verified against the
-[annual listing](https://www.data.boem.gov/Main/HtmlPage.aspx?page=estimated2023).
+The 2024 vintage names are verified against the
+[annual listing](https://www.data.boem.gov/Main/HtmlPage.aspx?page=estimated2024).
 The current production-master and Appendix B names are verified against the
 [family listing](https://www.data.boem.gov/Main/FieldReserves.aspx).
 Retrieval instants, source sizes and SHA-256 digests are recorded in
 `manifest.json`: all ten records, including the production-master and Appendix B
 definition pages, are emitted by the fetch code with observed HTTP statuses.
-The four archive digests match the earlier retrieval underlying the row counts.
+The row counts below come from the same retrieval (18 December 2026).
 The originals remain in the
 caller-configured cache. No original archive or full curated table is in Git.
 
 | Archive | Verified content | Disposition |
 |---|---|---|
-| `2023 Hist.zip` | `2023 HIST/2023 OFFLDHIST.xlsx`, sheet `2023 OFFLDHIST`; also an Access copy | Typed history loader; 42,044 rows and 1,336 fields at retrieval |
-| `mastproddelimit.zip` | Headerless ten-column `mastproddelimit.txt` | Typed production-master loader; 4,044 field-lease rows at retrieval |
-| `2023 FldMoPro.zip` | Only `2023 FldMoPro/2023 FldMoProd.accdb` | Fetch-only; monthly typed loader is unfulfilled pending an Access decoder |
+| `2024 Hist.zip` | `2024 HIST/2024  Reserve History for Fields - GOA OCS Region, December 31, 2024.xlsx`, sheet `2024 OFFLDHIST`; also PDF and Access copies | Typed history loader; 43,386 rows and 1,343 fields at retrieval |
+| `mastproddelimit.zip` | Headerless ten-column `mastproddelimit.txt` | Typed production-master loader; 4,048 field-lease rows at retrieval |
+| `2024 FldMoProd.zip` | Only `2024 FldMoPro/2024 FldMoProd.accdb` | Fetch-only; monthly typed loader is unfulfilled pending an Access decoder |
 | `appendbdelimit.zip` | Five-column `appendbdelimit.txt` | Typed lease-to-field index with archive provenance; no reserves or reservoir quantities |
 
 Table 1. Archive classifications are based on downloaded content.
@@ -44,9 +44,10 @@ The master grain is **field and lease**, with cumulative production and a
 first-production month. It is not a monthly field production time series.
 Oil/condensate are labelled STB and gas MCF on the
 [master definition page](https://www.data.boem.gov/Main/HtmlPage.aspx?page=fieldNames2).
-Water units are not stated there. The history workbook headers do not state
-oil/gas units; source values are retained without conversion. Unit qualification
-is required before those values enter calculations.
+Water units are not stated there. The sheet the history loader reads has no
+units. The formatted `Sheet1` of the same 2024 workbook holds the same values in
+every row and states oil and BOE in bbl and gas in Mcf. Source values are
+retained without conversion.
 
 At retrieval the master contains eight `################` cells across three
 columns. Their numerical values and the cause of the markers are not established.
@@ -97,6 +98,6 @@ none are excerpts of downloaded records. `synthetic_manifest.json` is regenerate
 from their bytes and fixed retrieval metadata, and compared in an offline test.
 
 Remaining scope: Access decoding and monthly schema qualification; vintages
-2001–2022; consumers in issue 844; oil/gas unit qualification for history and water
-unit qualification for the production master. Appendix B classification is
+2001–2023; consumers in issue 844; water unit qualification for the production
+master. Appendix B classification is
 settled and typed curation is supported; downstream joins remain separate work.

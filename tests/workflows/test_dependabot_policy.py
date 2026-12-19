@@ -103,6 +103,7 @@ def selector():
     return module
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "path,domain",
     [
@@ -119,13 +120,22 @@ def test_domain_changes_select_only_their_domain_and_shared_contracts(
 
     The expected set is written out from the path's domain and the existing
     selector contract; the implementation does not supply the expected value.
+    Pull requests use the fast gate. The full selection of a source change also
+    runs the tests of the packages that import it (#2263): the scheduler
+    refreshes both example domains, so its shard joins them.
     """
-    matrix = selector.to_matrix([path], ROOT)
-    assert matrix["scope"] == "modules"
-    assert {shard["name"] for shard in matrix["include"]} == {
+    fast = selector.to_matrix([path], ROOT, fast=True)
+    assert fast["scope"] == "modules"
+    assert {shard["name"] for shard in fast["include"]} == {
         "_always",
         f"unit-{domain}",
     }
+    full = selector.to_matrix([path], ROOT)
+    assert full["scope"] == "modules"
+    expected = {"_always", f"unit-{domain}"}
+    if not path.startswith("tests/"):
+        expected.add("unit-scheduler")
+    assert {shard["name"] for shard in full["include"]} == expected
 
 
 @pytest.mark.parametrize("path", ["pyproject.toml", "uv.lock"])

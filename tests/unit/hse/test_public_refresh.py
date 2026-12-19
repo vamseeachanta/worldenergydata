@@ -649,3 +649,83 @@ def test_years_cover_source_window_when_drill_is_sparse(case):
 )
 def test_analyst_severity_precedence(text, label):
     assert refresh._severity(text) == label
+
+
+def read_table(cfg, name):
+    out = Path(cfg["output_dir"])
+    with (out / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    return rows, json.loads((out / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def test_annual_counts_by_severity_proxy_flag_the_download_year(case):
+    """Hand count: one record in 2020, two in 2021 and one in 2022 (#1682)."""
+    cfg, raw, manifest = case
+    edit_rows(cfg, raw, manifest, lambda r: r[3].update(DATE_OCCURRED="4/5/2026"))
+    refresh.analyze(cfg)
+    rows, payload = read_table(cfg, refresh.ANNUAL)
+    assert rows == [
+        list(refresh.ANNUAL_COLUMNS),
+        ["2020", "major", "1", "false"],
+        ["2021", "injury_lost_time", "1", "false"],
+        ["2021", "serious", "1", "false"],
+        # Downloaded on 1 October 2026, so 2026 is not a full year.
+        ["2026", "other", "1", "true"],
+    ]
+    assert payload["unit"] == "count"
+    assert payload["coverage"] == ["1900-01-01", "2026-10-01"]
+    assert payload["downloaded_at"] == "2026-10-01T00:00:00Z"
+    assert payload["source_sha256"] == manifest["files"][0]["sha256"]
+    assert [list(map(str, row.values())) for row in payload["values"]] == rows[1:]
+
+
+def test_quality_table_lists_kept_records_after_a_good_refresh(case):
+    """The fourth row, "Wireline", matches no severity term and stays counted."""
+    cfg, _, _ = case
+    assert refresh.analyze(cfg)["incinv_total_records"] == 4
+    rows, payload = read_table(cfg, refresh.QUALITY)
+    assert rows == [list(refresh.QUALITY_COLUMNS), ["unknown_code", "1", "4", "kept"]]
+    assert payload["status"] == "evaluated"
+    assert payload["row_count"] == 4
+
+
+@pytest.mark.parametrize(
+    "edit,expected",
+    [
+        (lambda r: r.append(r[0].copy()), ["duplicate_key", "2", "1", "flagged"]),
+        (lambda r: r[1].update(AREA_BLOCK=""), ["missing_key", "1", "2", "flagged"]),
+        (
+            lambda r: r[2].update(DATE_OCCURRED="bad"),
+            ["invalid_date", "1", "3", "flagged"],
+        ),
+        (
+            lambda r: r[2].update(DATE_OCCURRED="1/1/2099"),
+            ["out_of_window_date", "1", "3", "flagged"],
+        ),
+    ],
+    ids=["duplicate", "missing", "invalid", "future"],
+)
+def test_quality_table_explains_a_stopped_refresh(case, edit, expected):
+    """A stopped refresh keeps the defect table and no yearly values (#1680)."""
+    cfg, raw, manifest = case
+    refresh.analyze(cfg)
+    edit_rows(cfg, raw, manifest, edit)
+    with pytest.raises(refresh.QAError):
+        refresh.analyze(cfg)
+    rows, payload = read_table(cfg, refresh.QUALITY)
+    assert expected in rows
+    assert payload["rule_meaning"]["flagged"].startswith("the refresh stops")
+    rows, payload = read_table(cfg, refresh.ANNUAL)
+    assert rows == [list(refresh.ANNUAL_COLUMNS)]
+    assert payload["status"] == "not_evaluated"
+
+
+def test_unverified_source_clears_the_earlier_quality_table(case):
+    cfg, raw, _ = case
+    refresh.analyze(cfg)
+    raw.write_bytes(raw.read_bytes() + b"\n")
+    with pytest.raises(refresh.QAError, match="integrity"):
+        refresh.analyze(cfg)
+    rows, payload = read_table(cfg, refresh.QUALITY)
+    assert rows == [list(refresh.QUALITY_COLUMNS)]
+    assert payload["status"] == "not_evaluated"

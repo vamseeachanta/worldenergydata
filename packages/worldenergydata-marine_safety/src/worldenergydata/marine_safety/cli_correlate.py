@@ -20,6 +20,29 @@ from worldenergydata.marine_safety.cli_utils import (
 )
 
 
+def _find_incident(session, reference: str):
+    """Return the incident for an agency record number, with or without its source."""
+    from worldenergydata.marine_safety.database.models import Incident
+
+    source, _, number = reference.rpartition(":")
+    query = session.query(Incident).filter(Incident.source_incident_id == number)
+    if source:
+        query = query.filter(Incident.source_agency == source.lower())
+    found = query.all()
+    if not found:
+        raise ValueError(f"No incident {reference} in the database")
+    if len(found) > 1:
+        names = ", ".join(sorted(_reference(incident) for incident in found))
+        raise ValueError(f"{reference} is not unique. Use one of: {names}")
+    return found[0]
+
+
+def _reference(incident) -> str:
+    """Return SOURCE:NUMBER, the form that the link command accepts."""
+    source = getattr(incident.source_agency, "value", incident.source_agency)
+    return f"{source}:{incident.source_incident_id}"
+
+
 @click.group()
 def correlate():
     """Cross-source incident correlation and deduplication"""
@@ -76,9 +99,11 @@ def find_matches(
             IncidentDeduplicator,
             MatchConfig,
         )
+        from worldenergydata.marine_safety.constants import DataSource
         from worldenergydata.marine_safety.database.db_manager import (
             get_session,
         )
+        from worldenergydata.marine_safety.database.models import Incident
 
         if verbose:
             console.print(f"[dim]Source filter: {source}[/dim]")
@@ -104,10 +129,24 @@ def find_matches(
                 "[cyan]Finding cross-source matches...", total=None
             )
 
-            # Find matches
-            matches = list(deduplicator.find_cross_source_matches())
+            # Find matches. The generator returns its metrics when it ends.
+            metrics = None
+
+            def collect():
+                nonlocal metrics
+                metrics = yield from deduplicator.find_cross_source_matches(
+                    source_agency=None if source == "all" else DataSource(source),
+                    limit=limit,
+                )
+
+            results = list(collect())
 
             progress.update(task, completed=True)
+
+        if metrics.errors:
+            raise RuntimeError("; ".join(metrics.errors))
+
+        matches = [match for result in results for match in result.matches]
 
         # Display results
         if not matches:
@@ -122,8 +161,8 @@ def find_matches(
         table = Table(
             title="Cross-Source Matches", show_header=True, header_style="bold cyan"
         )
-        table.add_column("Incident 1", style="dim")
-        table.add_column("Incident 2", style="dim")
+        table.add_column("Incident 1", style="dim", overflow="fold")
+        table.add_column("Incident 2", style="dim", overflow="fold")
         table.add_column("Match Type")
         table.add_column("Confidence", justify="right")
         table.add_column("IMO", justify="center")
@@ -131,14 +170,16 @@ def find_matches(
         table.add_column("Loc", justify="center")
 
         for match in matches[:50]:  # Show first 50
+            scores = match.component_scores
             table.add_row(
-                match.incident_1_id[:20] if match.incident_1_id else "N/A",
-                match.incident_2_id[:20] if match.incident_2_id else "N/A",
-                match.match_type,
-                f"{match.confidence:.2f}",
-                "Y" if match.imo_score and match.imo_score > 0.5 else "N",
-                "Y" if match.name_score and match.name_score > 0.5 else "N",
-                "Y" if match.location_score and match.location_score > 0.5 else "N",
+                _reference(session.get(Incident, match.incident_id_1)),
+                _reference(session.get(Incident, match.incident_id_2)),
+                match.match_type.value,
+                f"{match.confidence_score:.2f}",
+                *(
+                    "Y" if scores.get(part, 0.0) > 0.5 else "N"
+                    for part in ("imo", "name", "location")
+                ),
             )
 
         console.print(table)
@@ -147,14 +188,12 @@ def find_matches(
             console.print(f"\n[dim]Showing 50 of {len(matches)} matches[/dim]")
 
         # Show summary stats
-        metrics = deduplicator.calculate_quality_metrics(matches)
-        if metrics:
-            console.print("\n[bold]Quality Metrics:[/bold]")
-            console.print(f"  Average confidence: {metrics.avg_confidence:.2f}")
-            console.print(f"  High confidence (>0.9): {metrics.high_confidence_count}")
-            console.print(
-                f"  Medium confidence (0.7-0.9): {metrics.medium_confidence_count}"
-            )
+        quality = deduplicator.calculate_quality_metrics(results)
+        high = quality["high_confidence_count"]
+        console.print("\n[bold]Quality Metrics:[/bold]")
+        console.print(f"  Average confidence: {quality['average_confidence']:.2f}")
+        console.print(f"  High confidence (0.9 or more): {high}")
+        console.print(f"  Lower confidence: {len(matches) - high}")
 
     except ImportError as e:
         console.print(f"[red]x Import Error:[/red] {str(e)}", style="bold")
@@ -194,9 +233,12 @@ def link_incidents(
     """
     Manually link two incidents as related/duplicate
 
+    Give each incident by its agency record number. Add the source, as
+    find-matches shows it, when two agencies use the same number.
+
     Examples:
         marine-safety correlate link MAR22MA001 MO-2022-001
-        marine-safety correlate link MAR22MA001 MO-2022-001 --match-type imo
+        marine-safety correlate link ntsb:MAR22MA001 atsb:MO-2022-001 --match-type imo
     """
     try:
         from worldenergydata.marine_safety.analysis.correlation import (
@@ -209,18 +251,24 @@ def link_incidents(
         session = get_session(db_url)
         deduplicator = IncidentDeduplicator(session=session)
 
+        first = _find_incident(session, incident_id_1)
+        second = _find_incident(session, incident_id_2)
+        if first.incident_id == second.incident_id:
+            raise ValueError("An incident cannot be linked to itself")
+
         # Create link
         link = deduplicator.link_incidents(
-            incident_id_1, incident_id_2, match_type=match_type, confidence=confidence
+            first.incident_id,
+            second.incident_id,
+            match_type=match_type,
+            confidence=confidence,
+            verified=match_type == "manual",
         )
 
-        if link:
-            console.print("[green]v Linked incidents:[/green]")
-            console.print(f"  {incident_id_1} <-> {incident_id_2}")
-            console.print(f"  Confidence: {confidence:.2f}")
-            console.print(f"  Match type: {match_type}")
-        else:
-            console.print("[yellow]Failed to create link (may already exist)[/yellow]")
+        console.print("[green]v Linked incidents:[/green]")
+        console.print(f"  {_reference(first)} <-> {_reference(second)}")
+        console.print(f"  Confidence: {link.confidence_score:.2f}")
+        console.print(f"  Match type: {link.match_type}")
 
     except Exception as e:
         console.print(f"[red]x Error:[/red] {str(e)}", style="bold")

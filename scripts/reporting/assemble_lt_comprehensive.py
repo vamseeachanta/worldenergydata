@@ -29,6 +29,11 @@ from worldenergydata.lower_tertiary.comprehensive_report import (
 )
 
 
+# Linux stamps files from a clock that ticks every 1 to 10 ms, so a file written
+# just after the start can carry a slightly earlier time than time.time_ns().
+FILE_CLOCK_LAG_NS = 100_000_000
+
+
 def _pdf_delivery_error(paths: dict[str, Path], started_ns: int) -> str | None:
     """Check this invocation's PDF presence, freshness and file signature."""
     pdf = paths.get("pdf")
@@ -37,7 +42,7 @@ def _pdf_delivery_error(paths: dict[str, Path], started_ns: int) -> str | None:
     try:
         if not pdf.is_file():
             return "reported PDF is not a file"
-        if pdf.stat().st_mtime_ns < started_ns:
+        if pdf.stat().st_mtime_ns < started_ns - FILE_CLOCK_LAG_NS:
             return "reported PDF predates this invocation"
         with pdf.open("rb") as stream:
             if stream.read(5) != b"%PDF-":

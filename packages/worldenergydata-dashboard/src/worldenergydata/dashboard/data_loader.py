@@ -31,6 +31,7 @@ from typing import Callable, Optional
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.data_resolver import get_data_root_safe
 from worldenergydata.common.exceptions import DataSourceNotConfiguredError
 
 logger = logging.getLogger(__name__)
@@ -83,8 +84,21 @@ def _load_or_sample(
     df.attrs["data_kind"] = "synthetic"
     return df
 
-# Default data root relative to this file's package location
-_DEFAULT_DATA_ROOT = Path(__file__).parent.parent.parent.parent.parent / "data"
+
+# Largest share of rows without a well number that still counts as a well table.
+_MAX_BLANK_API_SHARE = 0.01
+
+
+def _data_root(data_dir: Optional[Path]) -> Path:
+    """Use ``data_dir`` when given, else WED_DATA_ROOT or the checkout's data/."""
+    return Path(data_dir) if data_dir is not None else get_data_root_safe()
+
+
+def _require_columns(df: pd.DataFrame, columns: tuple[str, ...]) -> None:
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"missing columns {missing}")
+
 
 # Gulf of Mexico bounding box used for synthetic coordinates
 _GOM_LAT = (24.5, 30.5)
@@ -152,7 +166,7 @@ def load_production_data(
           WELL_API, PRODUCTION_DATE, OIL_BBL, GAS_MCF, WATER_BBL,
           FIELD_NAME, OPERATOR
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "bsee" / "current" / "production" / "production.csv"
 
     return _load_or_sample(
@@ -185,10 +199,10 @@ def load_platform_data(
     Returns:
         DataFrame with columns:
           API_WELL_NUMBER, WELL_NAME, OPERATOR_NAME, FIELD_NAME,
-          SURFACE_LATITUDE (as LATITUDE), SURFACE_LONGITUDE (as LONGITUDE),
-          WELL_STATUS, WATER_DEPTH, AREA_NAME
+          LATITUDE, LONGITUDE (from SURF_LATITUDE, SURF_LONGITUDE),
+          WELL_STATUS, WATER_DEPTH; AREA_NAME in synthetic data only
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "bsee" / "current" / "wells" / "well_data.csv"
 
     return _load_or_sample(
@@ -221,7 +235,7 @@ def load_incident_data(
           INCIDENT_ID, INCIDENT_DATE, INCIDENT_YEAR, INCIDENT_TYPE,
           SEVERITY, AREA_NAME, OPERATOR, DESCRIPTION
     """
-    root = Path(data_dir) if data_dir is not None else _DEFAULT_DATA_ROOT
+    root = _data_root(data_dir)
     csv_path = root / "modules" / "fdas" / "incidents.csv"
 
     return _load_or_sample(
@@ -252,6 +266,7 @@ def _normalise_production_columns(df: pd.DataFrame) -> pd.DataFrame:
         "OPERATOR": "OPERATOR",
     }
     df = df.rename(columns={k: v for k, v in rename.items() if k in df.columns})
+    _require_columns(df, ("OIL_BBL", "GAS_MCF", "WATER_BBL"))
     # Ensure numeric volumes
     for col in ("OIL_BBL", "GAS_MCF", "WATER_BBL"):
         if col in df.columns:
@@ -260,13 +275,32 @@ def _normalise_production_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _normalise_platform_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Map BSEE well_data.csv coordinate columns to standard names."""
+    """Map BSEE well_data.csv columns to dashboard names.
+
+    Rejects a table whose rows have lost their well numbers: its columns cannot
+    be trusted to describe the same well, so a map of it would be wrong.
+    """
     rename_map = {
-        "SURFACE_LATITUDE": "LATITUDE",
-        "SURFACE_LONGITUDE": "LONGITUDE",
-        "OPERATOR_NAME": "OPERATOR_NAME",
+        "SURF_LATITUDE": "LATITUDE",
+        "SURF_LONGITUDE": "LONGITUDE",
+        "COMPANY_NAME": "OPERATOR_NAME",
+        "BOTM_FLD_NAME_CD": "FIELD_NAME",
+        "BOREHOLE_STAT_CD": "WELL_STATUS",
     }
     df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
+    _require_columns(df, ("API_WELL_NUMBER", "LATITUDE", "LONGITUDE"))
+    blank = int(df["API_WELL_NUMBER"].isna().sum())
+    if blank > _MAX_BLANK_API_SHARE * len(df):
+        raise ValueError(f"{blank} of {len(df)} rows have no API_WELL_NUMBER")
+    if "REGION_CODE" in df.columns:
+        # BSEE's borehole file also lists Pacific, Alaska and Atlantic wells;
+        # this dashboard maps the Gulf of Mexico region (code G) only.
+        df = df[df["REGION_CODE"] == "G"].reset_index(drop=True)
+    if "FIELD_NAME" not in df.columns and "BOTM_LEASE_NUMBER" in df.columns:
+        # The borehole file carries no field name. The dashboard's field filter
+        # lists the bottom-hole lease instead, labelled as such.
+        lease = df["BOTM_LEASE_NUMBER"].astype("string").str.strip()
+        df["FIELD_NAME"] = ("Lease " + lease).where(lease.notna() & (lease != ""))
     return df
 
 

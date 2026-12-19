@@ -59,20 +59,22 @@ def curate_cache(root: Path) -> dict:
     counts, schema = {}, {}
     for kind, df in frames.items():
         target = root / f"curated_{kind}.csv"
-        df.to_csv(target, index=False)
+        df.to_csv(target, index=False, lineterminator="\n")
         counts[kind] = len(df)
         schema[kind] = {c: str(d) for c, d in df.dtypes.items()}
     schema["monthly"] = {"status": "fetch_only", "reason": "Access decoder unavailable"}
     schema["units"] = {
         "history": (
-            "Oil/gas units not stated in workbook headers; "
+            "Oil/BOE: bbl; gas: Mcf (stated on the workbook's Sheet1); "
             "source values retained without conversion"
         ),
         "production_master": "Oil/condensate: STB; gas: MCF; water unit not stated by source",
         "appendix": "Identifiers only; no physical quantities",
     }
     (root / "schema.json").write_text(
-        json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(schema, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     return counts
 

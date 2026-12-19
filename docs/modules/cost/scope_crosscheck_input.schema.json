@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scope_crosscheck_input.schema.json",
+  "title": "Scope cross-check input (worldenergydata cost-crosscheck)",
+  "type": "object",
+  "additionalProperties": false,
+  "anyOf": [{"required": ["quantities"]}, {"required": ["quotes"]}],
+  "$defs": {
+    "quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "currency", "money_year"],
+      "properties": {
+        "value": {"type": "number", "minimum": 0, "description": "USD MM for CAPEX quotes."},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "money_year": {"type": "integer", "minimum": 1900, "maximum": 2200}
+      }
+    }
+  },
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "invented": {"type": "boolean"},
+    "development_type": {"type": "string", "minLength": 1, "description": "Register DEVELOPMENT_TYPE label, for example subsea_tieback or new_host_fixed."},
+    "region": {"type": "string", "minLength": 1, "description": "Recorded, not a matching key."},
+    "host_type": {"type": "string", "minLength": 1, "description": "Recorded, not a matching key."},
+    "water_depth_m": {"type": "number", "minimum": 0, "description": "Recorded, not a matching key."},
+    "fid_year": {"type": "integer", "minimum": 1900, "maximum": 2200},
+    "award_year": {"type": "integer", "minimum": 1900, "maximum": 2200},
+    "quantities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wells": {"type": "integer", "minimum": 0},
+        "trees": {"type": "integer", "minimum": 0},
+        "manifolds": {"type": "integer", "minimum": 0},
+        "risers": {"type": "integer", "minimum": 0},
+        "surf_km": {"type": "number", "minimum": 0},
+        "umbilical_km": {"type": "number", "minimum": 0},
+        "tieback_km": {"type": "number", "minimum": 0},
+        "host_tonnes": {"type": "number", "minimum": 0}
+      }
+    },
+    "quotes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_capex": {"$ref": "#/$defs/quote"},
+        "surf_km": {"$ref": "#/$defs/quote"},
+        "trees": {"$ref": "#/$defs/quote"},
+        "manifolds": {"$ref": "#/$defs/quote"},
+        "umbilical_km": {"$ref": "#/$defs/quote"},
+        "risers": {"$ref": "#/$defs/quote"},
+        "host_tonnes": {"$ref": "#/$defs/quote"},
+        "opex_per_boe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "currency", "money_year", "cost_scope"],
+          "properties": {
+            "value": {"type": "number", "minimum": 0, "description": "Currency units per boe."},
+            "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+            "money_year": {"type": "integer", "minimum": 1900, "maximum": 2200},
+            "cost_scope": {"enum": ["lifting", "production", "incl_transport", "incl_lease", "total_opex"]}
+          }
+        }
+      }
+    }
+  }
+}

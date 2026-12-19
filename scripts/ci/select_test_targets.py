@@ -178,6 +178,7 @@ CONTRACT_PREFIX_ROUTES = (
         "data/modules/offshore_assets/",
         "tests/modules/field_development/test_withheld_data.py",
     ),
+    ("data/modules/offshore_value_chain/", "tests/unit/offshore_value_chain"),
     ("data/modules/subsea/", "tests/unit/subsea"),
     ("data/modules/subsea/", "tests/unit/curated"),
     ("data/modules/bsee/boem_lease_history_layout.json", "tests/unit/bsee"),
@@ -248,7 +249,7 @@ def _has_tests(directory: Path) -> bool:
     return False
 
 
-def select(changed: list[str], root: Path) -> dict:
+def _select_direct(changed: list[str], root: Path) -> dict:
     """Return {scope, xdist, seq} for the given changed files."""
     if any(_is_core(p) for p in changed):
         full = _full_tree(root)
@@ -325,6 +326,95 @@ def select(changed: list[str], root: Path) -> dict:
     return {"scope": "modules" if relevant else "skip", "xdist": xdist, "seq": seq}
 
 
+def _package_closure():
+    """The sibling scanner, also when this file is loaded by path (no sys.path entry)."""
+    folder = str(Path(__file__).resolve().parent)
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import package_closure
+
+    return package_closure
+
+
+def dependency_graph(root: Path) -> dict | None:
+    """Scan once for a caller that selects many paths in an unchanged tree.
+
+    None (the scan failed) makes :func:`select` scan again and report the failure.
+    """
+    try:
+        return _package_closure().scan(root)
+    except Exception:
+        return None
+
+
+def select(changed: list[str], root: Path, *, graph: dict | None = None) -> dict:
+    """Select direct tests and existing test homes of reverse-importing members.
+
+    ``graph`` is an optional :func:`dependency_graph` of the same unchanged tree.
+    """
+    result = _select_direct(changed, root)
+    source_changes = [
+        p
+        for p in changed
+        if p.startswith("src/worldenergydata/")
+        or re.match(r"^packages/worldenergydata-[^/]+/src/", p)
+    ]
+    if result["scope"] == "full" or not source_changes:
+        return result
+    try:
+        package_closure = _package_closure()
+        if graph is None:
+            graph = package_closure.scan(root)
+        if graph["not_evaluated"]:
+            raise ValueError("incomplete dependency graph")
+        touched = set()
+        for package in graph["imports"]:
+            prefix = f"packages/{package}/src/"
+            if any(p.startswith(prefix) for p in source_changes):
+                touched.add(package)
+            # Legacy root-source paths use the same namespace as members.
+            namespace_root = root / "packages" / package / "src/worldenergydata"
+            namespaces = (
+                [p.name for p in namespace_root.iterdir() if p.is_dir()]
+                if namespace_root.is_dir()
+                else []
+            )
+            if any(
+                p.startswith(f"src/worldenergydata/{namespace}/")
+                for namespace in namespaces
+                for p in source_changes
+            ):
+                touched.add(package)
+        dependents = {
+            dependent
+            for package in touched
+            for dependent in package_closure.dependents(package, graph["imports"])
+        }
+        homes = set()
+        for dependent in dependents:
+            namespace = root / "packages" / dependent / "src/worldenergydata"
+            if namespace.is_dir():
+                homes.update(
+                    f"tests/unit/{p.name}" for p in namespace.iterdir() if p.is_dir()
+                )
+            homes.add(f"packages/{dependent}/tests")
+        result["xdist"] = _existing_unique(result["xdist"] + sorted(homes), root)
+        if dependents:
+            result["scope"] = "modules"
+        return result
+    except Exception as error:
+        # An incomplete graph must never silently narrow the selected tests.
+        print(
+            f"Dependency selection failed ({type(error).__name__}); selecting full scope",
+            file=sys.stderr,
+        )
+        return {
+            "scope": "full",
+            "xdist": _full_tree(root),
+            "seq": ["tests/integration", "tests/performance"],
+        }
+
+
 # PR fast gate (owner ruling 28 Oct 2026): a pull request runs lint plus the
 # touched-module tests only, finishing in minutes. A core-path change no longer
 # fans out to the whole tree on a PR; the daily "Main full run" workflow runs
@@ -348,7 +438,7 @@ def select_fast(changed: list[str], root: Path) -> dict:
     for CI files); the nightly full run covers the rest of the tree.
     """
     core = [p for p in changed if _is_core(p)]
-    result = select([p for p in changed if not _is_core(p)], root)
+    result = _select_direct([p for p in changed if not _is_core(p)], root)
     if not core:
         return result
     extra = [

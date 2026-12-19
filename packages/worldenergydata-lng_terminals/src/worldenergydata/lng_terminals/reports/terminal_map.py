@@ -34,7 +34,9 @@ class TerminalMap:
     """Generate interactive Plotly map of LNG terminals."""
 
     def __init__(self, terminals: list[LNGTerminal]) -> None:
-        self.terminals = [t for t in terminals if t.latitude and t.longitude]
+        self.terminals = [
+            t for t in terminals if t.latitude is not None and t.longitude is not None
+        ]
         self._skipped = len(terminals) - len(self.terminals)
         if self._skipped:
             logger.warning(f"Skipped {self._skipped} terminals without coordinates")

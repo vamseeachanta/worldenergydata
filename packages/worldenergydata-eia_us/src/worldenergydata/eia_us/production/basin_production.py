@@ -18,6 +18,8 @@ from typing import Any, Dict, List
 
 import pandas as pd
 
+from ._inputs import parse_label, parse_month, parse_quantity
+
 logger = logging.getLogger(__name__)
 
 # EIA DPR region names
@@ -69,7 +71,13 @@ class BasinProductionLoader:
 
         Returns:
             DataFrame with columns matching _REQUIRED_COLS.
-            Empty DataFrame (same columns) if records is empty.
+            Empty DataFrame (same columns) if records is empty. A number that
+            is absent or null stays unknown (NaN) and is never read as zero.
+
+        Raises:
+            ValueError: A period is not a YYYY-MM month, a basin name is
+                missing, or a number is infinite or not numeric. Only the
+                legacy decline may be negative.
         """
         if not records:
             return pd.DataFrame(columns=self._REQUIRED_COLS)
@@ -78,13 +86,15 @@ class BasinProductionLoader:
         for rec in records:
             rows.append(
                 {
-                    "period": rec.get("period", ""),
-                    "basin": rec.get("basin", ""),
-                    "rig_count": float(rec.get("rig_count", 0)),
-                    "new_well_ip_bopd": float(rec.get("new_well_ip_bopd", 0.0)),
-                    "legacy_decline_bopd": float(rec.get("legacy_decline_bopd", 0.0)),
-                    "total_production_bopd": float(
-                        rec.get("total_production_bopd", 0.0)
+                    "period": parse_month(rec),
+                    "basin": parse_label(rec, "basin"),
+                    "rig_count": parse_quantity(rec, "rig_count"),
+                    "new_well_ip_bopd": parse_quantity(rec, "new_well_ip_bopd"),
+                    "legacy_decline_bopd": parse_quantity(
+                        rec, "legacy_decline_bopd", allow_negative=True
+                    ),
+                    "total_production_bopd": parse_quantity(
+                        rec, "total_production_bopd"
                     ),
                 }
             )

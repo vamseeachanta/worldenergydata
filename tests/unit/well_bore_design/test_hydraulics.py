@@ -314,7 +314,14 @@ def test_yield_floor_reaches_ecd_and_pressure_window():
     assert standard["total_pressure_loss_psi"] == pytest.approx(1000 / 7, rel=1e-12)
     assert standard["ecd_ppg"] == pytest.approx(10 + 25 / 91, rel=1e-12)
     result = BoreTypeDecision().pressure_window_check(
-        BoreType.STANDARD, 10, 10.2, 9.5, 500, 10000
+        BoreType.STANDARD,
+        10,
+        10.2,
+        9.5,
+        500,
+        10000,
+        plastic_viscosity_cp=20,
+        yield_point_lbf_100ft2=15,
     )
     assert result["compatible"] is False
     assert result["limiting_factor"] == "ecd_exceeds_fracture_gradient"

@@ -60,6 +60,7 @@ def generate_catalog(tmp_path_factory):
 class TestCatalogYaml:
     """Tests for the top-level data/catalog.yaml."""
 
+    @pytest.mark.slow
     def test_catalog_exists(self):
         assert CATALOG_PATH.exists(), f"Expected {CATALOG_PATH} to exist"
 

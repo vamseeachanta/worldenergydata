@@ -66,8 +66,8 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
-from math import isfinite
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.lower_tertiary.ops_timeline import WAR_ACTIVITY_LABELS
@@ -209,6 +209,40 @@ def union_days(intervals) -> int:
             cur_start, cur_end = start, end
     total += (cur_end - cur_start).days + 1
     return int(total)
+
+
+def _day_numbers(values: pd.Series) -> np.ndarray:
+    """Calendar day of each timestamp, as whole days since the epoch."""
+    days = values.dt.normalize()
+    if days.dt.tz is not None:
+        days = days.dt.tz_localize(None)
+    return days.to_numpy().astype("datetime64[D]").astype("int64")
+
+
+def _union_days_by_group(groups, starts, ends, n_groups: int) -> np.ndarray:
+    """:func:`union_days` for every group at once, without a Python loop.
+
+    ``groups`` holds integer codes in ``range(n_groups)``; ``starts`` and
+    ``ends`` hold day numbers with ``end >= start``. After sorting by group and
+    start, a row opens a new span when it begins more than one day after the
+    latest end seen so far in its group. Groups without rows total 0.
+    """
+    totals = np.zeros(n_groups, dtype="int64")
+    if len(groups) == 0:
+        return totals
+    order = np.lexsort((ends, starts, groups))
+    group, start, end = groups[order], starts[order], ends[order]
+    # Shift each group past the previous one so one running maximum serves all.
+    floor = start.min()
+    width = end.max() - floor + 1
+    latest = np.maximum.accumulate(group * width + (end - floor)) - group * width
+    latest += floor
+    opens = np.ones(len(group), dtype=bool)
+    opens[1:] = (group[1:] != group[:-1]) | (start[1:] > latest[:-1] + 1)
+    first = np.flatnonzero(opens)
+    last = np.append(first[1:], len(group)) - 1
+    np.add.at(totals, group[first], latest[last] - start[first] + 1)
+    return totals
 
 
 def _api12_tokens(values) -> pd.Series:
@@ -353,21 +387,73 @@ def _prepare(war: pd.DataFrame) -> pd.DataFrame:
     out["span_implausible"] = span_days > MAX_PLAUSIBLE_SPAN_DAYS
 
     # Rejected rows stay in the frame so they can be counted per bore. Callers
-    # must take intervals from valid rows only -- see _valid().
+    # must take intervals from valid rows only -- see _Intervals.
     return out
 
 
-def _valid(group: pd.DataFrame) -> pd.DataFrame:
-    """Rows whose interval is usable. Rejected rows remain for counting only."""
-    if "span_rejected" not in group.columns:
-        return group
-    return group[~group["span_rejected"]]
+class _Intervals:
+    """Usable WAR intervals of one frame, keyed by well or bore.
+
+    Holds each row's group code and day numbers once, so every total below is
+    one pass over the rows instead of one DataFrame slice per group.
+    """
+
+    def __init__(self, rows: pd.DataFrame, key: pd.Series) -> None:
+        self.rows = rows
+        self.groups, self.labels = pd.factorize(key, sort=True)
+        self.n = len(self.labels)
+        self.start = _day_numbers(rows["start"])
+        self.end = _day_numbers(rows["end"])
+
+    def count(self, mask=None) -> np.ndarray:
+        groups = self.groups if mask is None else self.groups[mask]
+        return np.bincount(groups, minlength=self.n)
+
+    def days(self, mask=None) -> np.ndarray:
+        """Union days per group, over the rows in ``mask``."""
+        if mask is None:
+            return _union_days_by_group(self.groups, self.start, self.end, self.n)
+        return _union_days_by_group(
+            self.groups[mask], self.start[mask], self.end[mask], self.n
+        )
+
+    def days_and_status(self, codes) -> tuple[list, list]:
+        """Days coded to ``codes``, or (null, no_activity_coded) if none are.
+
+        Returning 0 here would assert that the rig spent no days on the
+        activity, which the data does not support -- WAR simply carries nothing
+        coded to it for this bore. The caller gets a null and a reason instead.
+        """
+        mask = self.rows["activity_cd"].isin(codes).to_numpy()
+        coded = self.count(mask) > 0
+        days = [
+            day if found else pd.NA
+            for day, found in zip(self.days(mask).tolist(), coded.tolist())
+        ]
+        status = [
+            STATUS_COVERED if found else STATUS_NO_ACTIVITY_CODED
+            for found in coded.tolist()
+        ]
+        return days, status
+
+    def days_by(self, keys: np.ndarray, n_keys: int, mask=None):
+        """Yield (group, key, days) per distinct pair, sorted by group then key."""
+        rows = slice(None) if mask is None else mask
+        pairs, codes = np.unique(
+            self.groups[rows] * n_keys + keys[rows], return_inverse=True
+        )
+        days = _union_days_by_group(codes, self.start[rows], self.end[rows], len(pairs))
+        return zip((pairs // n_keys).tolist(), (pairs % n_keys).tolist(), days.tolist())
 
 
-def _days_for(group: pd.DataFrame, codes) -> int:
-    group = _valid(group)
-    sub = group[group["activity_cd"].isin(codes)]
-    return union_days(zip(sub["start"], sub["end"]))
+def _days_by_code(intervals: _Intervals) -> list[dict]:
+    """Union days of each reported activity code, one dict per group."""
+    result: list[dict] = [{} for _ in range(intervals.n)]
+    keys, labels = pd.factorize(intervals.rows["activity_cd"], sort=True)
+    if len(labels):
+        for group, key, days in intervals.days_by(keys, len(labels), keys >= 0):
+            result[group][labels[key]] = days
+    return result
 
 
 def _reject_colliding_phases(phases) -> None:
@@ -399,8 +485,8 @@ def _reject_colliding_phases(phases) -> None:
             seen[column] = phase
 
 
-def _days_by_rig(group: pd.DataFrame) -> dict:
-    """Days attributed to each rig that reported on this bore.
+def _days_by_rig(intervals: _Intervals, totals: list[int]) -> list[dict]:
+    """Days attributed to each rig that reported on each bore.
 
     Ported from the legacy ``ONGFDComponents`` (#1112), which is the only place
     that carried rig attribution. Rebuilt on the union basis: the legacy code
@@ -414,36 +500,40 @@ def _days_by_rig(group: pd.DataFrame) -> dict:
 
     Identities are matched on stripped, case-folded text, because ``"ENSCO 1"``
     and ``" ensco 1 "`` are one rig and counting them separately would credit
-    the same days twice. The first spelling seen is kept for display.
+    the same days twice. The first spelling seen on the bore is kept for display.
 
     .. note:: ``sum(...values())`` does **not** equal ``war_days_total`` and is
        not meant to. Two rigs genuinely working overlapping weeks are each
        credited; this is a per-rig credit, not a partition of calendar coverage.
     """
-    intervals = list(zip(group["start"], group["end"]))
-    if "rig_name" not in group.columns:
-        return {None: union_days(intervals)}
+    if "rig_name" not in intervals.rows.columns:
+        return [{None: days} for days in totals]
 
-    buckets: dict = {}
-    display: dict = {}
-    for (start, end), raw in zip(intervals, group["rig_name"]):
-        if pd.isna(raw):
-            key = None
-        else:
-            text = str(raw).strip()
-            key = text.casefold() or None
-        if key is not None:
-            display.setdefault(key, text)
-        buckets.setdefault(key, []).append((start, end))
-
-    return {
-        (display[k] if k is not None else None): union_days(v)
-        for k, v in buckets.items()
+    raw = intervals.rows["rig_name"]
+    names = [
+        None if missing else str(name).strip()
+        for name, missing in zip(raw.tolist(), raw.isna().tolist())
+    ]
+    codes: dict = {}
+    keys = np.array(
+        [codes.setdefault(n.casefold() if n else None, len(codes)) for n in names],
+        dtype="int64",
+    )
+    days = {
+        (group, key): total
+        for group, key, total in intervals.days_by(keys, max(len(codes), 1))
     }
+    # Row order decides both the order of the rigs and the spelling shown.
+    result: list[dict] = [{} for _ in range(intervals.n)]
+    for group, key, name in zip(intervals.groups.tolist(), keys.tolist(), names):
+        total = days.pop((group, key), None)
+        if total is not None:
+            result[group][name or None] = total
+    return result
 
 
-def _max_drill_fluid_wgt(group: pd.DataFrame):
-    """Heaviest drilling fluid reported on this bore, in ppg.
+def _max_drill_fluid_wgt(intervals: _Intervals) -> list:
+    """Heaviest drilling fluid reported on each bore, in ppg.
 
     Ported from the legacy ``ONGFDComponents`` (#1112). A wellbore
     characteristic, not a duration -- it travels here because this is where the
@@ -457,24 +547,15 @@ def _max_drill_fluid_wgt(group: pd.DataFrame):
     see docs/modules/bsee/analysis/legacy_component_retirement.md,
     "Fluid-weight contract" (2026-10-20). No upper limit is assumed.
     """
-    if "drill_fluid_wgt" not in group.columns:
-        return pd.NA
-    values = pd.to_numeric(group["drill_fluid_wgt"], errors="coerce").dropna()
-    values = values[values.map(isfinite) & (values > 0)]
-    return float(values.max()) if len(values) else pd.NA
-
-
-def _days_and_status(group: pd.DataFrame, codes):
-    """Days coded to ``codes``, or (null, no_activity_coded) if none are.
-
-    Returning 0 here would assert that the rig spent no days on the activity,
-    which the data does not support -- WAR simply carries nothing coded to it
-    for this bore. The caller gets a null and a reason instead.
-    """
-    sub = group[group["activity_cd"].isin(codes)]
-    if sub.empty:
-        return pd.NA, STATUS_NO_ACTIVITY_CODED
-    return union_days(zip(sub["start"], sub["end"])), STATUS_COVERED
+    if "drill_fluid_wgt" not in intervals.rows.columns:
+        return [pd.NA] * intervals.n
+    values = pd.to_numeric(intervals.rows["drill_fluid_wgt"], errors="coerce").to_numpy(
+        dtype="float64", na_value=np.nan
+    )
+    usable = np.isfinite(values) & (values > 0)
+    heaviest = np.zeros(intervals.n)
+    np.maximum.at(heaviest, intervals.groups[usable], values[usable])
+    return [value if value > 0 else pd.NA for value in heaviest.tolist()]
 
 
 #: Additional activity phases emitted alongside drilling and completion.
@@ -527,68 +608,74 @@ def rig_days_by_bore(
     """
     phases = DEFAULT_PHASES if phases is None else phases
     _reject_colliding_phases(phases)
-    prepared = _prepare(war)
-    if population is not None:
-        # Restrict before grouping: the raw WAR frame spans every well BSEE
-        # has ever reported, and grouping all of them to keep a few hundred
-        # dominates the runtime.
-        prepared = prepared[prepared["api12"].isin(set(normalize_api12(population)))]
+    prepared = _prepare_population(war, population)
+    return _bore_frame(prepared, basis, population, phases)
 
-    rows = []
-    for api12, full_group in prepared.groupby("api12", sort=True):
-        # Rejected rows are counted from the FULL group, then excluded from
-        # every interval computation. Counting after filtering would make the
-        # rejection invisible, which is the defect this reporting exists to fix.
-        rejected = int(full_group["span_rejected"].sum())
-        implausible = int(
-            full_group.loc[~full_group["span_rejected"], "span_implausible"].sum()
-        )
-        group = _valid(full_group)
-        if group.empty:
-            # Every row malformed: no usable interval, but the rows existed.
-            continue
-        by_code = {
-            code: union_days(zip(sub["start"], sub["end"]))
-            for code, sub in group.groupby("activity_cd", sort=True, dropna=True)
-        }
-        unattributed = group[group["activity_cd"].isna()]
+
+def _prepare_population(
+    war: pd.DataFrame, population: list[str] | None
+) -> pd.DataFrame:
+    """Prepared WAR rows, restricted to ``population`` when one is given."""
+    prepared = _prepare(war)
+    if population is None:
+        return prepared
+    return prepared[prepared["api12"].isin(set(normalize_api12(population)))]
+
+
+def _bore_frame(
+    prepared: pd.DataFrame,
+    basis: Basis,
+    population: list[str] | None,
+    phases: dict[str, frozenset[str]],
+) -> pd.DataFrame:
+    """Build the per-bore frame of :func:`rig_days_by_bore`."""
+    # Rejected rows are counted on their own and excluded from every interval.
+    # A bore whose every row is malformed has no usable interval and no row.
+    span_rejected = prepared["span_rejected"].to_numpy(dtype=bool)
+    rejected = prepared.loc[span_rejected, "api12"].value_counts().to_dict()
+    valid = prepared[~span_rejected]
+    intervals = _Intervals(valid, valid["api12"])
+
+    weeks = intervals.count()
+    unattributed = intervals.count(valid["activity_cd"].isna().to_numpy())
+    implausible = intervals.count(valid["span_implausible"].to_numpy(dtype=bool))
+    total_days = intervals.days().tolist()
+    by_code = _days_by_code(intervals)
+    drilling_days, drilling_status = intervals.days_and_status(basis.drilling_codes)
+    completion_days, completion_status = intervals.days_and_status(
+        basis.completion_codes
+    )
+    data = {
+        "api12": list(intervals.labels),
+        "api10": [api12[:10] for api12 in intervals.labels],
+        "bore_suffix": [api12[10:] for api12 in intervals.labels],
+        "drilling_days": drilling_days,
+        "completion_days": completion_days,
+        # pnd_days stays numeric: it is a diagnostic breakdown of the
+        # weeks we do hold, not a claim about the bore's history.
+        "pnd_days": [codes.get("PND", 0) for codes in by_code],
+        "war_days_total": total_days,
+        "war_weeks": weeks.tolist(),
+        "days_by_code": by_code,
         # A bore whose every week lacks a code is covered-but-unattributed, not
         # uncovered. Saying otherwise discards real reported rig presence.
-        coverage_status = (
-            STATUS_COVERED_UNATTRIBUTED
-            if len(unattributed) == len(group)
-            else STATUS_COVERED
-        )
-        drilling_days, drilling_status = _days_and_status(group, basis.drilling_codes)
-        completion_days, completion_status = _days_and_status(
-            group, basis.completion_codes
-        )
-        row = {
-            "api12": api12,
-            "api10": api12[:10],
-            "bore_suffix": api12[10:],
-            "drilling_days": drilling_days,
-            "completion_days": completion_days,
-            # pnd_days stays numeric: it is a diagnostic breakdown of the
-            # weeks we do hold, not a claim about the bore's history.
-            "pnd_days": by_code.get("PND", 0),
-            "war_days_total": union_days(zip(group["start"], group["end"])),
-            "war_weeks": len(group),
-            "days_by_code": by_code,
-            "days_status": coverage_status,
-            "war_weeks_unattributed": len(unattributed),
-            "war_weeks_rejected": rejected,
-            "war_weeks_implausible": implausible,
-            "drilling_days_status": drilling_status,
-            "completion_days_status": completion_status,
-            "rig_days_by_rig": _days_by_rig(group),
-            "max_drill_fluid_wgt": _max_drill_fluid_wgt(group),
-        }
-        for phase, codes in phases.items():
-            days, status = _days_and_status(group, codes)
-            row[f"{phase}_days"] = days
-            row[f"{phase}_days_status"] = status
-        rows.append(row)
+        "days_status": [
+            STATUS_COVERED_UNATTRIBUTED if uncoded else STATUS_COVERED
+            for uncoded in (unattributed == weeks).tolist()
+        ],
+        "war_weeks_unattributed": unattributed.tolist(),
+        "war_weeks_rejected": [rejected.get(api12, 0) for api12 in intervals.labels],
+        "war_weeks_implausible": implausible.tolist(),
+        "drilling_days_status": drilling_status,
+        "completion_days_status": completion_status,
+        "rig_days_by_rig": _days_by_rig(intervals, total_days),
+        "max_drill_fluid_wgt": _max_drill_fluid_wgt(intervals),
+    }
+    for phase, codes in phases.items():
+        days, status = intervals.days_and_status(codes)
+        data[f"{phase}_days"] = days
+        data[f"{phase}_days_status"] = status
+    rows = [dict(zip(data, values)) for values in zip(*data.values())]
 
     # Phase columns are configurable, so the schema is built rather than fixed.
     # Passing a fixed `columns=` list would SILENTLY DROP every phase key --
@@ -696,62 +783,56 @@ def rig_days_by_well(
     so the difference stays visible: it is dominated by the single WAR week
     that straddles each sidetrack transition, and is not parallel operations.
     """
-    prepared = _prepare(war)
-    if population is not None:
-        prepared = prepared[prepared["api12"].isin(set(normalize_api12(population)))]
-    bores = rig_days_by_bore(war, basis=basis, population=population)
+    prepared = _prepare_population(war, population)
+    bores = _bore_frame(prepared, basis, population, DEFAULT_PHASES)
 
     # Group over ALL requested bores, not just covered ones. Restricting to
     # covered bores dropped an uncovered bore's well from the output entirely,
     # even though the bore itself was correctly reported at API12 grain -- and
     # raised KeyError when every requested bore was uncovered.
-    def _sum_or_null(s):
-        # min_count=1: an all-null group must stay null. pandas sums an all-NA
-        # group to 0, which would restate "we do not know this bore's drilling
-        # days" as "this bore was drilled in zero days" -- the exact confusion
-        # days_status exists to prevent.
-        return s.sum(min_count=1)
-
-    additive = (
-        bores.groupby("api10")
-        .agg(
-            n_bores=("api12", "count"),
-            # min_count=1 keeps an all-null group null, but a group of
-            # [7, <null>] still sums to 7 -- pandas needs only one valid value.
-            # So an additive total over a partially covered well is a LOWER
-            # BOUND, not an exact figure. n_bores_covered makes that visible
-            # instead of leaving the consumer to assume completeness.
-            n_bores_covered=("days_status", lambda s: int(s.eq(STATUS_COVERED).sum())),
-            bore_suffixes=("bore_suffix", lambda s: ",".join(sorted(s))),
-            drilling_days_additive=("drilling_days", _sum_or_null),
-            completion_days_additive=("completion_days", _sum_or_null),
-            pnd_days_additive=("pnd_days", _sum_or_null),
-            war_days_additive=("war_days_total", _sum_or_null),
-        )
-        .reset_index()
+    by_well = bores.assign(covered=bores["days_status"].eq(STATUS_COVERED)).groupby(
+        "api10"
     )
+    # min_count=1: an all-null group must stay null. pandas sums an all-NA
+    # group to 0, which would restate "we do not know this bore's drilling
+    # days" as "this bore was drilled in zero days" -- the exact confusion
+    # days_status exists to prevent.
+    #
+    # A group of [7, <null>] still sums to 7 -- pandas needs only one valid
+    # value. So an additive total over a partially covered well is a LOWER
+    # BOUND, not an exact figure. n_bores_covered makes that visible instead of
+    # leaving the consumer to assume completeness.
+    additive = pd.DataFrame(
+        {
+            "n_bores": by_well["api12"].count(),
+            "n_bores_covered": by_well["covered"].sum().astype("int64"),
+            "bore_suffixes": by_well["bore_suffix"].agg(lambda s: ",".join(sorted(s))),
+            "drilling_days_additive": by_well["drilling_days"].sum(min_count=1),
+            "completion_days_additive": by_well["completion_days"].sum(min_count=1),
+            "pnd_days_additive": by_well["pnd_days"].sum(min_count=1),
+            "war_days_additive": by_well["war_days_total"].sum(min_count=1),
+        }
+    ).reset_index()
 
-    # Malformed rows must not reach the well-grain union either. _days_and_status
-    # guards itself, but war_days_total below zips the group directly.
-    prepared = _valid(prepared).assign(api10=lambda d: d["api12"].str[:10])
-    unions = []
-    for api10, group in prepared.groupby("api10", sort=True):
-        drilling_days, drilling_status = _days_and_status(group, basis.drilling_codes)
-        completion_days, completion_status = _days_and_status(
-            group, basis.completion_codes
+    # Malformed rows must not reach the well-grain union either.
+    valid = prepared[~prepared["span_rejected"].to_numpy(dtype=bool)]
+    intervals = _Intervals(valid, valid["api12"].str[:10])
+    drilling_days, drilling_status = intervals.days_and_status(basis.drilling_codes)
+    completion_days, completion_status = intervals.days_and_status(
+        basis.completion_codes
+    )
+    unions = [
+        dict(zip(_UNION_COLUMNS, values))
+        for values in zip(
+            intervals.labels,
+            drilling_days,
+            completion_days,
+            intervals.days(valid["activity_cd"].eq("PND").to_numpy()).tolist(),
+            intervals.days().tolist(),
+            drilling_status,
+            completion_status,
         )
-        unions.append(
-            {
-                "api10": api10,
-                "drilling_days": drilling_days,
-                "completion_days": completion_days,
-                "pnd_days": _days_for(group, {"PND"}),
-                "war_days_total": union_days(zip(group["start"], group["end"])),
-                "drilling_days_status": drilling_status,
-                "completion_days_status": completion_status,
-            }
-        )
-
+    ]
     union_frame = pd.DataFrame(unions, columns=_UNION_COLUMNS)
     frame = additive.merge(union_frame, on="api10", how="left")
     frame["overlap_days"] = frame["war_days_additive"] - frame["war_days_total"]

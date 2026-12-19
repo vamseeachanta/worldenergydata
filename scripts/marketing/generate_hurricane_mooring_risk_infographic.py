@@ -31,8 +31,9 @@ REFERENCE_HTML_NAME = "reference_hurricane_mooring_safety_infographic_prior_draf
 REFERENCE_STATS_NAME = "reference_hurricane_mooring_safety_infographic_prior_draft_stats.json"
 
 CAVEAT = (
-    "These marine-safety records show incident pathways relevant to hurricane mooring readiness. "
-    "They are not a hurricane-only or hurricane-caused incident sample."
+    "The 65 incidents are invented sample data, not real events: do not quote the counts as evidence. "
+    "They illustrate incident pathways relevant to hurricane mooring readiness "
+    "and are not a hurricane-only sample."
 )
 
 WEATHER_WATER_KEYWORDS = {

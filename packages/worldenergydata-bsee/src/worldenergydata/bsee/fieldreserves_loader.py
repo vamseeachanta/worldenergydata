@@ -9,12 +9,18 @@ from __future__ import annotations
 import hashlib
 import io
 import zipfile
+from urllib.parse import quote
 
 import pandas as pd
 
-from worldenergydata.bsee.fieldreserves_fetch import BASE
+from worldenergydata.bsee.fieldreserves_fetch import BASE, FILES, VINTAGE
 
-HISTORY_MEMBER = "2023 HIST/2023 OFFLDHIST.xlsx"
+# The double space is in the published member name.
+HISTORY_MEMBER = (
+    f"{VINTAGE} HIST/{VINTAGE}  Reserve History for Fields - GOA OCS Region, "
+    f"December 31, {VINTAGE}.xlsx"
+)
+HISTORY_SHEET = f"{VINTAGE} OFFLDHIST"
 MASTER_MEMBER = "mastproddelimit.txt"
 APPENDIX_MEMBER = "appendbdelimit.txt"
 # BOEM, Field Definitions for FIELDLEASEAPENLEASE, undated, accessed 2026-10-19:
@@ -27,7 +33,7 @@ APPENDIX_COLUMNS = [
     "BLOCK_NUMBER",
     "AREA_BLOCK",
 ]
-MONTHLY_MEMBER = "2023 FldMoPro/2023 FldMoProd.accdb"
+MONTHLY_MEMBER = f"{VINTAGE} FldMoPro/{VINTAGE} FldMoProd.accdb"
 HISTORY_COLUMNS = {
     "FIELD": "FIELD_NAME_CODE",
     "YEAR": "YEAR",
@@ -91,7 +97,7 @@ def _codes(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
 
 def load_history(archive: bytes, *, retrieved_utc: str) -> pd.DataFrame:
     raw = _member(archive, HISTORY_MEMBER)
-    df = pd.read_excel(io.BytesIO(raw), sheet_name="2023 OFFLDHIST", dtype="string")
+    df = pd.read_excel(io.BytesIO(raw), sheet_name=HISTORY_SHEET, dtype="string")
     missing = set(HISTORY_COLUMNS) - set(df.columns)
     if missing:
         raise ValueError(f"History schema missing columns: {sorted(missing)}")
@@ -100,8 +106,9 @@ def load_history(archive: bytes, *, retrieved_utc: str) -> pd.DataFrame:
     for column in set(df.columns) - {"FIELD_NAME_CODE", "FIELD_CLASS"}:
         dtype = "Int64" if column in {"YEAR", "DISCOVERY_YEAR"} else "Float64"
         df[column] = pd.to_numeric(df[column], errors="raise").astype(dtype)
-    # The workbook headers do not state oil/gas units; no conversion is made.
-    return _cite(df, archive, "2023%20Hist.zip", HISTORY_MEMBER, retrieved_utc)
+    # The workbook's formatted Sheet1 states oil and BOE in bbl and gas in Mcf;
+    # the data sheet read here has the same values. No conversion is made.
+    return _cite(df, archive, quote(FILES[1]), HISTORY_MEMBER, retrieved_utc)
 
 
 def load_master(archive: bytes, *, retrieved_utc: str) -> pd.DataFrame:

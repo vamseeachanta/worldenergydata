@@ -3,58 +3,58 @@ issue: 599
 epic: 591
 key_basis: normalized canonical name + operator/owner compatibility, with an aka (alternate-name)
   list; IMO/MMSI used only as a confirmer when present (IMO coverage in the bulk corpus
-  is ~0%).
+  is low).
 summary:
-  records_in: 2471
-  distinct_vessels_out: 2352
-  duplicates_collapsed: 119
-  clusters_with_multiple_members: 52
+  records_in: 2530
+  distinct_vessels_out: 2382
+  duplicates_collapsed: 148
+  clusters_with_multiple_members: 70
   by_source:
-    construction_vessels.csv: 165
-    drilling_rigs.csv: 2268
+    construction_vessels.csv: 163
+    drilling_rigs.csv: 2329
     intervention_osv_roster.yml: 29
     intervention_vessels_seed.yml: 9
   per_class_delta:
     construction_vessel:
-      before: 162
-      after: 155
-      collapsed: 7
+      before: 158
+      after: 153
+      collapsed: 5
     heavy_intervention_semi:
-      before: 16
+      before: 18
       after: 5
-      collapsed: 11
+      collapsed: 13
     lift_boat:
       before: 158
       after: 143
       collapsed: 15
     modu_drillship:
-      before: 163
-      after: 161
-      collapsed: 2
+      before: 183
+      after: 167
+      collapsed: 16
     modu_jackup:
-      before: 1027
-      after: 1018
-      collapsed: 9
+      before: 1061
+      after: 1045
+      collapsed: 16
     modu_semisub:
-      before: 308
+      before: 315
       after: 305
-      collapsed: 3
+      collapsed: 10
     mpsv_osv:
       before: 14
       after: 10
       collapsed: 4
     other:
       before: 609
-      after: 548
-      collapsed: 61
+      after: 546
+      collapsed: 63
     rlwi_monohull:
       before: 14
-      after: 7
-      collapsed: 7
+      after: 8
+      collapsed: 6
   cluster_confidence_counts:
-    low: 1
-    medium: 51
-    singleton: 2300
+    high: 25
+    medium: 45
+    singleton: 2312
 heavy_intervention_semi_fix:
   problem: 'The #598 catalog counted the Helix Q-series semis once per name-spelling
     variant (e.g. ''Q4000'', ''HELIX Q4000'', ''MSV Q4000'', ''CALDIVE Q4000'', ''HELIX
@@ -63,8 +63,10 @@ heavy_intervention_semi_fix:
     hull (Q4000/Q5000/Q7000) into one distinct vessel.
   clusters:
   - canonical_name: Q4000
-    variants_collapsed: 13
+    variants_collapsed: 16
     member_names:
+    - ',SV Q4000'
+    - CAL-DIVE Q-4000
     - CALDIVE Q-4000
     - CALDIVE Q-4000 (SS)
     - CALDIVE Q4000
@@ -73,14 +75,16 @@ heavy_intervention_semi_fix:
     - HELIX Q4000
     - HELIZ Q4000
     - Helix Q4000
+    - MSV CAL DIVE Q-4000
     - MSV Q4000
     - Q-4000
     - Q4000
     match_basis:
     - aka
     - canonical_name+operator
+    - imo
   - canonical_name: Q5000
-    variants_collapsed: 3
+    variants_collapsed: 4
     member_names:
     - HELIX Q5000
     - Helix Q5000
@@ -88,14 +92,16 @@ heavy_intervention_semi_fix:
     match_basis:
     - aka
     - canonical_name+operator
+    - imo
   - canonical_name: Q7000
-    variants_collapsed: 2
+    variants_collapsed: 3
     member_names:
     - Helix Q7000
     - Q7000
     match_basis:
     - aka
-  duplicate_rows_removed: 15
+    - canonical_name+operator
+  duplicate_rows_removed: 20
 sources_reconciled:
 - construction_vessels.csv
 - drilling_rigs.csv

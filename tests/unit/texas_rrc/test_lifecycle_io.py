@@ -87,7 +87,7 @@ def test_write_lifecycle_outputs_rejects_non_ace_root_without_override(tmp_path)
         source_gaps=(),
     )
 
-    with pytest.raises(ValueError, match="/mnt/ace"):
+    with pytest.raises(ValueError, match=r"[\\/]mnt[\\/]ace"):
         write_lifecycle_outputs(
             pd.DataFrame(),
             quality,

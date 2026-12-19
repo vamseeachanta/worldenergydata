@@ -153,8 +153,8 @@ class TestEnergyUnits:
     def test_mcf_to_boe_value(self):
         from worldenergydata.common.units import EnergyUnits
 
-        # ~6 MCF per BOE rule of thumb → ~0.178 BOE per MCF
-        assert EnergyUnits.MCF_TO_BOE == pytest.approx(0.178, rel=0.02)
+        # 1.036 MMBTU per MCF / 5.8 MMBTU per BOE
+        assert EnergyUnits.MCF_TO_BOE == pytest.approx(0.1786207, rel=1e-6)
 
     def test_mwh_to_boe_value(self):
         from worldenergydata.common.units import EnergyUnits
@@ -273,7 +273,7 @@ class TestConvertScalar:
         from worldenergydata.common.units import convert
 
         result = convert(6.0, "mcf", "boe")
-        assert result == pytest.approx(6.0 * 0.178, rel=0.02)
+        assert result == pytest.approx(6.0 * 0.1786207, rel=1e-6)
 
     def test_msm3_to_mmscf_scalar(self):
         from worldenergydata.common.units import convert

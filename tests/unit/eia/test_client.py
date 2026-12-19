@@ -300,9 +300,14 @@ class TestEIAFeedClientFetch:
         mock_resp.status_code = 429
         mock_resp.text = "Too Many Requests"
 
-        with patch("worldenergydata.eia.client.requests.get", return_value=mock_resp):
+        # The client backs off between retries; skip the real waits (6 s).
+        with (
+            patch("worldenergydata.eia.client.requests.get", return_value=mock_resp),
+            patch("worldenergydata.eia.client.time.sleep") as sleep,
+        ):
             with pytest.raises(EIAFeedError, match="[Rr]ate"):
                 client.fetch_petroleum_weekly()
+        assert sleep.call_count >= 1
 
     def test_fetch_passes_api_key_as_query_param(
         self,

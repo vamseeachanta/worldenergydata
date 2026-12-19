@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-revision="1">
+<html lang="en" data-revision="2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,7 +30,7 @@
 <body class="hs-doc">
 <header><h1>Federal acreage module analysis</h1>
 <p>Single-section lease-record screening with explicit evidence gaps</p>
-<p>Revision 1 · 2026-10-22</p><p>Draft for maintainer review</p></header>
+<p>Revision 2 · 2026-12-18</p><p>Draft for maintainer review</p></header>
 <div class="layout">
 <nav aria-label="Contents"><ol>
 <li><a href="#section-1">Executive Summary</a></li>
@@ -60,7 +60,8 @@
 <div id="revision-history"><h3>Revision history</h3>
 <table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead>
 <tbody><tr><td>0</td><td>2026-10-22</td><td>The screening calculation, synthetic example and evidence gaps are documented to define the supported use and the basis needed for real-tract assessment.</td></tr>
-<tr><td>1</td><td>2026-10-22</td><td>The nominal subdivision citations are corrected to identify the published acreage basis; the separate survey-record recommendation retains its original source locator.</td></tr></tbody>
+<tr><td>1</td><td>2026-10-22</td><td>The nominal subdivision citations are corrected to identify the published acreage basis; the separate survey-record recommendation retains its original source locator.</td></tr>
+<tr><td>2</td><td>2026-12-18</td><td>Unlocated leases and parcel records now make the lease split ambiguous, because neither establishes whether the acreage is leased.</td></tr></tbody>
 <caption>Revision history. Current issue; engineering changes are listed newest first.</caption></table></div>
 
 <section id="section-2"><h2>2. Introduction and scope</h2>
@@ -100,7 +101,7 @@
 <p>The nominal equal-cell relation is a = 640 acres / (4 × 4) = 40 acres (<a href="#ref-survey">2009 surveying manual, Chapter III, paragraph 3-32, p. 47</a>). The model enforces that value exactly; physical sections can depart from the nominal subdivision.</p>
 <h3>5.2 Coverage and lease categories</h3>
 <p>For each record, I<sub>i</sub> = T ∩ R<sub>i</sub>. The coverage set is C = ∪ I<sub>i</sub>, and coverage area is A<sub>C</sub> = a |C|. Gross tract area is A<sub>T</sub> = a |T|, and no-record area is A<sub>U</sub> = A<sub>T</sub> − A<sub>C</sub>. These identities follow from distinct-cell membership and cardinality (<a href="#ref-sets">Contemporary Mathematics, 2023 edition, Section 1.4</a>); their application assumes equal cell areas.</p>
-<p>The active-lease set L is the union of intersections for records with active lease status and resolved date and unit checks. The expired-or-nonleased set E is the corresponding union for other resolved records, including active parcel records. Reported category areas are a |L| and a |E|. If L ∩ E ≠ ∅, or intersecting records have unresolved dates or units, both category areas become ambiguous; the geometric coverage remains available (<a href="#ref-evidence">category policy</a>).</p>
+<p>The active-lease set L is the union of intersections for records with active lease status and resolved date and unit checks. The expired-or-nonleased set E is the corresponding union for lease records with any other resolved status. Reported category areas are a |L| and a |E|. If L ∩ E ≠ ∅, intersecting records have unresolved dates or units, an intersecting record is a parcel, or a lease has no geometry, both category areas become ambiguous; the geometric coverage remains available (<a href="#ref-evidence">category policy</a>).</p>
 <p>A pairwise overlap has area a |I<sub>i</sub> ∩ I<sub>j</sub>|, using the same cited intersection definition. An overlap exception does not add area to C. Missing geometry is excluded; geometry outside the tract gives no intersection. The expired-or-nonleased category is not a finding that the land is available for leasing.</p>
 <h3>5.3 Unit conversion and time basis</h3>
 <p>For hectare input H, the conversion basis is A = H × 10,000 / [43,560 × (0.3048)²] acres. The hectare supplies 10,000 square metres (<a href="#ref-si">SI Brochure, ninth edition, version 4.01, Section 4, Table 8</a>); the acre contains 43,560 square feet and the international foot is 0.3048 metre (<a href="#ref-acre">2026 revision, acre and foot rows</a>). The module uses a rounded coefficient for this ratio; the report calls that implementation.</p>
@@ -132,7 +133,7 @@
 <p>The reported quantities apply to the supplied synthetic records and the fixed equal-cell geometry. The following evidence is required to extend the use to real tracts.</p>
 <h3>8.1 Limits of use</h3>
 <p>Acreage is nominal, not a surveyed polygon area. Irregular lots, cross-section geometry, boundary disputes and source acreage-unit differences are unresolved. Missing records do not establish an unleased or nonfederal tract, and record coverage does not establish title. Source dates do not establish continuing legal validity.</p>
-<p>Known geometry still contributes to coverage when a record's date or units make the lease split ambiguous. Active parcel records enter the expired-or-nonleased category. Caller-created records also carry no independent section identifier; the fixture provider checks the tract grid, while other providers require their own grid qualification (<a href="#ref-provider">provider contract</a>; <a href="#ref-evidence">evaluation policy</a>).</p>
+<p>Known geometry still contributes to coverage when a record's type, date or units make the lease split ambiguous. A parcel record establishes coverage but not whether the acreage is leased, and a lease without geometry can cover any tract cell; either one leaves the split ambiguous. Caller-created records also carry no independent section identifier; the fixture provider checks the tract grid, while other providers require their own grid qualification (<a href="#ref-provider">provider contract</a>; <a href="#ref-evidence">evaluation policy</a>).</p>
 <h3>8.2 Recommendations</h3>
 <p>Before real-tract screening, reconcile the legal description and measured survey geometry with the applicable filed plat and notes. The federal surveying manual identifies those records as the basis for locating the land (<a href="#ref-survey">Chapter I, paragraph 1-1</a>). Keep irregular geometry outside this model until an area-preserving geometry extension and comparison cases are supplied.</p>
 <p>Resolve the missing geometry and out-of-tract record against their source before interpreting the uncovered area. Review the repeated cell against the source instruments; retain the union calculation while the overlap exception remains. Reconcile source units with the applicable international or historical survey-foot acre before using hectare conversions (<a href="#ref-acre">unit-convention guidance</a>).</p>

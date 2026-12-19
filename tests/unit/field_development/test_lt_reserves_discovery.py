@@ -249,16 +249,16 @@ def test_discrepancy_emitted_above_20_percent():
 # ── known answer against the real pull (share/bin gated) ───────────
 
 
-def test_known_answer_real_2023_vintage():
+def test_known_answer_real_2024_vintage():
     t4_bin = (
         REPO_ROOT
         / "data/modules/bsee/bin/fieldreserves_tables"
-        / "2023_tables_xlsx_public__2023_table_4_final.bin"
+        / "2024_tables_xlsx_public__2024_table_4_all.bin"
     )
     try:
         raw = pd.read_pickle(t4_bin)
     except Exception:
         pytest.skip("fieldreserves_tables bin not materialized (LFS stub / CI)")
     tidy = parse_table4(raw).set_index("FIELD_NAME_CODE")
-    assert tidy.loc["WR508", "ORIG_RESERVES_MEAN_MMBOE"] == 128.3  # Stones
-    assert tidy.loc["KC872", "ORIG_RESERVES_MEAN_MMBOE"] == 456.6  # Buckskin
+    assert tidy.loc["WR508", "ORIG_RESERVES_MEAN_MMBOE"].round(1) == 128.1  # Stones
+    assert tidy.loc["KC872", "ORIG_RESERVES_MEAN_MMBOE"].round(1) == 456.6  # Buckskin

@@ -19,20 +19,14 @@ allowed_roots:
   - _archive
 
   # Agent/tooling and repo metadata roots intentionally tracked today
-  - .ai
   - .claude
   - .codex
-  - .common
   - .gemini
-  - .git-commands
   - .github
-  - .planning
-  - .slash-commands
 
   # Approved root files
   - AGENTS.md
   - CLAUDE.md
-  - .command-registry.json
   - .coveragerc
   - .flake8
   - .gitattributes
@@ -141,6 +135,8 @@ temporary_exceptions:
       - reports/cost/reconciliation.csv
       - reports/cost/sanction_vs_outturn.csv
       - reports/cost/stage_allocations.csv
+      - reports/cost/unit_cost_benchmarks.csv
+      - reports/cost/unit_cost_benchmarks.html
       - reports/field-atlas/onepagers/field-anchor.html
       - reports/field-atlas/onepagers/field-anchor.pdf
       - reports/field-atlas/onepagers/field-big_foot.html
@@ -465,6 +461,7 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/wells/anchor_AP001_well.html
       - reports/lower_tertiary/lifecycle/wells/anchor_AP002_well.html
       - reports/lower_tertiary/lifecycle/wells/anchor_w6101_well.html
+      - reports/lower_tertiary/lifecycle/wells/anchor_wells.html
       - reports/lower_tertiary/lifecycle/wells/big_foot_A001_well.html
       - reports/lower_tertiary/lifecycle/wells/big_foot_A002_well.html
       - reports/lower_tertiary/lifecycle/wells/big_foot_A003_well.html
@@ -473,9 +470,11 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/wells/big_foot_A008_well.html
       - reports/lower_tertiary/lifecycle/wells/big_foot_A011-7102_well.html
       - reports/lower_tertiary/lifecycle/wells/big_foot_A011-7103_well.html
+      - reports/lower_tertiary/lifecycle/wells/big_foot_wells.html
       - reports/lower_tertiary/lifecycle/wells/cascade_chinook_CA006_well.html
       - reports/lower_tertiary/lifecycle/wells/cascade_chinook_CH002_well.html
       - reports/lower_tertiary/lifecycle/wells/cascade_chinook_CH004_well.html
+      - reports/lower_tertiary/lifecycle/wells/cascade_chinook_wells.html
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PN001_well.html
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PN002_well.html
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PN005_well.html
@@ -500,14 +499,17 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS011_well.html
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS012_well.html
       - reports/lower_tertiary/lifecycle/wells/jack_st_malo_PS014_well.html
+      - reports/lower_tertiary/lifecycle/wells/jack_st_malo_wells.html
       - reports/lower_tertiary/lifecycle/wells/julia_DC101_well.html
       - reports/lower_tertiary/lifecycle/wells/julia_JU102_well.html
       - reports/lower_tertiary/lifecycle/wells/julia_JU104_well.html
       - reports/lower_tertiary/lifecycle/wells/julia_JU106_well.html
+      - reports/lower_tertiary/lifecycle/wells/julia_wells.html
       - reports/lower_tertiary/lifecycle/wells/shenandoah_SA007_well.html
       - reports/lower_tertiary/lifecycle/wells/shenandoah_SA008_well.html
       - reports/lower_tertiary/lifecycle/wells/shenandoah_SA009_well.html
       - reports/lower_tertiary/lifecycle/wells/shenandoah_SA010_well.html
+      - reports/lower_tertiary/lifecycle/wells/shenandoah_wells.html
       - reports/lower_tertiary/lifecycle/wells/stones_SN105_well.html
       - reports/lower_tertiary/lifecycle/wells/stones_SN109_well.html
       - reports/lower_tertiary/lifecycle/wells/stones_SN110_well.html
@@ -518,5 +520,6 @@ temporary_exceptions:
       - reports/lower_tertiary/lifecycle/wells/stones_SN213_well.html
       - reports/lower_tertiary/lifecycle/wells/stones_SN216_well.html
       - reports/lower_tertiary/lifecycle/wells/stones_SN219_well.html
+      - reports/lower_tertiary/lifecycle/wells/stones_wells.html
       - reports/lower_tertiary/lifecycle/wells/index.html
       - reports/lower_tertiary/lifecycle/wells/well_lifecycle_template.html

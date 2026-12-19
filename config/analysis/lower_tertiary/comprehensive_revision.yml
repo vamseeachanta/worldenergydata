@@ -1,4 +1,4 @@
-revision: C
+revision: D
 history:
   - revision: A
     date: "2026-10-14"
@@ -17,3 +17,8 @@ history:
       Operator citation corrected to exclude evidence predating the configured role;
       share lines qualified by configuration working interests and scenario capex;
       reporting tests collected by CI so publication contracts run on pull requests.
+  - revision: D
+    date: "2026-12-17"
+    change: >-
+      Concentration comparisons rebuilt from the current configuration, excluding
+      all three fields with contradicted or unverified working interests.

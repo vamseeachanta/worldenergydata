@@ -204,7 +204,7 @@ def calculate_mirr(
     Raises
     ------
     ValueError
-        If there are no negative net cash flows in the schedule.
+        If the schedule has fewer than two periods or no negative net cash flow.
     """
     capex = np.asarray(schedule.capex, dtype=float)
     revenue = np.asarray(schedule.revenue, dtype=float)
@@ -213,6 +213,8 @@ def calculate_mirr(
 
     net_cf = revenue - opex - capex - carbon
     n = len(net_cf) - 1  # number of periods (t=0..n)
+    if n < 1:
+        raise ValueError("MIRR requires at least two cash flows in the schedule.")
 
     neg_mask = net_cf < 0
     pos_mask = net_cf >= 0

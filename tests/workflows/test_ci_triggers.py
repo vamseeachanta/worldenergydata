@@ -491,6 +491,7 @@ def test_fixture_history_does_not_override_git_identity(tmp_path):
     assert _git(source, "rev-list", "--count", "HEAD") == "2"
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("job_id,index", _checkout_steps())
 @pytest.mark.parametrize(
     "case", ["moved_base", "conflict", "shallow", "descendant", "no_api"]

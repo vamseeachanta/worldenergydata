@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from html.parser import HTMLParser
 from xml.etree import ElementTree
 
@@ -47,6 +48,7 @@ class GoDrivePublicPageParser(HTMLParser):
         self.expected_filename = expected_filename
         self.view_states: list[str] = []
         self.command_id: str | None = None
+        self.filenames: list[str] = []
         self._active_link_id: str | None = None
         self._active_link_text: list[str] = []
 
@@ -73,6 +75,8 @@ class GoDrivePublicPageParser(HTMLParser):
             return
 
         link_text = "".join(self._active_link_text).strip()
+        if link_text:
+            self.filenames.append(link_text)
         if link_text == self.expected_filename:
             self.command_id = self._active_link_id
         self._active_link_id = None
@@ -178,6 +182,31 @@ def parse_godrive_file_form(
     )
 
 
+def latest_dated_filename(html_text: str, pattern: str) -> str:
+    """Return the listed file whose name carries the newest date.
+
+    ``pattern`` must match the whole name and capture a YYYY-MM-DD date. Files are
+    listed oldest first, so a listing that continues on a second page is refused
+    instead of returning an older file.
+    """
+    parser = GoDrivePublicPageParser("")
+    parser.feed(html_text)
+    row_count = _extract_row_count(html_text)
+    if len(parser.filenames) < row_count:
+        raise ValueError(
+            f"Official GoDrive page shows {len(parser.filenames)} of {row_count} "
+            "files; the newest one may be missing"
+        )
+    dated = []
+    for name in parser.filenames:
+        match = re.fullmatch(pattern, name)
+        if match:
+            dated.append((date.fromisoformat(match.group(1)), name))
+    if not dated:
+        raise ValueError("Official GoDrive page did not list a dated file")
+    return max(dated)[1]
+
+
 def parse_godrive_directory_page(
     html_text: str,
     page_first: int,
@@ -274,6 +303,7 @@ __all__ = [
     "GoDriveDirectoryPage",
     "GoDriveFileForm",
     "GoDrivePublicPageParser",
+    "latest_dated_filename",
     "parse_godrive_directory_page",
     "parse_godrive_file_form",
     "parse_godrive_partial_directory_page",

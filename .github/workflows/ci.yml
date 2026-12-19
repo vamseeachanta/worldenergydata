@@ -161,7 +161,9 @@ jobs:
       # full run installs every extra.
       install-cmd: uv sync --frozen --extra dev --extra test
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
-      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
+      # --timeout=60: a test that hangs (often on a network call) fails in a
+      # minute instead of holding the job; the nightly run allows 300 s.
+      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider --timeout=60
 
   lint:
     name: >-

@@ -12,10 +12,13 @@ frozen assumption set rather than a sourced, time-varying basis.
 | File | What it is |
 |---|---|
 | [`curated/abex_observations.csv`](curated/abex_observations.csv) | Deepwater BSEE lease estimates, UKCS benchmarks and field observations. See [sources and monthly refresh](curated/ABEX.md) and the [estimator comparison](../../../reports/cost/abex_comparison.md). |
+| [`curated/field_opex_observations.csv`](curated/field_opex_observations.csv) | Field, hub and basin operating costs from public disclosures, with source page, quote, currency, money year, asset and cost scope, and reported or derived (with derivation). Re-validated on read by `worldenergydata.cost.field_opex`. Holds candidate-source TODO rows only so far. See [schema and status](curated/FIELD_OPEX.md). |
+| [`curated/unit_rates.csv`](curated/unit_rates.csv) | Unit rates for line pipe, steel, installation per km, subsea hardware per unit and floaters per tonne, stored as published with a separate CPI-escalated column set (index, source and factor named). Ranges stay ranges. Re-validated on read by `worldenergydata.cost.unit_rates`. See [schema and status](curated/UNIT_RATES.md). |
 | `curated/cost_component_timeseries.csv` | `year × cost-component × band` — rig and vessel day rates, SURF lump-sum awards, and the CPI/PPI/oil reference series. One row per (year, component, source). |
 | `curated/sanctioned_projects.csv` | Deepwater projects with disclosed FID CAPEX and scope — the **top-down anchor** the bottom-up component series is cross-checked against. |
 | `curated/COST_COMPONENT_TIMESERIES.md` | Provenance doc for the component series. |
 | `curated/SANCTIONED_PROJECTS.md` | Provenance doc for the project table. |
+| `staging/<region>-2016-2026.csv` | Sanctioned-project cost register 2016-2026 in four region tranches (Americas, Asia-Pacific/Caspian, Europe, Africa/Middle East), with cost-driving quantities. Loaded and checked by `worldenergydata.cost.sanctioned_register`; see the [schema](../../../docs/modules/cost/SANCTIONED_REGISTER_2016_2026.md). |
 | `curated/sanctioned_project_cost_years.csv` | Reviewed statement/historical cost-year decisions with verbatim held evidence. |
 | `curated/sanctioned_projects_2026.csv` | **Derived view**, not a disclosure input: original nominal fields plus 2026 USD, index path, factor, trace and input digests; separate sanctioned and actual/revised rows. |
 | `curated/project_field_crosswalk.csv` | Cost project locators linked to held field-development catalog IDs, or explicit unmatched reasons. |

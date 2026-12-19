@@ -528,6 +528,23 @@ class TestIncidentCorrelator:
         matches = corr.correlate([a], [b])
         assert matches == []
 
+    @pytest.mark.parametrize(
+        "shared",
+        [
+            {"incident_date": "2021-03-15"},
+            {"latitude": 29.5, "longitude": -94.2},
+            {"vessel_name": "ATLANTIC RANGER"},
+        ],
+        ids=["date", "place", "name"],
+    )
+    def test_one_thing_in_common_is_no_match(self, shared):
+        nothing = dict.fromkeys(
+            ("incident_date", "vessel_name", "latitude", "longitude")
+        )
+        a = _make_record("A", source="uscg", **{**nothing, **shared})
+        b = _make_record("B", source="maib", **{**nothing, **shared})
+        assert IncidentCorrelator().correlate([a], [b]) == []
+
     def test_location_too_far_no_match(self):
         corr = IncidentCorrelator(
             config=CorrelationConfig(date_window_days=10, location_threshold_km=10.0)
