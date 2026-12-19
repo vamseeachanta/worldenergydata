@@ -52,6 +52,7 @@ def test_existing_well_crude_stays_below_bp_us_proved_developed(built):
     assert built[0]["checks"]["sec_price"]["existing_net_oil_mmbbl"] < 599
 
 
+@pytest.mark.slow
 def test_hindcast_factor_closes_the_pooled_volume():
     factor = model.hindcast_factor()
     pairs = [v for s in (2018, 2020) for v in model.hindcast(s, factor).values()]

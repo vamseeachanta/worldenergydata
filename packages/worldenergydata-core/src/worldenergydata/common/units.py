@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from worldenergydata.common.constants import MCF_TO_BOE as _MCF_TO_BOE
+
 
 class OilUnits:
     """Liquid hydrocarbon volume conversions.
@@ -70,11 +72,12 @@ class EnergyUnits:
     """Energy / calorific conversions.
 
     References:
-        SPE guide — 1 BOE = 5.8 MMBTU; ~6 MCF/BOE rule of thumb
+        1 BOE = 5.8 MMBTU; gas at the EIA heat content. Sources:
+        ``constants.BOE_BTU`` and ``constants.GAS_HEAT_CONTENT_BTU_PER_CF``.
     """
 
     BBL_TO_BOE: float = 1.0  # 1 bbl crude oil = 1 BOE (by definition)
-    MCF_TO_BOE: float = 0.178  # 1 MCF gas ≈ 0.178 BOE (6 MCF/BOE rule of thumb)
+    MCF_TO_BOE: float = _MCF_TO_BOE  # 1 MCF gas = 0.17862 BOE (1,036 Btu/cf)
     MWH_TO_BOE: float = 0.5883  # 1 MWh ≈ 0.5883 BOE (based on 5.8 MMBTU/BOE)
 
 

@@ -194,6 +194,7 @@ def test_k_greater_than_one_not_implemented():
 # --------------------------------------------------------------------------- #
 # Integration — the playbook HTML builds and its embedded JSON is valid
 # --------------------------------------------------------------------------- #
+@pytest.mark.slow
 def test_playbook_html_builds(tmp_path, monkeypatch):
     mod = _load_build_module()
     out = tmp_path / "playbook.html"
@@ -206,6 +207,7 @@ def test_playbook_html_builds(tmp_path, monkeypatch):
     assert path.stat().st_size < 5 * 1024 * 1024  # under the 5 MB cap
 
 
+@pytest.mark.slow
 def test_embedded_json_blocks_parse():
     mod = _load_build_module()
     html = mod.render_html()
@@ -230,6 +232,7 @@ def test_embedded_json_blocks_parse():
     assert grids["us"]["oil"]["axes"]["depth"]
 
 
+@pytest.mark.slow
 def test_html_is_deterministic_with_pinned_date(monkeypatch):
     mod = _load_build_module()
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "1700000000")

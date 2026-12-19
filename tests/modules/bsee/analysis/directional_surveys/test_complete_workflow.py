@@ -326,6 +326,7 @@ class TestDirectionalSurveysWorkflow:
             print("   ~ Actual 3D plot generation: SKIPPED")
 
 
+@pytest.mark.slow
 def test_all_directional_surveys_methods(tmp_path):
     """Convenience function to run all tests in sequence"""
 

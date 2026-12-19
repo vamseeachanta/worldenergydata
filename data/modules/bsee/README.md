@@ -4,8 +4,9 @@ US offshore well, lease and production data from the Bureau of Safety and
 Environmental Enforcement (BSEE) and the Bureau of Ocean Energy Management
 (BOEM).
 
-**Do not use `current/` for analysis.** Eleven of its tables join values from
-different wells on one row. See [what is wrong](#what-is-wrong-with-current).
+**Do not use the samples in `current/` for analysis.** Ten of them join values from
+different wells on one row. `current/wells/well_data.csv` was rebuilt on
+19 December 2026 and is sound. See [what is wrong](#what-is-wrong-with-current).
 
 ## What is here
 
@@ -19,7 +20,8 @@ different wells on one row. See [what is wrong](#what-is-wrong-with-current).
 | `paleowells/` | Wells with Lower Tertiary paleontology picks. See its [README](paleowells/README.md) | Analysis, after removing duplicates |
 | `directional_survey_validation/` | One well's survey stations, used to check the well-path code | Tests |
 | `series_basis/`, `borehole/`, `war/`, `rig_fleet/`, `directional_survey/` | Manifests only: digests and row counts of files kept outside git | Provenance |
-| `current/` | Samples of 100 rows, and a borehole table without well numbers | Column names and file layout only |
+| `current/wells/well_data.csv` | All 57,533 boreholes, one row per well number, as published by BSEE. Manifest: `well_data.manifest.json` | Analysis |
+| `current/` (other tables) | Samples of 100 rows | Column names and file layout only |
 
 Column names and units: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
@@ -27,17 +29,18 @@ Column names and units: [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
 Checked on 18 December 2026 against BSEE's `BoreholeRawData.zip` of the same day.
 
-- **Eleven tables carry the same 100 well numbers in the same order**, whatever
-  they describe: production, tubulars, completions, perforations, geology and
-  others. The well number comes from one list and most other columns from
-  another. A row does not describe one well.
-- **`wells/well_data.csv`** has 57,281 rows, and 57,181 of them have no well
-  number, name, water depth, surface latitude or spud date. In the 100 rows that
-  do, dates, depths, longitude and bottom-hole position belong to other wells:
-  none of the 100 matches BSEE.
-- The other columns of `well_data.csv` (`WELL_BORE_TVD`, `BOREHOLE_STAT_CD`,
-  `BOREHOLE_STAT_DT`, `SURF_LONGITUDE` and the bottom-hole position) come from
-  real boreholes. Counts by status or year are usable. Anything per well is not.
+- **Ten tables carry the same 100 well numbers in the same order**, whatever
+  they describe: production, tubulars, completions, geology and others. The
+  well number comes from one list and most other columns from another. A row
+  does not describe one well. These ten are still to be replaced (#2342).
+- **`wells/well_data.csv` is rebuilt.** It holds the 57,533 rows and 26 columns of
+  `mv_boreholes_all.txt` in BSEE's `BoreholeRawData.zip`, one row per well number,
+  copied as published. The address, retrieval time and digests are in
+  `wells/well_data.manifest.json`; rebuild it with
+  `python scripts/bsee/rebuild_well_data.py`. BSEE writes `*****` in
+  `BH_TOTAL_MD` and `WELL_BORE_TVD` where a depth does not fit its field; read it
+  as missing. The file has no field name; `BOTM_FLD_NAME_CD` of the old table is
+  gone. `REGION_CODE` is G (Gulf of Mexico), P (Pacific), A (Atlantic) or Y (Alaska).
 - **`production/production.csv`** has no volumes, only well numbers and dates.
 - **`infrastructure/all_bsee_blocks.csv`** has field codes, not blocks, and 78 of
   its 100 rows are repeats.

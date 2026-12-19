@@ -69,6 +69,7 @@ def _replay_copied_fixture(tmp_path, filename, *, tamper=False):
     )
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("filename", [entry["file"] for entry in _sample_entries()])
 def test_recorded_example_accepts_crlf_fixtures(tmp_path, filename):
     result = _replay_copied_fixture(tmp_path, filename)
@@ -86,6 +87,7 @@ def test_recorded_example_accepts_crlf_fixtures(tmp_path, filename):
         assert float(row["last_value"]) == pytest.approx(last)
 
 
+@pytest.mark.slow
 def test_recorded_example_rejects_unrecorded_station():
     root = Path(__file__).resolve().parents[3]
     result = subprocess.run(
@@ -104,6 +106,7 @@ def test_recorded_example_rejects_unrecorded_station():
     assert "Offline request does not match recorded sample" in result.stderr
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("filename", [entry["file"] for entry in _sample_entries()])
 def test_recorded_example_rejects_tampered_fixtures(tmp_path, filename):
     result = _replay_copied_fixture(tmp_path, filename, tamper=True)

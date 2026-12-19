@@ -368,3 +368,162 @@ __all__ = [
     "parse_stdmet_line",
     "wave_rose",
 ]
+
+
+# ---------------------------------------------------------------------------
+# MCP tool metocean_weibull_hs (issue 2383)
+# ---------------------------------------------------------------------------
+
+WEIBULL_HS_TOOL = "metocean_weibull_hs"
+WEIBULL_HS_VERSION = "1.0.0"
+_HS_MIN_SAMPLES = 30
+_HS_MAX_SAMPLES = 200_000
+_MAX_PROBABILITIES = 100
+WEIBULL_HS_INPUT_SCHEMA: Dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["hs_m", "n_params"],
+    "properties": {
+        "hs_m": {
+            "type": "array",
+            "minItems": _HS_MIN_SAMPLES,
+            "maxItems": _HS_MAX_SAMPLES,
+            "items": {"type": "number", "exclusiveMinimum": 0},
+            "description": (
+                "Significant wave height samples in metres (m), each > 0; "
+                "30 to 200,000 values."
+            ),
+        },
+        "n_params": {
+            "type": "integer",
+            "enum": [2, 3],
+            "description": (
+                "2: shape and scale (m), location fixed at 0 m; "
+                "3: shape, scale (m) and location (m) all fitted."
+            ),
+        },
+        "exceedance_probabilities": {
+            "type": "array",
+            "maxItems": _MAX_PROBABILITIES,
+            "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+            "description": (
+                "Optional probabilities of exceedance, dimensionless fractions "
+                "strictly between 0 and 1; Hs (m) is returned at each."
+            ),
+        },
+    },
+}
+WEIBULL_HS_NOTES = (
+    "Maximum-likelihood fit with scipy.stats.weibull_min.fit "
+    "(floc=0 for two parameters).",
+    "Hs at exceedance probability p: location + scale * (-ln p) ** (1 / shape), "
+    "the inverse survival function of the fitted distribution.",
+    "Probabilities are per sample: with 3-hourly samples, p = 1e-3 is exceeded "
+    "on average once in 1,000 sea states. This is not a return-period analysis.",
+)
+
+
+def _is_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and bool(np.isfinite(value))
+    )
+
+
+def _weibull_schema_problem(payload: Dict[str, Any]) -> Optional[tuple]:
+    """Check WEIBULL_HS_INPUT_SCHEMA without a runtime jsonschema dependency.
+
+    Also refuses non-finite numbers, which JSON cannot carry. Tests confirm the
+    result agrees with a Draft 2020-12 validator.
+    """
+    props = WEIBULL_HS_INPUT_SCHEMA["properties"]
+    for name in sorted(map(str, payload)):
+        if name not in props:
+            return name, f"unknown field {name!r}; accepted: {', '.join(props)}"
+    for name in WEIBULL_HS_INPUT_SCHEMA["required"]:
+        if name not in payload:
+            return name, f"{name} is required"
+    hs = payload["hs_m"]
+    if not isinstance(hs, list):
+        return "hs_m", "hs_m must be a list of numbers in metres"
+    if not _HS_MIN_SAMPLES <= len(hs) <= _HS_MAX_SAMPLES:
+        return "hs_m", (
+            f"hs_m needs {_HS_MIN_SAMPLES} to {_HS_MAX_SAMPLES:,} values, "
+            f"got {len(hs)}"
+        )
+    for i, value in enumerate(hs):
+        if not _is_number(value) or value <= 0:
+            return f"hs_m[{i}]", f"Hs must be a finite number > 0 m, got {value!r}"
+    n_params = payload["n_params"]
+    if isinstance(n_params, bool) or n_params not in (2, 3):
+        return "n_params", f"n_params must be 2 or 3, got {n_params!r}"
+    if "exceedance_probabilities" in payload:
+        probs = payload["exceedance_probabilities"]
+        if not isinstance(probs, list):
+            return "exceedance_probabilities", "must be a list of numbers"
+        if len(probs) > _MAX_PROBABILITIES:
+            return "exceedance_probabilities", (
+                f"at most {_MAX_PROBABILITIES} probabilities, got {len(probs)}"
+            )
+        for i, value in enumerate(probs):
+            if not _is_number(value) or not 0 < value < 1:
+                return f"exceedance_probabilities[{i}]", (
+                    f"probability must be strictly between 0 and 1, got {value!r}"
+                )
+    return None
+
+
+def _weibull_refusal(field: str, message: str) -> Dict[str, Any]:
+    return {
+        "tool": WEIBULL_HS_TOOL,
+        "version": WEIBULL_HS_VERSION,
+        "error": {"field": field, "message": message},
+    }
+
+
+def weibull_hs_at_exceedance(fit: Dict[str, float], probability: float) -> float:
+    """Hs (m) exceeded with ``probability`` under a ``fit_weibull_hs`` result."""
+    loc = fit.get("loc", 0.0)
+    return float(loc + fit["scale"] * (-np.log(probability)) ** (1.0 / fit["shape"]))
+
+
+def mcp_tool(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """JSON in, JSON out wrapper for :func:`fit_weibull_hs` (``metocean_weibull_hs``).
+
+    Input that fails ``WEIBULL_HS_INPUT_SCHEMA`` is refused with the field
+    name (``hs_m[i]`` for one sample), never clipped or dropped.
+    """
+    import scipy
+
+    if not isinstance(payload, dict):
+        return _weibull_refusal("payload", "payload must be a JSON object")
+    problem = _weibull_schema_problem(payload)
+    if problem:
+        return _weibull_refusal(*problem)
+    n_params = int(payload["n_params"])
+    fit = fit_weibull_hs([float(v) for v in payload["hs_m"]], n_params=n_params)
+    probabilities = payload.get("exceedance_probabilities", [])
+    return {
+        "tool": WEIBULL_HS_TOOL,
+        "version": WEIBULL_HS_VERSION,
+        "n_samples": len(payload["hs_m"]),
+        "n_params": n_params,
+        "shape": fit["shape"],
+        "scale_m": fit["scale"],
+        "location_m": fit.get("loc", 0.0),
+        "hs_at_exceedance": [
+            {"probability": p, "hs_m": weibull_hs_at_exceedance(fit, p)}
+            for p in probabilities
+        ],
+        "notes": list(WEIBULL_HS_NOTES),
+        "source": {
+            "data": "Caller-supplied samples; no data bundled.",
+            "method": "scipy.stats.weibull_min maximum-likelihood fit",
+            "address": "https://docs.scipy.org/doc/scipy/reference/generated/"
+            "scipy.stats.weibull_min.html",
+            "library": f"SciPy {scipy.__version__} (BSD-3-Clause)",
+            "licence": "Code MIT (worldenergydata); results carry no third-party data.",
+        },
+    }

@@ -87,6 +87,17 @@ unchanged test expects two writers each to record twelve executions:
 issue's 120 s limit. Passing repetitions provide regression evidence; they do
 not prove that every possible interleaving has been exercised.
 
+Recorded result, 19 December 2026, revision `2ab4d36e0`, Linux, Python 3.12.16,
+SQLite 3.55.0, `pytest-xdist` 3.8.0, on a machine that was also running other work:
+
+| Series | Passes of the target test | Target test time |
+|---|---|---|
+| Standalone | 30 of 30 | 1.5 to 10.4 s |
+| `tests/unit/ci` shard, 4 workers, 46 tests | 30 of 30; no other test failed | 1.6 to 10.7 s |
+
+Each invocation set `WED_FAST_GATE=1`, so that no test in the shard was skipped,
+and its pass was read from the JUnit report.
+
 Permanent contention can still exhaust the budget. Retrying transaction bodies,
 dropping metrics, changing journal-mode fallback, and changing test assertions
 are outside this regression coverage.

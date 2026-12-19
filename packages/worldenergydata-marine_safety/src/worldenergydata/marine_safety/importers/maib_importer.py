@@ -148,9 +148,13 @@ class MAIBImporter(BaseImporter):
             # MAIB files use semicolon delimiter
             reader = csv.DictReader(f, delimiter=";")
             for row in reader:
-                # Normalize keys
+                # Normalize keys; a short row gives None for its missing
+                # trailing fields, which are read as empty (#2382: such rows
+                # used to fail parsing and drop out of the import).
                 normalized_row = {
-                    k.strip() if k else k: v for k, v in row.items() if k is not None
+                    k.strip() if k else k: ("" if v is None else v)
+                    for k, v in row.items()
+                    if k is not None
                 }
                 yield normalized_row
 

@@ -177,6 +177,17 @@ def _make_zip_bytes(files: dict) -> bytes:
 
 
 class TestProcessZipInMemory:
+    @pytest.mark.parametrize(
+        "zip_data", [_make_zip_bytes({"a.txt": "A\n1\n"}), b"not a zip"]
+    )
+    def test_collects_garbage_once_per_archive(self, monkeypatch, zip_data):
+        """A full collection costs about 0.4 s in a large process; run it once."""
+        proc = MemoryProcessor(use_optimized=False)
+        calls = []
+        monkeypatch.setattr(proc, "cleanup_memory", lambda: calls.append(1))
+        proc.process_zip_in_memory(zip_data)
+        assert len(calls) == 1
+
     def test_basic(self):
         proc = MemoryProcessor(use_optimized=False)
         csv_content = "A,B\n1,hello\n2,world\n"

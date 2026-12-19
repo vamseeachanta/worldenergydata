@@ -66,6 +66,7 @@ def _record_count(path):
         return conn.execute("SELECT COUNT(*) FROM test_executions").fetchone()[0]
 
 
+@pytest.mark.slow
 def test_default_session_database_is_temporary(tmp_path):
     case, run_temp = _run_session(tmp_path)
     assert not list(case.glob(".test_performance.db*"))
@@ -74,6 +75,7 @@ def test_default_session_database_is_temporary(tmp_path):
     assert sum(_record_count(path) for path in databases) == 4
 
 
+@pytest.mark.slow
 def test_xdist_workers_use_separate_temporary_databases(tmp_path):
     pytest.importorskip("xdist", reason="Two-worker integration requires pytest-xdist")
     case, run_temp = _run_session(tmp_path, "-n", "2", "--dist=each")
@@ -84,6 +86,7 @@ def test_xdist_workers_use_separate_temporary_databases(tmp_path):
     assert sorted(_record_count(path) for path in databases) == [4, 4]
 
 
+@pytest.mark.slow
 def test_explicit_database_path_is_preserved(tmp_path):
     case, run_temp = _run_session(tmp_path, "--performance-db-path=chosen.db")
     assert _record_count(case / "chosen.db") == 4
@@ -164,6 +167,7 @@ def test_two_process_trackers_preserve_every_record(tmp_path):
     assert all(count == 1 for _, count in name_counts)
 
 
+@pytest.mark.slow
 def test_passing_session_reports_before_temporary_database_cleanup(tmp_path):
     """The default failed-only retention removes the whole base on success."""
     case = tmp_path / "case"

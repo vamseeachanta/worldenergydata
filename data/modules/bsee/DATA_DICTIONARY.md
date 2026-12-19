@@ -172,29 +172,36 @@ Other folders carry their own schema file.
 
 ## `wells/well_data.csv`
 
-57,281 rows.
+57,533 rows, one per well number, rebuilt on 19 December 2026 from BSEE's borehole file (see `wells/well_data.manifest.json`). Columns are in BSEE's order.
 
 | Column | Meaning | Unit | Blank rows |
 | --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 57,181 |
-| `WELL_NAME` | Well name |  | 57,181 |
-| `WATER_DEPTH` | Water depth | ft | 57,181 |
-| `SURF_LATITUDE` | Surface latitude | degrees | 57,181 |
-| `WELL_NAME_SUFFIX` | Sidetrack and bypass code, for example ST00BP00 |  | 57,181 |
-| `COMPANY_NAME` | Operator |  | 57,181 |
-| `BOTM_FLD_NAME_CD` | Field code at the bottom of the hole |  | 57,181 |
-| `WELL_SPUD_DATE` | Date drilling began |  | 57,181 |
-| `TOTAL_DEPTH_DATE` | Date total depth was reached |  | 57,181 |
-| `BH_TOTAL_MD` | Total measured depth | ft | 57,181 |
-| `WELL_BORE_TVD` | True vertical depth; `*****` in some rows | ft | 352 |
-| `WELL_BP_ST_KICKOFF_MD` | Measured depth where a sidetrack or bypass starts | ft | 39,802 |
-| `BOREHOLE_STAT_DT` | Date of the status |  | 593 |
-| `BOREHOLE_STAT_CD` | Borehole status code, for example PA = permanently abandoned |  | 3 |
-| `CASING_CUT_CODE` | Casing cut code |  | 3,651 |
-| `UNDWTR_COMP_STUB` | Underwater completion stub, Y or N |  | 4 |
-| `SURF_LONGITUDE` | Surface longitude | degrees | 5 |
-| `BOTM_LATITUDE` | Bottom-hole latitude; `*****` in some rows | degrees | 389 |
-| `BOTM_LONGITUDE` | Bottom-hole longitude; `*****` in some rows | degrees | 389 |
+| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
+| `WELL_NAME` | Well name |  | 0 |
+| `WELL_NAME_SUFFIX` | Sidetrack and bypass code, for example ST00BP00 |  | 0 |
+| `BOTM_LEASE_NUMBER` | Lease at the bottom of the hole |  | 0 |
+| `BOTM_AREA_CODE` | Area code at the bottom of the hole |  | 0 |
+| `BOTM_BLOCK_NUMBER` | Block number at the bottom of the hole |  | 0 |
+| `COMPANY_NAME` | Operator |  | 0 |
+| `WELL_SPUD_DATE` | Date drilling began |  | 1,062 |
+| `BH_TOTAL_MD` | Total measured depth; `*****` in some rows | ft | 338 |
+| `WELL_BORE_TVD` | True vertical depth; `*****` in some rows | ft | 346 |
+| `WELL_TD_SS` | BSEE column, not described in the borehole file |  | 0 |
+| `RKB_ELEVATION` | BSEE column, not described in the borehole file |  | 353 |
+| `WELL_BP_ST_KICKOFF_MD` | Measured depth where a sidetrack or bypass starts | ft | 39,757 |
+| `TOTAL_DEPTH_DATE` | Date total depth was reached |  | 1,123 |
+| `BOREHOLE_STAT_DT` | Date of the status |  | 566 |
+| `WELL_TYPE_CODE` | BSEE column, not described in the borehole file |  | 0 |
+| `BOREHOLE_STAT_CD` | Borehole status code, for example PA = permanently abandoned |  | 0 |
+| `CASING_CUT_CODE` | Casing cut code |  | 3,512 |
+| `WATER_DEPTH` | Water depth | ft | 239 |
+| `UNDWTR_COMP_STUB` | Underwater completion stub, Y or N |  | 1 |
+| `SURF_LEASE_NUMBER` | Lease at the surface location |  | 0 |
+| `SURF_LATITUDE` | Surface latitude | degrees | 2 |
+| `SURF_LONGITUDE` | Surface longitude | degrees | 2 |
+| `BOTM_LATITUDE` | Bottom-hole latitude; `*****` in some rows | degrees | 384 |
+| `BOTM_LONGITUDE` | Bottom-hole longitude; `*****` in some rows | degrees | 384 |
+| `REGION_CODE` | BSEE region: G Gulf of Mexico, P Pacific, A Atlantic, Y Alaska |  | 0 |
 
 ## `wells/well_directional_surveys.csv`
 
