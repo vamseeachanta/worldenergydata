@@ -126,15 +126,18 @@ def _validate_report(result: ComprehensiveReportResult) -> None:
         raise ValueError("Report roster differs from the field inputs")
     if result.revision_record["revision"] != result.revision_record["history"][-1]["revision"]:
         raise ValueError("Report revision differs from the newest history row")
+    # One validation reads and parses each cited source file once; the files
+    # do not change during a call, and fields cite the same few sources.
+    parsed: Dict[Path, object] = {}
     for econ in result.economics_run.results:
         _validate_citation_metadata(econ.citations, econ.field_id)
         config_locator = str(econ.citations.iloc[0]["code_id"])
-        if not _citation_resolves(config_locator):
+        if not _citation_resolves(config_locator, parsed):
             raise ValueError(f"Unresolved citation: {econ.field_id}")
         panel = _report_citations(result, econ)
         _validate_citation_metadata(panel, econ.field_id)
         for item in panel["code_id"]:
-            if not _citation_resolves(item):
+            if not _citation_resolves(item, parsed):
                 raise ValueError(f"Unresolved citation: {econ.field_id}")
 
 
@@ -304,7 +307,20 @@ def _report_summary_frame(result: ComprehensiveReportResult) -> pd.DataFrame:
     return frame
 
 
-def _citation_resolves(locator: str) -> bool:
+def _parsed_source(source: Path, parsed: Optional[Dict[Path, object]]):
+    """Parse a cited YAML or Python file, reusing ``parsed`` when given."""
+    if parsed is not None and source in parsed:
+        return parsed[source]
+    text = source.read_text(encoding="utf-8")
+    value = yaml.safe_load(text) if source.suffix == ".yml" else ast.parse(text)
+    if parsed is not None:
+        parsed[source] = value
+    return value
+
+
+def _citation_resolves(
+    locator: str, parsed: Optional[Dict[Path, object]] = None
+) -> bool:
     relative, _, fragment = locator.partition("#")
     path = Path(relative)
     if path.is_absolute() or ".." in path.parts:
@@ -315,14 +331,14 @@ def _citation_resolves(locator: str) -> bool:
     if not fragment:
         return True
     if source.suffix == ".yml":
-        value = yaml.safe_load(source.read_text(encoding="utf-8"))
+        value = _parsed_source(source, parsed)
         for key in fragment.split("."):
             if not isinstance(value, dict) or key not in value:
                 return False
             value = value[key]
         return True
     if source.suffix == ".py":
-        tree = ast.parse(source.read_text(encoding="utf-8"))
+        tree = _parsed_source(source, parsed)
         name, _, parameter = fragment.partition(".")
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
