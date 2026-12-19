@@ -1,10 +1,29 @@
 """Tests for LNG terminal CLI."""
 
+import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.lng_terminals.cli import app
+from worldenergydata.lng_terminals.collectors.base_collector import BaseCollector
+from worldenergydata.lng_terminals.exceptions import LNGCollectionError
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def offline_sources(monkeypatch):
+    """Answer every web source as unavailable, as on a machine with no network.
+
+    The commands then run on the embedded seed. Without this stub each command
+    waited 25 to 50 s on the FERC, GIE and GIIGNL hosts.
+    """
+
+    def unavailable(self, url, method="GET", **kwargs):
+        raise LNGCollectionError.fetch_failed(
+            source=self.source_name, reason=f"offline test: {url}"
+        )
+
+    monkeypatch.setattr(BaseCollector, "_make_request", unavailable)
 
 
 class TestCLI:

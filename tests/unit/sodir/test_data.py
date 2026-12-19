@@ -161,6 +161,9 @@ class TestGenerateValidationReport:
 
 
 class TestCollectDatasetNoAPI:
+    # Calls the SODIR FactMaps API (7 s); runs in the nightly Main full run.
+    @pytest.mark.network
+    @pytest.mark.nightly_only
     def test_no_api_client_raises(self):
         """Without config, collect_dataset tries to initialize components and fails."""
         sd = SodirData()

@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 import pandas as pd
+import pytest
 
 # Add src to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))
@@ -161,6 +162,7 @@ class TestDashboardPerformance(unittest.TestCase):
             f"Max response time {max_response_time:.2f}s too high",
         )
 
+    @pytest.mark.nightly_only  # >5 s; skipped in the PR fast gate
     def test_large_dataset_handling(self):
         """Test handling of 1M+ data points."""
         # Generate 1M+ data points (1000 wells * 365 days = 365,000 rows, need more days)

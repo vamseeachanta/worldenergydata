@@ -8,6 +8,9 @@ from pathlib import Path
 
 import pytest
 
+# The shared fixture runs a 21 s pytest subprocess; these run nightly.
+pytestmark = pytest.mark.nightly_only
+
 
 @pytest.fixture(scope="module")
 def marine_collection(tmp_path_factory):
