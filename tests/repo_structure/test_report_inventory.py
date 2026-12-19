@@ -96,6 +96,24 @@ def test_publication_gate(tmp_path):
     )
 
 
+def test_field_well_tables_follow_the_wells_gate(tmp_path):
+    """build_lower_tertiary copies *_wells.html beside *_well.html (#2372)."""
+    module = inventory_module()
+    base = "reports/lower_tertiary/lifecycle"
+    put(tmp_path, f"{base}/index.html")
+    put(tmp_path, f"{base}/wells/anchor_wells.html")
+
+    def classification():
+        rows = module.classify_tree(tmp_path, BUILDER)
+        return {r["path"]: r["classification"] for r in rows}[
+            f"{base}/wells/anchor_wells.html"
+        ]
+
+    assert classification() == "undetermined"
+    put(tmp_path, f"{base}/wells/index.html")
+    assert classification() == "current"
+
+
 @pytest.mark.slow
 def test_builder_agreement(tmp_path, monkeypatch):
     module = inventory_module()
