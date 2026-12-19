@@ -68,15 +68,15 @@ def test_campus_counts(campuses):
     rows = list(campuses.values())
     assert len(rows) == 108
     assert sum(r["RECORD_TYPE"] == "campus" for r in rows) == 104
-    assert sum(bool(r["IT_MW"]) for r in rows) == 22
+    assert sum(bool(r["IT_MW"]) for r in rows) == 24
     assert sum(r["VERIFIED"] != "true" for r in rows) == 0
 
 
 def test_source_line_counts():
     lines = _read("megaprojects_data_center_campuses_sources.csv")
-    assert len(lines) == 345
+    assert len(lines) == 357
     assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 17
-    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 328
+    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 340
 
 
 def test_usd_cost_rows_without_a_basis(campuses):
@@ -86,7 +86,7 @@ def test_usd_cost_rows_without_a_basis(campuses):
         if r["COST_PER_MW_MM"] and r["CAPEX_CURRENCY"] == "USD"
     ]
     assert len(usd) == 23
-    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 11
+    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 8
 
 
 def test_capacity_basis_changes(campuses):
@@ -209,8 +209,15 @@ def test_reference_class_subset_of_the_published_cost_comparison(campuses):
         and r["CAPEX_INCLUDES_IT"].lower() != "true"
     ]
     assert len(kept) == 19
-    # 11 had no basis on 17 December; Saline and El Paso now state one.
-    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 9
+    # 11 had no basis on 17 December; Saline, El Paso, Vantage NV1 and Buckeye now state one.
+    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 7
+    it_load = sorted(
+        float(r["COST_PER_MW_MM"]) for r in kept if r["CAPACITY_BASIS"] == "IT"
+    )
+    # Six campuses: the median is (13.39 + 16.63) / 2 = 15.01.
+    assert it_load == [6.67, 10.0, 13.39, 16.63, 17.86, 40.82]
+    every = sorted(float(r["COST_PER_MW_MM"]) for r in kept)
+    assert every[9] == 11.57
 
 
 def test_equipment_price_table_shape():
