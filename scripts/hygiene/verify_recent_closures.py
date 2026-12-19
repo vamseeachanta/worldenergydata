@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only verifier for claimed-vs-shipped drift in recently-closed issues.
+"""Verifier for claimed-vs-shipped drift in recently-closed issues.
 
 Motivation (issue #368): issues get closed and the work is assumed shipped, but
 months-later audits expose that the claimed deliverable was never wired up (e.g.
@@ -18,11 +18,19 @@ Cheap checks performed against each recently-closed issue body:
     unsupported claims and outside targets remain unverified.
   * Explicit symlink-presence checkboxes use issue #368's ``test -L`` semantics:
     a dangling link is present; a regular file is not a symlink.
+  * Opt-in ``--cli``: a checkbox naming a backticked ``worldenergydata <cmd>``
+    command is checked by running ``worldenergydata <cmd> --help`` (no shell;
+    only lower-case command words are passed, options and arguments are
+    dropped). A non-zero exit is drift; a missing executable is unverified.
 
-STRICTLY READ-ONLY. This script never edits, closes, comments on, reopens, or
-labels any issue. It only reads issues via ``gh`` and reads the local tree.
-It writes a markdown report and exits non-zero when drift is found, so it can
-gate a CI/cron cadence.
+READ-ONLY BY DEFAULT. Without ``--comment`` the script never edits, closes,
+comments on, reopens, or labels any issue: it reads issues through the GitHub
+REST API (``gh api``) and reads the local tree. With ``--comment`` it posts one
+comment per drifted issue listing the failed checks, and skips an issue whose
+latest verifier comment already lists the same findings. It never reopens or
+labels an issue: that stays a human decision.
+It writes a markdown report and exits 1 when drift is found and 2 on an error,
+so a CI/cron cadence can tell the two apart.
 
 The parsing + checking logic is implemented as pure functions
 (``find_unchecked_acceptance_boxes``, ``extract_referenced_paths``,
@@ -34,8 +42,10 @@ without any live ``gh`` calls or filesystem access.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -80,6 +90,23 @@ _SYMLINK_PRESENCE_RE = re.compile(
     r")\.?",
     re.IGNORECASE,
 )
+
+# A backticked ``worldenergydata ...`` command inside a checkbox line.
+CLI_PROGRAM = "worldenergydata"
+_CLI_CHECKBOX_RE = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+(?P<claim>.*\S)\s*$")
+_CLI_SPAN_RE = re.compile(r"`(?P<cmd>worldenergydata(?:\s[^`\n]*)?)`")
+_CLI_WORD_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+MAX_CLI_WORDS = 3
+CLI_TIMEOUT_S = 60
+
+# Hidden marker carried by every comment the verifier posts (``--comment``).
+COMMENT_MARKER = "<!-- verify-recent-closures"
+
+# Trailing ``:<line>`` or ``:<line>-<line>`` of a line reference.
+_LINE_REF_RE = re.compile(r":\d+(?:-\d+)?$")
+
+# Trailing ``@<commit>`` of a revision-pinned path reference.
+_PINNED_REF_RE = re.compile(r"@[0-9a-f]{7,40}$")
 
 # A path looks like a file path if it contains a "/" and ends in a known source
 # extension, OR it starts with a known repo top-level dir. Heuristic only.
@@ -128,6 +155,7 @@ class IssueFinding:
     missing_symlinks: tuple[str, ...] = ()
     unverified_symlink_claims: tuple[str, ...] = ()
     catalog_results: tuple[tuple[str, str], ...] = ()
+    cli_results: tuple[tuple[str, str], ...] = ()
 
     @property
     def has_drift(self) -> bool:
@@ -137,6 +165,7 @@ class IssueFinding:
             or self.missing_symlinks
             or self.unverified_symlink_claims
             or any(status != "present" for _, status in self.catalog_results)
+            or any(status != "ok" for _, status in self.cli_results)
         )
 
 
@@ -193,12 +222,59 @@ def extract_referenced_paths(body: str) -> list[str]:
     for raw in _BACKTICK_RE.findall(body):
         token = raw.strip()
         # strip a trailing ) or , or . that markdown sometimes glues on
-        token = token.rstrip(").,;:")
+        token = token.rstrip(").,;:\\")
+        # A ``path.py:119`` or ``path.py:119-125`` reference names a file.
+        token = _LINE_REF_RE.sub("", token)
         if token.startswith("./"):
             token = token[2:]
+        # A pytest node id names a file: check ``path.py`` of ``path.py::test``.
+        token = token.split("::", 1)[0]
+        # A ``path@<commit>`` reference pins a revision; check the path itself.
+        token = _PINNED_REF_RE.sub("", token)
         if _looks_like_path(token) and token not in seen:
             seen.add(token)
             out.append(token)
+    return out
+
+
+def cli_words(command: str) -> tuple[str, ...] | None:
+    """Return the sub-command words of a ``worldenergydata ...`` command.
+
+    Pure. Words are taken up to the first option (``-x``/``--x``); options and
+    everything after them are dropped, because only ``--help`` is run. Returns
+    ``None`` when any kept word is not a plain lower-case command word or there
+    are more than ``MAX_CLI_WORDS`` of them, so nothing unexpected is passed to
+    the executable.
+    """
+    parts = command.split()
+    if not parts or parts[0] != CLI_PROGRAM:
+        return None
+    words: list[str] = []
+    for part in parts[1:]:
+        if part.startswith("-"):
+            break
+        if not _CLI_WORD_RE.fullmatch(part):
+            return None
+        words.append(part)
+    if len(words) > MAX_CLI_WORDS:
+        return None
+    return tuple(words)
+
+
+def extract_cli_claims(body: str) -> list[str]:
+    """Return backticked ``worldenergydata ...`` commands named in checkboxes.
+
+    Pure, de-duplicated and order-preserving. Commands in prose outside a
+    checkbox are not claims and are ignored.
+    """
+    out: list[str] = []
+    for line in (body or "").splitlines():
+        if _CLI_CHECKBOX_RE.fullmatch(line) is None:
+            continue
+        for m in _CLI_SPAN_RE.finditer(line):
+            command = " ".join(m.group("cmd").split())
+            if command not in out:
+                out.append(command)
     return out
 
 
@@ -220,6 +296,7 @@ def analyze_issue(
     path_exists: Callable[[str], bool],
     link_exists: Callable[[str], bool] | None = None,
     catalog_checker: Callable[[str], str] | None = None,
+    cli_checker: Callable[[tuple[str, ...]], str] | None = None,
 ) -> IssueFinding:
     """Apply the cheap checks to one closed issue.
 
@@ -230,6 +307,9 @@ def analyze_issue(
       * unsupported symlink wording or an absent checker -> unverified
       * explicit catalog checkboxes -> literal lookup or an unverified result
       * unsupported catalog wording -> unverified, with ordinary path checks
+      * ``worldenergydata <cmd>`` checkboxes -> ``cli_checker`` status
+        (``ok`` is clean); commands that cannot be passed safely are
+        ``invalid_claim``. Without a checker no CLI claim is examined.
 
     No gh calls, no real filesystem access (the checker is injected).
     """
@@ -283,6 +363,12 @@ def analyze_issue(
     missing_links = tuple(
         p for p in links if link_exists is not None and not link_exists(p)
     )
+    cli_results: list[tuple[str, str]] = []
+    if cli_checker is not None:
+        for command in extract_cli_claims(issue.body):
+            words = cli_words(command)
+            status = "invalid_claim" if words is None else cli_checker(words)
+            cli_results.append((command, status))
     return IssueFinding(
         number=issue.number,
         title=issue.title,
@@ -292,6 +378,7 @@ def analyze_issue(
         missing_symlinks=missing_links,
         unverified_symlink_claims=tuple(unverified),
         catalog_results=tuple(catalog_results),
+        cli_results=tuple(cli_results),
     )
 
 
@@ -309,6 +396,45 @@ def make_repo_path_checker(repo_root: Path) -> Callable[[str], bool]:
         return candidate.exists()
 
     return _exists
+
+
+def make_cli_checker(
+    executable: str | None = None,
+    runner: Callable[[Sequence[str]], int] | None = None,
+) -> Callable[[tuple[str, ...]], str]:
+    """Build a checker that runs ``worldenergydata <words> --help``.
+
+    Returns ``ok`` (exit 0), ``failed`` (any other exit or a timeout) or
+    ``unverified`` (no executable found). ``runner`` is injectable for tests
+    and returns the exit code. Results are cached per command.
+    """
+    exe = executable if executable is not None else shutil.which(CLI_PROGRAM)
+    run = runner or _default_cli_runner
+    cache: dict[tuple[str, ...], str] = {}
+
+    def _check(words: tuple[str, ...]) -> str:
+        if exe is None:
+            return "unverified"
+        if words not in cache:
+            try:
+                code = run([exe, *words, "--help"])
+            except (OSError, subprocess.TimeoutExpired):
+                code = -1
+            cache[words] = "ok" if code == 0 else "failed"
+        return cache[words]
+
+    return _check
+
+
+def _default_cli_runner(cmd: Sequence[str]) -> int:
+    proc = subprocess.run(
+        list(cmd),
+        capture_output=True,
+        text=True,
+        timeout=CLI_TIMEOUT_S,
+        check=False,
+    )
+    return proc.returncode
 
 
 def make_repo_link_checker(repo_root: Path) -> Callable[[str], bool]:
@@ -346,43 +472,66 @@ def fetch_recent_closed_issues(
     since_days: int,
     max_issues: int,
     runner: Callable[[Sequence[str]], str] | None = None,
+    now: datetime | None = None,
 ) -> list[IssueRef]:
-    """Fetch recently-closed issues via ``gh`` (READ-ONLY).
+    """Fetch recently-closed issues through the REST API (READ-ONLY).
 
+    Uses ``gh api repos/{owner}/{repo}/issues?state=closed&since=...``. The
+    ``since`` filter is on the last update, so issues closed before the window
+    are dropped by ``closed_at``, and pull requests (which the issues endpoint
+    also returns) are skipped. Pages of 100 are read until ``max_issues``
+    issues are collected or a short page ends the listing.
     ``runner`` is injectable for testing; by default it shells out to ``gh``.
     """
     run = runner or _default_gh_runner
-    since = (datetime.now(timezone.utc) - timedelta(days=since_days)).strftime(
+    since = ((now or datetime.now(timezone.utc)) - timedelta(days=since_days)).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )
-    cmd = [
-        "gh",
-        "issue",
-        "list",
-        "-R",
-        owner_repo,
-        "--state",
-        "closed",
-        "--limit",
-        str(max_issues),
-        "--search",
-        f"closed:>={since[:10]}",
-        "--json",
-        "number,title,body,closedAt,url",
-    ]
-    raw = run(cmd)
-    data = json.loads(raw) if raw.strip() else []
+    per_page = 100
     issues: list[IssueRef] = []
-    for item in data:
-        issues.append(
-            IssueRef(
-                number=int(item.get("number", 0)),
-                title=str(item.get("title", "")),
-                body=str(item.get("body") or ""),
-                closed_at=str(item.get("closedAt") or ""),
-                url=str(item.get("url") or ""),
+    page = 1
+    while len(issues) < max_issues:
+        cmd = [
+            "gh",
+            "api",
+            "-X",
+            "GET",
+            f"repos/{owner_repo}/issues",
+            "-f",
+            "state=closed",
+            "-f",
+            f"since={since}",
+            "-f",
+            "sort=updated",
+            "-f",
+            "direction=desc",
+            "-f",
+            f"per_page={per_page}",
+            "-f",
+            f"page={page}",
+        ]
+        raw = run(cmd)
+        data = json.loads(raw) if raw.strip() else []
+        for item in data:
+            if "pull_request" in item:
+                continue
+            closed_at = str(item.get("closed_at") or item.get("closedAt") or "")
+            if closed_at and closed_at < since:
+                continue
+            issues.append(
+                IssueRef(
+                    number=int(item.get("number", 0)),
+                    title=str(item.get("title", "")),
+                    body=str(item.get("body") or ""),
+                    closed_at=closed_at,
+                    url=str(item.get("html_url") or item.get("url") or ""),
+                )
             )
-        )
+            if len(issues) >= max_issues:
+                break
+        if len(data) < per_page:
+            break
+        page += 1
     return issues
 
 
@@ -399,6 +548,42 @@ def _default_gh_runner(cmd: Sequence[str]) -> str:
             f"gh failed ({proc.returncode}): {proc.stderr.strip()[:300]}"
         )
     return proc.stdout
+
+
+def _finding_detail_lines(f: IssueFinding) -> list[str]:
+    """Markdown lines listing one finding's failed checks (pure)."""
+    lines: list[str] = []
+    if f.catalog_results:
+        lines.append("**Catalog resolution claims (status):**")
+        for claim, status in f.catalog_results:
+            lines.append(f"- `{claim}`: {status}")
+        lines.append("")
+    if f.cli_results:
+        lines.append("**CLI command claims (`--help` status):**")
+        for command, status in f.cli_results:
+            lines.append(f"- `{command}`: {status}")
+        lines.append("")
+    if f.missing_paths:
+        lines.append("**Claimed deliverable missing (referenced but not in tree):**")
+        for p in f.missing_paths:
+            lines.append(f"- `{p}`")
+        lines.append("")
+    if f.unchecked_boxes:
+        lines.append("**Closed but acceptance criteria still unchecked:**")
+        for b in f.unchecked_boxes:
+            lines.append(f"- [ ] {b}")
+        lines.append("")
+    if f.missing_symlinks:
+        lines.append("**Claimed symlink missing or not a symlink:**")
+        for p in f.missing_symlinks:
+            lines.append(f"- `{p}`")
+        lines.append("")
+    if f.unverified_symlink_claims:
+        lines.append("**Symlink claims unverified:**")
+        for claim in f.unverified_symlink_claims:
+            lines.append(f"- {claim}")
+        lines.append("")
+    return lines
 
 
 def render_report(
@@ -431,9 +616,11 @@ def render_report(
         )
     lines.append("")
     lines.append(
-        "_Read-only verifier (#368). Drift = a closed issue with unchecked "
+        "_Closure verifier (#368); it never reopens or relabels an issue. "
+        "Drift = a closed issue with unchecked "
         "acceptance boxes, a claimed file/test path missing from the tree, "
-        "or a failed or unverified symlink presence or catalog resolution claim. "
+        "or a failed or unverified symlink presence, catalog resolution or "
+        "CLI command claim. "
         "Human decides whether to reopen._"
     )
     lines.append("")
@@ -443,39 +630,105 @@ def render_report(
         return "\n".join(lines)
 
     for f in drifted:
-        heading = f"## #{f.number} — {f.title}"
-        lines.append(heading)
+        lines.append(f"## #{f.number} — {f.title}")
         if f.url:
             lines.append(f"{f.url}")
         lines.append("")
-        if f.catalog_results:
-            lines.append("**Catalog resolution claims (status):**")
-            for claim, status in f.catalog_results:
-                lines.append(f"- `{claim}`: {status}")
-            lines.append("")
-        if f.missing_paths:
-            lines.append(
-                "**Claimed deliverable missing (referenced but not in tree):**"
-            )
-            for p in f.missing_paths:
-                lines.append(f"- `{p}`")
-            lines.append("")
-        if f.unchecked_boxes:
-            lines.append("**Closed but acceptance criteria still unchecked:**")
-            for b in f.unchecked_boxes:
-                lines.append(f"- [ ] {b}")
-            lines.append("")
-        if f.missing_symlinks:
-            lines.append("**Claimed symlink missing or not a symlink:**")
-            for p in f.missing_symlinks:
-                lines.append(f"- `{p}`")
-            lines.append("")
-        if f.unverified_symlink_claims:
-            lines.append("**Symlink claims unverified:**")
-            for claim in f.unverified_symlink_claims:
-                lines.append(f"- {claim}")
-            lines.append("")
+        lines.extend(_finding_detail_lines(f))
     return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+def finding_digest(f: IssueFinding) -> str:
+    """Stable digest of a finding's failed checks, used to skip repeat comments."""
+    text = "\n".join(_finding_detail_lines(f))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def render_issue_comment(f: IssueFinding, *, today: str | None = None) -> str:
+    """Comment body posted on a drifted issue by ``--comment`` (pure)."""
+    today = today or date.today().isoformat()
+    lines = [
+        f"{COMMENT_MARKER} sha256={finding_digest(f)} -->",
+        (
+            f"Closure check, {today}: this closed issue has claims that the "
+            "repository on `main` does not show."
+        ),
+        "",
+        *_finding_detail_lines(f),
+        (
+            "The issue is not reopened or relabelled; a person decides whether "
+            "the work is incomplete. Checker: "
+            "`scripts/hygiene/verify_recent_closures.py` (#368)."
+        ),
+    ]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _latest_marker_digest(comments: Sequence[dict]) -> str | None:
+    digest = None
+    pattern = re.compile(re.escape(COMMENT_MARKER) + r" sha256=([0-9a-f]+) -->")
+    for comment in comments:
+        m = pattern.search(str(comment.get("body") or ""))
+        if m:
+            digest = m.group(1)
+    return digest
+
+
+def post_drift_comments(
+    findings: Sequence[IssueFinding],
+    owner_repo: str,
+    runner: Callable[[Sequence[str]], str] | None = None,
+    today: str | None = None,
+) -> list[tuple[int, str]]:
+    """Comment once on each drifted issue (``--comment`` only).
+
+    An issue whose latest verifier comment carries the same findings digest
+    is skipped (``unchanged``); otherwise a comment is posted (``posted``).
+    Never reopens, closes or labels an issue.
+    """
+    run = runner or _default_gh_runner
+    results: list[tuple[int, str]] = []
+    for f in findings:
+        if not f.has_drift:
+            continue
+        comments: list[dict] = []
+        page = 1
+        while True:
+            raw = run(
+                [
+                    "gh",
+                    "api",
+                    "-X",
+                    "GET",
+                    f"repos/{owner_repo}/issues/{f.number}/comments",
+                    "-f",
+                    "per_page=100",
+                    "-f",
+                    f"page={page}",
+                ]
+            )
+            batch = json.loads(raw) if raw.strip() else []
+            comments.extend(batch)
+            if len(batch) < 100:
+                break
+            page += 1
+        if _latest_marker_digest(comments) == finding_digest(f):
+            results.append((f.number, "unchanged"))
+            continue
+        run(
+            [
+                "gh",
+                "api",
+                "-X",
+                "POST",
+                f"repos/{owner_repo}/issues/{f.number}/comments",
+                "-f",
+                f"body={render_issue_comment(f, today=today)}",
+            ]
+        )
+        results.append((f.number, "posted"))
+    return results
 
 
 # --------------------------------------------------------------------------- #
@@ -507,6 +760,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--catalog",
         help="Opt-in catalog resolution using one repository-relative YAML catalog.",
     )
+    parser.add_argument(
+        "--cli",
+        action="store_true",
+        help="Run `worldenergydata <cmd> --help` for each CLI command claim.",
+    )
+    parser.add_argument(
+        "--comment",
+        action="store_true",
+        help="Post one comment per drifted issue (skips unchanged findings).",
+    )
     args = parser.parse_args(argv)
 
     repo_root = Path(args.repo_root).resolve()
@@ -526,6 +789,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
 
+    cli_checker = make_cli_checker() if args.cli else None
+
     try:
         issues = fetch_recent_closed_issues(args.repo, args.since_days, args.max_issues)
     except Exception as exc:  # pragma: no cover - network/gh failure path
@@ -533,7 +798,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     findings = [
-        analyze_issue(i, path_exists, link_exists, catalog_checker) for i in issues
+        analyze_issue(i, path_exists, link_exists, catalog_checker, cli_checker)
+        for i in issues
     ]
     report = render_report(
         findings,
@@ -551,6 +817,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Report written to {out.as_posix()}", file=sys.stderr)
 
     print(report)
+
+    if args.comment:
+        try:
+            posted = post_drift_comments(findings, args.repo)
+        except Exception as exc:  # pragma: no cover - network/gh failure path
+            print(f"ERROR: could not post comments: {exc}", file=sys.stderr)
+            return 2
+        for number, status in posted:
+            print(f"#{number}: comment {status}", file=sys.stderr)
 
     drifted = [f for f in findings if f.has_drift]
     # Exit non-zero when drift found, so CI/cron can gate on it.

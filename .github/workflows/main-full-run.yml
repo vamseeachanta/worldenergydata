@@ -23,6 +23,11 @@ on:
   schedule:
     - cron: '23 6 * * *' # 06:23 UTC every day
   workflow_dispatch:
+    inputs:
+      comment_on_drift:
+        description: "Closure check: comment on each closed issue whose claims are not on main"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -462,6 +467,75 @@ jobs:
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
           uv sync --frozen --extra dev --extra test
+
+  # Weekly closure check (#368): re-examine issues closed in the last 30 days
+  # and list claims main does not show (unticked boxes, missing files,
+  # symlinks, catalog entries, CLI commands that fail --help). It runs on
+  # Mondays with the nightly schedule, or on any dispatch. Drift is reported
+  # in the job summary and an artifact; it does not fail the job and is not
+  # part of the main health issue. Comments are posted only on a dispatch
+  # with comment_on_drift set; nothing is ever reopened or relabelled.
+  closure-check:
+    name: Closure check (weekly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Decide whether to run today
+        id: when
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || [ "$(date -u +%u)" = 1 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Closure check runs on Mondays; skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.when.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        if: steps.when.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Install the package (for the CLI check)
+        if: steps.when.outputs.run == 'true'
+        run: |
+          uv python install ${{ env.PYTHON_VERSION }}
+          uv sync --frozen --python ${{ env.PYTHON_VERSION }}
+
+      - name: Run the closure check
+        if: steps.when.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.comment_on_drift && 'true' || 'false' }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --cli --report-dir "$RUNNER_TEMP/closure-check")
+          [ "$COMMENT" = true ] && args+=(--comment)
+          set +e
+          uv run --no-sync python scripts/hygiene/verify_recent_closures.py "${args[@]}" > "$RUNNER_TEMP/closure-check.md"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/closure-check.md" >> "$GITHUB_STEP_SUMMARY"
+          # 0 clean, 1 drift found (reported, not a failure), 2 error.
+          [ "$rc" -le 1 ] || exit "$rc"
+
+      - name: Upload the closure report
+        if: steps.when.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: closure-check
+          path: ${{ runner.temp }}/closure-check/
+          if-no-files-found: warn
 
   report:
     name: Update main health issue

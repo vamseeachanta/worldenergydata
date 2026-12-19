@@ -326,6 +326,7 @@ temporary_exceptions:
       - reports/hse/mooring-fatigue-grounded-card.html
       - reports/hse/wrk012_hse_data_audit.md
       - reports/hse/wrk013_hse_mishap_analysis.md
+      - reports/hygiene/verify_recent_closures_2026-12-19.md
       - reports/imo_gisis_analysis_report.py
       - reports/lower_tertiary/anchor_npv_stackup.html
       - reports/lower_tertiary/big_foot_npv_stackup.html
