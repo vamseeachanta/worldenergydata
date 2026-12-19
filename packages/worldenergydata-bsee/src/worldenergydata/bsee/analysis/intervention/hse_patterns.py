@@ -25,6 +25,7 @@ from worldenergydata.bsee.analysis.intervention.hse_join import (
     match_intervention_windows,
     normalize_join_key,
 )
+from worldenergydata.common.disclosure_control import release_counts
 
 # Issue-416 plan (2026-05-18), Operator Aggregation Contract rule 2;
 # issue 419 strengthens this to every operator-aggregate cross-tab cell.
@@ -126,7 +127,8 @@ def _assessment(
     cells = tuple((label, counts[label]) for label in labels)
     # Classifications may be incomplete while known cells are still sparse.
     # An unavailable table without category cells (p7) has no cells to assess.
-    sparse = any(n < MIN_CELL_SIZE for _, n in cells) or (not cells and not missing)
+    release = release_counts([n for _, n in cells], threshold=MIN_CELL_SIZE)
+    sparse = release["total"] is None or (not cells and not missing)
     if missing:
         reasons.append(missing)
         cells = ()
