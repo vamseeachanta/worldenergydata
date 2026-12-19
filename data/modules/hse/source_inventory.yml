@@ -90,11 +90,11 @@ sources:
     format: HTML lists by year linking to PDF, 2014 to 2026; older reports on other pages
     access: public_docs
     held: links_only
-    held_where: data/modules/hse/offshore (curated links); four mooring cases in the equipment case register
-    held_records: 4
-    held_records_basis: Cases in safety_analysis/equipment/data/public_cases.yml, each with the SHA-256 of the report file read.
+    held_where: data/modules/hse/offshore (curated links); 20 cases in the equipment case register
+    held_records: 20
+    held_records_basis: BSEE and MMS cases in safety_analysis/equipment/data/public_cases.yml, each with the SHA-256 of the report file read.
     held_records_status: repeatable_from_repository
-    held_latest_date: "2023-06-19"
+    held_latest_date: "2026-05-17"
     held_note: The MMS-era panel list returned HTTP 403 on 2026-11-12.
     refresh: monthly
     refresh_script: listing pages in monthly_sources.yml (links and titles only)

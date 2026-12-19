@@ -197,8 +197,9 @@ records, 2010-01-01 to 2017-01-09).
 
 Stated causes exist for pipelines only; 42 pipeline records are coded as unknown
 by the agency and are not counted as stated. For the other classes the causes on
-record are in investigation reports, of which the case register holds four,
-all for mooring.
+record are in investigation reports. The
+[public case register](public-case-register.md) holds at least two cited cases
+for each class.
 
 ## The HSE and safety appendix
 
