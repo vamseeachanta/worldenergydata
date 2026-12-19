@@ -19,9 +19,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from worldenergydata.marine_safety.constants import (
-    CauseCategory,
     DEFAULT_SEVERITY,
     DEFAULT_STATUS,
+    CauseCategory,
     DataSource,
     IncidentType,
     VesselType,
@@ -237,9 +237,7 @@ def test_incident_link_confidence_lies_in_0_to_1(session, score):
 
 def test_investigation_and_personnel_attach_to_an_incident(session):
     incident = _incident()
-    investigation = Investigation(
-        incident=incident, lead_agency="MAIB", status="open"
-    )
+    investigation = Investigation(incident=incident, lead_agency="MAIB", status="open")
     person = Personnel(incident=incident, role="master", injured=True)
     session.add_all([investigation, person])
     session.commit()
