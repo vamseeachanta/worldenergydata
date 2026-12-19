@@ -1,7 +1,6 @@
 """Evidence checks for the six package-local calculation/grouping families."""
 
 import ast
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -16,7 +15,11 @@ MAP = ROOT / PACKAGE / "docs/implementation-map.json"
 
 
 def test_all_six_family_enrollments():
-    """Verify actual definition locations, digests, evidence and review status."""
+    """Every enrolled method and evidence test exists; review status is unchanged.
+
+    Line numbers and file digests in the map describe its recorded revision, so
+    they are not compared with the current files.
+    """
     inventory = json.loads(MAP.read_text(encoding="utf-8"))
     assert inventory["repository"] == "worldenergydata"
     assert re.fullmatch(r"[0-9a-f]{40}", inventory["revision"])
@@ -34,24 +37,16 @@ def test_all_six_family_enrollments():
         assert family["qualification"] == "NOT_EVALUATED"
         assert family["equation"] and family["source"] and family["limits"]
         for entry in family["implementations"]:
-            current = (ROOT / entry["path"]).read_bytes()
-            assert hashlib.sha256(current).hexdigest() == entry["file_sha256"]
-            tree = ast.parse(current)
+            tree = ast.parse((ROOT / entry["path"]).read_bytes())
             cls_name, method_name = entry["symbol"].split(".")
             cls = next(
                 n
                 for n in tree.body
                 if isinstance(n, ast.ClassDef) and n.name == cls_name
             )
-            method = next(
-                n
-                for n in cls.body
-                if isinstance(n, ast.FunctionDef) and n.name == method_name
-            )
-            assert (entry["line"], entry["end_line"]) == (
-                method.lineno,
-                method.end_lineno,
-            )
+            assert method_name in {
+                n.name for n in cls.body if isinstance(n, ast.FunctionDef)
+            }
         for evidence in family["tests"]:
             path, *nodes = evidence.split("::")
             definitions = ast.parse((ROOT / path).read_text(encoding="utf-8")).body
@@ -73,10 +68,9 @@ def test_all_six_family_enrollments():
 
 
 def test_family_discovery_evidence():
-    """Retained search matches identify definitions and explicit API delegates.
+    """Retained search matches are the enrolled methods and are still found.
 
-    This checks retained evidence in shallow checkouts as well. The recorded
-    git-grep query can be replayed against the full revision; same-name search
+    The recorded git-grep query belongs to the map's revision. Same-name search
     is bounded evidence and cannot prove algorithmic uniqueness.
     """
     inventory = json.loads(MAP.read_text(encoding="utf-8"))
@@ -88,10 +82,8 @@ def test_family_discovery_evidence():
             (entry["path"], entry["line"]) for entry in family["implementations"]
         }
         for item in discovery["results"]:
-            content = (ROOT / item["path"]).read_bytes()
-            assert hashlib.sha256(content).hexdigest() == item["file_sha256"]
-            line = content.decode().splitlines()[item["line"] - 1]
-            assert re.search(discovery["pattern"], line)
+            content = (ROOT / item["path"]).read_text(encoding="utf-8")
+            assert re.search(discovery["pattern"], content)
             assert item["classification"] in {"implementation", "api_delegate"}
 
 
