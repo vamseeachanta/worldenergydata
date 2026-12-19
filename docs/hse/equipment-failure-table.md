@@ -15,6 +15,7 @@ the lessons for the design.
 |---|---|---|
 | Initial | 2026-11-12 | Table, case register and appendix generator added so each engineering report can carry a cited HSE and safety appendix. |
 | [#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930) | 2026-12-18 | Loader for the PHMSA incident files of all four pipeline systems, with the item involved and a per-system summary. The agency files still need a browser download, so the coverage below is unchanged. |
+| [#1931](https://github.com/vamseeachanta/worldenergydata/issues/1931) | 2026-12-19 | `report_url` column, filled from the [investigation report index](investigation-report-index.md) with `build --report-matches`, so a BSEE row typed only by event links to the report that states its cause. |
 
 ## Scope and limits
 
@@ -57,11 +58,15 @@ installation or fabrication error and incorrect operation (human factors).
 `date`, `location`, `event_text`, `failure_modes` (joined with `;`),
 `mechanism`, `mechanism_basis`, `mechanism_source_text`, `fatality`, `injury`,
 `pollution`, `classification_rule`, `source_url`, `retrieved`,
-`item_involved`, `item_source_text`.
+`item_involved`, `item_source_text`, `report_url`.
 
 One row is one incident in one equipment class. An incident that names two
 classes gives two rows. `classification_rule` holds the rule that produced the
 row, and `source_url` with `retrieved` gives the citation for any count.
+`report_url` holds the BSEE investigation report(s) matched to a BSEE row by the
+[report index](investigation-report-index.md), joined with ` ; ` when there are
+several; it is empty for other sources and when `build` runs without
+`--report-matches`. A table written before the column existed still reads.
 `pollution` marks a BSEE pollution event or a hazardous liquid release; the gas
 files have no pollution field, so their rows leave it false.
 
