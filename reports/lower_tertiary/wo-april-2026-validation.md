@@ -259,7 +259,7 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | wed [#846](https://github.com/vamseeachanta/worldenergydata/issues/846) | JSM D&C overshoot (+119) |
 | wed [#847](https://github.com/vamseeachanta/worldenergydata/issues/847) (closed) | BOEM reserves + discovery-date ingest |
 | wed [#855](https://github.com/vamseeachanta/worldenergydata/issues/855) | future BOEM source family (field monthly production, reserve history 1975–2023, older vintages) |
-| wshub [#3385](https://github.com/vamseeachanta/workspace-hub/issues/3385) | "Verified against references & baselines" section epic |
+| workspace-hub #3385 | "Verified against references & baselines" section epic |
 
 ## 8. Change log (session notes — the durable record)
 

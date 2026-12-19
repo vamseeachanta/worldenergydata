@@ -83,4 +83,4 @@ Datasets 1–4 are CC0-1.0 (public domain) — no attribution constraint, freely
 
 Dataset 5 (predictive-maintenance pipe thickness loss) is **MIT** — requires attribution to the upstream author (Muhammad Waqas). The `LICENSE` file in `data/modules/pipeline/raw/kaggle_pipe_thickness_loss/` carries the copyright line; downstream tooling that includes this dataset in derivative outputs should preserve the attribution.
 
-Future Kaggle ingests with restrictive licenses (CC-BY-NC, CC-BY-SA, "Other", or unspecified) must be reviewed against the workspace-hub vendor-derivative deny-list (`.claude/rules/calc-citation-contract.md`) before any in-repo placement.
+Future Kaggle ingests with restrictive licenses (CC-BY-NC, CC-BY-SA, "Other", or unspecified) must be reviewed against the vendor-derivative deny-list of the calculation citation contract (formerly kept in workspace-hub) before any in-repo placement.

@@ -16,8 +16,8 @@ eggs/
 .eggs/
 lib/
 lib64/
-# Exception: cadence-cron vendored helper (wed#309) — byte-identical copy of
-# workspace-hub/scripts/cron/lib/cadence-common.sh, enforced by pre-push.
+# Exception: cadence-cron shell helper (wed#309), sourced by scripts/cron/*.sh
+# and maintained in this repository.
 !scripts/cron/lib/
 !scripts/cron/lib/*.sh
 parts/
@@ -314,7 +314,7 @@ output/
 CLAUDE.md.backup-*
 
 # Windows-path directory artifacts (cross-platform path bug — WRK-364)
-# Matches dirs like: D:\workspace-hub\... created on Windows and synced to Linux
+# Matches dirs like: D:\projects\... created on Windows and synced to Linux
 [A-Z]:\*
 
 # Runtime artifacts (generated, not for git)
@@ -346,7 +346,7 @@ data/modules/hse/grounding_demand.jsonl
 public/
 
 # AI agent session working directories (Codex, Gemini)
-# Transient per-session dirs; aggregated output lives in workspace-hub/.claude/skills/session-logs/
+# Transient per-session dirs
 .codex/Cu*/
 .gemini/Cu*/
 

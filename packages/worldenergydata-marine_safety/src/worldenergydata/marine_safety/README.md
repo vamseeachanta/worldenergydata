@@ -1160,7 +1160,6 @@ Equipment/systems involved.
 ```
 
 **See Full Schema:**
-- [Optimized Schema SQL](/mnt/github/workspace-hub/worldenergydata/specs/modules/analysis/marine/MARINE_SAFETY_SPEC.md)
 - [Entity Relationship Diagram](docs/marine_safety_erd.png) *(to be generated)*
 
 ---
