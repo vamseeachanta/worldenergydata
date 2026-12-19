@@ -439,7 +439,7 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     # overlay environment in the runner's shared uv cache, which other jobs
     # can remove mid-run. The heavy extras stay out of the PR gate.
     assert caller["with"]["install-cmd"] == (
-        "uv sync --frozen --extra dev --extra test"
+        "uv sync --frozen --no-compile-bytecode --extra dev --extra test"
     )
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"

@@ -33,8 +33,6 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
-  # Avoid eagerly compiling every optional dependency on shared storage.
-  UV_COMPILE_BYTECODE: "false"
 
 jobs:
   full-suite:
@@ -70,7 +68,7 @@ jobs:
       - name: Install dependencies
         # --frozen: a stale lockfile is reported by the lockfile job below
         # instead of being silently re-resolved here.
-        run: uv sync --frozen --all-extras --python ${{ matrix.python-version }}
+        run: uv sync --frozen --all-extras --no-compile-bytecode --python ${{ matrix.python-version }}
 
       - name: Select parallel test targets
         id: test-targets
@@ -136,7 +134,7 @@ jobs:
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
           uv run --no-sync pytest $TEST_TARGETS \
-            -n auto --dist=worksteal \
+            -n logical --dist=worksteal \
             --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \
@@ -249,7 +247,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen --all-extras --no-compile-bytecode
 
       - name: Check F821 scan consistency
         # Repetitions follow the issue investigation plan; timeout is an execution budget.
@@ -283,7 +281,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen --all-extras --no-compile-bytecode
 
       - name: Run mypy
         run: |
@@ -385,7 +383,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen --all-extras --no-compile-bytecode
 
       - name: Audit dependencies with pip-audit
         run: |
@@ -418,7 +416,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen --all-extras --no-compile-bytecode
 
       - name: Run benchmarks
         run: |
@@ -458,10 +456,9 @@ jobs:
       - name: Install the PR gate's dependencies
         env:
           UV_PYTHON: ${{ env.PYTHON_VERSION }}
-          UV_COMPILE_BYTECODE: "0"
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
-          uv sync --frozen --extra dev --extra test
+          uv sync --frozen --no-compile-bytecode --extra dev --extra test
 
   report:
     name: Update main health issue

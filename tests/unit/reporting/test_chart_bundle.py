@@ -531,7 +531,6 @@ def _set_csv_text(payload, field, text):
         payload["x_variable"] = text
 
 
-@pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
 @pytest.mark.parametrize("field", ["x", "series", "header"])
 def test_chart_bundle_csv_field_boundary_round_trip(
     api, payload, tmp_path, csv_field_limit, field

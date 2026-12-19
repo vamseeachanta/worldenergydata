@@ -159,7 +159,8 @@ jobs:
       # dev + test extras only: the llm/safety/cad extras pull several GB
       # (torch, CUDA wheels) and their tests skip when absent. The nightly
       # full run installs every extra.
-      install-cmd: uv sync --frozen --extra dev --extra test
+      # --no-compile-bytecode saves about 15 s per job (uv.toml turns it on).
+      install-cmd: uv sync --frozen --no-compile-bytecode --extra dev --extra test
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
       test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
 
