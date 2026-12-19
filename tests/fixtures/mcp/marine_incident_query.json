@@ -1,0 +1,156 @@
+{
+  "expected_output": {
+    "count_by_year": [
+      {
+        "count": 3,
+        "year": 2020
+      },
+      {
+        "count": 2,
+        "year": 2021
+      },
+      {
+        "count": 2,
+        "year": 2022
+      }
+    ],
+    "count_by_year_and_type": [
+      {
+        "count": 1,
+        "incident_type": "collision",
+        "year": 2020
+      },
+      {
+        "count": 1,
+        "incident_type": "flooding",
+        "year": 2020
+      },
+      {
+        "count": 1,
+        "incident_type": "grounding",
+        "year": 2020
+      },
+      {
+        "count": 1,
+        "incident_type": "capsizing",
+        "year": 2021
+      },
+      {
+        "count": 1,
+        "incident_type": "fire",
+        "year": 2021
+      },
+      {
+        "count": 1,
+        "incident_type": "collision",
+        "year": 2022
+      },
+      {
+        "count": 1,
+        "incident_type": "grounding",
+        "year": 2022
+      }
+    ],
+    "count_unit": "incidents",
+    "data_kind": "live",
+    "function": "worldenergydata.marine_safety.cross_database.CrossDatabaseAnalyzer.query",
+    "input": {
+      "end_year": 2022,
+      "source": "tsb",
+      "start_year": 2020
+    },
+    "notes": [
+      "Incident, vessel and region codes are normalised from the source classification by cross_database; the mapping is approximate.",
+      "Rows read from the source file: 7; not parsed: 0; without a readable date (left out of the snapshot): 0."
+    ],
+    "records": [
+      {
+        "date": "2022-10-30",
+        "incident_type": "collision",
+        "region": "atlantic",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2022-002",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2022-04-14",
+        "incident_type": "grounding",
+        "region": "arctic",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2022-001",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2021-07-08",
+        "incident_type": "capsizing",
+        "region": "atlantic",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2021-002",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2021-03-22",
+        "incident_type": "fire",
+        "region": "pacific",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2021-001",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2020-09-18",
+        "incident_type": "flooding",
+        "region": "atlantic",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2020-003",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2020-06-03",
+        "incident_type": "collision",
+        "region": "pacific",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2020-002",
+        "vessel_type": "other"
+      },
+      {
+        "date": "2020-02-15",
+        "incident_type": "grounding",
+        "region": "pacific",
+        "source_address": "test fixture tsb_occurrence_sample.csv",
+        "source_id": "M2020-001",
+        "vessel_type": "other"
+      }
+    ],
+    "records_order": "newest first, at most 50",
+    "records_truncated": false,
+    "source": {
+      "address": "test fixture tsb_occurrence_sample.csv",
+      "attribution": "Contains information licensed under the Open Government Licence - Canada.",
+      "licence": "Open Government Licence - Canada",
+      "publisher": "Transportation Safety Board of Canada (TSB)",
+      "raw_files": [
+        {
+          "name": "tsb_occurrence_sample.csv",
+          "sha256": "ba1a240328060c04d32904fed596e104b4663959710c95ddba0fbe365a66e7de"
+        }
+      ],
+      "retrieval_date": "2026-12-19",
+      "snapshot": "marine_incident_snapshot.csv",
+      "snapshot_label": "TEST FIXTURE: invented rows in source file layouts, not source data",
+      "snapshot_sha256": "92af6b9da3d76e28992f53ba3209a90c4d2c965b0529e3292a6621a47a0870a1",
+      "years_held": {
+        "first_year": 2020,
+        "last_year": 2022
+      }
+    },
+    "tool": "marine_incident_query",
+    "tool_version": "1.0.0",
+    "total": 7
+  },
+  "input": {
+    "end_year": 2022,
+    "source": "tsb",
+    "start_year": 2020
+  },
+  "tool": "marine_incident_query"
+}
