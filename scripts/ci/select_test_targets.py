@@ -183,6 +183,7 @@ CONTRACT_PREFIX_ROUTES = (
     ("data/modules/subsea/", "tests/unit/curated"),
     ("data/modules/bsee/boem_lease_history_layout.json", "tests/unit/bsee"),
     ("tests/fixtures/bsee/boem_raw/", "tests/unit/bsee"),
+    ("tests/fixtures/bsee/boem_raw_holders/", "tests/unit/bsee"),
     ("examples/report-evals/", "tests/report_evals"),
     ("tests/report_evals/", "tests/report_evals"),
 )

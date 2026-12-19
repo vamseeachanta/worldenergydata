@@ -424,6 +424,7 @@ def test_report_eval_paths_select_their_suite(paths):
     [
         "data/modules/bsee/boem_lease_history_layout.json",
         "tests/fixtures/bsee/boem_raw/LABRawData/mv_lease_area_block.txt",
+        "tests/fixtures/bsee/boem_raw_holders/LABRawData/mv_lease_area_block.txt",
     ],
 )
 def test_boem_layout_paths_select_bsee(path):
