@@ -17,24 +17,60 @@ from worldenergydata.subsea.models.rigid_jumper import (
 DATA_DIR = (
     Path(__file__).resolve().parents[3] / "data" / "modules" / "subsea" / "curated"
 )
-RIGID_JUMPER_CSV = DATA_DIR / "rigid_jumper_specs.csv"
-MOORING_CSV = DATA_DIR / "mooring_components.csv"
+CURATED_JUMPER_CSV = DATA_DIR / "rigid_jumper_specs.csv"
+CURATED_MOORING_CSV = DATA_DIR / "mooring_components.csv"
+
+# Test values only, not catalog data. The curated tables are header-only since
+# #2343 removed every row without a checkable source, so the loaders are
+# exercised on these. Jumper: 2 x 52,000 x 0.5 / 6.625 = 7,849 psi yield > 5,000.
+JUMPER_TEST_ROWS = (
+    "TEST-RJ-1,TestCo,6.625,0.5,20.0,X-52,5000,2.0,flanged,test fixture,not real\n"
+)
+MOORING_TEST_ROWS = (
+    "TEST-MC-1,chain,TestCo,84,1000,100.0,steel,R3,test fixture,not real\n"
+    "TEST-MC-2,wire_rope,TestCo,76,1000,25.0,steel,,test fixture,not real\n"
+)
+
+
+@pytest.fixture
+def RIGID_JUMPER_CSV(tmp_path):
+    path = tmp_path / "rigid_jumper_specs.csv"
+    path.write_text(
+        CURATED_JUMPER_CSV.read_text(encoding="utf-8") + JUMPER_TEST_ROWS,
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.fixture
+def MOORING_CSV(tmp_path):
+    path = tmp_path / "mooring_components.csv"
+    path.write_text(
+        CURATED_MOORING_CSV.read_text(encoding="utf-8") + MOORING_TEST_ROWS,
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_curated_tables_load_empty_after_2343():
+    assert load_rigid_jumpers(CURATED_JUMPER_CSV) == []
+    assert load_mooring_components(CURATED_MOORING_CSV) == []
 
 
 class TestRigidJumperLoading:
     """Tests for rigid jumper CSV loading and validation."""
 
-    def test_load_rigid_jumpers_returns_list(self):
+    def test_load_rigid_jumpers_returns_list(self, RIGID_JUMPER_CSV):
         result = load_rigid_jumpers(RIGID_JUMPER_CSV)
         assert isinstance(result, list)
-        assert len(result) >= 10
+        assert len(result) >= 1
 
-    def test_all_entries_are_rigid_jumper_spec(self):
+    def test_all_entries_are_rigid_jumper_spec(self, RIGID_JUMPER_CSV):
         result = load_rigid_jumpers(RIGID_JUMPER_CSV)
         for entry in result:
             assert isinstance(entry, RigidJumperSpec)
 
-    def test_rigid_jumper_required_fields_present(self):
+    def test_rigid_jumper_required_fields_present(self, RIGID_JUMPER_CSV):
         result = load_rigid_jumpers(RIGID_JUMPER_CSV)
         for entry in result:
             assert entry.component_id
@@ -72,17 +108,17 @@ class TestRigidJumperLoading:
 class TestMooringLoading:
     """Tests for mooring component CSV loading and validation."""
 
-    def test_load_mooring_components_returns_list(self):
+    def test_load_mooring_components_returns_list(self, MOORING_CSV):
         result = load_mooring_components(MOORING_CSV)
         assert isinstance(result, list)
-        assert len(result) >= 10
+        assert len(result) >= 1
 
-    def test_all_entries_are_mooring_spec(self):
+    def test_all_entries_are_mooring_spec(self, MOORING_CSV):
         result = load_mooring_components(MOORING_CSV)
         for entry in result:
             assert isinstance(entry, MooringComponentSpec)
 
-    def test_mooring_required_fields_present(self):
+    def test_mooring_required_fields_present(self, MOORING_CSV):
         result = load_mooring_components(MOORING_CSV)
         for entry in result:
             assert entry.component_id
@@ -102,7 +138,7 @@ class TestMooringLoading:
                 data_source="test",
             )
 
-    def test_all_csv_rows_load_without_error(self):
+    def test_all_csv_rows_load_without_error(self, RIGID_JUMPER_CSV, MOORING_CSV):
         """Full coverage: every row in both CSVs validates successfully."""
         jumpers = load_rigid_jumpers(RIGID_JUMPER_CSV)
         moorings = load_mooring_components(MOORING_CSV)
