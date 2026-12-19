@@ -526,7 +526,9 @@ def test_mcp_lease_pattern_accepts_only_what_normalize_accepts(spelling):
 
     from worldenergydata.bsee.boem_lease_history import normalize_lease_number
 
-    schema_ok = bool(re.match(MCP_INPUT_SCHEMA["properties"]["lease"]["pattern"], spelling))
+    schema_ok = bool(
+        re.match(MCP_INPUT_SCHEMA["properties"]["lease"]["pattern"], spelling)
+    )
     try:
         normalize_lease_number(spelling)
         normalize_ok = True
