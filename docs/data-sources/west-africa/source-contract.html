@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nigeria source contract</title>
+<style>
+  :root { --fg:#1b1f24; --muted:#57606a; --bg:#ffffff; --line:#d0d7de; --head:#f6f8fa; --warn:#9a6700; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e6edf3; --muted:#9198a1; --bg:#0d1117; --line:#30363d; --head:#161b22; --warn:#d29922; }
+  }
+  body { font: 15px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); max-width:62rem; margin:0 auto; padding:1rem; }
+  h1 { font-size:1.5rem; } h2 { font-size:1.15rem; margin-top:2rem; }
+  table { border-collapse:collapse; width:100%; font-size:0.9rem; }
+  th, td { border:1px solid var(--line); padding:0.35rem 0.5rem; text-align:left; vertical-align:top; }
+  th { background:var(--head); }
+  .wrap { overflow-x:auto; }
+  .caption { color:var(--muted); font-size:0.85rem; margin:0.3rem 0 1rem; }
+  code { font-size:0.85rem; }
+  .warn { color:var(--warn); font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Nigeria source contract</h1>
+<p><strong>Answer.</strong> No Nigeria source in this repository supports field-level production, wells, reserves,
+licences or fiscal terms. The two known routes are aggregate: NUPRC blend-month production reports and EITI
+company-year production and payments. Neither route is ready for scheduled capture, because the publisher's licence,
+cadence and current schema are <span class="warn">not established</span>: the publisher hosts were refused by this
+run's network policy on 19 Dec 2026, so every publisher-side fact below comes from repository code and is labelled a
+candidate. The FDAS field chain therefore stops before the production adapter, and no economics result is emitted.</p>
+<p>Issue #919, first slice. Machine-readable register: <code>source-contract.json</code> in this folder; tests:
+<code>tests/unit/west_africa/test_source_contract.py</code>. Checked against <code>origin/main</code> 489a91a on 19 Dec 2026.</p>
+
+<h2>1. Source register</h2>
+<div class="wrap">
+<table>
+<thead><tr><th>Source ID</th><th>Publisher</th><th>Route status</th><th>Data and native grain</th><th>Units</th><th>Cadence and lag</th><th>Rights</th><th>Readiness</th></tr></thead>
+<tbody>
+<tr><td><code>nuprc-production-status-report</code></td><td>NUPRC</td><td>candidate: <code>https://www.nuprc.gov.ng/oil-production-status-report/</code></td>
+<td>Production status reports, PDF per the client. One value per crude blend or export stream per month; a blend aggregates several fields.</td>
+<td>kbd, only where the value column is labelled kbd (parser contract)</td><td>Publisher cadence not established; the repository assumes monthly</td><td>not established</td><td>candidate</td></tr>
+<tr><td><code>eiti-production</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/production</code></td>
+<td>Reported production by country, year and company (JSON per the client)</td>
+<td>bbl per year from the <code>volume_bbl</code> key; live key and unit not established</td><td>Lag of 18 to 24 months per the client docstring, not verified</td><td>not established</td><td>candidate</td></tr>
+<tr><td><code>eiti-payments</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/payments</code></td>
+<td>Company payments to government by payment type and year</td>
+<td>USD from the <code>amount_usd</code> key; live key and currency basis not established</td><td>As eiti-production</td><td>not established</td><td>candidate</td></tr>
+<tr><td><code>nigeria-wells</code></td><td>-</td><td>none</td><td>Well headers, spud and completion dates</td><td>-</td><td>-</td><td>-</td><td>gap (see #783)</td></tr>
+<tr><td><code>nigeria-reserves</code></td><td>-</td><td>none</td><td>Field or country reserves</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
+<tr><td><code>nigeria-licensing</code></td><td>-</td><td>none</td><td>Oil mining leases, prospecting licences, block boundaries</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
+<tr><td><code>nigeria-fiscal-terms</code></td><td>-</td><td>none</td><td>Contract PSC terms, royalty and tax parameters</td><td>-</td><td>-</td><td>-</td><td>gap; built-in PSC parameters are uncited</td></tr>
+</tbody>
+</table>
+</div>
+<p class="caption">Table 1. Nigeria source families. "Candidate" means the route is taken from the client code and is not
+confirmed by publisher documentation; "-" means no source is identified, so the attribute does not apply.</p>
+
+<h2>2. Rules the register enforces</h2>
+<ul>
+<li>A source whose rights are not established is never scheduler-eligible and never <code>automation_ready</code>.</li>
+<li>Rights are recorded as established only with a cited publisher document; a route is confirmed the same way.</li>
+<li>A blend, terminal, country or company record is never labelled field production or field economics.</li>
+<li>A route in the register must be one the existing clients already request; the test fails on drift.</li>
+<li>Unknowns are written <code>not_established</code>, never left blank.</li>
+</ul>
+
+<h2>3. Storage contract</h2>
+<p>Root: <code>${WED_DATA_ROOT}/modules/west_africa/nigeria</code>, resolved from the configured data root. No machine path is committed.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>Layer</th><th>Holds</th><th>Condition</th></tr></thead>
+<tbody>
+<tr><td>raw</td><td>Source bytes exactly as received, one file per retrieval</td><td>Kept only after the source's rights are established</td></tr>
+<tr><td>extracted</td><td>Tables from raw files, with page and table locators</td><td>Text extraction first; visual checks only where text extraction fails</td></tr>
+<tr><td>normalized</td><td>Records at native grain (blend-month, company-year)</td><td>No cross-grain conversion; each record names its manifest entry</td></tr>
+<tr><td>manifests</td><td>One entry per retrieval</td><td>Written before any extracted or normalized file</td></tr>
+<tr><td>quality_notes</td><td>Refused rows, unit conflicts, missing periods, parser refusals</td><td>Written with every extraction run</td></tr>
+</tbody>
+</table>
+</div>
+<p class="caption">Table 2. Storage layers under the Nigeria data root.</p>
+<p>Each manifest entry carries <code>source_id</code>, <code>url</code>, <code>period</code>, <code>report_publication_date</code>,
+<code>retrieved_at_utc</code>, <code>bytes</code>, <code>sha256</code>, <code>source_version</code>, <code>rights</code> and
+<code>parser_version</code>. The report publication date, the observation period, the retrieval time and any declared
+cadence are kept as separate fields.</p>
+
+<h2>4. Path into FDAS</h2>
+<p>The integration follows <code>docs/modules/fdas/country-adapter-checklist.md</code> (#713, #715) and does not define a new
+economics schema. FDAS entry requires verified monthly field production, field metadata and established rights. None of
+the three exists for Nigeria.</p>
+<ol>
+<li>Publisher review of NUPRC and EITI: licence, cadence, newest period (next revision of this register).</li>
+<li>One bounded capture per source whose rights are established, recorded in the manifest.</li>
+<li>A field-level production source, if one exists. Without it the chain stops at step 2.</li>
+<li>Checklist steps (a) to (f): production adapter, <code>FieldMetaMapping</code>, transform check, refresh job, source-refresh contract, conformance fixture.</li>
+<li>PSC terms from a cited contract or statute, with clause references, before any economics result.</li>
+</ol>
+<p>Forbidden transforms: spreading annual values across months; assigning a blend total to one field (the seed map in
+<code>nigeria/field_mapping.py</code> names a dominant field per blend and is not an allocation basis); adding EITI and NUPRC
+volumes together; filling a missing period with zero. PSC applicability is <code>NOT_EVALUATED</code>.</p>
+
+<h2>5. Caveats on provenance and publication</h2>
+<ul>
+<li>NUPRC reports are PDF files according to the client. Redistribution of the files or of extracted tables is not established; raw files stay out of this public repository until it is.</li>
+<li>EITI figures are lagged; the 18 to 24 month figure is from a code docstring and is not verified.</li>
+<li>EITI payments are amounts reported by companies and governments. They are not contract terms and do not establish PSC parameters.</li>
+<li>The PSC calculation in <code>analysis/field_economics.py</code> uses parameters without clause-level citations (knowledge pack, section 3). Its results are arithmetic checks only.</li>
+</ul>
+
+<h2>6. What remains open on #919</h2>
+<p>Publisher evidence for licence, cadence, format and newest period; scheduled acquisition; a field-level source; the
+FDAS chain; cited PSC terms. This slice does not close the issue.</p>
+</body>
+</html>
