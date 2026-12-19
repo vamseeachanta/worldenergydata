@@ -222,3 +222,14 @@ def test_adjustment_default_indices_from_other_directory(
 def test_synthetic_rows_name_no_real_company(synthetic_df):
     """Same rule as #1240: synthetic projects use neutral codenames."""
     assert synthetic_df["operator"].str.fullmatch(r"OPERATOR-[A-G]").all()
+
+
+class TestMissingValuesAreReported:
+    """Issue #1873: comparisons skip pd.NA, so missing values need their own check."""
+
+    @pytest.mark.parametrize("column", ["cost_usd_mm", "water_depth_m"])
+    def test_nullable_missing_value_is_an_error(self, dataset, column):
+        df = dataset.synthetic_dataset(n_records=5, seed=1)
+        df[column] = pd.array([pd.NA, *df[column].iloc[1:]], dtype="Float64")
+
+        assert f"{column} contains missing values" in dataset.validate_schema(df)

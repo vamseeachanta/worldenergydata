@@ -157,11 +157,17 @@ class SanctionedProjectDataset:
         for col in missing:
             errors.append(f"Missing required column: {col}")
 
+        # Comparisons skip missing values, so a missing value is reported on
+        # its own rather than passing as a valid number (issue #1873).
         if "cost_usd_mm" in df.columns:
+            if df["cost_usd_mm"].isna().any():
+                errors.append("cost_usd_mm contains missing values")
             if (df["cost_usd_mm"] <= 0).any():
                 errors.append("cost_usd_mm contains non-positive values")
 
         if "water_depth_m" in df.columns:
+            if df["water_depth_m"].isna().any():
+                errors.append("water_depth_m contains missing values")
             if (df["water_depth_m"] < 0).any():
                 errors.append("water_depth_m contains negative values")
 
