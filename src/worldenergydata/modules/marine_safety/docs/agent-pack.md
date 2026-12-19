@@ -5,14 +5,14 @@
 | Module | `modules/marine_safety` |
 | Repository | `worldenergydata` |
 | Package path | `src/worldenergydata/modules/marine_safety` |
-| Pack revision | 3, 2026-12-19 |
+| Pack revision | 4, 2026-12-19 |
 | Code revision | `72716499230d3457ce90a5bcd23a8a8367bc0bd3` |
 | Analysis family | EC; compatibility interface for a data pipeline; AQG r0 section 10, Python calculations |
 | Quality role | Calculations quality manager; data-pipeline quality manager as deputy when appointed |
 | Status | DRAFT |
 
-Summary: the compatibility boundary retains unresolved exports and diagnostics;
-collection and alias evidence are updated below without qualifying incident algorithms.
+Summary: the deprecated compatibility boundary serves all 14 declared names and raises
+defined, tested import errors (#2453); it qualifies no incident algorithm.
 
 ## Revision history
 
@@ -21,6 +21,7 @@ collection and alias evidence are updated below without qualifying incident algo
 | 1 | 2026-10-16 | Initial compatibility assessment. |
 | 2 | 2026-10-22 | Restore collection evidence, correct gate accounting and commit missing draft references for #1351 and #1239. |
 | 3 | 2026-12-19 | Replace the draft references with the filed issues #2453 and #2454, and the canonical ones with #2445 to #2452 (#1351). |
+| 4 | 2026-12-19 | #2453: all 14 declared names import through the old paths; the missing-target and dependency-failure errors are defined and tested; maturity stated as deprecated (U1 closed). |
 
 ## 1. Purpose and scope
 
@@ -30,7 +31,7 @@ Normal imports first encounter the shared redirect finder, installed by the name
 
 This pack covers that compatibility boundary, including all its subdirectories; the separate implementation package and its existing knowledge pack retain responsibility for incident ingestion, statistics, database operations and reporting. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L1-L13] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/__init__.py:L16-L30]
 
-UNVERIFIED: U1 — no maturity classification or routing entry is established for this compatibility package; documentation and routing reconciliation is section 10, #2453.
+Maturity: deprecated. Every redirect emits a `DeprecationWarning`; the layer keeps existing callers working and takes no new names. The same statement is in the module docstring of the shared helper. [src/worldenergydata/_compat.py:L13-L18]
 
 ## 2. Inputs and outputs
 
@@ -126,7 +127,7 @@ Assessment basis: AQG r0, section 10, Python calculations; G5 applies to every f
 | ID | Executable check | Numeric pass criterion and unit | Evidence and current result | Gate |
 | --- | --- | --- | --- | --- |
 | C0 | Parse all package `.py` files with `ast.parse`; count classes, functions, file I/O and numeric conversion calls independently of docstrings | 5 parseable files; 0 class/function definitions and 0 direct file I/O or numeric conversion calls, counts | Syntax-tree inventory; PASS. [src/worldenergydata/modules/marine_safety/__init__.py:L1-L1] [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L13-L36] [src/worldenergydata/modules/marine_safety/analysis/incidents/__init__.py:L8-L14] [src/worldenergydata/modules/marine_safety/importers/__init__.py:L7-L13] [src/worldenergydata/modules/marine_safety/processors/__init__.py:L8-L20] | G0 |
-| C1 | Extract each literal subordinate `__all__` with `ast.literal_eval`; use `hasattr(importlib.import_module(legacy_name), symbol)` for every declaration | 14 declarations checked; 0 missing symbols, counts | 14 checked, 2 missing: baseline FAIL, #2453. [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L27-L36] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] | G0 |
+| C1 | Extract each literal subordinate `__all__` with `ast.literal_eval`; use `hasattr(importlib.import_module(legacy_name), symbol)` for every declaration | 14 declarations checked; 0 missing symbols, counts | 14 checked, 0 missing: PASS after #2453 (2 missing at baseline). [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L29-L38] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L35-L66] [tests/unit/test_modules_compat.py:L140-L159] | G0 |
 | C2 | Run the section-4 test targets with raw failure reporting (`--runxfail`) | 0 failed nodes and 0 collection errors, counts | Historical BASE: 90 PASS, 19 SKIP; current raw run: 2,062 PASS, 30 FAIL, 68 SKIP, 0 ERROR: baseline FAIL; see canonical baseline results and #2447, #2448, #2449 and #2452. | G1 |
 | C3 | Compare discovered test files with pytest file reports, including module skips; require no collection errors | 0 discovered files absent; 0 collection errors | Historical baseline FAIL: 52 files excluded and 1 collection error (#1239; #1351 defect 3); current collection PASS: 56/56 files visited, unit subset 52/52, no collection errors; `tests/unit/test_marine_safety_collection.py`. | G1 |
 | C4 | Run R1 and R2 through the legacy import path | 2 passing example nodes; 0 failures, counts | Historical and current: 2 PASS; application expectations are the five-row fixture and empty narratives in section 4. | G1 |
@@ -157,8 +158,8 @@ No local swallowing handler, skipped record, error-return sentinel, numeric defa
 | Symptom | Cause at code pin | Detection check | Issue and date |
 | --- | --- | --- | --- |
 | An excluded test directory can leave the suite green without running its checks | Root collection hook returns `True` for descendants of `tests/unit/marine_safety` | C3; baseline finding, not coverage evidence | #1239, 2026-10-16. [tests/conftest.py:L662-L680] |
-| Legacy analysis export declarations overstate the runtime namespace | Finder selects the canonical analysis initializer, which does not bind the two report symbols declared in the compatibility file | C1 detects 2 missing declarations; direct import from `worldenergydata.marine_safety.analysis.cause_report` is the tested route | #2453, 2026-10-16. [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L13-L16] [src/worldenergydata/_compat.py:L103-L123] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] [tests/modules/marine_safety/analysis/test_cause_report.py:L12-L15] |
-| Finder can decline a target after an internal resolution error | Shared `find_spec()` catches `ModuleNotFoundError` and `ValueError`, substitutes `None`, then returns no spec; later import machinery decides the outcome | no detection check exists for the swallowed cause; C5 checks only available targets | #2453, 2026-10-16. [src/worldenergydata/_compat.py:L106-L116] |
+| Legacy analysis export declarations overstate the runtime namespace | Finder selects the canonical analysis initializer, which does not bind the two report symbols declared in the compatibility file | C1 detected 2 missing declarations | Fixed under #2453: the canonical analysis package now exports both names on first use. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L35-L51] [tests/unit/test_modules_compat.py:L140-L159] |
+| Finder can decline a target after an internal resolution error | Shared `find_spec()` catches `ModuleNotFoundError` and `ValueError`, substitutes `None`, then returns no spec; later import machinery decides the outcome | Fixed under #2453: only a missing part of the target path is declined (the caller gets `ModuleNotFoundError` for the old name); any other missing module is raised unchanged. Both cases are tested. [src/worldenergydata/_compat.py:L83-L86] [src/worldenergydata/_compat.py:L117-L134] [tests/unit/test_modules_compat.py:L162-L236] |
 | A closed compatibility incident does not prove every old import surface works | #278's plan distinguishes healthy canonical marine-safety packages from deleted implementations in another domain | C5 covers the five package aliases; C1 covers declared symbols | #278, 2026-10-16. [docs/plans/2026-05-04-issue-278-compatibility-shims.md:L15-L19] [docs/plans/2026-05-04-issue-278-compatibility-shims.md:L30-L35] |
 | Canonical-package tests fail, error or skip | Database fixtures, unavailable classifier inputs, logging assertions, a test-local matching oracle, and scraper/validator API expectations belong to the [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and section 10 C4–C10 | C2 and C3 record outcomes; no detection check exists for skipped assertions or unavailable model results | Canonical issues: database skips #2445; C4 #2447; C5 #2448; C6 #2449; C9 #2451 (including integration skips); C10 #2452. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L198-L211] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L293-L299] |
 | One hatch-analysis test imports a nonexistent fixture namespace | Test imports the historical fixture path; the fixture source is under the unit-test tree | C3 records collection errors; no module code correction is included | #327, 2026-10-16. [tests/unit/marine_safety/test_hatch_maloperation_analysis.py:L11-L14] [docs/plans/2026-05-04-issue-327-conftest-marine-safety-fix.md:L9-L17] |
@@ -229,7 +230,7 @@ Supporting sources read: the shared redirect and attribute shim, canonical expor
 
 | Open item | Required resolution | Responsible role | Tracking |
 | --- | --- | --- | --- |
-| U1: maturity and compatibility contract | Reconcile declared versus active exports, define compatibility maturity and document the missing-target diagnostic contract | Module maintainer | #2453 |
+| U1: maturity and compatibility contract | Closed: exports reconciled, maturity stated as deprecated, error contract defined and tested (section 1, C1, section 6) | Module maintainer | #2453 |
 | U2: wider documentation claims | Reconcile discovered documentation with the separate canonical-package assessment; excerpts establish discovery only, not capability or data qualification | Module maintainer | #2453 |
 | Unit-test collection gap | Restore complete discovery and resolve the historical fixture imports; the old repair issue is closed, not evidence of current coverage | Test maintainer | #1239; #327 |
 | Canonical-package test outcomes | Resolve database/model fixtures, unconditional skips and assertion/API mismatches in the canonical pack; retain this pack's outcome inventory as evidence | Canonical-package test maintainers | [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and C4–C10; the canonical issue drafts 1, 3, 4, 5, 7 and 8 |
