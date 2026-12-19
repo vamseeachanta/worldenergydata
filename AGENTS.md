@@ -32,9 +32,8 @@ Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds on
 bash scripts/ci/fast_check.sh
 ```
 
-It runs the tests the PR gate selects for your changed files, with the CI markers, 60 s timeout and
-quarantine (Python 3.12). A change inside one module takes 1 to 3 minutes; a change to shared paths
-(`src/worldenergydata/`, `scripts/ci/`, `pyproject.toml`) runs the whole suite, about 4 minutes.
+It runs the tests the PR gate selects for your changed files (the selector in pull-request mode), with the
+CI markers, 60 s timeout and quarantine (Python 3.12). It takes 1 to 3 minutes and stops if the base ref is missing.
 The full suite runs every night on main (`.github/workflows/main-full-run.yml`).
 Mark a test over 5 s `nightly_only` and a test that calls an outside host `network` (or stub the call).
 Never skip or weaken a check to save time.

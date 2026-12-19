@@ -13,7 +13,7 @@ fi
 committed=$(git diff --name-only "$base"...HEAD) || { echo "fast_check: cannot diff against $base" >&2; exit 2; }
 changed=$( { printf '%s\n' "$committed"; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 if [ -z "$changed" ]; then echo "fast_check: no changed files against $base"; exit 0; fi
-selection=$(printf '%s\n' "$changed" | python3 scripts/ci/select_test_targets.py --files-from -)
+selection=$(printf '%s\n' "$changed" | GITHUB_EVENT_NAME=pull_request python3 scripts/ci/select_test_targets.py --files-from -)
 echo "$selection"
 xdist=$(printf '%s\n' "$selection" | sed -n 's/^xdist_targets=//p')
 seq=$(printf '%s\n' "$selection" | sed -n 's/^seq_targets=//p')
