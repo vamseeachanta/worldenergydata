@@ -79,6 +79,14 @@ class TestScanCsvFile:
         assert entry.last_modified is not None
         assert entry.path == "data/modules/test_mod/current/data.csv"
 
+    def test_scan_csv_file_marks_synthetic_samples(self, tmp_path: Path):
+        """Invented sample data is catalogued as synthetic, never as real (#2344)."""
+        root = _make_project(tmp_path)
+        csv_path = root / "data" / "modules" / "test_mod" / "synthetic" / "synthetic_x.csv"
+        _write_csv(csv_path, header=["data_status", "id"], rows=[["synthetic", "1"]])
+        gen = DataCatalogGenerator(root)
+        assert gen.scan_csv_file(csv_path).data_status == "synthetic"
+
     def test_scan_csv_file_empty(self, tmp_path: Path):
         """A CSV with only a header row has row_count=0."""
         root = _make_project(tmp_path)

@@ -150,6 +150,13 @@ def _humanize_bytes(n: int) -> str:
     return f"{n:.1f} PB"
 
 
+def _is_synthetic(path: Path) -> bool:
+    """Invented sample data is named ``synthetic_*`` or kept in a ``synthetic`` folder (#2344)."""
+    return path.name.lower().startswith("synthetic_") or "synthetic" in (
+        part.lower() for part in path.parts
+    )
+
+
 class DataCatalogGenerator:
     """Scan data directories and produce a structured catalog.
 
@@ -229,6 +236,7 @@ class DataCatalogGenerator:
             last_modified=datetime.fromtimestamp(
                 path.stat().st_mtime, tz=timezone.utc
             ).strftime("%Y-%m-%d"),
+            data_status="synthetic" if _is_synthetic(path) else "unknown",
         )
 
     def scan_binary_file(self, path: Path) -> DatasetEntry:
