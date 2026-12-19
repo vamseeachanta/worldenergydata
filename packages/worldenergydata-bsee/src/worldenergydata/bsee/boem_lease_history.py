@@ -29,6 +29,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 import re
 import zipfile
 from collections import defaultdict
@@ -629,3 +630,215 @@ def current_owners(history: pd.DataFrame) -> pd.DataFrame:
         & history["end_date"].isna()
     )
     return history.loc[mask].reset_index(drop=True)
+
+
+# --- MCP tool bsee_lease_history (issue 2379) --------------------------------
+
+LEASE_HISTORY_TOOL = "bsee_lease_history"
+LEASE_HISTORY_VERSION = "1.0.0"
+SNAPSHOT_SIDECAR = "lease_history_snapshot.json"
+LEASE_HISTORY_INPUT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "lease": {
+            "type": "string",
+            "pattern": "^(OCS[- ]?)?[A-Za-z]? ?[0-9]{1,6}$",
+            "description": (
+                "BOEM lease number, no units, such as G28148 or OCS-G 28148. "
+                "Give either lease, or area with block."
+            ),
+        },
+        "area": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "description": (
+                "Two-letter BOEM protraction area code, no units (MC, GC, WR, ...)."
+            ),
+        },
+        "block": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999,
+            "description": (
+                "OCS block number within the area, no units; BOEM and BSEE "
+                "publish it as up to four digits (WR 0029 is block 29)."
+            ),
+        },
+        "as_of": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": (
+                "Optional ISO date (YYYY-MM-DD): also return the holders on "
+                "that date and only the dated rows up to it."
+            ),
+        },
+    },
+    "oneOf": [
+        {
+            "required": ["lease"],
+            "not": {"anyOf": [{"required": ["area"]}, {"required": ["block"]}]},
+        },
+        {"required": ["area", "block"], "not": {"required": ["lease"]}},
+    ],
+}
+
+
+def _schema_problem(payload: dict[str, Any]) -> tuple[str, str] | None:
+    """Check LEASE_HISTORY_INPUT_SCHEMA without a runtime jsonschema dependency.
+
+    Tests confirm the result agrees with a Draft 2020-12 validator.
+    """
+    props = LEASE_HISTORY_INPUT_SCHEMA["properties"]
+    for name in sorted(map(str, payload)):
+        if name not in props:
+            return name, f"unknown field {name!r}; accepted: {', '.join(props)}"
+    for name in ("lease", "area", "as_of"):
+        if name in payload:
+            value = payload[name]
+            if not isinstance(value, str):
+                return name, f"{name} must be a string"
+            if not re.fullmatch(props[name]["pattern"], value):
+                return name, f"{name} {value!r} does not match {props[name]['pattern']}"
+    if "block" in payload:
+        block = payload["block"]
+        if isinstance(block, bool) or not isinstance(block, int):
+            return "block", "block must be an integer"
+        if not props["block"]["minimum"] <= block <= props["block"]["maximum"]:
+            return "block", "block must be between 1 and 9999"
+    if "lease" in payload:
+        if "area" in payload or "block" in payload:
+            return "lease", "give either lease, or area with block, not both"
+    else:
+        for name in ("area", "block"):
+            if name not in payload:
+                return name, "give either lease, or area with block"
+    if "as_of" in payload:
+        try:
+            date.fromisoformat(payload["as_of"])
+        except ValueError:
+            return "as_of", f"as_of {payload['as_of']!r} is not a calendar date"
+    return None
+
+
+def _jsonable(value: Any) -> Any:
+    if value is None or value is pd.NA:
+        return None
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, float) and value != value:
+        return None
+    if hasattr(value, "item"):
+        return value.item()
+    return value
+
+
+def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    return [
+        {key: _jsonable(value) for key, value in record.items()}
+        for record in frame.astype(object).to_dict("records")
+    ]
+
+
+def holders_on(history: pd.DataFrame, on: date) -> pd.DataFrame:
+    """``lease_owners_main`` owner rows in force on ``on``.
+
+    In force: effective on or before ``on`` and no termination date, or a
+    termination date after ``on``. Rows without an effective date are left out.
+    """
+    main = history[
+        (history["event"] == "owner")
+        & (history["source_file"] == "LeaseOwnerRawData/mv_lease_owners_main.txt")
+    ]
+    keep = [
+        row.effective_date is not None
+        and row.effective_date <= on
+        and (row.end_date is None or pd.isna(row.end_date) or row.end_date > on)
+        for row in main.itertuples()
+    ]
+    return main.loc[keep].reset_index(drop=True)
+
+
+def load_lease_history_snapshot(
+    directory: str | Path,
+) -> tuple[BoemLeaseSource, dict[str, Any]]:
+    """Open a snapshot written by ``scripts/bsee/build_lease_history_snapshot.py``.
+
+    Checks every member against the sidecar digest before use.
+    """
+    root = Path(directory)
+    sidecar = json.loads((root / SNAPSHOT_SIDECAR).read_text(encoding="utf-8"))
+    for member, entry in sidecar["members"].items():
+        digest = hashlib.sha256((root / member).read_bytes()).hexdigest()
+        if digest != entry["sha256"]:
+            raise ValueError(f"{member} digest differs from {SNAPSHOT_SIDECAR}")
+    return BoemLeaseSource(root), sidecar["source"]
+
+
+def _refusal(field: str, message: str) -> dict[str, Any]:
+    return {
+        "tool": LEASE_HISTORY_TOOL,
+        "version": LEASE_HISTORY_VERSION,
+        "error": {"field": field, "message": message},
+    }
+
+
+def mcp_tool(
+    payload: dict[str, Any],
+    *,
+    source: BoemLeaseSource | str | Path,
+    provenance: dict[str, Any],
+) -> dict[str, Any]:
+    """JSON in, JSON out wrapper for ``lease_history`` (tool ``bsee_lease_history``).
+
+    ``source`` and ``provenance`` come from the bundled snapshot
+    (``load_lease_history_snapshot``); nothing is fetched at call time. Input
+    that fails ``LEASE_HISTORY_INPUT_SCHEMA`` is refused with the field name in
+    ``error.field``. An unknown lease or block is refused on ``lease`` or
+    ``block`` with the reason, never answered with an empty success.
+    """
+    if not isinstance(payload, dict):
+        return _refusal("payload", "payload must be a JSON object")
+    problem = _schema_problem(payload)
+    if problem:
+        return _refusal(*problem)
+    src = source if isinstance(source, BoemLeaseSource) else BoemLeaseSource(source)
+    try:
+        if "lease" in payload:
+            history = lease_history(payload["lease"], source=src)
+        else:
+            history = lease_history(payload["area"], payload["block"], source=src)
+    except LookupError as error:
+        field = "lease" if "lease" in payload else "block"
+        return _refusal(field, str(error).split(" in ", 1)[0])
+    query = {k: payload[k] for k in ("lease", "area", "block", "as_of") if k in payload}
+    if "area" in query:
+        query["area"] = query["area"].upper()
+    result: dict[str, Any] = {
+        "tool": LEASE_HISTORY_TOOL,
+        "version": LEASE_HISTORY_VERSION,
+        "query": query,
+        "leases": sorted(set(history["lease_number"])),
+        "missing_members": src.missing_members(),
+    }
+    if "as_of" in payload:
+        on = date.fromisoformat(payload["as_of"])
+        dated = history[[d is not None and d <= on for d in history["event_date"]]]
+        result["rows"] = _records(dated)
+        result["holders_as_of"] = _records(holders_on(history, on))
+        if not result["holders_as_of"]:
+            result["holders_message"] = (
+                f"No lease_owners_main row is in force on {on.isoformat()}; "
+                "the owner rows from the serial register are in rows"
+            )
+    else:
+        result["rows"] = _records(history)
+    result["notes"] = [
+        "Rows are the BOEM records as published, one per dated event; owners from "
+        "different tables are not merged. Undated rows (current status) come last.",
+        "holders_as_of: lease_owners_main rows effective on or before as_of whose "
+        "termination date is blank or after as_of.",
+    ]
+    result["source"] = provenance
+    return result
