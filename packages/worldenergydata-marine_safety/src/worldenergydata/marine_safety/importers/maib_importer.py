@@ -239,12 +239,18 @@ class MAIBImporter(BaseImporter):
         fatalities, injuries = self._count_casualties(occid)
         parsed["fatalities"] = fatalities
         parsed["injuries"] = injuries
-        parsed["missing"] = 0  # Not explicitly tracked in MAIB data
+        # The MAIB files carry no missing-persons count: unknown, not zero.
+        parsed["missing"] = None
 
     def _count_casualties(self, occid: str) -> tuple:
-        """Count fatalities and injuries for an occurrence."""
+        """Count fatalities and injuries for an occurrence.
+
+        Returns ``(None, None)`` when the persons file holds no row for the
+        occurrence (or was not given): the counts are unknown, not zero
+        (#2450).
+        """
         if occid not in self.persons_by_occid:
-            return 0, 0
+            return None, None
 
         fatalities = 0
         injuries = 0
@@ -398,9 +404,11 @@ class MAIBImporter(BaseImporter):
                 incident_type=IncidentType[
                     parsed_record.get("incident_type", "other").upper()
                 ],
-                fatalities=parsed_record.get("fatalities", 0),
-                injuries=parsed_record.get("injuries", 0),
-                missing_persons=parsed_record.get("missing", 0),
+                # The columns are NOT NULL, so an unknown count is stored as
+                # 0 here; the cross-database query keeps it unknown (#2450).
+                fatalities=parsed_record.get("fatalities") or 0,
+                injuries=parsed_record.get("injuries") or 0,
+                missing_persons=parsed_record.get("missing") or 0,
                 description=parsed_record.get("description"),
                 location_id=location_id,
                 vessel_id=vessel_id,
