@@ -338,6 +338,20 @@ sources:
     repo_cadence: manual
     module: worldenergydata.marine_safety.scrapers; worldenergydata.marine_safety.acquirers
 
+  - name: BOEM raw lease files (lease owners, serial register, lease-area-block, deepwater fields)
+    publisher: Bureau of Ocean Energy Management
+    urls:
+      - https://www.data.boem.gov/Leasing/Files/LeaseOwnerRawData.zip
+      - https://www.data.boem.gov/Leasing/Files/SerialRegRawData.zip
+      - https://www.data.boem.gov/Leasing/Files/LABRawData.zip
+      - https://www.data.boem.gov/Other/Files/DeepQualRawData.zip
+    fetched: Lease ownership, assignment, remark, block and deepwater-field members for lease_history (raw files on external storage)
+    newest_data: null
+    newest_data_basis: raw archives and manifests live outside git (data/modules/bsee/boem_lease_raw)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: worldenergydata.bsee.boem_lease_fetch; worldenergydata.bsee.boem_lease_history; worldenergydata.scheduler.jobs.boem_lease_refresh
+
   - name: Monthly public HSE sources (UK HSE, OPRED, Havtil, NOPSEMA, CSB, PHMSA, USCG NRC, IMCA)
     publisher: Various regulators
     urls:
