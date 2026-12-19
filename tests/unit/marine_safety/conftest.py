@@ -264,7 +264,7 @@ def reset_test_state():
 def pytest_collection_modifyitems(items):
     """Expose known failures as strict xfails; keep optional tests collected.
 
-    Sources: issues #2447, #2449 and #2452, filed from #1351 (#2448 resolved);
+    Sources: issues #2447, #2448, #2449 and #2452, filed from #1351, all fixed;
     per-node causes are recorded in baseline_failures.json after an unmarked run.
     Issue #1239 requires optional dependencies to skip rather than hide files.
     """
@@ -312,14 +312,4 @@ def pytest_collection_modifyitems(items):
                     + ", ".join(missing)
                 ),
                 append=False,
-            )
-        if (
-            item.nodeid
-            == "tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_extract_pdf_text"
-            and importlib.util.find_spec("PyPDF2") is None
-        ):
-            item.add_marker(
-                pytest.mark.skip(
-                    reason="Optional PDF test dependency unavailable: PyPDF2"
-                )
             )

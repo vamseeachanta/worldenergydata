@@ -762,45 +762,44 @@ class TestIncidentMatcherConfidence:
 
     @pytest.mark.unit
     def test_find_matches_returns_above_threshold(self, sample_incidents_batch):
-        """Test that find_matches only returns matches above threshold."""
-        threshold = 0.70
-        matches = []
+        """The real matcher pairs two reports of one event and rejects other ships.
 
-        # Simple matching algorithm
-        for i, inc1 in enumerate(sample_incidents_batch):
-            for j, inc2 in enumerate(sample_incidents_batch):
-                if i >= j:  # Skip self and already compared
-                    continue
+        Incidents 1 and 2 are the same ship (IMO 9123456) on the same day about
+        0.14 km apart: an NTSB and an IMO report of one casualty. Incident 3 is a
+        different ship (another IMO number) a month later in the other hemisphere,
+        so it must not be returned. The threshold is the matcher's own default.
+        """
+        from worldenergydata.marine_safety.analysis.correlation import (
+            IncidentMatcher,
+        )
 
-                # Calculate confidence
-                imo_match = (
-                    inc1.get("imo_number") is not None
-                    and inc2.get("imo_number") is not None
-                    and inc1["imo_number"] == inc2["imo_number"]
-                )
+        matcher = IncidentMatcher()
+        threshold = matcher.config.min_confidence
+        source = sample_incidents_batch[0]
 
-                name_sim = calculate_name_similarity(
-                    inc1.get("vessel_name", ""), inc2.get("vessel_name", "")
-                )
+        matches = matcher.find_matches(source, sample_incidents_batch)
+        matched_ids = [m.incident_id_2 for m in matches]
 
-                confidence = 0.0
-                if imo_match:
-                    confidence += 0.40
-                confidence += 0.30 * name_sim
+        assert 2 in matched_ids
+        assert 3 not in matched_ids
+        assert source["incident_id"] not in matched_ids
+        assert all(m.incident_id_1 == source["incident_id"] for m in matches)
+        assert all(m.confidence_score >= threshold for m in matches)
+        scores = [m.confidence_score for m in matches]
+        assert scores == sorted(scores, reverse=True)
 
-                if confidence >= threshold:
-                    matches.append(
-                        {
-                            "incident1_id": inc1["incident_id"],
-                            "incident2_id": inc2["incident_id"],
-                            "confidence": confidence,
-                        }
-                    )
+    @pytest.mark.unit
+    def test_find_matches_rejects_same_ship_years_apart(
+        self, sample_ntsb_incident, sample_imo_incident
+    ):
+        """One ship can have many casualties: the same IMO ten years later is not a match."""
+        from worldenergydata.marine_safety.analysis.correlation import (
+            IncidentMatcher,
+        )
 
-        # Should find the NTSB/IMO match (same IMO, similar name)
-        assert len(matches) >= 1
-        for match in matches:
-            assert match["confidence"] >= threshold
+        later = {**sample_imo_incident, "incident_date": date(2014, 1, 15)}
+
+        assert IncidentMatcher().find_matches(sample_ntsb_incident, [later]) == []
 
 
 # ============================================================================
