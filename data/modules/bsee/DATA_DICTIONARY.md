@@ -198,7 +198,7 @@ Other folders carry their own schema file.
 
 ## `wells/well_directional_surveys.csv`
 
-100 rows.
+Committed as a Git LFS pointer. The real file has 100 rows and these columns.
 
 | Column | Meaning | Unit | Blank rows |
 | --- | --- | --- | ---: |

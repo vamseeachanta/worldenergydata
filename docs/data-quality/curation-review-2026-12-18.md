@@ -1,12 +1,12 @@
 # Dataset curation review, 18 December 2026
 
-Most of the data can be used: 64 of 102 graded datasets are A or B. **Do not use the 7 graded D.** They hold BSEE wells with mixed-up rows, subsea components with impossible ratings, and incidents that never happened.
+Most of the data can be used: 63 of 102 graded datasets are A or B. **Do not use the 7 graded D.** They hold BSEE wells with mixed-up rows, subsea components with impossible ratings, and incidents that never happened.
 
 | Grade | Meaning | Held in the repository | Loaded at run time |
 | :---: | --- | ---: | ---: |
 | A | Cited, current for its source, documented, clean and tested | 26 | 6 |
-| B | Usable; one gap to close | 31 | 1 |
-| C | Use with care: old, thin, or the source is not recorded | 17 | 14 |
+| B | Usable; one gap to close | 30 | 1 |
+| C | Use with care: old, thin, or the source is not recorded | 18 | 14 |
 | D | Do not use: the values are wrong or invented | 7 | 0 |
 
 One row can cover several files that share a source and a fault. One more row, the withheld asset tables, has no grade because the data is not here.
@@ -26,13 +26,12 @@ One row can cover several files that share a source and a fault. One more row, t
 
 ## Fixed with this review
 
-- The survey sample was a Git LFS pointer, so nothing could read it. The real file is back.
 - The dashboard looked for data in a folder that does not exist. It now finds it, and refuses the faulty BSEE tables with a clear message.
 - The catalog generator guessed wrong units for some columns. The generator and the schemas are corrected.
 - Eight folders had no README or a wrong one.
 - The oil price schema and three source register entries were missing.
 - The infographic pages now say that their incidents are invented.
-- New tests pin row counts, keys, units and labels. Three of them are marked as expected failures, and will flag when the faulty tables are repaired.
+- New tests pin row counts, keys, units and labels. Four of them are marked as expected failures, and will flag when the faulty tables are repaired.
 
 ## How it was checked
 
@@ -56,7 +55,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `bsee/current/infrastructure/all_bsee_blocks.csv` | BSEE; US public domain | Not recorded | 100 | 78 repeated rows; 22 distinct blocks | Name says all blocks; it is a sample | No | D | #2342 |
 | `fdas/enhanced/wells/well_data_enhanced.csv` | Copy of `well_data.csv` | Not recorded | 57,281 | Same fault | Says it is enhanced; adds one column | No | D | #2342 |
 | `bsee/current/operations/` activity summary, test pressures, tree height (three tables) | BSEE; US public domain | Not recorded | 100 each | Test pressures: 24 repeats, 28% blank | Units documented; no source file or date | One of three | C | #2342 |
-| `bsee/current/wells/well_directional_surveys.csv` | BSEE; US public domain | Not recorded | 100 stations, 2 wells | None blank or repeated | Was a Git LFS pointer; real file restored here, digest matches | Yes (new) | B | Sample only |
+| `bsee/current/wells/well_directional_surveys.csv` | BSEE; US public domain | Not recorded | 100 stations, 2 wells | None blank or repeated in the real file | Committed as a Git LFS pointer, so a plain read fails | Strict xfail (new) | C | #2342 |
 | `bsee/paleowells/` | BSEE paleontology text file | File date not recorded | 6,362 | 110 repeats, also in the source text; 3% blank | No source address or date | Yes | C | Record the source |
 | `bsee/atlas/2023` and `2024` | BOEM sands atlas; US public domain | 2024 edition, the latest held; yearly | 119 plays, 50 chronozones per year | None | Manifest with digests | Yes | A | None |
 | `bsee/fieldreserves/` (manifest only) | BOEM; no licence stated by the source | 18 Dec 2026; yearly | Tables are loaded, not held | Not applicable | Manifest and schema | Yes | A | None |

@@ -36,7 +36,7 @@ data/modules/bsee/current/operations/well_activity_remarks.csv,100,5,0.2,0,0,23,
 data/modules/bsee/current/operations/well_activity_summary.csv,100,8,2.4,0,0,0,
 data/modules/bsee/current/production/production.csv,100,2,0.0,0,0,23,
 data/modules/bsee/current/wells/well_data.csv,57281,19,56.7,0,9,1942,
-data/modules/bsee/current/wells/well_directional_surveys.csv,100,13,0.0,0,0,3,
+data/modules/bsee/current/wells/well_directional_surveys.csv,,,,,,,"Git LFS pointer, not data"
 data/modules/bsee/current/wells/well_tubulars.csv,100,15,2.1,0,0,37,
 data/modules/bsee/directional_survey_validation/stations.csv,108,13,0.0,0,0,6,
 data/modules/bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz,38492,19,19.0,1,0,6012,
