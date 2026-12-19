@@ -79,6 +79,16 @@ class TestScanCsvFile:
         assert entry.last_modified is not None
         assert entry.path == "data/modules/test_mod/current/data.csv"
 
+    def test_scan_csv_file_marks_synthetic_samples(self, tmp_path: Path):
+        """Invented sample data is catalogued as synthetic, never as real (#2344)."""
+        root = _make_project(tmp_path)
+        csv_path = (
+            root / "data" / "modules" / "test_mod" / "synthetic" / "synthetic_x.csv"
+        )
+        _write_csv(csv_path, header=["data_status", "id"], rows=[["synthetic", "1"]])
+        gen = DataCatalogGenerator(root)
+        assert gen.scan_csv_file(csv_path).data_status == "synthetic"
+
     def test_scan_csv_file_empty(self, tmp_path: Path):
         """A CSV with only a header row has row_count=0."""
         root = _make_project(tmp_path)
@@ -587,6 +597,23 @@ class TestFreshnessReport:
         assert "Data Freshness Report" in captured.out
         assert "test_mod" in captured.out
         assert "TOTAL" in captured.out
+
+    def test_synthetic_datasets_are_not_counted_real(self, tmp_path: Path, capsys):
+        """Invented sample data gets its own column, never the Real count (#2344)."""
+        root = _make_project(tmp_path)
+        mod_dir = root / "data" / "modules" / "test_mod" / "synthetic"
+        _write_csv(mod_dir / "synthetic_x.csv", header=["a"], rows=[["1"]])
+
+        gen = DataCatalogGenerator(root)
+        _, catalog = gen.generate(output_format="yaml")
+        DataCatalogGenerator.print_freshness_report(catalog)
+        lines = capsys.readouterr().out.splitlines()
+
+        header = next(line for line in lines if line.startswith("Module"))
+        assert header.split()[-1] == "Synth"
+        row = next(line for line in lines if line.startswith("test_mod")).split()
+        # Module, Datasets, Real, Stubs, Stale, Empty, Synth
+        assert row[1:] == ["1", "0", "0", "0", "0", "1"]
 
 
 # -- External data root merging ---------------------------------------------

@@ -5094,13 +5094,14 @@ modules:
     domains:
     - general
     datasets:
-    - name: fatality_incidents
-      path: data/modules/marine_safety/input/fatality_incidents.csv
+    - name: synthetic_fatality_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv
       format: csv
       domain: general
       size_bytes: 3324
       row_count: 20
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5111,17 +5112,18 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
-    - name: foundering_incidents
-      path: data/modules/marine_safety/input/foundering_incidents.csv
+      data_status: synthetic
+    - name: synthetic_foundering_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv
       format: csv
       domain: general
       size_bytes: 2464
       row_count: 15
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5131,17 +5133,18 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
-    - name: hatch_incidents
-      path: data/modules/marine_safety/input/hatch_incidents.csv
+      data_status: synthetic
+    - name: synthetic_hatch_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv
       format: csv
       domain: general
       size_bytes: 4577
       row_count: 30
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5151,10 +5154,10 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
+      data_status: synthetic
     binary_stores: []
     documentation: {}
   oil_price:
