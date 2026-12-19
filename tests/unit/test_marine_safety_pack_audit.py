@@ -43,7 +43,6 @@ def test_expected_failures_name_filed_issues():
     )
     expected = {
         "test_uscg_scraper.py": CANONICAL_ISSUES[3],
-        "test_validators.py": CANONICAL_ISSUES[4],
         "test_correlation.py": CANONICAL_ISSUES[5],
         "test_cause_statistics.py": CANONICAL_ISSUES[8],
     }

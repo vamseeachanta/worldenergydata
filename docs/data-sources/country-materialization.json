@@ -1,0 +1,977 @@
+{
+  "schema_version": "1.0",
+  "title": "International country materialization matrix",
+  "status": "provisional",
+  "observed_on": "2026-12-19",
+  "base_revision": "1eed889",
+  "issue": "#918",
+  "purpose": "Country-level evidence view for the future coverage page. It cites existing records and is not an authoritative source registry.",
+  "authorities": [
+    "data/source-refresh-acceptance-contract.json",
+    "data/international-source-reconciliation.json",
+    "config/scheduler/scheduler_config.yml",
+    "docs/data-sources/international-source-observations.json"
+  ],
+  "status_values": {
+    "established": "The cited evidence shows this dimension in place.",
+    "partial": "Some of the dimension is in place; the note names what is missing.",
+    "not_established": "Repository evidence shows the dimension is absent (for example no registered job).",
+    "NOT_EVALUATED": "No evidence either way; the note says what would settle it."
+  },
+  "basis_values": {
+    "code_present": "Code exists in this checkout; it does not prove a run.",
+    "configured": "Scheduler configuration exists; it does not prove a successful run.",
+    "contract_record": "Recorded in the source-refresh acceptance contract (dated run evidence written there); not re-observed here.",
+    "historical_report": "An earlier issue note or report; not reverified.",
+    "source_observation": "A dated access observation of the source; not a dataset qualification.",
+    "repository_absence": "Absent from this checkout's code or configuration. Says nothing about external storage.",
+    "verified_snapshot": "A dated inventory with scope and digest. None was supplied for this revision.",
+    "none": "No evidence; used only with NOT_EVALUATED."
+  },
+  "dimensions": {
+    "source_discovery": "Source discovery",
+    "raw_materialization": "Raw materialization",
+    "normalized_production_wells": "Normalized production / wells",
+    "scheduler_job": "Scheduler job",
+    "fdas_fieldconcept_chain": "FDAS / FieldConcept chain",
+    "report": "Report",
+    "blocker_rights": "Blocker / rights"
+  },
+  "limitations": [
+    "Current external storage is NOT_EVALUATED for every country: no dated inventory with scope and digest was supplied (#910).",
+    "An absent directory in this checkout does not establish absence on external storage.",
+    "There is no overall badge or readiness score; each dimension stands on its own evidence."
+  ],
+  "countries": [
+    {
+      "country": "Norway",
+      "module_id": "sodir",
+      "issues": [
+        "#713",
+        "#716",
+        "#783"
+      ],
+      "source_discovery": {
+        "status": "established",
+        "basis": "contract_record",
+        "note": "SODIR FactPages; source latest date 2026-12-17 (dataset field), as recorded in the contract.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "packages/worldenergydata-sodir/src/worldenergydata/sodir/api_client.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "partial",
+        "basis": "contract_record",
+        "note": "The contract records a scheduler success on 2026-12-18 with 11,864 rows (blocks, wellbores and fields) under data/modules/sodir. Monthly production is not written by the scheduled job. Not re-observed in this checkout.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Wellbore rows are refreshed by the scheduled job; the loader-backed production adapter is exercised only by chain tests with injected inputs.",
+        "evidence": [
+          "packages/worldenergydata-sodir/src/worldenergydata/sodir/reference_chain.py",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "established",
+        "basis": "configured",
+        "note": "sodir_refresh is enabled, output data/modules/sodir. Configuration alone does not show a successful run.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "Reference chain (#716): adapter, FDAS production contract, cashflow and FieldConcept recommend(). Pre-tax chain plumbing, not an investment NPV.",
+        "evidence": [
+          "packages/worldenergydata-sodir/src/worldenergydata/sodir/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Cross-country field benchmark region 'ncs' uses seed provenance, not refreshed data.",
+        "evidence": [
+          "reports/field_benchmark/_facts.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "contract_record",
+        "note": "The contract lists no blocker issue. Reuse terms are not recorded in this repository.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "UK",
+      "module_id": "ukcs",
+      "issues": [
+        "#713",
+        "#717",
+        "#795",
+        "#783"
+      ],
+      "source_discovery": {
+        "status": "established",
+        "basis": "contract_record",
+        "note": "NSTA open data; source latest date 2026-09-30 (dataset field), as recorded in the contract.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/nsta_client.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "partial",
+        "basis": "contract_record",
+        "note": "The contract records a scheduler success on 2026-12-18 with 2,782 rows in one artifact under data/modules/ukcs. The job downloads one configured NSTA production dataset; wells are not refreshed. Not re-observed in this checkout.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/ukcs_refresh.py"
+        ]
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "The refresh job writes a normalized production snapshot; no scheduled wells output exists. Synthetic compatibility inputs remain in the chain tests.",
+        "evidence": [
+          "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/ukcs_refresh.py",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "established",
+        "basis": "configured",
+        "note": "ukcs_refresh is enabled, output data/modules/ukcs. Configuration alone does not show a successful run.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "Reference chain (#717). FieldConcept metadata enrichment from the fields and wells themes remains open under #795.",
+        "evidence": [
+          "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "UKCS reference report, labelled with its provenance badge.",
+        "evidence": [
+          "reports/ukcs_reference/index.html",
+          "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/report.py"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "The package records the NSTA Open User Licence; the contract lists no blocker issue. Redistribution of raw downloads is not assessed here.",
+        "evidence": [
+          "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/ukcs.py",
+          "data/source-refresh-acceptance-contract.json"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Brazil",
+      "module_id": "brazil_anp",
+      "issues": [
+        "#713",
+        "#718",
+        "#459"
+      ],
+      "source_discovery": {
+        "status": "established",
+        "basis": "contract_record",
+        "note": "ANP open data, monthly official ZIP endpoint repaired under #459.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/anp_client.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "not_established",
+        "basis": "contract_record",
+        "note": "The contract records no successful refresh (freshness 'missing', zero rows). A run on 2026-12-18 could not connect to the source host.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json"
+        ]
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Monthly production client and normalization exist; no normalized output is recorded. Wells are not covered.",
+        "evidence": [
+          "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/anp_client.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "established",
+        "basis": "configured",
+        "note": "brazil_anp_refresh is enabled, output data/modules/brazil_anp. Configuration alone does not show a successful run.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "Reference chain (#718).",
+        "evidence": [
+          "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Cross-country field benchmark region 'brazil' uses seed provenance.",
+        "evidence": [
+          "reports/field_benchmark/_facts.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "contract_record",
+        "note": "No active endpoint blocker (#459 closed); the source host was unreachable on 2026-12-18. Reuse terms are not recorded in this repository.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Canada",
+      "module_id": "canada",
+      "issues": [
+        "#713",
+        "#719"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "C-NLOER production-text parser exists; live PDF fetch and cache are deferred.",
+        "evidence": [
+          "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnloer_loader.py",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied. The #909/#917 inventory did not observe a country directory (historical).",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "The default loader returns a labelled synthetic offshore fixture.",
+        "evidence": [
+          "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnloer_loader.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Fixture-backed reference chain (#719); pre-tax chain plumbing.",
+        "evidence": [
+          "packages/worldenergydata-canada/src/worldenergydata/canada/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Cross-country field benchmark region 'canada' uses seed provenance.",
+        "evidence": [
+          "reports/field_benchmark/_facts.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "historical_report",
+        "note": "Source redistribution restrictions are recorded in the reconciliation; live fetch is deferred.",
+        "evidence": [
+          "data/international-source-reconciliation.json",
+          "docs/data/international-source-reconciliation.md"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Mexico",
+      "module_id": "mexico_cnh",
+      "issues": [
+        "#713",
+        "#720"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "SIH scraper (Selenium) and a bounded client for the public SENER production workbook exist.",
+        "evidence": [
+          "packages/worldenergydata-mexico_cnh/src/worldenergydata/mexico_cnh/scrapers/sih_scraper.py",
+          "packages/worldenergydata-mexico_cnh/src/worldenergydata/mexico_cnh/bulk_client.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Production loaders exist; no normalized output is recorded.",
+        "evidence": [
+          "packages/worldenergydata-mexico_cnh/src/worldenergydata/mexico_cnh/production.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "A production-chain readiness report with explicit qualification gaps exists; the full chain with the Mexico fiscal deck remains under #720.",
+        "evidence": [
+          "packages/worldenergydata-mexico_cnh/src/worldenergydata/mexico_cnh/chain.py"
+        ]
+      },
+      "report": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Cross-country field benchmark region 'mexico' uses seed provenance.",
+        "evidence": [
+          "reports/field_benchmark/_facts.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "historical_report",
+        "note": "#720 is open: replacement of the Selenium-fragile scraper is its own gate. Reuse terms are not recorded in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Australia",
+      "module_id": "australia",
+      "issues": [
+        "#713",
+        "#721",
+        "#831",
+        "#783"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Metadata sources (NOPTA wells, Geoscience Australia bathymetry, DataVic) are wired; no open per-field offshore production source exists.",
+        "evidence": [
+          "packages/worldenergydata-australia/src/worldenergydata/australia/metadata/field_metadata_loader.py",
+          "packages/worldenergydata-australia/src/worldenergydata/australia/reference_chain.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "code_present",
+        "note": "The adapter returns an empty frame; the chain reports production_available=False.",
+        "evidence": [
+          "packages/worldenergydata-australia/src/worldenergydata/australia/reference_chain.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Screening-only reference chain (#721): metadata to FieldConcept to recommend() without volumes.",
+        "evidence": [
+          "packages/worldenergydata-australia/src/worldenergydata/australia/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Field benchmark lists Australia as screening-only and skipped for empty production (#831).",
+        "evidence": [
+          "reports/field_benchmark/_facts.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Production is not openly published per field. Geoscience Australia data carry CC-BY-4.0; NOPTA well records are marked redistribution_confirmed=False.",
+        "evidence": [
+          "packages/worldenergydata-australia/src/worldenergydata/australia/metadata/ga_bathymetry.py",
+          "packages/worldenergydata-australia/src/worldenergydata/australia/metadata/nopta_wells.py"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Spain",
+      "module_id": "spain_cores",
+      "issues": [
+        "#753",
+        "#763",
+        "#806",
+        "#807",
+        "#809",
+        "#810"
+      ],
+      "source_discovery": {
+        "status": "established",
+        "basis": "contract_record",
+        "note": "CORES statistics; source publication date 2026-12-14, as recorded in the contract.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_live.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "established",
+        "basis": "contract_record",
+        "note": "The contract records a scheduler success on 2026-12-18 with 4,988 rows in three artifacts under data/spain/cores (not data/modules). Historical cache evidence is in #806, #809 and #810. Not re-observed in this checkout.",
+        "evidence": [
+          "data/source-refresh-acceptance-contract.json",
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Per-field monthly production is normalized; wells are not covered. Oil barrels stay unknown for Albatros, which has no accepted density factor.",
+        "evidence": [
+          "packages/worldenergydata-spain/src/worldenergydata/spain/data/cores/crude_density_factors.json",
+          "docs/data/international-source-reconciliation.md"
+        ]
+      },
+      "scheduler_job": {
+        "status": "established",
+        "basis": "configured",
+        "note": "spain_cores_refresh is enabled, output data/spain/cores, allow_default_density false.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "Reference chain (#763).",
+        "evidence": [
+          "packages/worldenergydata-spain/src/worldenergydata/spain/reference_chain.py"
+        ]
+      },
+      "report": {
+        "status": "established",
+        "basis": "code_present",
+        "note": "Spain CORES field-development report; economics labelled chain plumbing, pre-tax.",
+        "evidence": [
+          "reports/field_development/spain_cores.html",
+          "reports/field_development/spain_cores.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "CORES attribution is required (cite source URL and latest-update date). Permission to redistribute raw workbooks is not established.",
+        "evidence": [
+          "packages/worldenergydata-spain/src/worldenergydata/spain/data/cores/_metadata.json",
+          "docs/data/international-source-reconciliation.md"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "West Africa / Nigeria",
+      "module_id": "west_africa",
+      "issues": [
+        "#713",
+        "#919"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "NUPRC and EITI clients exist; catalogue metadata alone does not establish permission to redistribute.",
+        "evidence": [
+          "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/nuprc_client.py",
+          "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/eiti_api.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied. The #909/#917 inventory did not observe a country directory (historical).",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Blend production and field mapping modules exist; no normalized output is recorded.",
+        "evidence": [
+          "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/blend_production.py",
+          "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/field_mapping.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain; the FDAS/PSC field chain remains under #919.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "blocker_rights": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "Reuse terms for NUPRC and EITI data are not recorded; scheduled ingest is open under #919.",
+        "evidence": []
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Netherlands",
+      "module_id": null,
+      "candidate": "netherlands",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "source_observation",
+        "note": "NLOG REST locator returned an HTML application shell (HTTP 200) on 2026-10-20; JSON schema and production access are not evaluated.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country package or adapter in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "Exact NLOG terms and refresh frequency are unverified in the published observations.",
+        "evidence": []
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Denmark",
+      "module_id": null,
+      "candidate": "denmark",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "source_observation",
+        "note": "Danish Energy Agency workbook URL answered a header-only request with HTTP 200 on 2026-10-20; workbook contents are not inspected.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country package or adapter in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "Reuse terms and refresh frequency are unverified.",
+        "evidence": []
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "India",
+      "module_id": null,
+      "candidate": "india",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "source_observation",
+        "note": "DGH NDR landing page answered with HTTP 200 on 2026-10-20; no dataset access is established. Disposition: hold.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country package or adapter in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "historical_report",
+        "note": "The historical issue note records registration and paid data access; neither gate was exercised or reverified.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Argentina",
+      "module_id": null,
+      "candidate": "argentina",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Offline CKAN package discovery is implemented; live catalogue searches timed out on 2026-10-20. No CSV was downloaded.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html",
+          "src/worldenergydata/international_sources/argentina.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country package or adapter in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "historical_report",
+        "note": "The historical issue note records CC BY 4.0 and monthly refresh; not reverified.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "Colombia",
+      "module_id": null,
+      "candidate": "colombia-oil",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "established",
+        "basis": "source_observation",
+        "note": "ANH oil and gas metadata and a bounded 100-row sample per commodity were read on 2026-10-20 (HTTP 200).",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html",
+          "src/worldenergydata/international_sources/colombia.py"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "partial",
+        "basis": "code_present",
+        "note": "Native monthly observations are parsed without imputation; no field crosswalk, wells or complete history.",
+        "evidence": [
+          "src/worldenergydata/international_sources/colombia.py"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "source_observation",
+        "note": "Publisher metadata states Creative Commons Attribution | Share Alike 4.0 International and quarterly refresh.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    },
+    {
+      "country": "New Zealand",
+      "module_id": null,
+      "candidate": "new-zealand",
+      "issues": [
+        "#713",
+        "#722"
+      ],
+      "source_discovery": {
+        "status": "partial",
+        "basis": "source_observation",
+        "note": "NZPAM landing page answered with HTTP 200 on 2026-10-20. Disposition: hold.",
+        "evidence": [
+          "docs/data-sources/international-source-observations.json",
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "raw_materialization": {
+        "status": "NOT_EVALUATED",
+        "basis": "none",
+        "note": "No contract row records a successful refresh and no dated inventory was supplied.",
+        "evidence": []
+      },
+      "normalized_production_wells": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country package or adapter in this repository.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "scheduler_job": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No job for this country is registered in the scheduler configuration.",
+        "evidence": [
+          "config/scheduler/scheduler_config.yml"
+        ]
+      },
+      "fdas_fieldconcept_chain": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No reference chain.",
+        "evidence": [
+          "data/international-source-reconciliation.json"
+        ]
+      },
+      "report": {
+        "status": "not_established",
+        "basis": "repository_absence",
+        "note": "No country report; source dispositions only.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "blocker_rights": {
+        "status": "partial",
+        "basis": "historical_report",
+        "note": "The historical issue note records an account requirement for the well catalogue and aggregate-only production; neither reverified.",
+        "evidence": [
+          "docs/data-sources/international-source-readiness.html"
+        ]
+      },
+      "current_external_storage": "NOT_EVALUATED"
+    }
+  ]
+}

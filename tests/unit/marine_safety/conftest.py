@@ -264,7 +264,7 @@ def reset_test_state():
 def pytest_collection_modifyitems(items):
     """Expose known failures as strict xfails; keep optional tests collected.
 
-    Sources: issue #2448, filed from #1351 (#2447, #2449 and #2452 are fixed);
+    Sources: issues #2447, #2448, #2449 and #2452, filed from #1351, all fixed;
     per-node causes are recorded in baseline_failures.json after an unmarked run.
     Issue #1239 requires optional dependencies to skip rather than hide files.
     """
@@ -300,7 +300,9 @@ def pytest_collection_modifyitems(items):
             )
         if (
             item.nodeid.startswith(
-                "tests/unit/marine_safety/analysis/test_llm_classifier.py::"
+                # Only the real-model class needs them; the other classifier
+                # tests use a stand-in model (#2451).
+                "tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRealModel::"
             )
             and missing
         ):

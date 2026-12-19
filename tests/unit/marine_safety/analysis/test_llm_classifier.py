@@ -253,19 +253,23 @@ OTHER_CASES = [
 ]
 
 
-@pytest.mark.nightly_only
-@pytest.mark.network
+@pytest.mark.llm
 class TestRealModel:
-    """Detection quality of facebook/bart-large-mnli (1.6 GB, downloaded once)."""
+    """Detection by a real zero-shot model read from a local folder.
+
+    Runs only with --with-llm and --llm-model-path (or WED_LLM_MODEL_PATH);
+    nothing is downloaded (#2451). The sentences were checked with
+    facebook/bart-large-mnli; another model may answer differently.
+    """
 
     @pytest.fixture(scope="class")
-    def classifier(self):
+    def classifier(self, llm_model_path):
         pytest.importorskip("transformers")
         try:
             import torch  # noqa: F401
         except (ImportError, OSError) as exc:
             pytest.skip(f"PyTorch cannot be imported: {exc}")
-        return LLMIncidentClassifier()
+        return LLMIncidentClassifier(model_name=str(llm_model_path))
 
     def test_hatch_cases_are_found(self, classifier):
         results = classifier.classify_batch(HATCH_CASES)

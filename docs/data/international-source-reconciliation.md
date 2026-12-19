@@ -132,9 +132,11 @@ and still cannot promote freshness.
 
 ## Follow-up
 
-- Re-observe external storage through #910 and carry materialization badges
-  through #918. Both issues remain open. Existing issues are reused; no duplicate
-  issue is created by this reconciliation.
+- Re-observe external storage through #910. The provisional materialization
+  matrix for #918 is
+  [`country-materialization.html`](../data-sources/country-materialization.html).
+  Both issues remain open. Existing issues are reused; no duplicate issue is
+  created by this reconciliation.
 - Norway, UK and Brazil need separately authorized operational refresh and
   source-vintage acceptance if the canonical outputs remain absent. Reference
   chain completion alone does not close that gap.

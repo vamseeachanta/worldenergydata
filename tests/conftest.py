@@ -494,6 +494,22 @@ def pytest_addoption(parser):
         default=None,
         help="SQLite path for pytest performance records",
     )
+    # Registered here, not in tests/unit/marine_safety/analysis/conftest.py: an
+    # option added by a nested conftest is unknown when pytest is started on a
+    # parent folder, so "pytest tests/unit/marine_safety --with-llm" failed (#2451).
+    parser.addoption(
+        "--with-llm",
+        action="store_true",
+        default=False,
+        help="run tests marked llm, which load a real zero-shot model "
+        "(needs --llm-model-path)",
+    )
+    parser.addoption(
+        "--llm-model-path",
+        default=os.environ.get("WED_LLM_MODEL_PATH"),
+        help="local folder of a zero-shot classification model for --with-llm "
+        "tests (default: $WED_LLM_MODEL_PATH); nothing is downloaded",
+    )
 
 
 def _get_performance_tracker(config):
