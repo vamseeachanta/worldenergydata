@@ -73,3 +73,33 @@ The full per-lease rollup and unmatched CSV remain in external raw storage.
 To regenerate the full rollup offline, retain the four source files and manifest
 in a writable external directory and run with `--reuse-manifest` and a new
 curated output directory; `unmatched_by_lease.json` is written beside the raw inputs.
+
+## Single-well status lookup (MCP tool `bsee_well_status`)
+
+`borehole_status.well_status(api, rows)` returns the status code and meaning,
+spud, total-depth and status dates, water depth, measured and true vertical
+depth (feet, from the kelly bushing), bottom and surface lease, area and block,
+and surface latitude and longitude of one wellbore. A 12-digit API number returns
+one bore; a 10-digit number returns every bore under it. Source masks (`#####`)
+come back as null and are listed in `masked_in_source`. Coordinates are as
+published; the BSEE layout page does not state their datum, so none is claimed.
+
+`borehole_status.mcp_tool(payload, rows=..., source=...)` is the JSON wrapper:
+input schema `WELL_STATUS_INPUT_SCHEMA`, refusals name the field, an unknown API
+returns `found: false` with a message, and every result carries `source` and
+`version`. Shared parity cases are in `tests/fixtures/mcp/bsee_well_status.json`.
+
+The tool reads a bundled snapshot, never the network. Build it from a retained
+`5010delimit.zip` whose digest is in `source_manifest.json`:
+
+```sh
+uv run python scripts/bsee/build_well_status_snapshot.py \
+  --archive "$BSEE_BOREHOLE_RAW_DIR/5010delimit.zip" \
+  --output-dir <snapshot directory>
+```
+
+It writes `well_status.csv` (16 source cells per bore, values unchanged; about
+7 MB for the 18 Dec 2026 file, 55,596 bores) and `well_status.json` (sha256,
+row count, source address, retrieval date, terms). Like other BSEE bulk data the
+snapshot is not committed here; the website bundles it with its MCP server.
+Load it with `load_well_status_snapshot_dir`, which checks the digest.
