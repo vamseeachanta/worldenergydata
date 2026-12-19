@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from openpyxl import load_workbook
-from sqlalchemy import create_engine
+from sqlalchemy import BigInteger, Column, Integer, create_engine
+from sqlalchemy.dialects import mysql, postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from worldenergydata.pipeline_safety.database.models import Base, PipelineIncident
@@ -188,3 +189,103 @@ def test_excel_blank_mid_era_count_keeps_component_fallback(tmp_path, monkeypatc
         saved = session.query(PipelineIncident).one()
         assert saved.fatalities == 2
         assert saved.injuries == 0
+
+
+SQLITE_MAX = 2**63 - 1
+ERA_FIELDS = [
+    ("pre2004", "FAT"),
+    ("pre2004", "INJ"),
+    ("2004_2009", "FAT"),
+    ("2004_2009", "INJ"),
+    ("2010_present", "NUM_GP_FATALITIES"),
+    ("2010_present", "NUM_GP_INJURIES"),
+]
+
+
+def count_row(era, report, **changes):
+    """One synthetic incident of the given era with every count reported as zero."""
+    modern = era == "2010_present"
+    fields = [] if modern else ["FAT", "INJ"]
+    if era != "pre2004":
+        fields += [*imp.FATALITY_COLUMNS, *imp.INJURY_COLUMNS]
+    return {
+        **dict.fromkeys(fields, "0"),
+        "REPORT_NUMBER" if modern else "RPTID": report,
+        "LOCAL_DATETIME" if modern else "IDATE": "2020-01-01",
+        "NAME": "synthetic",
+        **changes,
+    }
+
+
+def import_rows(tmp_path, monkeypatch, era, rows):
+    """Import a real workbook into SQLite; return the statistics and the stored rows."""
+    write_workbook(tmp_path, monkeypatch, era, rows)
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        stats = imp.PHMSAImporter(session, str(tmp_path)).import_data()
+        stored = {
+            row.report_number.removeprefix("gas_transmission_"): (
+                row.fatalities,
+                row.injuries,
+            )
+            for row in session.query(PipelineIncident)
+        }
+    return stats, stored
+
+
+@pytest.mark.parametrize("era, field", ERA_FIELDS)
+@pytest.mark.parametrize(
+    "token, reason",
+    [
+        ("-1", "nonnegative"),
+        ("1e30", "column limit"),
+        (str(SQLITE_MAX + 1), "column limit"),
+    ],
+)
+def test_impossible_count_rejects_its_row_only(
+    tmp_path, monkeypatch, era, field, token, reason
+):
+    """#1867: the rows beside an unusable count are still stored."""
+    rows = [
+        count_row(era, "zero"),
+        count_row(era, "bad", **{field: token}),
+        count_row(era, "largest", **{field: str(SQLITE_MAX)}),
+        count_row(era, "unknown", **{field: None}),
+    ]
+    stats, stored = import_rows(tmp_path, monkeypatch, era, rows)
+    assert (stats["imported_count"], stats["error_count"]) == (3, 1)
+    assert reason in stats["validation_errors"][0]
+    position = 0 if "FAT" in field else 1
+    assert stored["zero"] == (0, 0)
+    assert stored["largest"][position] == SQLITE_MAX
+    # A blank 2004-2009 total falls back to its components, all reported as zero.
+    assert stored["unknown"][position] == (0 if era == "2004_2009" else None)
+    assert "bad" not in stored
+
+
+def test_total_of_storable_components_can_exceed_the_limit(tmp_path, monkeypatch):
+    """Each component fits in SQLite, 2**62 + 2**62 = 2**63 does not."""
+    first, second = imp.FATALITY_COLUMNS[:2]
+    half = str(2**62)
+    rows = [
+        count_row("2010_present", "bad", **{first: half, second: half}),
+        count_row("2010_present", "good", **{first: "1", second: "2"}),
+    ]
+    stats, stored = import_rows(tmp_path, monkeypatch, "2010_present", rows)
+    assert stored == {"good": (3, 0)}
+    assert "fatalities exceeds" in stats["validation_errors"][0]
+
+
+@pytest.mark.parametrize(
+    "dialect, column_type, expected",
+    [
+        (sqlite, Integer, 9223372036854775807),
+        (postgresql, Integer, 2147483647),
+        (mysql, Integer, 2147483647),
+        (postgresql, BigInteger, 9223372036854775807),
+    ],
+)
+def test_count_limit_follows_the_database_column(dialect, column_type, expected):
+    """Limits of 4-byte and 8-byte signed integers, from the linked SQL manuals."""
+    assert imp._count_capacity(Column(column_type), dialect.dialect()) == expected
