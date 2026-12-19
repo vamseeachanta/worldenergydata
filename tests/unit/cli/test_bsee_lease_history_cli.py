@@ -3,18 +3,21 @@
 import json
 from pathlib import Path
 
+from rich.console import Console
 from typer.testing import CliRunner
 
+from worldenergydata.cli.commands import bsee as bsee_commands
 from worldenergydata.cli.commands.bsee import app
 
 FIXTURES = Path(__file__).resolve().parents[3] / "tests/fixtures/bsee/boem_raw"
 
 
-def test_block_table():
+def test_block_table(monkeypatch):
+    # The command module keeps one Console, sized when the module is first
+    # imported; a COLUMNS value set later does not reach it. Give it its width.
+    monkeypatch.setattr(bsee_commands, "console", Console(width=200))
     result = CliRunner().invoke(
-        app,
-        ["lease-history", "WR", "53", "--source", str(FIXTURES)],
-        env={"COLUMNS": "200"},
+        app, ["lease-history", "WR", "53", "--source", str(FIXTURES)]
     )
     assert result.exit_code == 0, result.output
     assert "G28148" in result.output
