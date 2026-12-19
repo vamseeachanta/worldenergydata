@@ -190,7 +190,8 @@ def test_compute_rental_prices_are_stated_by_the_source(contracts):
 
 def test_reference_class_subset_of_the_published_cost_comparison(campuses):
     """Filter copied from the published reference-class code: USD, a campus, capex and capacity
-    present, basis stated or not, capex not including IT, four rows excluded as not comparable."""
+    present, basis stated or not, capex not including IT, four rows excluded as not comparable.
+    """
     left_out = {
         "homer_city_energy_campus",
         "project_star_encinal_tx",
@@ -270,6 +271,8 @@ def test_lead_time_table_shape():
         "EQUIPMENT",
         "LEAD_WEEKS_MIN",
         "LEAD_WEEKS_MAX",
+        "LEAD_WEEKS_AVERAGE",
+        "MAX_IS_OPEN_ENDED",
         "LEAD_DESCRIPTION",
         "BUYER_SCOPE",
         "AS_OF_DATE",
@@ -303,4 +306,9 @@ def test_lead_time_arithmetic():
     # 52 to 80 weeks is 1.0 to 1.5 years (52/52 and 80/52 = 1.54).
     assert float(sw["LEAD_WEEKS_MIN"]) / 52 == 1.0
     assert float(sw["LEAD_WEEKS_MAX"]) / 52 == pytest.approx(1.538, abs=1e-3)
-    assert float(by_id["chillers_esi"]["LEAD_WEEKS_MAX"]) == 60
+    # An average is not a minimum, and "84 or more" is not a limit.
+    chillers = by_id["chillers_esi"]
+    assert chillers["LEAD_WEEKS_MIN"] == ""
+    assert (chillers["LEAD_WEEKS_AVERAGE"], chillers["LEAD_WEEKS_MAX"]) == ("35", "60")
+    open_ended = [k for k, r in by_id.items() if r["MAX_IS_OPEN_ENDED"] == "true"]
+    assert open_ended == ["breaker_switchboards_esi"]
