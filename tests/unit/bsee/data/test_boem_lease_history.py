@@ -504,3 +504,32 @@ def test_snapshot_script_writes_csv_and_sidecar(tmp_path, capsys):
     script.main(["--source", str(FIXTURES), "--output", str(again)])
     for name in sidecar["outputs"]:
         assert (again / name).read_bytes() == (out / name).read_bytes()
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "G28148",
+        "g28148",
+        "28148",
+        "G 28148",
+        "OCS-G 28148",
+        "OCS-G28148",
+        "OCS G28148",
+        "OCSG28148",
+        "G-28148",
+        "OCS-G-28148",
+    ],
+)
+def test_mcp_lease_pattern_accepts_only_what_normalize_accepts(spelling):
+    import re
+
+    from worldenergydata.bsee.boem_lease_history import normalize_lease_number
+
+    schema_ok = bool(re.match(MCP_INPUT_SCHEMA["properties"]["lease"]["pattern"], spelling))
+    try:
+        normalize_lease_number(spelling)
+        normalize_ok = True
+    except ValueError:
+        normalize_ok = False
+    assert schema_ok == normalize_ok, spelling

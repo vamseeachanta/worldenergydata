@@ -100,7 +100,7 @@ MCP_INPUT_SCHEMA: dict[str, Any] = {
             "type": "string",
             "minLength": 1,
             "maxLength": 16,
-            "pattern": r"^(?:[Oo][Cc][Ss][- ]?)?[A-Za-z]?[- ]?0*\d{1,6}$",
+            "pattern": r"^(?:[Oo][Cc][Ss][- ]?)?[A-Za-z]? ?0*\d{1,6}$",
             "description": (
                 "BOEM lease number, dimensionless identifier, e.g. 'G28148' "
                 "(also accepted: 'OCS-G 28148', '28148' which means G28148). "
