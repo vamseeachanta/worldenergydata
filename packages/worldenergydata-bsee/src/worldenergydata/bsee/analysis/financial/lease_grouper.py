@@ -34,6 +34,11 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
     return groups
 
 
+# Lease key for production from wells that the well table does not place on a
+# lease. Without it those volumes fell out of every lease total.
+UNMAPPED_LEASE = "UNMAPPED"
+
+
 def aggregate_production_by_lease(
     production_df: pd.DataFrame, wells_df: pd.DataFrame, leases_df: pd.DataFrame
 ) -> pd.DataFrame:
@@ -70,14 +75,14 @@ def aggregate_production_by_lease(
         # Get well columns (all except YearMonth)
         well_cols = [c for c in result.columns if c != "YearMonth"]
 
-        # Group wells by lease
+        # Group wells by lease. Wells with no lease are kept under
+        # UNMAPPED_LEASE so the lease columns still sum to the well total.
         lease_groups = {}
         for well in well_cols:
-            lease = well_lease_map.get(well)
-            if lease:
-                if lease not in lease_groups:
-                    lease_groups[lease] = []
-                lease_groups[lease].append(well)
+            lease = well_lease_map.get(well) or UNMAPPED_LEASE
+            if lease not in lease_groups:
+                lease_groups[lease] = []
+            lease_groups[lease].append(well)
 
         # Sum production by lease
         lease_production = pd.DataFrame({"YearMonth": result["YearMonth"]})
