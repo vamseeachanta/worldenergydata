@@ -62,11 +62,18 @@ def _walk_strings(node, trail=()):
 
 
 def _is_url_field(trail: tuple[str, ...], value: str) -> bool:
+    """True for any value under a URL-named key, or any http(s) value.
+
+    Values under URL keys are collected whatever they contain, so a value that
+    lost its scheme (``www.example.org/x``, ``https//example.org``) is checked
+    and rejected rather than skipped. The one exemption is a root-relative
+    path (``/dashboardPozos.html``), which loaders join to a sibling base URL.
+    """
     key = next((part for part in reversed(trail) if not part.isdigit()), "").lower()
-    looks_like_url_key = key == "urls" or key.endswith("url") or key.endswith("_api")
-    return value.startswith(("http://", "https://")) or (
-        looks_like_url_key and "://" in value
-    )
+    looks_like_url_key = key == "urls" or key.endswith("url")
+    if looks_like_url_key:
+        return not value.startswith("/")
+    return value.startswith(("http://", "https://"))
 
 
 def configured_urls() -> list[tuple[str, str]]:
@@ -120,6 +127,21 @@ def test_configured_url_is_well_formed(origin, url):
 )
 def test_url_problem_rejects_malformed(url, reason):
     assert reason in (url_problem(url) or "")
+
+
+@pytest.mark.parametrize(
+    ("trail", "value", "collected"),
+    [
+        (("source", "url"), "www.example.org/data", True),
+        (("source", "url"), "https//example.org/data", True),
+        (("source", "urls", "0"), "example.org", True),
+        (("sih", "sections", "wells", "url"), "/dashboardPozos.html", False),
+        (("source", "note"), "see the manual", False),
+        (("source", "note"), "https://example.org/", True),
+    ],
+)
+def test_url_fields_are_collected_even_without_a_scheme(trail, value, collected):
+    assert _is_url_field(trail, value) is collected
 
 
 def test_url_problem_accepts_templates():
