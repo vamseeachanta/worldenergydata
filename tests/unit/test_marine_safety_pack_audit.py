@@ -48,7 +48,9 @@ def test_expected_failures_name_filed_issues():
         "test_cause_statistics.py": CANONICAL_ISSUES[8],
     }
     found = {(Path(e["nodeid"].split("::")[0]).name, e["issue"]) for e in entries}
-    assert found == set(expected.items())
+    # Entries leave the file as their issues are fixed (#2447, #2449 and #2452
+    # in PR #2468), so the check is that every entry left names the right issue.
+    assert found <= set(expected.items())
 
 
 def test_gate_c3_has_baseline_verdict_and_is_counted():
