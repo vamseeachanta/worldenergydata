@@ -64,6 +64,7 @@ def report(experiment):
     return json.loads((experiment[1] / "report.json").read_text())
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("policy", [None, "cold-per-run", "warm-shared"])
 @pytest.mark.parametrize("change_after_progress", [False, True])
 def test_final_snapshot_validates_source_after_last_progress(

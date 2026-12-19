@@ -74,6 +74,7 @@ def add_comment(page):
     return text
 
 
+@pytest.mark.slow
 def test_comment_export_import_and_binding(page, tmp_path):
     text = add_comment(page)
     with page.expect_download() as download:
@@ -103,6 +104,7 @@ def test_comment_export_import_and_binding(page, tmp_path):
     assert page.locator("#comment-list li").count() == 1
 
 
+@pytest.mark.slow
 def test_comments_folder_save_api_contract(page):
     text = add_comment(page)
     # Browser folder-selection UI cannot be automated. The API contract below

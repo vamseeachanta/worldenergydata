@@ -254,6 +254,7 @@ class TestDashboardPerformance(unittest.TestCase):
             f"95th percentile response time {percentile_95:.0f}ms exceeds 300ms",
         )
 
+    @pytest.mark.slow
     def test_memory_usage(self):
         """Test memory usage remains reasonable with large datasets."""
         try:
@@ -359,6 +360,7 @@ class TestDashboardScalability(unittest.TestCase):
             f"Processing time scaling {time_ratio:.1f}x exceeds acceptable threshold",
         )
 
+    @pytest.mark.slow
     def test_query_optimization(self):
         """Test query optimization with indexed data."""
 

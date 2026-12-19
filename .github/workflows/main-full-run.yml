@@ -33,6 +33,9 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
+  # Run every test: tests/conftest.py leaves slow, nightly_only and network
+  # tests out of a plain pytest run (the two-minute full default run).
+  WED_NIGHTLY: "1"
 
 jobs:
   full-suite:

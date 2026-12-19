@@ -104,6 +104,7 @@ def _command_arguments(root, sources, source_ledger, tmp_path, name):
     return command + ["--offline"]
 
 
+@pytest.mark.slow
 def test_offline_command_builds_twice_with_pinned_criteria(screening_fixture, tmp_path):
     import hashlib
     import json
