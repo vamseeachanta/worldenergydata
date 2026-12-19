@@ -294,6 +294,7 @@ class TestDirectionalSurveysWorkflow:
         print("   ✓ JSON serialization working correctly")
         print("   ✓ Data structure integrity: PASSED")
 
+    @pytest.mark.slow
     def test_actual_3d_plot_generation(self):
         """Test actual 3D plot file generation (optional - may require display)"""
 

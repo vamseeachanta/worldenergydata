@@ -11,6 +11,7 @@ environmental clearance, or infrastructure access rights.
 | --- | --- | --- |
 | initial | 2026-10-20 | Introduce the normalized evidence contract, report generator and synthetic example to expose missing coverage. |
 | clarification | 2026-10-20 | Clarify the UTC cutoff and issue date, output layout and reproduction across checkout line endings. |
+| evidence binding | 2026-12-19 | Add the evidence-bundle verifier (#916): observations are derived from identified records in extracts whose bytes match the declared SHA-256. |
 
 ## Scope and source basis
 
@@ -107,6 +108,64 @@ paths under `docs`, `src`, `packages`, or `examples`. Filesystem URLs, parent
 traversal and executable URL schemes are rejected. All report text is HTML
 escaped. Reports include no scripts, remote styles, or raw embedded JSON.
 
+## Evidence bundles: verified extracts to a normalized input
+
+`build_pack` accepts observations as the caller states them, and only checks a
+source digest's syntax. The evidence-bundle step closes that gap for small
+extracts: it reads each declared extract, checks its bytes against the declared
+SHA-256, and derives every observation from an identified record in it. The
+caller names the record; the caller cannot supply the value, unit, date,
+subject or label.
+
+```bash
+uv run python -m worldenergydata.underwriting.evidence_bundle \
+  examples/underwriting/evidence-bundle/bundle.json diligence-output/verified
+uv run python -m worldenergydata.underwriting \
+  diligence-output/verified/input.json diligence-output/pack
+```
+
+The first command writes `input.json` (the normalized input above) and
+`receipt.json`. The receipt lists the bundle digest, each extract's path
+relative to the evidence root, its SHA-256 and byte count, how many of its
+records were used, and the SHA-256 of `input.json`. The second command's
+`summary.json` reports `input_sha256`, which equals the receipt's
+`normalized_input_sha256`, so the report traces back to verified bytes.
+Neither file holds a local machine path or a timestamp.
+
+The [example bundle](../../examples/underwriting/evidence-bundle/bundle.json)
+maps the four records of a synthetic
+[extract](../../examples/underwriting/evidence-bundle/extracts/synthetic.json)
+to the same four observations as the example input.
+
+| Bundle field | Meaning |
+| --- | --- |
+| `schema` | `worldenergydata.underwriting.evidence-bundle/1`. |
+| `pack` | `asset`, `as_of`, `revision`, `revision_note`, `gaps`, `references` and optional `previous_revisions`, as in the input contract. |
+| `sources` | The input contract's source fields plus `artifact`: the extract path relative to the evidence root. `downloaded` and `derived` sources need an artifact and their `sha256` is verified against it; other statuses must not declare one and stay provenance only (receipt `verified: false`). |
+| `observations` | `section`, `source_id`, `record_id`. Optional `subject`, `label`, `value`, `unit`, `observed_on` restate the record for review and must equal it exactly (`12` and `12.0` differ). |
+
+An extract has `schema` `worldenergydata.underwriting.evidence-extract/1` and a
+`records` list; each record carries `record_id`, `subject`, `label`, `value`,
+`unit` and `observed_on`. The normalized locator is `<artifact>#record=<record_id>`.
+
+The step refuses, and writes nothing, when: an extract's bytes differ from the
+declared digest; a JSON object repeats a member; a source or record ID repeats;
+a record is mapped twice; a mapping names an unknown source or record; a
+restated field differs; a schema version is unknown; an artifact path is
+absolute, contains `.`/`..` or a backslash, or resolves (after symlinks)
+outside the evidence root; the output directory exists; or an input changes
+before the closing re-hash. `build_pack` then applies every rule of the input
+contract to the result. The evidence root defaults to the bundle's directory
+(`--evidence-root` overrides it). The step reads at most 10 extract files,
+each at most 1 MB, and 5 MB in total with the bundle; these are operational
+read limits, not engineering criteria. Larger sources need a separately
+reviewed extract. Nothing is downloaded.
+
+A digest match proves the extract bytes are the ones declared. It does not
+prove the extract was transcribed correctly from the regulator's file, that the
+source may be published, or that coverage is complete; those remain reviewed
+declarations.
+
 ## Inputs and method
 
 The committed example is **synthetic**, not downloaded regulator data. Its
@@ -155,7 +214,19 @@ artifacts, CLI execution and preservation of existing outputs.
 
 Slice 1 supplies normalized evidence validation and explicit gaps. Slice 2
 supplies the HTML report, separate summary and offline command. Slice 3 supplies
-the synthetic worked answer and regression tests. Materializing a real asset
+the synthetic worked answer and regression tests. Slice 4 supplies the
+evidence-bundle verifier, which binds observations to verified extract records.
+
+Checklist for the first real-source pack (not yet issued):
+
+- reviewed public extracts, each with its source URL, licence and retrieval date;
+- extract bytes verified by the evidence-bundle step, receipt kept with the pack;
+- the data inventory (#910) and U.S. onshore matrix (#911) referenced, or left `NOT_EVALUATED`;
+- joins qualified upstream (#915) where the pack relies on them;
+- every missing domain left visible as a gap;
+- independent secret and publication checks before the pack leaves the repository.
+
+Materializing a real asset
 pack remains dependent on reviewed inventory/matrix artifacts and qualified
 public source extracts from #910--#915. Native raw-data adapters, engineering
 depletion calculations, legal opinions and automatic source-rights decisions

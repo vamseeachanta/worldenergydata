@@ -57,6 +57,27 @@ def generate_catalog(tmp_path_factory):
         yield
 
 
+@pytest.fixture(scope="module")
+def catalog(generate_catalog):
+    """data/catalog.yaml as generated for this module, parsed once (about 0.4 s a parse)."""
+    with open(CATALOG_PATH) as f:
+        return yaml.safe_load(f)
+
+
+@pytest.fixture(scope="module")
+def schemas(generate_catalog):
+    """(schema path, parsed schema) for every generated module schema, parsed once."""
+    parsed = []
+    for module_dir in sorted(DATA_MODULES.iterdir()):
+        if not module_dir.is_dir() or module_dir.name.startswith("."):
+            continue
+        schema_path = module_dir / "schema.yaml"
+        if schema_path.exists():
+            with open(schema_path) as f:
+                parsed.append((schema_path, yaml.safe_load(f)))
+    return parsed
+
+
 class TestCatalogYaml:
     """Tests for the top-level data/catalog.yaml."""
 
@@ -64,14 +85,12 @@ class TestCatalogYaml:
     def test_catalog_exists(self):
         assert CATALOG_PATH.exists(), f"Expected {CATALOG_PATH} to exist"
 
-    def test_catalog_is_valid_yaml(self):
-        with open(CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
+    def test_catalog_is_valid_yaml(self, catalog):
+        data = catalog
         assert isinstance(data, dict), "catalog.yaml should parse to a dict"
 
-    def test_catalog_has_required_fields(self):
-        with open(CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
+    def test_catalog_has_required_fields(self, catalog):
+        data = catalog
         for key in (
             "version",
             "generated_at",
@@ -81,19 +100,16 @@ class TestCatalogYaml:
         ):
             assert key in data, f"Missing required field: {key}"
 
-    def test_catalog_modules_not_empty(self):
-        with open(CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
+    def test_catalog_modules_not_empty(self, catalog):
+        data = catalog
         assert len(data["modules"]) > 0, "Catalog should contain at least one module"
 
-    def test_catalog_total_modules_matches(self):
-        with open(CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
+    def test_catalog_total_modules_matches(self, catalog):
+        data = catalog
         assert data["total_modules"] == len(data["modules"])
 
-    def test_catalog_total_datasets_consistent(self):
-        with open(CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
+    def test_catalog_total_datasets_consistent(self, catalog):
+        data = catalog
         computed = sum(len(m.get("datasets", [])) for m in data["modules"].values())
         assert data["total_datasets"] == computed
 
@@ -119,35 +135,20 @@ class TestModuleSchemas:
             len(schema_files) >= 5
         ), f"Expected at least 5 module schemas, found {len(schema_files)}"
 
-    def test_each_schema_is_valid_yaml(self):
-        for module_dir in self._module_dirs():
-            schema_path = module_dir / "schema.yaml"
-            if not schema_path.exists():
-                continue
-            with open(schema_path) as f:
-                data = yaml.safe_load(f)
+    def test_each_schema_is_valid_yaml(self, schemas):
+        for schema_path, data in schemas:
             assert isinstance(data, dict), f"{schema_path} should parse to a dict"
 
-    def test_each_schema_has_required_fields(self):
-        for module_dir in self._module_dirs():
-            schema_path = module_dir / "schema.yaml"
-            if not schema_path.exists():
-                continue
-            with open(schema_path) as f:
-                data = yaml.safe_load(f)
+    def test_each_schema_has_required_fields(self, schemas):
+        for schema_path, data in schemas:
             assert "module" in data, f"{schema_path}: missing 'module' field"
             assert "datasets" in data, f"{schema_path}: missing 'datasets' field"
             assert isinstance(
                 data["datasets"], list
             ), f"{schema_path}: 'datasets' should be a list"
 
-    def test_dataset_entries_have_required_fields(self):
-        for module_dir in self._module_dirs():
-            schema_path = module_dir / "schema.yaml"
-            if not schema_path.exists():
-                continue
-            with open(schema_path) as f:
-                data = yaml.safe_load(f)
+    def test_dataset_entries_have_required_fields(self, schemas):
+        for schema_path, data in schemas:
             for ds in data.get("datasets", []):
                 for field in required_dataset_fields(ds):
                     assert field in ds, (
@@ -159,24 +160,18 @@ class TestModuleSchemas:
 class TestColumnSchemas:
     """Tests for column-level schema entries."""
 
-    def _all_datasets(self) -> list[tuple[str, dict]]:
+    @pytest.fixture
+    def all_datasets(self, schemas) -> list[tuple[str, dict]]:
         """Collect (module_name, dataset_dict) pairs with columns."""
         pairs = []
-        for module_dir in sorted(DATA_MODULES.iterdir()):
-            if not module_dir.is_dir() or module_dir.name.startswith("."):
-                continue
-            schema_path = module_dir / "schema.yaml"
-            if not schema_path.exists():
-                continue
-            with open(schema_path) as f:
-                data = yaml.safe_load(f)
+        for schema_path, data in schemas:
             for ds in data.get("datasets", []):
                 if ds.get("columns"):
-                    pairs.append((module_dir.name, ds))
+                    pairs.append((schema_path.parent.name, ds))
         return pairs
 
-    def test_columns_have_name_and_type(self):
-        for module_name, ds in self._all_datasets():
+    def test_columns_have_name_and_type(self, all_datasets):
+        for module_name, ds in all_datasets:
             for col in ds["columns"]:
                 assert (
                     "name" in col
@@ -186,7 +181,7 @@ class TestColumnSchemas:
                     "column missing 'type'"
                 )
 
-    def test_column_types_are_valid(self):
+    def test_column_types_are_valid(self, all_datasets):
         valid_types = {
             "string",
             "integer",
@@ -201,15 +196,15 @@ class TestColumnSchemas:
             "bool",
             "string|null",
         }
-        for module_name, ds in self._all_datasets():
+        for module_name, ds in all_datasets:
             for col in ds["columns"]:
                 assert col["type"] in valid_types, (
                     f"{module_name}/{ds['name']}/{col['name']}: "
                     f"unexpected type '{col['type']}'"
                 )
 
-    def test_csv_datasets_have_row_count(self):
-        for module_name, ds in self._all_datasets():
+    def test_csv_datasets_have_row_count(self, all_datasets):
+        for module_name, ds in all_datasets:
             if ds.get("format") == "csv" and not is_contract_metadata(ds):
                 assert (
                     "row_count" in ds and ds["row_count"] is not None

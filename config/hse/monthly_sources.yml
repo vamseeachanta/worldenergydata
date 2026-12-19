@@ -83,15 +83,16 @@ sources:
       - "https://www.bsee.gov/stats-facts/offshore-incident-statistics"
   - id: uscg_nrc
     authority: "US Coast Guard National Response Center"
-    description: "Initial spill and release reports, workbook for the current calendar year (change the year in the URL each January)"
+    description: "Initial spill and release reports, workbook for the current calendar year (change the year in the URL each January); the site's robots.txt request redirected to a non-HTTPS address on 2026-11-12, so the runner does not fetch it and this is a manual browser download"
     licence: "US federal government work"
     terms_url: "https://nrc.uscg.mil/"
-    kind: bulk_file
+    kind: manual
     expect: xlsx
     required: false
     enabled: true
     urls:
       - "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx"
+    manual_drop_dir: "uscg_nrc/manual"
   - id: uk_maib_reports
     authority: "UK Marine Accident Investigation Branch"
     description: "List of MAIB investigation reports from the GOV.UK search API (titles, links, dates)"
@@ -116,15 +117,16 @@ sources:
       - "https://www.hse.gov.uk/offshore/statistics.htm"
   - id: tsb_canada_marsis
     authority: "Transportation Safety Board of Canada"
-    description: "Marine occurrence database (MARSIS) occurrence table"
+    description: "Marine occurrence database (MARSIS) occurrence table; the file refused the runner's declared client on 2026-11-12 (the source page also returned HTTP 403 on 2026-12-19), so this is a manual browser download"
     licence: "Open Government Licence - Canada (per the open data portal; not confirmed on the source page)"
     terms_url: "https://www.tsb.gc.ca/eng/stats/marine/data-6.html"
-    kind: bulk_file
+    kind: manual
     expect: csv
     required: false
     enabled: true
     urls:
       - "https://www.tsb.gc.ca/sites/default/files/stats/MARSISdb_MDOTW_VW_OCCURRENCE_PUBLIC.csv"
+    manual_drop_dir: "tsb_canada_marsis/manual"
   - id: havtil_rnnp_listing
     authority: "Havtil (Norwegian Ocean Industry Authority)"
     description: "RNNP page (links to the annual risk-level reports)"

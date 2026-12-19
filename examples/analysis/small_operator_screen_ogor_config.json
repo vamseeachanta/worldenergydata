@@ -1,0 +1,29 @@
+{
+  "config": {
+    "as_of": "2026-06",
+    "history_months": 12,
+    "min_operator_wells": 1,
+    "max_operator_wells": 50,
+    "peer_group": {"vintage_years": 10, "depth_band_ft": null},
+    "sensitivity_peer_group": {"vintage_years": 5, "depth_band_ft": null},
+    "min_peers": 2,
+    "thresholds": {
+      "underperformance": 0.4,
+      "decline": 0.3,
+      "step_change": 0.3,
+      "idle": 3,
+      "erratic": 0.2
+    },
+    "min_prior_rate_bopd": 100,
+    "weights": {
+      "underperformance": 1,
+      "decline": 1,
+      "step_change": 1,
+      "idle": 1,
+      "erratic": 1
+    },
+    "concentration_weight": 1,
+    "policy_source": "Illustrative demonstration policy for the OGOR-A worked example; not a reviewed field acceptance limit (2026)",
+    "validation": {"min_recall": 1, "max_false_positive_rate": 0}
+  }
+}

@@ -18,6 +18,14 @@ is resolved package-relative by the loaders and `FleetRouter`. This makes the
 domain self-contained — no repo-root or external data mount is required — and
 the data ships in the built wheel.
 
+## Corrections to the rig table
+
+`data/rig_spec_corrections.yml` holds 19 rig corrections, each with its reason and the owner's or regulator's page.
+After any rebuild of `drilling_rigs`, run `python scripts/vessel_fleet/apply_rig_corrections.py`. It also
+lists rows that still contradict themselves: a type that does not fit the hull, a hull too small to float a
+rig, or a depth rating below the recorded depth. One row is left: `NOBLE PHOENIX` is typed
+semisubmersible with ship-shaped dimensions, and no source was found for either.
+
 ## Draft conditions
 
 ### Plan-lite

@@ -103,15 +103,21 @@ sources:
   - id: bsee_safety_alerts
     group: US offshore
     authority: US Bureau of Safety and Environmental Enforcement (BSEE)
-    what: Safety alerts and bulletins (latest seen No. 526, 30 October 2026)
+    what: Safety alerts and bulletins (latest seen No. 534, 7 December 2026)
     url: https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program
     terms: US federal government documents
     format: paginated HTML and PDF
     access: public_docs
-    held: "no"
+    held: links_only
+    held_where: data/modules/hse/safety_alerts/safety_alert_index.csv
+    held_records: 618
+    held_records_basis: Rows of safety_alert_index.csv, one per row of the 13 listing pages; 8 of them repeat another row. Digests in manifest.json beside it.
+    held_records_status: repeatable_from_repository
+    held_latest_date: "2026-12-07"
+    held_note: Number, title, link, posted date and BSEE category. The listing gives no date for 289 rows. No alert text is held.
     refresh: monthly
-    refresh_script: listing page in monthly_sources.yml (links and titles only)
-    last_run: "2026-11-12"
+    refresh_script: scripts/hse/build_safety_alert_index.py (run by hand) reads every page; monthly_sources.yml keeps the links of the first page only
+    last_run: "2026-12-19"
     decision: none
   - id: phmsa_pipeline_incidents
     group: US pipelines

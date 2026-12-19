@@ -96,7 +96,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 1.0,
         EnergyUnits.MMBTU: 1e-6,
         EnergyUnits.THERM: 1e-5,
-        EnergyUnits.GJ: 1.0545e-6,
+        EnergyUnits.GJ: _GJ_PER_MMBTU / 1e6,
         EnergyUnits.MWH: 2.931e-7,
         EnergyUnits.KWH: 2.931e-4,
     },
@@ -104,7 +104,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 1e6,
         EnergyUnits.MMBTU: 1.0,
         EnergyUnits.THERM: 10.0,
-        EnergyUnits.GJ: 1.0545,
+        EnergyUnits.GJ: _GJ_PER_MMBTU,
         EnergyUnits.MWH: 0.2931,
         EnergyUnits.KWH: 293.1,
     },
@@ -123,8 +123,8 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.GJ: 0.0036,
     },
     EnergyUnits.GJ: {
-        EnergyUnits.BTU: 947817.0,
-        EnergyUnits.MMBTU: 0.9478,
+        EnergyUnits.BTU: 1e6 / _GJ_PER_MMBTU,
+        EnergyUnits.MMBTU: 1.0 / _GJ_PER_MMBTU,
         EnergyUnits.GJ: 1.0,
         EnergyUnits.MWH: 0.2778,
         EnergyUnits.KWH: 277.78,
@@ -142,7 +142,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 5.8e6,  # ~5.8 MMBTU per barrel of oil
         EnergyUnits.MMBTU: 5.8,
         EnergyUnits.BOE: 1.0,
-        EnergyUnits.GJ: 6.12,
+        EnergyUnits.GJ: BOE_BTU / 1e6 * _GJ_PER_MMBTU,
     },
     EnergyUnits.GALLON: {
         EnergyUnits.GALLON: 1.0,
@@ -212,7 +212,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.MCF: 1.0 / MCF_TO_BOE,
         EnergyUnits.MMBTU: 5.8,
         EnergyUnits.BTU: 5.8e6,
-        EnergyUnits.GJ: 6.12,
+        EnergyUnits.GJ: BOE_BTU / 1e6 * _GJ_PER_MMBTU,
     },
     # TOE (Tonne of Oil Equivalent) conversions
     EnergyUnits.TOE: {

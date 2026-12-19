@@ -14,6 +14,7 @@ and identity lookup; it does not establish engineering suitability of the data.
 | 2 | 2026-10-20 | Preserve literal ID strings, locate blank IDs by physical CSV line, and remove temporary example files automatically. |
 | 3 | 2026-10-21 | Reject padded IDs and locate missing provenance by physical CSV line so ambiguous or incomplete records can be corrected. |
 | 4 | 2026-10-21 | Reject Unicode format characters in IDs to prevent invisible or directional formatting from creating ambiguous lookups. |
+| 5 | 2026-12-19 | Correct the weight in water of 19 components without buoyancy, and check it against steel (#2298). |
 
 ## Input contract and method
 
@@ -21,7 +22,6 @@ The packaged `drilling_riser_components.csv` is the canonical catalog.
 Issue #1046 requires consistent row widths, stable unique component IDs, semantic anchors
 for each component type, and populated `DATA_SOURCE` and `NOTES`.
 The delimiter repair was merged in PR #1157.
-This change retains that catalog byte for byte.
 
 The [loader](../src/worldenergydata/vessel_fleet/loaders/drilling_riser_loader.py)
 reads a single UTF-8 snapshot (a byte-order mark is accepted), then:
@@ -54,6 +54,19 @@ retain pandas' default numeric and missing-value parsing.
 Pandas missing-value tokens such as `NA` in `DATA_SOURCE` or `NOTES` are
 therefore treated as missing provenance.
 A missing file retains the existing behavior of returning an empty frame.
+
+## Weight in water
+
+Nineteen riser and telescopic joints without buoyancy carried 17 to 22 % of their weight in air as
+weight in water. Steel keeps about 87 % in seawater. Their `WEIGHT_WATER_KIPS` is now calculated:
+
+`weight in water = weight in air x (1 - 1025 / 7850)`
+
+The densities are seawater 1,025 kg/m3 and steel 7,850 kg/m3. `NOTES` marks each calculated value.
+`quality/rig_consistency.py` reports any component without buoyancy outside 80 to 90 %.
+
+The weights in air still have no manufacturer's document. The joints with buoyancy have the same weight in
+air as the bare joint, so that figure leaves out the buoyancy modules. They were not changed.
 
 ## Worked example: repeated identity, correction and short row
 

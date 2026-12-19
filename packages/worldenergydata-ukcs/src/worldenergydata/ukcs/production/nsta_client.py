@@ -141,7 +141,7 @@ class NSTAClient:
                 and isinstance(feature.get("attributes"), dict)
             ]
             rows.extend(page_rows)
-            if not payload.get("exceededTransferLimit") or not page_rows:
+            if not payload.get("exceededTransferLimit") or not features:
                 break
             # ArcGIS REST API, Query (Feature Service/Layer), resultOffset and
             # resultRecordCount (online reference, accessed 2026-10-19):

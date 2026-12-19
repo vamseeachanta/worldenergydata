@@ -107,7 +107,7 @@ def mcf_to_cubic_meters(mcf):
 | Ratio | Description |
 |-------|-------------|
 | 6 MCF = 1 BOE | Energy equivalent (approximate) |
-| 5.8 MCF = 1 BOE | EIA standard |
+| 5.598 MCF = 1 BOE | 5.8 MMBTU per BOE at 1,036 Btu/cf (`common/constants.py`) |
 | 6.0 MCF = 1 BOE | BSEE/industry common |
 
 ### BOE Calculation

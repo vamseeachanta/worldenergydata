@@ -7,7 +7,9 @@ This module provides:
 - Test collection filtering
 """
 
+import atexit
 import csv
+import gc
 import hashlib
 import os
 import shutil
@@ -506,8 +508,35 @@ def _get_performance_tracker(config):
     return _performance_tracker
 
 
+def _freeze_heap_before_interpreter_exit():
+    """Let interpreter shutdown skip its final garbage collection of the heap.
+
+    A full run leaves each pytest process (controller and every xdist worker)
+    with about 800,000 tracked objects; the shutdown collection over them took
+    about 2 s a process, and the controller waits for every worker to exit.
+    Nothing the run reports is written after this point: results, coverage
+    and the performance database are saved before exit handlers run.
+    """
+    gc.freeze()
+
+
+def pytest_collection_finish(session):
+    """Keep the collected session out of every later garbage collection.
+
+    Collection leaves each process with about 800,000 long-lived objects
+    (test modules, items, fixtures). Each full collection during the run, and
+    each explicit ``gc.collect()`` a test or library makes, re-scanned all of
+    them. Objects created by tests are not frozen and are collected as usual.
+    """
+    gc.collect()
+    gc.freeze()
+
+
 def pytest_configure(config):
     """Capture performance configuration and the initial tree state."""
+    # Registered during configuration, so it runs after every exit handler
+    # registered later (temporary files, plug-ins started during the run).
+    atexit.register(_freeze_heap_before_interpreter_exit)
     _configure_tree_guard(config)
     global _performance_db_path
     db_path = config.getoption("performance_db_path")

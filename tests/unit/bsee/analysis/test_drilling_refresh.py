@@ -606,14 +606,14 @@ def test_configured_date_range_is_enforced(setup_run):
         ("war", "04/07/1988", 0),
         ("war", "04/08/1988", 0),
         ("war", "10/16/2026", 0),
-        ("war", "10/17/2026", 0),
-        ("war", "10/18/2026", 1),
+        ("war", "12/16/2026", 0),
+        ("war", "12/17/2026", 1),
         ("boreholes", "05/09/1947", 1),
         ("boreholes", "05/10/1947", 0),
         ("boreholes", "05/11/1947", 0),
         ("boreholes", "06/09/2026", 0),
-        ("boreholes", "06/10/2026", 0),
-        ("boreholes", "06/11/2026", 1),
+        ("boreholes", "07/04/2026", 0),
+        ("boreholes", "07/05/2026", 1),
     ],
 )
 def test_date_bounds_include_each_endpoint_independently(
@@ -971,3 +971,115 @@ def test_unsupported_basis_has_blocking_quality_text(setup_run):
     )
     assert "not evaluated" in text
     assert "withheld" in text
+
+
+def _yearly_tables():
+    """Five synthetic reports: four start in 2020, one in 2021."""
+    reports = [
+        ("1", "01/01/2020", "01/07/2020"),
+        ("2", "02/07/2020", "02/01/2020"),  # reversed
+        ("3", "03/01/2020", "03/07/2020"),  # no activity record
+        ("4", "04/01/2020", "04/07/2020"),  # blank code
+        ("5", "01/01/2021", "12/31/2021"),  # implausible span, unlisted code
+    ]
+    activity = [("1", "DRL"), ("2", "COM"), ("4", ""), ("5", "UNLISTED")]
+    return {
+        "war": [
+            {
+                "SN_WAR": key,
+                "API_WELL_NUMBER": "000000000001",
+                "WAR_START_DT": start,
+                "WAR_END_DT": end,
+            }
+            for key, start, end in reports
+        ],
+        "activity": [{"SN_WAR": k, "WELL_ACTIVITY_CD": c} for k, c in activity],
+    }
+
+
+def test_yearly_shares_match_hand_counts():
+    rows = {
+        (r["year"], r["defect"]): r for r in refresh.yearly_defects(_yearly_tables())
+    }
+    assert len(rows) == 8  # two years, four defects, zeros included
+    missing = rows[2020, "missing_activity_code"]
+    assert (missing["count"], missing["reports"], missing["affected_share"]) == (
+        2,
+        4,
+        0.5,
+    )
+    assert missing["example_id"] == "3"
+    assert rows[2020, "reversed_dates"]["affected_share"] == 0.25
+    assert rows[2020, "unknown_activity_code"]["count"] == 0
+    assert rows[2020, "unknown_activity_code"]["example_id"] is None
+    assert rows[2021, "unknown_activity_code"]["affected_share"] == 1.0
+    assert rows[2021, "implausible_span"]["count"] == 1
+
+
+def test_yearly_unreadable_start_has_no_year():
+    tables = _yearly_tables()
+    tables["war"][0]["WAR_START_DT"] = "not a date"
+    last = refresh.yearly_defects(tables)[-1]
+    assert (last["year"], last["reports"]) == (None, 1)
+
+
+def test_yearly_table_agrees_with_the_diagnostic_helper():
+    import pandas as pd
+
+    from worldenergydata.bsee.analysis.war_activity_codes import activity_codes
+    from worldenergydata.bsee.analysis.war_quality_table import summarize_quality
+
+    tables = _yearly_tables()
+    frame = pd.DataFrame(tables["war"]).merge(
+        pd.DataFrame(tables["activity"]), on="SN_WAR", how="left"
+    )
+    helper = summarize_quality(frame, activity_codes())
+    expected = {(r.year, r.defect_type): r.affected_share for r in helper.itertuples()}
+    rows = {
+        (r["year"], r["defect"]): r["affected_share"]
+        for r in refresh.yearly_defects(tables)
+    }
+    # The helper reports missing and unlisted codes as one defect.
+    for year in (2020, 2021):
+        both = rows[year, "missing_activity_code"] + rows[year, "unknown_activity_code"]
+        assert both == expected[year, "unknown_activity_code"]
+    assert rows[2020, "reversed_dates"] == expected[2020, "reversed_dates"]
+
+
+def test_yearly_counts_must_agree_with_source_qa(tmp_path):
+    checks = {"reversed_dates": 2, "implausible_span": 1}
+    qa = {"tables": {"war": {"checks": checks}}, "sources": []}
+    with pytest.raises(QualityError, match="yearly defect counts disagree"):
+        refresh.write_yearly_quality(tmp_path, _yearly_tables(), qa)
+    assert not list(tmp_path.iterdir())
+
+
+def test_retained_yearly_table_matches_the_retained_receipt():
+    directory = Path("docs/modules/bsee/analysis/drilling_refresh/quality")
+    qa = json.loads((directory / "qa.json").read_text(encoding="utf-8"))
+    yearly = json.loads(
+        (directory / "data_quality_by_year.json").read_text(encoding="utf-8")
+    )
+    assert yearly["synthetic"] is False
+    assert yearly["sources"] == qa["sources"]
+    totals, reports = {}, {}
+    for row in yearly["rows"]:
+        totals[row["defect"]] = totals.get(row["defect"], 0) + row["count"]
+        reports[row["year"]] = row["reports"]
+        assert row["affected_share"] == row["count"] / row["reports"]
+    war, activity = qa["tables"]["war"], qa["tables"]["activity"]
+    assert sum(reports.values()) == war["rows"]
+    assert totals["reversed_dates"] == war["checks"]["reversed_dates"]
+    assert totals["implausible_span"] == war["checks"]["implausible_span"]
+    assert (
+        totals["missing_activity_code"]
+        == qa["joins"]["unattributed_reports"] + activity["checks"]["missing_keys"]
+    )
+    with (directory / "data_quality_by_year.csv").open(
+        encoding="utf-8", newline=""
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    assert rows == [
+        {key: "" if value is None else str(value) for key, value in row.items()}
+        for row in yearly["rows"]
+    ]

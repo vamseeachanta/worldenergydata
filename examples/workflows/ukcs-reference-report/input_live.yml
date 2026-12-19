@@ -23,3 +23,7 @@ report:
     field_name: FORTIES
     source: NSTA
   oil_price_usd_bbl: 75.0
+  drilling_timeline:
+    # Synthetic scenario independent of the live production observations.
+    drilling_monthly:
+      "2024-12": 10

@@ -11,6 +11,7 @@ anomaly; documented rework recovery and a field false-positive rate remain
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-10-20 | Introduce explainable ranking, sensitivity and an evidence gate for reproducible screening. |
+| 2 | 2026-12-19 | Build well inputs from the repository's BSEE OGOR-A layout and print top ranked rows with their inputs. |
 
 ## Scope
 
@@ -162,6 +163,107 @@ coverage and validation gate. The command writes its output and exits with code
 1. Input errors do not produce a completed result. Output must differ from input.
 Use a caller-selected data location; no bulk or generated field results belong
 in the repository.
+
+## BSEE OGOR-A input
+
+The screen ranks wells and operators but needs well-attributed production.
+BSEE OGOR-A reports monthly volumes per completion with API well number,
+operator of record (`OPERATOR_NUM`, `SORT_NAME`) and BOEM field code. This
+makes it the public source in the repository that meets the input contract.
+The Texas PDQ table does not, because it reports by lease. `ogor_input.py` reads
+columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
+`worldenergydata.bsee.data.sources.bin.ogor_production_loader`. A frame from
+`load_ogor_bin` and headerless `ogora*delimit` extracts both work.
+
+| Screen input | OGOR-A column(s) and rule |
+| --- | --- |
+| `well_key` | `API_WELL_NUMBER`; completions in a month are summed. A repeated API + completion + month is rejected. |
+| `production[].oil_bbl` | `MON_O_PROD_VOL` (stock-tank barrels per month). A blank value means missing and an unreported month is absent. Rows after `as_of` are dropped. |
+| well selection | Any row at or before `as_of` with `PRODUCT_CODE` in `products` (default `O`). That well's other rows, such as shut-in zeros coded `U`, are kept so idle months stay visible. |
+| `operator_no`, `operator_name` | From the latest row at or before `as_of`, as reported. They are not reconciled across mergers or name changes. |
+| `field_key` | `BSEE:` + `BOEM_FIELD`. A well reported under two field codes gets no field and is excluded. |
+| `first_production_year` | The earliest `FIRST_PROD_DATE` across completions. A blank or post-cutoff date is excluded as `missing_field_or_vintage`. |
+| `depth_ft` | Absent; OGOR-A has no depth. Use `depth_band_ft: null` in both peer policies. |
+| registry `well_count_total` | Number of screened wells in the supplied extract. It is not the company's full portfolio. |
+
+Artificial-lift candidacy is **not evaluated**. OGOR-A has a `WELL_STAT_CD`.
+However, the repository has no sourced decoding of its lift-type codes. Guessing
+one would make an unexplainable signal.
+
+```bash
+PYTHONPATH=src uv run python -m worldenergydata.analysis.small_operator_screen \
+  --input examples/analysis/small_operator_screen_ogor_config.json \
+  --ogor-csv data/economics/julia_life_to_date/raw/ogora20*.csv \
+  --output "$TMPDIR/ogor-screen.json" --report "$TMPDIR/ogor-top.md" --top 10
+```
+
+`--input` then supplies `config` and any optional `pressure` or
+`validation_cases`. `--report` writes the top wells and operators.
+Each signal cell reads `value ≥/< threshold → +contribution`, followed by the
+inputs behind it: the well's own value, the peer median and the peer count. For
+idle, it shows the prior rate.
+
+### Policy used in the OGOR-A example
+
+The values in `small_operator_screen_ogor_config.json` are illustrative. They
+are not reviewed acceptance limits.
+
+| Signal | Value compared | Threshold | Weight |
+| --- | --- | ---: | ---: |
+| underperformance | `1 - q_cutoff / median(peer q_cutoff)` | 0.4 | 1 |
+| decline | own `1 - q_last/q_first` over 12 months minus peer median | 0.3 | 1 |
+| step_change | own largest month-on-month fractional drop minus peer median | 0.3 | 1 |
+| erratic | own CV of 12 monthly rates minus peer median | 0.2 | 1 |
+| idle | trailing zero months after a rate ≥ 100 bopd | 3 months | 1 |
+| concentration | field HHI of supplied wells (operator level) | — | 1 |
+
+Peers: same BOEM field, 10-year first-production bucket, minimum 2 peers.
+Sensitivity: 5-year bucket. Operator size band: 1–50 supplied wells.
+
+### Top rows: public Julia extract (WR627)
+
+The provenance-tracked extract `data/economics/julia_life_to_date/raw/` holds
+public OGOR-A rows for one deepwater field, 2015-01 to 2026-06. The operator is
+shown as BSEE reports it. With a single operator, this run shows the inputs
+behind each row. It is **not** a small-operator finding, and the size band was
+widened to include this operator. Cutoff 2026-06; rates are calendar-day bopd.
+
+| Rank | Well | Score | Underperformance | Decline excess | Step-change excess | CV excess |
+| ---: | --- | ---: | --- | --- | --- | --- |
+| 1 | 608124003301 | 0 | 0.21 < 0.40 (own 2269.27, peer median 2877.73, n=3) | 0 (own 0.02, median 0.05) | 0 (own 0.15, median 0.17) | 0 (own 0.08, median 0.09) |
+| 2 | 608124009400 | 0 | 0.21 < 0.40 (own 2282.57, peer median 2877.73, n=3) | 0 (own −0.53, median 0.05) | 0.02 (own 0.17, median 0.15) | 0.06 (own 0.14, median 0.08) |
+| 3 | 608124010800 | 0 | 0 (own 7863.97, peer median 2282.57, n=3) | 0.08 (own 0.11, median 0.02) | 0 (own 0.13, median 0.17) | 0 (own 0.07, median 0.09) |
+| 4 | 608124011101 | 0 | 0 (own 2877.73, peer median 2282.57, n=3) | 0.03 (own 0.05, median 0.02) | 0.03 (own 0.18, median 0.15) | 0.01 (own 0.09, median 0.08) |
+| 5 | 608124012701 | 0 | NOT_EVALUATED: 0 peers | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED |
+
+No well meets a threshold, so there are no candidates. Well 5 first produced in
+2020. That puts it alone in the 202 decade bucket, so it has no peers. This is
+the bucket-boundary effect described above, and it is not a finding about the
+well. Operator 00276 (EXXON MOBIL CORPORATION as reported) has 5 wells, all in
+one field: HHI 1.00, mean well score 0, operator score 1.00. Ranks do not change
+under the 5-year sensitivity buckets.
+
+### Top rows: fixed test sample
+
+`tests/unit/analysis/fixtures/ogor_small_sample.csv` is a synthetic extract in
+OGOR-A layout with fictional operators. The hand calculations are in the test
+module docstring. Cutoff 2024-03, 3-month lookback, the same thresholds as the
+synthetic worked example, and an idle threshold of 1 month.
+
+| Rank | Well | Operator | Score | Triggered signals and inputs |
+| ---: | --- | --- | ---: | --- |
+| 1 | 608000000001 | 00001 | 4 | underperformance 0.80 (own 2, peer median 10, n=2); decline 0.80; step change 0.60; CV 0.71 |
+| 2 | 608000000004 | 00002 | 1 | idle 2 months after 10.0 bopd (≥ 1 month, prior ≥ 1 bopd) |
+| 3 | 608000000002 | 00002 | 0 | none |
+| 4 | 608000000003 | 00002 | 0 | none |
+
+| Rank | Operator | Mean well score | Field HHI | Score |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | 00001 | 4 | 1 | 5 |
+| 2 | 00002 | 1/3 | (2/3)² + (1/3)² = 5/9 | 8/9 |
+
+The gas well (`PRODUCT_CODE` `G`) is not screened. The well without a
+first-production date is listed under `excluded`.
 
 ## Validation and known limits
 

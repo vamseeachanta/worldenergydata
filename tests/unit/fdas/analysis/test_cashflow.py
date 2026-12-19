@@ -159,6 +159,22 @@ class TestCalculateDrillingCapex:
         result = self._engine().calculate_drilling_capex({"2024-01": 30}, 0.0)
         assert result["2024-01"] == 0.0
 
+    def test_monthly_cashflow_charges_drilling_in_usd(self):
+        engine = CashflowEngine(AssumptionsManager(), dev_system="dry")
+        production = pd.DataFrame(
+            {"YEAR_MONTH": ["2024-02"], "MONTHLY_OIL_BBL": [100.0]}
+        )
+        before, first_oil = engine.generate_monthly_cashflow(
+            production,
+            {"drilling_monthly": {"2024-01": 2}},
+            {"2024-02": 75.0},
+            datetime(2024, 2, 1),
+        )
+        # Two days at the default dry MODU rate of 0.6 million USD/day.
+        assert before.drilling_capex_usd == pytest.approx(1_200_000)
+        assert before.net_cashflow_usd == pytest.approx(-1_200_000)
+        assert first_oil.drilling_capex_usd == 0.0
+
 
 # ---------------------------------------------------------------------------
 # calculate_facilities_capex

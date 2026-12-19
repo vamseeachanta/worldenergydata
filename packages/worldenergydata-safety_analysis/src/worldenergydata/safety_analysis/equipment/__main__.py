@@ -38,6 +38,7 @@ from worldenergydata.safety_analysis.equipment.report_section import (
     build_section,
     render_markdown,
 )
+from worldenergydata.safety_analysis.equipment.safety_alerts import read_index
 from worldenergydata.safety_analysis.equipment.table import (
     SourceFile,
     attach_report_urls,
@@ -124,6 +125,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         default="",
         help="names the missing data and the issue raised for it",
     )
+    section.add_argument(
+        "--alerts",
+        type=Path,
+        help="safety_alert_index.csv; lists the alerts that name this equipment",
+    )
     section.add_argument("--out", required=True, type=Path)
     section.add_argument(
         "--allow-open", action="store_true", help="exit 0 with open items"
@@ -180,8 +186,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             case_ids=args.case_id,
             letter=args.letter,
             missing_data=args.missing_data,
+            alerts=read_index(args.alerts) if args.alerts else (),
         )
-    except (ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)
