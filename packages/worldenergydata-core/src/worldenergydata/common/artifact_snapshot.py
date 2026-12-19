@@ -139,6 +139,21 @@ def build_artifacts(
         )
 
 
+class PublicationRollbackError(OSError):
+    """Publication failed and some targets could not be restored.
+
+    ``backups`` maps each unrestored output identity to the kept backup file
+    holding its previous bytes, so it can be restored by hand.
+    """
+
+    def __init__(self, backups: Mapping[str, Path]) -> None:
+        super().__init__(
+            "publication failed and rollback was incomplete; previous bytes "
+            f"kept in: {sorted(str(p) for p in backups.values())}"
+        )
+        self.backups = dict(backups)
+
+
 def _umask() -> int:
     current = os.umask(0)
     os.umask(current)
@@ -161,18 +176,23 @@ def publish_artifacts(
     path. Each file is first written beside its target; targets are then
     replaced in order. If any step fails, replaced targets are restored from
     their backups (or removed if they did not exist) and the error is raised,
-    so existing canonical outputs stay byte-for-byte unchanged. This is not
-    protection against concurrent writers of the same canonical paths.
+    so existing canonical outputs stay byte-for-byte unchanged. Paths are
+    resolved (``..`` and symlinks) before the distinctness check, so two
+    spellings of one file are refused. If a restoration itself fails, the other
+    restorations are still attempted and the backups of unrestored targets are
+    kept and named in a ``PublicationRollbackError``. This is not protection
+    against concurrent writers of the same canonical paths.
     """
     if set(destinations) != set(snapshot.bytes):
         raise ValueError("destinations must name exactly the snapshot outputs")
     order = tuple(snapshot.bytes)
-    targets = {identity: Path(destinations[identity]) for identity in order}
-    if len({path.absolute() for path in targets.values()}) != len(targets):
+    targets = {identity: Path(destinations[identity]).resolve() for identity in order}
+    if len(set(targets.values())) != len(targets):
         raise ValueError("destinations must be distinct paths")
     prepared: dict[str, Path] = {}
     backups: dict[str, Path] = {}
     replaced: list[str] = []
+    kept: dict[str, Path] = {}
     try:
         for identity in order:
             target = targets[identity]
@@ -191,13 +211,20 @@ def publish_artifacts(
         for identity in order:
             os.replace(prepared[identity], targets[identity])
             replaced.append(identity)
-    except BaseException:
+    except BaseException as error:
         for identity in reversed(replaced):
-            if identity in backups:
-                os.replace(backups[identity], targets[identity])
-            else:
-                targets[identity].unlink(missing_ok=True)
+            try:
+                if identity in backups:
+                    os.replace(backups[identity], targets[identity])
+                else:
+                    targets[identity].unlink(missing_ok=True)
+            except OSError:
+                if identity in backups:
+                    kept[identity] = backups[identity]
+        if kept:
+            raise PublicationRollbackError(kept) from error
         raise
     finally:
-        for path in (*prepared.values(), *backups.values()):
-            path.unlink(missing_ok=True)
+        for identity, path in (*prepared.items(), *backups.items()):
+            if kept.get(identity) != path:
+                path.unlink(missing_ok=True)
