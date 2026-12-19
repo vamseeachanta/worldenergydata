@@ -417,3 +417,38 @@ class TestPerformance:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short"])
+
+
+class TestIrrWithAbandonment:
+    """A final abandonment payment adds a second, negative rate (#2419)."""
+
+    @staticmethod
+    def _field(abandonment):
+        return np.array(
+            [-5e8] + [2e7 * 0.99**month for month in range(240)] + [-abandonment]
+        )
+
+    @pytest.mark.parametrize("abandonment", [1e8, 3e8, 6e8])
+    def test_profitable_field_keeps_its_rate(self, abandonment):
+        flows = self._field(abandonment)
+        metrics = calculate_all_metrics(flows, 0.10, "monthly")
+        assert metrics["npv"] > 5e8
+        assert metrics["irr_annual"] == pytest.approx(0.426, abs=0.001)
+        assert len(metrics["irr_other_annual"]) == 1
+        assert metrics["irr_other_annual"][0] < 0
+        # NPV changes sign at the monthly rate, summed here without the module.
+        months = np.arange(flows.size)
+        rate = metrics["irr_period"]
+        assert np.sum(flows * (1 + rate - 1e-6) ** -months) > 0
+        assert np.sum(flows * (1 + rate + 1e-6) ** -months) < 0
+
+    def test_without_abandonment_there_is_one_rate(self):
+        metrics = calculate_all_metrics(self._field(0.0), 0.10, "monthly")
+        assert metrics["irr_other_annual"] == []
+
+    def test_several_rates_above_zero_give_no_irr(self):
+        metrics = calculate_all_metrics(
+            np.array([-100.0, 230.0, -132.0]), 0.1, "annual"
+        )
+        assert metrics["irr_annual"] is None
+        assert "0.1, 0.2" in metrics["irr_error"]
