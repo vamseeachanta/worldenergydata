@@ -89,7 +89,10 @@ class IncidentReport(BaseReport):
             figure=cls._hurt_index_chart(hurt_df),
             description=(
                 "Weighted hurt index (severity sum) over time. "
-                "Higher values indicate more severe incidents."
+                "Higher values indicate more severe incidents. "
+                f"Incidents with missing or unrecognised severity: "
+                f"{int(hurt_df['actual_severity_missing'].sum())} "
+                "(not counted in the index)."
             ),
         )
 
