@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -108,22 +109,23 @@ def test_type_curve_implementations_are_available(name):
     assert legacy is canonical
 
 
-def test_financial_dependency_is_required_at_runtime():
-    """The root requires FDAS, which requires numpy-financial without extras."""
+def test_packages_that_import_numpy_financial_require_it():
+    """A package that imports numpy-financial declares it without an extra."""
     try:
         import tomllib
     except ModuleNotFoundError:
         import tomli as tomllib
 
-    def dependencies(path):
-        with path.open("rb") as stream:
+    importing = set()
+    for package in (REPO_ROOT / "packages").iterdir():
+        for module in (package / "src").rglob("*.py"):
+            text = module.read_text(encoding="utf-8")
+            if re.search(r"^\s*(import|from) numpy_financial\b", text, re.MULTILINE):
+                importing.add(package)
+                break
+    assert importing, "no package imports numpy_financial; delete this test"
+    for package in importing:
+        with (package / "pyproject.toml").open("rb") as stream:
             requirements = tomllib.load(stream)["project"]["dependencies"]
-        return {requirement.split(">=")[0] for requirement in requirements}
-
-    assert "worldenergydata-fdas" in dependencies(REPO_ROOT / "pyproject.toml")
-    assert "numpy-financial" in dependencies(
-        REPO_ROOT / "packages/worldenergydata-fdas/pyproject.toml"
-    )
-    from worldenergydata.fdas.core import financial
-
-    assert financial.npf.__name__ == "numpy_financial"
+        names = {re.split(r"[^A-Za-z0-9_.-]", item)[0] for item in requirements}
+        assert "numpy-financial" in names, package.name

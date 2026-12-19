@@ -1,0 +1,82 @@
+{
+  "dataset": "offshore_wind_limits_2026",
+  "file": "offshore_wind_limits_2026.csv",
+  "row_count": 8,
+  "columns": [
+    "limit",
+    "role",
+    "latest_figure",
+    "publication_date",
+    "publisher",
+    "source_url",
+    "source_type",
+    "newer_than_2025_12_19",
+    "comparable_with_part_1d",
+    "note"
+  ],
+  "retrieved": "2026-12-19",
+  "sources": [
+    {
+      "url": "https://windeurope.org/news/europe-needs-faster-permits-and-stronger-grids-to-be-competitive/",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated",
+      "sha256": "30c6a14c27d3849a8c1383c3588746efd81072170b3470905a05f9fa44d0e0df",
+      "title": "WindEurope, 30 June 2026"
+    },
+    {
+      "url": "https://windeurope.org/news/eu-accelerates-wind-build-out-and-electrification-of-economy-to-weather-fossil-energy-crisis/",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated",
+      "sha256": "5ac74ea5471227e4fd12a19d9c1d159c21ba3529d87fc63f1c6acb2589379948",
+      "title": "WindEurope, 22 April 2026"
+    },
+    {
+      "url": "https://pv-magazine-usa.com/2026/05/11/u-s-transformer-market-faces-severe-supply-constraints-as-lead-times-extend-to-four-years/",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "page says: content is protected by copyright and may not be reused",
+      "sha256": "80a75021fb37d66fde8db2cd967f797e7d17c27cc515bc4912291e00db8b209d",
+      "title": "pv magazine USA, 11 May 2026"
+    },
+    {
+      "url": "https://www.woodmac.com/press-releases/data-center-demand-drives-us-electrical-equipment-market-to-$65b-reshaping-industry-dynamics/",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated (terms of use link not read)",
+      "sha256": "a1b6da1a7b4f82e8c5a8c8ff9afac17967d689d189aeab4f350c2a654c30af95",
+      "title": "Wood Mackenzie press release, 28 April 2026"
+    },
+    {
+      "url": "https://files.gao.gov/reports/GAO-26-107769/index.html",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "GAO: work of the US government, not subject to copyright protection in the United States",
+      "sha256": "03ff934a37e9f70d8e6b0141532a8093c44a6a378c507d7772688346cf608af5",
+      "title": "GAO-26-107769, 26 March 2026"
+    },
+    {
+      "url": "https://www.offshore-mag.com/renewable-energy/blog/55393594/commentary-political-will-required-to-advance-european-offshore-wind-energy",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated",
+      "sha256": "6429b6cffebc9636e2bae4bec5c838ba219216002c716576f516ace4fe47b61c",
+      "title": "Offshore Magazine commentary, 24 July 2026"
+    },
+    {
+      "url": "https://windeurope.org/news/europes-offshore-wind-needs-ports-ready-to-deliver/",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated",
+      "sha256": "6072150e3f941a59968beb2476b499c0fac90d52fff21e93caaad94ced7f69e4",
+      "title": "WindEurope, 16 November 2026"
+    },
+    {
+      "url": "https://www.siemens-energy.com/global/en/home/press-releases/siemens-energy-reports-record-year-and-sets-ambitious-targets-fo.html",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "not stated (terms of use link not read)",
+      "sha256": "887e36845d7cec4a734ccaefd2ca0c19ea0219ff43f51d0e86de0ddd789c36ca",
+      "title": "Siemens Energy press release, 11 November 2026"
+    }
+  ],
+  "notes": [
+    "Cut-off: a source counts as recent only if dated after 19 December 2025. All rows in this file are dated after it.",
+    "Pages were read as downloaded HTML (SHA-256 of the file as received). Press and trade pages are secondary where marked.",
+    "Sources that refused automated access and were not used: none of the rows above. Cybernews returned HTTP 403 and was not used.",
+    "Not found: a US port investment figure dated after 19 December 2025."
+  ]
+}

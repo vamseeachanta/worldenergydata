@@ -5,10 +5,17 @@ hse/importers/bsee_incs_importer.py. Each category carries its own inc_count;
 the number of normalized rows is not the number of INCs (issue 1683).
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from numbers import Integral
 from typing import Literal, TypedDict
+
+from worldenergydata.common.disclosure_control import (
+    SizeBand,
+    TableRelease,
+    release_size_bands,
+    release_table,
+)
 
 _ACTIONS = frozenset({"warning", "comp_shutin", "fac_shutin"})
 
@@ -20,6 +27,15 @@ class AnnualINCCount(TypedDict):
     action: str
     count: int
     unit: Literal["INCs"]
+
+
+class AnnualINCTable(TypedDict):
+    """Year by action table of INCs, ready to publish."""
+
+    years: list[int]
+    actions: list[str]
+    unit: Literal["INCs"]
+    table: TableRelease
 
 
 def _incident_year(value: object) -> int:
@@ -75,3 +91,55 @@ def annual_inc_counts(rows: Iterable[Mapping[str, object]]) -> list[AnnualINCCou
         {"year": year, "action": action, "count": count, "unit": "INCs"}
         for (year, action), count in sorted(totals.items())
     ]
+
+
+def annual_inc_table(
+    rows: Iterable[Mapping[str, object]], *, threshold: int
+) -> AnnualINCTable:
+    """Publishable INCs by year and action, with totals and small cells hidden.
+
+    Input rows are those of ``annual_inc_counts``. A year and action with no row
+    counts as zero, which is below every threshold, so it is hidden and never
+    published as "no INCs". The method is ``disclosure_control.release_table``.
+    """
+    counts = {(r["year"], r["action"]): r["count"] for r in annual_inc_counts(rows)}
+    if not counts:
+        raise ValueError("rows must hold at least one INC category count")
+    years = sorted({year for year, _ in counts})
+    actions = sorted({action for _, action in counts})
+    return {
+        "years": years,
+        "actions": actions,
+        "unit": "INCs",
+        "table": release_table(
+            [[counts.get((year, action), 0) for action in actions] for year in years],
+            threshold=threshold,
+        ),
+    }
+
+
+def operator_inc_bands(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    edges: Sequence[int],
+    min_members: int,
+    max_share: float,
+) -> list[SizeBand]:
+    """Publishable INC totals by operator size band, without operator names.
+
+    Each operator's ``inc_count`` is summed over all rows, then published only as
+    a band of operators. The method is ``disclosure_control.release_size_bands``.
+    Operators are told apart by name with case and spacing ignored; companies that
+    changed name count as separate operators.
+    """
+    totals: dict[str, int] = {}
+    for row in rows:
+        operator = row.get("operator") if isinstance(row, Mapping) else None
+        if not isinstance(operator, str) or operator.strip().lower() in ("", "unknown"):
+            raise ValueError("every row must name its operator")
+        [year_count] = annual_inc_counts([row])
+        name = " ".join(operator.lower().split())
+        totals[name] = totals.get(name, 0) + year_count["count"]
+    return release_size_bands(
+        totals, edges=edges, min_members=min_members, max_share=max_share
+    )

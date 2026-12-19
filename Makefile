@@ -74,3 +74,11 @@ PYTHON ?= python
 onepager:
 	@test -n "$(INPUT)" -a -n "$(AS_OF)" -a -n "$(OUTPUT)" -a -n "$(OPERATOR)"
 	PYTHONPATH="src:packages/worldenergydata-texas_rrc/src:$(PYTHONPATH)" $(PYTHON) -m worldenergydata.texas_rrc.operator_screen --input "$(INPUT)" --as-of "$(AS_OF)" --output "$(OUTPUT)" --operator "$(OPERATOR)"
+
+# Per-operator one-pager from the BSEE OGOR-A small-operator screen (#1128).
+# Writes operator-<OPERATOR>.md, .html and a one-page .pdf to OUT_DIR; exits 1
+# if the PDF runs past one page.
+.PHONY: onepager-ogor
+onepager-ogor:
+	@test -n "$(POLICY)" -a -n "$(OGOR_CSV)" -a -n "$(OUT_DIR)" -a -n "$(OPERATOR)"
+	PYTHONPATH="src:packages/worldenergydata-bsee/src:$(PYTHONPATH)" $(PYTHON) -m worldenergydata.analysis.small_operator_screen.onepager --input "$(POLICY)" --ogor-csv $(OGOR_CSV) --operator "$(OPERATOR)" --out-dir "$(OUT_DIR)" --pdf $(if $(RETRIEVED),--retrieved "$(RETRIEVED)")
