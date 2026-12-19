@@ -1,7 +1,7 @@
 {
   "basis": "DRL+COM",
   "coverage": {
-    "calendar_evaluated_bores": 225,
+    "calendar_evaluated_bores": 226,
     "completion_evaluated_bores": 77,
     "drilling_evaluated_bores": 215,
     "selected_bores": 253,
@@ -14,13 +14,13 @@
         "reported": 882
       },
       "boreholes.missing_dates": {
-        "reported": 1844
+        "reported": 1862
       },
       "population_coverage": {
-        "reported": 14
+        "reported": 13
       },
       "unattributed_reports": {
-        "reported": 1747
+        "reported": 1824
       },
       "war.implausible_span": {
         "reported": 33
@@ -165,7 +165,7 @@
         ],
         "completion_status": "no_activity_coded",
         "drilling_status": "no_activity_coded",
-        "reports_without_code": 3,
+        "reports_without_code": 5,
         "rig": []
       },
       "608074033500": {
@@ -192,7 +192,7 @@
         ],
         "completion_status": "no_activity_coded",
         "drilling_status": "no_activity_coded",
-        "reports_without_code": 8,
+        "reports_without_code": 11,
         "rig": []
       },
       "608074034100": {
@@ -562,11 +562,11 @@
       },
       "608114076900": {
         "calendar": [
-          "missing_boreholes"
+          "missing_dates"
         ],
         "completion_status": "no_activity_coded",
         "drilling_status": "no_activity_coded",
-        "reports_without_code": 7,
+        "reports_without_code": 16,
         "rig": []
       },
       "608114077400": {
@@ -1808,12 +1808,10 @@
         "rig": []
       },
       "608124015300": {
-        "calendar": [
-          "missing_dates"
-        ],
+        "calendar": [],
         "completion_status": "no_activity_coded",
         "drilling_status": "no_activity_coded",
-        "reports_without_code": 2,
+        "reports_without_code": 0,
         "rig": []
       },
       "608124015400": {
@@ -1867,7 +1865,7 @@
         "rig": []
       }
     },
-    "public_data_quality": "Public data quality\nSource defects are reported; quantity dispositions are recorded per bore.\nactivity.missing_keys: 882 reported. A required key or code is blank, including missing-code sentinels.\nboreholes.missing_dates: 1844 reported. A required source date is blank; each blank date is counted.\npopulation_coverage: 14 reported. A selected bore lacks a borehole or WAR join; missing joins are counted separately, so a bore can be counted twice.\nunattributed_reports: 1747 reported. A WAR report key has no matching activity record.\nwar.implausible_span: 33 reported. The exclusive WAR span exceeds the canonical plausibility limit.\nwar.reversed_dates: 10 reported. The source end date precedes its start date.\nCounts can overlap and must not be added to count distinct bores.\n",
+    "public_data_quality": "Public data quality\nSource defects are reported; quantity dispositions are recorded per bore.\nactivity.missing_keys: 882 reported. A required key or code is blank, including missing-code sentinels.\nboreholes.missing_dates: 1862 reported. A required source date is blank; each blank date is counted.\npopulation_coverage: 13 reported. A selected bore lacks a borehole or WAR join; missing joins are counted separately, so a bore can be counted twice.\nunattributed_reports: 1824 reported. A WAR report key has no matching activity record.\nwar.implausible_span: 33 reported. The exclusive WAR span exceeds the canonical plausibility limit.\nwar.reversed_dates: 10 reported. The source end date precedes its start date.\nCounts can overlap and must not be added to count distinct bores.\n",
     "rows": [
       {
         "count": 882,
@@ -1877,21 +1875,21 @@
         "rule": "reported"
       },
       {
-        "count": 1844,
+        "count": 1862,
         "defect": "boreholes.missing_dates",
         "example_id": "177000013501",
         "reason": "A required source date is blank; each blank date is counted.",
         "rule": "reported"
       },
       {
-        "count": 14,
+        "count": 13,
         "defect": "population_coverage",
         "example_id": "608074033000",
         "reason": "A selected bore lacks a borehole or WAR join; missing joins are counted separately, so a bore can be counted twice.",
         "rule": "reported"
       },
       {
-        "count": 1747,
+        "count": 1824,
         "defect": "unattributed_reports",
         "example_id": "-111163",
         "reason": "A WAR report key has no matching activity record.",
@@ -1916,16 +1914,16 @@
   },
   "failures": [],
   "headlines": {
-    "activity_code_records": 4041,
+    "activity_code_records": 4050,
     "bore_drilling_days_sum": 11484.0,
-    "calendar_median_days": 47,
+    "calendar_median_days": 47.0,
     "completion_days_sum": 5522.0,
     "well_drilling_days_union": 11484.0
   },
   "joins": {
     "orphan_keys": 0,
-    "population_coverage": 14,
-    "unattributed_reports": 1747
+    "population_coverage": 13,
+    "unattributed_reports": 1824
   },
   "overlap": {
     "all_war_days": 736.0,
@@ -2063,7 +2061,7 @@
       ],
       "completion_status": "no_activity_coded",
       "drilling_status": "no_activity_coded",
-      "reports_without_code": 3,
+      "reports_without_code": 5,
       "rig": []
     },
     "608074033500": {
@@ -2090,7 +2088,7 @@
       ],
       "completion_status": "no_activity_coded",
       "drilling_status": "no_activity_coded",
-      "reports_without_code": 8,
+      "reports_without_code": 11,
       "rig": []
     },
     "608074034100": {
@@ -2460,11 +2458,11 @@
     },
     "608114076900": {
       "calendar": [
-        "missing_boreholes"
+        "missing_dates"
       ],
       "completion_status": "no_activity_coded",
       "drilling_status": "no_activity_coded",
-      "reports_without_code": 7,
+      "reports_without_code": 16,
       "rig": []
     },
     "608114077400": {
@@ -3706,12 +3704,10 @@
       "rig": []
     },
     "608124015300": {
-      "calendar": [
-        "missing_dates"
-      ],
+      "calendar": [],
       "completion_status": "no_activity_coded",
       "drilling_status": "no_activity_coded",
-      "reports_without_code": 2,
+      "reports_without_code": 0,
       "rig": []
     },
     "608124015400": {
@@ -3800,7 +3796,7 @@
       },
       "date_max": null,
       "date_min": null,
-      "rows": 4042,
+      "rows": 4051,
       "unit": "record"
     },
     "boreholes": {
@@ -3818,14 +3814,14 @@
         "unit_check": 0
       },
       "criteria": {
-        "date_max": "2026-12-31",
-        "date_min": "1900-01-01",
+        "date_max": "2026-07-04",
+        "date_min": "1947-05-10",
         "max_exclusive_span_days": null,
         "min_rows": 1
       },
       "date_max": "2026-02-07",
       "date_min": "2000-09-21",
-      "rows": 239,
+      "rows": 240,
       "unit": "day"
     },
     "war": {
@@ -3843,25 +3839,25 @@
         "unit_check": 0
       },
       "criteria": {
-        "date_max": "2026-12-31",
-        "date_min": "1900-01-01",
+        "date_max": "2026-12-16",
+        "date_min": "1988-04-07",
         "max_exclusive_span_days": 90,
         "min_rows": 1
       },
-      "date_max": "2026-10-10",
+      "date_max": "2026-12-05",
       "date_min": "2000-09-15",
-      "rows": 4192,
+      "rows": 4213,
       "unit": "day"
     }
   },
   "scope": "global structural checks; row checks and quantities scoped to selected bores",
   "sources": [
     {
-      "downloaded_at": "2026-10-22T22:56:18Z",
+      "downloaded_at": "2026-12-19T13:04:05Z",
       "file": "eWellWARRawData.zip",
       "http_status": 200,
-      "sha256": "7b5de6aff8f736ab5d6c7978a857eba5c1212fcca176bec21cd394155da756ce",
-      "size_bytes": 130673137,
+      "sha256": "ffc23caf6b3c2435beb093973bf760b400188009c9c4d59310b113ccecfbc70d",
+      "size_bytes": 130473814,
       "url": "https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip"
     }
   ],
@@ -3889,7 +3885,7 @@
       },
       "date_max": null,
       "date_min": null,
-      "rows": 368305,
+      "rows": 369814,
       "unit": "record"
     },
     "boreholes": {
@@ -3899,7 +3895,7 @@
         "invalid_api": 0,
         "invalid_dates": 0,
         "invalid_war": 0,
-        "missing_dates": 1844,
+        "missing_dates": 1862,
         "missing_keys": 0,
         "out_of_range_dates": 0,
         "reversed_dates": 0,
@@ -3907,14 +3903,14 @@
         "unit_check": 0
       },
       "criteria": {
-        "date_max": "2026-12-31",
-        "date_min": "1900-01-01",
+        "date_max": "2026-07-04",
+        "date_min": "1947-05-10",
         "max_exclusive_span_days": null,
         "min_rows": 1
       },
-      "date_max": "2026-06-10",
+      "date_max": "2026-07-04",
       "date_min": "1947-05-10",
-      "rows": 54857,
+      "rows": 54883,
       "unit": "day"
     },
     "war": {
@@ -3932,17 +3928,17 @@
         "unit_check": 0
       },
       "criteria": {
-        "date_max": "2026-12-31",
-        "date_min": "1900-01-01",
+        "date_max": "2026-12-16",
+        "date_min": "1988-04-07",
         "max_exclusive_span_days": 90,
         "min_rows": 1
       },
-      "date_max": "2026-10-17",
+      "date_max": "2026-12-16",
       "date_min": "1988-04-07",
-      "rows": 370052,
+      "rows": 371638,
       "unit": "day"
     }
   },
   "workflow_digest_basis": "UTF-8 source text with LF line endings",
-  "workflow_sha256": "7a5c5c120f62f57e6eb20fcb51d8473de8e8ac6f08771fb0585d8efe684c58bd"
+  "workflow_sha256": "9d6e20ccb7e39d2425e4fb537af9d4f5458307183bf7f53707feff381549292f"
 }
