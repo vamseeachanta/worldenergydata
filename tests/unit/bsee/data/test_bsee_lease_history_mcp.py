@@ -19,6 +19,7 @@ from worldenergydata.bsee.boem_lease_history import (
 ROOT = Path(__file__).resolve().parents[4]
 FIXTURES = ROOT / "tests/fixtures/bsee/boem_raw"
 CASES = ROOT / "tests/fixtures/mcp/bsee_lease_history.json"
+PROVENANCE = {"retrieved_utc": "2026-11-14"}
 
 
 @pytest.fixture(scope="module")
@@ -27,7 +28,7 @@ def source():
 
 
 def _call(payload, source):
-    return mcp_tool(payload, source=source, provenance={"p": 1})
+    return mcp_tool(payload, source=source, provenance=PROVENANCE)
 
 
 def _expected_rows(frame):
@@ -51,8 +52,8 @@ def test_lease_query_returns_the_function_rows(source):
     result = _call({"lease": "OCS-G 28148"}, source)
     assert result["rows"] == _expected_rows(lease_history("G28148", source=source))
     assert result["leases"] == ["G28148"]
-    assert result["source"] == {"p": 1}
-    assert result["version"] == "1.0.0"
+    assert result["source"] == PROVENANCE
+    assert result["version"] == "1.1.0"
 
 
 def test_block_query_returns_the_function_rows(source):
@@ -72,23 +73,17 @@ def test_unknown_block_and_lease_are_refused_with_a_message(source):
     assert "G99999" in lease["error"]["message"]
 
 
-def test_as_of_returns_holders_in_force(source):
+def test_as_of_without_the_dated_member_gives_no_holder(source):
+    """This cut has no lease_owner_remarks member, so no date can be answered.
+
+    Holders on a date are tested in test_boem_lease_holders.py.
+    """
     result = _call({"lease": "G28148", "as_of": "2022-01-01"}, source)
-    holders = result["holders_as_of"]
-    # The seven current lease_owners_main rows, effective 2021-08-01 (fixture).
-    assert len(holders) == 7
-    assert {h["effective_date"] for h in holders} == {"2021-08-01"}
-    by_aliquot = {}
-    for h in holders:
-        by_aliquot[h["aliquot"]] = by_aliquot.get(h["aliquot"], 0) + h["share_pct"]
-    assert {k: round(v, 3) for k, v in by_aliquot.items()} == {"A": 100.0, "B": 100.0}
-    assert all(r["event_date"] <= "2022-01-01" for r in result["rows"])
-
-
-def test_as_of_before_any_main_row_says_so(source):
-    result = _call({"lease": "G28148", "as_of": "2010-01-01"}, source)
+    (answer,) = result["holders_by_lease"]
+    assert answer["status"] == "not_determinable"
     assert result["holders_as_of"] == []
-    assert "No lease_owners_main row" in result["holders_message"]
+    assert "mv_serreg_lease_owner_remarks" in result["holders_message"]
+    assert all(r["event_date"] <= "2022-01-01" for r in result["rows"])
     owners = [r for r in result["rows"] if r["event"] == "owner"]
     assert owners[0]["assignee"] == "Hunt Oil Company"
 
