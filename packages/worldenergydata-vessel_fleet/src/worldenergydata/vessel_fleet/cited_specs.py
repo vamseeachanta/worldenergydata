@@ -120,7 +120,9 @@ def _source(owner: str, entry: dict, manifest: dict) -> tuple[str, str, str]:
     return url, sha, read
 
 
-def _rows_for(owner: str, name: str, entry: dict, base: dict, notes: dict) -> list[dict]:
+def _rows_for(
+    owner: str, name: str, entry: dict, base: dict, notes: dict
+) -> list[dict]:
     specs = entry.get("specs") or {}
     rows: list[dict] = []
 
@@ -142,49 +144,120 @@ def _rows_for(owner: str, name: str, entry: dict, base: dict, notes: dict) -> li
     operating_ft = specs.get("RAW_DRAFT_OPERATING_FT")
     draft_m = specs.get("DRAFT_M")
     draft_note = notes.get((name, "DRAFT_M"), "")
-    if operating_ft is None and draft_m is not None and "operating" in draft_note.lower():
+    if (
+        operating_ft is None
+        and draft_m is not None
+        and "operating" in draft_note.lower()
+    ):
         # Manual transcriptions label the operating draft in the inline comment.
-        add("operating_draft_m", float(draft_m), "m", draft_m, "m",
-            _METRIC_DRAFT.get(owner, "as extracted"), draft_note)
+        add(
+            "operating_draft_m",
+            float(draft_m),
+            "m",
+            draft_m,
+            "m",
+            _METRIC_DRAFT.get(owner, "as extracted"),
+            draft_note,
+        )
     elif operating_ft is not None and not load_line:
         metric = _METRIC_DRAFT.get(owner)
         note = notes.get((name, "RAW_DRAFT_OPERATING_FT"), "")
-        if draft_m is not None and abs(float(draft_m) - float(operating_ft) * FT_TO_M) <= 0.1:
-            add("operating_draft_m", float(draft_m), "m", operating_ft, "ft",
-                metric or "converted from feet by the extraction (1 decimal)", note)
+        if (
+            draft_m is not None
+            and abs(float(draft_m) - float(operating_ft) * FT_TO_M) <= 0.1
+        ):
+            add(
+                "operating_draft_m",
+                float(draft_m),
+                "m",
+                operating_ft,
+                "ft",
+                metric or "converted from feet by the extraction (1 decimal)",
+                note,
+            )
         else:
-            add("operating_draft_m", round(float(operating_ft) * FT_TO_M, 2), "m", operating_ft, "ft",
-                "converted from feet here (x 0.3048)", note)
+            add(
+                "operating_draft_m",
+                round(float(operating_ft) * FT_TO_M, 2),
+                "m",
+                operating_ft,
+                "ft",
+                "converted from feet here (x 0.3048)",
+                note,
+            )
             if draft_m is not None and metric:
                 # The same sheet prints a metric figure that does not match its feet figure.
-                add("operating_draft_m", float(draft_m), "m", draft_m, "m", metric,
-                    f"Same sheet prints {operating_ft} ft = {float(operating_ft) * FT_TO_M:.2f} m.")
+                add(
+                    "operating_draft_m",
+                    float(draft_m),
+                    "m",
+                    draft_m,
+                    "m",
+                    metric,
+                    f"Same sheet prints {operating_ft} ft = {float(operating_ft) * FT_TO_M:.2f} m.",
+                )
     elif draft_m is not None:
-        note = "Load-line draft, not an operating draft." if load_line else (
-            "The sheet does not state the loading condition of this draft.")
-        add("draft_condition_not_stated_m", float(draft_m), "m", draft_m, "m",
+        note = (
+            "Load-line draft, not an operating draft."
+            if load_line
+            else ("The sheet does not state the loading condition of this draft.")
+        )
+        add(
+            "draft_condition_not_stated_m",
+            float(draft_m),
+            "m",
+            draft_m,
+            "m",
             _METRIC_DRAFT.get(owner, "as extracted"),
-            "; ".join(filter(None, [note, draft_note])))
+            "; ".join(filter(None, [note, draft_note])),
+        )
     if specs.get("DISPLACEMENT_TONNES") is not None:
         note = notes.get((name, "DISPLACEMENT_TONNES"), "")
-        add("displacement_t", float(specs["DISPLACEMENT_TONNES"]), "t",
-            specs["DISPLACEMENT_TONNES"], "t", "as extracted",
-            note or "Loading condition not stated on the sheet.")
+        add(
+            "displacement_t",
+            float(specs["DISPLACEMENT_TONNES"]),
+            "t",
+            specs["DISPLACEMENT_TONNES"],
+            "t",
+            "as extracted",
+            note or "Loading condition not stated on the sheet.",
+        )
     if specs.get("WATER_DEPTH_RATING_FT") is not None:
         note = notes.get((name, "WATER_DEPTH_RATING_FT"), "")
         metres = re.search(r"([\d][\d,.]*)\s*m\b", note)
         if metres or owner == "odfjell":
-            add("water_depth_rating_ft", float(specs["WATER_DEPTH_RATING_FT"]), "ft",
-                metres.group(1) if metres else "", "m", "converted from metres by the extraction",
-                note or "The page states metres; the metre figure was not kept by the extraction.")
+            add(
+                "water_depth_rating_ft",
+                float(specs["WATER_DEPTH_RATING_FT"]),
+                "ft",
+                metres.group(1) if metres else "",
+                "m",
+                "converted from metres by the extraction",
+                note
+                or "The page states metres; the metre figure was not kept by the extraction.",
+            )
         else:
-            add("water_depth_rating_ft", float(specs["WATER_DEPTH_RATING_FT"]), "ft",
-                specs["WATER_DEPTH_RATING_FT"], "ft", "as printed", note)
+            add(
+                "water_depth_rating_ft",
+                float(specs["WATER_DEPTH_RATING_FT"]),
+                "ft",
+                specs["WATER_DEPTH_RATING_FT"],
+                "ft",
+                "as printed",
+                note,
+            )
             outfitted = re.search(r"([\d][\d,]*)\s*ft outfitted", note)
             if outfitted:
                 # The sheet prints a designed and an outfitted rating; both are kept.
-                add("water_depth_rating_ft", float(outfitted.group(1).replace(",", "")), "ft",
-                    outfitted.group(1), "ft", "as printed", "outfitted rating (rig as equipped)")
+                add(
+                    "water_depth_rating_ft",
+                    float(outfitted.group(1).replace(",", "")),
+                    "ft",
+                    outfitted.group(1),
+                    "ft",
+                    "as printed",
+                    "outfitted rating (rig as equipped)",
+                )
     return rows
 
 
@@ -229,14 +302,20 @@ def _choose(table: pd.DataFrame) -> pd.Series:
 def build(spec_root: Path = SPEC_ROOT, curated: Path = CURATED) -> pd.DataFrame:
     """Build the cited table from the committed extractions."""
     hulls = pd.read_csv(curated / "rig_hulls.csv", dtype=str, keep_default_na=False)
-    by_key = {rig_key(h): row for h, row in zip(hulls["HULL_NAME"], hulls.to_dict("records"))}
+    by_key = {
+        rig_key(h): row for h, row in zip(hulls["HULL_NAME"], hulls.to_dict("records"))
+    }
     rows: list[dict] = []
     for spec_file in sorted(spec_root.glob("*/extracted_specs.yaml")):
         owner = spec_file.parent.name
         text = spec_file.read_text(encoding="utf-8")
         specs = yaml.safe_load(text) or {}
         manifest_file = spec_file.with_name("manifest.yaml")
-        manifest = yaml.safe_load(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else {}
+        manifest = (
+            yaml.safe_load(manifest_file.read_text(encoding="utf-8"))
+            if manifest_file.exists()
+            else {}
+        )
         manifest = manifest or {}
         if not manifest.get("retrieved"):
             manifest["retrieved"] = specs.get("retrieved")
@@ -257,14 +336,17 @@ def build(spec_root: Path = SPEC_ROOT, curated: Path = CURATED) -> pd.DataFrame:
                 "DATE_READ": read,
                 "LOCATOR": _LOCATOR.get(owner, "specification sheet"),
                 "EXTRACTION": entry.get("extraction", ""),
-                "OWNER_MATCH": rig_key(hull.get("OWNER", "")).startswith(rig_key(owner)[:5]),
+                "OWNER_MATCH": rig_key(hull.get("OWNER", "")).startswith(
+                    rig_key(owner)[:5]
+                ),
             }
             rows.extend(_rows_for(owner, name, entry, base, notes))
     table = pd.DataFrame(rows)
     table["USED"] = _choose(table)
     order = {field: i for i, field in enumerate(FIELDS)}
     table = table.assign(_f=table["FIELD"].map(order)).sort_values(
-        ["HULL_NAME", "_f", "SOURCE_OWNER"], kind="stable")
+        ["HULL_NAME", "_f", "SOURCE_OWNER"], kind="stable"
+    )
     return table[COLUMNS].reset_index(drop=True)
 
 
@@ -285,7 +367,9 @@ def validate(table: pd.DataFrame) -> None:
 
 def load() -> pd.DataFrame:
     """Read the committed table."""
-    table = pd.read_csv(OUTPUT, dtype={"IMO_NUMBER": str, "SOURCE_SHA256": str}, keep_default_na=False)
+    table = pd.read_csv(
+        OUTPUT, dtype={"IMO_NUMBER": str, "SOURCE_SHA256": str}, keep_default_na=False
+    )
     table["USED"] = table["USED"].astype(str).str.lower() == "true"
     return table
 
@@ -294,4 +378,6 @@ def used_values(table: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per hull, one column per field, from the rows marked used."""
     table = load() if table is None else table
     chosen = table[table["USED"]]
-    return chosen.pivot(index="HULL_NAME", columns="FIELD", values="VALUE").reset_index()
+    return chosen.pivot(
+        index="HULL_NAME", columns="FIELD", values="VALUE"
+    ).reset_index()

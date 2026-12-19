@@ -20,7 +20,10 @@ def test_committed_table_matches_a_fresh_build(table):
     committed = table.copy()
     assert list(committed.columns) == cited_specs.COLUMNS
     assert len(committed) == len(fresh)
-    assert committed["VALUE"].astype(float).tolist() == fresh["VALUE"].astype(float).tolist()
+    assert (
+        committed["VALUE"].astype(float).tolist()
+        == fresh["VALUE"].astype(float).tolist()
+    )
     assert committed["USED"].tolist() == fresh["USED"].tolist()
 
 
@@ -35,18 +38,26 @@ def test_transocean_sheet_values_are_carried(table):
     assert aquila.loc["operating_draft_m", "VALUE"] == 12.0
     assert aquila.loc["operating_draft_m", "VALUE_AS_PRINTED"] == "39.4"
     assert aquila.loc["water_depth_rating_ft", "VALUE"] == 12000.0
-    assert aquila.loc["water_depth_rating_ft", "SOURCE_URL"].startswith("https://www.deepwater.com/")
+    assert aquila.loc["water_depth_rating_ft", "SOURCE_URL"].startswith(
+        "https://www.deepwater.com/"
+    )
     assert aquila.loc["water_depth_rating_ft", "DATE_READ"] == "2026-07-12"
 
 
 def test_sheet_disagreeing_with_itself_keeps_both_and_uses_none_when_far_apart(table):
-    barents = table[(table["HULL_NAME"] == "Transocean Barents") & (table["FIELD"] == "operating_draft_m")]
+    barents = table[
+        (table["HULL_NAME"] == "Transocean Barents")
+        & (table["FIELD"] == "operating_draft_m")
+    ]
     assert sorted(barents["VALUE"].astype(float)) == [22.86, 24.0]
     assert not barents["USED"].any()
 
 
 def test_rounded_metric_figure_is_used_over_a_conversion_made_here(table):
-    invictus = table[(table["HULL_NAME"] == "Deepwater Invictus") & (table["FIELD"] == "operating_draft_m")]
+    invictus = table[
+        (table["HULL_NAME"] == "Deepwater Invictus")
+        & (table["FIELD"] == "operating_draft_m")
+    ]
     assert len(invictus) == 2
     used = invictus[invictus["USED"]]
     assert used["VALUE"].tolist() == [12.0]
@@ -60,13 +71,19 @@ def test_unlabelled_draft_is_not_an_operating_draft(table):
 
 
 def test_inline_qualifiers_are_kept(table):
-    scarabeo = table[(table["HULL_NAME"] == "Scarabeo 8") & (table["FIELD"] == "water_depth_rating_ft")]
+    scarabeo = table[
+        (table["HULL_NAME"] == "Scarabeo 8")
+        & (table["FIELD"] == "water_depth_rating_ft")
+    ]
     assert "lower bound" in scarabeo["NOTE"].iloc[0]
     assert scarabeo["CONVERSION"].iloc[0] == "converted from metres by the extraction"
 
 
 def test_outfitted_rating_is_used_over_designed(table):
-    tux = table[(table["HULL_NAME"] == "Tungsten Explorer") & (table["FIELD"] == "water_depth_rating_ft")]
+    tux = table[
+        (table["HULL_NAME"] == "Tungsten Explorer")
+        & (table["FIELD"] == "water_depth_rating_ft")
+    ]
     assert sorted(tux["VALUE"].astype(float)) == [11000.0, 12000.0]
     assert tux[tux["USED"]]["VALUE"].tolist() == [11000.0]
 
@@ -97,7 +114,9 @@ def test_load_line_draft_is_not_labelled_operating(tmp_path: Path):
     )
     curated = tmp_path / "curated"
     curated.mkdir()
-    pd.DataFrame(columns=["HULL_NAME", "IMO_NUMBER", "OWNER"]).to_csv(curated / "rig_hulls.csv", index=False)
+    pd.DataFrame(columns=["HULL_NAME", "IMO_NUMBER", "OWNER"]).to_csv(
+        curated / "rig_hulls.csv", index=False
+    )
     built = cited_specs.build(tmp_path / "spec", curated).set_index("FIELD")
     assert "operating_draft_m" not in built.index
     assert "Load-line" in built.loc["draft_condition_not_stated_m", "NOTE"]

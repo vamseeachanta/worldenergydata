@@ -28,7 +28,11 @@ def main() -> int:
     cited_specs.validate(table)
     text = table.to_csv(index=False, lineterminator="\n")
     if args.check:
-        current = cited_specs.OUTPUT.read_text(encoding="utf-8") if cited_specs.OUTPUT.exists() else ""
+        current = (
+            cited_specs.OUTPUT.read_text(encoding="utf-8")
+            if cited_specs.OUTPUT.exists()
+            else ""
+        )
         if current != text:
             print(f"{cited_specs.OUTPUT.name} is out of date; run without --check")
             return 1
