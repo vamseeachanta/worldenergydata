@@ -1,0 +1,233 @@
+"""Capture federal oil and gas lease records published by the BLM.
+
+One small page is read from the public national lease layer, stored exactly as
+received with its source record, and mapped to underwriting fields. The layer
+describes the administrative status of federal leases. It is not a county title
+record. See docs/data-sources/onshore/blm-capture.md.
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import tempfile
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import httpx
+
+from worldenergydata.landman.exceptions import ProviderError
+
+LAYER_URL = (
+    "https://nlsdbpubgis.blm.gov/arcgishub/rest/services/HUB/"
+    "BLM_Natl_MLRS_Oil_and_Gas_Leases/FeatureServer/0"
+)
+SOURCE = {
+    "publisher": "U.S. Department of Interior, Bureau of Land Management (BLM)",
+    "title": "BLM Natl MLRS Oil and Gas Leases",
+    "layer_url": LAYER_URL,
+    "terms_url": (
+        "https://www.arcgis.com/sharing/rest/content/items/"
+        "ce26353f9cf74439b3619b5b410505e2?f=json"
+    ),
+    "terms_read_on": "2026-12-19",
+    "terms": (
+        "Provided as is. Cite the BLM as the data source, describe any "
+        "modification and do not imply BLM endorsement. Not a legal document "
+        "or a land survey."
+    ),
+}
+DISPOSITIONS = ("Authorized", "Closed", "Interim", "Pending")
+MAX_RECORDS = 10
+MAX_BYTES = 1_000_000
+SCHEMA_VERSION = "blm-lease-capture-v1"
+RAW_DIR = Path("landman/blm/raw")
+
+
+def _error(message: str, cause: Optional[Exception] = None) -> ProviderError:
+    return ProviderError(f"BLM lease capture: {message}", cause=cause)
+
+
+def _payload(body: bytes) -> dict[str, Any]:
+    """Parse a lease response; an error reply must never look like no leases."""
+    if len(body) > MAX_BYTES:
+        raise _error(f"response is larger than {MAX_BYTES} bytes")
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        raise _error("response is not JSON", exc) from exc
+    if not isinstance(data, dict) or "error" in data:
+        raise _error(f"service returned an error: {str(data)[:200]}")
+    features = data.get("features")
+    if not isinstance(features, list) or not all(
+        isinstance(item, dict) and isinstance(item.get("attributes"), dict)
+        for item in features
+    ):
+        raise _error("response has no list of lease records")
+    return data
+
+
+def write_capture(
+    output_root: Path, body: bytes, request_url: str, limit: int, retrieved_at: datetime
+) -> Path:
+    """Store the response bytes and their source record in a new folder."""
+    if retrieved_at.utcoffset() is None:
+        raise ValueError("retrieved_at must have a time zone")
+    data = _payload(body)
+    url = httpx.URL(request_url)
+    if not str(url.copy_with(query=None)).startswith(LAYER_URL) or url.userinfo:
+        raise ValueError("request_url must be the public BLM lease layer")
+    if {name.lower() for name in url.params} & {"token", "key", "apikey"}:
+        raise ValueError("request_url must not hold a credential")
+    stamp = retrieved_at.astimezone(timezone.utc)
+    digest = hashlib.sha256(body).hexdigest()
+    count = len(data["features"])
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "source": SOURCE,
+        "request_url": request_url,
+        "retrieved_at": stamp.isoformat(),
+        "response": {
+            "file": "response.json",
+            "size_bytes": len(body),
+            "sha256": digest,
+        },
+        "coverage": {
+            "records": count,
+            "record_limit": limit,
+            # A full page counts as partial even if the service sets no flag.
+            "partial": bool(data.get("exceededTransferLimit")) or count >= limit,
+        },
+    }
+    parent = Path(output_root) / RAW_DIR
+    target = parent / f"{stamp:%Y%m%dT%H%M%SZ}-{digest[:12]}"
+    if target.exists():
+        raise FileExistsError(f"capture already exists: {target.name}")
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".partial-") as scratch:
+        staged = Path(scratch) / "capture"
+        staged.mkdir()
+        (staged / "response.json").write_bytes(body)
+        (staged / "manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        )
+        read_capture(staged)
+        staged.rename(target)
+    return target
+
+
+def read_capture(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the source record and the response after checking size and hash."""
+    folder = Path(folder)
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"unknown capture version: {manifest.get('schema_version')}")
+    body = (folder / "response.json").read_bytes()
+    expected = manifest["response"]
+    actual = (len(body), hashlib.sha256(body).hexdigest())
+    if actual != (expected["size_bytes"], expected["sha256"]):
+        raise ValueError("stored response does not match its recorded size and hash")
+    return manifest, _payload(body)
+
+
+def fetch_leases(
+    output_root: Path,
+    state: str,
+    disposition: str = "Authorized",
+    limit: int = MAX_RECORDS,
+    client: Optional[httpx.Client] = None,
+) -> Path:
+    """Read one page of leases for a state and store it. Makes one request."""
+    if not re.fullmatch(r"[A-Z]{2}", state):
+        raise ValueError("state must be a two-letter code such as NM")
+    if disposition not in DISPOSITIONS:
+        raise ValueError(f"disposition must be one of {DISPOSITIONS}")
+    if not 1 <= limit <= MAX_RECORDS:
+        raise ValueError(f"limit must be between 1 and {MAX_RECORDS}")
+    params = {
+        "where": f"GEO_STATE='{state}' AND CSE_DISP='{disposition}'",
+        "outFields": "*",
+        "returnGeometry": "false",
+        "orderByFields": "OBJECTID",
+        "resultRecordCount": str(limit),
+        "f": "json",
+    }
+    session = client or httpx.Client(timeout=30)
+    try:
+        with session.stream("GET", f"{LAYER_URL}/query", params=params) as reply:
+            if reply.status_code != 200:
+                raise _error(f"service answered with status {reply.status_code}")
+            body = bytearray()
+            for chunk in reply.iter_bytes():
+                body += chunk
+                if len(body) > MAX_BYTES:
+                    raise _error(f"response is larger than {MAX_BYTES} bytes")
+            request_url = str(reply.request.url)
+    except httpx.HTTPError as exc:
+        raise _error(f"request failed: {type(exc).__name__}", exc) from exc
+    finally:
+        if client is None:
+            session.close()
+    return write_capture(
+        output_root, bytes(body), request_url, limit, datetime.now(timezone.utc)
+    )
+
+
+def _day(value: Optional[int]) -> Optional[date]:
+    """Convert the service's milliseconds since 1970 (UTC) to a date."""
+    if value is None:
+        return None
+    return (datetime(1970, 1, 1) + timedelta(milliseconds=value)).date()
+
+
+def normalize_leases(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Map lease records to underwriting fields; an absent value stays None.
+
+    The layer publishes no lessee, operator, rental or royalty. Those four are
+    always None and are named in ``not_in_source``.
+    """
+    missing = ("lessee", "operator", "rental_rate", "royalty_rate")
+    rows = []
+    for feature in payload["features"]:
+        item = feature["attributes"]
+        if not item.get("CSE_NR"):
+            raise ValueError(f"record {item.get('OBJECTID')} has no lease number")
+        legal = item["CSE_META"].split("|") if item.get("CSE_META") else []
+        rows.append(
+            {
+                "lease_number": item["CSE_NR"],
+                "legacy_lease_number": item.get("LEG_CSE_NR") or None,
+                "status": item.get("CSE_DISP") or None,
+                "lease_type": item.get("BLM_PROD") or None,
+                "production_status": item.get("PRDCNG") or None,
+                "effective_date": _day(item.get("EFF_DT")),
+                "expiration_date": _day(item.get("EXP_DT")),
+                "acreage": item.get("RCRD_ACRS"),
+                "state": item.get("GEO_STATE") or None,
+                "legal_description": [part.strip() for part in legal] or None,
+                "mapping_quality": item.get("QLTY") or None,
+                "source_record_id": item.get("GlobalID") or None,
+                **dict.fromkeys(missing),
+                "not_in_source": list(missing),
+            }
+        )
+    return rows
+
+
+def main(argv: Optional[list[str]] = None) -> None:
+    parser = argparse.ArgumentParser(description="Store one page of BLM leases")
+    parser.add_argument("--output-root", type=Path, required=True)
+    parser.add_argument("--state", required=True, help="two-letter code, e.g. NM")
+    parser.add_argument("--disposition", choices=DISPOSITIONS, default="Authorized")
+    parser.add_argument("--limit", type=int, default=MAX_RECORDS)
+    args = parser.parse_args(argv)
+    folder = fetch_leases(args.output_root, args.state, args.disposition, args.limit)
+    manifest, payload = read_capture(folder)
+    print(json.dumps({"capture": folder.name, **manifest["coverage"]}))
+    for row in normalize_leases(payload):
+        print(json.dumps(row, default=str))
+
+
+if __name__ == "__main__":
+    main()
