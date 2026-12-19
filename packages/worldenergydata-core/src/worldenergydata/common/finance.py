@@ -26,6 +26,9 @@ def net_present_value(cash_flows, discount_rate: float) -> float:
 
 # A root this close below zero is a stream that breaks even, not a loss.
 _ZERO_RATE = -1e-9
+# The solver splits a repeated root into a close pair, real or complex, about the
+# square root of the double-precision rounding error (1.5e-8) apart.
+_SAME_ROOT = 1e-7
 
 
 def internal_rates_of_return(cash_flows) -> list[float]:
@@ -33,14 +36,21 @@ def internal_rates_of_return(cash_flows) -> list[float]:
 
     The rates are the positive real roots x = 1 / (1 + rate) of sum(CF[t] * x**t),
     found as in NumPy Financial 1.0.0 ``irr``, which keeps only the one closest to
-    zero. A stream that changes sign more than once can have several.
+    zero. A stream that changes sign more than once can have several. A repeated
+    root is one rate.
     """
     values = np.asarray(cash_flows, dtype=float)
     if not (np.any(values > 0) and np.any(values < 0)):
         return []
     roots = np.roots(values[::-1])
-    roots = roots[(roots.imag == 0) & (roots.real > 0)].real
-    return sorted(float(rate) for rate in 1.0 / roots - 1.0)
+    real = np.abs(roots.imag) <= _SAME_ROOT * np.abs(roots)
+    distinct: list[list[float]] = []
+    for root in np.sort(roots[real & (roots.real > 0)].real):
+        if distinct and root - distinct[-1][-1] <= _SAME_ROOT * root:
+            distinct[-1].append(root)
+        else:
+            distinct.append([root])
+    return sorted(float(1.0 / np.mean(group) - 1.0) for group in distinct)
 
 
 def select_internal_rate(rates: list[float]) -> tuple[float, list[float]]:

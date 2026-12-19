@@ -74,6 +74,14 @@ def test_the_only_rate_at_or_above_zero_is_chosen():
     assert others == pytest.approx([-0.2], abs=1e-9)
 
 
+@pytest.mark.parametrize("rate", [0.0, 0.07, 0.1, 0.25, 1.0, -0.2])
+def test_a_repeated_root_is_one_rate(rate):
+    """-100 (1 - (1 + r) x)**2 is zero at r only, where the NPV touches zero."""
+    assert internal_rates_of_return(from_rates(rate, rate)) == pytest.approx(
+        [rate], abs=1e-7
+    )
+
+
 def test_a_single_negative_rate_is_kept():
     assert internal_rate_of_return([-100, 80]) == pytest.approx(-0.2, abs=1e-12)
 
