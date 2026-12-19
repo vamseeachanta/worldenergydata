@@ -6,6 +6,14 @@
 #   python3 scripts/generate_data_catalog.py --report
 
 modules:
+  fields_international:
+    source_base_url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker
+    license: "Global Oil and Gas Extraction Tracker data CC BY 4.0. National and operator sources retain their own terms. See data/modules/fields_international/DATA_DICTIONARY.md."
+    default_update_frequency: annual
+    datasets:
+      fields:
+        source_url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker
+        notes: "Selected tracker records and public national additions. Use the row URLs for evidence. Refresh and attribution in data/modules/fields_international/DATA_DICTIONARY.md. Source map in docs/data-sources/international-fields-sources.md."
   cost:
     source_base_url: https://fred.stlouisfed.org
     license: "Mixed — FRED/BLS/EIA public domain; day-rate and project figures are cited quotations from public operator filings, press releases and trade press (fair use; every row carries source_url + quoted_text)"

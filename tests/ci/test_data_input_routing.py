@@ -38,6 +38,11 @@ INPUT_ROUTES = [
         id="facility-metadata-and-availability",
     ),
     pytest.param(
+        "data/modules/fields_international/curated/fields.csv",
+        ("tests/unit/international_sources",),
+        id="international-fields",
+    ),
+    pytest.param(
         "data/modules/frontier_basins/curated/frontier_discoveries.csv",
         ("tests/unit/canada",),
         id="frontier-discoveries",
@@ -231,6 +236,7 @@ def test_combined_data_edits_select_union_without_duplicate_shards(mode):
         (
             "tests/unit/cost",
             WITHHELD_CONTRACT,
+            "tests/unit/international_sources",
             "tests/unit/canada",
             "tests/unit/field_development",
             "tests/unit/offshore_value_chain",
