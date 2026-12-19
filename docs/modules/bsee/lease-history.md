@@ -104,6 +104,52 @@ The scheduler job `boem_lease_refresh` (`config/scheduler/scheduler_config.yml`)
 runs this monthly into `data/modules/bsee/boem_lease_raw`, which git ignores.
 HTTP 401, 403 or 429 and access-challenge pages fail without retry.
 
+## MCP tool `bsee_lease_history` (#2379)
+
+`worldenergydata.bsee.boem_lease_history_mcp.mcp_tool(payload)` wraps
+`lease_history` for an MCP server: JSON in, JSON out.
+
+| Input | Type and range |
+|---|---|
+| `lease` | BOEM lease number, e.g. `G28148` (`OCS-G 28148` and `28148` also accepted) |
+| `area` + `block` | two-letter protraction area code (`MC`, `GC`, `WR`, ...) and integer block, 1 to 99999 |
+| `as_of` (optional) | ISO date `YYYY-MM-DD`, 1900-01-01 to 2099-12-31 |
+
+Give either `lease` or `area` with `block`. The JSON Schema with a description
+and unit for every field is `MCP_INPUT_SCHEMA`. Invalid or out-of-range input,
+an unknown field, a lease with no record or a block on which BOEM lists no
+lease raises `McpInputError`, whose message starts with the field name; nothing
+is clipped. `as_of` keeps the rows dated on or before that day and drops undated
+rows; it does not compute the holders on that day, since the serial-register
+owner tables carry no end date.
+
+The result holds `rows` (the `lease_history` columns above, dates as ISO
+strings, missing values as `null`, in the function's order with undated status
+rows last), `leases`, `row_count`, `units`, `notes`, `version` (tool version,
+function and `LEASE_HISTORY_VERSION`) and `source`: publisher BOEM, licence
+"US Government work, public domain", the BOEM terms pages, and per raw member
+its archive address on `www.data.boem.gov`, SHA-256, and retrieval time and
+date. The retrieval time comes from the run's `manifest.json` (or the fixtures'
+`provenance.json`); when neither exists it is `null` with a note saying no
+retrieval date is recorded. Output carries no call-time timestamp or local
+path.
+
+Data comes from local files only. The default is the bundled snapshot in
+`<data root>/modules/bsee/boem_lease_history_snapshot` (ignored by git), written
+from a raw run by
+
+```bash
+uv run python scripts/mcp/build_bsee_lease_history_snapshot.py [--source RAW_DIR] [--output OUT_DIR]
+```
+
+as `bsee_lease_history.csv` (every lease's rows), `bsee_lease_history_blocks.csv`
+(area, block, lease for the block lookup) and the sidecar
+`bsee_lease_history.json` (source files with addresses, SHA-256 and retrieval
+dates, plus the SHA-256 of both CSVs, checked on every read). In Python,
+`mcp_tool(payload, source=...)` also accepts a raw folder. The parity case for
+the website is `tests/fixtures/mcp/bsee_lease_history.json`, generated from the
+tool on the committed fixtures.
+
 ## Tests and hand checks
 
 `tests/unit/bsee/data/test_boem_lease_history.py` runs on the committed

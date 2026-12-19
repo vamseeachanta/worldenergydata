@@ -40,6 +40,10 @@ from typing import Any
 
 import pandas as pd
 
+# Version of the row semantics of :func:`lease_history`. Bump when a change
+# alters which rows are returned or what a column means.
+LEASE_HISTORY_VERSION = "1.0.0"
+
 # Expected header of every member this module reads, in source order.
 MEMBER_COLUMNS: dict[str, tuple[str, ...]] = {
     "LeaseOwnerRawData/mv_lease_owners_main.txt": (

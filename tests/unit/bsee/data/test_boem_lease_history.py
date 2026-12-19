@@ -7,6 +7,8 @@ expected values below were read by hand from those fixture records.
 
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import json
 import shutil
 import socket
@@ -26,6 +28,11 @@ from worldenergydata.bsee.boem_lease_history import (
     parse_date,
     parse_percent,
     read_member,
+)
+from worldenergydata.bsee.boem_lease_history_mcp import (
+    MCP_INPUT_SCHEMA,
+    McpInputError,
+    mcp_tool,
 )
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -302,3 +309,198 @@ def test_parsers():
     assert parse_percent("") is None
     with pytest.raises(ValueError):
         parse_percent("120")
+
+
+# -- MCP tool bsee_lease_history (#2379) -------------------------------------
+MCP_FIXTURE = ROOT / "tests/fixtures/mcp/bsee_lease_history.json"
+MCP_FIXTURE_INPUT = {"area": "WR", "block": 53}
+SNAPSHOT_SCRIPT = ROOT / "scripts/mcp/build_bsee_lease_history_snapshot.py"
+
+
+def _function_rows(history: pd.DataFrame) -> list[dict]:
+    """lease_history rows as JSON values, independent of the tool's converter."""
+    rows = json.loads(history.to_json(orient="records", date_format="iso"))
+    for row in rows:
+        for column in (
+            "event_date",
+            "effective_date",
+            "approval_date",
+            "end_date",
+            "sale_date",
+        ):
+            if row[column]:
+                row[column] = row[column][:10]
+    return rows
+
+
+def test_mcp_tool_returns_lease_history_rows_for_one_lease(source):
+    result = mcp_tool({"lease": "OCS-G 28148"}, source=source)
+    assert result["query"] == {"lease": "G28148"}
+    assert result["rows"] == _function_rows(lease_history("G28148", source=source))
+    assert result["row_count"] == len(result["rows"]) > 0
+    assert result["leases"] == ["G28148"]
+
+
+def test_mcp_tool_returns_lease_history_rows_for_one_block(source):
+    result = mcp_tool({"area": "mc", "block": 252}, source=source)
+    assert result["query"] == {"area": "MC", "block": 252}
+    assert result["rows"] == _function_rows(lease_history("MC", 252, source=source))
+    assert result["leases"] == ["G08487", "G18207", "G32306", "G35491"]
+    assert result["rows"][-1]["event_date"] is None  # current-status rows last
+
+
+def test_mcp_tool_source_and_version(source):
+    result = mcp_tool({"area": "WR", "block": 53}, source=source)
+    assert result["version"] == {
+        "tool": "1.0.0",
+        "function": "worldenergydata.bsee.boem_lease_history.lease_history",
+        "function_version": "1.0.0",
+    }
+    block = result["source"]
+    assert block["licence"] == "US Government work, public domain"
+    provenance = json.loads((FIXTURES / "provenance.json").read_text())["members"]
+    assert [f["member"] for f in block["files"]] == [
+        m for m in MEMBER_COLUMNS if m in provenance
+    ]
+    for entry in block["files"]:
+        info = provenance[entry["member"]]
+        assert entry["archive_url"] == info["source_url"]
+        assert entry["retrieved_utc"] == info["retrieved_utc"]
+        assert entry["sha256"] == info["fixture_sha256"]
+        assert entry["upstream_member_sha256"] == info["member_sha256"]
+    assert block["missing_members"] == source.missing_members()
+
+
+def test_mcp_tool_without_retrieval_metadata_says_so(tmp_path):
+    for member in ("LABRawData/mv_lease_area_block.txt",):
+        (tmp_path / member).parent.mkdir(parents=True)
+        shutil.copy(FIXTURES / member, tmp_path / member)
+    result = mcp_tool({"area": "WR", "block": 53}, source=tmp_path)
+    (entry,) = result["source"]["files"]
+    assert entry["retrieved_utc"] is None and entry["retrieval_date"] is None
+    assert "No retrieval date is recorded" in entry["retrieval_note"]
+    assert str(tmp_path) not in json.dumps(result)
+
+
+def test_mcp_tool_refuses_unknown_block_and_lease(source):
+    with pytest.raises(McpInputError, match="no lease found on MC 9999") as error:
+        mcp_tool({"area": "MC", "block": 9999}, source=source)
+    assert error.value.field == "block"
+    with pytest.raises(McpInputError, match="no record of lease G99999") as error:
+        mcp_tool({"lease": "G99999"}, source=source)
+    assert error.value.field == "lease"
+
+
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        ({"area": "MC", "block": 0}, "block"),
+        ({"area": "MC", "block": 100000}, "block"),
+        ({"area": "MC", "block": -1}, "block"),
+        ({"area": "MC", "block": "252"}, "block"),
+        ({"area": "MC", "block": 252.0}, "block"),
+        ({"area": "MC", "block": True}, "block"),
+        ({"area": "MC"}, "block"),
+        ({"block": 252}, "area"),
+        ({"area": "MCX", "block": 252}, "area"),
+        ({"area": "M1", "block": 252}, "area"),
+        ({"lease": "not a lease"}, "lease"),
+        ({"lease": ""}, "lease"),
+        ({"lease": 28148}, "lease"),
+        ({"lease": "G28148", "area": "WR", "block": 53}, "lease"),
+        ({}, "lease"),
+        ({"lease": "G28148", "as_of": "2021-13-01"}, "as_of"),
+        ({"lease": "G28148", "as_of": "1899-12-31"}, "as_of"),
+        ({"lease": "G28148", "as_of": "2100-01-01"}, "as_of"),
+        ({"lease": "G28148", "as_of": "20210101"}, "as_of"),
+        ({"lease": "G28148", "units": "m"}, "units"),
+        ([], "payload"),
+    ],
+)
+def test_mcp_tool_refuses_bad_input_naming_the_field(source, payload, field):
+    with pytest.raises(McpInputError) as error:
+        mcp_tool(payload, source=source)
+    assert error.value.field == field
+    assert str(error.value).startswith(f"{field}: ")
+
+
+def test_mcp_input_schema_documents_every_field():
+    for name, spec in MCP_INPUT_SCHEMA["properties"].items():
+        assert spec["description"], name
+    block = MCP_INPUT_SCHEMA["properties"]["block"]
+    assert (block["type"], block["minimum"], block["maximum"]) == ("integer", 1, 99999)
+    assert MCP_INPUT_SCHEMA["additionalProperties"] is False
+
+
+def test_mcp_tool_as_of_keeps_history_up_to_that_date(source):
+    full = mcp_tool({"lease": "G28148"}, source=source)["rows"]
+    result = mcp_tool({"lease": "G28148", "as_of": "2015-01-01"}, source=source)
+    assert result["rows"] == [
+        r for r in full if r["event_date"] and r["event_date"] <= "2015-01-01"
+    ]
+    assert 0 < result["row_count"] < len(full)
+
+
+def test_mcp_tool_is_deterministic():
+    first = mcp_tool(MCP_FIXTURE_INPUT, source=BoemLeaseSource(FIXTURES))
+    second = mcp_tool(dict(MCP_FIXTURE_INPUT), source=FIXTURES)
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+
+
+def _fixture_case() -> dict:
+    return {
+        "tool": "bsee_lease_history",
+        "input": MCP_FIXTURE_INPUT,
+        "expected_output": mcp_tool(MCP_FIXTURE_INPUT, source=FIXTURES),
+    }
+
+
+def test_mcp_fixture_matches_tool():
+    """The website parity case. Regenerate from the function, never by hand:
+    uv run python -c "import json; from worldenergydata.bsee.boem_lease_history_mcp
+    import mcp_tool; i={'area': 'WR', 'block': 53}; print(json.dumps({'tool':
+    'bsee_lease_history', 'input': i, 'expected_output': mcp_tool(i,
+    source='tests/fixtures/bsee/boem_raw')}, indent=2))" \\
+        > tests/fixtures/mcp/bsee_lease_history.json
+    """
+    assert json.loads(MCP_FIXTURE.read_text()) == _fixture_case()
+
+
+def _load_snapshot_script():
+    spec = importlib.util.spec_from_file_location("build_snapshot", SNAPSHOT_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_snapshot_script_writes_csv_and_sidecar(tmp_path, capsys):
+    out = tmp_path / "snapshot"
+    script = _load_snapshot_script()
+    assert script.main(["--source", str(FIXTURES), "--output", str(out)]) == 0
+    sidecar = json.loads((out / "bsee_lease_history.json").read_text())
+    assert sidecar["source"]["licence"] == "US Government work, public domain"
+    for name, info in sidecar["outputs"].items():
+        assert hashlib.sha256((out / name).read_bytes()).hexdigest() == info["sha256"]
+    assert sidecar["source"] == mcp_tool(MCP_FIXTURE_INPUT, source=FIXTURES)["source"]
+    blocks = pd.read_csv(out / "bsee_lease_history_blocks.csv", dtype=str)
+    assert {"WR", "MC"} <= set(blocks.area_code)
+
+    # Same rows from the snapshot as from the raw files.
+    for payload in (
+        {"area": "MC", "block": 252},
+        {"lease": "G28148"},
+        {"lease": "G37022"},
+        {"lease": "G28148", "as_of": "2015-01-01"},
+    ):
+        from_snapshot = mcp_tool(payload, source=out)
+        assert set(from_snapshot["source"].pop("snapshot")) == set(sidecar["outputs"])
+        assert from_snapshot == mcp_tool(payload, source=FIXTURES), payload
+    with pytest.raises(McpInputError) as error:
+        mcp_tool({"area": "MC", "block": 9999}, source=out)
+    assert error.value.field == "block"
+
+    # Deterministic: a second build gives identical bytes.
+    again = tmp_path / "again"
+    script.main(["--source", str(FIXTURES), "--output", str(again)])
+    for name in sidecar["outputs"]:
+        assert (again / name).read_bytes() == (out / name).read_bytes()

@@ -164,6 +164,7 @@ coordination/orchestration/*
 /data/modules/bsee/bin
 /data/modules/bsee/zip
 /data/modules/bsee/boem_lease_raw/
+/data/modules/bsee/boem_lease_history_snapshot/
 /data/modules/hse/raw
 
 # OSHA raw data (regenerate: osha_acquirer.py)
