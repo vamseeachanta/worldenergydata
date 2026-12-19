@@ -158,8 +158,15 @@ def test_unavailable_classifier_dependencies_skip_collected_nodes(marine_collect
         )
     ]
     assert items
+    # Only the real-model class needs the libraries; the other classifier tests
+    # use a stand-in model and must stay runnable without them (#2451).
+    real = [i for i in items if "::TestRealModel::" in i["nodeid"]]
+    stand_in = [i for i in items if "::TestRealModel::" not in i["nodeid"]]
+    assert real and stand_in
+    for item in stand_in:
+        assert item["skip_reason"] is None
     if missing:
-        for item in items:
+        for item in real:
             assert item["skip_reason"] == (
                 "Optional classifier dependencies unavailable: " + ", ".join(missing)
             )
