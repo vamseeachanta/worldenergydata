@@ -125,9 +125,7 @@ def test_difference_is_the_discount_timing(
     assert old < new
 
 
-def test_old_result_follows_from_the_new_path(
-    revenue, legacy_calculator, tmp_path
-):
+def test_old_result_follows_from_the_new_path(revenue, legacy_calculator, tmp_path):
     """Old = new with period="annual", less the old half-period factor."""
     rate = 0.10
     cfg = _cfg(tmp_path, rate)
