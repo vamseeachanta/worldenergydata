@@ -1,0 +1,231 @@
+"""NSTA fields-theme metadata reader tests (#795).
+
+Every feature collection below is synthetic: the operator names, statuses and
+dates are invented to exercise the reader and are not NSTA values.
+"""
+
+import hashlib
+import json
+
+import pytest
+
+from worldenergydata.ukcs.field_concept import (
+    build_uk_field_concept,
+    ukcs_field_to_concept_with_metadata,
+)
+from worldenergydata.ukcs.field_metadata import (
+    FIELD_ATTRIBUTES,
+    read_fields_theme_metadata,
+)
+
+URL = "https://example.invalid/nsta/fields/0/query"
+RETRIEVED = "2026-12-19T19:30:00+00:00"
+
+
+def _feature(object_id, name, **attrs):
+    attributes = {"OBJECTID": object_id, "FIELDNAME": name}
+    attributes.update(attrs)
+    return {"attributes": attributes}
+
+
+def _bytes(*features):
+    return json.dumps({"features": list(features)}).encode("utf-8")
+
+
+def _read(raw, field="FORTIES"):
+    return read_fields_theme_metadata(
+        raw, field, source_url=URL, retrieved_at=RETRIEVED
+    )
+
+
+ENRICHED = _bytes(
+    _feature(
+        1,
+        "FORTIES",
+        CURR_OPER="Synthetic Operator Ltd",
+        STATUS="PRODUCING",
+        PROD_DATE="1975-09",
+        DISC_DATE=1970,
+    ),
+    _feature(2, "BRENT", CURR_OPER="Other Synthetic Co", STATUS="CESSATION"),
+)
+
+
+def test_enriched_snapshot_returns_metadata_with_provenance():
+    meta = _read(ENRICHED)
+
+    assert meta["matched"] is True
+    assert meta["operator"] == "Synthetic Operator Ltd"
+    assert meta["field_status"] == "PRODUCING"
+    assert meta["production_start_raw"] == "1975-09"
+    # A raw date value stays raw: no calendar year or event is inferred.
+    assert meta["discovery_date_raw"] == 1970
+    assert meta["coverage"] == {
+        "populated": [
+            "operator",
+            "field_status",
+            "production_start_raw",
+            "discovery_date_raw",
+        ],
+        "missing": [],
+        "populated_count": 4,
+        "total": 4,
+    }
+    source = meta["source"]
+    assert source["url"] == URL
+    assert source["retrieved_at"] == RETRIEVED
+    assert source["sha256"] == hashlib.sha256(ENRICHED).hexdigest()
+    assert source["object_ids"] == [1]
+    assert source["raw_bytes"] == len(ENRICHED)
+    assert meta["fdp_consent"] == "NOT_EVALUATED"
+    assert meta["recommendation_ready"] is False
+    assert meta["label"] == "metadata_screening_only"
+
+
+def test_sparse_snapshot_keeps_missing_attributes_null():
+    raw = _bytes(_feature(7, "FORTIES", CURR_OPER="  ", STATUS=None))
+    meta = _read(raw)
+
+    assert meta["matched"] is True
+    for key in FIELD_ATTRIBUTES.values():
+        assert meta[key] is None
+    assert meta["coverage"]["populated_count"] == 0
+    assert meta["coverage"]["missing"] == list(FIELD_ATTRIBUTES.values())
+    assert meta["recommendation_ready"] is False
+
+
+def test_name_match_trims_and_casefolds_without_fuzzy_matching():
+    raw = _bytes(
+        _feature(1, "  forties ", CURR_OPER="Synthetic Operator Ltd"),
+        _feature(2, "FORTIES EAST", CURR_OPER="Wrong Co"),
+    )
+    meta = _read(raw, field="Forties")
+    assert meta["operator"] == "Synthetic Operator Ltd"
+    assert meta["source"]["object_ids"] == [1]
+
+
+def test_no_match_returns_empty_metadata_not_an_error():
+    meta = _read(ENRICHED, field="NOT A FIELD")
+    assert meta["matched"] is False
+    assert meta["operator"] is None
+    assert meta["coverage"]["populated_count"] == 0
+    assert meta["source"]["object_ids"] == []
+    assert meta["source"]["sha256"] == hashlib.sha256(ENRICHED).hexdigest()
+
+
+def test_identical_duplicates_keep_every_object_id():
+    raw = _bytes(
+        _feature(5, "FORTIES", CURR_OPER="Synthetic Operator Ltd"),
+        _feature(3, "Forties", CURR_OPER="Synthetic Operator Ltd"),
+    )
+    meta = _read(raw)
+    assert meta["operator"] == "Synthetic Operator Ltd"
+    assert meta["source"]["object_ids"] == [3, 5]
+
+
+def test_conflicting_matches_are_refused():
+    raw = _bytes(
+        _feature(1, "FORTIES", CURR_OPER="Synthetic Operator Ltd"),
+        _feature(2, "FORTIES", CURR_OPER="Another Synthetic Co"),
+    )
+    with pytest.raises(ValueError, match="conflicting"):
+        _read(raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"[]",
+        b"{}",
+        b'{"features": {}}',
+        b'{"features": [1]}',
+        b'{"features": [{}]}',
+        b'{"features": [{"attributes": {"OBJECTID": 1}}]}',
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": 4}}]}',
+        b'{"features": [{"attributes": {"OBJECTID": true, "FIELDNAME": "A"}}]}',
+        b'{"features": [{"attributes": {"OBJECTID": "1", "FIELDNAME": "A"}}]}',
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": "A", '
+        b'"STATUS": [1]}}]}',
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": "A", '
+        b'"STATUS": 1.5}}]}',
+        b"\xff\xfe",
+    ],
+)
+def test_malformed_input_is_refused(raw):
+    with pytest.raises(ValueError):
+        _read(raw, field="A")
+
+
+def test_duplicate_json_keys_are_refused():
+    raw = (
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": "FORTIES",'
+        b' "CURR_OPER": "A", "CURR_OPER": "B"}}]}'
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        _read(raw)
+
+
+@pytest.mark.parametrize("constant", [b"NaN", b"Infinity", b"-Infinity"])
+def test_nonfinite_json_constants_are_refused(constant):
+    raw = (
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": "FORTIES",'
+        b' "PROD_DATE": ' + constant + b"}}]}"
+    )
+    with pytest.raises(ValueError, match="non-finite"):
+        _read(raw)
+
+
+def test_escaped_text_is_decoded_and_hash_covers_supplied_bytes():
+    raw = (
+        b'{"features": [{"attributes": {"OBJECTID": 1, "FIELDNAME": "FORTIES",'
+        b' "CURR_OPER": "Synth\\u00e9tic \\"Op\\" Ltd"}}]}'
+    )
+    meta = _read(raw)
+    assert meta["operator"] == 'Synthétic "Op" Ltd'
+    # Re-serialising the same content gives other bytes and another digest.
+    assert meta["source"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert meta["source"]["sha256"] != hashlib.sha256(
+        json.dumps(json.loads(raw), ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"source_url": ""},
+        {"source_url": "   "},
+        {"retrieved_at": ""},
+        {"retrieved_at": "yesterday"},
+        {"retrieved_at": "2026-12-19"},
+    ],
+)
+def test_provenance_inputs_are_required(kwargs):
+    args = {"source_url": URL, "retrieved_at": RETRIEVED, **kwargs}
+    with pytest.raises(ValueError):
+        read_fields_theme_metadata(ENRICHED, "FORTIES", **args)
+
+
+def test_raw_input_must_be_bytes():
+    with pytest.raises(TypeError):
+        read_fields_theme_metadata(
+            ENRICHED.decode(), "FORTIES", source_url=URL, retrieved_at=RETRIEVED
+        )
+
+
+def test_operator_enters_concept_through_the_uk_mapping():
+    sparse = {"field_name": "FORTIES", "water_depth_m": 128.0, "source": "NSTA"}
+    concept = ukcs_field_to_concept_with_metadata(sparse, _read(ENRICHED))
+
+    assert concept.operator == "Synthetic Operator Ltd"
+    assert concept.region == "uk"
+    assert concept.water_depth_m == 128.0
+    assert concept.data_source == "NSTA"
+    # Sparse callers are unchanged.
+    assert build_uk_field_concept(sparse).operator is None
+
+
+def test_metadata_for_another_field_is_refused():
+    sparse = {"field_name": "BRENT", "source": "NSTA"}
+    with pytest.raises(ValueError, match="field"):
+        ukcs_field_to_concept_with_metadata(sparse, _read(ENRICHED))
