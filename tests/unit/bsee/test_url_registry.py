@@ -159,8 +159,10 @@ _OGOR_A_ZIP = re.compile(r"^ogora(\d{4})?delimit\.zip$")
 
 def test_ogor_a_years_are_contiguous_and_end_with_current():
     names = [spec.expected_bins[0] for spec in get_ogor_a_specs()]
-    finalized = [f"ogora{y}delimit.bin" for y in range(
-        OGOR_A_FIRST_YEAR, OGOR_A_LAST_FINALIZED_YEAR + 1)]
+    finalized = [
+        f"ogora{y}delimit.bin"
+        for y in range(OGOR_A_FIRST_YEAR, OGOR_A_LAST_FINALIZED_YEAR + 1)
+    ]
     assert names == [*finalized, "ogoradelimit.bin"]
 
 
@@ -173,9 +175,7 @@ def test_registry_covers_every_pinned_ogor_a_archive():
     """
     pins = json.loads(_SOURCE_PINS.read_text(encoding="utf-8"))
     pinned = {
-        entry["url"]
-        for entry in pins["sources"]
-        if _OGOR_A_ZIP.match(entry["name"])
+        entry["url"] for entry in pins["sources"] if _OGOR_A_ZIP.match(entry["name"])
     }
     assert pinned, "no OGOR-A archive found in the source pins"
     registered = {spec.zip_url for spec in get_ogor_a_specs()}
