@@ -353,6 +353,7 @@ def test_tree_quantities_require_unambiguous_disclosed_subsea_rows(
     )
 
 
+@pytest.mark.slow
 def test_cli_csv_contract_html_lineage_escaping_and_repeatability(projects, tmp_path):
     projects[0]["SOURCE_TITLE"] = '<img src=x onerror="invalid()"> Invented source'
     projects[-1]["WELL_COUNT"] = ""
@@ -1200,6 +1201,7 @@ def test_cli_invalid_quantity_does_not_bypass_source_exclusions(
     assert column in html
 
 
+@pytest.mark.slow
 def test_cli_truncated_derived_row_exits_2_without_traceback(projects, tmp_path):
     """A short CSV row reads as None fields; metadata checks report it as missing."""
     root = inputs(tmp_path, projects)

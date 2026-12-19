@@ -157,6 +157,7 @@ def test_routine_narratives_do_not_block(tmp_path, text, warning):
     assert ("WARN memo.md:1" in result.stdout) is warning
 
 
+@pytest.mark.slow
 def test_lowercase_short_aliases_do_not_match(tmp_path):
     for alias, _severity in EXPECTED_ALIASES:
         if " " not in alias:
@@ -205,6 +206,7 @@ def test_sensitive_literals_accept_uppercase_only_variant(
     assert result.returncode == status
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("letter_case", ["lower", "upper"])
 def test_full_operator_names_remain_case_insensitive(tmp_path, letter_case):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
@@ -365,6 +367,7 @@ def test_top_twenty_source_rows_are_present():
     assert all(entry["severity"] == "block" for entry in policy["operator_names"])
 
 
+@pytest.mark.slow
 def test_each_sourced_operator_is_detected(tmp_path):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
     for entry in policy["operator_names"]:
@@ -372,6 +375,7 @@ def test_each_sourced_operator_is_detected(tmp_path):
         assert result.returncode == 1, result.stderr
 
 
+@pytest.mark.slow
 def test_multiword_operator_names_and_aliases_accept_hard_wrapping(tmp_path):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
     entries = [(entry["pattern"], "block") for entry in policy["operator_names"]]

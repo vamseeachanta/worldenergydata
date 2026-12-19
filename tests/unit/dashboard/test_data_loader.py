@@ -345,3 +345,22 @@ class TestSampleDataGenerators:
         assert isinstance(df, pd.DataFrame)
         assert "INCIDENT_TYPE" in df.columns
         assert "SEVERITY" in df.columns
+
+
+def test_platform_columns_from_borehole_file_keep_gulf_rows_and_label_lease():
+    import pandas as pd
+
+    from worldenergydata.dashboard.data_loader import _normalise_platform_columns
+
+    frame = pd.DataFrame(
+        {
+            "API_WELL_NUMBER": ["1", "2"],
+            "SURF_LATITUDE": [28.0, 60.0],
+            "SURF_LONGITUDE": [-90.0, -150.0],
+            "REGION_CODE": ["G", "Y"],
+            "BOTM_LEASE_NUMBER": [" G1234", "Y0001"],
+        }
+    )
+    out = _normalise_platform_columns(frame)
+    assert out["API_WELL_NUMBER"].tolist() == ["1"]
+    assert out["FIELD_NAME"].tolist() == ["Lease G1234"]

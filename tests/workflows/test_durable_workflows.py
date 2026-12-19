@@ -144,6 +144,7 @@ def test_registry_workflow_outputs(workflow, workflow_root):
     _assert_csv_expectations(workflow, workflow_root)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "workflow",
     _workflow_cases(),

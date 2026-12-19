@@ -91,6 +91,7 @@ def run_mypy(source: Path, cache_dir: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+@pytest.mark.slow
 def test_typed_consumer_accepts_mutable_mapping(tmp_path: Path) -> None:
     """The logging base-class contract accepts MutableMapping, including UserDict.
 
@@ -181,6 +182,7 @@ def test_type_aliases_without_pandas(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not result.has_errors
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "statement",
     [
