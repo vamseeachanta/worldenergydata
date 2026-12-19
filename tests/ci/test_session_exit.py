@@ -1,7 +1,8 @@
 """The test session's exit handler and its effect on interpreter shutdown."""
 
-import gc
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -31,10 +32,36 @@ def test_configure_registers_the_heap_freeze(monkeypatch):
     assert registered == [conftest._freeze_heap_before_interpreter_exit]
 
 
+def _run_in_fresh_interpreter(body):
+    """Run ``body`` with the conftest loaded as ``conftest`` in a new process.
+
+    ``gc.freeze`` and ``gc.unfreeze`` act on the whole process; run here, a
+    test would unfreeze the pytest session that ran it.
+    """
+    code = (
+        "import gc, importlib.util, sys, weakref\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "spec = importlib.util.spec_from_file_location('c', sys.argv[2])\n"
+        "conftest = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(conftest)\n" + body
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            code,
+            str(REPO_ROOT),
+            str(REPO_ROOT / "tests" / "conftest.py"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_heap_freeze_moves_tracked_objects_out_of_collection():
-    conftest = _load_conftest()
-    try:
-        conftest._freeze_heap_before_interpreter_exit()
-        assert gc.get_freeze_count() > 0
-    finally:
-        gc.unfreeze()
+    _run_in_fresh_interpreter(
+        "conftest._freeze_heap_before_interpreter_exit()\n"
+        "assert gc.get_freeze_count() > 0\n"
+    )
