@@ -403,7 +403,9 @@ def test_listing_month_changed_after_discovery_is_refused(
     def discover_then_move(root, source_ids):
         found = real_discover(root, source_ids)
         latest = sources_root / ri.PANEL_SOURCE / "latest.json"
-        latest.write_text(json.dumps({"month": "2026-12", "files": []}), encoding="utf-8")
+        latest.write_text(
+            json.dumps({"month": "2026-12", "files": []}), encoding="utf-8"
+        )
         return found
 
     monkeypatch.setattr(ri, "_discover", discover_then_move)
@@ -412,15 +414,19 @@ def test_listing_month_changed_after_discovery_is_refused(
     _assert_previous(out)
 
 
-def test_published_hashes_are_of_the_bytes_parsed(sources_root, incidents_file, tmp_path):
+def test_published_hashes_are_of_the_bytes_parsed(
+    sources_root, incidents_file, tmp_path
+):
     import hashlib
 
     summary = ri.run(sources_root, incidents_file, tmp_path / "out")
-    assert summary["incident_file"]["sha256"] == hashlib.sha256(
-        incidents_file.read_bytes()
-    ).hexdigest()
+    assert (
+        summary["incident_file"]["sha256"]
+        == hashlib.sha256(incidents_file.read_bytes()).hexdigest()
+    )
     links = sources_root / ri.DISTRICT_SOURCE / "2026-11" / "links.json"
     by_source = {p["source_id"]: p for p in summary["listings"]}
-    assert by_source[ri.DISTRICT_SOURCE]["links_sha256"] == hashlib.sha256(
-        links.read_bytes()
-    ).hexdigest()
+    assert (
+        by_source[ri.DISTRICT_SOURCE]["links_sha256"]
+        == hashlib.sha256(links.read_bytes()).hexdigest()
+    )

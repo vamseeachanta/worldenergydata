@@ -1017,12 +1017,17 @@ def test_build_outputs_publishes_hashes_of_the_bytes_classified(source_files, tm
     from worldenergydata.safety_analysis.equipment.table import build_outputs
 
     rows, stats, filled = build_outputs(source_files, tmp_path / "out")
-    summary = json.loads((tmp_path / "out" / "equipment-failure-summary.json").read_text())
+    summary = json.loads(
+        (tmp_path / "out" / "equipment-failure-summary.json").read_text()
+    )
     expected = {
-        s.source_id: hashlib.sha256(s.path.read_bytes()).hexdigest() for s in source_files
+        s.source_id: hashlib.sha256(s.path.read_bytes()).hexdigest()
+        for s in source_files
     }
     assert {s["source_id"]: s["sha256"] for s in summary["sources"]} == expected
-    assert filled is None and len(rows) == len(read_csv(tmp_path / "out" / "equipment-failure-table.csv"))
+    assert filled is None and len(rows) == len(
+        read_csv(tmp_path / "out" / "equipment-failure-table.csv")
+    )
 
 
 def test_source_changed_mid_build_fails_and_keeps_outputs(
