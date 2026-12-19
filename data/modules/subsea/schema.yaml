@@ -28,7 +28,7 @@ datasets:
   - name: WEIGHT_KG_PER_M
     type: float
     description: ''
-    unit: kg
+    unit: kg/m
   - name: MATERIAL
     type: string
     description: ''
@@ -63,15 +63,15 @@ datasets:
   - name: OD_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: WALL_THICKNESS_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: LENGTH_FT
     type: float
     description: ''
-    unit: ''
+    unit: feet
   - name: MATERIAL_GRADE
     type: string
     description: ''
@@ -79,11 +79,11 @@ datasets:
   - name: PRESSURE_RATING_PSI
     type: integer
     description: ''
-    unit: ''
+    unit: psi
   - name: WEIGHT_AIR_KIPS
     type: float
     description: ''
-    unit: kg
+    unit: kips
   - name: CONNECTION_TYPE
     type: string
     description: ''

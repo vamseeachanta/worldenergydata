@@ -1,5 +1,5 @@
 {
-  "caveat": "These marine-safety records show incident pathways relevant to hurricane mooring readiness. They are not a hurricane-only or hurricane-caused incident sample.",
+  "caveat": "The 65 incidents are invented sample data, not real events: do not quote the counts as evidence. They illustrate incident pathways relevant to hurricane mooring readiness and are not a hurricane-only sample.",
   "critical_high_hatch_all_hatch_pct": 40.0,
   "critical_high_hatch_event_pct": 60.0,
   "critical_high_hatch_events": 12,

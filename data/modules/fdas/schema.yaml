@@ -40,7 +40,7 @@ datasets:
   - name: TOTAL_DEPTH_DATE
     type: datetime
     description: ''
-    unit: feet
+    unit: ''
   - name: BH_TOTAL_MD
     type: float
     description: ''
