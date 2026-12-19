@@ -59,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as error:
         print(f"USWTDB GeoJSON build failed: {error}", file=sys.stderr)
         return 1
-    print(f"{len(layer['features'])} turbines, release {layer['release']}: {args.output}")
+    print(
+        f"{len(layer['features'])} turbines, release {layer['release']}: {args.output}"
+    )
     return 0
 
 

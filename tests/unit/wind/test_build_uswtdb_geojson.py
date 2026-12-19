@@ -16,7 +16,9 @@ HEADER = (
 def write_archive(path, rows):
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as target:
-        target.writestr("uswtdb_V9_1_20260928.csv", HEADER + "\n" + "\n".join(rows) + "\n")
+        target.writestr(
+            "uswtdb_V9_1_20260928.csv", HEADER + "\n" + "\n".join(rows) + "\n"
+        )
     path.write_bytes(stream.getvalue())
 
 
