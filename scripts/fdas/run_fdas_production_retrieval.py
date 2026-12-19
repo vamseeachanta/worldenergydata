@@ -19,6 +19,22 @@ project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root / 'src'))
 
 
+
+def unique_lease_info(leases_df: pd.DataFrame, columns: List[str]) -> pd.DataFrame:
+    """Lease metadata with one row per lease, so a join cannot repeat production.
+
+    A lease listed under two developments would put its whole volume in both.
+    There is no split in the lease table, so stop instead of guessing one.
+    """
+    info = leases_df[columns].drop_duplicates()
+    shared = sorted(info.loc[info["LEASE_NUM"].duplicated(), "LEASE_NUM"].astype(str).unique())
+    if shared:
+        raise ValueError(
+            "Leases listed with more than one development or name: "
+            f"{shared[:5]}; their production would be counted more than once"
+        )
+    return info
+
 class FDASProductionRetriever:
     """Retrieve production data for FDAS V30 leases from ZIP files"""
     
@@ -135,7 +151,7 @@ class FDASProductionRetriever:
         wells_by_lease['WELL_COUNT'] = wells_by_lease['API_WELLS'].apply(len)
         
         # Merge with lease metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         wells_by_lease['LEASE_NUM_MATCH'] = wells_by_lease['LEASE_NUMBER'].apply(
             lambda x: 'G' + str(x) if not str(x).startswith('G') else str(x)
         )
@@ -179,7 +195,7 @@ class FDASProductionRetriever:
         lease_prod['CUMULATIVE_GAS_BCF'] = lease_prod.groupby('LEASE_NUMBER')['GAS_MCF'].cumsum() / 1_000_000
         
         # Add metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         lease_prod['LEASE_NUM_MATCH'] = lease_prod['LEASE_NUMBER'].apply(
             lambda x: 'G' + str(x) if not str(x).startswith('G') else str(x)
         )
@@ -206,7 +222,7 @@ class FDASProductionRetriever:
         df['CUMULATIVE_GAS_BCF'] = df.groupby('API_WELL_NUMBER')['MON_G_PROD_VOL'].cumsum() / 1_000_000
         
         # Add metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         df['LEASE_NUM_MATCH'] = df['LEASE_NUMBER'].apply(
             lambda x: 'G' + str(x) if not str(x).startswith('G') else str(x)
         )
@@ -223,7 +239,7 @@ class FDASProductionRetriever:
         logger.info("Generating production by field...")
         
         # Add metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'DEV_NAME', 'DEV_SYSTEM'])
         df = production_df.copy()
         df['LEASE_NUM_MATCH'] = df['LEASE_NUMBER'].apply(
             lambda x: 'G' + str(x) if not str(x).startswith('G') else str(x)
@@ -231,7 +247,7 @@ class FDASProductionRetriever:
         df = pd.merge(df, lease_info, left_on='LEASE_NUM_MATCH', right_on='LEASE_NUM', how='left')
         
         # Aggregate by field
-        field_prod = df.groupby(['DEV_NAME', 'DEV_SYSTEM', 'PRODUCTION_DATE']).agg({
+        field_prod = df.groupby(['DEV_NAME', 'DEV_SYSTEM', 'PRODUCTION_DATE'], dropna=False).agg({
             'MON_O_PROD_VOL': 'sum',
             'MON_G_PROD_VOL': 'sum',
             'MON_WTR_PROD_VOL': 'sum',
