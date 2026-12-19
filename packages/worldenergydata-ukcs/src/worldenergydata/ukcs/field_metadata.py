@@ -97,6 +97,13 @@ def _clean_value(key: str, value: Any) -> Any:
 def _features(doc: Any) -> List[Dict[str, Any]]:
     if not isinstance(doc, dict) or not isinstance(doc.get("features"), list):
         raise ValueError("fields-theme snapshot needs a 'features' list")
+    if doc.get("exceededTransferLimit") is True:
+        # One page of a paged ArcGIS response: a field on a later page would
+        # read as unmatched and a conflict there would go unseen.
+        raise ValueError(
+            "fields-theme snapshot is truncated (exceededTransferLimit); "
+            "supply the assembled snapshot of every page"
+        )
     rows = []
     for index, feature in enumerate(doc["features"]):
         attrs = feature.get("attributes") if isinstance(feature, dict) else None

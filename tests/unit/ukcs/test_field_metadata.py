@@ -232,3 +232,14 @@ def test_metadata_for_another_field_is_refused():
     sparse = {"field_name": "BRENT", "source": "NSTA"}
     with pytest.raises(ValueError, match="field"):
         ukcs_field_to_concept_with_metadata(sparse, _read(ENRICHED))
+
+
+def test_truncated_arcgis_page_is_refused():
+    raw = json.dumps(
+        {
+            "exceededTransferLimit": True,
+            "features": [_feature(1, "FORTIES", CURR_OPER="Synthetic Operator Ltd")],
+        }
+    ).encode()
+    with pytest.raises(ValueError, match="truncated"):
+        _read(raw)
