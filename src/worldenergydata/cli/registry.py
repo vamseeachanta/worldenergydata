@@ -131,6 +131,13 @@ COMMAND_FAMILIES: dict[str, CommandFamily] = {
         info_desc="Comparable-based scope cost checks",
         key_commands="SCOPE_FILE [--benchmarks FILE]",
     ),
+    "cost-estimate": CommandFamily(
+        module="worldenergydata.cli.commands.cost_estimate",
+        attr="cost_estimate",
+        help="Return CAPEX, OPEX and ABEX for one concept in a money year as JSON.",
+        info_desc="Concept CAPEX/OPEX/ABEX estimate",
+        key_commands="SCOPE_FILE [--benchmarks FILE] [--indices FILE]",
+    ),
 }
 
 INFO_ROW_ORDER: tuple[str, ...] = (
@@ -153,4 +160,5 @@ INFO_ROW_ORDER: tuple[str, ...] = (
     "lng-terminals",
     "safety-analysis",
     "cost-check",
+    "cost-estimate",
 )
