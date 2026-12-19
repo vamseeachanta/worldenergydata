@@ -139,7 +139,8 @@ RATE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 YEAR = re.compile(r"^\d{4}$")
 FIRST_YEAR = 1950
 
-Index = dict[str, dict[int, tuple[float, str]]]
+# component -> year -> (value, source URL, currency of the index)
+Index = dict[str, dict[int, tuple[float, str, str]]]
 
 
 def _number(text: str, what: str, key: str) -> float:
@@ -223,6 +224,11 @@ def _check_conversion(
     for year in (money_year, target):
         if year not in series:
             raise ValueError(f"{key}: {row['CONVERSION_INDEX']} has no {year} value")
+    if series[target][2] != row["CURRENCY"]:
+        raise ValueError(
+            f"{key}: {row['CONVERSION_INDEX']} is a {series[target][2]} index;"
+            f" it cannot escalate a {row['CURRENCY']} rate"
+        )
     if series[target][1] != row["CONVERSION_INDEX_SOURCE"]:
         raise ValueError(
             f"{key}: CONVERSION_INDEX_SOURCE does not match the index's source"
@@ -384,6 +390,7 @@ def load_index(curated: Path) -> Index:
                 index.setdefault(row["COMPONENT"], {})[int(row["YEAR"])] = (
                     float(row["VALUE"]),
                     row["SOURCE_URL"],
+                    row["CURRENCY"],
                 )
     return index
 

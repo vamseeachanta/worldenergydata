@@ -18,8 +18,11 @@ vessel day rates, and floater hull and topsides per tonne. Public sources only.
    figure in another money year, with the index (`CONVERSION_INDEX`), its source
    URL (`CONVERSION_INDEX_SOURCE`) and the factor (`CONVERSION_FACTOR`) used.
    The loader recomputes the factor from the held index rows and rejects a row
-   whose factor or converted value does not match. No FX rate is applied: a
-   non-USD row has blank `CONVERTED_*` columns.
+   whose factor or converted value does not match. No FX rate is applied, and
+   the index must be in the row's own currency (the `CURRENCY` of the index
+   rows in `cost_component_timeseries.csv`): US CPI cannot escalate a GBP or
+   EUR rate. With only US indices held, a non-USD row has blank `CONVERTED_*`
+   columns.
 3. **Ranges, not invented points.** `VALUE_KIND` says what the source gives:
 
    | `VALUE_KIND` | Filled columns | Typical source |

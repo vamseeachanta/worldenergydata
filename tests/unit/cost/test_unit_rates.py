@@ -329,6 +329,15 @@ def test_non_usd_row_stays_unconverted(by_id, checks):
     _validate(rows, checks)
 
 
+def test_index_currency_must_match_rate_currency(by_id, checks):
+    """US CPI cannot escalate a GBP rate even when both currency fields agree."""
+    rows = _edited(
+        by_id, "inst-mariner-subsea7-2013", CURRENCY="GBP", CONVERTED_CURRENCY="GBP"
+    )
+    with pytest.raises(ValueError, match="USD index"):
+        _validate(rows, checks)
+
+
 def test_duplicate_ids_rejected(by_id, checks):
     row = by_id["inst-mariner-subsea7-2013"]
     with pytest.raises(ValueError, match="duplicate"):
