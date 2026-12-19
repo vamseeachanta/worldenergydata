@@ -66,3 +66,32 @@ def test_memo_with_listed_operator_is_blocked(tmp_path, memo):
     result = scan(tmp_path)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "BLOCK" in result.stdout
+
+
+def test_whole_hse_report_directory_has_no_blocking_match():
+    reports = ROOT / "reports/hse"
+    count = sum(path.is_file() for path in reports.rglob("*"))
+    result = scan(reports)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"Scanned {count} report files; no blocking matches" in result.stdout
+
+
+def test_wrk013_operator_tables_keep_their_counts():
+    """The two rankings use neutral labels in rank order; the INC counts are unchanged."""
+    lines = (
+        (ROOT / "reports/hse/wrk013_hse_mishap_analysis.md")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    start = lines.index("| Operator | INCs |")
+    assert lines[start + 2 : start + 5] == [
+        "| A | 9,490 |",
+        "| B | 5,755 |",
+        "| C | 4,607 |",
+    ]
+    start = lines.index("| Rank | Operator | INCs | Interpretation |")
+    assert [line.split(" | ")[:3] for line in lines[start + 2 : start + 5]] == [
+        ["| 1", "A", "9,490"],
+        ["| 2", "B", "5,755"],
+        ["| 3", "C", "4,607"],
+    ]

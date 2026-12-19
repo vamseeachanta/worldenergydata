@@ -117,10 +117,13 @@ scan blocks.
 The Phase 1A acceptance item is not met because the memo does not exist. When
 it is written, it is to be scanned the same way before it is committed.
 
-The 4 blocking lines are two operator tables in the 2 Feb 2026 WRK-013 mishap
+The 4 blocking lines were in two operator tables of the 2 Feb 2026 WRK-013 mishap
 report (sections 2.2 and 4.3). They rank three operators by BSEE incident of
-noncompliance count. Two of the three are on this list; the third is not, because
-it is outside the 2024 oil top twenty. A list built from one year's ranking therefore
-does not cover historical reports that name earlier large operators. That
-report predates this policy and has not been rewritten; whether to pool or
-remove its operator tables is a separate decision.
+noncompliance count. On 19 Dec 2026 both tables changed to neutral wording: the
+rows are labelled A, B and C in rank order under the column heading "Operator",
+and every count is unchanged. The whole `reports/hse/` directory (14 files) then
+returned exit status 0 with no blocking match, with the shared workspace list.
+`test_operator_aggregation_memos.py` repeats that scan with the local lists.
+
+A list built from one year's ranking does not cover historical reports that name
+earlier large operators; such reports require manual review.
