@@ -246,19 +246,22 @@ def extraction_fixture(tmp_path):
 
     inputs = ROOT / "data/modules/bsee/directional_survey_validation"
     source = json.loads((inputs / "source.json").read_text(encoding="utf-8"))
+    # Any held-catalog API other than the retained one serves as the earlier,
+    # incomplete candidate; the catalog's row order may change when it is rebuilt.
     with (ROOT / source["held_catalog"]).open(encoding="utf-8", newline="") as stream:
-        catalog_rows = list(itertools.islice(csv.DictReader(stream), 2))
+        earlier_api = next(
+            api
+            for api in (
+                str(int(float(row["API_WELL_NUMBER"])))
+                for row in itertools.islice(csv.DictReader(stream), 10)
+            )
+            if api != source["api12"]
+        )
     catalog = tmp_path / "catalog.csv"
     catalog.write_text(
-        "API_WELL_NUMBER\n"
-        + catalog_rows[1]["API_WELL_NUMBER"]
-        + "\n"
-        + catalog_rows[0]["API_WELL_NUMBER"]
-        + "\n",
-        encoding="utf-8",
+        f"API_WELL_NUMBER\n{earlier_api}\n{source['api12']}\n", encoding="utf-8"
     )
     rows = (inputs / "stations.csv").read_bytes().splitlines(keepends=True)[:2]
-    earlier_api = str(int(float(catalog_rows[1]["API_WELL_NUMBER"])))
     incomplete = rows[0].replace(source["api12"].encode(), earlier_api.encode())
     archive = tmp_path / "survey.zip"
     with zipfile.ZipFile(archive, "w") as zipped:
