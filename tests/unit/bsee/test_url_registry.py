@@ -1,10 +1,16 @@
 """Unit tests for the BSEE dataset URL registry."""
 
+import json
+import re
+from pathlib import Path
+
 import pytest
 
 from worldenergydata.bsee.data.refresh.url_registry import (
     BOEM_BASE_URL,
     BSEE_BASE_URL,
+    OGOR_A_FIRST_YEAR,
+    OGOR_A_LAST_FINALIZED_YEAR,
     get_all_specs,
     get_ogor_a_specs,
     get_regular_specs,
@@ -55,9 +61,9 @@ def test_all_specs_cover_all_stub_directories():
     assert actual_dirs == EXPECTED_DIRS
 
 
-def test_total_expected_bins_is_139():
+def test_total_expected_bins_is_140():
     total = sum(len(spec.expected_bins) for spec in get_all_specs())
-    assert total == 139
+    assert total == 140
 
 
 def test_war_spec_requires_both_consumer_tables():
@@ -116,8 +122,8 @@ def test_fieldreserves_specs_registered():
 def test_ogor_a_specs_count():
     ogor_a = get_ogor_a_specs()
     assert (
-        len(ogor_a) == 30
-    ), f"Expected 30 OGOR-A specs (1996-2024 + current), got {len(ogor_a)}"
+        len(ogor_a) == 31
+    ), f"Expected 31 OGOR-A specs (1996-2025 + current), got {len(ogor_a)}"
 
 
 def test_regular_specs_have_no_ogor_a():
@@ -132,7 +138,7 @@ def test_get_specs_for_dir():
     assert len(platstruc) == 1
 
     yearly = get_specs_for_dir("historical_production_yearly")
-    assert len(yearly) == 30
+    assert len(yearly) == 31
 
 
 def test_no_duplicate_expected_bins():
@@ -144,3 +150,39 @@ def test_no_duplicate_expected_bins():
                     f"Bin {bin_name!r} appears in both {seen[bin_name]!r} and {spec.bin_dir!r}"
                 )
             seen[bin_name] = spec.bin_dir
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_SOURCE_PINS = _REPO_ROOT / "examples/bsee/production_by_depth/source_pins.json"
+_OGOR_A_ZIP = re.compile(r"^ogora(\d{4})?delimit\.zip$")
+
+
+def test_ogor_a_years_are_contiguous_and_end_with_current():
+    names = [spec.expected_bins[0] for spec in get_ogor_a_specs()]
+    finalized = [f"ogora{y}delimit.bin" for y in range(
+        OGOR_A_FIRST_YEAR, OGOR_A_LAST_FINALIZED_YEAR + 1)]
+    assert names == [*finalized, "ogoradelimit.bin"]
+
+
+def test_registry_covers_every_pinned_ogor_a_archive():
+    """Every OGOR-A ZIP retrieved from BSEE and pinned is in the registry.
+
+    The comparator is the retrieval record (BSEE response headers and
+    SHA-256 digests), not the registry itself: a finalized year that BSEE
+    has published and the repository has downloaded must be refreshable.
+    """
+    pins = json.loads(_SOURCE_PINS.read_text(encoding="utf-8"))
+    pinned = {
+        entry["url"]
+        for entry in pins["sources"]
+        if _OGOR_A_ZIP.match(entry["name"])
+    }
+    assert pinned, "no OGOR-A archive found in the source pins"
+    registered = {spec.zip_url for spec in get_ogor_a_specs()}
+    assert pinned <= registered, sorted(pinned - registered)
+
+
+def test_last_finalized_year_has_no_registered_successor():
+    urls = {spec.zip_url for spec in get_ogor_a_specs()}
+    nxt = OGOR_A_LAST_FINALIZED_YEAR + 1
+    assert not any(f"ogora{nxt}delimit.zip" in u for u in urls)

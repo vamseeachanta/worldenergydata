@@ -1,10 +1,11 @@
 """Static registry of BSEE dataset download URLs and expected bin files.
 
 Maps each bin subdirectory to its ZIP download URL and the .bin files
-that should exist after extraction.  OGOR-A yearly files (1996-2024 +
-current) are generated programmatically.
+that should exist after extraction.  OGOR-A yearly files (1996 to
+``OGOR_A_LAST_FINALIZED_YEAR``, plus the unsuffixed in-progress file) are
+generated programmatically.
 
-Total expected bins across all specs: 139.
+Total expected bins across all specs: 140.
 """
 
 from __future__ import annotations
@@ -295,11 +296,29 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
 
 # ── OGOR-A yearly specs (generated) ────────────────────────────────
 
+#: First year BSEE publishes as a finalized ``ogora<YEAR>delimit.zip``.
+OGOR_A_FIRST_YEAR = 1996
+
+#: Last year BSEE publishes as a finalized ``ogora<YEAR>delimit.zip``.
+#:
+#: Evidence: ``ogora2025delimit.zip`` was retrieved for snapshot
+#: 2026-11-25-production-lease (BSEE ``Last-Modified`` 01 Nov 2026,
+#: ``examples/bsee/production_by_depth/source_pins.json``), and
+#: ``ogora2026delimit.zip`` did not exist in mid-2026
+#: (``scripts/refresh_bsee_ogor_recent.py`` module docstring).
+#:
+#: The unsuffixed ``ogoradelimit.zip`` holds the year in progress (2026 on
+#: these dates). When BSEE finalizes that year, it publishes
+#: ``ogora<YEAR>delimit.zip`` and the unsuffixed file rolls forward. Raise
+#: this constant only after the new finalized ZIP has been retrieved and
+#: pinned; the date on which BSEE finalizes a year is not established here.
+OGOR_A_LAST_FINALIZED_YEAR = 2025
+
 
 def _build_ogor_a_specs() -> tuple[DatasetSpec, ...]:
     specs: list[DatasetSpec] = []
     bin_dir = "historical_production_yearly"
-    for year in range(1996, 2025):
+    for year in range(OGOR_A_FIRST_YEAR, OGOR_A_LAST_FINALIZED_YEAR + 1):
         specs.append(
             DatasetSpec(
                 bin_dir=bin_dir,

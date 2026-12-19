@@ -74,7 +74,7 @@ class TestGetRegularSpecs:
 class TestGetOgorASpecs:
     def test_non_empty(self):
         specs = get_ogor_a_specs()
-        assert len(specs) >= 30  # 1996-2024 + current
+        assert len(specs) >= 31  # 1996-2025 + current
 
     def test_all_are_ogor_a(self):
         for spec in get_ogor_a_specs():
