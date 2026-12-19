@@ -1,0 +1,24 @@
+{
+  "name": "Invented four-well subsea tieback (demo only, not a bid)",
+  "invented": true,
+  "development_type": "subsea_tieback",
+  "region": "Invented Basin",
+  "host_type": "existing FPSO",
+  "water_depth_m": 1200,
+  "fid_year": 2026,
+  "quantities": {
+    "wells": 4,
+    "trees": 4,
+    "manifolds": 1,
+    "surf_km": 30,
+    "umbilical_km": 32,
+    "risers": 2,
+    "tieback_km": 30
+  },
+  "quotes": {
+    "project_capex": {"value": 900, "currency": "USD", "money_year": 2026},
+    "surf_km": {"value": 250, "currency": "USD", "money_year": 2026},
+    "trees": {"value": 80, "currency": "USD", "money_year": 2025},
+    "opex_per_boe": {"value": 14, "currency": "USD", "money_year": 2026, "cost_scope": "production"}
+  }
+}
