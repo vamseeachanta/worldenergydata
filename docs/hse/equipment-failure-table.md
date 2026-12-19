@@ -17,6 +17,7 @@ the lessons for the design.
 | [#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930) | 2026-12-18 | Loader for the PHMSA incident files of all four pipeline systems, with the item involved and a per-system summary. The agency files still need a browser download, so the coverage below is unchanged. |
 | [#1931](https://github.com/vamseeachanta/worldenergydata/issues/1931) | 2026-12-19 | `report_url` column, filled from the [investigation report index](investigation-report-index.md) with `build --report-matches`, so a BSEE row typed only by event links to the report that states its cause. |
 | [#1934](https://github.com/vamseeachanta/worldenergydata/issues/1934) | 2026-12-19 | `section --alerts` lists the BSEE safety alerts whose title names the equipment, from the [safety alert index](safety-alert-index.md). |
+| [llm-wiki #1116](https://github.com/vamseeachanta/llm-wiki/issues/1116) | 2026-12-19 | Stored offshore table, so an appendix can be generated without a download, and the appendices of the code variation report. |
 
 ## Scope and limits
 
@@ -206,6 +207,41 @@ by the agency and are not counted as stated. For the other classes the causes on
 record are in investigation reports. The
 [public case register](public-case-register.md) holds at least two cited cases
 for each class.
+
+## Stored offshore table
+
+`data/modules/hse/equipment_failures/` holds 1,069 offshore records, so most
+appendices need no download:
+
+```sh
+python -m worldenergydata.safety_analysis.equipment section \
+  --dataset data/modules/hse/equipment_failures \
+  --alerts data/modules/hse/safety_alerts/safety_alert_index.csv \
+  --equipment-class lifting_rigging --design-links links.json --out appendix.md
+```
+
+| Source | Records read | Offshore records kept | Retrieved | Licence |
+|---|---|---|---|---|
+| BSEE Incident Investigations | 2,035 | 1,051 | 2026-12-19 | US federal government data |
+| PHMSA hazardous liquid, 2010 to January 2017 | 2,795 | 18 | 2026-05-05 | CC0-1.0 |
+
+- An incident that names two classes gives two records: the 1,051 BSEE rows come
+  from 1,032 incidents.
+- The 2,777 onshore pipeline records are left out, because they would hide the
+  offshore history. The appendix states the number.
+- `manifest.json` holds the address, retrieval date, licence, digest and counts.
+  An edited table is refused.
+- Refresh with `python scripts/hse/build_equipment_failure_dataset.py --raw-dir <empty folder>`.
+  It stops if the BSEE column list changes. The test
+  `test_live_bsee_file_still_has_the_expected_shape` checks the live file in the
+  nightly run (`WED_NIGHTLY=1 pytest -m network` by hand).
+- One event text named a facility; the name is withheld.
+- There is no class for jacket structures. Gas pipelines and liquid pipelines
+  after January 2017 are missing ([#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930)).
+
+The appendices of the report on code variation are in
+[examples/code-variation](examples/code-variation/): pipelines (28 records) and
+lifting and rigging (343 records).
 
 ## The HSE and safety appendix
 

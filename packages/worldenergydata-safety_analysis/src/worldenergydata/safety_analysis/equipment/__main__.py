@@ -8,7 +8,8 @@
     python -m worldenergydata.safety_analysis.equipment build \
         --sources sources.json --out-dir out/ [--report-matches report_matches.csv]
     python -m worldenergydata.safety_analysis.equipment section \
-        --sources sources.json --equipment-class mooring_line --out section.md
+        --dataset data/modules/hse/equipment_failures \
+        --equipment-class mooring_line --out section.md
     python -m worldenergydata.safety_analysis.equipment phmsa-sources \
         --folder phmsa_pipeline_incidents/manual --out sources.json
 
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import load_cases
+from worldenergydata.safety_analysis.equipment.dataset import read_dataset
 from worldenergydata.safety_analysis.equipment.phmsa_files import (
     LANDING_URL,
     find_sources,
@@ -41,12 +43,9 @@ from worldenergydata.safety_analysis.equipment.report_section import (
 from worldenergydata.safety_analysis.equipment.safety_alerts import read_index
 from worldenergydata.safety_analysis.equipment.table import (
     SourceFile,
-    attach_report_urls,
+    build_outputs,
     build_table,
     coverage,
-    read_report_matches,
-    write_csv,
-    write_summary,
 )
 from worldenergydata.safety_analysis.equipment.taxonomy import EQUIPMENT_CLASSES
 
@@ -110,7 +109,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="report_matches.csv from worldenergydata.hse.report_index; fills report_url",
     )
     section = sub.add_parser("section", help="write the HSE and safety appendix")
-    section.add_argument("--sources", required=True, type=Path)
+    given = section.add_mutually_exclusive_group(required=True)
+    given.add_argument("--sources", type=Path, help="source list; files are read")
+    given.add_argument(
+        "--dataset",
+        type=Path,
+        help="stored offshore table, data/modules/hse/equipment_failures",
+    )
     section.add_argument(
         "--equipment-class", required=True, choices=sorted(EQUIPMENT_CLASSES)
     )
@@ -150,28 +155,33 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "phmsa-sources":
         return _phmsa_sources(args)
 
-    try:
-        rows, stats = build_table(load_sources(args.sources))
-    except (OSError, ValueError, KeyError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-
     if args.command == "build":
-        if args.report_matches:
-            try:
-                filled = attach_report_urls(rows, read_report_matches(args.report_matches))
-            except (OSError, ValueError) as exc:
-                print(f"error: {exc}", file=sys.stderr)
-                return 2
+        try:
+            rows, _stats, filled = build_outputs(
+                load_sources(args.sources), args.out_dir, args.report_matches
+            )
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if filled is not None:
             print(f"report_url filled on {filled} rows")
-        write_csv(rows, args.out_dir / "equipment-failure-table.csv")
-        write_summary(rows, stats, args.out_dir / "equipment-failure-summary.json")
         for line in coverage(rows):
             print(
                 f"{line['equipment_class']:20s} {line['records']:5d} records, "
                 f"{line['mechanism_stated']:5d} with a stated cause"
             )
         return 0
+
+    left_out = {}
+    try:
+        if getattr(args, "dataset", None):
+            rows, stats, manifest = read_dataset(args.dataset)
+            left_out = manifest["onshore_rows_left_out"]
+        else:
+            rows, stats = build_table(load_sources(args.sources))
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     links = {}
     if args.design_links:
@@ -187,6 +197,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             letter=args.letter,
             missing_data=args.missing_data,
             alerts=read_index(args.alerts) if args.alerts else (),
+            left_out=left_out.get(args.equipment_class, 0),
         )
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)

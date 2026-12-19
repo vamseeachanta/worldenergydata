@@ -84,6 +84,11 @@ modules:
         update_frequency: monthly
         refresh_command: python scripts/hse/build_safety_alert_index.py --raw-dir <external_dir>
         notes: "Titles, links and dates of every listing page, kept in data/modules/hse/safety_alerts."
+      EquipmentFailureTable:
+        source_url: https://www.data.bsee.gov/Other/Files/IncInvRawData.zip
+        update_frequency: monthly
+        refresh_command: python scripts/hse/build_equipment_failure_dataset.py --raw-dir <external_dir>
+        notes: "Offshore incidents by equipment class, with the offshore PHMSA liquid pipeline reports, kept in data/modules/hse/equipment_failures."
       DeepQualRawData:
         source_url: https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip
         update_frequency: weekly
@@ -155,6 +160,11 @@ modules:
       ntsb_carol:
         source_url: https://data.ntsb.gov
         update_frequency: quarterly
+      maib_occurrences:
+        source_url: https://maps.dft.gov.uk/maib-data-portal/csv-files/occurrences.csv
+        update_frequency: semiannual
+        refresh_command: python scripts/mcp/build_marine_incident_snapshot.py --output-dir data/modules/marine_safety/mcp
+        notes: "UK Open Government Licence v3.0. Contains public sector information licensed under the Open Government Licence v3.0."
 
   metocean:
     license: "US Government Public Domain / Open Data"

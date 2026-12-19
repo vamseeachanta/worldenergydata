@@ -199,17 +199,20 @@ def _read_stream(name: str, raw: bytes) -> list[dict]:
     return _read_text(raw)
 
 
-def read_file(path: Path, source_id: str) -> tuple[list[dict], str, list[str]]:
+def read_file(
+    path: Path, source_id: str, data: bytes | None = None
+) -> tuple[list[dict], str, list[str]]:
     """Records, layout and missing expected columns of one system's file.
 
     ``path`` is a workbook, a text file, or a ZIP holding exactly one file of
-    the system. Nothing is written to disk.
+    the system. When ``data`` is given it is used as the file's bytes (a frozen
+    input) and ``path`` only supplies the name. Nothing is written to disk.
     """
     path = Path(path)
     system = PHMSA_SYSTEMS[source_id]
     try:
         if path.suffix.lower() == ".zip":
-            with zipfile.ZipFile(path) as archive:
+            with zipfile.ZipFile(path if data is None else io.BytesIO(data)) as archive:
                 found = [
                     i
                     for i in _zip_members(archive)
@@ -224,7 +227,8 @@ def read_file(path: Path, source_id: str) -> tuple[list[dict], str, list[str]]:
                     raise PhmsaFileError("ZIP member is implausibly large")
                 records = _read_stream(found[0].filename, archive.read(found[0]))
         else:
-            records = _read_stream(path.name, path.read_bytes())
+            raw = path.read_bytes() if data is None else data
+            records = _read_stream(path.name, raw)
     except PhmsaFileError as exc:
         raise PhmsaFileError(f"{source_id}: {path.name}: {exc}") from None
     except (zipfile.BadZipFile, KeyError) as exc:

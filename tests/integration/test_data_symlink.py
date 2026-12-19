@@ -18,8 +18,8 @@ Resolution order tested (from data_resolver.py):
 
 from __future__ import annotations
 
-import os
 import stat
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -38,48 +38,10 @@ from worldenergydata.common.data_resolver import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 SETUP_SCRIPT = PROJECT_ROOT / "scripts" / "setup-data-link.sh"
-ACE_MOUNT = Path("/mnt/ace/worldenergydata")
 
-# The three relocated subtrees per RELOCATION-LOG.md (2026-03-24).
-# Each (repo_path, ace_path) pair: repo_path is where the symlink lives,
-# ace_path is what it should point at.
-RELOCATED_SUBTREES = [
-    (
-        DATA_DIR / "modules" / "bsee" / "bin",
-        ACE_MOUNT / "data" / "modules" / "bsee" / "bin",
-    ),
-    (
-        DATA_DIR / "modules" / "bsee" / "zip",
-        ACE_MOUNT / "data" / "modules" / "bsee" / "zip",
-    ),
-    (
-        DATA_DIR / "modules" / "hse" / "raw",
-        ACE_MOUNT / "data" / "modules" / "hse" / "raw",
-    ),
-]
-
-_ace_mount_exists = ACE_MOUNT.exists()
-_all_relocated_links_present = all(p.is_symlink() for p, _ in RELOCATED_SUBTREES)
-
-
-def _require_symlink_or_skip():
-    """Distinguish legitimate skip from deployment drift.
-
-    Skip when /mnt/ace isn't mounted on this host (e.g., CI without the mount).
-    FAIL when /mnt/ace IS present but the per-subtree symlinks aren't wired —
-    that's the bug pattern from #298/#359/#368: precondition-skipif silently
-    masking a broken deployment. /mnt/ace data exists, the catalog claims it's
-    reachable, but the symlink wiring was never done.
-    """
-    if not _ace_mount_exists:
-        pytest.skip("/mnt/ace mount not present on this host")
-    missing = [str(p) for p, _ in RELOCATED_SUBTREES if not p.is_symlink()]
-    if missing:
-        pytest.fail(
-            f"Drift detected: {ACE_MOUNT} exists but per-subtree symlinks are "
-            f"missing at: {missing}. Run scripts/setup-data-link.sh. "
-            f"See #359 for context."
-        )
+# Subtrees that scripts/setup-data-link.sh links into the repo's data/ tree,
+# as paths below data/ in the repo and below the external data root.
+RELOCATED_SUBTREES = ("modules/bsee/bin", "modules/bsee/zip", "modules/hse/raw")
 
 
 @pytest.fixture(autouse=True)
@@ -103,22 +65,91 @@ def test_setup_data_link_script_exists():
 
 
 # ---------------------------------------------------------------------------
-# b) Relocated subtrees resolve through per-path symlinks to /mnt/ace
+# b) The setup script links the relocated subtrees
+#
+# These run the script on a throwaway project and data root. Whether a given
+# machine has run it is a deployment question: ask `setup-data-link.sh --check`.
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture
+def linked_project(tmp_path):
+    """A project with the setup script, and a populated external data root."""
+    project = tmp_path / "project"
+    (project / "scripts").mkdir(parents=True)
+    script = project / "scripts" / SETUP_SCRIPT.name
+    script.write_bytes(SETUP_SCRIPT.read_bytes())
+    (project / "pyproject.toml").write_text("[project]\nname='test'\n")
+    external = tmp_path / "external" / "data"
+    for subtree in RELOCATED_SUBTREES:
+        (external / subtree).mkdir(parents=True)
+        (external / subtree / "sample.bin").write_text(subtree)
+        (project / "data" / subtree).parent.mkdir(parents=True, exist_ok=True)
+
+    def run(*options):
+        return subprocess.run(
+            ["bash", str(script), str(external), *options],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    return project, external, run
+
+
 @pytest.mark.integration
-def test_relocated_subtrees_resolve_to_ace():
-    """Each per-subtree symlink resolves to its /mnt/ace counterpart."""
-    _require_symlink_or_skip()
-    for link, expected_target in RELOCATED_SUBTREES:
-        assert link.is_symlink(), f"{link} is not a symlink"
-        assert (
-            link.resolve() == expected_target.resolve()
-        ), f"{link} resolves to {link.resolve()} (expected {expected_target})"
-        # The resolved path should be a real, populated directory.
-        assert link.is_dir(), f"{link} target is not a directory"
-        assert any(link.iterdir()), f"{link} target is empty"
+def test_setup_script_links_each_relocated_subtree(linked_project, monkeypatch):
+    """BSEE bin, BSEE zip and HSE raw are readable through the resolver."""
+    import worldenergydata.common.data_resolver as dr
+
+    project, external, run = linked_project
+    result = run()
+    assert result.returncode == 0, result.stderr
+    monkeypatch.delenv("WED_DATA_ROOT", raising=False)
+    monkeypatch.setattr(dr, "_get_project_root", lambda: project)
+    for subtree in RELOCATED_SUBTREES:
+        _, module, folder = subtree.split("/")
+        link = get_module_data(module) / folder
+        assert link.is_symlink()
+        assert link.resolve() == (external / subtree).resolve()
+        assert (link / "sample.bin").read_text() == subtree
+    again = run()
+    assert again.returncode == 0
+    assert "0 created, 0 repaired, 3 already-correct" in again.stdout
+
+
+@pytest.mark.integration
+def test_setup_script_check_changes_nothing(linked_project):
+    project, _, run = linked_project
+    result = run("--check")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("WOULD CREATE") == len(RELOCATED_SUBTREES)
+    assert not any((project / "data" / s).exists() for s in RELOCATED_SUBTREES)
+
+
+@pytest.mark.integration
+def test_setup_script_repairs_wrong_links_and_keeps_real_files(linked_project):
+    """A wrong link is replaced; a real folder with content is never replaced."""
+    project, external, run = linked_project
+    wrong, real, _ = (project / "data" / s for s in RELOCATED_SUBTREES)
+    wrong.symlink_to(external)
+    real.mkdir()
+    (real / "mine.txt").write_text("keep")
+    result = run()
+    assert result.returncode == 1
+    assert "refusing to replace" in result.stderr
+    assert wrong.resolve() == (external / RELOCATED_SUBTREES[0]).resolve()
+    assert (real / "mine.txt").read_text() == "keep"
+
+
+@pytest.mark.integration
+def test_setup_script_reports_a_missing_target(linked_project):
+    _, external, run = linked_project
+    (external / RELOCATED_SUBTREES[2] / "sample.bin").unlink()
+    (external / RELOCATED_SUBTREES[2]).rmdir()
+    result = run()
+    assert result.returncode == 1
+    assert "Target missing for data/modules/hse/raw" in result.stderr
 
 
 @pytest.mark.integration
@@ -148,49 +179,7 @@ def test_data_resolver_with_env_var_override(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# d) BSEE binary subtree is reachable specifically (not just bsee/ overall)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.integration
-def test_bsee_bin_accessible_via_symlink():
-    """BSEE binary subtree (relocated) is reachable AND non-empty.
-
-    Targets data/modules/bsee/bin/ specifically — checking get_module_data('bsee')
-    alone would pass even with NO /mnt/ace mounted because bsee/ has in-repo
-    children (current/, paleowells/, schema.yaml, etc.). The point of this
-    test is that the RELOCATED subtree is wired correctly.
-    """
-    _require_symlink_or_skip()
-    bin_path = get_module_data("bsee") / "bin"
-    assert bin_path.is_symlink(), f"{bin_path} is not a symlink"
-    assert bin_path.is_dir(), f"BSEE bin subtree missing: {bin_path}"
-    assert any(bin_path.iterdir()), f"BSEE bin subtree is empty: {bin_path}"
-
-
-# ---------------------------------------------------------------------------
-# e) HSE raw subtree is reachable specifically
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.integration
-def test_hse_raw_accessible_via_symlink():
-    """HSE raw subtree (relocated) is reachable AND non-empty.
-
-    Targets data/modules/hse/raw/ specifically. get_module_data('hse')
-    alone has the in-repo hse_incidents.db + schema.yaml siblings, so a
-    looser check would pass even when /mnt/ace isn't mounted. The relocated
-    subtree is what this test gates on.
-    """
-    _require_symlink_or_skip()
-    raw_path = get_module_data("hse") / "raw"
-    assert raw_path.is_symlink(), f"{raw_path} is not a symlink"
-    assert raw_path.is_dir(), f"HSE raw subtree missing: {raw_path}"
-    assert any(raw_path.iterdir()), f"HSE raw subtree is empty: {raw_path}"
-
-
-# ---------------------------------------------------------------------------
-# f) Graceful degradation — no symlink, no env var
+# d) Graceful degradation — no symlink, no env var
 # ---------------------------------------------------------------------------
 
 
@@ -216,7 +205,7 @@ def test_graceful_degradation_no_symlink(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# g) Broken symlink handling
+# e) Broken symlink handling
 # ---------------------------------------------------------------------------
 
 

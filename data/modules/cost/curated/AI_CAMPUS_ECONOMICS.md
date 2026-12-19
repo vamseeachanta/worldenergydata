@@ -17,6 +17,10 @@ Validate with `python -m worldenergydata.cost.ai_campus_economics`.
 - The `_2026` rows are one operator's example and contract prices of November 2026. They belong together:
   newer contracts pay more per MW, and the equipment costs more per MW.
 
+## Other operators' prices, not model inputs
+
+`ai_compute_contracts.csv` (sources in `ai_compute_contracts_sources.csv`, with date read and licence or terms) holds compute rental prices from CoreWeave and Nebius, both from company documents, and two building leases (Hut 8, Cipher Mining). It does not replace any input above. CoreWeave states USD 20 to 25 million per MW a year for new four and five year contracts, 18 to 47 % above the 17 used here for IREN in 2026. Nebius gives a floor only, from its shareholder letter. With IREN, three operators now have a price per MW. `ai_it_equipment_prices.csv` and `ai_data_center_lead_times.csv` add rack prices (Wolfe Research and a small-order review, for Blackwell, Blackwell Ultra and Rubin; the USD 20 to 40 million per MW range in use is unchanged) and 2026 lead times with their buyer scope. Leases are a different product: about USD 1.9 million per MW a year for space and power, without chips.
+
 ## Known gaps
 
 - The IREN call was read as a transcript; the company's own page refused automated access.

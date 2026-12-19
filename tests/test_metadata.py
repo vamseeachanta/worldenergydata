@@ -22,14 +22,22 @@ class TestGenerateMetadata:
 
     @pytest.fixture(scope="class")
     def metadata_generation_result(self, tmp_path_factory):
-        """Run the generator once and retain its output root and result."""
+        """Run the generator once and retain its output root and result.
+
+        The empty external root keeps the run to the repository: without it the
+        generator scans /mnt/ace on machines that mount it, which takes longer
+        than the test timeout.
+        """
         output_root = tmp_path_factory.mktemp("metadata")
+        external_root = tmp_path_factory.mktemp("external")
         result = subprocess.run(
             [
                 sys.executable,
                 str(GENERATE_SCRIPT),
                 "--output-root",
                 str(output_root),
+                "--external-data-root",
+                str(external_root),
             ],
             capture_output=True,
             text=True,

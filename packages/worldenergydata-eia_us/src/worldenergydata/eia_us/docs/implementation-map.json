@@ -293,8 +293,12 @@
           "end_line": 92,
           "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
-          "targets": []
+          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "targets": [
+            "parse_label",
+            "parse_month",
+            "parse_quantity"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
@@ -343,8 +347,12 @@
           "end_line": 70,
           "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
-          "targets": []
+          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "targets": [
+            "parse_label",
+            "parse_month",
+            "parse_quantity"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
@@ -435,8 +443,11 @@
           "end_line": 106,
           "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
-          "targets": []
+          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "targets": [
+            "parse_label",
+            "parse_quantity"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
@@ -466,6 +477,27 @@
           "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
           "relation": "independent",
           "basis": "Own implementation; no delegation to another enrolled method.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
+          "symbol": "parse_month",
+          "relation": "helper",
+          "basis": "Checks a YYYY-MM period; no engineering equation.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
+          "symbol": "parse_label",
+          "relation": "helper",
+          "basis": "Checks a text label; no engineering equation.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
+          "symbol": "parse_quantity",
+          "relation": "helper",
+          "basis": "Checks a finite quantity and keeps a missing one unknown (NaN); no engineering equation.",
           "targets": []
         }
       ],
@@ -979,7 +1011,7 @@
           "end_line": 243,
           "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
           "relation": "independent",
-          "basis": "Own difference and relative-error arithmetic; zero reference substitution remains #1607.",
+          "basis": "Own difference and relative-error arithmetic; a zero reference was settled in #1607.",
           "targets": []
         }
       ],
@@ -1066,6 +1098,7 @@
     "External enrollment and counted-family approval require registry maintenance; not asserted here.",
     "Pending families were all searched at the source revision; counted-family grep remains NOT_APPLICABLE.",
     "Search results are file-level lexical hits. Independent implementations are not interchangeable without unit and applicability review.",
-    "Decline applicability #1604, production units #1605, cache modes #1606, crosscheck zero reference #1607 and fiscal authority #361 remain unqualified."
+    "Decline applicability #1604, production units #1605, and fiscal authority #361 remain unqualified. Cache modes #1606 and crosscheck zero reference #1607 are closed.",
+    "line, end_line, file_sha256 and search results describe the recorded revision, not the current files. Rows without them were added later."
   ]
 }

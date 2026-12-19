@@ -73,6 +73,13 @@ class CrossDatabaseResult:
     # Requested sources with no configured importer (strict mode); they are
     # absent from ``data`` and ``by_source`` rather than counted as zero.
     unavailable_sources: list = field(default_factory=list)
+    # Live records the importer read but the query left out, per source:
+    # ``{"not_parsed": n, "no_identifier": m}``. Synthetic sources have none.
+    records_left_out: dict = field(default_factory=dict)
+    # Returned incidents per source whose fatality or injury count the source
+    # does not give. Such counts are null (``pd.NA``), never zero, and their
+    # severity is null.
+    casualties_unknown: dict = field(default_factory=dict)
 
 
 # What each source needs in ``importer_config`` to load real records.
@@ -97,6 +104,7 @@ _KNOWN_INCIDENT_TYPES = {
     "flooding",
     "capsizing",
     "man_overboard",
+    "personnel_injury",
     "machinery_failure",
     "structural",
     "explosion",
@@ -117,8 +125,8 @@ _INCIDENT_TYPE_MAP = {
     "foundering": "flooding",
     "capsizing": "capsizing",
     "capsize": "capsizing",
-    "personnel_injury": "man_overboard",
-    "fatality": "man_overboard",
+    "personnel_injury": "personnel_injury",
+    "fatality": "personnel_injury",
     "man_overboard": "man_overboard",
     "person_overboard": "man_overboard",
     "equipment_failure": "machinery_failure",
@@ -222,19 +230,55 @@ def _normalize_vessel_type(raw: str) -> str:
     return "other"
 
 
+def _normalize_vessel_type_maib(vessel: dict) -> str:
+    """Map MAIB ship types to the unified vessel type.
+
+    MAIB states the type in levels: "Cargo ship" > "Liquid Cargo" > "Oil
+    tanker". Level 1 alone would make tankers, bulk carriers and container
+    ships all general cargo, and tugs and offshore vessels "other".
+    """
+    level1, level2, level3 = (
+        str(vessel.get(f"ship_type_l{level}") or "").strip().lower()
+        for level in (1, 2, 3)
+    )
+    if level1 == "fishing vessel":  # before level 2: "Fishing vessel" > "Dredger"
+        return "fishing"
+    if level2 in ("liquid cargo", "tanquer"):  # "Tanquer" is MAIB's spelling
+        return "tanker"
+    if level3 == "bulk carrier":
+        return "bulk_carrier"
+    if level3 == "container ship":
+        return "container"
+    if level1 == "passenger ship" or level2 == "passenger":
+        return "passenger"
+    if level2.startswith("tug"):
+        return "tug"
+    if level1 == "fixed offshore drilling units" or level2 in (
+        "offshore supply ship",
+        "other offshore ship",
+        "modu",
+        "floating platform",
+    ):
+        return "offshore"
+    return _normalize_vessel_type(level1 or str(vessel.get("vessel_type") or ""))
+
+
 def _normalize_region_maib(location: str) -> str:
-    """Map MAIB coastal_state / national_location to unified region."""
-    if not location:
-        return "north_sea"  # Default for MAIB (UK authority)
-    loc_lower = location.strip().lower()
-    if any(s in loc_lower for s in _NORTH_SEA_STATES):
+    """Map MAIB coastal_state / national_location to unified region.
+
+    Approximate: all UK waters count as North Sea. A place outside the listed
+    states, or no place, is "other".
+    """
+    loc_lower = (location or "").strip().lower()
+    if loc_lower == "uk":
+        return "north_sea"
+    if any(s in loc_lower for s in _NORTH_SEA_STATES - {"uk"}):
         return "north_sea"
     if any(s in loc_lower for s in _ATLANTIC_STATES):
         return "atlantic"
     if any(s in loc_lower for s in _MEDITERRANEAN_STATES):
         return "mediterranean"
-    # MAIB data is predominantly UK/North Sea
-    return "north_sea"
+    return "other"
 
 
 def _normalize_region_imo(location: str) -> str:
@@ -308,12 +352,35 @@ def _dated(data: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _calc_severity(fatalities: int, injuries: int) -> str:
-    """Calculate severity label from casualty counts."""
-    fat = int(fatalities or 0)
-    inj = int(injuries or 0)
-    if fat >= 1:
+def _casualty_count(value: Any) -> Optional[int]:
+    """Return a casualty count, or None when the source does not give one.
+
+    An absent count is unknown, not zero: "no casualty data" must not read as
+    "nobody was hurt" (#2450).
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return int(value)
+
+
+def _calc_severity(fatalities: Optional[int], injuries: Optional[int]) -> Optional[str]:
+    """Return the severity label, or None when the counts do not establish it.
+
+    One known fatality makes an incident "fatal" whatever the injury count.
+    Otherwise both counts must be known; an unknown count gives None, never
+    "moderate".
+    """
+    fat = _casualty_count(fatalities)
+    inj = _casualty_count(injuries)
+    if fat is not None and fat >= 1:
         return "fatal"
+    if fat is None or inj is None:
+        return None
     if inj >= 3:
         return "very_serious"
     if inj >= 1:
@@ -330,8 +397,8 @@ def _normalize_maib(parsed: dict) -> dict:
     """Map MAIB parsed dict to SCHEMA_COLUMNS format."""
     vessel = parsed.get("vessel") or {}
     location = parsed.get("location") or {}
-    fat = int(parsed.get("fatalities") or 0)
-    inj = int(parsed.get("injuries") or 0)
+    fat = _casualty_count(parsed.get("fatalities"))
+    inj = _casualty_count(parsed.get("injuries"))
     coastal_state = location.get("coastal_state", "") or location.get(
         "national_location_l1", ""
     )
@@ -340,9 +407,7 @@ def _normalize_maib(parsed: dict) -> dict:
         "incident_id": str(parsed.get("source_incident_id", "")),
         "date": _normalize_date(parsed.get("incident_date")),
         "incident_type": _normalize_incident_type(parsed.get("incident_type", "")),
-        "vessel_type": _normalize_vessel_type(
-            vessel.get("ship_type_l1", "") or vessel.get("vessel_type", "")
-        ),
+        "vessel_type": _normalize_vessel_type_maib(vessel),
         "region": _normalize_region_maib(coastal_state),
         "fatalities": fat,
         "injuries": inj,
@@ -353,8 +418,8 @@ def _normalize_maib(parsed: dict) -> dict:
 
 def _normalize_imo(parsed: dict) -> dict:
     """Map IMO GISIS parsed dict to SCHEMA_COLUMNS format."""
-    fat = int(parsed.get("fatalities") or 0)
-    inj = int(parsed.get("injuries") or 0)
+    fat = _casualty_count(parsed.get("fatalities"))
+    inj = _casualty_count(parsed.get("injuries"))
     location_desc = str(parsed.get("location_description", "") or "")
     return {
         "source": "imo",
@@ -372,8 +437,8 @@ def _normalize_imo(parsed: dict) -> dict:
 
 def _normalize_tsb(parsed: dict) -> dict:
     """Map TSB parsed dict to SCHEMA_COLUMNS format."""
-    fat = int(parsed.get("fatalities") or 0)
-    inj = int(parsed.get("injuries") or 0)
+    fat = _casualty_count(parsed.get("fatalities"))
+    inj = _casualty_count(parsed.get("injuries"))
     location = parsed.get("location") or {}
     province = str(location.get("province", "") or "")
     region = str(location.get("region", "") or "")
@@ -455,6 +520,8 @@ class CrossDatabaseAnalyzer:
         self.importer_config = importer_config or {}
         self.allow_synthetic = bool(allow_synthetic)
         self._data: Optional[pd.DataFrame] = None
+        # Per live source: records read but left out of the data (#2450).
+        self._left_out: Dict[str, Dict[str, int]] = {}
 
     # ------------------------------------------------------------------
     # Internal data-loading helpers
@@ -510,13 +577,25 @@ class CrossDatabaseAnalyzer:
             raise ValueError(f"Unknown source for live import: {source!r}")
 
         rows: List[dict] = []
+        left_out = {"not_parsed": 0, "no_identifier": 0}
         for raw in importer.read_source():
             parsed = importer.parse_record(raw)
             if parsed is None:
+                left_out["not_parsed"] += 1
                 continue
             normalized = normalizer(parsed)
             if normalized.get("incident_id"):
                 rows.append(normalized)
+            else:
+                left_out["no_identifier"] += 1
+        self._left_out[source] = left_out
+        if any(left_out.values()):
+            logger.warning(
+                "%s: %d records not parsed and %d without an identifier left out",
+                source,
+                left_out["not_parsed"],
+                left_out["no_identifier"],
+            )
 
         if not rows:
             raise RuntimeError(f"No valid records parsed from {source} importer")
@@ -550,6 +629,7 @@ class CrossDatabaseAnalyzer:
             or ``"synthetic"`` (no live rows).
         """
         frames: List[pd.DataFrame] = []
+        self._left_out = {}
 
         for source in _LIVE_SOURCES:
             if source not in self.importer_config:
@@ -595,10 +675,17 @@ class CrossDatabaseAnalyzer:
         return self._add_derived_columns(combined), freshness, synthetic_sources
 
     def _add_derived_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Add year and severity_score columns for internal use."""
+        """Add year and severity_score columns for internal use.
+
+        Casualty counts become nullable integers (``Int64``): an unknown
+        count stays ``pd.NA``. An unknown severity has no score (NaN).
+        """
         df = df.copy()
+        for col in ("fatalities", "injuries"):
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors="raise").astype("Int64")
         df["year"] = pd.to_datetime(df["date"], errors="coerce").dt.year
-        df["severity_score"] = df["severity"].map(SEVERITY_SCORES).fillna(0)
+        df["severity_score"] = df["severity"].map(SEVERITY_SCORES)
         return df
 
     # ------------------------------------------------------------------
@@ -624,6 +711,16 @@ class CrossDatabaseAnalyzer:
             (the latter two only with ``allow_synthetic=True``);
             ``data.attrs["data_kind"]`` carries the same label and
             ``synthetic_sources`` names the sources whose rows are synthetic.
+
+            Unknown casualty counts stay null (``pd.NA``) and their
+            ``severity`` is null; ``casualties_unknown`` (and
+            ``data.attrs["casualties_unknown"]``) gives how many returned
+            incidents per source have an unknown fatality or injury count.
+            A sum of ``fatalities`` or ``injuries`` skips them, so it is a
+            total over the known counts only, not over every incident.
+            ``records_left_out`` (and ``data.attrs["records_left_out"]``)
+            gives, per live source, the records read but left out because
+            they did not parse or had no identifier.
 
         Raises
         ------
@@ -684,6 +781,17 @@ class CrossDatabaseAnalyzer:
         data.attrs["data_kind"] = freshness
         data.attrs["synthetic_sources"] = returned_synthetic
         data.attrs["unavailable_sources"] = unavailable
+        unknown_mask = df["fatalities"].isna() | df["injuries"].isna()
+        casualties_unknown = {
+            src: int((unknown_mask & (df["source"] == src)).sum()) for src in by_source
+        }
+        left_out = {
+            src: dict(counts)
+            for src, counts in self._left_out.items()
+            if not q.sources or src in q.sources
+        }
+        data.attrs["casualties_unknown"] = casualties_unknown
+        data.attrs["records_left_out"] = left_out
 
         return CrossDatabaseResult(
             data=data,
@@ -694,6 +802,8 @@ class CrossDatabaseAnalyzer:
             data_freshness=freshness,
             synthetic_sources=returned_synthetic,
             unavailable_sources=unavailable,
+            records_left_out=left_out,
+            casualties_unknown=casualties_unknown,
         )
 
     def correlations(self, data: pd.DataFrame) -> dict:
@@ -709,7 +819,11 @@ class CrossDatabaseAnalyzer:
         -------
         dict with keys:
           ``incident_type_severity``
-              DataFrame — mean severity score (1–5) per incident type.
+              DataFrame — mean severity score (1–5) per incident type, over
+              the incidents whose severity is known. ``incidents`` is the
+              number of incidents of the type and ``severity_unknown`` the
+              number left out of the mean (unknown casualty counts); a type
+              with no known severity has a NaN mean.
           ``vessel_type_region``
               DataFrame — vessel_type × region occurrence count matrix.
           ``source_overlap_rate``
@@ -725,9 +839,12 @@ class CrossDatabaseAnalyzer:
         # Incident type vs mean severity score
         type_sev = (
             df.groupby("incident_type")["severity_score"]
-            .mean()
+            .agg(
+                mean_severity_score="mean",
+                incidents="size",
+                severity_unknown=lambda s: int(s.isna().sum()),
+            )
             .reset_index()
-            .rename(columns={"severity_score": "mean_severity_score"})
             .sort_values("mean_severity_score", ascending=False)
         )
 

@@ -32,8 +32,9 @@ paths in this order:
 
 ## CI / testing
 
-No symlink or external mount is needed in CI. Tests that depend on the symlink
-use `@pytest.mark.skipif` guards and degrade gracefully. Set `WED_DATA_ROOT` to
+No symlink or external mount is needed in CI: the link tests run the setup
+script on a temporary project. To check the links on a machine, run
+`scripts/setup-data-link.sh --check`. Set `WED_DATA_ROOT` to
 a temp directory to test the resolver without external data.
 
 See `tests/integration/test_data_symlink.py` for the full verification suite.

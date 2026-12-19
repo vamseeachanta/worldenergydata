@@ -360,16 +360,15 @@ class FieldAggregationDashboard:
             total_production / len(wells) if wells else 0
         )
 
-        # Calculate field decline rate
-        all_production = []
-        for well in wells:
-            if "production_data" in well:
-                prod_df = well["production_data"]
-                if isinstance(prod_df, pd.DataFrame) and "oil_bbls" in prod_df:
-                    all_production.extend(prod_df["oil_bbls"].tolist())
-
-        if all_production:
-            metrics["field_decline_rate"] = self._calculate_decline_rate(all_production)
+        # Calculate field decline rate from the field total of each period
+        field_oil = self._field_oil_by_period(wells)
+        if field_oil:
+            # One missing period makes the rate unknown, wherever it falls.
+            metrics["field_decline_rate"] = (
+                np.nan
+                if pd.isna(field_oil).any()
+                else self._calculate_decline_rate(field_oil)
+            )
 
         # Calculate water cut
         total_fluids = sum(
@@ -405,6 +404,30 @@ class FieldAggregationDashboard:
         metrics["field_efficiency"] = active_wells / len(wells) if wells else 0
 
         return metrics
+
+    def _field_oil_by_period(self, wells: List[Dict[str, Any]]) -> List[float]:
+        """Sum oil over the wells for each period, in time order.
+
+        Rows are matched by ``date`` when every well has that column, otherwise
+        by row position. A period with a missing volume stays missing.
+        """
+        frames = [well.get("production_data") for well in wells]
+        frames = [
+            frame
+            for frame in frames
+            if isinstance(frame, pd.DataFrame) and "oil_bbls" in frame
+        ]
+        if not frames:
+            return []
+        dated = all("date" in frame for frame in frames)
+        series = [
+            (frame.set_index("date") if dated else frame.reset_index(drop=True))[
+                "oil_bbls"
+            ]
+            for frame in frames
+        ]
+        totals = pd.concat(series).groupby(level=0).agg(lambda v: v.sum(skipna=False))
+        return totals.tolist()
 
     def _calculate_decline_rate(self, production: List[float]) -> float:
         """Calculate production decline rate."""
