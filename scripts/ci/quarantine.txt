@@ -30,19 +30,10 @@
 # per line is enough: the gate and the conftest both add the other spelling.
 # ---------------------------------------------------------------------------
 
-# tree-preservation guard rejects declared coverage outputs — issue #1804
-tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[json-declared.json]
-tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[html-declared-html]
-tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[annotate-declared-annotate]
-tests/ci/test_tree_preservation.py::test_guard_accepts_declared_coverage_output[None-None]
-
 # per-subtree data symlinks missing where /mnt/ace/worldenergydata exists (self-hosted hosts) — issue #1804
 tests/integration/test_data_symlink.py::test_relocated_subtrees_resolve_to_ace
 tests/integration/test_data_symlink.py::test_bsee_bin_accessible_via_symlink
 tests/integration/test_data_symlink.py::test_hse_raw_accessible_via_symlink
-
-# examples/README.md does not list two example scripts — issue #1804
-tests/unit/cli/test_docs_coverage.py::TestExamplesReadmeSafetyMatrix::test_all_py_examples_listed
 
 # EIA US implementation-map discovery evidence is stale (artifact currency) — issue #1804
 tests/unit/eia_us/test_implementation_map.py::test_discovery_evidence_matches_tracked_sources
