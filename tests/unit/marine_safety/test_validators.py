@@ -203,9 +203,7 @@ class TestVesselValidator:
         with pytest.raises(ValidationError) as caught:
             VesselValidator(**record)
 
-        assert [error["loc"] for error in caught.value.errors()] == [
-            ("vessel_name",)
-        ]
+        assert [error["loc"] for error in caught.value.errors()] == [("vessel_name",)]
 
     @pytest.mark.unit
     def test_gross_tonnage_positive(self):
@@ -213,9 +211,7 @@ class TestVesselValidator:
         with pytest.raises(ValidationError) as caught:
             VesselValidator(**_vessel(gross_tonnage=Decimal("-1000")))
 
-        assert [error["loc"] for error in caught.value.errors()] == [
-            ("gross_tonnage",)
-        ]
+        assert [error["loc"] for error in caught.value.errors()] == [("gross_tonnage",)]
 
     @pytest.mark.unit
     def test_year_built_range(self):
