@@ -127,9 +127,9 @@ sources:
     held_records_basis: Rows and latest accident date of the committed file database.csv (SHA-256 1d4abf457565e2661b70f735c590a793204d59b3537c1995725d376dafc52c76).
     held_records_status: repeatable_from_repository
     held_latest_date: "2017-01-09"
-    held_note: Count and date are for the curated export in git (hazardous liquid, 2010 to 2017). The site and its robots.txt returned HTTP 403 to non-browser clients on 2026-11-12.
+    held_note: Count and date are for the curated export in git (hazardous liquid, 2010 to 2017), which is not the pipeline source of record. The site and its robots.txt returned HTTP 403 to non-browser clients on 2026-11-12 and again on 2026-12-18.
     refresh: manual
-    refresh_script: browser download into the manual folder; the monthly runner records the file
+    refresh_script: browser download into the manual folder; the monthly runner records the file, and the phmsa-sources command in docs/hse/equipment-failure-table.md lists it for the failure table
     last_run: "2026-05-05"
     decision: none
   - id: uscg_misle

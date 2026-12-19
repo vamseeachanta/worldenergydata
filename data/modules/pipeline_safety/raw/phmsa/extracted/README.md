@@ -31,6 +31,9 @@
 2. Download each incident dataset for the relevant time periods
 3. Extract to this directory
 
+The equipment failure table reads the 2010-to-present files straight from the
+manual folder; see `docs/hse/equipment-failure-table.md`.
+
 No automated acquirer script exists — PHMSA requires manual download.
 
 ## Expected Sizes
