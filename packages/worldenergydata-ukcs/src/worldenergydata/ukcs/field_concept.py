@@ -4,11 +4,15 @@ The current UK NSTA production slice has sparse metadata. The mapping therefore
 populates only fields that are defensible from the approved fixture/source path:
 name, UK basin-region key, optional water depth, and source label. The concept
 screening output is a wiring proof, not a published UK field recommendation.
+
+#795 adds the operator from the NSTA fields theme
+(:mod:`worldenergydata.ukcs.field_metadata`). Field status and the raw dates
+stay in that metadata record, outside ``FieldConcept``.
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     FieldMapEntry,
@@ -22,9 +26,17 @@ def _title_name(value: Any) -> str:
     return str(value).strip().title()
 
 
+def _clean_text(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
 _UK_MAPPING = FieldMetaMapping(
     {
         "name": FieldMapEntry("field_name", _title_name),
+        "operator": FieldMapEntry("operator", _clean_text),
         "region": FieldMapEntry("region"),
         "water_depth_m": FieldMapEntry("water_depth_m", number_from),
         "data_source": FieldMapEntry("source"),
@@ -50,3 +62,29 @@ def uk_field_meta_mapping() -> FieldMetaMapping:
 def build_uk_field_concept(field_meta: Dict[str, Any]):
     """Alias for the #717 reference-chain terminology."""
     return ukcs_field_to_concept(field_meta)
+
+
+def ukcs_field_to_concept_with_metadata(
+    field_meta: Dict[str, Any], fields_metadata: Dict[str, Any]
+):
+    """Build the UK ``FieldConcept`` with the operator from fields-theme metadata.
+
+    ``fields_metadata`` is the record returned by
+    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`.
+    It must name the same field (trimmed, case-folded); otherwise
+    ``ValueError``. Only the operator enters the concept.
+    """
+    from worldenergydata.ukcs.field_metadata import normalize_field_name
+
+    meta = dict(field_meta)
+    name = meta.get("field_name", meta.get("field"))
+    if not isinstance(name, str) or normalize_field_name(name) != normalize_field_name(
+        str(fields_metadata.get("field_name", ""))
+    ):
+        raise ValueError(
+            f"fields-theme metadata is for field {fields_metadata.get('field_name')!r}, "
+            f"not {name!r}"
+        )
+    if fields_metadata.get("operator") is not None:
+        meta["operator"] = fields_metadata["operator"]
+    return ukcs_field_to_concept(meta)
