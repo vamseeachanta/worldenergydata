@@ -19,6 +19,7 @@ def test_single_configuration(pytestconfig):
     assert not any("maxfail" in option for option in pytestconfig.getini("addopts"))
 
 
+@pytest.mark.slow
 def test_duplicate_basenames_collect(pytester):
     """Two independent test files must both execute, per pytest importlib docs.
 
