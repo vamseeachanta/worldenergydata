@@ -79,6 +79,11 @@ modules:
         update_frequency: annual
         refresh_command: python scripts/hse/refresh_incident_statistics.py --raw-dir <external_dir>
         notes: "Yearly totals on the page and one workbook per year, kept in data/modules/hse/incident_statistics. Replaces IncidentStatisticsRawData.zip on data.bsee.gov, which returned a web page, not a zip, on 2026-11-12 and 2026-12-18."
+      SafetyAlertIndex:
+        source_url: https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program
+        update_frequency: monthly
+        refresh_command: python scripts/hse/build_safety_alert_index.py --raw-dir <external_dir>
+        notes: "Titles, links and dates of every listing page, kept in data/modules/hse/safety_alerts."
       DeepQualRawData:
         source_url: https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip
         update_frequency: weekly
