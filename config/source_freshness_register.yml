@@ -77,6 +77,18 @@ sources:
     repo_cadence: monthly
     module: worldenergydata.eia.client; worldenergydata.eia.bulk; worldenergydata.eia_us.client.eia_api
 
+  - name: EIA weekly petroleum and gas storage series
+    publisher: U.S. Energy Information Administration
+    urls:
+      - https://www.eia.gov/opendata/bulk/PET.zip
+      - https://www.eia.gov/opendata/bulk/NG.zip
+    fetched: 23 weekly petroleum series and 8 weekly gas storage series
+    newest_data: "2026-12-11"
+    newest_data_basis: last_week_ending, data/modules/eia/weekly/_metadata.json
+    publisher_cadence: weekly
+    repo_cadence: manual
+    module: scripts/eia/build_weekly_snapshot.py (data/modules/eia/weekly)
+
   - name: EIA crude oil first purchase price
     publisher: U.S. Energy Information Administration
     urls:

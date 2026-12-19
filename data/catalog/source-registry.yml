@@ -229,6 +229,19 @@ modules:
         refresh_command: python scripts/wind/refresh_uswtdb.py
         notes: "US Government Public Domain. Release 9.1 (28 Sep 2026). The GeoJSON and SHP archives beside it are still release 3.2."
 
+  eia:
+    license: "US Government Public Domain"
+    default_update_frequency: weekly
+    datasets:
+      petroleum_weekly:
+        source_url: https://www.eia.gov/opendata/bulk/PET.zip
+        update_frequency: weekly
+        refresh_command: python scripts/eia/build_weekly_snapshot.py --raw-dir <external_dir>
+      gas_storage_weekly:
+        source_url: https://www.eia.gov/opendata/bulk/NG.zip
+        update_frequency: weekly
+        refresh_command: python scripts/eia/build_weekly_snapshot.py --raw-dir <external_dir>
+
   oil_price:
     license: "US Government Public Domain"
     default_update_frequency: monthly
