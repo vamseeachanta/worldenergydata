@@ -117,7 +117,7 @@ class TestRecordsLeftOut:
     def test_complete_file_leaves_nothing_out(self):
         result = _maib_query()
         assert result.records_left_out == {
-            "maib": {"not_parsed": 0, "no_identifier": 0}
+            "maib": {"not_parsed": 0, "no_identifier": 0, "invalid_count": 0}
         }
 
     def test_unparsed_rows_are_counted(self, tmp_path):
@@ -131,7 +131,11 @@ class TestRecordsLeftOut:
         )
         result = analyzer.query(CrossDatabaseQuery(sources=["maib"]))
         assert result.total_incidents == 1
-        assert result.records_left_out["maib"] == {"not_parsed": 2, "no_identifier": 0}
+        assert result.records_left_out["maib"] == {
+            "not_parsed": 2,
+            "no_identifier": 0,
+            "invalid_count": 0,
+        }
         assert result.data.attrs["records_left_out"] == result.records_left_out
 
     def test_records_without_identifier_are_counted(self, monkeypatch):
@@ -145,7 +149,11 @@ class TestRecordsLeftOut:
 
         monkeypatch.setattr(MAIBImporter, "parse_record", drop_one_id)
         result = _maib_query()
-        assert result.records_left_out["maib"] == {"not_parsed": 0, "no_identifier": 1}
+        assert result.records_left_out["maib"] == {
+            "not_parsed": 0,
+            "no_identifier": 1,
+            "invalid_count": 0,
+        }
 
 
 class TestSeverityAverage:

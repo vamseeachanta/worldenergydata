@@ -74,7 +74,9 @@ class CrossDatabaseResult:
     # absent from ``data`` and ``by_source`` rather than counted as zero.
     unavailable_sources: list = field(default_factory=list)
     # Live records the importer read but the query left out, per source:
-    # ``{"not_parsed": n, "no_identifier": m}``. Synthetic sources have none.
+    # ``{"not_parsed": n, "no_identifier": m, "invalid_count": k}``, where
+    # ``invalid_count`` is records with a negative casualty count (#2445).
+    # Synthetic sources have none.
     records_left_out: dict = field(default_factory=dict)
     # Returned incidents per source whose fatality or injury count the source
     # does not give. Such counts are null (``pd.NA``), never zero, and their
@@ -356,7 +358,8 @@ def _casualty_count(value: Any) -> Optional[int]:
     """Return a casualty count, or None when the source does not give one.
 
     An absent count is unknown, not zero: "no casualty data" must not read as
-    "nobody was hurt" (#2450).
+    "nobody was hurt" (#2450). A negative count is not a count of people, so it
+    raises ``ValueError`` rather than passing through (#2445).
     """
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
@@ -365,7 +368,10 @@ def _casualty_count(value: Any) -> Optional[int]:
             return None
     except (TypeError, ValueError):
         pass
-    return int(value)
+    count = int(value)
+    if count < 0:
+        raise ValueError(f"negative casualty count: {value!r}")
+    return count
 
 
 def _calc_severity(fatalities: Optional[int], injuries: Optional[int]) -> Optional[str]:
@@ -577,13 +583,24 @@ class CrossDatabaseAnalyzer:
             raise ValueError(f"Unknown source for live import: {source!r}")
 
         rows: List[dict] = []
-        left_out = {"not_parsed": 0, "no_identifier": 0}
+        left_out = {"not_parsed": 0, "no_identifier": 0, "invalid_count": 0}
         for raw in importer.read_source():
             parsed = importer.parse_record(raw)
             if parsed is None:
                 left_out["not_parsed"] += 1
                 continue
-            normalized = normalizer(parsed)
+            try:
+                normalized = normalizer(parsed)
+            except ValueError as exc:
+                # A negative casualty count is refused, not passed on (#2445).
+                logger.warning(
+                    "%s: record %s left out: %s",
+                    source,
+                    parsed.get("source_incident_id", "?"),
+                    exc,
+                )
+                left_out["invalid_count"] += 1
+                continue
             if normalized.get("incident_id"):
                 rows.append(normalized)
             else:
@@ -591,10 +608,12 @@ class CrossDatabaseAnalyzer:
         self._left_out[source] = left_out
         if any(left_out.values()):
             logger.warning(
-                "%s: %d records not parsed and %d without an identifier left out",
+                "%s: %d records not parsed, %d without an identifier and %d with "
+                "a negative casualty count left out",
                 source,
                 left_out["not_parsed"],
                 left_out["no_identifier"],
+                left_out["invalid_count"],
             )
 
         if not rows:
@@ -720,7 +739,8 @@ class CrossDatabaseAnalyzer:
             total over the known counts only, not over every incident.
             ``records_left_out`` (and ``data.attrs["records_left_out"]``)
             gives, per live source, the records read but left out because
-            they did not parse or had no identifier.
+            they did not parse, had no identifier or gave a negative casualty
+            count.
 
         Raises
         ------
