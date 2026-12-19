@@ -1,0 +1,43 @@
+{
+  "builder": "scripts/mcp/build_marine_incident_snapshot.py",
+  "csv_sha256": "d817d5b8bc3653b32d5e2011d3b511fac4f8a731697ddd619374c2f6f58c3b96",
+  "data_kind": "live",
+  "sources": {
+    "maib": {
+      "address": "https://maps.dft.gov.uk/maib-data-portal/csv-files/occurrences.csv",
+      "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
+      "first_year": 2020,
+      "last_year": 2026,
+      "licence": "Open Government Licence v3.0",
+      "notes": [
+        "MAIB states that the file covers occurrences reported from 2020-01-01 to 2026-05-14; a year that is not over on the last date is part of a year.",
+        "Occurrences dated before 2020-01-01 (left out): 21.",
+        "machinery_failure includes MAIB 'Damage / Loss Of Equipment' (such as a parted mooring line) and loss of propulsion, steering or electrical power. personnel_injury is MAIB 'Accident to person(s)', which does not separate people overboard. collision includes contact with an object.",
+        "vessel_type is that of the first vessel listed for the occurrence. region is empty: MAIB gives a coastal state, not a sea region."
+      ],
+      "publisher": "UK Marine Accident Investigation Branch (MAIB)",
+      "raw_files": [
+        {
+          "name": "occurrences.csv",
+          "role": "occurrences",
+          "sha256": "029b2b655831ba33314300c0d730efc03a9731a505499f908254b5b787bd5833"
+        },
+        {
+          "name": "vessels.csv",
+          "role": "vessels",
+          "sha256": "a88eaf0cf007bdd7ac9361dc505f5c22c2cbfb112f2c17227d029e702e146954"
+        }
+      ],
+      "records_before_period": 21,
+      "records_held": 9042,
+      "records_not_parsed": 0,
+      "records_read": 9063,
+      "records_undated": 0,
+      "regions_classified": false,
+      "retrieval_date": "2026-12-19",
+      "vessel_types_classified": true
+    }
+  },
+  "tool": "marine_incident_query",
+  "tool_version": "1.1.0"
+}

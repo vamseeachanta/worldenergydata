@@ -336,6 +336,18 @@ sources:
     repo_cadence: daily
     module: worldenergydata.metocean.constants; worldenergydata.metocean.clients
 
+  - name: UK MAIB Data Portal (marine occurrences)
+    publisher: UK Marine Accident Investigation Branch
+    urls:
+      - https://maps.dft.gov.uk/maib-data-portal/csv-files/occurrences.csv
+      - https://maps.dft.gov.uk/maib-data-portal/csv-files/vessels.csv
+    fetched: Marine occurrences reported to MAIB since 1 January 2020, with ship types
+    newest_data: "2026-05-14"
+    newest_data_basis: end of MAIB's reporting period, data/modules/marine_safety/mcp/marine_incident_snapshot.json
+    publisher_cadence: semiannual
+    repo_cadence: manual
+    module: scripts/mcp/build_marine_incident_snapshot.py (data/modules/marine_safety/mcp)
+
   - name: Marine safety authorities (USCG, NTSB, ATSB, TSB, EMSA, MAIB, IMO GISIS)
     publisher: USCG; NTSB; ATSB; TSB Canada; EMSA; UK MAIB; IMO
     urls:
