@@ -23,6 +23,10 @@ from typing import Mapping, Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import PublicCase, cases_for
 from worldenergydata.safety_analysis.equipment.classify import EquipmentFailureRow
+from worldenergydata.safety_analysis.equipment.safety_alerts import (
+    SafetyAlert,
+    alerts_for,
+)
 from worldenergydata.safety_analysis.equipment.table import (
     SourceStats,
     query,
@@ -52,6 +56,7 @@ class HseSection:
     references: list[str]
     open_items: list[str] = field(default_factory=list)
     missing_data: str = ""
+    alerts: list[SafetyAlert] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -65,6 +70,7 @@ class HseSection:
             "references": self.references,
             "open_items": self.open_items,
             "missing_data": self.missing_data,
+            "safety_alerts": [a.url for a in self.alerts],
         }
 
 
@@ -78,6 +84,7 @@ def build_section(
     case_ids: Optional[Sequence[str]] = None,
     letter: str = "F",
     missing_data: str = "",
+    alerts: Sequence[SafetyAlert] = (),
 ) -> HseSection:
     """Assemble the section for ``equipment_class``.
 
@@ -85,6 +92,9 @@ def build_section(
     listed (with zero records) and cited, and the text says what is not
     established. ``missing_data`` names the data that is missing and the issue
     raised for it; it is printed at the end of the incident history.
+
+    ``alerts`` is the BSEE safety alert index; those whose title names the class
+    are listed after the references.
 
     ``design_links`` maps ``"<case id>#<lesson number>"`` to the report section
     that answers that lesson. A lesson without a link is listed in
@@ -144,6 +154,7 @@ def build_section(
         references=references,
         open_items=open_items,
         missing_data=" ".join(missing_data.split()),
+        alerts=alerts_for(alerts, equipment_class),
     )
 
 
@@ -377,4 +388,12 @@ def _cases_lessons_references(section: HseSection, refs: dict) -> list[str]:
         out.append("Not established.")
     out += ["", f"### {L}.6 References for this appendix", ""]
     out += [f"- {tag} {text}" for text, tag in refs.items()]
+    if section.alerts:
+        out += [
+            "",
+            "BSEE safety alerts and bulletins whose title names this equipment: "
+            f"{len(section.alerts)}. They are not counted in the incident history.",
+            "",
+        ]
+        out += [f"- {alert.reference()}" for alert in section.alerts]
     return out
