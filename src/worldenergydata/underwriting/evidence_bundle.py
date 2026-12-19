@@ -47,6 +47,13 @@ SOURCE_FIELDS = {
 }
 RECORD_FIELDS = {"record_id", "subject", "label", "value", "unit", "observed_on"}
 RESTATED_FIELDS = {"subject", "label", "value", "unit", "observed_on"}
+# Frozen-input identities: the bundle file and each source extract live in
+# separate namespaces, so no source ID can replace the bundle entry.
+BUNDLE_KEY = "bundle-file"
+
+
+def _key(source_id: str) -> str:
+    return f"source:{source_id}"
 
 
 class EvidenceBundleError(ValueError):
@@ -144,7 +151,7 @@ def _json_bytes(record: dict) -> bytes:
 def _normalize(bundle: dict, frozen, artifacts: dict[str, str]) -> tuple[dict, list]:
     """Derive the normalized input and per-source receipt rows from frozen bytes."""
     records_by_source = {
-        source_id: _records(frozen.bytes[source_id], source_id)
+        source_id: _records(frozen.bytes[_key(source_id)], source_id)
         for source_id in artifacts
     }
     used: dict[str, set] = {source_id: set() for source_id in artifacts}
@@ -205,8 +212,8 @@ def _normalize(bundle: dict, frozen, artifacts: dict[str, str]) -> tuple[dict, l
                 {
                     "id": source_id,
                     "artifact": artifacts[source_id],
-                    "sha256": frozen.sha256[source_id],
-                    "bytes": frozen.size[source_id],
+                    "sha256": frozen.sha256[_key(source_id)],
+                    "bytes": frozen.size[_key(source_id)],
                     "verified": True,
                     "records_in_extract": len(records_by_source[source_id]),
                     "records_used": len(used[source_id]),
@@ -250,7 +257,7 @@ def build_from_bundle(
     # Enumeration read: only to learn the artifact list. Every semantic read
     # below uses the frozen bytes, including a re-parse of the bundle itself.
     declared = _bundle(_loads(bundle_path.read_bytes(), "bundle"))
-    paths: dict[str, Path] = {"bundle": bundle_path}
+    paths: dict[str, Path] = {BUNDLE_KEY: bundle_path}
     artifacts: dict[str, str] = {}
     pins: dict[str, str] = {}
     for source in declared["sources"]:
@@ -258,12 +265,12 @@ def build_from_bundle(
             continue
         name, path = _artifact_path(source["artifact"], root, source["id"])
         artifacts[source["id"]] = name
-        paths[source["id"]] = path
-        pins[source["id"]] = source["sha256"]
+        paths[_key(source["id"])] = path
+        pins[_key(source["id"])] = source["sha256"]
     _check_sizes(paths)
 
     with freeze_inputs(paths, expected_sha256=pins) as frozen:
-        bundle = _bundle(_loads(frozen.bytes["bundle"], "bundle"))
+        bundle = _bundle(_loads(frozen.bytes[BUNDLE_KEY], "bundle"))
         if bundle != declared:
             raise EvidenceBundleError("bundle changed after enumeration")
         payload, receipt_sources = _normalize(bundle, frozen, artifacts)
@@ -271,8 +278,8 @@ def build_from_bundle(
         normalized = _json_bytes(payload)
         receipt = {
             "schema": "worldenergydata.underwriting.evidence-receipt/1",
-            "bundle_sha256": frozen.sha256["bundle"],
-            "bundle_bytes": frozen.size["bundle"],
+            "bundle_sha256": frozen.sha256[BUNDLE_KEY],
+            "bundle_bytes": frozen.size[BUNDLE_KEY],
             "normalized_input": NORMALIZED_NAME,
             "normalized_input_sha256": hashlib.sha256(normalized).hexdigest(),
             "normalized_input_bytes": len(normalized),

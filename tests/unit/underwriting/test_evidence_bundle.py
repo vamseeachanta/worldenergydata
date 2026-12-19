@@ -257,3 +257,18 @@ def test_cli(tmp_path, capsys):
     eb.main([str(EXAMPLE / "bundle.json"), str(tmp_path / "out")])
     assert "4 observations verified" in capsys.readouterr().out
     assert build_pack(json.loads((tmp_path / "out/input.json").read_text()))
+
+
+@pytest.mark.parametrize("source_id", ["bundle", "bundle-file", "source:example"])
+def test_source_id_cannot_replace_the_bundle_entry(case, source_id):
+    bundle, extract, root = case
+    bundle["sources"][0]["id"] = source_id
+    for row in bundle["observations"]:
+        row["source_id"] = source_id
+    receipt, _ = _run(bundle, extract, root)
+    assert receipt["observation_count"] == 4
+    assert receipt["sources"][0]["id"] == source_id
+    assert (
+        receipt["bundle_sha256"]
+        == hashlib.sha256((root / "bundle.json").read_bytes()).hexdigest()
+    )
