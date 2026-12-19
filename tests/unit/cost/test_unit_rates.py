@@ -198,7 +198,9 @@ def test_every_derivation_reproduces_its_rate(rows):
                 if formula.count("(") == 1
                 else formula.rsplit(" (", 1)[0]
             )
-            expected = eval(arithmetic, {"__builtins__": {}})  # noqa: S307 - digits and operators only
+            expected = eval(
+                arithmetic, {"__builtins__": {}}
+            )  # noqa: S307 - digits and operators only
             stored = row[column]
             places = len(stored.split(".", 1)[1]) if "." in stored else 0
             assert float(stored) == pytest.approx(round(expected, places)), row[
