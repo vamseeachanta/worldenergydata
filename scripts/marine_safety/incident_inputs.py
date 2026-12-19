@@ -159,7 +159,9 @@ def load_inputs(raw_dir, manifest_path=DEFAULT_MANIFEST):
     """Require both files, their recorded digests and exact count agreement."""
     if raw_dir is None:
         raise FileNotFoundError("Required incident input directory: supply --input-dir")
-    root = Path(raw_dir).resolve()
+    from worldenergydata.marine_safety.synthetic import refuse_synthetic
+
+    root = refuse_synthetic(Path(raw_dir).resolve())
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     sources = manifest["sources"]
     if sorted(source["id"] for source in sources) != sorted(REQUIRED_COLUMNS):
@@ -173,6 +175,7 @@ def load_inputs(raw_dir, manifest_path=DEFAULT_MANIFEST):
             raise FileNotFoundError(
                 f"Required incident input missing: {source['path']}"
             )
+        refuse_synthetic(path)
         if source["status"] != "FETCHED":
             raise ValueError(
                 f"Input is NOT_EVALUATED: {source['id']}; run the fetch script"

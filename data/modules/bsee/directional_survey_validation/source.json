@@ -23,8 +23,18 @@
   "held_catalog_sha256": "a83e923852e0b38caab59d3369446858f743eb1f337cdd91ddbda6894c6f78d3",
   "held_catalog_vintage": "not recorded",
   "well_dates": {
-    "TOTAL_DEPTH_DATE": "8/18/1988",
-    "WELL_SPUD_DATE": "5/31/1988"
+    "TOTAL_DEPTH_DATE": "1/14/2015",
+    "WELL_SPUD_DATE": "1/1/2015"
+  },
+  "well_dates_source": {
+    "url": "https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip",
+    "member": "BoreholeRawData/mv_boreholes_all.txt",
+    "retrieved_at": "2026-12-19T04:57:52Z",
+    "source_zip_sha256": "fabcd402706dccca1da40febc7107ac2d03346aaf6768c9ad9af554f6786d6c7",
+    "held_table": "data/modules/bsee/current/wells/well_data.csv",
+    "held_table_sha256": "0899e964eb77d8ad8646c44350345731dd9f7638d76e5c1ddb5867065f8d01f1",
+    "identity_check": "Borehole BH_TOTAL_MD 10282 and WELL_BORE_TVD 10281 equal the last retained survey station; surface latitude and longitude agree to 1e-5 degree",
+    "replaces": "5/31/1988 and 8/18/1988, read from the pre-rebuild catalog whose dates belonged to other wells (#2342, #2392)"
   },
   "rights_basis": "Public federal data; source catalog identifies government public-domain collection",
   "readiness": "partial; regression comparison only",

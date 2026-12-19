@@ -83,12 +83,22 @@ def test_export_writes_step_file(tmp_path: Path):
 # --------------------------------------------------------------------------- #
 # Catalog-driven build
 # --------------------------------------------------------------------------- #
-def test_build_from_catalog():
-    specs = load_rigid_jumpers(_curated_jumper_csv())
-    assert specs, "expected curated rigid jumpers"
-    cid = specs[0].component_id
-    solid = build_jumper_from_catalog(cid).val()
+def test_build_from_catalog(tmp_path):
+    # Test values only; the curated table is header-only since #2343.
+    csv_path = tmp_path / "rigid_jumper_specs.csv"
+    csv_path.write_text(
+        _curated_jumper_csv().read_text(encoding="utf-8")
+        + "TEST-RJ-1,TestCo,6.625,0.5,20.0,X-52,5000,2.0,flanged,test fixture,x\n",
+        encoding="utf-8",
+    )
+    specs = load_rigid_jumpers(csv_path)
+    assert [s.component_id for s in specs] == ["TEST-RJ-1"]
+    solid = build_jumper_from_catalog("TEST-RJ-1", csv_path).val()
     assert solid.isValid() and solid.Volume() > 0
+
+
+def test_curated_catalog_has_no_jumpers_after_2343():
+    assert load_rigid_jumpers(_curated_jumper_csv()) == []
 
 
 def test_unknown_component_raises_keyerror():

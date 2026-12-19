@@ -5,11 +5,13 @@
   "basis": "Primary publisher pages and brochures only. Existing construction CSV is used solely as the coverage roster.",
   "hull_review": {
     "inventory": "data/modules/vessel_hull_models/INVENTORY.md",
-    "inventory_sha256": "c7c0e639e93663744708d2a12679e5d0bca3d820c7d77343b0325b12134e98b5",
+    "inventory_sha256": "0ae51c7f8f3f4a05349166a8aed0f809853d8e51f2ccfa9fe76289c7e16ccea0",
     "digest_encoding": "UTF-8 with LF line endings",
     "conclusion": "No named vessel in this roster has a confirmed matching hull model in the available inventory; generic meshes are not assigned.",
     "inventory_repository": "worldenergydata",
-    "inventory_verified_at": "2026-10-14"
+    "inventory_verified_at": "2026-10-14",
+    "inventory_repinned_at": "2026-12-19",
+    "inventory_repin_reason": "#2474 removed one sentence pointing to another repository's data policy; the hull model list is unchanged, so the conclusion stands"
   },
   "sources": {
     "asianlift": {

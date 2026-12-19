@@ -11,7 +11,9 @@ back its summary CSV. This keeps both repos independently deployable — the loo
 coupling the two-repo architecture is designed for (#764 engineering↔asset circle).
 
 Inputs: the mooring component catalog (``data/modules/subsea/curated/mooring_components.csv``)
-supplies real chain geometry + MBL. The catalog does NOT carry cyclic loading, so the
+supplies chain geometry + MBL. Since #2343 that table holds no rows (none had a
+checkable source), so this demo stops with "no chain components" until a sourced
+chain row is added; it never falls back to the unverified file. The catalog does NOT carry cyclic loading, so the
 per-line tension scatter is a representative spectrum scaled to the line MBL (labelled
 as illustrative loading in the card ``basis``). The solver, S-N curve, Miner damage and
 fatigue life are all live digitalmodel.
