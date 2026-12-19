@@ -271,8 +271,8 @@ def test_daily_run_bounds_test_duration():
     assert "steps.test-targets.outcome == 'success'" in sequential["if"]
 
 
-def test_pull_request_jobs_use_every_cpu_and_skip_bytecode():
-    """Both settings were set once but had no effect; each cost time in every job."""
+def test_pull_request_jobs_use_every_cpu_and_the_warmed_cache():
+    """``-n auto`` counts physical cores: half the CPUs of a hosted runner."""
     folder = WORKFLOW.parent
     matrix = yaml.safe_load((folder / "domain-matrix.yml").read_text(encoding="utf-8"))
     steps = matrix["jobs"]["test-domain"]["steps"]
@@ -280,7 +280,6 @@ def test_pull_request_jobs_use_every_cpu_and_skip_bytecode():
     assert "XDIST=(-n logical --maxprocesses=4 --dist=worksteal)" in run
     gate = yaml.safe_load((folder / "ci.yml").read_text(encoding="utf-8"))
     install = gate["jobs"]["domain-tests"]["with"]["install-cmd"]
-    assert "--no-compile-bytecode" in install
     # The nightly cache job must install what the pull request jobs restore.
     warm = _workflow()["jobs"]["warm-pr-cache"]["steps"][-1]["run"]
     assert install in warm

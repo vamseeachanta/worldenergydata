@@ -68,7 +68,7 @@ jobs:
       - name: Install dependencies
         # --frozen: a stale lockfile is reported by the lockfile job below
         # instead of being silently re-resolved here.
-        run: uv sync --frozen --all-extras --no-compile-bytecode --python ${{ matrix.python-version }}
+        run: uv sync --frozen --all-extras --python ${{ matrix.python-version }}
 
       - name: Select parallel test targets
         id: test-targets
@@ -247,7 +247,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras --no-compile-bytecode
+        run: uv sync --frozen --all-extras
 
       - name: Check F821 scan consistency
         # Repetitions follow the issue investigation plan; timeout is an execution budget.
@@ -281,7 +281,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras --no-compile-bytecode
+        run: uv sync --frozen --all-extras
 
       - name: Run mypy
         run: |
@@ -383,7 +383,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras --no-compile-bytecode
+        run: uv sync --frozen --all-extras
 
       - name: Audit dependencies with pip-audit
         run: |
@@ -416,7 +416,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
-        run: uv sync --frozen --all-extras --no-compile-bytecode
+        run: uv sync --frozen --all-extras
 
       - name: Run benchmarks
         run: |
@@ -458,7 +458,7 @@ jobs:
           UV_PYTHON: ${{ env.PYTHON_VERSION }}
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
-          uv sync --frozen --no-compile-bytecode --extra dev --extra test
+          uv sync --frozen --extra dev --extra test
 
   report:
     name: Update main health issue

@@ -271,9 +271,10 @@ jobs:
         with:
           python-version: ${{ inputs.python-version }}
 
-      # UV_PYTHON pins uv to the requested interpreter. Callers skip bytecode
-      # compilation with --no-compile-bytecode in install-cmd: uv.toml turns it
-      # on, and UV_COMPILE_BYTECODE=0 does not turn it off again.
+      # UV_PYTHON pins uv to the requested interpreter. uv.toml compiles bytecode
+      # at install. Keep that: without it the xdist workers all compile the same
+      # packages at startup, which takes as long, and third-party syntax warnings
+      # then surface inside tests as errors.
       - name: Install dependencies
         env:
           UV_PYTHON: ${{ inputs.python-version }}
