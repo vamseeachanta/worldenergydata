@@ -14,6 +14,7 @@ Existing dashboard adapters and HTML pages retain their historical basis.
 | 2 | 2026-10-22 | Add checked exclusion accounting and explanations generated from quality counts; preserve the source-quality gate. |
 | 3 | 2026-10-22 | Separate structural failures from per-bore evidence gaps, preserve signed report keys, and retain a public rebuild with explicit partial coverage. |
 | 4 | 2026-10-24 | Replace unsupported calendar cutoffs with cited snapshot coverage bounds and test each inclusive endpoint independently. |
+| 5 | 2026-12-19 | Add defects and the share of affected WAR reports by year (#1681), and rebuild the receipts and date bounds from the archive of 19 December 2026. |
 
 ## Run a new vintage
 
@@ -45,14 +46,14 @@ remains inclusive. The bound is a source-data heuristic, not an operating limit.
 Each configured endpoint cites the observed minimum or maximum in the retained
 [source receipt](quality/qa.json), with the archive SHA-256 alongside the
 criterion. The receipt's source identity agrees with the retained
-[download manifest](quality/manifest.json), retrieved on 2026-10-22. These are
+[download manifest](quality/manifest.json), retrieved on 2026-12-19. These are
 observations at the time of retrieval, not BSEE requirements or independently
 validated limits on historical or future activity.
 
 | Table | Inclusive minimum date | Inclusive maximum date | Evidence in the source receipt |
 | --- | --- | --- | --- |
-| WAR | 1988-04-07 | 2026-10-17 | `tables.war.date_min` and `tables.war.date_max` |
-| Boreholes | 1947-05-10 | 2026-06-10 | `tables.boreholes.date_min` and `tables.boreholes.date_max` |
+| WAR | 1988-04-07 | 2026-12-16 | `tables.war.date_min` and `tables.war.date_max` |
+| Boreholes | 1947-05-10 | 2026-07-04 | `tables.boreholes.date_min` and `tables.boreholes.date_max` |
 
 Table 1. Observed date coverage of the retained archive defines this snapshot's screening envelope.
 
@@ -129,6 +130,29 @@ row. Per-bore `reports_without_code` includes reports whose only activity rows
 have blank codes. Blank report identifiers are global format failures; blank
 activity codes on valid report identifiers are attribution gaps.
 
+### Defects by year
+
+`data_quality_by_year.csv` and `.json` cover every WAR report in the source, by the year of its start date.
+They are written after structural QA passes. Each year has one row per defect, zeros included:
+
+| Defect | Meaning |
+| --- | --- |
+| `missing_activity_code` | The report has no activity record, or its code is blank |
+| `unknown_activity_code` | The code is not among those seen in earlier WAR files (`war_activity_codes.yml`). BSEE publishes no list |
+| `reversed_dates` | The end date is before the start date |
+| `implausible_span` | The span exceeds the limit in the rig-day module |
+
+`affected_share` is `count / reports`, where `reports` is every report that starts in that year. `rule` is
+`flagged`: no report is dropped or repaired. Defects can overlap. Reports without a well number are not listed,
+because they fail structural QA and stop the run. The run also stops if the yearly totals differ from the source QA.
+
+In the archive of 19 December 2026:
+
+- **Codes:** 2,706 of 371,638 reports (0.7 %) have no activity code. No report has an unknown code.
+- **Recent years:** the share without a code is 8.9 % for 2026, 4.7 % for 2025 and 0.9 % for 2024. It was below 0.5 %
+  from 2003 to 2023. The cause is not stated in the source.
+- **Dates:** 10 reports have reversed dates, all from 1997 to 2002, and 33 have an implausible span.
+
 After structural QA passes, paired CSV and JSON products are emitted:
 
 | Product | Quantity and basis |
@@ -164,7 +188,7 @@ is partial. The retained QA records headline values and the counts of evaluated
 bores beside the selected population. Earlier `manifest.json` and `qa.json` at
 this directory's root remain historical evidence of the previous gate.
 
-At the retained retrieval, 225 of 253 bores have calendar durations, 215 have
+At the retained retrieval, 226 of 253 bores have calendar durations, 215 have
 DRL-attributed values and 77 have COM-attributed values. Missing phase coding
 accounts for 38 drilling and 176 completion values that remain not evaluated.
 The 140 selected wells include 56 multi-bore wells. The retained overlap summary
