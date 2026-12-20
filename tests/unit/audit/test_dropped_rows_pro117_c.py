@@ -364,11 +364,11 @@ def test_aggregate_by_time_counts_boundary_days_and_refuses_missing_time():
 
 
 def test_phmsa_import_names_missing_and_unreadable_files(tmp_path):
+    import openpyxl
+
     from worldenergydata.pipeline_safety.importers.phmsa_importer import (
         PHMSAImporter,
     )
-
-    import openpyxl
 
     # A workbook without the manifest's sheet: pandas raises ValueError, which
     # the importer catches and skips.
