@@ -140,6 +140,9 @@ def fit(
     if valid.sum() < 2:
         raise ValueError("At least two finite paired samples are required")
     m, o = [a[valid] for a in arrays[:2]]
+    if method == "conditional_qdm" and any(np.any(a[valid] < 0) for a in arrays[2:]):
+        # Bins are set on Hs, which is not signed.
+        raise ValueError("model_hs and obs_hs must not be negative")
     if times is None and isinstance(model_cal, pd.Series):
         if isinstance(model_cal.index, pd.DatetimeIndex):
             times = model_cal.index

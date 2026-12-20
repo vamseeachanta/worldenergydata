@@ -29,6 +29,7 @@ is worth more than a warning in a docstring.
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from worldenergydata.cost.timeseries.schema import (
@@ -100,5 +101,9 @@ def annual_means(
             continue
         if region is not None and obs.region != region:
             continue
+        if not math.isfinite(obs.value):
+            # A NaN turned its year's mean, and every fit and growth rate
+            # through that year, into NaN. A missing value is None.
+            raise ValueError(f"{component} value for {obs.year} is not finite: {obs.value}")
         buckets.setdefault(obs.year, []).append(obs.value)
     return {year: sum(v) / len(v) for year, v in sorted(buckets.items())}

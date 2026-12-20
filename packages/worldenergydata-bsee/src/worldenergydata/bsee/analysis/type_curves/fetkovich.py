@@ -54,7 +54,7 @@ def fetkovich_transient(
     Returns:
         (tDd, qDd) arrays for the transient portion.
     """
-    if reD <= 1.0:
+    if not reD > 1.0:  # a NaN reD passed "reD <= 1.0"
         raise ValueError(f"reD must be > 1, got {reD}")
 
     ln_reD = np.log(reD)
@@ -79,6 +79,10 @@ def fetkovich_boundary(
     """
     if b < 0 or b > 1:
         raise ValueError(f"b must be in [0, 1], got {b}")
+    tDd = np.asarray(tDd, dtype=float)
+    if np.any(tDd < 0):
+        # A negative time raised qDd above 1.
+        raise ValueError("tDd must be nonnegative")
 
     if b == 0:
         return np.exp(-tDd)

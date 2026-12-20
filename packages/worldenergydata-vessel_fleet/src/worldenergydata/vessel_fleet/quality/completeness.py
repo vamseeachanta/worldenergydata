@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -35,17 +36,22 @@ _CONSTRUCTION_VESSEL_CORE_FIELDS: tuple[str, ...] = (
 )
 
 
+def _filled(value: Any) -> bool:
+    """A pandas-read NaN is a missing field, not a filled one."""
+    return value is not None and not (isinstance(value, float) and math.isnan(value))
+
+
 def completeness_score(
     record: dict[str, Any],
     core_fields: tuple[str, ...],
 ) -> float:
     """Calculate completeness score (0.0 to 1.0) for a record.
 
-    Score = (number of non-None core fields) / (total core fields)
+    Score = (number of non-None, non-NaN core fields) / (total core fields)
     """
     if not core_fields:
         return 0.0
-    filled = sum(1 for f in core_fields if record.get(f) is not None)
+    filled = sum(1 for f in core_fields if _filled(record.get(f)))
     return filled / len(core_fields)
 
 
@@ -74,7 +80,7 @@ def fleet_completeness_report(
 
     field_coverage: dict[str, float] = {}
     for field_name in core_fields:
-        filled = sum(1 for r in records if r.get(field_name) is not None)
+        filled = sum(1 for r in records if _filled(r.get(field_name)))
         field_coverage[field_name] = filled / len(records)
 
     avg = sum(scores) / len(scores) if scores else 0.0

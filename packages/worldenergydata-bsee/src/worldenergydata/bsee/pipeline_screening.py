@@ -217,6 +217,13 @@ def build_rows(
     """
     from collections import defaultdict
 
+    for density_key in ("empty_density", "product_density"):
+        density = defaults[density_key]["value"]
+        # None stays an unknown density; a negative one changed the weight.
+        if density is not None and not (math.isfinite(density) and density >= 0):
+            raise ValueError(
+                f"{density_key} must be finite and nonnegative, got {density}"
+            )
     grouped = defaultdict(list)
     for point in locations:
         grouped[str(point.get("SEGMENT_NUM", "")).strip()].append(point)

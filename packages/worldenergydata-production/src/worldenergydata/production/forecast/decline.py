@@ -132,6 +132,10 @@ class ArpsDeclineCurve:
 
         t = production["month"].values.astype(float)
         q = production["rate_bbl"].values.astype(float)
+        blank = ~np.isfinite(q)
+        if blank.any():
+            # Name the months instead of the fitter's generic NaN error.
+            raise ValueError(f"rate_bbl is missing for month(s) {t[blank].tolist()}")
 
         qi_fit, Di_fit, b_fit = self._fit_params(t, q, model)
 

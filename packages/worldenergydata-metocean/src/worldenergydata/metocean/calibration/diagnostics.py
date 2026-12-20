@@ -68,6 +68,18 @@ def joint_diagnostics(
     oh, ot, mh, mt = _finite_pairs(obs_hs, obs_tm02, model_hs, model_tm02)
     he = _edges((oh, mh), hs_edges, 0.25)
     te = _edges((ot, mt), tm_edges, 0.5)
+    # A wave height or period below zero is not a sea state; it moved mass
+    # into or out of the shared cells.
+    for name, array in (
+        ("obs_hs", oh),
+        ("obs_tm02", ot),
+        ("model_hs", mh),
+        ("model_tm02", mt),
+        ("hs_edges", he),
+        ("tm_edges", te),
+    ):
+        if np.any(array < 0):
+            raise ValueError(f"{name} must not be negative")
     p = np.histogram2d(oh, ot, bins=(he, te))[0]
     r = np.histogram2d(mh, mt, bins=(he, te))[0]
     if p.sum() == 0 or r.sum() == 0:

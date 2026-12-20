@@ -56,6 +56,16 @@ class ProductionProcessor:
 
         if missing:
             raise ProductionProcessingError(f"Missing required columns: {missing}")
+        # groupby sums and means skip a NaN volume, so a missing month counted
+        # as zero production in every total, cumulative and cash flow.
+        for column in ("OIL_VOLUME", "WATER_VOLUME", "GAS_VOLUME"):
+            if column in self.production_df.columns:
+                blank = self.production_df[column].isna()
+                if blank.any():
+                    raise ProductionProcessingError(
+                        f"{column} is missing in {int(blank.sum())} row(s), first at "
+                        f"index {blank.idxmax()!r}; a missing volume is not zero"
+                    )
 
     def aggregate_monthly(
         self, by: str = "API_WELL_NUMBER", date_col: str = "PROD_DATE"

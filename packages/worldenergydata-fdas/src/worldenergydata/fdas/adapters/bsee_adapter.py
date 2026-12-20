@@ -285,6 +285,15 @@ class ProductionAdapter:
         ]
         if missing:
             raise AdapterError(f"Missing required columns: {missing}")
+        # A groupby sum counts a missing volume as zero production.
+        for column in ("OIL_VOLUME", "WATER_VOLUME", "GAS_VOLUME"):
+            if column in self.production_data.columns:
+                blank = self.production_data[column].isna()
+                if blank.any():
+                    raise AdapterError(
+                        f"{column} is missing in {int(blank.sum())} row(s); "
+                        "a missing volume is not zero"
+                    )
 
         # Convert date to year-month
         self.production_data["YEAR_MONTH"] = pd.to_datetime(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, replace
@@ -44,7 +45,14 @@ def normalize_field_key(value: str) -> str:
 
 def bbl_per_tonne_from_api(api_gravity_deg: float) -> float:
     """Convert API gravity to barrels per metric tonne."""
-    specific_gravity = 141.5 / (float(api_gravity_deg) + 131.5)
+    api_gravity_deg = float(api_gravity_deg)
+    # 0 degrees API is a specific gravity of about 1.08; a negative value
+    # changed the factor, and the formula diverges at -131.5.
+    if not (math.isfinite(api_gravity_deg) and api_gravity_deg >= 0):
+        raise ValueError(
+            f"api_gravity_deg must be finite and nonnegative, got {api_gravity_deg}"
+        )
+    specific_gravity = 141.5 / (api_gravity_deg + 131.5)
     return 1.0 / (specific_gravity * 0.158987294928)
 
 

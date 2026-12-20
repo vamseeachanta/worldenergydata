@@ -78,6 +78,20 @@ def minimum_curvature(stations: Iterable[dict[str, float]]) -> list[dict[str, fl
         List of point dicts with ``md, inc, az, x, y, z, dls``.
     """
     stations = list(stations)
+    previous_md = 0.0
+    for i, st in enumerate(stations):
+        md, inc, az = float(st["md"]), float(st["inc"]), float(st["az"])
+        # A negative depth or inclination, or stations out of order, changed
+        # the trajectory without a warning; a NaN propagated into every point.
+        if not all(math.isfinite(v) for v in (md, inc, az)):
+            raise ValueError(f"station {i}: md, inc and az must be finite")
+        if not 0.0 <= inc <= 180.0:
+            raise ValueError(f"station {i}: inc must be within 0 to 180, got {inc}")
+        if md < previous_md:
+            raise ValueError(
+                f"station {i}: md must be nonnegative and increasing, got {md}"
+            )
+        previous_md = md
     points: list[dict[str, float]] = []
     x = y = z = 0.0
     for i, st in enumerate(stations):

@@ -9,6 +9,7 @@ confirm the pattern (Seven Oceans 157.3 m, Seven Seas 153.2 m, Seven Navica
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 Dimensions = tuple[Optional[float], Optional[float], Optional[float]]
@@ -27,7 +28,12 @@ def repair_dimensions(
 
     A shifted row is moved back one column, which leaves its draft unknown.
     Anything else out of range becomes ``None``: no value is estimated.
+    A missing (NaN) or non-positive dimension is unknown.
     """
+    loa, beam, draft = (
+        None if value is None or not (value > 0 and math.isfinite(value)) else value
+        for value in (loa, beam, draft)
+    )
     if loa is not None and loa > MAX_LOA_M:
         shifted = (
             beam is not None

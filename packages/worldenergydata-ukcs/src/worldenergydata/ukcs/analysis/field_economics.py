@@ -17,6 +17,7 @@ References:
 """
 
 import logging
+import math
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -31,8 +32,23 @@ IA_RATE: float = 0.29  # Investment Allowance (offsets EPL)
 # ── Helper functions ──────────────────────────────────────────────────────────
 
 
+def _finite(name: str, value: float) -> float:
+    """Refuse a missing (NaN) or infinite amount; max(0.0, NaN) reads as zero."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+    return value
+
+
+def _capex(value: float) -> float:
+    _finite("qualifying_capex", value)
+    if value < 0.0:
+        raise ValueError(f"qualifying_capex must not be negative, got {value}")
+    return value
+
+
 def calculate_rfct(ring_fenced_profit: float) -> float:
     """Return Ring Fence Corporation Tax on taxable ring-fenced profit."""
+    _finite("ring_fenced_profit", ring_fenced_profit)
     if ring_fenced_profit <= 0.0:
         return 0.0
     return ring_fenced_profit * RFCT_RATE
@@ -40,6 +56,7 @@ def calculate_rfct(ring_fenced_profit: float) -> float:
 
 def calculate_supplementary_charge(ring_fenced_profit: float) -> float:
     """Return Supplementary Charge (additional 10%) on ring-fenced profit."""
+    _finite("ring_fenced_profit", ring_fenced_profit)
     if ring_fenced_profit <= 0.0:
         return 0.0
     return ring_fenced_profit * SC_RATE
@@ -47,7 +64,7 @@ def calculate_supplementary_charge(ring_fenced_profit: float) -> float:
 
 def calculate_investment_allowance(qualifying_capex: float) -> float:
     """Return Investment Allowance amount — 29% of qualifying capex."""
-    if qualifying_capex <= 0.0:
+    if _capex(qualifying_capex) == 0.0:
         return 0.0
     return qualifying_capex * IA_RATE
 
@@ -65,6 +82,8 @@ def calculate_epl(
     qualifying_capex:
         Capital expenditure eligible for the 29% Investment Allowance.
     """
+    _finite("ring_fenced_profit", ring_fenced_profit)
+    _capex(qualifying_capex)
     if ring_fenced_profit <= 0.0:
         return 0.0
     ia = calculate_investment_allowance(qualifying_capex)

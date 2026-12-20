@@ -145,7 +145,11 @@ def rollup(records: list[dict[str, Any]]) -> dict[str, Any]:
     for r in records:
         a = agg[r["failure_mode"]]
         a["requests"] += 1
-        a["max_incidents"] = max(a["max_incidents"], int(r.get("n_incidents", 0)))
+        n_incidents = int(r.get("n_incidents", 0))
+        if n_incidents < 0:
+            # A negative count is not a corpus size; it read as a thin corpus.
+            raise ValueError(f"n_incidents must not be negative, got {n_incidents}")
+        a["max_incidents"] = max(a["max_incidents"], n_incidents)
         if r.get("reason"):
             a["reasons"].add(r["reason"])
 

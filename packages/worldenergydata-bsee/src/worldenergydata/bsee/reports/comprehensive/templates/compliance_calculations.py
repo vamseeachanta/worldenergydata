@@ -5,6 +5,7 @@ This module contains calculation functions for environmental thresholds,
 benchmarks, risk assessment, trend analysis, corrective actions, and KPIs.
 """
 
+import math
 from typing import Any, Dict, List
 
 from .compliance_models import EnvironmentalMetrics
@@ -75,6 +76,9 @@ def get_environmental_benchmarks() -> Dict[str, Any]:
 
 def calculate_performance_percentile(score: float) -> int:
     """Calculate performance percentile based on environmental score"""
+    # A missing or negative score fell through to the lowest percentile.
+    if not (math.isfinite(score) and score >= 0):
+        raise ValueError(f"score must be finite and nonnegative, got {score}")
     if score >= 0.95:
         return 95
     elif score >= 0.90:
