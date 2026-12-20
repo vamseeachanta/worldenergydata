@@ -179,7 +179,9 @@ class TestNorwayNPVCalculator:
     def test_build_capex_dataframe(self):
         capex_df = self.calculator._build_capex_dataframe([100, 200, 300], 5)
         assert len(capex_df) == 5
-        assert capex_df["capex"].iloc[0] == 100
+        assert (
+            capex_df["capex"].iloc[0] == 100e6
+        )  # million USD schedule, USD frame (PRO-97)
         assert capex_df["capex"].iloc[3] == 0
 
     def test_calculate_npv_from_cashflows(self):

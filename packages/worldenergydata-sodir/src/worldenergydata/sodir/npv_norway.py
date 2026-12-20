@@ -102,7 +102,7 @@ class CashFlowResult:
     def summary(self) -> Dict[str, Any]:
         """Get summary of results"""
         return {
-            "npv_mmusd": self.npv,
+            "npv_mmusd": self.npv / 1e6,  # npv is in USD
             "irr_pct": self.irr * 100 if self.irr else None,
             "payback_years": self.payback_period,
             "total_revenue": self.cash_flows["revenue"].sum(),
@@ -540,8 +540,11 @@ class NorwayNPVCalculator:
         """Build capex dataframe from schedule"""
         capex_df = pd.DataFrame({"capex": [0.0] * num_years})
 
+        # The schedule is in million USD (CalculationParameters.capex_schedule);
+        # revenue and opex are in USD, so convert here (PRO-97: CAPEX of 1,700
+        # million USD changed NPV by only 874 USD before this conversion).
         for i, capex in enumerate(capex_schedule[:num_years]):
-            capex_df.iloc[i, 0] = capex
+            capex_df.iloc[i, 0] = capex * 1e6
 
         return capex_df
 
@@ -570,8 +573,11 @@ class NorwayNPVCalculator:
         if total_capex == 0:
             return 0
 
+        # Keep each positive flow in its own year: selecting the positive flows
+        # alone re-indexed them from year 0 (PRO-97: PI 21 % high for two
+        # leading capital years at 10 %).
         pv_benefits = self._calculate_npv_from_cashflows(
-            cash_flows[cash_flows > 0], self.params.discount_rate
+            cash_flows.where(cash_flows > 0, 0.0), self.params.discount_rate
         )
 
         return pv_benefits / total_capex
