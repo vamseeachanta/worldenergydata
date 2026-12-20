@@ -664,3 +664,34 @@ VALID = {
 def test_valid_result_is_unchanged(case):
     call, expected = VALID[case]
     assert call() == pytest.approx(expected)
+
+
+def test_signed_economic_results_pass_through():
+    # Review of #2504: a loss case (revenue 100, operating cost 200) gives
+    # negative royalty and full netbacks; they are results, not bad inputs.
+    context = {
+        "revenue_breakdown": {"total_revenue": 100.0, "oil_revenue": 100.0},
+        "cost_analysis": {"operating_costs": 200.0, "variable_costs": 200.0},
+        "production_metrics": {"oil_bbls": 10.0},
+        "profitability_metrics": {"annual_net_income": -100.0, "net_income": -100.0},
+        "roi_metrics": {"total_roi": -0.5, "annual_roi": -0.5},
+    }
+    netback = econ.calculate_enhanced_netback_analysis(context)
+    kpis = econ.get_economic_kpis(context, netback)
+    assert kpis["primary_kpis"]["net_income"] == -100.0
+    assert kpis["primary_kpis"]["netback_per_boe"] < 0
+
+
+def test_documented_undefined_metrics_pass_through():
+    # NPVAnalysis.calculate_irr gives NaN without a unique IRR and
+    # ROIMetrics.payback_period_years gives +inf without payback.
+    context = {
+        "npv_analysis": {"npv": -5.0, "irr": NAN},
+        "roi_metrics": {"payback_period_years": math.inf},
+    }
+    netback = econ.calculate_enhanced_netback_analysis(_context())
+    kpis = econ.get_economic_kpis(context, netback)
+    assert math.isnan(kpis["secondary_kpis"]["irr"])
+    assert kpis["financial_ratios"]["payback_period"] == math.inf
+    with pytest.raises(ValueError, match="payback_period_years"):
+        econ.get_economic_kpis({"roi_metrics": {"payback_period_years": NAN}}, netback)
