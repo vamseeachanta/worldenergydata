@@ -113,8 +113,7 @@ def test_code_events_keep_checks(filename, action, changes, attempt):
     else:
         assert triggers["push"] == {"branches": ["main", "develop"]}
     assert job_states(filename, context) == {
-        job: (name, True)
-        for job, name in CHECKS[filename].items()
+        job: (name, True) for job, name in CHECKS[filename].items()
     }
     concurrency = config["concurrency"]
     group = _render(concurrency["group"], context)
