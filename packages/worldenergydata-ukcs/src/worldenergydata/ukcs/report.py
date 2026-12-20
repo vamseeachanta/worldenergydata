@@ -200,14 +200,22 @@ def _cashflow_basis_html(basis):
         for name, value in costs.items()
         if name != "host_capex"
     )
-    capital = (
-        "A default host capital is applied by the existing chain. Known scale defect: "
-        "HOST_CAPEX_MM is passed as USD without the million-to-USD conversion; "
-        "the applied amount above is not a valid development cost estimate. "
-        "The default schedule includes assumed first oil and the preceding 23 months."
-        if costs["host_capex"]
-        else "No host capital is applied."
-    )
+    schedule = "The default schedule includes assumed first oil and the preceding 23 months."
+    if not costs["host_capex"]:
+        capital = "No host capital is applied."
+    elif costs["host_capex"] == basis["host_capex_assumption_mm_usd"]:
+        # Facts written before PRO-97 carry the unconverted million-USD figure.
+        capital = (
+            "A default host capital is applied by the existing chain. Known scale defect: "
+            "HOST_CAPEX_MM is passed as USD without the million-to-USD conversion; "
+            "the applied amount above is not a valid development cost estimate. " + schedule
+        )
+    else:
+        capital = (
+            "A default host capital is applied by the existing chain: HOST_CAPEX_MM "
+            "converted from million USD to USD. It is a generic deck default, not a "
+            "development cost estimate for this field. " + schedule
+        )
     return (
         _table(["Cashflow basis / pre-tax cost", "Value"], rows) + f"<p>{capital}</p>"
     )

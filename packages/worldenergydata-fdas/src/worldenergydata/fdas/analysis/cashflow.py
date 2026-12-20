@@ -699,7 +699,9 @@ class CashflowEngine:
                 fixed_opex_usd=0.0,  # Would be calculated from production period
                 drilling_capex_usd=drilling_capex_mm.get(month, 0.0) * 1_000_000,
                 facilities_capex_usd=0.0,
-                host_capex_usd=host_capex_monthly.get(month, 0.0),
+                # The timing table is in million USD, like the drilling line
+                # above; it was added unconverted (PRO-97: 300 instead of 3.0e8).
+                host_capex_usd=host_capex_monthly.get(month, 0.0) * 1_000_000,
             )
             if gas_prices is not None:
                 cf = GasMonthlyCashflowModel(

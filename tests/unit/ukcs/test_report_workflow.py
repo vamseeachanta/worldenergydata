@@ -310,7 +310,9 @@ def test_cashflow_defaults_and_window_are_reconcilable(
     assert facts["pre_tax_metrics"]["months"] == months
     assert basis["host_capex_assumption_mm_usd"] == host
     costs = basis["applied_costs_usd"]
-    assert costs["host_capex"] == host  # Existing chain's scale defect is disclosed.
+    assert (
+        costs["host_capex"] == host * 1_000_000
+    )  # million USD deck, USD cost (PRO-97)
     assert costs["variable_opex"] == pytest.approx(
         sum(row["oil_bbl"] for row in facts["production_history"]) * rate
     )
@@ -337,8 +339,8 @@ def test_cashflow_defaults_and_window_are_reconcilable(
         assert expected in visible
     if host:
         assert "fallback: water depth unknown" in visible
-        assert "300.0" in visible
-        assert "HOST_CAPEX_MM" in visible and "scale defect" in visible
+        assert "300000000.0" in visible
+        assert "HOST_CAPEX_MM" in visible and "converted from million USD" in visible
         assert "default host capital is applied" in visible
 
 
