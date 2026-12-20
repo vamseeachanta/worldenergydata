@@ -102,7 +102,14 @@ def _hero(title: str, subtitle: str) -> str:
 
 
 def _index_metrics(rows: list[dict[str, Any]]) -> str:
-    total_boe = sum(_number(row.get("cumulative_boe")) for row in rows)
+    # A row without BOE (gas with no recorded conversion basis) makes the total
+    # not available instead of an understated sum (PRO-116, review note on #2514).
+    boe = [row.get("cumulative_boe") for row in rows]
+    total_boe = (
+        None
+        if any(value is None or _is_nan(value) for value in boe)
+        else sum(_number(value) for value in boe)
+    )
     active_fields = sum(1 for row in rows if _number(row.get("active_well_count")) > 0)
     access_count = sum(1 for row in rows if _has_infrastructure_access(row))
     return _metric_grid(
