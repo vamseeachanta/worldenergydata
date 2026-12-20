@@ -487,7 +487,11 @@ def interest_report(source: BoemLeaseSource) -> dict[str, Any]:
     report: dict[str, Any] = {}
     failures = []
     for member in (PRESENT_MEMBER, DATED_MEMBER):
-        report[member] = {"leases_checked": len(source.by_lease(member))}
+        # A record with no lease number is in no lease's check; count it.
+        report[member] = {
+            "leases_checked": len(source.by_lease(member)),
+            "rows_without_lease_number": source.rows_without_lease(member),
+        }
     leases = set(source.by_lease(PRESENT_MEMBER)) | set(source.by_lease(DATED_MEMBER))
     for lease in sorted(leases):
         failures.extend(interest_failures(source, lease))

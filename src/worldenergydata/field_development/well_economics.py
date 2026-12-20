@@ -157,19 +157,38 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
 
     Uses the csv module (strings in) so the api12 int64-dtype join hazard
     cannot occur.
+
+    A blank revenue is left out (the well is reported as suppressed). A revenue
+    that is present but not a number ("1,234", "n/a"), or a repeated api12 with
+    a different value, raises: either would drop or replace a well silently.
     """
     out: dict[str, tuple[float, str]] = {}
-    with open(csv_path, newline="") as fh:
-        for r in csv.DictReader(fh):
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        missing = {"api12", "est_revenue_mm"} - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{csv_path}: missing column(s) {sorted(missing)}")
+        for line, r in enumerate(reader, 2):
             api = (r.get("api12") or "").strip().zfill(12)
             raw = (r.get("est_revenue_mm") or "").strip()
-            if not api or not raw:
+            if not raw:
                 continue
+            if not api.strip("0"):
+                raise ValueError(f"{csv_path} line {line}: revenue without an api12")
             try:
                 mm = float(raw)
-            except ValueError:
-                continue
-            out[api] = (mm, (r.get("revenue_flag") or "").strip())
+            except ValueError as exc:
+                raise ValueError(
+                    f"{csv_path} line {line}: est_revenue_mm {raw!r} is not a "
+                    "number; text and thousands separators are not parsed"
+                ) from exc
+            entry = (mm, (r.get("revenue_flag") or "").strip())
+            if out.get(api, entry) != entry:
+                raise ValueError(
+                    f"{csv_path} line {line}: api12 {api} repeats with a "
+                    f"different revenue ({out[api]} vs {entry})"
+                )
+            out[api] = entry
     return out
 
 

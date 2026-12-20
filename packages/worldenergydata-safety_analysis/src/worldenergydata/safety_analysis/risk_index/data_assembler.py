@@ -51,6 +51,26 @@ OUTPUT_COLUMNS = [
 ]
 
 
+def _strict_numeric(values: pd.Series, label: str) -> pd.Series:
+    """Return numbers, NaN where blank; raise on text that is not a number.
+
+    ``pd.to_numeric(errors="coerce")`` turned text such as ``"1,234"`` or
+    ``"n/a"`` into NaN, which the totals then counted as zero. No source read
+    here documents thousands separators, so such text is refused, with the
+    number of values, rather than guessed (issue #2511).
+    """
+    text = values.astype("string").str.strip()
+    blank = values.isna() | text.eq("").fillna(True)
+    numbers = pd.to_numeric(values.where(~blank), errors="coerce")
+    bad = ~blank & numbers.isna()
+    if bad.any():
+        raise ValueError(
+            f"{label}: {int(bad.sum())} of {len(values)} values are not numbers "
+            "(thousands separators and text are not read)"
+        )
+    return numbers
+
+
 class DataAssembler:
     """Loads and aggregates HSE data from multiple sources for risk scoring.
 
@@ -261,7 +281,7 @@ class DataAssembler:
             return pd.Series(0.0, index=df.index)
 
         is_carcinogen = df[carcinogen_col].astype(str).str.upper() == "YES"
-        release_amounts = pd.to_numeric(df[release_col], errors="coerce").fillna(0.0)
+        release_amounts = _strict_numeric(df[release_col], release_col).fillna(0.0)
         return release_amounts.where(is_carcinogen, 0.0)
 
     # ------------------------------------------------------------------
@@ -285,13 +305,14 @@ class DataAssembler:
         Returns:
             DataFrame with one row per activity_code.
         """
-        # Ensure numeric types
-        classified["fatalities"] = pd.to_numeric(
-            classified["fatalities"], errors="coerce"
-        ).fillna(0)
-        classified["injuries"] = pd.to_numeric(
-            classified["injuries"], errors="coerce"
-        ).fillna(0)
+        # Ensure numeric types. A blank count is unknown: it adds nothing to the
+        # total and is counted per activity in ``attrs["casualties_unknown"]``.
+        # Text that is not a number raises instead of counting as zero.
+        unknown: Dict[str, pd.Series] = {}
+        for column in ("fatalities", "injuries"):
+            numbers = _strict_numeric(classified[column], column)
+            unknown[column] = numbers.isna()
+            classified[column] = numbers.fillna(0)
 
         # Compute per-record weight based on source
         classified["_weight"] = classified["source"].map(self.SOURCE_WEIGHTS)
@@ -347,7 +368,18 @@ class DataAssembler:
                 }
             )
 
-        return pd.DataFrame(rows, columns=OUTPUT_COLUMNS)
+        result = pd.DataFrame(rows, columns=OUTPUT_COLUMNS)
+        result.attrs["casualties_unknown"] = {
+            column: {
+                str(code): int(count)
+                for code, count in mask.groupby(classified["activity"], sort=False)
+                .sum()
+                .items()
+                if count
+            }
+            for column, mask in unknown.items()
+        }
+        return result
 
     def _compute_confidence(self, activity_data: pd.Series) -> str:
         """Return confidence level based on incident count and quality.
@@ -432,6 +464,15 @@ class DataAssembler:
         """
         accident_path = Path(accident_path)
         df = pd.read_csv(accident_path, dtype=str, low_memory=False)
+        if injury_path is not None:
+            # A repeated accident would repeat its injuries in the join below
+            # and count the accident twice.
+            repeated = int(df["summary_nr"].duplicated().sum())
+            if repeated:
+                raise ValueError(
+                    f"{accident_path.name}: {repeated} repeated summary_nr values; "
+                    "each accident must appear once"
+                )
 
         # Derive fatalities from fatality flag
         df["fatalities"] = (df.get("fatality", "").fillna("") == "X").astype(int)
@@ -445,6 +486,17 @@ class DataAssembler:
             )
             df = df.merge(injury_counts, on="summary_nr", how="left")
             df["injuries"] = df["injuries"].fillna(0).astype(int)
+            # Injury rows without a matching accident (or without summary_nr)
+            # cannot be placed; count them beside the result.
+            unmatched = int(len(inj_df) - df["injuries"].sum())
+            df.attrs["injury_rows_unmatched"] = unmatched
+            if unmatched:
+                logger.warning(
+                    "%d of %d OSHA injury rows have no matching accident; "
+                    "left out of the injury counts",
+                    unmatched,
+                    len(inj_df),
+                )
         else:
             df["injuries"] = 0
 
@@ -489,6 +541,7 @@ class DataAssembler:
         """
         directory = Path(directory)
         frames: List[pd.DataFrame] = []
+        unreadable: List[str] = []
 
         for xlsx_path in sorted(directory.glob("*.xlsx")):
             try:
@@ -507,21 +560,25 @@ class DataAssembler:
                 logger.warning(
                     "Failed to read PHMSA file: %s", xlsx_path, exc_info=True
                 )
+                unreadable.append(xlsx_path.name)
 
         if not frames:
-            return pd.DataFrame()
+            empty = pd.DataFrame()
+            empty.attrs["files_unreadable"] = unreadable
+            return empty
 
         combined = pd.concat(frames, ignore_index=True)
 
         # Normalize fatality/injury columns
         for src, dst in [("FATAL", "fatalities"), ("INJURE", "injuries")]:
             if src in combined.columns:
-                combined[dst] = (
-                    pd.to_numeric(combined[src], errors="coerce").fillna(0).astype(int)
-                )
+                # A blank count stays unknown (NaN); text raises.
+                combined[dst] = _strict_numeric(combined[src], src)
             elif dst not in combined.columns:
                 combined[dst] = 0
 
+        # Rows of files that could not be read are absent; name the files.
+        combined.attrs["files_unreadable"] = unreadable
         logger.info("Loaded %d PHMSA incidents from %s", len(combined), directory)
         return combined
 
@@ -545,7 +602,7 @@ class DataAssembler:
         # Ensure release total is numeric
         for col_name in ("on-site release total", "ON-SITE RELEASE TOTAL"):
             if col_name in df.columns:
-                df[col_name] = pd.to_numeric(df[col_name], errors="coerce").fillna(0.0)
+                df[col_name] = _strict_numeric(df[col_name], col_name).fillna(0.0)
 
         logger.info("Loaded %d EPA TRI records from %s", len(df), path)
         return df

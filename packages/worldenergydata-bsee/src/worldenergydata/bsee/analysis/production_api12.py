@@ -642,9 +642,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0][
-            "file_name"
-        ] = prod_cumulative_mmbbl_groups_by_block
+        plot_yml["data"]["groups"][0]["file_name"] = (
+            prod_cumulative_mmbbl_groups_by_block
+        )
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -676,9 +676,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0][
-            "file_name"
-        ] = prod_cumulative_mmbbl_groups_by_field
+        plot_yml["data"]["groups"][0]["file_name"] = (
+            prod_cumulative_mmbbl_groups_by_field
+        )
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -724,9 +724,18 @@ class ProductionAPI12Analysis:
         )
         price_by_month = prices_df.set_index("Month_Timestamp")["WTI_USD"].to_dict()
 
-        production_df["Monthly Oil Production"] = pd.to_numeric(
-            production_df["MON_O_PROD_VOL"], errors="coerce"
-        ).fillna(0.0)
+        raw_volume = production_df["MON_O_PROD_VOL"]
+        volume_text = raw_volume.map(lambda v: v.strip() if isinstance(v, str) else v)
+        blank = volume_text.isna() | volume_text.eq("")
+        volume = pd.to_numeric(volume_text.mask(blank), errors="coerce")
+        unparsed = volume.isna() & ~blank
+        if unparsed.any():
+            examples = ", ".join(repr(v) for v in raw_volume[unparsed].head(3))
+            raise ValueError(
+                f"MON_O_PROD_VOL has {int(unparsed.sum())} unparseable value(s) "
+                f"({examples}); revenue would omit them"
+            )
+        production_df["Monthly Oil Production"] = volume.fillna(0.0).astype(float)
         production_df["Avg Price (USD/bbl)"] = production_df["Month_Timestamp"].map(
             price_by_month
         )
