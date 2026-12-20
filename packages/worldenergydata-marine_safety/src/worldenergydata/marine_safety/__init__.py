@@ -15,18 +15,17 @@ Module Structure:
     scrapers/       Web scrapers for each data source
         uscg_scraper.py     USCG MISLE database scraper
         ntsb_scraper.py     NTSB marine accident scraper
-        maib_scraper.py     UK MAIB report scraper
+        atsb_scraper.py     ATSB investigation scraper
     database/       Database operations
         init_db.py          Schema initialization
         db_manager.py       Connection and session management
         models.py           SQLAlchemy models
     analysis/       Incident analysis
         cause_analyzer.py   Root cause analysis
-        trend_analyzer.py   Trend detection
-    importers/      Data importers
-        maib_importer.py    MAIB data import
+        correlation/        Cross-source matching and deduplication
+    importers/      Data importers, one per source (MAIB, TSB, NTSB, IMO, ...)
     processors/     Data processing
-        normalizer.py       Data normalization
+        data_normalizer.py  Data normalization
     utils/          Utility functions
 
 Example usage:
