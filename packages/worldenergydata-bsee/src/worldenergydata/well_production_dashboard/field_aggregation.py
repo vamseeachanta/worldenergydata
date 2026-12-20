@@ -33,6 +33,7 @@ from worldenergydata.common.finance import (
     internal_rate_of_return,
     net_present_value,
 )
+from worldenergydata.common.result_display import coverage_note, is_missing
 
 # Import visualization components
 try:
@@ -238,21 +239,28 @@ class FieldAggregationDashboard:
         total_oil = 0
         total_gas = 0
         total_water = 0
+        reporting = 0
 
         for well in wells:
             if "production_data" in well:
                 prod_df = well["production_data"]
                 if isinstance(prod_df, pd.DataFrame):
+                    reporting += 1
                     total_oil += prod_df.get("oil_bbls", pd.Series()).sum()
                     total_gas += prod_df.get("gas_mcf", pd.Series()).sum()
                     total_water += prod_df.get("water_bbls", pd.Series()).sum()
 
+        # The totals cover the wells with production data only; the per-well
+        # figures divide by those wells and the coverage says how many are
+        # left out, so a well without data is not read as a zero (PRO-123).
         rollup["production_summary"] = {
             "total_oil_bbls": total_oil,
             "total_gas_mcf": total_gas,
             "total_water_bbls": total_water,
-            "oil_per_well": total_oil / len(wells) if wells else 0,
-            "gas_per_well": total_gas / len(wells) if wells else 0,
+            "oil_per_well": total_oil / reporting if reporting else None,
+            "gas_per_well": total_gas / reporting if reporting else None,
+            "wells_with_data": reporting,
+            "coverage": coverage_note(reporting, len(wells)),
         }
 
         # Calculate economic summary
@@ -274,13 +282,18 @@ class FieldAggregationDashboard:
         total_revenue = 0
         total_opex = 0
         total_capex = 0
+        with_revenue = 0
 
         for well in wells:
             econ = well.get("economic_data", {})
+            if not is_missing(econ.get("revenue")):
+                with_revenue += 1
             total_revenue += econ.get("revenue", 0)
             total_opex += econ.get("opex", 0)
             total_capex += econ.get("capex", 0)
 
+        # Without revenue the NPV and margin are not evaluated: the former 0
+        # read as a break-even field (PRO-123).
         return {
             "total_revenue": total_revenue,
             "total_opex": total_opex,
@@ -292,11 +305,15 @@ class FieldAggregationDashboard:
                     total_capex,
                 )
                 if total_revenue > 0
-                else 0
+                else None
             ),
             "profit_margin": (
-                (total_revenue - total_opex) / total_revenue if total_revenue > 0 else 0
+                (total_revenue - total_opex) / total_revenue
+                if total_revenue > 0
+                else None
             ),
+            "wells_with_revenue": with_revenue,
+            "coverage": coverage_note(with_revenue, len(wells)),
         }
 
     def _calculate_well_statistics(self, wells: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -643,7 +660,8 @@ class FieldComparator:
 
         for field_name, data in fields_data.items():
             econ = data.get("economics", {})
-            npv_values[field_name] = econ.get("npv", 0)
+            npv = econ.get("npv")
+            npv_values[field_name] = float("nan") if is_missing(npv) else npv
 
             revenue = econ.get("revenue", 0)
             costs = econ.get("costs", 0)
@@ -653,11 +671,16 @@ class FieldComparator:
 
             roi_values[field_name] = econ.get("roi", 0)
 
-        # Rank by NPV
-        npv_ranked = sorted(npv_values.items(), key=lambda x: x[1], reverse=True)
+        # Rank by NPV. A field without an NPV is listed as not evaluated, not
+        # ranked as a zero NPV above every loss-making field (PRO-123).
+        evaluated = {f: v for f, v in npv_values.items() if not is_missing(v)}
+        npv_ranked = sorted(evaluated.items(), key=lambda x: x[1], reverse=True)
         comparison["npv_ranking"] = {
             field: rank + 1 for rank, (field, _) in enumerate(npv_ranked)
         }
+        comparison["npv_not_evaluated"] = [
+            f for f in npv_values if f not in evaluated
+        ]
 
         comparison["profit_margins"] = profit_margins
         comparison["roi_comparison"] = roi_values
@@ -736,7 +759,12 @@ class FieldComparator:
                 "oil_production": data.get("production", {}).get("oil_total", 0),
                 "gas_production": data.get("production", {}).get("gas_total", 0),
                 "revenue": data.get("economics", {}).get("revenue", 0),
-                "npv": data.get("economics", {}).get("npv", 0),
+                # Missing NPV stays NaN (unranked), not a zero NPV (PRO-123).
+                "npv": (
+                    float("nan")
+                    if is_missing(data.get("economics", {}).get("npv"))
+                    else data.get("economics", {}).get("npv")
+                ),
                 "efficiency_score": data.get("efficiency", {}).get("score", 0),
                 "well_count": data.get("well_count", 0),
             }
@@ -814,13 +842,14 @@ class FieldEconomicSummary:
             cash_flows: Cash flow series
 
         Returns:
-            IRR as decimal; 0.0, with a logged warning, when there is no unique one
+            IRR as decimal; NaN ("does not exist"), with a logged warning, when
+            there is no unique one. The former 0.0 read as a 0 % IRR (PRO-123).
         """
         try:
             return internal_rate_of_return(cash_flows.values)
         except ValueError as e:
             logger.warning(f"IRR calculation failed: {e}")
-            return 0.0
+            return float("nan")
 
     def calculate_payback_period(
         self, revenue: pd.Series, opex: pd.Series, capex: float

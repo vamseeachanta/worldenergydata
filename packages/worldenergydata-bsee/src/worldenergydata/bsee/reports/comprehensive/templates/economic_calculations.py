@@ -284,12 +284,12 @@ def get_economic_kpis(
             "netback_per_boe": netback_analysis["netback_calculation"].get(
                 "full_netback_per_boe", 0
             ),
-            "npv": npv_analysis.get("npv", 0),
+            "npv": npv_analysis.get("npv"),  # absent: not evaluated (PRO-123)
         },
         "secondary_kpis": {
             "operating_margin": profitability.get("operating_margin", 0),
             "ebitda": profitability.get("ebitda", 0),
-            "irr": npv_analysis.get("irr", 0),
+            "irr": npv_analysis.get("irr"),
             "roi": roi_metrics.get("annual_roi", 0),
             "operating_netback_per_boe": netback_analysis["netback_calculation"].get(
                 "operating_netback_per_boe", 0
@@ -302,7 +302,7 @@ def get_economic_kpis(
             "cost_per_boe": netback_analysis["cost_per_boe_breakdown"].get(
                 "total_variable_cost_per_boe", 0
             ),
-            "payback_period": roi_metrics.get("payback_period_years", 0),
+            "payback_period": roi_metrics.get("payback_period_years"),
             "full_netback_percentage": netback_analysis["netback_percentages"].get(
                 "full_netback_pct", 0
             ),

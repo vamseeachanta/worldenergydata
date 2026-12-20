@@ -245,7 +245,11 @@ class TestEconomicMetricsCalculator(unittest.TestCase):
 
         irr = self.calculator.calculate_irr(cash_flows)
         self.assertIsInstance(irr, float)
-        self.assertTrue(-1 <= irr <= 10)  # Reasonable IRR range
+        if np.all(cash_flows > 0):
+            # No sign change: the IRR does not exist; NaN, not 0.0 (PRO-123).
+            self.assertTrue(np.isnan(irr))
+        else:
+            self.assertTrue(-1 <= irr <= 10)  # Reasonable IRR range
 
     def test_irr_with_abandonment_cost(self):
         """-100, +230, -120 has rates of 50 % and -20 %; 50 % is the IRR (#2419)."""

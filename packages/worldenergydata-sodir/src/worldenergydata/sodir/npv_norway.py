@@ -104,13 +104,14 @@ class CashFlowResult:
         """Get summary of results"""
         return {
             "npv_mmusd": self.npv / 1e6,  # npv is in USD
-            "irr_pct": self.irr * 100 if self.irr else None,
+            # An IRR of exactly 0 exists; only a missing IRR is None.
+            "irr_pct": self.irr * 100 if self.irr is not None else None,
             "payback_years": self.payback_period,
             "total_revenue": self.cash_flows["revenue"].sum(),
             "total_opex": self.cash_flows["opex"].sum(),
             "total_capex": self.cash_flows["capex"].sum(),
             "total_tax": self.tax_payments["total_tax"].sum(),
-            "profit_to_investment_ratio": self.metrics.get("pi_ratio", 0),
+            "profit_to_investment_ratio": self.metrics.get("pi_ratio"),
         }
 
 

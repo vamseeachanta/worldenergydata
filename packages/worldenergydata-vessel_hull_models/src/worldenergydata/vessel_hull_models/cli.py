@@ -84,7 +84,36 @@ def validate(
     )
 
     if result["valid"]:
-        console.print("[green]✓[/green] File is valid\n")
+        # validate_obj_file reports a dimension mismatch as a warning; the
+        # verdict must not read "valid" beside it, nor PASS for an unchecked one.
+        mismatches = [w for w in result["warnings"] if "mismatch" in w]
+        requested = [
+            name
+            for name, value in (
+                ("LOA", expected_loa),
+                ("beam", expected_beam),
+                ("depth", expected_depth),
+            )
+            if value is not None
+        ]
+        if mismatches:
+            console.print("[green]✓[/green] File parses\n")
+            console.print(
+                f"[red]✗ Dimension check: FAIL[/red] ({len(mismatches)} of "
+                f"{len(requested)} requested dimensions outside the "
+                f"{tolerance:.1%} tolerance)\n"
+            )
+        elif requested:
+            console.print("[green]✓[/green] File is valid\n")
+            console.print(
+                f"Dimension check: PASS ({', '.join(requested)} within the "
+                f"{tolerance:.1%} tolerance)\n"
+            )
+        else:
+            console.print("[green]✓[/green] File parses\n")
+            console.print(
+                "Dimension check: NOT_EVALUATED (no --loa, --beam or --depth given)\n"
+            )
     else:
         console.print("[red]✗[/red] Validation failed\n")
         for error in result["errors"]:
@@ -375,7 +404,7 @@ def info() -> None:
     table.add_row("Synthetic Path", str(config.storage.synthetic_path))
     table.add_row("Cache Path", str(config.storage.cache_path))
     table.add_row(
-        "Max File Size", f"{config.storage.max_file_size / (1024*1024):.0f} MB"
+        "Max File Size", f"{config.storage.max_file_size / (1024 * 1024):.0f} MB"
     )
 
     # Geometry settings

@@ -9,6 +9,7 @@ Date: 2025-10-03
 Source: Ported from FDAS generate_financial_summary.py Excel output
 """
 
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -16,6 +17,56 @@ from typing import Any, Dict, Optional
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+
+from worldenergydata.common.result_display import (
+    IRR_DOES_NOT_EXIST,
+    NOT_EVALUATED,
+    PAYBACK_NOT_REACHED,
+    coverage_note,
+    format_amount,
+    format_payback,
+    format_rate,
+    is_missing,
+)
+
+
+def _npv_label(financial_metrics: Dict[str, Any]) -> str:
+    """Name the NPV with the discount rate it was evaluated at (PRO-123)."""
+    rate = financial_metrics.get("discount_rate_annual")
+    if is_missing(rate) or isinstance(rate, bool):
+        return "NPV (discount rate not stated) $MM"
+    return f"NPV ({float(rate) * 100:g}% discount) $MM"
+
+
+def _metric_cell(key: str, financial_metrics: Dict[str, Any]) -> Any:
+    """Return the number to write, or the words for a missing/undefined result.
+
+    A missing key or ``None`` is not evaluated; no IRR (``None`` with an
+    ``irr_error``) does not exist; an undefined MIRR (NaN) is not defined; a
+    payback that is never reached is ``+inf``. None of them is written as a
+    zero or an empty cell (PRO-123).
+    """
+    if key not in financial_metrics:
+        return f"{NOT_EVALUATED}: not supplied"
+    value = financial_metrics[key]
+    error = financial_metrics.get(key.split("_")[0] + "_error")
+    if key == "payback_years" and not is_missing(value) and value == math.inf:
+        return PAYBACK_NOT_REACHED
+    if is_missing(value):
+        if error and key.startswith("irr"):
+            return f"{IRR_DOES_NOT_EXIST}: {error}"
+        if key.startswith("irr"):
+            return IRR_DOES_NOT_EXIST
+        if key.startswith("mirr"):
+            return (
+                f"not defined: {error}"
+                if error
+                else "not defined: cash flows need both signs"
+            )
+        return f"{NOT_EVALUATED}: {error}" if error else NOT_EVALUATED
+    if not math.isfinite(float(value)):
+        return "not finite"
+    return value
 
 
 class ReportGenerationError(Exception):
@@ -38,8 +89,11 @@ class ExcelReportGenerator:
     )
     HEADER_FONT = Font(bold=True, color="FFFFFF", size=11)
     TITLE_FONT = Font(bold=True, size=14)
-    CURRENCY_FORMAT = '_($* #,##0_);_($* (#,##0);_($* "-"_);_(@_)'
+    # The zero section prints 0, not the accounting dash, which reads as a
+    # missing value (PRO-123).
+    CURRENCY_FORMAT = "_($* #,##0_);_($* (#,##0);_($* 0_);_(@_)"
     NUMBER_FORMAT = "#,##0"
+    YEARS_FORMAT = "0.0"
     PERCENT_FORMAT = "0.00%"
     DATE_FORMAT = "yyyy-mm-dd"
 
@@ -119,25 +173,28 @@ class ExcelReportGenerator:
         ws[f"B{row}"].font = self.HEADER_FONT
         row += 1
 
-        # Metrics
+        # Metrics: a missing or undefined result is written as words.
         metrics_items = [
-            ("NPV (10% discount) $MM", financial_metrics.get("npv", 0.0)),
-            ("MIRR (Annual)", financial_metrics.get("mirr_annual", 0.0)),
-            ("IRR (Annual)", financial_metrics.get("irr_annual", 0.0)),
-            ("Payback Period (years)", financial_metrics.get("payback_years", 0.0)),
+            (_npv_label(financial_metrics), "npv"),
+            ("MIRR (Annual)", "mirr_annual"),
+            ("IRR (Annual)", "irr_annual"),
+            ("Payback Period (years)", "payback_years"),
         ]
 
-        for label, value in metrics_items:
+        for label, key in metrics_items:
             ws[f"A{row}"] = label
+            value = _metric_cell(key, financial_metrics)
             ws[f"B{row}"] = value
 
             # Format based on metric type
-            if "$MM" in label:
+            if isinstance(value, str):
+                ws[f"B{row}"].data_type = "s"
+            elif key == "npv":
                 ws[f"B{row}"].number_format = self.CURRENCY_FORMAT
-            elif "MIRR" in label or "IRR" in label:
+            elif key in ("mirr_annual", "irr_annual"):
                 ws[f"B{row}"].number_format = self.PERCENT_FORMAT
             else:
-                ws[f"B{row}"].number_format = self.NUMBER_FORMAT
+                ws[f"B{row}"].number_format = self.YEARS_FORMAT
 
             row += 1
 
@@ -181,10 +238,13 @@ class ExcelReportGenerator:
         for row_idx, row_data in enumerate(cashflow_df.values, start=start_row + 1):
             for col_idx, value in enumerate(row_data, start=1):
                 cell = ws.cell(row=row_idx, column=col_idx)
-                cell.value = value
+                # A missing month is written as words, not an empty cell.
+                cell.value = NOT_EVALUATED if is_missing(value) else value
 
                 # Format based on column name
                 col_name = headers[col_idx - 1]
+                if is_missing(value):
+                    continue
                 if (
                     "usd" in col_name.lower()
                     or "capex" in col_name.lower()
@@ -235,16 +295,28 @@ class ExcelReportGenerator:
         # Data
         row = 4
         total = 0.0
+        counted = 0
         for category, amount in capex_breakdown.items():
             ws[f"A{row}"] = category
-            ws[f"B{row}"] = amount
-            ws[f"B{row}"].number_format = self.CURRENCY_FORMAT
-            total += amount
+            if is_missing(amount):
+                # A missing amount is not a zero and is left out of the total.
+                ws[f"B{row}"] = NOT_EVALUATED
+            else:
+                ws[f"B{row}"] = amount
+                ws[f"B{row}"].number_format = self.CURRENCY_FORMAT
+                total += amount
+                counted += 1
             row += 1
 
-        # Total row
-        ws[f"A{row}"] = "Total CAPEX"
-        ws[f"B{row}"] = total
+        # Total row: says how many categories it covers.
+        n_items = len(capex_breakdown)
+        if counted == n_items:
+            ws[f"A{row}"] = "Total CAPEX"
+        else:
+            ws[f"A{row}"] = (
+                f"Total CAPEX ({coverage_note(counted, n_items, 'categories')})"
+            )
+        ws[f"B{row}"] = total if counted else NOT_EVALUATED
         ws[f"A{row}"].font = Font(bold=True)
         ws[f"B{row}"].font = Font(bold=True)
         ws[f"B{row}"].number_format = self.CURRENCY_FORMAT
@@ -284,10 +356,12 @@ class ExcelReportGenerator:
         for row_idx, row_data in enumerate(production_df.values, start=start_row + 1):
             for col_idx, value in enumerate(row_data, start=1):
                 cell = ws.cell(row=row_idx, column=col_idx)
-                cell.value = value
+                cell.value = NOT_EVALUATED if is_missing(value) else value
 
                 # Format numbers
                 col_name = headers[col_idx - 1]
+                if is_missing(value):
+                    continue
                 if "bbl" in col_name.lower() or "volume" in col_name.lower():
                     cell.number_format = self.NUMBER_FORMAT
 
@@ -326,23 +400,30 @@ def format_financial_summary(financial_metrics: Dict[str, float]) -> pd.DataFram
     """
     data = []
 
+    def money(x):
+        return format_amount(x, decimals=2)
+
+    def oil(x):
+        return format_amount(x, prefix="", decimals=1)
+
     metric_display = {
-        "npv": ("NPV (10% discount) $MM", lambda x: f"${x:,.2f}"),
-        "mirr_annual": ("MIRR (Annual)", lambda x: f"{x:.2%}"),
-        "irr_annual": ("IRR (Annual)", lambda x: f"{x:.2%}"),
-        "payback_years": ("Payback Period (years)", lambda x: f"{x:.1f}"),
-        "total_capex": ("Total CAPEX $MM", lambda x: f"${x:,.2f}"),
-        "total_opex": ("Total OPEX $MM", lambda x: f"${x:,.2f}"),
-        "cumulative_production": ("Cumulative Oil (MMBO)", lambda x: f"{x:,.1f}"),
+        "npv": (_npv_label(financial_metrics), money),
+        "mirr_annual": ("MIRR (Annual)", lambda x: format_rate(x, decimals=2)),
+        "irr_annual": ("IRR (Annual)", lambda x: format_rate(x, decimals=2)),
+        "payback_years": ("Payback Period (years)", lambda x: format_payback(x)),
+        "total_capex": ("Total CAPEX $MM", money),
+        "total_opex": ("Total OPEX $MM", money),
+        "cumulative_production": ("Cumulative Oil (MMBO)", oil),
     }
 
     for key, (label, formatter) in metric_display.items():
         if key in financial_metrics:
+            value = _metric_cell(key, financial_metrics)
             data.append(
                 {
                     "Metric": label,
                     "Value": financial_metrics[key],
-                    "Formatted": formatter(financial_metrics[key]),
+                    "Formatted": value if isinstance(value, str) else formatter(value),
                 }
             )
 

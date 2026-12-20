@@ -765,6 +765,15 @@ class WellProductionDashboard(DashboardBuilder):
             capex=0,  # Would need capex data
         )
 
+        # No CAPEX figure is supplied: payback and ROI computed against an
+        # assumed zero CAPEX read as an immediate payback (0.0) and are not
+        # evaluated (PRO-123).
+        metrics["payback_period"] = None
+        metrics["roi"] = None
+        metrics["not_evaluated"] = {
+            "payback_period": "capex not supplied",
+            "roi": "capex not supplied",
+        }
         metrics["npv"] = npv
         metrics["total_revenue"] = total_revenue
         metrics["total_opex"] = total_opex

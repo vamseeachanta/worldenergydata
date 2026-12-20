@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from worldenergydata.common.config_keys import refuse_unknown_keys
+from worldenergydata.common.result_display import metric_status
 from worldenergydata.fdas.api import EconomicsQuery
 
 # Top-level keys of the workflow file; the engine checks them before it
@@ -38,6 +39,29 @@ _SENSITIVITY = {
     "price_multipliers",
     "rate_multipliers",
 }
+
+
+def _metric_statuses(metrics: dict[str, Any]) -> dict[str, str]:
+    """Say whether each headline metric was evaluated, and why not (PRO-123).
+
+    The CSV leaves an undefined number empty and the JSON writes null; the
+    status keeps "IRR does not exist" and "payback not reached" from reading
+    as a blank or a zero.
+    """
+    return {
+        "npv": metric_status("npv", metrics.get("npv"), metrics.get("npv_error")),
+        "irr": metric_status(
+            "irr", metrics.get("irr_annual"), metrics.get("irr_error")
+        ),
+        "mirr": metric_status(
+            "mirr",
+            metrics.get("mirr_annual"),
+            metrics.get("mirr_error") or "cash flows need both signs",
+        ),
+        "payback": metric_status(
+            "payback", metrics.get("payback_years"), metrics.get("payback_error")
+        ),
+    }
 
 
 class FDAS:
@@ -102,9 +126,11 @@ class FDAS:
                 "count": int(len(cashflows)),
             },
             "metrics": self._json_safe(metrics),
+            "metric_status": _metric_statuses(metrics),
         }
         summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
+        status = _metric_statuses(metrics)
         metrics_row = {
             "field_name": field.get("name", ""),
             "period": period,
@@ -114,6 +140,7 @@ class FDAS:
             "irr_annual": metrics["irr_annual"],
             "mirr_annual": metrics["mirr_annual"],
             "payback_years": metrics["payback_years"],
+            **{f"{name}_status": text for name, text in status.items()},
         }
         pd.DataFrame([metrics_row]).to_csv(metrics_path, index=False)
 
@@ -153,6 +180,7 @@ class FDAS:
                     discount_rate=discount_rate,
                     period=period,
                 )
+                status = _metric_statuses(metrics)
                 rows.append(
                     {
                         "price_multiplier": float(price_multiplier),
@@ -161,6 +189,8 @@ class FDAS:
                         "npv": metrics["npv"],
                         "irr_annual": metrics["irr_annual"],
                         "payback_years": metrics["payback_years"],
+                        "irr_status": status["irr"],
+                        "payback_status": status["payback"],
                     }
                 )
 

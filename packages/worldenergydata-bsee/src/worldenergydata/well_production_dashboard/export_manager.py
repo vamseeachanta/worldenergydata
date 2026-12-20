@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from worldenergydata.common.result_display import coverage_note
+
 # Import comprehensive report exporters
 try:
     # Import verification components
@@ -759,12 +761,15 @@ class WellDashboardExportManager:
 
     def _create_summary(self, dashboard_data: Dict[str, Any]) -> Dict[str, Any]:
         """Create summary section for export"""
+        # Without data the totals are not evaluated (None), not zero; a total
+        # that skips rows without a figure says how many (PRO-123).
         summary = {
             "report_date": datetime.now().isoformat(),
             "total_wells": 0,
-            "total_production_oil": 0,
-            "total_production_gas": 0,
-            "average_quality_score": 0,
+            "total_production_oil": None,
+            "total_production_gas": None,
+            "average_quality_score": None,
+            "coverage": {},
         }
 
         if "well_data" in dashboard_data and isinstance(
@@ -773,14 +778,19 @@ class WellDashboardExportManager:
             df = dashboard_data["well_data"]
             summary["total_wells"] = len(df)
 
-            if "oil_production" in df.columns:
-                summary["total_production_oil"] = df["oil_production"].sum()
-
-            if "gas_production" in df.columns:
-                summary["total_production_gas"] = df["gas_production"].sum()
-
-            if "quality_score" in df.columns:
-                summary["average_quality_score"] = df["quality_score"].mean()
+            for column, key, how in (
+                ("oil_production", "total_production_oil", "sum"),
+                ("gas_production", "total_production_gas", "sum"),
+                ("quality_score", "average_quality_score", "mean"),
+            ):
+                if column not in df.columns:
+                    continue
+                counted = int(df[column].notna().sum())
+                if counted:
+                    summary[key] = getattr(df[column], how)()
+                summary["coverage"][column] = coverage_note(
+                    counted, len(df), "rows"
+                )
 
         return summary
 

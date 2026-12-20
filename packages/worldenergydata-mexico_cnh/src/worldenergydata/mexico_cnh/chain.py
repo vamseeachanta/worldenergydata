@@ -50,7 +50,7 @@ def run_chain(
         "economics": "NOT_EVALUATED",
     }
     reasons = {
-        "production": "Workbook schema and units are validated; missing values are retained.",
+        "production": _production_reason(observed.production),
         "fdas_inputs": production_reason,
         "freshness": "Source vintage is retained; no current-use freshness criterion is supplied.",
         "concept_screening": "Water depth, reserves and development metadata are required.",
@@ -58,6 +58,25 @@ def run_chain(
         " The shared fiscal engine does not establish complete Mexico taxation.",
     }
     return ChainResult(checks, bundle, _render_report(observed, checks, reasons))
+
+
+def _production_reason(frame) -> str:
+    """State the schema criterion and how many published volumes are blank."""
+    records = len(frame)
+    blanks = [
+        f"{int(frame[column].isna().sum())} {label}"
+        for column, label in (("oil_bbl", "oil"), ("gas_mcf", "gas"))
+        if column in frame and frame[column].isna().any()
+    ]
+    missing = (
+        "blank volumes not established: " + ", ".join(blanks)
+        if blanks
+        else "no blank oil or gas volumes"
+    )
+    return (
+        "Workbook schema and units are validated; missing values are retained "
+        f"({records} field-month records; {missing})."
+    )
 
 
 def _render_report(observed, checks, reasons):

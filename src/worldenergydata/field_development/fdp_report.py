@@ -21,6 +21,7 @@ engine's recommendation.
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from worldenergydata.field_development.block import render_block_diagram
@@ -64,7 +65,16 @@ def _esc(s: object) -> str:
 
 
 def _fmt(v: object, suffix: str = "") -> str:
-    return f"{v}{suffix}" if v is not None else "—"
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return "—"
+    return f"{v}{suffix}"
+
+
+def _result(v: object, suffix: str = "") -> str:
+    """An engine result that was not evaluated says so, not a bare dash (PRO-123)."""
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return "Not evaluated"
+    return f"{v}{suffix}"
 
 
 def _param_cards(c: FieldConcept) -> str:
@@ -112,13 +122,19 @@ def _shortlist_table(ranked, actual: Optional[ConceptType]) -> str:
 def _economics_block(economics, enriched, actuals: Optional[dict]) -> str:
     e = economics
     out = ['<div><h2>Economics & execution (engine estimate)</h2><div class="cards">']
+    # The NPV card names its discount rate: the value depends on it (PRO-123).
+    rate = (
+        f" at {e.discount_rate * 100:g}% a year"
+        if e.discount_rate is not None and e.npv_mm is not None
+        else ""
+    )
     out.append(
         f'<div class="card"><div class="k">Dev system</div>'
         f'<div class="v">{_esc(e.dev_system or "—")}</div></div>'
         f'<div class="card"><div class="k">Est. CAPEX</div>'
-        f'<div class="v">{_fmt(e.capex_mm, " $MM")}</div></div>'
-        f'<div class="card"><div class="k">Undeclined oil-price proxy NPV</div>'
-        f'<div class="v">{_fmt(e.npv_mm, " $MM")}</div></div>'
+        f'<div class="v">{_result(e.capex_mm, " $MM")}</div></div>'
+        f'<div class="card"><div class="k">Undeclined oil-price proxy NPV{rate}</div>'
+        f'<div class="v">{_result(e.npv_mm, " $MM")}</div></div>'
     )
     # Vessel feasibility from the top enriched concept.
     if enriched:
@@ -167,8 +183,8 @@ def _cost_comparison_table(concept: FieldConcept, ranked) -> str:
         cls = ' class="pick"' if is_actual else ""
         rows.append(
             f"<tr{cls}><td>{_esc(ct.value)}{' ★' if is_actual else ''}</td>"
-            f"<td>{_fmt(est.capex_mm, ' $MM')}</td>"
-            f"<td>{_fmt(est.annual_opex_mm, ' $MM/yr')}</td>"
+            f"<td>{_result(est.capex_mm, ' $MM')}</td>"
+            f"<td>{_result(est.annual_opex_mm, ' $MM/yr')}</td>"
             f"<td>{est.capex_adjustment:g}×</td>"
             f"<td>{est.opex_factor:g}×</td>"
             f"<td>{_esc(est.note) if est.note else ''}</td></tr>"
@@ -217,8 +233,15 @@ def build_fdp_html(
                 "tree_type": ranked[0].tree_type,
             }
         )
+    assumed_wells = ""
     if not arch.num_wells:
         arch = arch.model_copy(update={"num_wells": concept.num_wells or 4})
+        if not concept.num_wells:
+            # The drawing needs a count; say it is not the field's (PRO-123).
+            assumed_wells = (
+                '<p class="sub">Schematic: well count not stated; '
+                "4 wells drawn for illustration.</p>"
+            )
     block_svg = render_block_diagram(arch)
     layout_svg = render_layout(arch)
 
@@ -245,7 +268,7 @@ this field (where known).</p></div>
 {_economics_block(economics, enriched, actuals)}
 {_cost_comparison_table(concept, ranked)}
 <h2>Architecture &amp; layout ({_esc(arch.concept_type.value if arch.concept_type else "—")})</h2>
-<div class="viz">
+{assumed_wells}<div class="viz">
 <figure>{block_svg}<figcaption>Subsea architecture block diagram</figcaption></figure>
 <figure>{layout_svg}<figcaption>{_esc(layout_caption(arch))}</figcaption></figure>
 </div>

@@ -97,8 +97,8 @@ def test_normalize_production_frame_handles_official_pdq_aliases():
     assert normalized.loc[0, "gas_mcf"] == 1000.0
     assert normalized.loc[0, "condensate_bbl"] == 5.0
     assert normalized.loc[0, "water_bbl"] == 20.0
-    # PRO-116: gas BOE is not evaluated (no basis named for 0.1714).
-    assert pd.isna(normalized.loc[0, "boe"])
+    # PRO-127: gas Mcf at 6 Mcf/boe (reporting convention): 100 + 5 + 1000 / 6.
+    assert normalized.loc[0, "boe"] == pytest.approx(100.0 + 5.0 + 1000.0 / 6.0)
 
 
 def test_normalize_production_frame_handles_rrc_lease_cycle_dsv_aliases():
@@ -131,8 +131,8 @@ def test_normalize_production_frame_handles_rrc_lease_cycle_dsv_aliases():
     assert normalized.iloc[0]["oil_bbl"] == 100.0
     assert normalized.iloc[0]["gas_mcf"] == 1050.0
     assert normalized.iloc[0]["condensate_bbl"] == 5.0
-    # PRO-116: gas BOE is not evaluated (no basis named for 0.1714).
-    assert pd.isna(normalized.iloc[0]["boe"])
+    # PRO-127: gas-well plus casinghead Mcf at 6 Mcf/boe: 100 + 5 + 1050 / 6.
+    assert normalized.iloc[0]["boe"] == pytest.approx(100.0 + 5.0 + 1050.0 / 6.0)
 
 
 def test_normalize_production_frame_marks_missing_official_metrics_unavailable():
@@ -179,9 +179,9 @@ def test_build_production_atlas_computes_field_metrics_deterministically():
     assert spraberry["cumulative_gas_mcf"] == 1500.0
     assert spraberry["cumulative_condensate_bbl"] == 15.0
     assert spraberry["cumulative_water_bbl"] == 50.0
-    # PRO-116: BOE that would include gas is not evaluated; months, activity
-    # and the other peaks follow reported oil, gas and condensate volumes.
-    assert pd.isna(spraberry["cumulative_boe"])
+    # PRO-127: 300 + 15 + 1500 / 6 = 565 boe (0.1714 gave 572.1).
+    assert spraberry["cumulative_boe"] == pytest.approx(300.0 + 15.0 + 1500.0 / 6.0)
+    assert spraberry["boe_basis"] == "reporting convention, 6 Mcf/boe"
     assert spraberry["first_production_month"] == "2023-01"
     assert spraberry["last_production_month"] == "2023-02"
     assert bool(spraberry["still_producing"]) is True
@@ -191,10 +191,11 @@ def test_build_production_atlas_computes_field_metrics_deterministically():
     assert spraberry["operator_count"] == 2
     assert spraberry["well_count_peak"] == 3
     assert spraberry["peak_oil_bbl"] == 200.0
-    assert pd.isna(spraberry["peak_boe"])
-    # Ranking operators by BOE needs the gas factor, so it is not evaluated.
-    assert spraberry["top_operator_number"] == ""
-    assert pd.isna(spraberry["top_operator_share"])
+    assert spraberry["peak_boe"] == pytest.approx(200.0 + 10.0 + 500.0 / 6.0)
+    assert spraberry["top_operator_number"] == "300002"
+    assert spraberry["top_operator_share"] == pytest.approx(
+        (200.0 + 10.0 + 500.0 / 6.0) / (300.0 + 15.0 + 1500.0 / 6.0)
+    )
 
 
 def test_build_production_atlas_marks_unavailable_metrics_as_null():

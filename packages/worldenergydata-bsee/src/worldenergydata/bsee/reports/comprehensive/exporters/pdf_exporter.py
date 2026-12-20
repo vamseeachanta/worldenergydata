@@ -28,6 +28,13 @@ try:
 except ImportError:
     MATPLOTLIB_AVAILABLE = False
 
+from worldenergydata.bsee.reports._verdicts import (
+    fmt_money,
+    fmt_payback_years,
+    is_rate_or_period_key,
+    undefined_label,
+)
+
 from .base import ExportConfig, ExportFormat, ExportResult, ReportExporter
 
 
@@ -547,11 +554,19 @@ class PDFExporter(ReportExporter):
 
         for key, value in financial_data.items():
             formatted_key = key.replace("_", " ").title()
-            formatted_value = (
-                self._format_currency(value)
-                if isinstance(value, (int, float, Decimal))
-                else str(value)
-            )
+            # Missing / undefined results get words, rates and periods are not
+            # money, and a loss keeps its sign (PRO-123).
+            label = undefined_label(key, value)
+            if label is not None:
+                formatted_value = label
+            elif isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+                formatted_value = str(value)
+            elif "payback" in key.lower():
+                formatted_value = fmt_payback_years(value)
+            elif is_rate_or_period_key(key):
+                formatted_value = f"{float(value):,.4g}"
+            else:
+                formatted_value = fmt_money(value, decimals=2)
             html += f"""
             <tr>
                 <td><strong>{formatted_key}</strong></td>

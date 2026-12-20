@@ -43,26 +43,41 @@ class EconomicMetricsCalculator:
         return net_present_value(cash_flows, discount_rate)
 
     def calculate_irr(self, cash_flows: np.ndarray) -> float:
-        """Calculate Internal Rate of Return; 0.0 when there is no unique one."""
+        """Calculate Internal Rate of Return; NaN when there is no unique one.
+
+        NaN is the documented "does not exist" sentinel; the former 0.0 read
+        as a 0 % return (PRO-123). A missing (NaN) cash flow also gives NaN.
+        """
+        flows = np.asarray(cash_flows, dtype=float)
+        if not np.all(np.isfinite(flows)):
+            return float("nan")
         try:
-            return internal_rate_of_return(cash_flows)
-        except ValueError:
-            return 0.0
+            return internal_rate_of_return(flows)
+        except (ValueError, np.linalg.LinAlgError):
+            return float("nan")
 
     def calculate_payback_period(self, cash_flows: np.ndarray) -> float:
-        """Calculate payback period in periods."""
-        cumulative = np.cumsum(cash_flows)
+        """Calculate payback period in periods.
+
+        Returns +inf when the cumulative cash flow never turns positive (the
+        former series length read as a payback reached at the last period)
+        and NaN when a cash flow is missing (PRO-123).
+        """
+        flows = np.asarray(cash_flows, dtype=float)
+        if not np.all(np.isfinite(flows)):
+            return float("nan")
+        cumulative = np.cumsum(flows)
         positive_indices = np.where(cumulative > 0)[0]
 
         if len(positive_indices) == 0:
-            return float(len(cash_flows))  # Never pays back
+            return float("inf")  # Never pays back
 
         payback_index = positive_indices[0]
 
         # Interpolate for fractional period
         if payback_index > 0:
             prev_cumulative = cumulative[payback_index - 1]
-            current_flow = cash_flows[payback_index]
+            current_flow = flows[payback_index]
             fraction = -prev_cumulative / current_flow
             return float(payback_index - 1 + fraction)
 

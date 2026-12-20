@@ -14,6 +14,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from worldenergydata.common.logging import get_logger
+from worldenergydata.common.result_display import NOT_EVALUATED, is_missing
 
 logger = get_logger(__name__)
 
@@ -45,6 +46,10 @@ class PlotlyReportGenerator:
             value: Statistic value
             unit: Optional unit of measurement
         """
+        # A missing or blank value reads "not evaluated" with no unit, never
+        # "None", "nan" or an empty card (PRO-123).
+        if is_missing(value) or (isinstance(value, str) and not value.strip()):
+            value, unit = NOT_EVALUATED, ""
         self.summary_stats[label] = {"value": value, "unit": unit}
 
     def add_line_plot(
