@@ -311,11 +311,24 @@ class DatasetGenerator:
             # Merge production with field data
             df = _enrich_fields(production_data, field_data)
 
-            # Convert date columns
+            # Convert date columns.  PRO-140: an unreadable (non-blank) date
+            # became NaT without a message; it is counted beside the result.
             date_cols = ["production_date", "production_start", "discovery_date"]
+            unparsed = {}
             for col in date_cols:
                 if col in df.columns:
-                    df[col] = pd.to_datetime(df[col], errors="coerce")
+                    raw = df[col]
+                    df[col] = pd.to_datetime(raw, errors="coerce")
+                    blank = raw.isna() | raw.astype(str).str.strip().eq("")
+                    bad = int((df[col].isna() & ~blank).sum())
+                    if bad:
+                        unparsed[col] = bad
+            df.attrs["unparsed_values"] = unparsed
+            if unparsed:
+                logger.warning(
+                    "Unreadable dates set to NaT (rows leave date group-bys): %s",
+                    unparsed,
+                )
 
             # Add time-based features
             if "production_date" in df.columns:
@@ -516,12 +529,24 @@ class DatasetGenerator:
                     else:
                         agg_funcs[col] = ["count", "nunique"]
 
-            # Calculate grouped statistics
+            # Calculate grouped statistics.  PRO-140: rows with a missing group
+            # key are dropped by the group-by; they are counted beside it.
+            missing_key = df[group_cols].isna().any(axis=1)
             summary = df.groupby(group_cols).agg(agg_funcs)
 
             # Flatten column names
             summary.columns = ["_".join(col).strip() for col in summary.columns.values]
             summary.reset_index(inplace=True)
+            summary.attrs["dropped_rows"] = {
+                "rows": int(missing_key.sum()),
+                "reason": f"missing group key in {group_cols}",
+            }
+            if missing_key.any():
+                logger.warning(
+                    "Summary statistics left out %d row(s) with a missing key in %s",
+                    int(missing_key.sum()),
+                    group_cols,
+                )
 
             logger.info(f"Created summary statistics with {len(summary)} groups")
             return summary

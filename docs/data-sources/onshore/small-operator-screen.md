@@ -178,7 +178,7 @@ columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 
 | Screen input | OGOR-A column(s) and rule |
 | --- | --- |
-| `well_key` | `API_WELL_NUMBER`; completions in a month are summed. A repeated API + completion + month is rejected. |
+| `well_key` | `API_WELL_NUMBER`; completions and producing intervals in a month are summed. An exact copy of a record is dropped and counted; the same record (lease, API, completion, month, producing interval, unit agreement and suffix, product code) with different values is rejected (PRO-140). |
 | `production[].oil_bbl` | `MON_O_PROD_VOL` (stock-tank barrels per month). A blank value means missing and an unreported month is absent. Rows after `as_of` are dropped. |
 | well selection | Any row at or before `as_of` with `PRODUCT_CODE` in `products` (default `O`). That well's other rows, such as shut-in zeros coded `U`, are kept so idle months stay visible. |
 | `operator_no`, `operator_name` | From the latest row at or before `as_of`, as reported. They are not reconciled across mergers or name changes. |

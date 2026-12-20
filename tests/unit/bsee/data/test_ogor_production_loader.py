@@ -180,7 +180,11 @@ def test_to_runner_schema_strips_quotes_and_whitespace():
 
 @unit
 def test_load_all_fields_production_concats_year_range(tmp_path):
-    _write_corrupted_bin(tmp_path / "ogora2023delimit.bin")
+    # Each year file holds its own months (an identical record in two files
+    # is an exact duplicate and is dropped, PRO-140).
+    rows_2023 = _canonical_rows()
+    rows_2023[1][2] = 202302
+    _write_corrupted_bin(tmp_path / "ogora2023delimit.bin", rows_2023)
     _write_corrupted_bin(tmp_path / "ogora2024delimit.bin")
 
     df = load_all_fields_production(data_dir=tmp_path, start_year=2023, end_year=2024)

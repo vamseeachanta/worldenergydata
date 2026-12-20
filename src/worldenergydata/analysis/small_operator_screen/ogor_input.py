@@ -18,6 +18,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.data.production_duplicates import (
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
     OGOR_COLUMN_NAMES,
 )
@@ -26,7 +30,12 @@ OGOR_SOURCE = "BSEE OGOR-A monthly production by completion (public)"
 
 
 def read_ogor_csv(paths: list[Path] | Path) -> pd.DataFrame:
-    """Read headerless OGOR-A delimited extracts as text, keeping leading zeros."""
+    """Read headerless OGOR-A delimited extracts as text, keeping leading zeros.
+
+    An exact copy of a record across or within the files is dropped and counted
+    in ``attrs["duplicate_rows_dropped"]``; the same OGOR-A record key with
+    different values raises ``DuplicateProductionError`` (PRO-140).
+    """
     if isinstance(paths, (str, Path)):
         paths = [paths]
     frames = [
@@ -39,7 +48,9 @@ def read_ogor_csv(paths: list[Path] | Path) -> pd.DataFrame:
         )
         for path in paths
     ]
-    return pd.concat(frames, ignore_index=True)
+    return check_production_duplicates(
+        pd.concat(frames, ignore_index=True), OGOR_RECORD_KEY, source="OGOR-A extract"
+    )
 
 
 def _clean(value: object) -> str:
@@ -88,8 +99,13 @@ def screen_data_from_ogor(
     missing = set(OGOR_COLUMN_NAMES) - set(frame.columns)
     if missing:
         raise ValueError(f"OGOR frame lacks columns: {sorted(missing)}")
+    # PRO-140: one completion can report several producing intervals in a
+    # month, so (API, completion, month) is not a record key.  Exact copies
+    # are dropped; the same OGOR-A record key with different values raises.
+    frame = check_production_duplicates(
+        frame, OGOR_RECORD_KEY, source="OGOR-A screen input"
+    )
     cutoff = as_of.replace("-", "")
-    seen: set[tuple[str, str, str]] = set()
     volumes: dict[str, dict[str, float | None]] = defaultdict(dict)
     latest: dict[str, tuple[str, str, str]] = {}
     fields: dict[str, set[str]] = defaultdict(set)
@@ -101,10 +117,6 @@ def screen_data_from_ogor(
         month = _month(record["PRODUCTION_DATE"])
         if not api or month.replace("-", "") > cutoff:
             continue
-        completion = _clean(record["COMPLETION_NAME"])
-        if (api, completion, month) in seen:
-            raise ValueError(f"duplicate OGOR record {api} {completion} {month}")
-        seen.add((api, completion, month))
         oil = _volume(record["MON_O_PROD_VOL"])
         previous = volumes[api].get(month, 0.0)
         volumes[api][month] = (
