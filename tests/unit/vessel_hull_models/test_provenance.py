@@ -91,6 +91,8 @@ def test_to_csv_is_stable() -> None:
     assert to_csv(rows) == to_csv(build_rows(DATA))
 
 
-@pytest.mark.parametrize("name", ["INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER])
+@pytest.mark.parametrize(
+    "name", ["INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER]
+)
 def test_descriptions_are_not_listed_as_data(name: str) -> None:
     assert name not in {r["path"] for r in build_rows(DATA)}
