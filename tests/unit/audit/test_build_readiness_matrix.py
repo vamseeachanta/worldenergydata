@@ -180,3 +180,22 @@ def test_empty_registry_is_refused(builder):
         builder.build_matrix(
             INVENTORY, COLLECT, "COMMAND_FAMILIES = {}\n", SCHEDULER, date="2026-12-20"
         )
+
+
+def test_clean_summary_with_deselected_tests_is_accepted(builder):
+    listing = COLLECT.replace(
+        "6 tests collected in 0.1s", "6/7 tests collected (1 deselected) in 0.1s"
+    )
+    matrix = builder.build_matrix(
+        INVENTORY, listing, REGISTRY, SCHEDULER, date="2026-12-20"
+    )
+    assert matrix["evidence"]["tests_collected_total"] == 6
+
+
+def test_deselected_summary_with_errors_is_refused(builder):
+    listing = COLLECT.replace(
+        "6 tests collected in 0.1s",
+        "6/7 tests collected (1 deselected), 1 error in 0.1s",
+    )
+    with pytest.raises(ValueError, match="collection errors"):
+        builder.build_matrix(INVENTORY, listing, REGISTRY, SCHEDULER, date="2026-12-20")
