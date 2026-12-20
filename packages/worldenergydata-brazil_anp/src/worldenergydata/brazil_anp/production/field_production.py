@@ -62,8 +62,14 @@ class FieldProductionAggregator:
         if field_data.empty:
             raise ValueError(f"No production records for field {field_name!r}")
 
+        oil = field_data["oil_bbl"]
+        reported = int(oil.notna().sum())
         return {
-            "total_oil_bbl": field_data["oil_bbl"].sum(),
+            # Unknown months are left out of the total and counted; with no
+            # reported month the total is NaN, not 0 (PRO-123).
+            "total_oil_bbl": oil.sum(min_count=1),
+            "oil_months_reported": reported,
+            "oil_months_missing": len(field_data) - reported,
             "avg_daily_rate": field_data["oil_bbl_per_day"].mean(),
             "max_water_cut": field_data["water_cut"].max(),
             "total_months": len(field_data),

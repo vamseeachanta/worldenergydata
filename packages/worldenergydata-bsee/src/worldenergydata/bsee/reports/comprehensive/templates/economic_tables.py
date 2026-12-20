@@ -8,6 +8,24 @@ from typing import Any, Dict
 import numpy as np
 import numpy_financial as npf
 
+from worldenergydata.bsee.reports._verdicts import (
+    IRR_NOT_ESTABLISHED,
+    fmt_money,
+    is_missing,
+)
+
+
+def _npv_cell(value: float) -> str:
+    """NPV cell: signed amount; missing reads 'not evaluated' without a colour."""
+    if is_missing(value) or not np.isfinite(value):
+        color = "inherit"
+    else:
+        color = "green" if value > 0 else "red"
+    return (
+        '<td style="border: 1px solid #ccc; padding: 8px; text-align: right; '
+        f'color: {color};">{fmt_money(value)}</td>'
+    )
+
 
 def generate_sensitivity_analysis_tables(
     economic_context: Dict[str, Any],
@@ -59,9 +77,9 @@ def generate_sensitivity_analysis_tables(
 
         try:
             irr = npf.irr(cash_flows)
-            irr_percent = f"{irr:.1%}" if not np.isnan(irr) else "N/A"
+            irr_percent = f"{irr:.1%}" if np.isfinite(irr) else IRR_NOT_ESTABLISHED
         except Exception:
-            irr_percent = "N/A"
+            irr_percent = IRR_NOT_ESTABLISHED
 
         oil_sensitivity_data.append(
             {
@@ -88,14 +106,12 @@ def generate_sensitivity_analysis_tables(
     """
 
     for row in oil_sensitivity_data:
-        npv_10_color = "green" if row["npv_10"] > 0 else "red"
-        npv_15_color = "green" if row["npv_15"] > 0 else "red"
 
         oil_table_html += f"""
             <tr>
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${row['oil_price']}</td>
-                <td style="border: 1px solid #ccc; padding: 8px; text-align: right; color: {npv_10_color};">${row['npv_10']:,.0f}</td>
-                <td style="border: 1px solid #ccc; padding: 8px; text-align: right; color: {npv_15_color};">${row['npv_15']:,.0f}</td>
+                {_npv_cell(row['npv_10'])}
+                {_npv_cell(row['npv_15'])}
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">{row['irr']}</td>
             </tr>
         """
@@ -136,9 +152,9 @@ def generate_sensitivity_analysis_tables(
 
         try:
             irr = npf.irr(cash_flows)
-            irr_percent = f"{irr:.1%}" if not np.isnan(irr) else "N/A"
+            irr_percent = f"{irr:.1%}" if np.isfinite(irr) else IRR_NOT_ESTABLISHED
         except Exception:
-            irr_percent = "N/A"
+            irr_percent = IRR_NOT_ESTABLISHED
 
         gas_sensitivity_data.append(
             {
@@ -165,14 +181,12 @@ def generate_sensitivity_analysis_tables(
     """
 
     for row in gas_sensitivity_data:
-        npv_10_color = "green" if row["npv_10"] > 0 else "red"
-        npv_15_color = "green" if row["npv_15"] > 0 else "red"
 
         gas_table_html += f"""
             <tr>
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${row['gas_price']:.2f}</td>
-                <td style="border: 1px solid #ccc; padding: 8px; text-align: right; color: {npv_10_color};">${row['npv_10']:,.0f}</td>
-                <td style="border: 1px solid #ccc; padding: 8px; text-align: right; color: {npv_15_color};">${row['npv_15']:,.0f}</td>
+                {_npv_cell(row['npv_10'])}
+                {_npv_cell(row['npv_15'])}
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">{row['irr']}</td>
             </tr>
         """
@@ -232,10 +246,9 @@ def generate_sensitivity_analysis_tables(
                 cash_flows.append(annual_net_cash * decline_factor)
 
             npv = npf.npv(0.10, cash_flows)
-            npv_color = "green" if npv > 0 else "red"
 
             matrix_table_html += f"""
-                <td style="border: 1px solid #ccc; padding: 8px; text-align: right; color: {npv_color};">${npv:,.0f}</td>
+                {_npv_cell(npv)}
             """
 
         matrix_table_html += "</tr>"

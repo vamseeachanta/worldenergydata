@@ -29,6 +29,8 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.cli.verdicts import completion_line
+
 # Initialize console
 console = Console()
 
@@ -265,7 +267,17 @@ def scrape(
                         )
 
                 console.print(results_table)
-                console.print("\n[green]Data scraping completed successfully[/green]")
+                console.print(
+                    completion_line(
+                        "Data scraping",
+                        types_to_scrape,
+                        [
+                            dt
+                            for dt in types_to_scrape
+                            if dt in scraped or any(dt in s for s in scraped)
+                        ],
+                    )
+                )
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:
@@ -441,7 +453,9 @@ def download_open_data(
                         )
 
                 console.print(results_table)
-                console.print("\n[green]Download completed successfully[/green]")
+                console.print(
+                    completion_line("Download", types_to_download, downloaded)
+                )
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:

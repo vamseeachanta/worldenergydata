@@ -15,6 +15,7 @@ import yaml
 
 from worldenergydata.common import get_logger
 from worldenergydata.common.logging import configure_logging
+from worldenergydata.common.result_display import format_amount, format_rate
 
 from .export_manager import ExportConfiguration
 from .well_production import WellDashboardConfig, WellProductionDashboard
@@ -221,15 +222,25 @@ def analyze(ctx, well_ids, start_date, end_date, verify, output):
         }
 
         # Display results
-        click.echo(f"  NPV: ${metrics.get('npv', 0):,.2f}")
-        click.echo(f"  Total Revenue: ${metrics.get('total_revenue', 0):,.2f}")
-        click.echo(f"  Decline Rate: {decline.get('decline_rate', 0):.2%}")
+        # A well without data has no metrics: say so instead of $0.00 (PRO-123).
+        click.echo(f"  NPV: {format_amount(metrics.get('npv'), decimals=2)}")
+        click.echo(
+            "  Total Revenue: "
+            f"{format_amount(metrics.get('total_revenue'), decimals=2)}"
+        )
+        click.echo(
+            "  Decline Rate: "
+            f"{format_rate(decline.get('decline_rate'), decimals=2)}"
+        )
 
         if verify:
-            quality = verification.get("quality_score", 0)
+            quality = verification.get("quality_score")
             status = verification.get("status", "unknown")
             click.echo(f"  Verification Status: {status}")
-            click.echo(f"  Quality Score: {quality:.2f}")
+            click.echo(
+                "  Quality Score: "
+                f"{format_amount(quality, prefix='', decimals=2)}"
+            )
 
     # Save results if output specified
     if output:

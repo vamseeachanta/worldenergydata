@@ -203,6 +203,8 @@ def fiscal_sensitivity(
                 "govt_take_usd",
                 "operator_npv_usd",
                 "effective_govt_take_pct",
+                "oil_months",
+                "oil_months_missing",
             ]
         )
 
@@ -236,10 +238,16 @@ def fiscal_sensitivity(
                 "total_revenue_usd": round(total_revenue, 0),
                 "govt_take_usd": round(total_govt, 0),
                 "operator_npv_usd": round(npv, 0),
-                "effective_govt_take_pct": round(
-                    100.0 * total_govt / total_revenue if total_revenue > 0 else 0.0,
-                    2,
+                # Without revenue the take is not evaluated; 0.0 read as a
+                # field with no government take (PRO-123).
+                "effective_govt_take_pct": (
+                    round(100.0 * total_govt / total_revenue, 2)
+                    if total_revenue > 0
+                    else float("nan")
                 ),
+                # The sums skip months without an oil figure; say how many.
+                "oil_months": int(len(group)),
+                "oil_months_missing": int(group["oil_bbl"].isna().sum()),
             }
         )
 

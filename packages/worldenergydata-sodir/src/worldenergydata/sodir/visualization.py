@@ -443,27 +443,26 @@ class SodirVisualizer:
             ax.set_yscale("log")
             ax.legend()
 
-        elif metric == "production_rate":
-            # Bar chart comparing average production rates
-            categories = ["Oil (MMbbl/yr)", "Gas (BCF/yr)"]
-            sodir_rates = [100, 500]  # Placeholder values
-            bsee_rates = [80, 300]  # Placeholder values
-
-            x = np.arange(len(categories))
-            width = 0.35
-
-            ax.bar(x - width / 2, sodir_rates, width, label="Norway", color="blue")
-            ax.bar(x + width / 2, bsee_rates, width, label="US Gulf", color="orange")
-            ax.set_xlabel("Production Type")
-            ax.set_ylabel("Average Annual Production")
-            ax.set_title("Production Rate Comparison")
-            ax.set_xticks(x)
-            ax.set_xticklabels(categories)
-            ax.legend()
+        else:
+            # PRO-123: production rates (and any metric whose inputs are absent)
+            # are not computed here. The chart formerly drew hard-coded
+            # placeholder bars (Norway 100/500, US Gulf 80/300) as if observed.
+            ax.text(
+                0.5,
+                0.5,
+                f"{metric.replace('_', ' ').title()}: not established\n"
+                "(comparison data not supplied)",
+                ha="center",
+                va="center",
+                transform=ax.transAxes,
+            )
+            ax.set_axis_off()
+            plt.tight_layout()
+            return {"figure": fig, "metric": metric, "status": "not_established"}
 
         plt.tight_layout()
 
-        return {"figure": fig, "metric": metric}
+        return {"figure": fig, "metric": metric, "status": "plotted"}
 
     def export_chart(
         self, chart: Any, filepath: str, format: str = "png", dpi: int = 300
@@ -513,7 +512,8 @@ class SodirVisualizer:
         fig, ax = plt.subplots(figsize=(10, 8))
 
         # Get top fields
-        top_fields = fields_df.nlargest(top_n, rank_by)
+        # Fields without a value are not ranked (a NaN bar labelled "nan").
+        top_fields = fields_df.dropna(subset=[rank_by]).nlargest(top_n, rank_by)
 
         # Create horizontal bar chart
         y_pos = np.arange(len(top_fields))
@@ -524,7 +524,12 @@ class SodirVisualizer:
         ax.set_yticklabels(top_fields["field_name"])
         ax.invert_yaxis()
         ax.set_xlabel(rank_by.replace("_", " ").title())
-        ax.set_title(f'Top {top_n} Fields by {rank_by.replace("_", " ").title()}')
+        # Title states the bars actually drawn; fields without a value are counted.
+        with_value = int(fields_df[rank_by].notna().sum())
+        title = f'Top {len(top_fields)} Fields by {rank_by.replace("_", " ").title()}'
+        if with_value < len(fields_df):
+            title += f" ({len(fields_df) - with_value} of {len(fields_df)} fields without data)"
+        ax.set_title(title)
         ax.grid(axis="x", alpha=0.3)
 
         # Add value labels

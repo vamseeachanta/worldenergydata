@@ -73,22 +73,31 @@ class HatchStatistics:
             Dictionary with consequence statistics
         """
         consequence_counts = Counter()
-        total_fatalities = 0
-        total_injuries = 0
+        reported = {"fatalities": [], "injuries": []}
 
         for incident in incidents:
             consequences = self.analyzer.analyze_consequences(incident)
             for consequence in consequences:
                 consequence_counts[consequence] += 1
 
-            total_fatalities += incident.get("fatalities", 0)
-            total_injuries += incident.get("injuries", 0)
+            for key, values in reported.items():
+                value = incident.get(key)
+                if value is not None and value == value:  # None/absent/NaN: not reported
+                    values.append(value)
+
+        # A missing count is not a zero count. Totals cover only incidents that
+        # report a count and are None when no incident does; the coverage
+        # fields state how many incidents each total leaves out.
+        casualties = {}
+        for key, values in reported.items():
+            casualties[f"total_{key}"] = sum(values) if values else None
+            casualties[f"{key}_reported_incidents"] = len(values)
+            casualties[f"{key}_not_reported_incidents"] = len(incidents) - len(values)
 
         return {
             **dict(consequence_counts),
             "total_incidents": len(incidents),
-            "total_fatalities": total_fatalities,
-            "total_injuries": total_injuries,
+            **casualties,
         }
 
     def get_severity_distribution(

@@ -11,6 +11,13 @@ from typing import Any, Dict, Optional
 
 import pandas as pd
 
+from worldenergydata.common.result_display import (
+    NOT_EVALUATED,
+    format_amount,
+    format_irr,
+    format_payback,
+)
+
 from .views_decline import DeclineCurveAnalyzer
 from .views_financial import EconomicMetricsCalculator
 from .views_production import ProductionChartBuilder
@@ -137,21 +144,44 @@ class WellDetailView:
             if "capex" in economic_data.columns:
                 cash_flows -= economic_data["capex"]
 
-            # NPV
+            # A month without a revenue, opex or capex figure is not a zero
+            # month: the metrics that need it are not evaluated (PRO-123).
+            n_missing = int(cash_flows.isna().sum())
+            missing = (
+                f"{NOT_EVALUATED}: {n_missing} of {len(cash_flows)} periods "
+                "without data"
+            )
+
+            # NPV (signed; a loss reads -$...)
             npv = self.metrics_calculator.calculate_npv(cash_flows.values)
-            section["npv"] = {"value": npv, "formatted": f"${npv:,.0f}"}
+            section["npv"] = {
+                "value": npv,
+                "formatted": format_amount(npv, missing=missing),
+            }
 
-            # IRR
+            # IRR: NaN means no rate exists (or a period is missing)
             irr = self.metrics_calculator.calculate_irr(cash_flows.values)
-            section["irr"] = {"value": irr, "formatted": f"{irr*100:.1f}%"}
+            section["irr"] = {
+                "value": irr,
+                "formatted": (
+                    missing
+                    if n_missing
+                    else format_irr(irr, reason="no unique rate gives NPV = 0")
+                ),
+            }
 
-            # Payback period
+            # Payback period: +inf means never reached within the series
             payback = self.metrics_calculator.calculate_payback_period(
                 cash_flows.values
             )
             section["payback_period"] = {
                 "value": payback,
-                "formatted": f"{payback:.1f} months",
+                "formatted": format_payback(
+                    payback,
+                    unit="months",
+                    horizon=f"{len(cash_flows)} months",
+                    missing=missing,
+                ),
             }
 
         # Waterfall chart
@@ -193,7 +223,8 @@ class WellDetailView:
             latest_verification = latest_verification.to_dict()
 
         status = latest_verification.get("status", "pending")
-        quality_score = latest_verification.get("quality_score", 0.0)
+        # No recorded score is not a zero score (PRO-123).
+        quality_score = latest_verification.get("quality_score")
         timestamp = latest_verification.get("date", datetime.now())
 
         section["current_status"] = self.status_badge.create(
