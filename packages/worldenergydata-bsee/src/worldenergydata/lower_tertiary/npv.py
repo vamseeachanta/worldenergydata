@@ -220,10 +220,20 @@ def summarize_field_financials(
     )
     df["discount_factor"] = 1 / ((1 + monthly_discount) ** df["months_from_first_oil"])
 
-    if "operating_cash_flow" in df.columns:
-        df["operating_cash_flow"] = df["operating_cash_flow"].fillna(0.0)
+    # A month without an operating cash flow is not a zero month: the source row
+    # carries no volume or price for it. The NPV is not evaluated and the result
+    # names the months (PRO-142; main filled them with 0.0).
+    if "operating_cash_flow" not in df.columns:
+        df["operating_cash_flow"] = float("nan")
+    missing = df["operating_cash_flow"].isna()
+    if missing.any():
+        months = ", ".join(df.loc[missing, "date"].dt.strftime("%Y-%m"))
+        npv_status = (
+            "not evaluated: operating cash flow missing in "
+            f"{int(missing.sum())} of {len(df)} months ({months})"
+        )
     else:
-        df["operating_cash_flow"] = 0.0
+        npv_status = "evaluated"
     df["pv_cash_flow"] = df["operating_cash_flow"] * df["discount_factor"]
 
     total_oil = df.get("oil_bbl", pd.Series(0.0)).sum()
@@ -231,8 +241,8 @@ def summarize_field_financials(
     total_revenue = df.get("total_revenue", pd.Series(0.0)).sum()
     total_royalty = df.get("royalty", pd.Series(0.0)).sum()
     total_opex = df.get("opex", pd.Series(0.0)).sum()
-    total_ocf = df.get("operating_cash_flow", pd.Series(0.0)).sum()
-    npv_operations = df["pv_cash_flow"].sum()
+    total_ocf = df["operating_cash_flow"].sum(skipna=False)
+    npv_operations = df["pv_cash_flow"].sum(skipna=False)
 
     boe = total_oil + total_gas / MCF_PER_BOE_REPORTING
 
@@ -257,4 +267,5 @@ def summarize_field_financials(
         "NPV Operations ($MM)": npv_operations_mm,
         "NPV Project ($MM)": npv_project_mm,
         "PI": profitability_index,
+        "NPV Status": npv_status,
     }

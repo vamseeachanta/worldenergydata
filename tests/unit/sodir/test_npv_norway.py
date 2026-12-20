@@ -212,4 +212,5 @@ class TestNorwayNPVCalculator:
     def test_profitability_index_zero_capex(self):
         cf = pd.Series([100, 200, 300])
         pi = self.calculator._calculate_profitability_index(cf, 0)
-        assert pi == 0
+        # PV / 0 is undefined; this test expected 0 (PRO-142).
+        assert pi is None

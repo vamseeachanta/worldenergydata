@@ -576,10 +576,14 @@ class NorwayNPVCalculator:
 
     def _calculate_profitability_index(
         self, cash_flows: pd.Series, total_capex: float
-    ) -> float:
-        """Calculate profitability index (PI)"""
+    ) -> float | None:
+        """Calculate profitability index (PI); None without capital expenditure.
+
+        PI = PV(benefits) / CAPEX is undefined at zero CAPEX; main returned 0,
+        which read as no value per dollar invested (PRO-142).
+        """
         if total_capex == 0:
-            return 0
+            return None
 
         # Keep each positive flow in its own year: selecting the positive flows
         # alone re-indexed them from year 0 (PRO-97: PI 21 % high for two
@@ -592,15 +596,21 @@ class NorwayNPVCalculator:
 
     def _calculate_breakeven_price(
         self, production_profile: pd.DataFrame, cash_flows: pd.DataFrame
-    ) -> float:
-        """Calculate breakeven oil price (simplified)"""
+    ) -> float | None:
+        """Calculate breakeven oil price (simplified); None without oil.
+
+        Cost per barrel is undefined with no oil volume (or no oil column);
+        main returned 0 USD/bbl, which read as profitable at any price (PRO-142).
+        """
         # This is a simplified calculation
         # A more sophisticated approach would use iteration
 
-        total_oil = production_profile.get("oil_production_mmbbl", pd.Series([0])).sum()
+        if "oil_production_mmbbl" not in production_profile:
+            return None
+        total_oil = production_profile["oil_production_mmbbl"].sum()
 
         if total_oil == 0:
-            return 0
+            return None
 
         # Calculate total costs (OPEX + CAPEX + taxes at current price)
         total_costs = (

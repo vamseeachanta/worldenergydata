@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common import get_logger
@@ -432,36 +433,41 @@ class FinancialAnalyzer:
         Returns:
             Dictionary with summary metrics
         """
-        total_npv = sum(
-            res.get("metrics", {}).get("npv", 0) for res in development_results.values()
-        )
-
-        total_oil = sum(
-            res.get("metrics", {}).get("total_oil_bbls", 0)
-            for res in development_results.values()
-        )
-
-        total_revenue = sum(
-            res.get("metrics", {}).get("total_revenue", 0)
-            for res in development_results.values()
-        )
-
-        total_capex = sum(
-            res.get("metrics", {}).get("total_capex", 0)
-            for res in development_results.values()
-        )
+        # A development without a figure (failed, or the key absent or NaN) is
+        # not a zero: the total is not evaluated and the developments are named
+        # under ``not_evaluated`` (PRO-142; main summed them as 0).
+        totals: dict[str, float | None] = {}
+        not_evaluated: dict[str, list[str]] = {}
+        for key in ("npv", "total_oil_bbls", "total_revenue", "total_capex"):
+            values, missing = [], []
+            for name, res in development_results.items():
+                value = res.get("metrics", {}).get(key)
+                if value is None or not np.isfinite(value):
+                    missing.append(name)
+                else:
+                    values.append(float(value))
+            label = "total_npv" if key == "npv" else key
+            totals[label] = None if missing else float(sum(values))
+            if missing:
+                not_evaluated[label] = missing
 
         development_count = len(development_results)
         successful_count = sum(
             1 for res in development_results.values() if "error" not in res
         )
 
+        total_npv = totals["total_npv"]
         return {
             "total_npv": total_npv,
-            "total_oil_bbls": total_oil,
-            "total_revenue": total_revenue,
-            "total_capex": total_capex,
+            "total_oil_bbls": totals["total_oil_bbls"],
+            "total_revenue": totals["total_revenue"],
+            "total_capex": totals["total_capex"],
             "development_count": development_count,
             "successful_count": successful_count,
-            "average_npv": total_npv / successful_count if successful_count > 0 else 0,
+            "average_npv": (
+                total_npv / development_count
+                if total_npv is not None and development_count
+                else None
+            ),
+            "not_evaluated": not_evaluated,
         }

@@ -23,7 +23,6 @@ from worldenergydata.metocean.statistics.eva import EVAResult, ExtremeValueAnaly
 from worldenergydata.metocean.statistics.joint_probability import JointModel
 from worldenergydata.metocean.statistics.weather_windows import OperabilityResult
 
-
 NOT_EVALUATED = "NOT_EVALUATED"
 
 
@@ -199,7 +198,9 @@ class MetoceanReport:
         """
         # With no qualifying window the mean window length does not exist;
         # WeatherWindowAnalysis stores 0.0, which must not read as a 0 h mean.
-        if result.total_windows == 0:
+        if result.total_windows is None:
+            mean_window = result.windows_status
+        elif result.total_windows == 0:
             mean_window = (
                 "not established; no window of at least "
                 f"{result.min_window_hours} h below the threshold"
@@ -212,7 +213,11 @@ class MetoceanReport:
                 "Min window (h)": _shown(result.min_window_hours),
                 "Operability (%)": _shown(result.operability_pct, ".1f", "%"),
                 "Mean window (h)": mean_window,
-                "Total windows": _shown(result.total_windows),
+                "Total windows": (
+                    _shown(result.total_windows)
+                    if result.total_windows is not None
+                    else result.windows_status
+                ),
             }
         )
 

@@ -76,15 +76,22 @@ class LaggedCrossCorrelation:
             )
 
         lags = list(range(self.lag_min, self.lag_max + 1))
-        correlations = [crosscorr(observations, incidents, lag) for lag in lags]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            correlations = [
+                float(crosscorr(observations, incidents, lag)) for lag in lags
+            ]
 
-        # Replace NaN correlations with 0
-        correlations = [0.0 if np.isnan(c) else c for c in correlations]
-
-        abs_corrs = [abs(c) for c in correlations]
-        peak_idx = int(np.argmax(abs_corrs))
-        peak_lag = lags[peak_idx]
-        peak_corr = correlations[peak_idx]
+        # A NaN correlation is undefined (a constant series or too little overlap),
+        # not r = 0: it stays NaN and cannot be the peak. With no defined lag the
+        # peak is NaN and its lag None (PRO-142; main replaced NaN with 0.0).
+        defined = [i for i, c in enumerate(correlations) if np.isfinite(c)]
+        if defined:
+            peak_idx = max(defined, key=lambda i: abs(correlations[i]))
+            peak_lag = lags[peak_idx]
+            peak_corr = correlations[peak_idx]
+        else:
+            peak_lag = None
+            peak_corr = float("nan")
 
         return CorrelationResult(
             asset_id=asset_id,
@@ -116,11 +123,12 @@ class LaggedCrossCorrelation:
         while t_end < max_t - pad:
             obs_window = observations.iloc[t_start - pad : t_end + pad]
             inc_window = incidents.iloc[t_start - pad : t_end + pad]
-            row = [
-                crosscorr(obs_window, inc_window, lag)
-                for lag in range(self.lag_min, self.lag_max + 1)
-            ]
-            row = [0.0 if np.isnan(c) else c for c in row]
+            # An undefined correlation stays NaN, not 0 (PRO-142).
+            with np.errstate(divide="ignore", invalid="ignore"):
+                row = [
+                    float(crosscorr(obs_window, inc_window, lag))
+                    for lag in range(self.lag_min, self.lag_max + 1)
+                ]
             results.append(row)
             t_start += step_size
             t_end += step_size

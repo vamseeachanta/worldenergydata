@@ -664,14 +664,20 @@ def _strict_boe_groupby(
     pandas 2.3.3 ``GroupBy.sum`` skips NaN and has no ``skipna`` argument, so
     the not-evaluated rows are counted beside the sum.
     """
-    flagged = frame.assign(_boe_not_evaluated=frame["boe"].isna())
+    strict = [c for c in (*HYDROCARBON_COLUMNS, "boe") if c in aggregation]
+    flags = {f"_{c}_not_evaluated": frame[c].isna() for c in strict}
+    flagged = frame.assign(**flags)
     result = (
         flagged.groupby(columns, as_index=False)
-        .agg({**aggregation, "_boe_not_evaluated": "any"})
+        .agg({**aggregation, **{flag: "any" for flag in flags}})
         .reset_index(drop=True)
     )
-    result.loc[result["_boe_not_evaluated"].astype(bool), "boe"] = float("nan")
-    return result.drop(columns="_boe_not_evaluated")
+    # A blank oil, gas or condensate cell leaves that total not evaluated too
+    # (PRO-142), as a not-evaluated BOE row already did.
+    for column in strict:
+        flag = f"_{column}_not_evaluated"
+        result.loc[result[flag].astype(bool), column] = float("nan")
+    return result.drop(columns=list(flags))
 
 
 def _top_operator_not_evaluated() -> dict[str, object]:
@@ -703,7 +709,8 @@ def _share(numerator: float, denominator: float) -> float:
     if pd.isna(numerator) or pd.isna(denominator):
         return float("nan")
     if not denominator:
-        return 0.0
+        # 0 / 0: with no BOE there is no share, not a share of 0 (PRO-142).
+        return float("nan")
     return min(1.0, max(0.0, float(numerator) / float(denominator)))
 
 
@@ -817,9 +824,9 @@ def _summary_row(
     row.update(
         _metric_columns(
             {
-                "oil_bbl": float(group["oil_bbl"].sum()),
-                "gas_mcf": float(group["gas_mcf"].sum()),
-                "condensate_bbl": float(group["condensate_bbl"].sum()),
+                "oil_bbl": float(group["oil_bbl"].sum(skipna=False)),
+                "gas_mcf": float(group["gas_mcf"].sum(skipna=False)),
+                "condensate_bbl": float(group["condensate_bbl"].sum(skipna=False)),
                 "water_bbl": float(group["water_bbl"].sum()),
                 "well_count": float(group["well_count"].sum()),
                 "boe": cumulative_boe,
@@ -834,20 +841,12 @@ def _monthly_totals(group: pd.DataFrame) -> pd.DataFrame:
     if group.empty or "production_month" not in group:
         return pd.DataFrame(columns=["production_month", *NUMERIC_COLUMNS, "boe"])
     columns = ["oil_bbl", "gas_mcf", "condensate_bbl", "water_bbl", "well_count"]
-    flagged = group.assign(_boe_not_evaluated=group["boe"].isna())
-    monthly = (
-        flagged.groupby("production_month", as_index=False, dropna=False)
-        .agg(
-            {
-                **{column: "sum" for column in columns},
-                "boe": "sum",
-                "_boe_not_evaluated": "any",
-            }
-        )
-        .sort_values("production_month", kind="mergesort")
-    )
-    monthly.loc[monthly["_boe_not_evaluated"].astype(bool), "boe"] = float("nan")
-    return monthly.drop(columns="_boe_not_evaluated")
+    monthly = _strict_boe_groupby(
+        group,
+        ["production_month"],
+        {**{column: "sum" for column in columns}, "boe": "sum"},
+    ).sort_values("production_month", kind="mergesort")
+    return monthly
 
 
 def _positive_months(monthly: pd.DataFrame) -> list[str]:
@@ -916,18 +915,28 @@ def _rename_map(frame: pd.DataFrame) -> dict[str, str]:
 
 
 def _numeric_values(frame: pd.DataFrame, column: str) -> pd.Series:
-    values = frame[column] if column in frame else pd.Series(0.0, index=frame.index)
-    return pd.to_numeric(values, errors="coerce").fillna(0.0)
+    """Volumes of a PDQ column; a blank or unparseable cell is NaN, not 0.
+
+    A column the extract does not carry (an oil-lease cycle has no condensate
+    column) contributes 0. A blank cell in a carried column is not a reported
+    zero, so totals that need it are not evaluated (PRO-142; main used 0.0).
+    """
+    if column not in frame:
+        return pd.Series(0.0, index=frame.index)
+    return pd.to_numeric(frame[column], errors="coerce")
 
 
 def _condensate_values(frame: pd.DataFrame) -> pd.Series:
     """Use the first reported PDQ alias per row, then the canonical barrels."""
     columns = [name for name in ("condensate", "condensate_bbl") if name in frame]
+    if not columns:
+        return pd.Series(0.0, index=frame.index)
     values = pd.Series(index=frame.index, dtype=object)
     for _, alias in frame[columns].items():
         reported = alias.where(alias.map(_text_value).ne(""))
         values = values.where(values.notna(), reported)
-    return pd.to_numeric(values, errors="coerce").fillna(0.0)
+    # No alias reported for the row: not evaluated, not 0 (PRO-142).
+    return pd.to_numeric(values, errors="coerce")
 
 
 def _numeric_values_with_availability(
@@ -1070,8 +1079,10 @@ def _display_value(frame: pd.DataFrame, column: str) -> str:
 def _peak(frame: pd.DataFrame, column: str) -> float:
     if frame.empty or column not in frame:
         return 0.0
-    # A not-evaluated (NaN) BOE month leaves the BOE peak not evaluated.
-    return float(frame[column].max(skipna=column != "boe"))
+    # A not-evaluated (NaN) month leaves the peak not evaluated (PRO-142 adds
+    # oil, gas and condensate to BOE).
+    strict = column in (*HYDROCARBON_COLUMNS, "boe")
+    return float(frame[column].max(skipna=not strict))
 
 
 def _nunique_text(frame: pd.DataFrame, column: str) -> int:
