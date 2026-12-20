@@ -11,6 +11,7 @@ No engineering acceptance tolerance is used: these cases are exactly representab
 import pytest
 
 from worldenergydata.drilling import BatchDrillingEconomics, DrillCampaign, DrillingSite
+from worldenergydata.drilling.batch_economics.economics import NoBreakEvenError
 
 
 @pytest.fixture
@@ -99,10 +100,12 @@ def test_standalone_allocation_argument_is_ignored(calculator, standalone_count)
     assert calculator.mobilization_savings(100.0, 2, standalone_count) == 50.0
 
 
-def test_no_savings_returns_legacy_sentinel(calculator):
+def test_no_savings_is_refused(calculator):
     """M=0, LC=1, R=10, T=20: B=S=N*200 for every N.
 
-    No strict saving exists; 1 is a legacy sentinel, not a financial threshold.
+    No strict saving exists. The former legacy sentinel 1 read as a break-even at
+    one well; it is now refused with the reason (PRO-142).
     Source: pack revision 2 (2026), section 3 and break-even regression gate.
     """
-    assert calculator.break_even_n_wells(0.0, 10.0, 20.0, 1.0) == 1
+    with pytest.raises(NoBreakEvenError):
+        calculator.break_even_n_wells(0.0, 10.0, 20.0, 1.0)

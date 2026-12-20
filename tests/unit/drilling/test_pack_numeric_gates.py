@@ -12,6 +12,7 @@ from worldenergydata.drilling import (
     DrillCampaign,
     DrillingSite,
 )
+from worldenergydata.drilling.batch_economics.economics import NoBreakEvenError
 
 
 def test_c0_campaign_schema():
@@ -65,7 +66,8 @@ def test_c7_break_even_outputs():
     assert calc.break_even_n_wells(20e6, 350e3, 60, 1.0) == 2
     for mobilization in (5e6, 20e6, 50e6):
         assert calc.break_even_n_wells(mobilization, 350e3, 60, 0.85) == 2
-    assert calc.break_even_n_wells(0, 350e3, 60, 1.0) == 1
+    with pytest.raises(NoBreakEvenError):  # was the sentinel 1 (PRO-142)
+        calc.break_even_n_wells(0, 350e3, 60, 1.0)
     assert calc.break_even_n_wells(0, 350e3, 60, 0.85) == 2
 
 
