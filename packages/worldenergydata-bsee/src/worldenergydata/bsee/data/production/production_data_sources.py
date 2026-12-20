@@ -10,7 +10,6 @@ production_from_zip = GetProdDataFromZip()
 
 
 class ProductionDataFromSources:
-
     def __init__(self):
         pass
 
@@ -20,11 +19,9 @@ class ProductionDataFromSources:
         return production_from_zip
 
     def router(self, cfg):
-
         pass
 
     def get_data(self, cfg):
-
         if cfg["data"].get("source") == "csv":
             return cfg, self.get_production_from_csv(cfg)
 
@@ -85,6 +82,12 @@ class ProductionDataFromSources:
             "WATER_PRODUCTION": "MON_WTR_PROD_VOL",
         }
         normalized = df.rename(columns=rename_map).copy()
+        if "MON_O_PROD_VOL" not in normalized.columns:
+            # A defaulted zero oil column would report zero production.
+            raise ValueError(
+                "production CSV has no oil volume column (MON_O_PROD_VOL or "
+                f"OIL_PRODUCTION); columns: {list(df.columns)}"
+            )
 
         defaults = {
             "LEASE_NUMBER": "",
@@ -121,8 +124,18 @@ class ProductionDataFromSources:
             "MON_WTR_PROD_VOL",
             "INJECTION_VOLUME",
         ]:
-            normalized[column] = pd.to_numeric(normalized[column], errors="coerce")
-            normalized[column] = normalized[column].fillna(0)
+            raw = normalized[column]
+            text = raw.map(lambda v: v.strip() if isinstance(v, str) else v)
+            blank = text.isna() | text.eq("")
+            values = pd.to_numeric(text.mask(blank), errors="coerce")
+            unparsed = values.isna() & ~blank
+            if unparsed.any():
+                examples = ", ".join(repr(v) for v in raw[unparsed].head(3))
+                raise ValueError(
+                    f"{column} has {int(unparsed.sum())} unparseable value(s) "
+                    f"({examples}); totals would omit them"
+                )
+            normalized[column] = values.fillna(0)
 
         return normalized
 
@@ -138,7 +151,6 @@ class ProductionDataFromSources:
         return int(timestamp.strftime("%Y%m"))
 
     def get_production_from_zip(self, cfg, api12):
-
         self._production_from_zip.get_production_data_by_wellapi12(cfg, api12)
         return cfg
 

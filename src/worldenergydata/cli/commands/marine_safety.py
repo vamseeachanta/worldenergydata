@@ -523,6 +523,35 @@ def db_migrate(
         raise typer.Exit(1)
 
 
+def _incident_counts(db_manager) -> dict:
+    """Total incidents and incidents per stored source agency.
+
+    The former raw SQL grouped by a ``source`` column that the incidents table
+    does not have (it is ``source_agency``); the error was swallowed and every
+    source showed 0 beside a non-zero total. Sources other than USCG, NTSB,
+    BSEE and MAIB were never shown.
+    """
+    from sqlalchemy import func
+
+    from worldenergydata.marine_safety.database.models import Incident
+
+    with db_manager.session() as session:
+        total = session.query(func.count(Incident.incident_id)).scalar() or 0
+        rows = (
+            session.query(Incident.source_agency, func.count(Incident.incident_id))
+            .group_by(Incident.source_agency)
+            .all()
+        )
+    by_source: dict[str, int] = {}
+    for agency, count in rows:
+        name = str(getattr(agency, "value", agency)).lower()
+        by_source[name] = by_source.get(name, 0) + int(count)
+    counts = {"total_incidents": int(total), "by_source": by_source}
+    for name in ("uscg", "ntsb", "bsee", "maib"):
+        counts[f"{name}_incidents"] = by_source.get(name, 0)
+    return counts
+
+
 @app.command()
 def stats(
     source: DataSource = typer.Option(
@@ -548,6 +577,7 @@ def stats(
         ) as progress:
             task = progress.add_task("[cyan]Loading statistics...", total=100)
 
+            unavailable: Optional[str] = None
             stats_data = {
                 "total_incidents": 0,
                 "uscg_incidents": 0,
@@ -574,61 +604,23 @@ def stats(
                     task, advance=40, description="[cyan]Querying statistics..."
                 )
 
-                # Check database connection
-                if db_manager.check_connection():
-                    with db_manager.session() as session:
-                        # Query statistics from database
-                        from sqlalchemy import text
-
-                        # Try to get incident counts
-                        try:
-                            result = session.execute(
-                                text("SELECT COUNT(*) FROM incidents")
-                            )
-                            stats_data["total_incidents"] = result.scalar() or 0
-                        except Exception:
-                            pass
-
-                        # Try to get source-specific counts
-                        try:
-                            result = session.execute(
-                                text(
-                                    "SELECT source, COUNT(*) FROM incidents GROUP BY source"
-                                )
-                            )
-                            for row in result:
-                                source_name = row[0].lower() if row[0] else ""
-                                if "uscg" in source_name:
-                                    stats_data["uscg_incidents"] = row[1]
-                                elif "ntsb" in source_name:
-                                    stats_data["ntsb_incidents"] = row[1]
-                                elif "bsee" in source_name:
-                                    stats_data["bsee_incidents"] = row[1]
-                                elif "maib" in source_name:
-                                    stats_data["maib_incidents"] = row[1]
-                        except Exception:
-                            pass
+                # A database that cannot be read gives no counts, not a table
+                # of zero counts (#2511); the reason is printed instead.
+                if not db_manager.check_connection():
+                    unavailable = "database not reachable"
+                else:
+                    try:
+                        stats_data.update(_incident_counts(db_manager))
+                    except Exception as exc:  # noqa: BLE001 - reported below
+                        unavailable = f"query failed ({type(exc).__name__})"
 
                 progress.update(task, advance=30)
 
             except ImportError:
                 progress.update(task, completed=100)
-                # Use file-based statistics if database not available
-                checkpoint_dir = Path("checkpoints")
-                if checkpoint_dir.exists():
-                    for f in checkpoint_dir.glob("*.json"):
-                        try:
-                            with open(f) as fp:
-                                data = json.load(fp)
-                                if "total_incidents" in data:
-                                    stats_data["total_incidents"] += data.get(
-                                        "total_incidents", 0
-                                    )
-                        except Exception:
-                            pass
-
-            except Exception:
-                progress.update(task, completed=100)
+                # Scraper checkpoints overlap and are not a count of stored
+                # incidents, so they are not summed into a total.
+                unavailable = "database support not installed"
 
         # Create statistics table
         table = Table(
@@ -640,25 +632,30 @@ def stats(
         table.add_column("Metric", style="dim")
         table.add_column("Value", justify="right")
 
-        # Filter by source if specified
-        if source == DataSource.all:
+        # Filter by source if specified. Every stored source gets a row, so
+        # the source rows add up to the total.
+        by_source = stats_data.get("by_source", {})
+        if unavailable is not None:
+            label = (
+                "Total Incidents"
+                if source == DataSource.all
+                else (f"{source.value.upper()} Incidents")
+            )
+            table.add_row(label, f"not available: {unavailable}")
+        elif source == DataSource.all:
             table.add_row("Total Incidents", f"{stats_data['total_incidents']:,}")
-            table.add_row("USCG Incidents", f"{stats_data['uscg_incidents']:,}")
-            table.add_row("NTSB Incidents", f"{stats_data['ntsb_incidents']:,}")
-            table.add_row("BSEE Incidents", f"{stats_data['bsee_incidents']:,}")
-            table.add_row("MAIB Incidents", f"{stats_data['maib_incidents']:,}")
-        elif source == DataSource.uscg:
-            table.add_row("USCG Incidents", f"{stats_data['uscg_incidents']:,}")
-        elif source == DataSource.ntsb:
-            table.add_row("NTSB Incidents", f"{stats_data['ntsb_incidents']:,}")
-        elif source == DataSource.bsee:
-            table.add_row("BSEE Incidents", f"{stats_data['bsee_incidents']:,}")
-        elif source == DataSource.maib:
-            table.add_row("MAIB Incidents", f"{stats_data['maib_incidents']:,}")
+            for name in sorted(set(by_source) | {"uscg", "ntsb", "bsee", "maib"}):
+                table.add_row(
+                    f"{name.upper()} Incidents", f"{by_source.get(name, 0):,}"
+                )
+        else:
+            name = source.value
+            table.add_row(f"{name.upper()} Incidents", f"{by_source.get(name, 0):,}")
 
         if verbose:
             table.add_row("", "")  # Spacer
-            table.add_row("Last Updated", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            # The time of this report, not of the stored data.
+            table.add_row("Generated", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
             # Check for checkpoint files
             checkpoint_dir = Path("checkpoints")
@@ -668,7 +665,7 @@ def stats(
 
         console.print(table)
 
-        if stats_data["total_incidents"] == 0:
+        if unavailable is None and stats_data["total_incidents"] == 0:
             console.print(
                 "\n[yellow]Note:[/yellow] No incidents found. Use 'marine-safety scrape' to collect data."  # noqa: E501
             )

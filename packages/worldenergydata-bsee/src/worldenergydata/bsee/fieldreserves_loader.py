@@ -242,6 +242,9 @@ def field_reserves(field: str, history: pd.DataFrame) -> dict:
     history row in year order. Otherwise returns ``{"found": False,
     "candidates": [...]}``: the codes starting with ``field`` (at most 50,
     with the total count), empty when none match.
+
+    Raises ``ValueError`` when the field has two rows for one year: the latest
+    estimate would then be picked arbitrarily from the duplicates.
     """
     code = _norm_field(field)
     if not code:
@@ -258,6 +261,13 @@ def field_reserves(field: str, history: pd.DataFrame) -> dict:
             "candidates": matches[:_MAX_CANDIDATES],
             "candidate_count": len(matches),
         }
+    repeated = rows["YEAR"].duplicated(keep=False)
+    if repeated.any():
+        years = sorted({int(y) for y in rows.loc[repeated, "YEAR"].dropna()})
+        raise ValueError(
+            f"field {code} has {int(repeated.sum())} rows for repeated "
+            f"year(s) {years}; one estimate per year is required"
+        )
     records = rows.sort_values("YEAR").to_dict("records")
     discovery = sorted({_num(r["DISCOVERY_YEAR"]) for r in records} - {None})
     latest = records[-1]
