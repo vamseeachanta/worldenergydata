@@ -14,6 +14,7 @@ from worldenergydata.texas_rrc.data.loaders.pdq_loader import PDQLoader
 from worldenergydata.texas_rrc.district_inputs import require_district_names
 from worldenergydata.texas_rrc.processors.production_processor import (
     ProductionProcessor,
+    strict_volume_values,
 )
 from worldenergydata.texas_rrc.validators import TexasDataValidator
 
@@ -917,7 +918,7 @@ def _rename_map(frame: pd.DataFrame) -> dict[str, str]:
 
 def _numeric_values(frame: pd.DataFrame, column: str) -> pd.Series:
     values = frame[column] if column in frame else pd.Series(0.0, index=frame.index)
-    return pd.to_numeric(values, errors="coerce").fillna(0.0)
+    return strict_volume_values(values, column).fillna(0.0)
 
 
 def _condensate_values(frame: pd.DataFrame) -> pd.Series:
@@ -927,7 +928,7 @@ def _condensate_values(frame: pd.DataFrame) -> pd.Series:
     for _, alias in frame[columns].items():
         reported = alias.where(alias.map(_text_value).ne(""))
         values = values.where(values.notna(), reported)
-    return pd.to_numeric(values, errors="coerce").fillna(0.0)
+    return strict_volume_values(values, "condensate").fillna(0.0)
 
 
 def _numeric_values_with_availability(
@@ -942,7 +943,7 @@ def _numeric_values_with_availability(
     values = frame[column]
     available = values.map(_text_value).ne("")
     return (
-        pd.to_numeric(values, errors="coerce").fillna(0.0),
+        strict_volume_values(values, column).fillna(0.0),
         available.astype(object),
     )
 

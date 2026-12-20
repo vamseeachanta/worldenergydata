@@ -21,6 +21,57 @@ from ..validators import TexasDataValidator
 
 logger = logging.getLogger(__name__)
 
+_BLANK_TOKENS = frozenset({"", "nan", "none", "<na>", "null", "n/a"})
+
+
+def strict_volume_values(values: pd.Series, column: str) -> pd.Series:
+    """Parse a volume column; a blank is missing, unparseable text raises.
+
+    A blank or null cell (or the text ``nan``, ``none``, ``<na>``, ``null``,
+    ``n/a``) is returned as NaN (callers read it as 0.0, as
+    before).  Any other text that is not a number, for example ``"1,234"``
+    (the RRC PDQ layout documents no thousands separator), raises
+    ``ValueError`` naming the column, the count and examples: reading it as
+    0.0 would make the total short by that volume without a message (PRO-140).
+    """
+    text = values.map(lambda v: v.strip() if isinstance(v, str) else v)
+    blank = text.isna() | text.map(
+        lambda v: isinstance(v, str) and v.lower() in _BLANK_TOKENS
+    ).astype(bool)
+    parsed = pd.to_numeric(text.mask(blank), errors="coerce")
+    unparsed = parsed.isna() & ~blank
+    if unparsed.any():
+        examples = ", ".join(repr(v) for v in values[unparsed].head(3))
+        raise ValueError(
+            f"{column} has {int(unparsed.sum())} unparseable value(s) "
+            f"({examples}); totals would omit them"
+        )
+    return parsed
+
+
+def _count_undated(
+    df: pd.DataFrame, key: pd.Series, result: pd.DataFrame, column: str
+) -> pd.DataFrame:
+    """Count the rows a date group-by left out (PRO-140).
+
+    ``groupby`` drops rows whose date key is missing.  They are counted beside
+    the result in ``attrs["dropped_rows"]`` (rows, oil, gas and the reason)
+    with a warning, so the totals are visibly short by that volume.
+    """
+    undated = key.isna()
+    dropped = {"rows": int(undated.sum()), "reason": f"missing {column}"}
+    for volume in ("oil_production", "gas_production"):
+        if volume in df.columns:
+            dropped[volume] = float(
+                pd.to_numeric(df.loc[undated, volume], errors="coerce").sum()
+            )
+    result.attrs["dropped_rows"] = dropped
+    if dropped["rows"]:
+        logger.warning(
+            "Production rows without a %s left out of the totals: %s", column, dropped
+        )
+    return result
+
 
 def _sum_unless_not_evaluated(values: pd.Series) -> float:
     """Sum a BOE column; one not-evaluated (NaN) member makes the total NaN."""
@@ -177,9 +228,7 @@ class ProductionProcessor:
         ]
         for field in numeric_fields:
             if field in result.columns:
-                result[field] = pd.to_numeric(result[field], errors="coerce").fillna(
-                    0.0
-                )
+                result[field] = strict_volume_values(result[field], field).fillna(0.0)
 
         # Calculate BOE (barrel oil equivalent)
         gas_col = "gas_production" if "gas_production" in result.columns else None
@@ -370,10 +419,9 @@ class ProductionProcessor:
         ]
         for field in numeric_fields:
             if field in processed and processed[field] is not None:
-                try:
-                    processed[field] = float(processed[field])
-                except (ValueError, TypeError):
-                    processed[field] = 0.0
+                # PRO-140: unparseable text such as "1,234" raises; blank is 0.0.
+                value = strict_volume_values(pd.Series([processed[field]]), field)
+                processed[field] = 0.0 if pd.isna(value[0]) else float(value[0])
 
         # Calculate BOE if gas production exists
         gas_prod = processed.get("gas_production", 0) or 0
@@ -460,7 +508,8 @@ class ProductionProcessor:
         if "production_date" not in df.columns:
             return df
 
-        return df.groupby("production_date").agg(agg_cols).reset_index()
+        result = df.groupby("production_date").agg(agg_cols).reset_index()
+        return _count_undated(df, df["production_date"], result, "production_date")
 
     def aggregate_annual(
         self,
@@ -503,7 +552,8 @@ class ProductionProcessor:
         # Filter to columns that exist
         agg_cols = {k: v for k, v in agg_cols.items() if k in df.columns}
 
-        return df.groupby("year").agg(agg_cols).reset_index()
+        result = df.groupby("year").agg(agg_cols).reset_index()
+        return _count_undated(df, df["year"], result, "year")
 
     def aggregate_by_district(
         self,
