@@ -763,8 +763,11 @@ class WellProductionDashboard(DashboardBuilder):
         # refused. Without dates the rows are taken as months and the basis
         # says so (PRO-160).
         if "date" in well_subset:
-            well_subset = well_subset.sort_values("date")
             period = row_period(well_subset["date"])
+            # Order by the parsed dates: raw strings such as 12/01/2023 sort
+            # out of calendar order.
+            order = pd.to_datetime(well_subset["date"], errors="coerce")
+            well_subset = well_subset.iloc[order.argsort(kind="stable")]
             period_source = "from the dates"
         else:
             period = "month"

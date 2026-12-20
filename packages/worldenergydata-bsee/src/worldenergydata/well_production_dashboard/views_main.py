@@ -157,8 +157,11 @@ class WellDetailView:
         # The row period comes from the dates; a table of mixed periods is
         # refused. Without dates the rows are taken as months (PRO-160).
         if "date" in economic_data.columns:
-            economic_data = economic_data.sort_values("date")
             period = row_period(economic_data["date"])
+            # Order by the parsed dates: raw strings such as 12/01/2023 sort
+            # out of calendar order.
+            order = pd.to_datetime(economic_data["date"], errors="coerce")
+            economic_data = economic_data.iloc[order.argsort(kind="stable")]
             section["row_period"] = f"{period} (from the dates)"
         else:
             period = "month"

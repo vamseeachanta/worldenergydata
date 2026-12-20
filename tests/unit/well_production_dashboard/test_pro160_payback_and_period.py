@@ -152,3 +152,27 @@ def test_well_view_takes_the_period_from_the_dates():
     assert section["npv"]["value"] == pytest.approx(QUARTERLY_NPV)
     assert section["npv"]["row_period"] == "quarter"
     assert "a quarter" in section["irr"]["formatted"]
+
+
+US_DATES = ["12/01/2023", "01/01/2024", "02/01/2024"]  # in calendar order as rows
+
+
+def test_text_dates_keep_calendar_order_in_both_dashboards():
+    """Codex note on #2524: sorting the raw strings put 12/01/2023 last.
+
+    Net flow [-100, 60, 60] monthly at 10 % a year, m = 1.1 ** (1 / 12) - 1:
+    NPV = -100 + 60 / (1 + m) + 60 / (1 + m) ** 2 > 0, and the payback is reached.
+    """
+    expected = -100 + 60 * 1.1 ** (-1 / 12) + 60 * 1.1 ** (-2 / 12)
+    econ = pd.DataFrame(
+        {"date": US_DATES, "revenue": [0.0, 60.0, 60.0], "opex": [100.0, 0, 0]}
+    )
+    section = WellDetailView(WellDetailConfig(chart_types=[])).create_economic_section(
+        econ, None
+    )
+    assert section["npv"]["value"] == pytest.approx(expected)
+    assert section["payback_period"]["status"] == "reached"
+
+    dashboard = WellProductionDashboard()
+    dashboard.well_data = econ.assign(well_id="W1", oil_production=1.0)
+    assert dashboard.create_economic_metrics("W1")["npv"] == pytest.approx(expected)
