@@ -85,3 +85,85 @@ def test_changed_rows_have_a_quoted_source(campuses, campus, mw, basis):
 def test_kenilworth_cost_per_mw_by_hand(campuses):
     # USD 1,760 million for the building with a planned 40 MW load: 1760 / 40 = 44.
     assert campuses["coreweave_kenilworth_nj"]["COST_PER_MW_MM"] == "44.00"
+
+
+def test_basis_evidence_after_the_draft(campuses):
+    # Each value is the announced quantity, including floors and ceilings.
+    # Generation includes private power systems with several energy sources.
+    changes = {
+        "IT": {
+            "google_visakhapatnam_ai_hub": "1000",
+            "tecfusions_keystone_connect_pa": "3000",
+            "firmus_dayone_batam": "360",
+        },
+        "facility": {
+            "brookfield_strangnas_sweden": "750",
+            "meta_sturgeon": "1000",
+            "sk_aws_ulsan": "100",
+            "prometheus_evanston_wy": "1250",
+        },
+        "generation": {
+            "crusoe_tallgrass_cheyenne": "1800",
+            "fermi_project_matador": "17000",
+            "homer_city_energy_campus": "4400",
+            "gw_ranch_pecos": "7650",
+            "wonder_valley_alberta": "7500",
+            "wonder_valley_utah": "7500",
+            "joule_millard_ut": "4000",
+            "cloudburst_san_marcos_tx": "1200",
+            "nexus_hubbard_tx": "612.93",
+        },
+    }
+    evidence = [
+        s
+        for s in _read("megaprojects_data_center_campuses_sources.csv")
+        if s["ACCESS_RESULT"] == "opened"
+        and s["ACCESSED_DATE"] == "2026-12-20"
+        and s["QUOTE"]
+        and s["URL"].startswith("https://")
+    ]
+    for basis, sites in changes.items():
+        for site, mw in sites.items():
+            row = campuses[site]
+            assert (row["CAPACITY_BASIS"], row["PLANNED_CAPACITY_MW"]) == (basis, mw)
+            assert row["IT_MW"] == (mw if basis == "IT" else "")
+            assert any(
+                s["CAMPUS_ID"] == site and "CAPACITY_BASIS" in s["SUPPORTS"].split(";")
+                for s in evidence
+            ), site
+
+    # Kenilworth was reviewed in the draft. Keep its original evidence date.
+    unresolved = {
+        site
+        for site, row in campuses.items()
+        if row["CAPACITY_BASIS"] == "unspecified" and site != "coreweave_kenilworth_nj"
+    }
+    assert len(unresolved) == 25  # 38 less 15 classified, plus Jamnagar and Olkaria
+    for site in unresolved:
+        assert "not established" in campuses[site]["NOTES"]
+        assert any(
+            s["CAMPUS_ID"] == site and "PLANNED_CAPACITY_MW" in s["SUPPORTS"].split(";")
+            for s in evidence
+        ), site
+
+
+def test_every_stated_site_capacity_has_an_opened_source_for_its_scope(campuses):
+    quoted = set()
+    checked_dec_20 = set()
+    for s in _read("megaprojects_data_center_campuses_sources.csv"):
+        if s["ACCESS_RESULT"] == "opened" and s["QUOTE"] and s["ACCESSED_DATE"]:
+            fields = s["SUPPORTS"].split(";")
+            quoted.update((s["CAMPUS_ID"], field) for field in fields)
+            if s["ACCESSED_DATE"] == "2026-12-20" and "PLANNED_CAPACITY_MW" in fields:
+                checked_dec_20.add(s["CAMPUS_ID"])
+    sites = {
+        site: row["CAPACITY_BASIS"]
+        for site, row in campuses.items()
+        if row["RECORD_TYPE"] == "campus" and row["PLANNED_CAPACITY_MW"]
+    }
+    assert len(sites) == 85  # 82 plus Jamnagar, Olkaria and Hubbard
+    assert len(checked_dec_20.intersection(sites)) == 75  # Ten sites in the draft
+    for site, basis in sites.items():
+        assert (site, "PLANNED_CAPACITY_MW") in quoted
+        if basis != "unspecified":
+            assert (site, "CAPACITY_BASIS") in quoted

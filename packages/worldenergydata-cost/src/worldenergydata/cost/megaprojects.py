@@ -174,7 +174,7 @@ ENUMS = {
         "sanctioned",
         "pre_fid",
     },
-    "CAPACITY_BASIS": {"IT", "facility", "unspecified"},
+    "CAPACITY_BASIS": {"IT", "facility", "generation", "unspecified"},
     # Data centers have no formal FID. pre_fid: announced or proposed with no
     # binding owner commitment. sanctioned: binding commitment (financing,
     # signed lease, contractor award or definitive owner decision) before
