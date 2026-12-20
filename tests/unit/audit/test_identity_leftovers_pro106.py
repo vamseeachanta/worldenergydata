@@ -106,6 +106,26 @@ def test_fdas_fixed_opex_is_charged_over_the_producing_period():
     assert rows["2024-12"].fixed_opex_usd == 0.0  # host CAPEX month, pre-oil
 
 
+def test_fdas_fixed_opex_covers_a_month_missing_from_production_rows():
+    from worldenergydata.fdas.analysis.cashflow import CashflowEngine
+    from worldenergydata.fdas.core.config import AssumptionsManager
+
+    rows = CashflowEngine(AssumptionsManager(), "subsea15").generate_monthly_cashflow(
+        pd.DataFrame(
+            {"YEAR_MONTH": ["2025-01", "2025-03"], "MONTHLY_OIL_BBL": [1.0, 1.0]}
+        ),
+        {"drilling_monthly": {"2025-01": 1.0}},
+        {"2025-01": 70.0, "2025-03": 70.0},
+        datetime(2025, 1, 1),
+    )
+    by_month = {row.year_month: row for row in rows}
+    # Codex review: February has no production row and no CAPEX, but the
+    # field is in its producing period, so it carries 25e6 / 12 too.
+    assert by_month["2025-02"].fixed_opex_usd == pytest.approx(25.0e6 / 12.0)
+    total = sum(r.fixed_opex_usd for r in rows)
+    assert total == pytest.approx(3 * 25.0e6 / 12.0)
+
+
 def test_fdas_facilities_capex_uses_wells_or_is_reported_missing():
     engine, rows = _fdas_rows(
         {"drilling_monthly": {"2025-01": 1.0}, "completions_monthly": {"2024-11": 2}}

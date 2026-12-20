@@ -1,12 +1,12 @@
 # Identity sweep leftovers (PRO-106)
 
-This note closes the open items in `identity-sweep-2026-12-20.md` (job PRO-106, issue #2502). Each correction has one test in `tests/unit/audit/test_identity_leftovers_pro106.py`. All 11 tests fail against main's source and pass on this branch.
+This note closes the open items in `identity-sweep-2026-12-20.md` (job PRO-106, issue #2502). Each correction has at least one test in `tests/unit/audit/test_identity_leftovers_pro106.py`. All 12 tests fail against main's source and pass on this branch.
 
 ## Corrections and their effect on net present value
 
 | Item | Before | After | Effect on NPV |
 |---|---|---|---|
-| fdas fixed operating cost | `fixed_opex_usd` written as 0.0 | `FIXED_OPEX_MM_PER_YEAR` / 12 in every month from the first to the last producing month (oil or gas) | NPV falls by the present value of the fixed cost. For 10 years of production at 10 %: dry 64.726, subsea15 161.814 and subsea20 258.902 million USD. |
+| fdas fixed operating cost | `fixed_opex_usd` written as 0.0 | `FIXED_OPEX_MM_PER_YEAR` / 12 in every month from the first to the last producing month (oil or gas), including a month with no production row | NPV falls by the present value of the fixed cost. For 10 years of production at 10 %: dry 64.726, subsea15 161.814 and subsea20 258.902 million USD. |
 | fdas facilities CAPEX | `facilities_capex_usd` written as 0.0 | `SURF_PER_WELL_MM` × wells when the timeline supplies `completions_monthly`. Without it the cost is left out, and `engine.cost_notes`, the convenience frame's `attrs["cost_notes"]` and each reference chain's `cost_notes` say so. | NPV falls by the present value of the SURF cost when wells are supplied. No shipped caller supplies wells yet, so the note is recorded and the value is unchanged. |
 | `ArpsDeclineCurve.simulate` | `cumulative_bbl` summed rates below the economic limit: 9,508 bbl against an EUR of 5,000 bbl | Only months at or above the limit are counted: 4,289.9 bbl for the same case. `rate_bbl` is unchanged. | None. `simulate` returns no NPV, and EUR is unchanged. |
 | `brazil_anp` concession royalty | One band rate applied to all revenue, so the royalty rose from 5 % to 7.5 % between 5,000 and 5,001 bpd | Bands are applied to slices of the rate and the royalty uses the blended rate, which is continuous | At or below 5,000 bpd there is no change. Above that the royalty is lower: at 20,000 bpd it is 7.5 % instead of 10 %. Net income on 100 million gross rises by 2.5 million × (1 − 0.34) = 1.65 million when special participation does not change. The bands remain illustrative. |

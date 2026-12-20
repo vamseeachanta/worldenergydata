@@ -723,6 +723,7 @@ class CashflowEngine:
                 + list(host_capex_monthly.keys())
                 + list(drilling_capex_mm.keys())
                 + list(facilities_capex_mm.keys())
+                + list(fixed_opex_monthly.keys())
             )
         )
 
