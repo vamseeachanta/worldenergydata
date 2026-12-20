@@ -21,6 +21,20 @@ from worldenergydata.common.decline import hyperbolic_rate
 DAYS_PER_YEAR = 365.0
 
 
+def _require(name: str, value: float, minimum: float = 0.0) -> None:
+    """Refuse a missing (NaN) or infinite value, or one below *minimum*."""
+    if not (np.isfinite(value) and value >= minimum):
+        raise ValueError(f"{name} must be finite and at least {minimum}, got {value}")
+
+
+def _require_finite_array(name: str, values) -> np.ndarray:
+    array = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(array)):
+        index = int(np.flatnonzero(~np.isfinite(array))[0])
+        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+    return array
+
+
 @dataclass(frozen=True)
 class DeclineFit:
     """Arps parameters for a rate normalised to 1.0 at time zero."""
@@ -56,9 +70,12 @@ def fit_normalised_decline(
         return observed - np.log(hyperbolic_rate(time, 1.0, params[0], exponent))
 
     if b is None:
-        start, bounds = [0.12, np.mean(b_bounds)], (
-            [1e-4, b_bounds[0]],
-            [3.0, b_bounds[1]],
+        start, bounds = (
+            [0.12, np.mean(b_bounds)],
+            (
+                [1e-4, b_bounds[0]],
+                [3.0, b_bounds[1]],
+            ),
         )
     else:
         start, bounds = [0.12], ([1e-4], [3.0])
@@ -85,6 +102,12 @@ def modified_hyperbolic_rate(
     the initial decline is already below the terminal value, it is kept.
     """
     time = np.asarray(time, dtype=float)
+    # Arps exponents and declines are not signed; a negative b reaches zero
+    # rate in finite time, and a NaN terminal decline would skip the switch.
+    _require("initial_rate", initial_rate)
+    _require("nominal_decline", nominal_decline)
+    _require("b", b)
+    _require("terminal_decline", terminal_decline)
     if b <= 0 or terminal_decline <= 0:
         return hyperbolic_rate(time, initial_rate, nominal_decline, b)
     floor = min(terminal_decline, nominal_decline)
@@ -209,7 +232,14 @@ def tax_deductions(
 
     Balances still open at the end of the horizon are deducted in the last year.
     """
-    capex = np.asarray(capex, dtype=float)
+    capex = _require_finite_array("capex", capex)
+    _require("expensed_fraction", expensed_fraction)
+    if expensed_fraction > 1.0:
+        raise ValueError(
+            f"expensed_fraction must be at most 1, got {expensed_fraction}"
+        )
+    # Fewer than one year would deduct nothing of the capitalised part.
+    _require("amortisation_years", amortisation_years, minimum=1)
     out = capex * expensed_fraction
     for i, value in enumerate(capex * (1.0 - expensed_fraction)):
         for k in range(amortisation_years):
@@ -260,7 +290,11 @@ def after_tax_cash_flow(
 
 def economic_life(revenue, opex) -> int:
     """Number of leading years before operating cash flow first turns negative for good."""
-    margin = np.asarray(revenue, dtype=float) - np.asarray(opex, dtype=float)
+    # A missing year is not a loss-making year: refuse it instead of ending
+    # the life there.
+    margin = _require_finite_array("revenue", revenue) - _require_finite_array(
+        "opex", opex
+    )
     positive = np.flatnonzero(margin > 0)
     return int(positive[-1] + 1) if len(positive) else 0
 

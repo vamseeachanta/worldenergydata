@@ -1,0 +1,850 @@
+module,function,input,kind,result,valid result,effect,status
+worldenergydata.brazil_anp.analysis.field_economics,calculate_psa_government_take,cost_oil,NaN,profit_oil=0.0,profit_oil=55000000.0,zero,fixed: refused (PRO-74)
+worldenergydata.brazil_anp.analysis.field_economics,calculate_psa_government_take,cost_oil,negative,profit_oil=115000000.0,profit_oil=55000000.0,changed number,fixed: refused (PRO-74)
+worldenergydata.brazil_anp.analysis.field_economics,calculate_psa_government_take,gross_revenue,NaN,profit_oil=0.0,profit_oil=55000000.0,zero,fixed: refused (PRO-74)
+worldenergydata.brazil_anp.analysis.field_economics,calculate_psa_government_take,gross_revenue,negative,profit_oil=0.0,profit_oil=55000000.0,zero,fixed: refused (PRO-74)
+worldenergydata.brazil_anp.analysis.field_economics,calculate_psa_government_take,profit_oil_gov_share,negative,government_profit_oil=-27500000.0,government_profit_oil=27500000.0,changed number,fixed: refused (PRO-74)
+worldenergydata.brazil_anp.analysis.field_economics,calculate_royalties_concession,gross_revenue,negative,0.0,50000.0,zero,harmless: documented zero royalty when there is no positive revenue
+worldenergydata.brazil_anp.production.well_production,convert_mm3_to_m3,mm3,negative,-1000.0,1000.0,changed number,open
+worldenergydata.brazil_anp.production.well_production,convert_sm3_to_bbl,sm3,negative,-6.2898,6.2898,changed number,open
+worldenergydata.bsee.analysis.annual_duration_summary,annual_duration_summary,year_floor,negative,metadata.year_floor=-2020.0,metadata.year_floor=2020.0,changed number,open
+worldenergydata.bsee.analysis.financial.cash_flow_calculator,calculate_npv,cash_flows[0],negative,0.375,0.775,changed number,open
+worldenergydata.bsee.analysis.financial.cash_flow_calculator,calculate_npv,cash_flows[1],negative,0.275,0.775,changed number,open
+worldenergydata.bsee.analysis.financial.cash_flow_calculator,calculate_npv,cash_flows[2],negative,0.375,0.775,changed number,open
+worldenergydata.bsee.analysis.financial.cash_flow_calculator,calculate_npv,cash_flows[3],negative,0.525,0.775,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,eff_duration.high,negative,rig_days_per_yr.high=-2400.0,rig_days_per_yr.high=2400.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,eff_duration.low,negative,rig_days_per_yr.low=-300.0,rig_days_per_yr.low=300.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,eff_duration.median,negative,rig_days_per_yr.central=-1000.0,rig_days_per_yr.central=1000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,frequency.central,negative,interventions_per_yr.central=-20.0,interventions_per_yr.central=20.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,frequency.high,negative,interventions_per_yr.high=-40.0,interventions_per_yr.high=40.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,frequency.low,negative,interventions_per_yr.low=-10.0,interventions_per_yr.low=10.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,demand_rig_days,subsea_wells,negative,interventions_per_yr.low=-10.0,interventions_per_yr.low=10.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,band_lower_edge_ft,NaN,count=0.0,count=1.0,zero,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,band_lower_edge_ft,negative,count=1.0,count=1.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,units[0].water_depth_rating_m,NaN,count=0.0,count=1.0,zero,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,units[0].water_depth_rating_m,negative,count=0.0,count=1.0,zero,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,units[1].water_depth_rating_m,NaN,count=1.0,count=1.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.access_gap,eligible_gom_resident,units[1].water_depth_rating_m,negative,count=1.0,count=1.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,cost_usd.high,negative,high=-60000000.0,high=60000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,cost_usd.low,negative,low=-5000000.0,low=5000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,cost_usd.median,negative,central=-20000000.0,central=20000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,interventions_per_yr.central,negative,central=-20000000.0,central=20000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,interventions_per_yr.high,negative,high=-60000000.0,high=60000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,exposure_usd,interventions_per_yr.low,negative,low=-5000000.0,low=5000000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,demand_rig.central,negative,gap_rig_days_per_yr.central=-1500.0,gap_rig_days_per_yr.central=500.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,demand_rig.high,negative,gap_rig_days_per_yr.conservative=-2200.0,gap_rig_days_per_yr.conservative=1800.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,demand_rig.low,negative,gap_rig_days_per_yr.optimistic=-900.0,gap_rig_days_per_yr.optimistic=-700.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,supply_rig.central,negative,gap_rig_days_per_yr.central=1500.0,gap_rig_days_per_yr.central=500.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,supply_rig.high,negative,gap_rig_days_per_yr.optimistic=900.0,gap_rig_days_per_yr.optimistic=-700.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,gap_metrics,supply_rig.low,negative,gap_rig_days_per_yr.conservative=2200.0,gap_rig_days_per_yr.conservative=1800.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,supply_rig_days,fleet_count,negative,low=-730.0,low=730.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,supply_rig_days,utilization.central,negative,central=-730.0,central=730.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,supply_rig_days,utilization.high,negative,high=-730.0,high=730.0,changed number,open
+worldenergydata.bsee.analysis.intervention.access_gap,supply_rig_days,utilization.low,negative,low=-730.0,low=730.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.modu_drillship.band_high_usd_per_day,negative,dayrate_band.high_usd_per_day=-500000.0,dayrate_band.high_usd_per_day=500000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.modu_drillship.band_low_usd_per_day,negative,dayrate_band.low_usd_per_day=-300000.0,dayrate_band.low_usd_per_day=300000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.modu_drillship.median_usd_per_day,negative,dayrate_band.median_usd_per_day=-400000.0,dayrate_band.median_usd_per_day=400000.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.band_high_usd_per_day,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.band_high_usd_per_day,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.band_low_usd_per_day,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.band_low_usd_per_day,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.median_usd_per_day,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,dayrate_bands.mpsv_osv.median_usd_per_day,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.heavy_dead_well.high,negative,base_duration_days.high=-60.0,base_duration_days.high=60.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.heavy_dead_well.low,negative,base_duration_days.low=-30.0,base_duration_days.low=30.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.heavy_dead_well.median,negative,base_duration_days.median=-50.0,base_duration_days.median=50.0,changed number,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.high,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.high,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.low,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.low,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.median,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.light_live_well.median,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.high,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.high,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.low,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.low,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.median,NaN,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.intervention_economics,intervention_cost,duration_table.through_tubing_ct.median,negative,dayrate_band.low_usd_per_day=300000.0,dayrate_band.low_usd_per_day=300000.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.central,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.central,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.trees_per_year_high,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.trees_per_year_high,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.trees_per_year_low,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.trees_per_year_low,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.uncertainty_pct,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.analyst_rate.uncertainty_pct,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[0].first_oil_year,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[0].first_oil_year,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[0].water_depth_ft,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[0].water_depth_ft,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[0].wells,negative,0.0,10.0,zero,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[1].first_oil_year,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[1].first_oil_year,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[1].water_depth_ft,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[1].water_depth_ft,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[1].wells,negative,4.0,10.0,changed number,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[2].first_oil_year,NaN,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[2].first_oil_year,negative,10.0,10.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,total_on_record_wells,register.on_record_projects[2].wells,negative,6.0,10.0,changed number,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.central,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.central,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.trees_per_year_high,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.trees_per_year_high,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.trees_per_year_low,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.trees_per_year_low,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.uncertainty_pct,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.analyst_rate.uncertainty_pct,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[0].first_oil_year,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[0].first_oil_year,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[0].water_depth_ft,NaN,band_5000_10000=0.0,band_5000_10000=5.0,zero,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[0].water_depth_ft,negative,band_5000_10000=0.0,band_5000_10000=5.0,zero,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[0].wells,negative,band_5000_10000=-5.0,band_5000_10000=5.0,changed number,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[1].first_oil_year,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[1].first_oil_year,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[1].water_depth_ft,NaN,band_3000_5000=0.0,band_3000_5000=3.0,zero,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[1].water_depth_ft,negative,band_3000_5000=0.0,band_3000_5000=3.0,zero,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[1].wells,negative,band_3000_5000=-3.0,band_3000_5000=3.0,changed number,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[2].first_oil_year,NaN,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[2].first_oil_year,negative,shelf_lt_500=0.0,shelf_lt_500=0.0,unchanged,open
+worldenergydata.bsee.analysis.intervention.planned_wells_overlay,wells_by_band,register.on_record_projects[2].wells,negative,deepwater_unknown=-2.0,deepwater_unknown=2.0,changed number,open
+worldenergydata.bsee.analysis.intervention.well_inventory_by_band,band_counts,depths_ft[0],NaN,band_5000_10000=0.0,band_5000_10000=1.0,zero,open
+worldenergydata.bsee.analysis.intervention.well_inventory_by_band,band_counts,depths_ft[0],negative,band_5000_10000=0.0,band_5000_10000=1.0,zero,open
+worldenergydata.bsee.analysis.ratified_day_basis_comparison,count_interim_days,last_record,NaN,[0]=1.0,[0]=1.0,unchanged,open
+worldenergydata.bsee.analysis.ratified_day_basis_comparison,count_interim_days,last_record,negative,[0]=1.0,[0]=1.0,unchanged,open
+worldenergydata.bsee.analysis.ratified_day_basis_comparison,count_interim_days,spud,NaN,[1]=1.0,[1]=1.0,unchanged,open
+worldenergydata.bsee.analysis.ratified_day_basis_comparison,count_interim_days,spud,negative,[0]=2.0,[0]=1.0,changed number,open
+worldenergydata.bsee.analysis.ratified_day_basis_comparison,count_interim_days,total_depth,negative,[1]=2.0,[1]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,blasingame_typecurve,reD_values[0],NaN,qDdi[0][0]=1.0,qDdi[0][0]=0.9997227231273367,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,blasingame_typecurve,reD_values[1],NaN,qDdi[1][0]=1.0,qDdi[1][0]=0.9998534879961476,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,cumulative[0],negative,[0]=-1.0,[0]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,cumulative[1],negative,[1]=-1.0,[1]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,cumulative[2],negative,[2]=-1.0,[2]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,cumulative[3],negative,[3]=-1.0,[3]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[0],NaN,[0]=0.0,[0]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[0],negative,[0]=0.0,[0]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[1],NaN,[1]=0.0,[1]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[1],negative,[1]=0.0,[1]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[2],NaN,[2]=0.0,[2]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[2],negative,[2]=0.0,[2]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[3],NaN,[3]=0.0,[3]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,material_balance_time,rate[3],negative,[3]=0.0,[3]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[0],NaN,[0]=0.0,[0]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[0],negative,[0]=0.0,[0]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[1],NaN,[1]=0.0,[1]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[1],negative,[1]=0.0,[1]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[2],NaN,[2]=0.0,[2]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[2],negative,[2]=0.0,[2]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[3],NaN,[3]=0.0,[3]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,pressure_drawdown[3],negative,[3]=0.0,[3]=1.0,zero,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,rate[0],negative,[0]=-1.0,[0]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,rate[1],negative,[1]=-1.0,[1]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,rate[2],negative,[2]=-1.0,[2]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,normalized_rate,rate[3],negative,[3]=-1.0,[3]=1.0,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,q_norm[0],negative,[0]=-0.20000000000000004,[0]=0.20000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,q_norm[1],negative,[1]=-0.009999999999999981,[1]=0.29000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,q_norm[2],negative,[2]=0.125,[2]=0.4250000000000001,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,q_norm[3],negative,[3]=0.32000000000000006,[3]=0.52,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[0],NaN,[0]=0.2,[0]=0.20000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[0],negative,[0]=0.2,[0]=0.20000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[1],NaN,[1]=0.5,[1]=0.29000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[1],negative,[1]=0.5,[1]=0.29000000000000004,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[2],NaN,[2]=0.8,[2]=0.4250000000000001,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[2],negative,[2]=0.8,[2]=0.4250000000000001,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[3],NaN,[3]=1.0,[3]=0.52,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral,tc[3],negative,[3]=1.0,[3]=0.52,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,qDdi[0],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,qDdi[1],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,qDdi[2],negative,[0]=1.7171815679791074,[0]=1e-30,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,qDdi[3],negative,[2]=5.264220707000414,[2]=1e-30,changed number,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[0],NaN,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[0],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[1],NaN,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[1],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[2],NaN,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[2],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[3],NaN,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,tc[3],negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,window,NaN,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.blasingame,rate_integral_derivative,window,negative,[0]=1e-30,[0]=1e-30,unchanged,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_boundary,tDd[0],negative,[0]=1.25,[0]=0.8333333333333334,changed number,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_boundary,tDd[1],negative,[1]=2.0,[1]=0.6666666666666666,changed number,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_boundary,tDd[2],negative,[2]=5.000000000000001,[2]=0.5555555555555556,changed number,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_typecurve,reD_values[0],NaN,tDd[1][0]=0.00011207249122683682,tDd[1][0]=0.00011207249122683682,unchanged,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_typecurve,reD_values[1],NaN,tDd[0][0]=0.0007511311124252145,tDd[0][0]=0.0007511311124252145,unchanged,open
+worldenergydata.bsee.analysis.type_curves.fetkovich,fetkovich_typecurve,reD_values[2],NaN,tDd[0][0]=0.0007511311124252145,tDd[0][0]=0.0007511311124252145,unchanged,open
+worldenergydata.bsee.fieldreserves_fetch,record,http_status,negative,http_status=-202.0,http_status=202.0,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,barrels_to_m3,bbl,negative,-0.158987,0.158987,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,bcf_to_m3,bcf,negative,-28316846.592,28316846.592,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,billion_sm3_to_m3,bsm3,negative,-1000000000.0,1000000000.0,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,feet_to_metres,ft,negative,-0.3048,0.3048,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,gas_mcf_to_boe,mcf,negative,-178.6206896551724,178.6206896551724,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,inches_to_metres,inches,negative,-0.30479999999999996,0.30479999999999996,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,inches_to_mm,inches,negative,-25.4,25.4,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,lb_per_ft_to_kg_per_m,lpf,negative,-1.48816,1.48816,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,m3_to_barrels,m3,negative,-6.289822438312567,6.289822438312567,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,mcf_to_m3,mcf,negative,-28.3168,28.3168,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,metres_to_feet,m,negative,-3.280839895013123,3.280839895013123,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,mmbbl_to_m3,mmbbl,negative,-158987.0,158987.0,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,pa_to_psi,pa,negative,-0.00014503774389728312,0.00014503774389728312,changed number,open
+worldenergydata.bsee.pipeline.adapters.units,psi_to_pa,psi,negative,-6894.757,6894.757,changed number,open
+worldenergydata.bsee.pipeline_screening,build_rows,defaults.empty_density.value,negative,[0].contents_density_kg_m3=-1.0,[0].contents_density_kg_m3=0.0,changed number,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].LATITUDE,NaN,[0].contents_density_kg_m3=0.0,[0].contents_density_kg_m3=0.0,unchanged,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].LATITUDE,negative,[0].midpoint_latitude_deg=-1.0,[0].midpoint_latitude_deg=0.0,changed number,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].LONGITUDE,NaN,[0].contents_density_kg_m3=0.0,[0].contents_density_kg_m3=0.0,unchanged,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].LONGITUDE,negative,[0].midpoint_longitude_deg=-1.0,[0].midpoint_longitude_deg=0.0,changed number,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].POINT_NUM,NaN,[0].contents_density_kg_m3=0.0,[0].contents_density_kg_m3=0.0,unchanged,open
+worldenergydata.bsee.pipeline_screening,build_rows,locations[0].POINT_NUM,negative,[0].midpoint_latitude_deg=0.0,[0].midpoint_latitude_deg=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.air_emissions_tons,negative,leading_indicators.emissions_intensity=-1.0,leading_indicators.emissions_intensity=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.environmental_violations,NaN,trend_analysis.current_score=0.0,trend_analysis.current_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.environmental_violations,negative,trend_analysis.current_score=1.15,trend_analysis.current_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.permit_compliance_score,NaN,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.permit_compliance_score,negative,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.spill_incidents,NaN,trend_analysis.current_score=0.0,trend_analysis.current_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.spill_incidents,negative,trend_analysis.current_score=1.1,trend_analysis.current_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.total_spill_volume_bbls,NaN,trend_analysis.current_score=0.0,trend_analysis.current_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.total_spill_volume_bbls,negative,trend_analysis.current_score=1.01,trend_analysis.current_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.waste_generated_tons,NaN,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.waste_generated_tons,negative,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.water_discharge_bbls,NaN,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,analyze_environmental_trends,metrics.water_discharge_bbls,negative,trend_analysis.current_score=1.0,trend_analysis.current_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.air_emissions_tons,NaN,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.air_emissions_tons,negative,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.environmental_violations,NaN,risk_score=0.4,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.environmental_violations,negative,risk_score=-0.15,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.permit_compliance_score,NaN,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.permit_compliance_score,negative,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.spill_incidents,NaN,risk_score=0.3,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.spill_incidents,negative,risk_score=-0.1,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.total_spill_volume_bbls,NaN,risk_score=0.2,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.total_spill_volume_bbls,negative,risk_score=-0.005,risk_score=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.waste_generated_tons,NaN,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.waste_generated_tons,negative,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.water_discharge_bbls,NaN,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,assess_environmental_risks,metrics.water_discharge_bbls,negative,risk_score=0.0,risk_score=0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.air_emissions_tons,negative,secondary_kpis.air_emissions_tons=-1.0,secondary_kpis.air_emissions_tons=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.environmental_violations,NaN,primary_kpis.environmental_score=0.0,primary_kpis.environmental_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.environmental_violations,negative,primary_kpis.environmental_score=1.15,primary_kpis.environmental_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.permit_compliance_score,NaN,primary_kpis.environmental_score=1.0,primary_kpis.environmental_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.permit_compliance_score,negative,primary_kpis.environmental_score=1.0,primary_kpis.environmental_score=1.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.spill_incidents,NaN,primary_kpis.environmental_score=0.0,primary_kpis.environmental_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.spill_incidents,negative,primary_kpis.environmental_score=1.1,primary_kpis.environmental_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.total_spill_volume_bbls,NaN,primary_kpis.environmental_score=0.0,primary_kpis.environmental_score=1.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.total_spill_volume_bbls,negative,primary_kpis.environmental_score=1.01,primary_kpis.environmental_score=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.waste_generated_tons,negative,secondary_kpis.waste_generated_tons=-1.0,secondary_kpis.waste_generated_tons=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_environmental_kpis,metrics.water_discharge_bbls,negative,secondary_kpis.water_discharge_bbls=-1.0,secondary_kpis.water_discharge_bbls=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_performance_percentile,score,NaN,15.0,95.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_performance_percentile,score,negative,15.0,95.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.air_emissions_tons,NaN,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.air_emissions_tons,negative,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.environmental_violations,NaN,0.4,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.environmental_violations,negative,-0.15,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.permit_compliance_score,NaN,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.permit_compliance_score,negative,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.spill_incidents,NaN,0.3,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.spill_incidents,negative,-0.1,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.total_spill_volume_bbls,NaN,0.2,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.total_spill_volume_bbls,negative,-0.005,0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.waste_generated_tons,NaN,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.waste_generated_tons,negative,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.water_discharge_bbls,NaN,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,calculate_risk_score,metrics.water_discharge_bbls,negative,0.0,0.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.air_emissions_tons,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.air_emissions_tons,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.environmental_violations,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.environmental_violations,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.permit_compliance_score,NaN,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.permit_compliance_score,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.spill_incidents,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.spill_incidents,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.total_spill_volume_bbls,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.total_spill_volume_bbls,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.waste_generated_tons,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.waste_generated_tons,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.water_discharge_bbls,NaN,overall_threshold_compliance=83.33333333333334,overall_threshold_compliance=100.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,check_environmental_thresholds,metrics.water_discharge_bbls,negative,overall_threshold_compliance=100.0,overall_threshold_compliance=100.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.air_emissions_tons,NaN,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.air_emissions_tons,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.environmental_violations,NaN,performance_percentile=15.0,performance_percentile=95.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.environmental_violations,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.permit_compliance_score,NaN,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.permit_compliance_score,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.spill_incidents,NaN,performance_percentile=15.0,performance_percentile=95.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.spill_incidents,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.total_spill_volume_bbls,NaN,performance_percentile=15.0,performance_percentile=95.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.total_spill_volume_bbls,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.waste_generated_tons,NaN,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.waste_generated_tons,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.water_discharge_bbls,NaN,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.compliance_calculations,compare_to_benchmarks,metrics.water_discharge_bbls,negative,performance_percentile=95.0,performance_percentile=95.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.capital_costs,negative,cost_breakdown_percentages.capital_costs_pct=-30.0,cost_breakdown_percentages.capital_costs_pct=30.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.operating_costs,negative,cost_breakdown_percentages.operating_costs_pct=-40.0,cost_breakdown_percentages.operating_costs_pct=40.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.other_costs,negative,cost_breakdown_percentages.other_costs_pct=-10.0,cost_breakdown_percentages.other_costs_pct=10.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.royalties,negative,cost_breakdown_percentages.royalties_pct=-10.0,cost_breakdown_percentages.royalties_pct=10.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.severance_tax,negative,cost_breakdown_percentages.severance_tax_pct=-10.0,cost_breakdown_percentages.severance_tax_pct=10.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.total_costs,negative,cost_as_revenue_percentages.total_costs_vs_revenue_pct=-50.0,cost_as_revenue_percentages.total_costs_vs_revenue_pct=50.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.cost_analysis.variable_costs,negative,cost_efficiency_metrics.variable_cost_ratio=-0.3,cost_efficiency_metrics.variable_cost_ratio=0.3,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.revenue_breakdown.total_revenue,NaN,cost_efficiency_metrics.cost_efficiency_index=0.0,cost_efficiency_metrics.cost_efficiency_index=0.5,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_cost_structure_analysis,context.revenue_breakdown.total_revenue,negative,cost_efficiency_metrics.cost_efficiency_index=0.0,cost_efficiency_metrics.cost_efficiency_index=0.5,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.operating_costs,negative,cost_per_boe_breakdown.operating_cost_per_boe=-6.666666666666667,cost_per_boe_breakdown.operating_cost_per_boe=6.666666666666667,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.processing_costs,negative,cost_per_boe_breakdown.processing_cost_per_boe=-0.6666666666666666,cost_per_boe_breakdown.processing_cost_per_boe=0.6666666666666666,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.royalties,negative,cost_per_boe_breakdown.royalties_per_boe=-3.3333333333333335,cost_per_boe_breakdown.royalties_per_boe=3.3333333333333335,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.severance_tax,negative,cost_per_boe_breakdown.severance_tax_per_boe=-1.6666666666666667,cost_per_boe_breakdown.severance_tax_per_boe=1.6666666666666667,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.transportation_costs,negative,cost_per_boe_breakdown.transportation_cost_per_boe=-1.0,cost_per_boe_breakdown.transportation_cost_per_boe=1.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.cost_analysis.variable_costs,negative,cost_per_boe_breakdown.total_variable_cost_per_boe=-13.333333333333334,cost_per_boe_breakdown.total_variable_cost_per_boe=13.333333333333334,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.production_metrics.gas_mcf,negative,revenue_per_boe_breakdown.oil_revenue_per_boe=100.0,revenue_per_boe_breakdown.oil_revenue_per_boe=33.333333333333336,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.production_metrics.oil_bbls,negative,revenue_per_boe_breakdown.oil_revenue_per_boe=-100.0,revenue_per_boe_breakdown.oil_revenue_per_boe=33.333333333333336,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.revenue_breakdown.gas_revenue,negative,revenue_per_boe_breakdown.gas_revenue_per_boe=-16.666666666666668,revenue_per_boe_breakdown.gas_revenue_per_boe=16.666666666666668,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.revenue_breakdown.ngl_revenue,negative,revenue_per_boe_breakdown.ngl_revenue_per_boe=-3.3333333333333335,revenue_per_boe_breakdown.ngl_revenue_per_boe=3.3333333333333335,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.revenue_breakdown.oil_revenue,negative,revenue_per_boe_breakdown.oil_revenue_per_boe=-33.333333333333336,revenue_per_boe_breakdown.oil_revenue_per_boe=33.333333333333336,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_enhanced_netback_analysis,context.revenue_breakdown.total_revenue,negative,revenue_per_boe_breakdown.total_revenue_per_boe=-53.333333333333336,revenue_per_boe_breakdown.total_revenue_per_boe=53.333333333333336,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.production_metrics.gas_mcf,NaN,revenue_per_unit.oil_revenue_per_bbl=80.0,revenue_per_unit.oil_revenue_per_bbl=80.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.production_metrics.gas_mcf,negative,revenue_per_unit.oil_revenue_per_bbl=80.0,revenue_per_unit.oil_revenue_per_bbl=80.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.production_metrics.oil_bbls,NaN,revenue_per_unit.gas_revenue_per_mcf=3.0,revenue_per_unit.gas_revenue_per_mcf=3.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.production_metrics.oil_bbls,negative,revenue_per_unit.gas_revenue_per_mcf=3.0,revenue_per_unit.gas_revenue_per_mcf=3.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.gas_percentage,negative,revenue_mix.gas_revenue_percentage=-15.0,revenue_mix.gas_revenue_percentage=15.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.gas_revenue,negative,revenue_per_unit.gas_revenue_per_mcf=-3.0,revenue_per_unit.gas_revenue_per_mcf=3.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.ngl_percentage,negative,revenue_mix.ngl_revenue_percentage=-5.0,revenue_mix.ngl_revenue_percentage=5.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.ngl_revenue,NaN,revenue_per_unit.oil_revenue_per_bbl=80.0,revenue_per_unit.oil_revenue_per_bbl=80.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.ngl_revenue,negative,revenue_per_unit.oil_revenue_per_bbl=80.0,revenue_per_unit.oil_revenue_per_bbl=80.0,unchanged,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.oil_percentage,negative,revenue_mix.oil_revenue_percentage=-80.0,revenue_mix.oil_revenue_percentage=80.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.oil_revenue,negative,revenue_per_unit.oil_revenue_per_bbl=-80.0,revenue_per_unit.oil_revenue_per_bbl=80.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.total_revenue,NaN,revenue_quality_metrics.revenue_concentration_risk=0.0,revenue_quality_metrics.revenue_concentration_risk=0.8,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,calculate_revenue_optimization_analysis,context.revenue_breakdown.total_revenue,negative,revenue_quality_metrics.revenue_concentration_risk=0.0,revenue_quality_metrics.revenue_concentration_risk=0.8,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.npv_analysis.irr,negative,secondary_kpis.irr=-0.15,secondary_kpis.irr=0.15,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.npv_analysis.npv,negative,primary_kpis.npv=-1000000.0,primary_kpis.npv=1000000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.profitability_metrics.ebitda,negative,secondary_kpis.ebitda=-600000.0,secondary_kpis.ebitda=600000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.profitability_metrics.net_income,negative,primary_kpis.net_income=-500000.0,primary_kpis.net_income=500000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.profitability_metrics.operating_margin,negative,secondary_kpis.operating_margin=-40.0,secondary_kpis.operating_margin=40.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.profitability_metrics.profit_margin,negative,primary_kpis.profit_margin=-30.0,primary_kpis.profit_margin=30.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.roi_metrics.annual_roi,negative,secondary_kpis.roi=-0.25,secondary_kpis.roi=0.25,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,context.roi_metrics.payback_period_years,negative,financial_ratios.payback_period=-4.0,financial_ratios.payback_period=4.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.cost_per_boe_breakdown.operating_cost_per_boe,negative,cost_efficiency_metrics.operating_cost_per_boe=-20.0,cost_efficiency_metrics.operating_cost_per_boe=20.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.cost_per_boe_breakdown.royalties_per_boe,negative,cost_efficiency_metrics.royalties_per_boe=-5.0,cost_efficiency_metrics.royalties_per_boe=5.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.cost_per_boe_breakdown.total_variable_cost_per_boe,negative,financial_ratios.cost_per_boe=-30.0,financial_ratios.cost_per_boe=30.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.netback_calculation.full_netback_per_boe,negative,primary_kpis.netback_per_boe=-50.0,primary_kpis.netback_per_boe=50.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.netback_calculation.operating_netback_per_boe,negative,secondary_kpis.operating_netback_per_boe=-60.0,secondary_kpis.operating_netback_per_boe=60.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.netback_percentages.full_netback_pct,negative,financial_ratios.full_netback_percentage=-62.5,financial_ratios.full_netback_percentage=62.5,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,get_economic_kpis,netback_analysis.revenue_per_boe_breakdown.total_revenue_per_boe,negative,financial_ratios.revenue_per_boe=-80.0,financial_ratios.revenue_per_boe=80.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,cost_sensitivity[0].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,cost_sensitivity[1].npv,NaN,[2].impact_range=0.0,[2].impact_range=100.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,cost_sensitivity[1].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,oil_sensitivity[0].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,oil_sensitivity[1].npv,NaN,[2].impact_range=0.0,[2].impact_range=100.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,oil_sensitivity[1].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,production_sensitivity[0].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,production_sensitivity[1].npv,NaN,[2].impact_range=0.0,[2].impact_range=100.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_calculations,prepare_tornado_chart_data,production_sensitivity[1].npv,negative,[0].impact_range=2000.0,[0].impact_range=400.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,cost_calcs.net_income,negative,row_13_net_income_usd=-580000.0,row_13_net_income_usd=580000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,cost_calcs.operating_cost,negative,row_9_operating_costs_usd=-200000.0,row_9_operating_costs_usd=200000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,cost_calcs.royalties,negative,row_10_royalties_usd=-100000.0,row_10_royalties_usd=100000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,cost_calcs.severance_tax,negative,row_11_severance_tax_usd=-50000.0,row_11_severance_tax_usd=50000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,cost_calcs.total_costs,negative,row_12_total_costs_usd=-350000.0,row_12_total_costs_usd=350000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,production_data.gas_mcf,negative,row_4_total_boe=0.0,row_4_total_boe=20000.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,production_data.oil_bbls,negative,row_4_total_boe=0.0,row_4_total_boe=20000.0,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,production_data.water_bbls,NaN,water_cut_pct=0.0,water_cut_pct=33.33333333333333,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,production_data.water_bbls,negative,row_3_water_production_bbls=-5000.0,row_3_water_production_bbls=5000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,revenue_calcs.gas_revenue,negative,row_6_gas_revenue_usd=-180000.0,row_6_gas_revenue_usd=180000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,revenue_calcs.gross_revenue,NaN,row_14_profit_margin_pct=0.0,row_14_profit_margin_pct=62.365591397849464,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,revenue_calcs.gross_revenue,negative,row_14_profit_margin_pct=0.0,row_14_profit_margin_pct=62.365591397849464,zero,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,revenue_calcs.ngl_revenue,negative,row_7_ngl_revenue_usd=-1.0,row_7_ngl_revenue_usd=0.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,calculate_goby_14_row_structure,revenue_calcs.oil_revenue,negative,row_5_oil_revenue_usd=-750000.0,row_5_oil_revenue_usd=750000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.active_wells,negative,field_summary.active_wells=-8.0,field_summary.active_wells=8.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.gas_production_mcf,negative,field_summary.gas_production_mcf=-200000.0,field_summary.gas_production_mcf=200000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.gross_revenue,negative,field_economics.gross_revenue=-5000000.0,field_economics.gross_revenue=5000000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.net_income,negative,field_economics.net_income=-3300000.0,field_economics.net_income=3300000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.oil_production_bbls,negative,field_summary.oil_production_bbls=-50000.0,field_summary.oil_production_bbls=50000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.operating_cost,negative,field_economics.operating_cost=-1000000.0,field_economics.operating_cost=1000000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.royalties,negative,field_economics.royalties=-500000.0,field_economics.royalties=500000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.severance_tax,negative,field_economics.severance_tax=-200000.0,field_economics.severance_tax=200000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.total_boe,negative,field_summary.total_boe=-83333.0,field_summary.total_boe=83333.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.total_costs,negative,field_economics.total_costs=-1700000.0,field_economics.total_costs=1700000.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.total_leases,negative,field_summary.total_leases=-5.0,field_summary.total_leases=5.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.total_wells,negative,field_summary.total_wells=-10.0,field_summary.total_wells=10.0,changed number,open
+worldenergydata.bsee.reports.comprehensive.templates.economic_goby,integrate_goby_field_economics,field_metrics.water_production_bbls,negative,field_summary.water_production_bbls=-20000.0,field_summary.water_production_bbls=20000.0,changed number,open
+worldenergydata.bsee.series.charts,scale,peak,negative,[0]=1.0,[0]=1.0,unchanged,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[0].az,negative,[0].az=-1.0,[0].az=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[0].inc,negative,[0].inc=-1.0,[0].inc=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[0].md,negative,[0].md=-1.0,[0].md=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[1].az,negative,[1].az=-1.0,[1].az=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[1].inc,negative,[1].inc=-1.0,[1].inc=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[1].md,negative,[1].md=-1000.0,[1].md=1000.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[2].az,negative,[2].az=-1.0,[2].az=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[2].inc,negative,[2].inc=-1.0,[2].inc=0.0,changed number,open
+worldenergydata.bsee.visualization.well_path_export,minimum_curvature,stations[2].md,negative,[2].md=-2000.0,[2].md=2000.0,changed number,open
+worldenergydata.canada.development_wells,parse_development_wells,payload.features[0].geometry.x,NaN,[0].water_depth_m=3.0,[0].water_depth_m=3.0,unchanged,open
+worldenergydata.canada.development_wells,parse_development_wells,payload.features[0].geometry.x,negative,[0].water_depth_m=3.0,[0].water_depth_m=3.0,unchanged,open
+worldenergydata.canada.development_wells,parse_development_wells,payload.features[0].geometry.y,NaN,[0].water_depth_m=3.0,[0].water_depth_m=3.0,unchanged,open
+worldenergydata.canada.development_wells,parse_development_wells,payload.features[0].geometry.y,negative,[0].water_depth_m=3.0,[0].water_depth_m=3.0,unchanged,open
+worldenergydata.common.constants,bbl_to_boe,barrels,negative,-100.0,100.0,changed number,open
+worldenergydata.common.constants,boe_to_mcf,boe,negative,-5.598455598455598,5.598455598455598,changed number,open
+worldenergydata.common.constants,boe_to_mmbtu,boe,negative,-5.8,5.8,changed number,open
+worldenergydata.common.constants,convert_units,value,negative,-1000000.0,1000000.0,changed number,open
+worldenergydata.common.constants,mcf_to_boe,mcf,negative,-1.000000071724138,1.000000071724138,changed number,open
+worldenergydata.common.decline,exponential_rate,initial_rate,negative,-0.36787944117144233,0.36787944117144233,changed number,open
+worldenergydata.common.decline,exponential_rate,nominal_decline,negative,2.718281828459045,0.36787944117144233,changed number,open
+worldenergydata.common.decline,exponential_rate,time,negative,2.718281828459045,0.36787944117144233,changed number,open
+worldenergydata.common.decline,harmonic_rate,initial_rate,negative,-50.0,50.0,changed number,open
+worldenergydata.common.decline,hyperbolic_rate,b,negative,0.0,36.787944117144235,zero,fixed: refused (PRO-74)
+worldenergydata.common.decline,hyperbolic_rate,initial_rate,negative,-36.787944117144235,36.787944117144235,changed number,open
+worldenergydata.common.decline,hyperbolic_rate,nominal_decline,negative,271.8281828459045,36.787944117144235,changed number,open
+worldenergydata.common.decline,hyperbolic_rate,time,negative,271.8281828459045,36.787944117144235,changed number,open
+worldenergydata.common.disclosure_control,release_size_bands,edges[0],negative,[0].members=3.0,[0].members=3.0,unchanged,open
+worldenergydata.common.finance,discounted_cash_flows,cash_flows[0],negative,[0]=-1.0,[0]=-100.0,changed number,open
+worldenergydata.common.finance,discounted_cash_flows,cash_flows[1],negative,[1]=-109.99999999999999,[1]=109.99999999999999,changed number,open
+worldenergydata.common.finance,discounted_cash_flows,discount_rate,negative,[1]=134.44444444444443,[1]=109.99999999999999,changed number,open
+worldenergydata.common.finance,net_present_value,cash_flows[0],negative,43064.22266817953,3065.2226681795255,changed number,open
+worldenergydata.common.finance,net_present_value,cash_flows[1],negative,-6194.03659107973,3065.2226681795255,changed number,open
+worldenergydata.common.finance,net_present_value,cash_flows[2],negative,-10652.198456649003,3065.2226681795255,changed number,open
+worldenergydata.common.finance,net_present_value,cash_flows[3],negative,-15986.751116304546,3065.2226681795255,changed number,open
+worldenergydata.common.finance,net_present_value,cash_flows[4],negative,-41036.568499607674,3065.2226681795255,changed number,open
+worldenergydata.common.finance,net_present_value,discount_rate,negative,32173.573564988685,3065.2226681795255,changed number,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,close_value,NaN,[1]=0.0,[1]=2.0,zero,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,close_value,negative,[1]=0.0,[1]=2.0,zero,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[0],NaN,[1]=0.0,[1]=2.0,zero,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[0],negative,[0]=3.0,[0]=3.0,unchanged,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[1],NaN,[1]=1.0,[1]=2.0,changed number,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[1],negative,[0]=3.0,[0]=3.0,unchanged,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[2],negative,[0]=2.0,[0]=3.0,changed number,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[3],NaN,[1]=3.0,[1]=2.0,changed number,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[3],negative,[0]=3.0,[0]=3.0,unchanged,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[4],NaN,[1]=4.0,[1]=2.0,changed number,open
+worldenergydata.common.legacy.data,getClosestIntegerInList,list_data[4],negative,[0]=3.0,[0]=3.0,unchanged,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,east,negative,[1]=-90.00000787094768,[1]=-90.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,north,negative,[0]=28.999990985692854,[0]=29.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,surface_alt,negative,[2]=-10.0,[2]=10.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,surface_lat,negative,[0]=-29.0,[0]=29.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,surface_lon,negative,[1]=-1.0,[1]=-90.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,calculate_geographic_position,tvd,negative,[2]=11.0,[2]=10.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,east2lon,east,negative,-90.00000787094768,-90.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,east2lon,latitude,negative,-90.0,-90.0,unchanged,open
+worldenergydata.common.legacy.wellpath_coordinates,east2lon,longitude,negative,-1.0,-90.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,north2lat,latitude,negative,-29.0,29.0,changed number,open
+worldenergydata.common.legacy.wellpath_coordinates,north2lat,north,negative,28.999990985692854,29.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,azi1,NaN,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,azi1,negative,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,azi2,NaN,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,azi2,negative,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,inc1,NaN,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,inc1,negative,1.0,0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,inc2,NaN,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg,inc2,negative,1.0,0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg_severity,course_length,negative,-150.0,0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg_severity,dogleg,NaN,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_dogleg_severity,dogleg,negative,0.0,0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,azi1,NaN,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,azi1,negative,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,azi2,NaN,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,azi2,negative,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,depth1,NaN,dogleg=1.0,dogleg=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,depth1,negative,tvd=300.0,tvd=100.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,depth2,NaN,dogleg=1.0,dogleg=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,depth2,negative,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,east1,negative,east=-1.0,east=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,inc1,NaN,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,inc1,negative,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,inc2,NaN,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,inc2,negative,tvd=100.0,tvd=100.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,north1,negative,north=-1.0,north=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_minimum_curvature,tvd1,negative,tvd=-100.0,tvd=100.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,calculate_ratio_factor,dogleg_severity,negative,1.00003,1.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,lower_azi,negative,[0]=0.0,[0]=0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,lower_depth,negative,[0]=0.0,[0]=0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,lower_inc,negative,[0]=0.0,[0]=0.0,unchanged,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,target_depth,negative,[0]=-0.1,[0]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_azi,negative,[1]=-1.0,[1]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_depth,negative,[0]=0.09900990099009901,[0]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_east,negative,[4]=-1.0,[4]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_inc,negative,[0]=-1.0,[0]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_north,negative,[3]=-1.0,[3]=0.0,changed number,open
+worldenergydata.common.legacy.wellpath_trajectory,interpolate_survey_point,upper_tvd,negative,[2]=-1.0,[2]=0.0,changed number,open
+worldenergydata.common.units,convert,value,negative,-0.17862068965517242,0.17862068965517242,changed number,open
+worldenergydata.economics.carbon,tornado_sensitivity,capex_by_year[0],negative,[0].low_npv=-5.15,[0].low_npv=-7.15,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.carbon,tornado_sensitivity,capex_by_year[1],negative,[0].low_npv=-5.15,[0].low_npv=-7.15,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.carbon,tornado_sensitivity,capex_by_year[2],negative,[0].low_npv=-5.65,[0].low_npv=-7.15,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.carbon,tornado_sensitivity,carbon_cost_usd_per_tonne,negative,[0].low_npv=1.6500000000000004,[0].low_npv=-7.15,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,oil_price_usd_per_boe,negative,[0].low_npv=-15.185185185185185,[0].low_npv=-7.15,changed number,harmless: a market price can be negative
+worldenergydata.economics.carbon,tornado_sensitivity,opex_usd_per_boe,negative,[0].low_npv=-1.6500000000000004,[0].low_npv=-7.15,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,production_boe_per_year[0],negative,[0].low_npv=-5.111111111111111,[0].low_npv=-7.15,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,production_boe_per_year[1],negative,[0].low_npv=-4.666666666666666,[0].low_npv=-7.15,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,production_boe_per_year[2],negative,[0].low_npv=-4.75,[0].low_npv=-7.15,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,scope1_tco2_per_boe,negative,[3].swing=0.0,[3].swing=1.1000000000000014,zero,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,scope2_tco2_per_boe,negative,[3].swing=0.0,[3].swing=1.1000000000000014,zero,fixed: refused (PRO-74)
+worldenergydata.economics.carbon,tornado_sensitivity,swing_fraction,negative,[0].low_npv=-9.35,[0].low_npv=-7.15,changed number,harmless: a negative swing exchanges the low and high cases
+worldenergydata.economics.carbon,tornado_sensitivity,years[0],NaN,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.carbon,tornado_sensitivity,years[0],negative,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.carbon,tornado_sensitivity,years[1],NaN,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.carbon,tornado_sensitivity,years[1],negative,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.carbon,tornado_sensitivity,years[2],NaN,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.carbon,tornado_sensitivity,years[2],negative,[0].low_npv=-7.15,[0].low_npv=-7.15,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,build_cash_flow_schedule,capex_by_year[0],negative,capex[0]=-1.0,capex[0]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,build_cash_flow_schedule,capex_by_year[1],negative,capex[1]=-1.0,capex[1]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,build_cash_flow_schedule,carbon_cost_usd_per_tonne,negative,years[0]=0.0,years[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,oil_price_usd_per_boe,negative,revenue[1]=-800000.0,revenue[1]=800000.0,changed number,harmless: a market price can be negative
+worldenergydata.economics.dcf,build_cash_flow_schedule,opex_usd_per_boe,negative,opex[1]=-10000.0,opex[1]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,production_boe_per_year[0],negative,revenue[0]=-80.0,revenue[0]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,production_boe_per_year[1],negative,revenue[1]=-800000.0,revenue[1]=800000.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,scope1_tco2_per_boe,negative,emission_tco2_per_period[1]=-10000.0,emission_tco2_per_period[1]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,scope2_tco2_per_boe,negative,emission_tco2_per_period[1]=-10000.0,emission_tco2_per_period[1]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,build_cash_flow_schedule,years[0],negative,years[0]=-1.0,years[0]=0.0,changed number,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,build_cash_flow_schedule,years[1],negative,years[1]=-1.0,years[1]=1.0,changed number,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,finance_rate,negative,finance_rate=-1.0,finance_rate=1.0,changed number,harmless: a negative rate is a valid scenario input
+worldenergydata.economics.dcf,calculate_mirr,reinvestment_rate,negative,reinvestment_rate=-1.0,reinvestment_rate=1.0,changed number,harmless: a negative rate is a valid scenario input
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[0],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[0],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[1],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[1],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[2],NaN,pv_negatives=4.0,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.capex[2],negative,pv_negatives=4.0,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[0],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[0],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[1],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[1],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[2],NaN,pv_negatives=4.0,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.carbon_cost[2],negative,pv_negatives=4.0,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[0],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[0],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[1],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[1],negative,pv_negatives=3.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[2],NaN,pv_negatives=4.0,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.opex[2],negative,pv_negatives=4.0,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[0],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[0],negative,pv_negatives=7.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[1],NaN,pv_negatives=3.5,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[1],negative,pv_negatives=7.5,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[2],NaN,pv_negatives=4.0,pv_negatives=5.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.dcf,calculate_mirr,schedule.revenue[2],negative,pv_negatives=7.0,pv_negatives=5.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[0],NaN,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[0],negative,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[1],NaN,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[1],negative,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[2],NaN,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_mirr,schedule.years[2],negative,mirr=-1.0,mirr=-1.0,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_npv,discount_rate,negative,npv=34.44444444444443,npv=9.999999999999986,changed number,harmless: a negative rate is a valid scenario input
+worldenergydata.economics.dcf,calculate_npv,schedule.capex[0],negative,npv=210.0,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.capex[1],negative,npv=10.909090909090907,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.carbon_cost[0],negative,npv=10.999999999999986,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.carbon_cost[1],negative,npv=10.909090909090907,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.opex[0],negative,npv=10.999999999999986,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.opex[1],negative,npv=10.909090909090907,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.revenue[0],negative,npv=8.999999999999986,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.revenue[1],negative,npv=-210.0,npv=9.999999999999986,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.dcf,calculate_npv,schedule.years[0],NaN,npv=9.999999999999986,npv=9.999999999999986,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_npv,schedule.years[0],negative,npv=9.999999999999986,npv=9.999999999999986,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_npv,schedule.years[1],NaN,npv=9.999999999999986,npv=9.999999999999986,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.dcf,calculate_npv,schedule.years[1],negative,npv=9.999999999999986,npv=9.999999999999986,unchanged,harmless: period label; not used in the calculation
+worldenergydata.economics.field_valuation,after_tax_cash_flow,abandonment[0],negative,abandonment[0]=-1.0,abandonment[0]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,abandonment[1],negative,abandonment[1]=-10.0,abandonment[1]=10.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,amortisation_years,negative,revenue[0]=100.0,revenue[0]=100.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,after_tax_cash_flow,capex[0],negative,capex[0]=-50.0,capex[0]=50.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,capex[1],negative,capex[1]=-1.0,capex[1]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,expensed_fraction,negative,tax[0]=23.099999999999998,tax[0]=6.3,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,after_tax_cash_flow,opex[0],negative,opex[0]=-20.0,opex[0]=20.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,opex[1],negative,opex[1]=-20.0,opex[1]=20.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,revenue[0],negative,revenue[0]=-100.0,revenue[0]=100.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,revenue[1],negative,revenue[1]=-100.0,revenue[1]=100.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,after_tax_cash_flow,tax_rate,negative,tax[0]=-6.3,tax[0]=6.3,changed number,open
+worldenergydata.economics.field_valuation,annual_average_rates,b,negative,[0]=950.0,[0]=951.6251312540198,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,annual_average_rates,initial_rate,negative,[0]=-951.6251312540198,[0]=951.6251312540198,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,annual_average_rates,nominal_decline,negative,[0]=1051.7084199718638,[0]=951.6251312540198,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,annual_average_rates,start,negative,[0]=1051.7084199718638,[0]=951.6251312540198,changed number,open
+worldenergydata.economics.field_valuation,annual_average_rates,terminal_decline,NaN,[0]=951.6251312540198,[0]=951.6251312540198,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,annual_average_rates,terminal_decline,negative,[0]=951.6251312540198,[0]=951.6251312540198,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,opex[0],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,opex[0],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,opex[1],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,opex[1],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,opex[2],NaN,1.0,3.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,opex[2],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,opex[3],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,opex[3],negative,4.0,3.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,revenue[0],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,revenue[0],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,revenue[1],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,revenue[1],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,revenue[2],NaN,1.0,3.0,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,revenue[2],negative,1.0,3.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,economic_life,revenue[3],NaN,3.0,3.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,economic_life,revenue[3],negative,3.0,3.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,mid_year_npv,cash_flow[0],negative,-95.34625892455922,95.34625892455922,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,mid_year_npv,first_year_offset,negative,104.88088481701516,95.34625892455922,changed number,harmless: valuation date after the first flow
+worldenergydata.economics.field_valuation,mid_year_npv,rate,negative,105.40925533894598,95.34625892455922,changed number,harmless: a negative rate is a valid scenario input
+worldenergydata.economics.field_valuation,modified_hyperbolic_rate,b,negative,0.0,0.5,zero,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,modified_hyperbolic_rate,initial_rate,negative,-0.5,0.5,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,modified_hyperbolic_rate,terminal_decline,negative,0.5,0.5,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,ramp_plateau_decline,decline,negative,[0]=0.00010030520361044923,[0]=0.00017970534379718612,changed number,open
+worldenergydata.economics.field_valuation,ramp_plateau_decline,first_year_fraction,negative,[0]=-0.00020683957265271177,[0]=0.00017970534379718612,changed number,open
+worldenergydata.economics.field_valuation,ramp_plateau_decline,n_years,negative,[0]=0.0003332099222510181,[0]=0.00017970534379718612,changed number,open
+worldenergydata.economics.field_valuation,ramp_plateau_decline,ramp_fraction,negative,[0]=-0.00027639594181240907,[0]=0.00017970534379718612,changed number,open
+worldenergydata.economics.field_valuation,ramp_plateau_decline,recoverable,negative,[0]=-0.00017970534379718612,[0]=0.00017970534379718612,changed number,open
+worldenergydata.economics.field_valuation,single_well_response,b,negative,[1]=888.8888888888888,[1]=909.3653765389909,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,single_well_response,decline,negative,[1]=1110.701379080085,[1]=909.3653765389909,changed number,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,single_well_response,first_year_rate,negative,[0]=-500.0,[0]=500.0,changed number,open
+worldenergydata.economics.field_valuation,single_well_response,terminal_decline,NaN,[0]=500.0,[0]=500.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,single_well_response,terminal_decline,negative,[0]=500.0,[0]=500.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,tax_deductions,amortisation_years,negative,[1]=0.0,[1]=3.0000000000000004,zero,fixed: refused (PRO-74)
+worldenergydata.economics.field_valuation,tax_deductions,capex[0],negative,[0]=-88.0,[0]=88.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,tax_deductions,capex[1],negative,[1]=2.1200000000000006,[1]=3.0000000000000004,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,tax_deductions,capex[2],negative,[2]=-41.0,[2]=59.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.economics.field_valuation,tax_deductions,expensed_fraction,negative,[0]=-48.0,[0]=88.0,changed number,fixed: refused (PRO-74)
+worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,b,negative,1000.0,1000.0,unchanged,open
+worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,di,negative,1000.0,1000.0,unchanged,open
+worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,qi,negative,-1000.0,1000.0,changed number,open
+worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,t,negative,1088.95905842336,1000.0,changed number,open
+worldenergydata.fdas.core.cashflow_mcp,mcp_tool,payload.cashflows[0],negative,inputs.cashflows[0]=-1.0,inputs.cashflows[0]=-1000.0,changed number,open
+worldenergydata.fdas.core.cashflow_mcp,mcp_tool,payload.cashflows[1],negative,inputs.cashflows[1]=-1100.0,inputs.cashflows[1]=1100.0,changed number,open
+worldenergydata.fdas.core.financial,calculate_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[0],NaN,[0]=4.0,[0]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[0],negative,[0]=1.0,[0]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[1],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[2],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[3],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[3],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[0],NaN,2.145998168285694,2.2255525461068326,changed number,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[3],NaN,1.3846561308531182,2.2255525461068326,changed number,fixed: refused (PRO-74)
+worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[0],NaN,first_nonzero_index=1.0,first_nonzero_index=0.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[0],negative,sum=2.1,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[1],negative,sum=1.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[2],negative,sum=0.8999999999999999,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[3],NaN,last_nonzero_index=2.0,last_nonzero_index=3.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
+worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[3],negative,sum=0.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.field_development.concept,build_concept,fdp_issue,negative,fdp_issue=-962.0,fdp_issue=962.0,changed number,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.erosion_high_gor_scf_stb,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.erosion_high_gor_scf_stb,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_deep_subcool_c,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_deep_subcool_c,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_formation_temp_c,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_formation_temp_c,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_gor_scf_stb,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_gor_scf_stb,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_long_offset_km,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.hydrate_long_offset_km,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.seabed_temp_floor_c,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.seabed_temp_gradient_c_per_m,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.seabed_temp_gradient_c_per_m,negative,40.0,4.0,changed number,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.seabed_temp_surface_c,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.seabed_temp_surface_c,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_gor_scf_stb,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_gor_scf_stb,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_long_km,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_long_km,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_low_rate_boed,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.slugging_low_rate_boed,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_heavy_api,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_heavy_api,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_long_offset_km,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_long_offset_km,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_margin_warn_c,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.wax_margin_warn_c,negative,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,water_depth_m,NaN,4.0,4.0,unchanged,open
+worldenergydata.field_development.flow_assurance,seabed_temperature_c,water_depth_m,negative,40.0,4.0,changed number,open
+worldenergydata.field_development.hpht_risk,classify_hpht,reservoir.equip_rating_psi,negative,equip_rating_psi=-20000.0,equip_rating_psi=20000.0,changed number,open
+worldenergydata.field_development.hpht_risk,classify_hpht,reservoir.pressure_psi,negative,pressure_psi=-25000.0,pressure_psi=25000.0,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[0],NaN,index[0][0][0][1]=0.0,index[0][0][0][1]=1.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[10],NaN,index[10][0][0][1]=177.0,index[10][0][0][1]=178.0,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[1],NaN,cells[43].top[0].score=0.757,cells[43].top[0].score=0.763,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[2],NaN,cells[42].top[0].score=0.693,cells[42].top[0].score=0.757,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[3],NaN,cells[50].top[2].score=0.681,cells[50].top[2].score=0.661,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[4],NaN,cells[91].top[0].score=0.693,cells[91].top[0].score=0.699,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[5],NaN,cells[99].top[0].score=0.688,cells[99].top[0].score=0.7888,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[6],NaN,cells[98].top[0].score=0.697,cells[98].top[0].score=0.688,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[7],NaN,cells[139].top[0].score=0.697,cells[139].top[0].score=0.7888,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[8],NaN,cells[179].top[0].score=0.688,cells[179].top[0].score=0.7888,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,depths[9],NaN,cells[179].top[0].score=0.688,cells[179].top[0].score=0.7888,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,reserves[0],NaN,cells[3].top[0].score=0.764,cells[3].top[0].score=0.7888,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,reserves[1],NaN,cells[11].top[0].score=0.764,cells[11].top[0].score=0.763,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,reserves[2],NaN,index[0][2][0][0]=0.0,index[0][2][0][0]=11.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,reserves[3],NaN,index[0][3][0][0]=0.0,index[0][3][0][0]=21.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,reserves[4],NaN,index[0][4][0][0]=0.0,index[0][4][0][0]=31.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[0],negative,tiebacks[0]=-1.0,tiebacks[0]=0.0,changed number,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[1],NaN,index[0][0][1][0]=0.0,index[0][0][1][0]=3.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[1],negative,index[0][0][1][0]=0.0,index[0][0][1][0]=3.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[2],NaN,index[0][0][2][0]=0.0,index[0][0][2][0]=5.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[2],negative,index[0][0][2][0]=0.0,index[0][0][2][0]=5.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[3],NaN,index[0][0][3][0]=0.0,index[0][0][3][0]=7.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[3],negative,index[0][0][3][0]=0.0,index[0][0][3][0]=7.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[4],NaN,index[0][0][4][0]=0.0,index[0][0][4][0]=9.0,zero,open
+worldenergydata.field_development.interactive_grid,build_recommendation_grid,tiebacks[4],negative,index[0][0][4][0]=0.0,index[0][0][4][0]=9.0,zero,open
+worldenergydata.field_development.landman,build_landman,field_facts.working_interest[0].wi,negative,working_interest[0].wi=-51.0,working_interest[0].wi=51.0,changed number,open
+worldenergydata.field_development.landman,build_landman,field_facts.working_interest[1].wi,negative,working_interest[1].wi=-24.5,working_interest[1].wi=24.5,changed number,open
+worldenergydata.field_development.landman,build_landman,field_facts.working_interest[2].wi,negative,working_interest[2].wi=-24.5,working_interest[2].wi=24.5,changed number,open
+worldenergydata.field_development.landman,build_landman,ingest_issue,negative,ingest_issue=-959.0,ingest_issue=959.0,changed number,open
+worldenergydata.field_development.landman,build_landman,lease_rows.G17015.water_depth_ft,negative,leases[0].water_depth_ft=-7000.0,leases[0].water_depth_ft=7000.0,changed number,open
+worldenergydata.field_development.layout_optimization,optimize_layout,max_iterations,NaN,host[0]=0.0,host[0]=0.0,unchanged,open
+worldenergydata.field_development.layout_optimization,optimize_layout,max_iterations,negative,host[0]=0.0,host[0]=0.0,unchanged,open
+worldenergydata.field_development.layout_optimization,optimize_layout,n_manifolds,NaN,host[0]=0.0,host[0]=0.0,unchanged,open
+worldenergydata.field_development.layout_optimization,optimize_layout,n_manifolds,negative,host[0]=0.0,host[0]=0.0,unchanged,open
+worldenergydata.field_development.phase_norms,build_provenance,exclusions,negative,exclusions=-1.0,exclusions=1.0,changed number,open
+worldenergydata.field_development.phase_norms,build_provenance,join_coverage,negative,join_coverage=-1.0,join_coverage=1.0,changed number,open
+worldenergydata.field_development.phase_norms,build_provenance,sources,negative,sources=-1.0,sources=1.0,changed number,open
+worldenergydata.field_development.site_environment,resolve_depth,latitude,negative,latitude=-1.0,latitude=1.0,changed number,open
+worldenergydata.field_development.site_environment,resolve_depth,longitude,negative,longitude=-1.0,longitude=1.0,changed number,open
+worldenergydata.hse.grounding_demand,rollup,records[0].n_incidents,negative,total_requests=2.0,total_requests=2.0,unchanged,open
+worldenergydata.hse.grounding_demand,rollup,records[1].n_incidents,negative,total_requests=2.0,total_requests=2.0,unchanged,open
+worldenergydata.international_sources.argentina,discover_resources,payload.result.resources[0].size,NaN,resources[0].size_bytes=10.0,resources[0].size_bytes=10.0,unchanged,open
+worldenergydata.international_sources.argentina,discover_resources,payload.result.resources[0].size,negative,resources[0].size_bytes=10.0,resources[0].size_bytes=10.0,unchanged,open
+worldenergydata.international_sources.argentina,discover_resources,payload.result.resources[2].size,NaN,resources[0].size_bytes=30.0,resources[0].size_bytes=10.0,changed number,open
+worldenergydata.international_sources.argentina,discover_resources,payload.result.resources[2].size,negative,resources[0].size_bytes=30.0,resources[0].size_bytes=10.0,changed number,open
+worldenergydata.marine.vessel_gis,haversine_nm,lat1,negative,120.08092146523747,60.04046073261873,changed number,open
+worldenergydata.marine.vessel_gis,haversine_nm,lat2,negative,60.04046073261873,60.04046073261873,unchanged,open
+worldenergydata.marine.vessel_gis,haversine_nm,lon1,negative,84.90787832134201,60.04046073261873,changed number,open
+worldenergydata.marine.vessel_gis,haversine_nm,lon2,negative,84.90787832134201,60.04046073261873,changed number,open
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,fatalities,NaN,2.0,5.0,changed number,fixed: refused (PRO-74)
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,fatalities,negative,2.0,5.0,changed number,fixed: refused (PRO-74)
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,injuries,NaN,5.0,5.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,injuries,negative,5.0,5.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,missing,NaN,2.0,5.0,changed number,fixed: refused (PRO-74)
+worldenergydata.marine_safety.importers.imo_parser,calculate_severity,missing,negative,4.0,5.0,changed number,fixed: refused (PRO-74)
+worldenergydata.marine_safety.scrapers.atsb_transformer,transform_investigation,raw_data.latitude,negative,location.latitude=-1.0,location.latitude=-33.8,changed number,open
+worldenergydata.marine_safety.scrapers.atsb_transformer,transform_investigation,raw_data.longitude,negative,location.longitude=-151.2,location.longitude=151.2,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_cal[0],negative,_model_quantiles[0]=-2.82,_model_quantiles[0]=3.0,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_cal[1],negative,_model_quantiles[0]=-3.79,_model_quantiles[0]=3.0,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_cal[2],negative,_model_quantiles[0]=-2.82,_model_quantiles[0]=3.0,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_cal[3],negative,_model_quantiles[0]=-3.79,_model_quantiles[0]=3.0,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_hs[0],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.bias_correction,fit,model_hs[1],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_cal[0],negative,_delta=0.0,_delta=2.0,zero,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_cal[1],negative,_observed_quantiles[0]=-4.73,_observed_quantiles[0]=4.03,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_cal[2],negative,_observed_quantiles[0]=-5.7,_observed_quantiles[0]=4.03,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_cal[3],negative,_observed_quantiles[0]=-6.67,_observed_quantiles[0]=4.03,changed number,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_hs[0],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_hs[1],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_hs[2],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.bias_correction,fit,obs_hs[3],negative,_model_quantiles[0]=3.0,_model_quantiles[0]=3.0,unchanged,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,hs_edges[0],negative,hs_edges[0]=-1.0,hs_edges[0]=0.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,model_hs[0],negative,model_in_range=1.0,model_in_range=2.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,model_hs[1],negative,spearman_model=0.9999999999999999,spearman_model=-0.9999999999999999,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,model_tm02[0],negative,spearman_model=0.9999999999999999,spearman_model=-0.9999999999999999,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,model_tm02[1],negative,model_in_range=1.0,model_in_range=2.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,obs_hs[0],negative,observed_in_range=1.0,observed_in_range=2.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,obs_hs[1],negative,spearman_observed=-0.9999999999999999,spearman_observed=0.9999999999999999,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,obs_tm02[0],negative,observed_in_range=1.0,observed_in_range=2.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,obs_tm02[1],negative,spearman_observed=-0.9999999999999999,spearman_observed=0.9999999999999999,changed number,open
+worldenergydata.metocean.calibration.diagnostics,joint_diagnostics,tm_edges[0],negative,tm_edges[0]=-1.0,tm_edges[0]=0.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,metrics,model[0],negative,bias=-1.0,bias=1.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,metrics,model[1],negative,bias=-3.0,bias=1.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,metrics,observed[0],negative,bias=2.0,bias=1.0,changed number,open
+worldenergydata.metocean.calibration.diagnostics,metrics,observed[1],negative,bias=4.0,bias=1.0,changed number,open
+worldenergydata.metocean.empirical,percentile,values[0],negative,1.5,2.5,changed number,open
+worldenergydata.metocean.empirical,percentile,values[1],negative,2.5,2.5,unchanged,open
+worldenergydata.metocean.empirical,percentile,values[2],negative,1.5,2.5,changed number,open
+worldenergydata.metocean.empirical,percentile,values[3],negative,2.0,2.5,changed number,open
+worldenergydata.metocean.extrapolation,extrapolate,lat,negative,target_lat=-28.5,target_lat=28.5,changed number,open
+worldenergydata.metocean.extrapolation,extrapolate,lon,negative,source_used.lat=0.0,source_used.lat=29.21,zero,open
+worldenergydata.metocean.ndbc_analysis,fit_weibull_hs,hs_values[0],negative,shape=5.746823747750069,shape=2.7385541503065722,changed number,open
+worldenergydata.metocean.ndbc_analysis,fit_weibull_hs,hs_values[1],negative,shape=1.9562595003569558,shape=2.7385541503065722,changed number,open
+worldenergydata.metocean.ndbc_analysis,fit_weibull_hs,hs_values[2],negative,shape=3.268713994721924,shape=2.7385541503065722,changed number,open
+worldenergydata.metocean.utils.coordinates,bbox_expand,bbox[0],negative,[0]=-1.09009009009009,[0]=-10.09009009009009,changed number,open
+worldenergydata.metocean.utils.coordinates,bbox_expand,bbox[1],negative,[1]=-9.90990990990991,[1]=10.09009009009009,changed number,open
+worldenergydata.metocean.utils.coordinates,bbox_expand,bbox[2],negative,[0]=-10.090145003990886,[0]=-10.09009009009009,changed number,open
+worldenergydata.metocean.utils.coordinates,bbox_expand,bbox[3],negative,[0]=-10.0904342195985,[0]=-10.09009009009009,changed number,open
+worldenergydata.metocean.utils.coordinates,bbox_expand,margin_km,negative,[0]=-9.90990990990991,[0]=-10.09009009009009,changed number,open
+worldenergydata.metocean.utils.coordinates,bearing_between,lat1,negative,0.0,0.0,unchanged,open
+worldenergydata.metocean.utils.coordinates,bearing_between,lat2,negative,180.0,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,bearing_between,lon1,negative,5.652583268938713,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,bearing_between,lon2,negative,354.3474167310613,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,create_grid_points,bbox[0],negative,[3][0]=0.0,[3][0]=0.45045045045045046,zero,open
+worldenergydata.metocean.utils.coordinates,create_grid_points,bbox[2],negative,[0][0]=-1.0,[0][0]=0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,create_grid_points,resolution_km,NaN,[0][0]=0.0,[0][0]=0.0,unchanged,open
+worldenergydata.metocean.utils.coordinates,destination_point,bearing_deg,negative,[0]=0.899184623635209,[0]=0.8993216059187306,changed number,open
+worldenergydata.metocean.utils.coordinates,destination_point,distance_km,negative,[0]=-0.8993216059187306,[0]=0.8993216059187306,changed number,open
+worldenergydata.metocean.utils.coordinates,destination_point,lat,negative,[0]=-0.10067839408126963,[0]=0.8993216059187306,changed number,open
+worldenergydata.metocean.utils.coordinates,destination_point,lon,negative,[1]=-1.0,[1]=0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,haversine_distance,lat1,negative,111.19492664455873,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,haversine_distance,lat2,negative,111.19492664455873,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,haversine_distance,lon1,negative,111.19492664455873,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,haversine_distance,lon2,negative,111.19492664455873,0.0,changed number,open
+worldenergydata.metocean.utils.coordinates,normalize_longitude,lon,negative,-90.0,90.0,changed number,open
+worldenergydata.metocean.utils.validators,validate_bbox,bbox[0],negative,[0]=-1.0,[0]=-98.0,changed number,open
+worldenergydata.metocean.utils.validators,validate_bbox,bbox[1],negative,[1]=-1.0,[1]=-88.0,changed number,open
+worldenergydata.metocean.utils.validators,validate_bbox,bbox[2],negative,[2]=-25.0,[2]=25.0,changed number,open
+worldenergydata.metocean.utils.validators,validate_coordinates,latitude,negative,[0]=-29.0,[0]=29.0,changed number,open
+worldenergydata.metocean.utils.validators,validate_coordinates,longitude,negative,[1]=-1.0,[1]=-90.0,changed number,open
+worldenergydata.mexico_cnh.validators,is_valid_mexico_coordinates,latitude,NaN,True,False,pass from fail,fixed: a NaN coordinate is now invalid (PRO-74)
+worldenergydata.modules.state_regulators.fetch.policy,header_delay,fallback,NaN,1.4064462118041021,1.4064462118041021,unchanged,open
+worldenergydata.modules.state_regulators.fetch.policy,header_delay,fallback,negative,1.4064462118041021,1.4064462118041021,unchanged,open
+worldenergydata.modules.state_regulators.fetch.policy,header_delay,window,NaN,0.1,1.4064462118041021,changed number,open
+worldenergydata.modules.state_regulators.fetch.policy,header_delay,window,negative,0.1,1.4064462118041021,changed number,open
+worldenergydata.offshore_value_chain.production,add_volumes,volumes[0][0],negative,[0]=1.0,[0]=4.0,changed number,open
+worldenergydata.offshore_value_chain.production,add_volumes,volumes[1][0],negative,[0]=-1.0,[0]=4.0,changed number,open
+worldenergydata.production.unified.benchmark_report,concept_mix_by_region,depth_by_field.gom.Atlantis,NaN,gom.subsea20=0.0,gom.subsea20=1.0,zero,"harmless: a missing depth is counted as unknown, not as a concept"
+worldenergydata.production.unified.benchmark_report,concept_mix_by_region,depth_by_field.gom.Atlantis,negative,gom.subsea20=0.0,gom.subsea20=1.0,zero,open
+worldenergydata.safety_analysis.equipment.report_section,build_section,left_out,negative,left_out=-1.0,left_out=0.0,changed number,open
+worldenergydata.sodir.feature_service,processor_record,record.prfPrdProducedWaterInFieldMillS,negative,water_produced_sm3=-1000000.0,water_produced_sm3=1000000.0,changed number,open
+worldenergydata.sodir.feature_service,processor_record,record.prfYear,negative,year=-2000.0,year=2000.0,changed number,open
+worldenergydata.spain.production.cores_density,bbl_per_tonne_from_api,api_gravity_deg,negative,4.51177239009794,7.178829960599187,changed number,open
+worldenergydata.texas_rrc.godrive,parse_godrive_directory_page,page_first,negative,entries[0].page_first=-1.0,entries[0].page_first=0.0,changed number,open
+worldenergydata.texas_rrc.godrive,parse_godrive_directory_page,rows_per_page,NaN,entries[0].page_first=0.0,entries[0].page_first=0.0,unchanged,open
+worldenergydata.texas_rrc.godrive,parse_godrive_directory_page,rows_per_page,negative,entries[0].page_first=0.0,entries[0].page_first=0.0,unchanged,open
+worldenergydata.texas_rrc.godrive,parse_godrive_partial_directory_page,page_first,negative,entries[0].page_first=-250.0,entries[0].page_first=250.0,changed number,open
+worldenergydata.texas_rrc.godrive,parse_godrive_partial_directory_page,row_count,negative,row_count=-255.0,row_count=255.0,changed number,open
+worldenergydata.texas_rrc.godrive,parse_godrive_partial_directory_page,rows_per_page,negative,rows_per_page=-250.0,rows_per_page=250.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[0][0],negative,centroid_latitude=10.333333333333334,centroid_latitude=31.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[0][1],negative,centroid_longitude=-68.33333333333333,centroid_longitude=-102.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[1][0],NaN,latitude_max=31.0,latitude_max=31.1,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[1][0],negative,centroid_latitude=10.266666666666666,centroid_latitude=31.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[1][1],NaN,longitude_min=-102.0,longitude_min=-102.1,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[1][1],negative,centroid_longitude=-68.3,centroid_longitude=-102.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[2][0],NaN,latitude_min=31.0,latitude_min=30.9,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[2][0],negative,centroid_latitude=10.4,centroid_latitude=31.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[2][1],NaN,longitude_max=-102.0,longitude_max=-101.9,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,field_geometry,points[2][1],negative,centroid_longitude=-68.36666666666666,centroid_longitude=-102.0,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,haversine_miles,latitude_a,negative,4290.701319001475,6.909341898553198,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,haversine_miles,latitude_b,negative,4290.701319001475,6.909341898553198,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,haversine_miles,longitude_a,negative,5718.324831008687,6.909341898553198,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,haversine_miles,longitude_b,negative,5718.324831008687,6.909341898553198,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,coordinates[0][0],negative,4.5429634939233035,2.9556754400842533,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,coordinates[0][1],negative,2.9556754400842533,2.9556754400842533,unchanged,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,coordinates[1][0],negative,4.5429634939230565,2.9556754400842533,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,coordinates[1][1],negative,4.5429634939230565,2.9556754400842533,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,latitude,negative,4281.451020217013,2.9556754400842533,changed number,open
+worldenergydata.texas_rrc.infrastructure.spatial,point_to_polyline_distance_miles,longitude,negative,5970.464388970531,2.9556754400842533,changed number,open
+worldenergydata.texas_rrc.validators,is_valid_texas_coordinates,latitude,NaN,True,False,pass from fail,fixed: a NaN coordinate is now invalid (PRO-74)
+worldenergydata.ukcs.analysis.field_economics,calculate_epl,qualifying_capex,NaN,0.0,3500000.0,zero,open
+worldenergydata.ukcs.analysis.field_economics,calculate_epl,qualifying_capex,negative,3500000.0,3500000.0,unchanged,open
+worldenergydata.ukcs.analysis.field_economics,calculate_epl,ring_fenced_profit,NaN,0.0,3500000.0,zero,open
+worldenergydata.ukcs.analysis.field_economics,calculate_epl,ring_fenced_profit,negative,0.0,3500000.0,zero,open
+worldenergydata.ukcs.analysis.field_economics,calculate_investment_allowance,qualifying_capex,negative,0.0,2900000.0,zero,open
+worldenergydata.ukcs.analysis.field_economics,calculate_rfct,ring_fenced_profit,negative,0.0,3000000.0,zero,open
+worldenergydata.ukcs.analysis.field_economics,calculate_supplementary_charge,ring_fenced_profit,negative,0.0,1000000.0,zero,open
+worldenergydata.vessel_fleet.dedup.deduplicator,deduplicate_fleet,records[1].YEAR_BUILT,negative,[0].YEAR_BUILT=-2014.0,[0].YEAR_BUILT=2014.0,changed number,open
+worldenergydata.vessel_fleet.parsers.numeric,parse_numeric,value,negative,-42.0,42.0,changed number,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.A,NaN,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.A,negative,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.B,NaN,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.B,negative,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.C,NaN,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,completeness_score,record.C,negative,1.0,1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].BEAM_M,NaN,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].BEAM_M,negative,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].DRILLING_DEPTH_RATING_FT,NaN,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].DRILLING_DEPTH_RATING_FT,negative,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].LOA_M,NaN,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].LOA_M,negative,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].WATER_DEPTH_RATING_FT,NaN,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].WATER_DEPTH_RATING_FT,negative,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].YEAR_BUILT,NaN,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.completeness,fleet_completeness_report,records[0].YEAR_BUILT,negative,total_records=1.0,total_records=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.dimensions,repair_dimensions,beam,NaN,[2]=1.0,[2]=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.dimensions,repair_dimensions,beam,negative,[2]=1.0,[2]=1.0,unchanged,open
+worldenergydata.vessel_fleet.quality.dimensions,repair_dimensions,draft,negative,[2]=-1.0,[2]=1.0,changed number,open
+worldenergydata.vessel_fleet.quality.dimensions,repair_dimensions,loa,negative,[2]=1.0,[2]=1.0,unchanged,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,capex,negative,-100000000.0,500000000.0,changed number,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,cost_oil_ceiling,NaN,500000000.0,500000000.0,unchanged,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,cost_oil_ceiling,negative,-800000000.0,500000000.0,changed number,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,gross_revenue,NaN,500000000.0,500000000.0,unchanged,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,gross_revenue,negative,-800000000.0,500000000.0,changed number,open
+worldenergydata.west_africa.analysis.field_economics,calculate_cost_oil_recovery,opex,negative,100000000.0,500000000.0,changed number,open
+worldenergydata.west_africa.analysis.field_economics,calculate_royalty_deepwater,water_depth_m,NaN,0.0,0.0,unchanged,open
+worldenergydata.west_africa.analysis.field_economics,calculate_royalty_deepwater,water_depth_m,negative,0.0,0.0,unchanged,open
+worldenergydata.west_africa.eiti.payment_data,cross_validate_nuprc_eiti,eiti_total_bbl,negative,eiti_bbl=-474100000.0,eiti_bbl=474100000.0,changed number,open
+worldenergydata.west_africa.eiti.payment_data,cross_validate_nuprc_eiti,nuprc_total_kbd,negative,nuprc_bbl=-474500000.0,nuprc_bbl=474500000.0,changed number,open
+worldenergydata.west_africa.eiti.payment_data,cross_validate_nuprc_eiti,year,negative,year=-2022.0,year=2022.0,changed number,open
