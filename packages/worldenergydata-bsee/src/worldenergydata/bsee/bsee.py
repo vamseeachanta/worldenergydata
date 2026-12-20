@@ -31,7 +31,9 @@ _CSV_DATA = {
     "groups",
 }
 _CSV_GROUP = {"label", "api12", "bottom_block", "bottom_lease", "production"}
-_CSV_ANALYSIS = {"flag", "type"}
+# allow_synthetic_production_dates: the labelled demonstration-date opt-in that
+# BSEEAnalysis.add_production_dates_to_well_summary reads (review note on #2514).
+_CSV_ANALYSIS = {"flag", "type", "allow_synthetic_production_dates"}
 
 bsee_data = BSEEData()
 bsee_analysis = BSEEAnalysis()

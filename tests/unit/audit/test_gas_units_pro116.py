@@ -133,3 +133,50 @@ def test_sodir_production_dataset_refuses_undeclared_gas_unit():
 
     assert dataset.attrs["boe_status"] == BOE_NOT_EVALUATED
     assert dataset.loc[0, "cumulative_gas"] == 6000  # volumes are kept
+
+
+# Review notes on #2514 -------------------------------------------------------
+
+
+def test_bsee_csv_analysis_accepts_the_synthetic_dates_opt_in():
+    from worldenergydata.bsee.bsee import bsee
+
+    cfg = {
+        "data": {"source": "csv"},
+        "analysis": {
+            "flag": True,
+            "type": "x",
+            "allow_synthetic_production_dates": True,
+        },
+    }
+    bsee._check_csv_keys(cfg)  # must not raise: the analysis reads this opt-in
+
+
+def test_portfolio_total_boe_is_nan_when_a_field_has_no_boe():
+    from worldenergydata.texas_rrc.architecture_portfolio.models import (
+        summarize_architecture_classes,
+    )
+
+    queue = pd.DataFrame(
+        {
+            "architecture_signal_class": ["a", "a", "b"],
+            "cumulative_boe": [100.0, float("nan"), 50.0],
+        }
+    )
+    summary = summarize_architecture_classes(queue).set_index(
+        "architecture_signal_class"
+    )
+    assert math.isnan(
+        summary.loc["a", "total_cumulative_boe"]
+    )  # not 100 (an understated sum)
+    assert summary.loc["b", "total_cumulative_boe"] == 50.0
+
+
+def test_atlas_index_total_boe_is_not_available_when_a_field_has_no_boe():
+    from worldenergydata.texas_rrc.reports.html import _index_metrics
+
+    page = _index_metrics([{"cumulative_boe": 100.0}, {"cumulative_boe": float("nan")}])
+    boe_cell = page.split("Cumulative BOE</div>", 1)[1].split("</div>", 1)[0]
+    assert "Not available" in boe_cell and "100" not in boe_cell
+    page = _index_metrics([{"cumulative_boe": 100.0}, {"cumulative_boe": 50.0}])
+    assert "150" in page.split("Cumulative BOE</div>", 1)[1].split("</div>", 1)[0]
