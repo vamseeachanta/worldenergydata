@@ -3,8 +3,8 @@
   "generated_at": "2026-05-15T03:45:14.528416+00:00",
   "last_refresh": "2026-05-15",
   "record_count": 0,
-  "file_count": 200,
-  "total_size_bytes": 2833542103,
+  "file_count": 190,
+  "total_size_bytes": 2833425588,
   "total_size_human": "2.6 GB",
   "source_url": null,
   "format": "(no ext),.bin,.csv,.json,.md,.txt,.yaml,.zip",
@@ -18,8 +18,8 @@
       "size_bytes": 2586780317
     },
     ".csv": {
-      "count": 18,
-      "size_bytes": 4993394
+      "count": 8,
+      "size_bytes": 4876879
     },
     ".json": {
       "count": 1,
@@ -64,36 +64,6 @@
       "modified": "2026-05-15"
     },
     {
-      "name": "completion_perforations.csv",
-      "path": "current/completions/completion_perforations.csv",
-      "size_bytes": 3997,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "completion_properties.csv",
-      "path": "current/completions/completion_properties.csv",
-      "size_bytes": 5825,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "completion_summary.csv",
-      "path": "current/completions/completion_summary.csv",
-      "size_bytes": 4048,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "geology_markers.csv",
-      "path": "current/geology/geology_markers.csv",
-      "size_bytes": 3335,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "hydrocarbon_bearing_interval.csv",
-      "path": "current/geology/hydrocarbon_bearing_interval.csv",
-      "size_bytes": 5477,
-      "modified": "2025-07-31"
-    },
-    {
       "name": "all_bsee_blocks.csv",
       "path": "current/infrastructure/all_bsee_blocks.csv",
       "size_bytes": 607,
@@ -106,39 +76,15 @@
       "modified": "2025-07-31"
     },
     {
-      "name": "cut_casings.csv",
-      "path": "current/operations/cut_casings.csv",
-      "size_bytes": 4497,
-      "modified": "2025-07-31"
-    },
-    {
       "name": "well_activity_bop_tests.csv",
       "path": "current/operations/well_activity_bop_tests.csv",
       "size_bytes": 5180,
       "modified": "2025-07-31"
     },
     {
-      "name": "well_activity_open_hole.csv",
-      "path": "current/operations/well_activity_open_hole.csv",
-      "size_bytes": 6583,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "well_activity_remarks.csv",
-      "path": "current/operations/well_activity_remarks.csv",
-      "size_bytes": 68237,
-      "modified": "2026-03-15"
-    },
-    {
       "name": "well_activity_summary.csv",
       "path": "current/operations/well_activity_summary.csv",
       "size_bytes": 9431,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "production.csv",
-      "path": "current/production/production.csv",
-      "size_bytes": 2361,
       "modified": "2025-07-31"
     },
     {
@@ -151,12 +97,6 @@
       "name": "well_directional_surveys.csv",
       "path": "current/wells/well_directional_surveys.csv",
       "size_bytes": 129,
-      "modified": "2025-07-31"
-    },
-    {
-      "name": "well_tubulars.csv",
-      "path": "current/wells/well_tubulars.csv",
-      "size_bytes": 12155,
       "modified": "2025-07-31"
     },
     {

@@ -24,11 +24,12 @@ DATA_DIR = (
 # %% [markdown]
 # ## 1. Load well data
 #
-# The `well_data.csv` file contains ~57 000 OCS well records with location,
-# depth, operator, and status information.
+# The `well_data.csv` file holds all 57,533 OCS boreholes, one row per well
+# number, as published in BSEE's borehole file, with location, depth, operator
+# and status.
 
 # %%
-wells = pd.read_csv(DATA_DIR / "wells" / "well_data.csv")
+wells = pd.read_csv(DATA_DIR / "wells" / "well_data.csv", low_memory=False)
 print(f"Loaded {len(wells):,} well records with {wells.shape[1]} columns")
 wells.head()
 
@@ -38,7 +39,9 @@ print("Columns:", list(wells.columns))
 # %% [markdown]
 # ## 2. Water depth distribution
 #
-# Deepwater wells (> 1 000 ft) dominate the modern Gulf of Mexico portfolio.
+# Most boreholes are on the shelf: 49,811 of the 57,294 with a water depth are
+# in 500 ft or less. Of those spudded since 2015, 1,134 of 1,754 are in more
+# than 1,000 ft (counts from the 19 December 2026 rebuild, #2386).
 
 # %%
 fig, ax = plt.subplots(figsize=(10, 5))
@@ -110,15 +113,12 @@ plt.tight_layout()
 plt.show()
 
 # %% [markdown]
-# ## 6. Production data (small sample)
+# ## 6. Production data
 #
-# The repo includes a small production CSV (~100 rows).  Full production
-# data requires `make data` to download BSEE binary files.
-
-# %%
-prod = pd.read_csv(DATA_DIR / "production" / "production.csv")
-print(f"Production sample: {len(prod)} records")
-prod.head()
+# The repository holds no production volumes. The 100-row `production.csv`
+# sample was deleted (#2342): it had no volumes, and 98 of its 100 rows dated
+# production before the well's spud date. Production data requires `make data`
+# to download BSEE's files.
 
 # %% [markdown]
 # ## 7. Using the query API (optional)

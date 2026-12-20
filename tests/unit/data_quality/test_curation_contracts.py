@@ -154,8 +154,8 @@ def test_well_table_rows_have_well_numbers():
     assert wells["API_WELL_NUMBER"].notna().all()
 
 
-@pytest.mark.xfail(strict=True, reason="eleven samples share one list of wells")
 def test_bsee_samples_do_not_share_one_list_of_wells():
+    # The ten samples that shared one list were deleted (PRO-132, #2342).
     lists = []
     for path in sorted(CURRENT.glob("*/*.csv")):
         sample = pd.read_csv(path, nrows=100, low_memory=False)
