@@ -1,6 +1,6 @@
 """Tests for BSEE economic reporting models."""
 
-from datetime import date
+import math
 
 import pytest
 
@@ -133,7 +133,7 @@ class TestProfitabilityMetrics:
 class TestNPVAnalysis:
     def test_npv_empty(self):
         npv = NPVAnalysis()
-        assert npv.npv == 0.0
+        assert math.isnan(npv.npv)
 
     def test_npv_simple(self):
         npv = NPVAnalysis(
@@ -171,11 +171,11 @@ class TestNPVAnalysis:
 
     def test_irr_empty(self):
         npv = NPVAnalysis()
-        assert npv.calculate_irr() == 0.0
+        assert math.isnan(npv.calculate_irr())
 
     def test_irr_single_flow(self):
         npv = NPVAnalysis(cash_flows=[1000])
-        assert npv.calculate_irr() == 0.0
+        assert math.isnan(npv.calculate_irr())
 
     def test_sensitivity_analysis(self):
         npv = NPVAnalysis(
@@ -193,7 +193,16 @@ class TestNPVAnalysis:
     def test_sensitivity_empty(self):
         npv = NPVAnalysis()
         result = npv.sensitivity_analysis([0.05, 0.10])
-        assert all(v == 0.0 for v in result.values())
+        assert all(math.isnan(v) for v in result.values())
+
+    @pytest.mark.parametrize("flows", [[], [-10, float("nan"), 0], [-10, None, 0]])
+    def test_present_values_need_a_complete_stream(self, flows):
+        analysis = NPVAnalysis(cash_flows=flows)
+        assert math.isnan(analysis.present_value_inflows)
+        assert math.isnan(analysis.present_value_outflows)
+        assert math.isnan(analysis.npv)
+        assert math.isnan(analysis.sensitivity_analysis([0])[0])
+        assert NPVAnalysis(cash_flows=[0, 0]).npv == 0
 
 
 class TestROIMetrics:

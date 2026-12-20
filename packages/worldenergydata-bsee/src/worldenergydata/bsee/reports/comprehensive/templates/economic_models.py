@@ -10,6 +10,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy_financial as npf
+import pandas as pd
 
 from worldenergydata.common.finance import internal_rate_of_return
 from worldenergydata.common.units import MCF_PER_BOE_REPORTING
@@ -239,33 +240,39 @@ class NPVAnalysis:
     discount_rate: float = 0.10
     project_years: int = 10
 
+    def _complete(self) -> bool:
+        """A blank flow must not be clipped to zero as an inflow or outflow."""
+        return len(self.cash_flows) > 0 and not any(
+            pd.isna(cf) for cf in self.cash_flows
+        )
+
     @property
     def npv(self) -> float:
         """Calculate Net Present Value"""
-        if not self.cash_flows:
-            return 0.0
+        if not self._complete():
+            return float("nan")
         return npf.npv(self.discount_rate, self.cash_flows)
 
     @property
     def present_value_inflows(self) -> float:
         """Calculate present value of positive cash flows"""
-        if not self.cash_flows:
-            return 0.0
+        if not self._complete():
+            return float("nan")
         positive_flows = [max(0, cf) for cf in self.cash_flows]
         return npf.npv(self.discount_rate, positive_flows)
 
     @property
     def present_value_outflows(self) -> float:
         """Calculate present value of negative cash flows"""
-        if not self.cash_flows:
-            return 0.0
+        if not self._complete():
+            return float("nan")
         negative_flows = [min(0, cf) for cf in self.cash_flows]
         return abs(npf.npv(self.discount_rate, negative_flows))
 
     def calculate_irr(self) -> float:
         """Calculate Internal Rate of Return; NaN when there is none or no unique one"""
-        if not self.cash_flows or len(self.cash_flows) < 2:
-            return 0.0
+        if not self._complete() or len(self.cash_flows) < 2:
+            return float("nan")
         try:
             return internal_rate_of_return(self.cash_flows)
         except ValueError:
@@ -275,10 +282,10 @@ class NPVAnalysis:
         """Perform NPV sensitivity analysis across different discount rates"""
         sensitivity = {}
         for rate in discount_rates:
-            if self.cash_flows:
+            if self._complete():
                 sensitivity[rate] = npf.npv(rate, self.cash_flows)
             else:
-                sensitivity[rate] = 0.0
+                sensitivity[rate] = float("nan")
         return sensitivity
 
 

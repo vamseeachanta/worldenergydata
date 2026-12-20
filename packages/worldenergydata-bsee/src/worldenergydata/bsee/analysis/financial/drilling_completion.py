@@ -9,7 +9,7 @@ from typing import Dict, Optional, Set, Tuple
 
 import pandas as pd
 
-from .data_loader import pick_column
+from .data_loader import pick_column, well_column
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def calculate_drilling_costs(
         return costs
 
     # Find well column
-    well_col = pick_column(dc_data, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"])
+    well_col = well_column(dc_data)
     if not well_col:
         return costs
 
@@ -70,7 +70,7 @@ def calculate_completion_costs(
         return costs
 
     # Find well column
-    well_col = pick_column(dc_data, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"])
+    well_col = well_column(dc_data)
     if not well_col:
         return costs
 
@@ -105,9 +105,7 @@ def build_dc_day_maps(
 
     # Process totals first
     if not dc_totals.empty:
-        well_col = pick_column(
-            dc_totals, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-        )
+        well_col = well_column(dc_totals)
 
         if well_col:
             for _, row in dc_totals.iterrows():
@@ -132,9 +130,7 @@ def build_dc_day_maps(
 
     # Process monthly data (overrides totals if both exist)
     if not dc_monthly.empty:
-        well_col = pick_column(
-            dc_monthly, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-        )
+        well_col = well_column(dc_monthly)
 
         if well_col:
             # Group by well to get totals
@@ -368,11 +364,9 @@ class DrillingCompletionProcessor:
         # Check which wells have monthly data
         has_monthly = {}
         if not dc_monthly.empty:
-            well_col = pick_column(
-                dc_monthly, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-            )
+            well_col = well_column(dc_monthly)
             if well_col:
-                monthly_wells = set(dc_monthly[well_col].unique())
+                monthly_wells = set(dc_monthly[well_col].astype(str).str.strip())
                 for well in input_totals:
                     has_monthly[well] = well in monthly_wells
 
@@ -392,7 +386,7 @@ class DrillingCompletionProcessor:
             Well costs dictionary
         """
         costs = {}
-        well_col = pick_column(dc_data, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"])
+        well_col = well_column(dc_data)
 
         if not well_col:
             return costs
@@ -519,9 +513,7 @@ class DrillingCompletionProcessor:
             Dictionary of well to first oil date
         """
         first_oil = {}
-        well_col = pick_column(
-            dc_totals, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-        )
+        well_col = well_column(dc_totals)
 
         if not well_col or production_df.empty:
             return first_oil
@@ -579,9 +571,7 @@ class DrillingCompletionProcessor:
                 metrics["max_comp_days"] = comp_days.max()
 
         # Calculate well count
-        well_col = pick_column(
-            dc_totals, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-        )
+        well_col = well_column(dc_totals)
         if well_col:
             metrics["well_count"] = dc_totals[well_col].nunique()
 
@@ -602,6 +592,11 @@ class DrillingCompletionProcessor:
         if daily_data.empty:
             return dc_map
 
+        well_col = well_column(daily_data)
+        if not well_col:
+            raise ValueError("well identity not established")
+        daily_data = daily_data.copy()
+        daily_data[well_col] = daily_data[well_col].astype(str).str.strip()
         # Convert date column
         daily_data["Date"] = pd.to_datetime(daily_data["Date"])
         daily_data["YearMonth"] = daily_data["Date"].dt.to_period("M").dt.to_timestamp()
@@ -616,7 +611,7 @@ class DrillingCompletionProcessor:
             # Group and sum
             grouped = (
                 daily_data[daily_data[activity] > 0]
-                .groupby(["YearMonth", "WELL_NAME"])[activity]
+                .groupby(["YearMonth", well_col])[activity]
                 .sum()
             )
 

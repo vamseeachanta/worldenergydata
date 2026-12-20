@@ -9,7 +9,11 @@ from typing import Any, Dict, List, Tuple
 
 import pandas as pd
 
-from .data_loader import normalize_lease_number, pick_column
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
+
+from .data_loader import normalize_lease_number, pick_column, well_column
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +43,30 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
 UNMAPPED_LEASE = "UNMAPPED"
 
 
+def _lease_lookup(wells_df, columns):
+    """Keep ambiguous keys separate so an unused alias cannot mask a valid API."""
+    lookup = {}
+    ambiguous = set()
+    if "LEASE_NUM" in wells_df:
+        leases = wells_df["LEASE_NUM"].astype("string").str.strip()
+        for column in columns:
+            if column is None:
+                continue
+            ids = wells_df[column]
+            if column.upper() in ("API_WELL_NUMBER", "API"):
+                ids = normalize_api_well_number(ids)
+            for key, lease in zip(ids.astype("string").str.strip(), leases):
+                if pd.isna(key) or pd.isna(lease) or not key or not lease:
+                    continue
+                if lookup.setdefault(key, lease) != lease:
+                    ambiguous.add(key)
+    return lookup, ambiguous
+
+
+def _complete_sum(values):
+    return values.sum(skipna=False) if values.notna().all() else float("nan")
+
+
 def aggregate_production_by_lease(
     production_df: pd.DataFrame, wells_df: pd.DataFrame, leases_df: pd.DataFrame
 ) -> pd.DataFrame:
@@ -56,29 +84,29 @@ def aggregate_production_by_lease(
     if production_df.empty or wells_df.empty:
         return pd.DataFrame()
 
-    # Create well to lease mapping
-    well_lease_map = {}
-    well_col = pick_column(wells_df, ["WELL_NAME", "WELL", "API_WELL_NUMBER"])
-
-    if well_col and "LEASE_NUM" in wells_df.columns:
-        for _, row in wells_df.iterrows():
-            well = str(row[well_col]).strip()
-            lease = str(row["LEASE_NUM"]).strip()
-            if well and lease:
-                well_lease_map[well] = lease
-
-    # Aggregate production by lease
     result = production_df.copy()
+    api = pick_column(wells_df, ["API_WELL_NUMBER", "API"])
+    name = pick_column(wells_df, ["WELL_NAME", "WELL"])
+    prod_api = pick_column(result, ["API_WELL_NUMBER", "API"])
+    prod_name = pick_column(result, ["WELL_NAME", "WELL"])
 
-    # Long format (one row per well-month) also carries YearMonth, so it is
-    # detected first; wells with no lease are kept under UNMAPPED_LEASE so the
-    # lease totals still sum to the well total.
-    if {"YearMonth", "WELL_NAME", "OIL_BBL"} <= set(result.columns):
-        wells = result["WELL_NAME"].astype(str).str.strip()
-        result["LEASE_NUM"] = wells.map(well_lease_map).fillna(UNMAPPED_LEASE)
+    # Only match identifiers of the same kind. A name alone cannot choose
+    # between two leases, regardless of the order of the metadata rows.
+    if "YearMonth" in result and "OIL_BBL" in result and (prod_api or prod_name):
+        if prod_api and api:
+            wells = normalize_api_well_number(result[prod_api])
+            keys = [api]
+        else:
+            wells = result[prod_name or prod_api].astype("string").str.strip()
+            keys = [name] if prod_name else []
+        lookup, ambiguous = _lease_lookup(wells_df, keys)
+        clashes = ambiguous.intersection(wells.dropna())
+        if clashes:
+            raise ValueError(f"ambiguous well-to-lease mapping for {sorted(clashes)}")
+        result["LEASE_NUM"] = wells.map(lookup).fillna(UNMAPPED_LEASE)
         return (
             result.groupby(["YearMonth", "LEASE_NUM"], dropna=False)["OIL_BBL"]
-            .sum()
+            .agg(_complete_sum)
             .reset_index()
         )
 
@@ -89,9 +117,13 @@ def aggregate_production_by_lease(
 
         # Group wells by lease. Wells with no lease are kept under
         # UNMAPPED_LEASE so the lease columns still sum to the well total.
+        lookup, ambiguous = _lease_lookup(wells_df, [api, name])
         lease_groups = {}
         for well in well_cols:
-            lease = well_lease_map.get(well) or UNMAPPED_LEASE
+            key = str(well).strip()
+            if key in ambiguous:
+                raise ValueError(f"ambiguous well-to-lease mapping for {key}")
+            lease = lookup.get(key, UNMAPPED_LEASE)
             if lease not in lease_groups:
                 lease_groups[lease] = []
             lease_groups[lease].append(well)
@@ -99,7 +131,7 @@ def aggregate_production_by_lease(
         # Sum production by lease
         lease_production = pd.DataFrame({"YearMonth": result["YearMonth"]})
         for lease, wells in lease_groups.items():
-            lease_production[lease] = result[wells].sum(axis=1)
+            lease_production[lease] = result[wells].sum(axis=1, skipna=False)
 
         return lease_production
 
@@ -124,10 +156,14 @@ def map_wells_to_leases(
     if wells_df.empty or leases_df.empty:
         return well_map
 
-    # Find well identifier column
-    well_col = pick_column(wells_df, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"])
-    if not well_col:
-        return well_map
+    # Keep legacy name keys when unique. If names repeat across leases,
+    # expose the well identifiers, never a last-row-wins name lookup.
+    column = pick_column(wells_df, ["WELL_NAME", "WELL"])
+    if column is None or wells_df[column].astype(str).str.strip().duplicated().any():
+        column = well_column(wells_df)
+    lookup, ambiguous = _lease_lookup(wells_df, [column])
+    if ambiguous:
+        raise ValueError(f"ambiguous well-to-lease mapping for {sorted(ambiguous)}")
 
     # Create lease lookup
     lease_lookup = {}
@@ -141,15 +177,8 @@ def map_wells_to_leases(
                 "block": row.get("BLOCK", ""),
             }
 
-    # Map wells to leases
-    for _, row in wells_df.iterrows():
-        well = str(row[well_col]).strip()
-        if well and "LEASE_NUM" in row:
-            lease_num = str(row["LEASE_NUM"]).strip()
-            if lease_num in lease_lookup:
-                well_map[well] = {"lease_num": lease_num, **lease_lookup[lease_num]}
-            else:
-                well_map[well] = {"lease_num": lease_num}
+    for well, lease_num in lookup.items():
+        well_map[well] = {"lease_num": lease_num, **lease_lookup.get(lease_num, {})}
 
     return well_map
 
@@ -307,7 +336,9 @@ class LeaseGrouper:
                 # Sum total production by lease
                 if "LEASE_NUM" in lease_prod.columns:
                     total_prod = (
-                        lease_prod.groupby("LEASE_NUM")["OIL_BBL"].sum().reset_index()
+                        lease_prod.groupby("LEASE_NUM")["OIL_BBL"]
+                        .agg(_complete_sum)
+                        .reset_index()
                     )
                     total_prod.columns = ["LEASE_NUM", "TOTAL_PRODUCTION"]
                 else:
@@ -317,13 +348,12 @@ class LeaseGrouper:
                         {
                             "LEASE_NUM": lease_cols,
                             "TOTAL_PRODUCTION": [
-                                lease_prod[c].sum() for c in lease_cols
+                                _complete_sum(lease_prod[c]) for c in lease_cols
                             ],
                         }
                     )
 
                 summary = summary.merge(total_prod, on="LEASE_NUM", how="left")
-                summary["TOTAL_PRODUCTION"] = summary["TOTAL_PRODUCTION"].fillna(0)
 
         self._lease_summary = summary
         return summary

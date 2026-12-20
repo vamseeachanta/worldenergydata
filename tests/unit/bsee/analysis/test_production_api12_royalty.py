@@ -178,16 +178,14 @@ def test_symbol_only_revenue_prevents_calculation(
 
 
 @pytest.mark.parametrize("value", ["$", ",,,", "$ , "])
-def test_scalar_symbol_only_revenue_keeps_zero_behavior(inputs, value):
+def test_scalar_symbol_only_revenue_is_not_zero(inputs, value):
     cfg, revenue = inputs
     analyzer = ProductionAPI12Analysis()
-    revenue.loc[0, "Revenue (USD)"] = 0
-    expected = analyzer.calculate_npv(cfg, revenue, period="annual")
     revenue.loc[0, "Revenue (USD)"] = value
-    assert analyzer.calculate_npv(cfg, revenue, period="annual") == expected
-    result = analyzer.calculate_npv_with_citations(cfg, revenue, period="annual")
-    assert result["npv"] == expected
-    assert result["royalty_status"] == "NOT_EVALUATED"
+    with pytest.raises(ValueError, match="missing Revenue.*202401"):
+        analyzer.calculate_npv(cfg, revenue, period="annual")
+    with pytest.raises(ValueError, match="missing Revenue.*202401"):
+        analyzer.calculate_npv_with_citations(cfg, revenue, period="annual")
 
 
 @pytest.mark.parametrize("value", [0, 0.0, "0", "$0.00", "$ 0,000.00"])

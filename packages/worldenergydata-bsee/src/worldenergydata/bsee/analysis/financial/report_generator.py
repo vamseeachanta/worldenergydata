@@ -35,9 +35,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 _NOT_EVALUATED = "not evaluated"
-_MIRR_UNDEFINED = (
-    "MIRR not established: cash flow lacks an outflow or an inflow"
-)
+_MIRR_UNDEFINED = "MIRR not established: cash flow lacks an outflow or an inflow"
 
 
 def _metric_or_label(metrics: Dict[str, Any], key: str, undefined: str) -> Any:
@@ -55,6 +53,27 @@ def _metric_or_label(metrics: Dict[str, Any], key: str, undefined: str) -> Any:
     except (TypeError, ValueError):
         pass
     return value
+
+
+_UNKNOWN = "not established"
+
+
+def _reported(data, key):
+    value = data.get(key)
+    return _UNKNOWN if pd.isna(value) else value
+
+
+def _drilling_totals(metrics):
+    """A combined cost needs both components, including a recorded zero."""
+    drill = _reported(metrics, "total_capex_drill")
+    completion = _reported(metrics, "total_capex_comp")
+    return {
+        "DnC Drill Total USD": drill,
+        "DnC Comp Total USD": completion,
+        "DnC Total USD": (
+            _UNKNOWN if _UNKNOWN in (drill, completion) else drill + completion
+        ),
+    }
 
 
 def _price_model(dev_data: Dict[str, Any], metrics: Dict[str, Any]) -> str:
@@ -422,12 +441,22 @@ class ReportGenerator:
                             "SPUD": well_data.get("spud_date"),
                             "TD": well_data.get("td_date"),
                             "FO_MONTH": well_data.get("first_oil"),
-                            "Drill Days — Input": well_data.get("drill_days_input", 0),
-                            "Drill Days — Alloc": well_data.get("drill_days_alloc", 0),
-                            "Drill Days — Diff": well_data.get("drill_days_diff", 0),
-                            "Comp Days — Input": well_data.get("comp_days_input", 0),
-                            "Comp Days — Alloc": well_data.get("comp_days_alloc", 0),
-                            "Comp Days — Diff": well_data.get("comp_days_diff", 0),
+                            "Drill Days — Input": _reported(
+                                well_data, "drill_days_input"
+                            ),
+                            "Drill Days — Alloc": _reported(
+                                well_data, "drill_days_alloc"
+                            ),
+                            "Drill Days — Diff": _reported(
+                                well_data, "drill_days_diff"
+                            ),
+                            "Comp Days — Input": _reported(
+                                well_data, "comp_days_input"
+                            ),
+                            "Comp Days — Alloc": _reported(
+                                well_data, "comp_days_alloc"
+                            ),
+                            "Comp Days — Diff": _reported(well_data, "comp_days_diff"),
                         }
                     )
 
@@ -447,16 +476,13 @@ class ReportGenerator:
 
             row = {
                 "Project Name": dev_name,
-                "TOTAL OIL BBL": metrics.get("total_oil_bbls", 0),
-                "Facilities Cost USD": metrics.get("total_capex_facilities", 0),
-                "DnC Drill Total USD": metrics.get("total_capex_drill", 0),
-                "DnC Comp Total USD": metrics.get("total_capex_comp", 0),
-                "DnC Total USD": metrics.get("total_capex_drill", 0)
-                + metrics.get("total_capex_comp", 0),
-                "DnC Total PreFO USD": metrics.get("dnc_prefo_gross", 0),
-                "DnC Total PostFO USD": metrics.get("dnc_postfo_gross", 0),
-                "DnC Net PreFO USD": metrics.get("dnc_prefo_net", 0),
-                "DnC Net PostFO USD": metrics.get("dnc_postfo_net", 0),
+                "TOTAL OIL BBL": _reported(metrics, "total_oil_bbls"),
+                "Facilities Cost USD": _reported(metrics, "total_capex_facilities"),
+                **_drilling_totals(metrics),
+                "DnC Total PreFO USD": _reported(metrics, "dnc_prefo_gross"),
+                "DnC Total PostFO USD": _reported(metrics, "dnc_postfo_gross"),
+                "DnC Net PreFO USD": _reported(metrics, "dnc_prefo_net"),
+                "DnC Net PostFO USD": _reported(metrics, "dnc_postfo_net"),
                 "NPV10 afterTax": _metric_or_label(metrics, "npv", _NOT_EVALUATED),
                 "MIRR afterTax": _metric_or_label(
                     metrics, "mirr_annual", _MIRR_UNDEFINED
@@ -481,37 +507,31 @@ class ReportGenerator:
             dev_system = "subsea" if dev_type == "subsea" else "dry"
 
             # Calculate wells
-            producer_count = dev_data.get("producer_count", 0)
-            injector_count = (
-                producer_count // 7
-                if dev_system == "subsea" and producer_count >= 7
-                else 0
-            )
-            pump_count = (
-                producer_count // 8
-                if dev_system == "subsea" and producer_count >= 8
-                else 0
-            )
+            producer_count = _reported(dev_data, "producer_count")
+            if dev_system != "subsea":
+                injector_count = pump_count = 0
+            elif producer_count == _UNKNOWN:
+                injector_count = pump_count = _UNKNOWN
+            else:
+                injector_count = producer_count // 7
+                pump_count = producer_count // 8
 
             row = {
                 "Project Name": dev_name,
-                "TOTAL OIL BBL": metrics.get("total_oil_bbls", 0),
-                "Facilities Host USD": metrics.get("host_usd", 0),
+                "TOTAL OIL BBL": _reported(metrics, "total_oil_bbls"),
+                "Facilities Host USD": _reported(metrics, "host_usd"),
                 "Facilities SURF USD": (
-                    metrics.get("surf_usd", 0) if dev_system == "subsea" else 0
+                    _reported(metrics, "surf_usd") if dev_system == "subsea" else 0
                 ),
                 "Subsea Pumps USD": (
-                    metrics.get("pump_usd", 0) if dev_system == "subsea" else 0
+                    _reported(metrics, "pump_usd") if dev_system == "subsea" else 0
                 ),
                 "Dry Well Systems USD": (
-                    metrics.get("dry_sys_usd", 0) if dev_system != "subsea" else 0
+                    _reported(metrics, "dry_sys_usd") if dev_system != "subsea" else 0
                 ),
-                "Facilities Cost USD": metrics.get("total_capex_facilities", 0),
-                "DnC Drill Total USD": metrics.get("total_capex_drill", 0),
-                "DnC Comp Total USD": metrics.get("total_capex_comp", 0),
-                "DnC Total USD": metrics.get("total_capex_drill", 0)
-                + metrics.get("total_capex_comp", 0),
-                "OPEX Total USD": metrics.get("total_opex", 0),
+                "Facilities Cost USD": _reported(metrics, "total_capex_facilities"),
+                **_drilling_totals(metrics),
+                "OPEX Total USD": _reported(metrics, "total_opex"),
                 "Producer Wells Used": producer_count,
                 "Injector Wells": injector_count,
                 "Pumps Count (8/prod)": pump_count,
