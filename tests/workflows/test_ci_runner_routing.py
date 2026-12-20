@@ -445,7 +445,7 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
         " --timeout=60"
     )
-    assert caller["with"]["python-version"] == "3.12"
+    assert load_workflow("domain-matrix.yml")["env"]["UV_PYTHON"] == "3.12"
     assert "--with" not in caller["with"]["test-runner"]
     workflow = load_workflow("domain-matrix.yml")
     assert "test-runner" in workflow[True]["workflow_call"]["inputs"]

@@ -248,7 +248,7 @@ def test_required_names_have_single_result_job() -> None:
         assert gate["needs"] == ["mode", heavy_id]
         assert "!cancelled()" in gate["if"]
         assert "needs.mode.outputs.replay" not in gate["if"]
-        assert gate["permissions"] == {"contents": "read", "actions": "read"}
+        assert gate["permissions"] == {}
         replay, full = gate["steps"]
         assert replay["if"] == (
             "needs.mode.result == 'success' && needs.mode.outputs.replay == 'true'"
@@ -390,7 +390,10 @@ def test_checkout_builds_current_base_merge(job_id: str, index: int) -> None:
     assert "${{" not in script
     assert 'echo "tip=$tip"' in script
     assert "git cat-file -p HEAD" in script
-    for forbidden in ("merge_commit_sha", "gh api", "curl", "sleep"):
+    assert "curl" not in script
+    # Only the token-free fork scanner downloads a checksummed release.
+    assert CI_WORKFLOW.read_text(encoding="utf-8").count("curl") == 1
+    for forbidden in ("merge_commit_sha", "gh api", "sleep"):
         assert forbidden not in CI_WORKFLOW.read_text(encoding="utf-8")
     for line in script.splitlines():
         if "EVENT_BASE" in line:
@@ -604,7 +607,10 @@ def test_mode_evidence_controls_full_gate_fallback(tmp_path, evidence):
     assert candidate["id"] == "candidate"
     assert checkout["if"] == lookup["if"] == "steps.candidate.outputs.replay == 'true'"
     assert lookup["id"] == "lookup"
-    assert lookup["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert lookup["env"]["GH_TOKEN"] == (
+        "${{ github.event.pull_request.head.repo.full_name == github.repository "
+        "&& github.token || '' }}"
+    )
     assert lookup["run"].endswith("python scripts/ci/replay_gate.py --mode\n")
     assert select["id"] == "mode"
     assert select["env"]["REPLAY"] == "${{ steps.lookup.outputs.replay || 'false' }}"

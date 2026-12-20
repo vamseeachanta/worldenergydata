@@ -12,11 +12,6 @@ on:
         type: string
         required: false
         default: "scripts/ci/select_test_targets.py"
-      python-version:
-        description: "Python version to install for the domain jobs."
-        type: string
-        required: false
-        default: "3.12"
       python-setup:
         description: >-
           How to provision the Python interpreter in the domain jobs. "uv"
@@ -53,6 +48,9 @@ on:
         required: false
         default: "scripts/ci/quarantine.txt"
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   # --------------------------------------------------------------- discover --
   discover:
@@ -69,11 +67,14 @@ jobs:
       matrix-size: ${{ steps.sel.outputs.matrix-size }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           fetch-depth: 0 # need the base commit to diff changed files
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
       - name: Select domain matrix
         id: sel
         env:
@@ -243,12 +244,12 @@ jobs:
       matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
@@ -263,13 +264,13 @@ jobs:
       #    the system python, which `uv pip install --system` requires.
       - name: Set up Python (uv-managed)
         if: ${{ inputs.python-setup == 'uv' }}
-        run: uv python install ${{ inputs.python-version }}
+        run: uv python install "3.12"
 
       - name: Set up Python (setup-python)
         if: ${{ inputs.python-setup == 'setup-python' }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: ${{ inputs.python-version }}
+          python-version: "3.12"
 
       # UV_PYTHON pins uv to the requested interpreter. uv.toml compiles bytecode
       # at install. Keep that: without it the xdist workers all compile the same
@@ -277,7 +278,7 @@ jobs:
       # then surface inside tests as errors.
       - name: Install dependencies
         env:
-          UV_PYTHON: ${{ inputs.python-version }}
+          UV_PYTHON: "3.12"
         run: ${{ inputs.install-cmd }}
 
       - name: Run domain tests (${{ matrix.name }})
@@ -287,7 +288,7 @@ jobs:
           SHARD: ${{ matrix.name }}
           TEST_RUNNER: ${{ inputs.test-runner }}
           QUARANTINE_FILE: ${{ inputs.quarantine-file }}
-          UV_PYTHON: ${{ inputs.python-version }}
+          UV_PYTHON: "3.12"
         run: |
           # BEGIN GENERATED: quarantine_args.py
           mkdir -p "$RUNNER_TEMP/domain-matrix-tools"
@@ -349,7 +350,7 @@ jobs:
               raise SystemExit(main())
           DOMAIN_MATRIX_SCRIPT
           # END GENERATED: quarantine_args.py
-          python3 "$RUNNER_TEMP/domain-matrix-tools/quarantine_args.py" \
+          uv run --no-project --python 3.12 python "$RUNNER_TEMP/domain-matrix-tools/quarantine_args.py" \
             "$QUARANTINE_FILE" --null > "$RUNNER_TEMP/domain-quarantine-args"
           DESELECT=()
           mapfile -d '' -t DESELECT < "$RUNNER_TEMP/domain-quarantine-args"
@@ -375,7 +376,7 @@ jobs:
           exit "$rc"
 
       - name: Upload domain test results
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: test-results-${{ matrix.name }}
@@ -394,6 +395,9 @@ jobs:
           fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
       - name: Aggregate domain results
         env:
           DISCOVER_RESULT: ${{ needs.discover.result }}

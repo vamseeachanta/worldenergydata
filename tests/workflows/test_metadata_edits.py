@@ -185,9 +185,14 @@ def test_only_title_check_reads_pr_text():
     for path in WORKFLOWS.glob("*.y*ml"):
         config = workflow(path.name)
         if path.name == "pr-validation.yml":
-            (step,) = config["jobs"]["pr-title"]["steps"]
+            step, fork = config["jobs"]["pr-title"]["steps"]
             assert step.pop("uses").startswith(title_action)
-            assert "if" not in step
+            source = "github.event.pull_request.head.repo.full_name"
+            assert step["if"] == f"{source} == github.repository"
+            assert fork["if"] == f"{source} != github.repository"
+            assert fork["env"].pop("TITLE") == "${{ github.event.pull_request.title }}"
+            assert "TOKEN" not in str(fork)
+            assert '"$TITLE" =~ $pattern' in fork["run"]
         # Inspect the decoded YAML strings so quoting cannot hide a property.
         text = "\n".join(workflow_strings(config))
         assert title_action not in text, path

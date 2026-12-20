@@ -8,7 +8,8 @@ permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.11"
+  UV_PYTHON: "3.12"
+  PYTHON_VERSION: "3.12"
 
 jobs:
   wheel-ownership:
@@ -21,10 +22,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
 
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
@@ -52,7 +55,7 @@ jobs:
           "${{ runner.temp }}"/wheel-artifacts/*.whl
 
       - name: Upload checked wheels
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: checked-workspace-wheels
           path: ${{ runner.temp }}/wheel-artifacts/*.whl

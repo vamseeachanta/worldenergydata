@@ -151,7 +151,7 @@ def _wrapper(job_id):
     job = workflow["jobs"][job_id]
     name = _render(job["name"], {"github.event.action": "synchronize"})
     assert name == REQUIRED[job_id]
-    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert job["permissions"] == {}
     mode = workflow["jobs"]["mode"]
     checkout = next(
         step for step in mode["steps"] if "checkout" in step.get("uses", "")
