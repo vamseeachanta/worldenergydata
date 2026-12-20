@@ -58,13 +58,19 @@ class IncidentReport(BaseReport):
         report.add_summary_stat("Total Incidents", f"{total:,}")
 
         severity_df = aggregate_by_severity(incidents_df)
+        # Incidents without a severity form their own group (#2511); name it
+        # instead of printing "Nan" on the card and the chart axis.
+        severity_df["actual_severity"] = (
+            severity_df["actual_severity"].astype(object).where(
+                severity_df["actual_severity"].notna(), "severity_not_recorded"
+            )
+        )
         for _, row in severity_df.iterrows():
             report.add_summary_stat(
                 str(row["actual_severity"]).replace("_", " ").title(),
                 f"{int(row['count']):,}",
             )
-        # aggregate_by_severity counts rows with both a severity and an
-        # asset_id; state the incidents the severity cards leave out.
+        # State any incidents the severity cards still leave out.
         left_out = total - int(severity_df["count"].sum())
         if left_out:
             report.add_summary_stat("Not In Severity Counts", f"{left_out:,}")
