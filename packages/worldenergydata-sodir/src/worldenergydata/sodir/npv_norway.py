@@ -7,13 +7,18 @@ depreciation rules.
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from worldenergydata.common.finance import internal_rate_of_return
+from worldenergydata.common.finance import (
+    PAYBACK_NOT_APPLICABLE,
+    internal_rate_of_return,
+    payback_point,
+)
 from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 logger = logging.getLogger(__name__)
@@ -99,6 +104,10 @@ class CashFlowResult:
     cash_flows: pd.DataFrame  # Detailed cash flows by year
     tax_payments: pd.DataFrame  # Tax payment schedule
     metrics: Dict[str, float]  # Additional metrics
+    # reached, not_reached (payback_period is inf) or not_applicable (None:
+    # no investment to recover); the note states it in words (PRO-160).
+    payback_status: Optional[str] = None
+    payback_note: Optional[str] = None
 
     def summary(self) -> Dict[str, Any]:
         """Get summary of results"""
@@ -107,6 +116,8 @@ class CashFlowResult:
             # An IRR of exactly 0 exists; only a missing IRR is None.
             "irr_pct": self.irr * 100 if self.irr is not None else None,
             "payback_years": self.payback_period,
+            "payback_status": self.payback_status,
+            "payback_note": self.payback_note,
             "total_revenue": self.cash_flows["revenue"].sum(),
             "total_opex": self.cash_flows["opex"].sum(),
             "total_capex": self.cash_flows["capex"].sum(),
@@ -228,7 +239,7 @@ class NorwayNPVCalculator:
             irr = None
 
         # Calculate payback period
-        payback = self._calculate_payback(fcf)
+        payback, payback_status, payback_note = self._payback(fcf)
 
         # Calculate additional metrics
         metrics = {
@@ -252,6 +263,8 @@ class NorwayNPVCalculator:
             cash_flows=cash_flows,
             tax_payments=tax_df,
             metrics=metrics,
+            payback_status=payback_status,
+            payback_note=payback_note,
         )
 
     def calculate_revenue(self, production_profile: pd.DataFrame) -> pd.DataFrame:
@@ -566,13 +579,40 @@ class NorwayNPVCalculator:
         return npv
 
     def _calculate_payback(self, cash_flows: pd.Series) -> Optional[float]:
-        """Calculate payback period"""
-        cumulative = cash_flows.cumsum()
-        positive_periods = cumulative[cumulative > 0]
+        """Payback year: the first year at which the cumulative cash flow, having
+        been below zero, is back at zero or above (the rule of PRO-142, #2523).
 
-        if len(positive_periods) > 0:
-            return positive_periods.index[0]
-        return None
+        Returns ``None`` when the cumulative is never below zero: there is no
+        investment to recover, so the payback is not applicable (main returned
+        year 0). Returns ``math.inf`` when it is never reached (main returned
+        None, which read as missing). :meth:`_payback_note` says which applies
+        and whether the cumulative falls below zero again (PRO-160).
+        """
+        return self._payback(cash_flows)[0]
+
+    @staticmethod
+    def _payback(cash_flows: pd.Series) -> tuple[Optional[float], str, str]:
+        """(payback year, status, note); status is reached, not_reached or not_applicable."""
+        labels = list(cash_flows.index)
+        status, position, again = payback_point(cash_flows.to_numpy(dtype=float))
+        if status == PAYBACK_NOT_APPLICABLE:
+            return (
+                None,
+                status,
+                "not applicable: the cumulative cash flow is never below zero "
+                "(no investment to recover)",
+            )
+        if position is None:
+            return math.inf, status, f"not reached within {len(labels)} years"
+        year = labels[position]
+        if again is not None:
+            return (
+                year,
+                status,
+                f"first payback in year {year}; the cumulative cash flow falls "
+                f"below zero again in year {labels[again]}",
+            )
+        return year, status, f"payback in year {year}"
 
     def _calculate_profitability_index(
         self, cash_flows: pd.Series, total_capex: float

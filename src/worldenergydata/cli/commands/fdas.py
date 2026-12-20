@@ -499,8 +499,11 @@ def analyze(
     ),
     oil_price: float = typer.Option(75.00, "--oil-price", help="Oil price per barrel"),
     gas_price: float = typer.Option(3.50, "--gas-price", help="Gas price per MCF"),
-    royalty_rate: float = typer.Option(
-        0.188, "--royalty-rate", help="Royalty rate (e.g., 0.188 for 18.8%)"
+    royalty_rate: Optional[float] = typer.Option(
+        None,
+        "--royalty-rate",
+        help="Royalty rate (e.g., 0.188 for 18.8%); defaults to the development "
+        "system's assumption",
     ),
     output: Optional[Path] = typer.Option(
         None, "--output", "-o", help="Output file path for analysis results"
@@ -533,7 +536,8 @@ def analyze(
                 f"Discount Rate: {discount_rate:.2%}\n"
                 f"Oil Price: ${oil_price:.2f}/bbl\n"
                 f"Gas Price: ${gas_price:.2f}/MCF\n"
-                f"Royalty Rate: {royalty_rate:.2%}",
+                f"Royalty Rate: "
+                f"{f'{royalty_rate:.2%}' if royalty_rate is not None else 'from assumptions'}",
                 border_style="cyan",
             )
         )
@@ -587,8 +591,17 @@ def analyze(
                         "royalty_rate": royalty_rate,
                     },
                     "assumptions": {
-                        "royalty_rate": assumptions_mgr.get(
-                            dev_system, "ROYALTY_RATE", royalty_rate
+                        # A given rate wins, 0 included; the assumption was
+                        # used whatever was given (PRO-160).
+                        "royalty_rate": (
+                            royalty_rate
+                            if royalty_rate is not None
+                            else assumptions_mgr.get(dev_system, "ROYALTY_RATE", 0.188)
+                        ),
+                        "royalty_rate_source": (
+                            "--royalty-rate"
+                            if royalty_rate is not None
+                            else f"{dev_system} assumptions"
                         ),
                         "variable_opex_per_bbl": assumptions_mgr.get(
                             dev_system, "VARIABLE_OPEX_$/BBL", 12.0
@@ -618,7 +631,8 @@ def analyze(
                 results_table.add_row("Development System", dev_system)
                 results_table.add_row(
                     "Royalty Rate",
-                    f"{analysis_results['assumptions']['royalty_rate']:.2%}",
+                    f"{analysis_results['assumptions']['royalty_rate']:.2%} "
+                    f"({analysis_results['assumptions']['royalty_rate_source']})",
                 )
                 results_table.add_row(
                     "Variable OPEX",

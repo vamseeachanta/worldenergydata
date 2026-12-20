@@ -21,23 +21,24 @@ from worldenergydata.common.result_display import (
 from .views_decline import DeclineCurveAnalyzer
 from .views_financial import (
     DEFAULT_ANNUAL_DISCOUNT_RATE,
-    MONTHS_PER_YEAR,
+    ROWS_PER_YEAR,
     EconomicMetricsCalculator,
     discount_basis,
-    monthly_rate,
+    period_rate,
+    row_period,
 )
 from .views_production import ProductionChartBuilder
 from .views_utils import WellDetailConfig, logger
 from .views_verification import AuditTrailLink, VerificationStatusBadge
 
 
-def _monthly_irr_text(irr: float) -> str:
-    """IRR of monthly rows is a rate a month; state it with its yearly equivalent."""
+def _period_irr_text(irr: float, period: str = "month") -> str:
+    """IRR of rows of ``period`` is a rate a row; state it with its yearly equivalent."""
     text = format_irr(irr, reason="no unique rate gives NPV = 0")
-    if not text.endswith("%"):
-        return text
-    yearly = (1.0 + irr) ** MONTHS_PER_YEAR - 1.0
-    return f"{text} a month ({format_irr(yearly)} a year)"
+    if not text.endswith("%") or period == "year":
+        return text + (" a year" if text.endswith("%") else "")
+    yearly = (1.0 + irr) ** ROWS_PER_YEAR[period] - 1.0
+    return f"{text} a {period} ({format_irr(yearly)} a year)"
 
 
 class WellDetailView:
@@ -153,6 +154,16 @@ class WellDetailView:
         if economic_data is None or economic_data.empty:
             return section
 
+        # The row period comes from the dates; a table of mixed periods is
+        # refused. Without dates the rows are taken as months (PRO-160).
+        if "date" in economic_data.columns:
+            economic_data = economic_data.sort_values("date")
+            period = row_period(economic_data["date"])
+            section["row_period"] = f"{period} (from the dates)"
+        else:
+            period = "month"
+            section["row_period"] = "month (assumed: no dates)"
+
         # Calculate key metrics
         if "revenue" in economic_data.columns and "opex" in economic_data.columns:
             cash_flows = economic_data["revenue"] - economic_data["opex"]
@@ -167,12 +178,12 @@ class WellDetailView:
                 "without data"
             )
 
-            # NPV (signed; a loss reads -$...). Rows are months: the yearly
-            # rate is applied as its monthly equivalent, not 10 % a row (PRO-142).
+            # NPV (signed; a loss reads -$...). The yearly rate is applied as
+            # its row-period equivalent, not 10 % a row (PRO-142).
             npv = self.metrics_calculator.calculate_npv(
-                cash_flows.values, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+                cash_flows.values, period_rate(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
             )
-            basis = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
+            basis = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
             section["npv"] = {
                 "value": npv,
                 "formatted": (
@@ -181,28 +192,38 @@ class WellDetailView:
                     else f"{format_amount(npv)} at {basis}"
                 ),
                 "discount_rate_annual": DEFAULT_ANNUAL_DISCOUNT_RATE,
-                "row_period": "month",
+                "row_period": period,
             }
 
             # IRR: NaN means no rate exists (or a period is missing)
             irr = self.metrics_calculator.calculate_irr(cash_flows.values)
             section["irr"] = {
                 "value": irr,
-                "formatted": (missing if n_missing else _monthly_irr_text(irr)),
-                "period": "month",
+                "formatted": (missing if n_missing else _period_irr_text(irr, period)),
+                "period": period,
             }
 
-            # Payback period: +inf means never reached within the series
+            # Payback period: +inf means never reached within the series, None
+            # that there is no investment to recover (PRO-160)
             payback = self.metrics_calculator.calculate_payback_period(
                 cash_flows.values
             )
+            status, note = self.metrics_calculator.payback_status(
+                cash_flows.values, unit=f"{period}s"
+            )
             section["payback_period"] = {
                 "value": payback,
-                "formatted": format_payback(
-                    payback,
-                    unit="months",
-                    horizon=f"{len(cash_flows)} months",
-                    missing=missing,
+                "status": status,
+                "note": note,
+                "formatted": (
+                    "not applicable (no investment to recover)"
+                    if status == "not_applicable"
+                    else format_payback(
+                        payback,
+                        unit=f"{period}s",
+                        horizon=f"{len(cash_flows)} {period}s",
+                        missing=missing,
+                    )
                 ),
             }
 
