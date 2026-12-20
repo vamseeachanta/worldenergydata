@@ -101,6 +101,13 @@ def cross_validate_nuprc_eiti(
         discrepancy_pct, year, note. discrepancy_pct is None when the EITI
         total is zero, because no percentage can be calculated.
     """
+    # A negative production total reversed the discrepancy; NaN hid it.
+    for name, value in (
+        ("nuprc_total_kbd", nuprc_total_kbd),
+        ("eiti_total_bbl", eiti_total_bbl),
+    ):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
     nuprc_bbl = nuprc_total_kbd * 1000 * DAYS_PER_YEAR
     discrepancy_bbl = nuprc_bbl - eiti_total_bbl
     discrepancy_pct = (

@@ -14,6 +14,9 @@ def discounted_cash_flows(cash_flows, discount_rate: float) -> np.ndarray:
 
     The unit factor and zero-based exponent follow the cited NPV definition.
     """
+    # A rate at or below -1 has no discount factor; one above -1 may be negative.
+    if not discount_rate > -1.0:
+        raise ValueError(f"discount_rate must be greater than -1, got {discount_rate}")
     values = np.asarray(cash_flows, dtype=float)
     periods = np.arange(len(values))
     return values / (1.0 + discount_rate) ** periods

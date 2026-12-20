@@ -23,7 +23,7 @@ It does not establish that the DataFrame aggregations are free of the same defec
 
 ## Status on 20 December 2026
 
-71 findings in 17 functions are fixed (PRO-74), 89 are marked harmless with a reason, and 689 are open.
+510 findings are fixed (71 in PRO-74, 439 in PRO-86), 339 are marked harmless with a reason, and none is open.
 
 | Function | Defect on main | Correction |
 |---|---|---|
@@ -41,5 +41,6 @@ It does not establish that the DataFrame aggregations are free of the same defec
 
 Harmless rows carry their reason: signed cash-flow amounts, period labels the calculation does not read, negative prices and rates that are valid scenario inputs, and a missing water depth that is already counted as unknown.
 
-Open work, in order: the 69 open rows whose effect is `zero`, mostly in `bsee` (44) and `field_development` (12), then the other open rows.
+PRO-86 also tested a missing value in one row of a small table. The fdas production processor and BSEE adapter summed a NaN volume as zero, and a six-month probe moved NPV from 2.249 to 1.873 million USD. Both now refuse it, as do the Arps decline fit and the cost annual means.
+A rerun on the PRO-86 branch returns 359 findings, against 786 before. 352 of them are rows of this list, each with a status. The other 7 are not in the list. 5 come from the `wellpath_visualization` plotting helpers, which take signed coordinates and a size. The other 2 come from `validate_cashflow_stream`, which since PRO-74 reports a NaN entry in `missing_count`.
 Mark a row harmless only with a reason.

@@ -280,6 +280,9 @@ def fit_weibull_hs(
         )
 
     arr = np.asarray(data, dtype=float)
+    # A negative or missing Hs is not a sea state; the fit absorbed it.
+    if not np.all(np.isfinite(arr) & (arr >= 0)):
+        raise ValueError("hs_values must be finite and nonnegative")
     if n_params == 2:
         shape, _loc, scale = weibull_min.fit(arr, floc=0)
         return {"shape": float(shape), "scale": float(scale)}

@@ -30,6 +30,7 @@ JSON small enough for a self-contained file.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -176,7 +177,24 @@ def build_recommendation_grid(
 
     Returns:
         A :class:`Grid` with a deduplicated ``cells`` table and a 4-D ``index``.
+
+    Raises:
+        ValueError: If an axis value is missing or negative, or an axis is not
+            ascending; nearest-cell lookup relies on both.
     """
+    for name, axis in (
+        ("depths", depths),
+        ("reserves", reserves),
+        ("tiebacks", tiebacks),
+        ("wells", wells),
+    ):
+        for i, value in enumerate(axis):
+            if not (math.isfinite(value) and value >= 0):
+                raise ValueError(
+                    f"{name}[{i}] must be finite and nonnegative, got {value}"
+                )
+        if any(b < a for a, b in zip(axis, axis[1:])):
+            raise ValueError(f"{name} must be sorted ascending")
     cells: list[dict] = []
     cell_ids: dict[str, int] = {}
     index: list = []

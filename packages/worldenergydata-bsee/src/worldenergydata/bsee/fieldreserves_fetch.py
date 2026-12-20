@@ -111,6 +111,11 @@ def retrieval_input(
         "payload_size_bytes": len(payload),
     }
     if http_status is not None:
+        # RFC 9110 section 15: status codes are three-digit integers 100 to 599.
+        if isinstance(http_status, bool) or not isinstance(http_status, int) or not (
+            100 <= http_status <= 599
+        ):
+            raise ValueError(f"http_status must be 100 to 599, got {http_status}")
         item["http_status"] = http_status
     return item
 
