@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 # Set style for better looking plots
 sns.set_style("whitegrid")
 plt.rcParams["figure.figsize"] = (12, 6)
@@ -411,11 +413,13 @@ class SodirVisualizer:
             # Calculate BOE for field size
             sodir_boe = (
                 sodir_data["fields"].get("recoverable_oil_mmbbl", 0)
-                + sodir_data["fields"].get("recoverable_gas_bcf", 0) / 6
+                + sodir_data["fields"].get("recoverable_gas_bcf", 0)
+                / MCF_PER_BOE_REPORTING
             )
             bsee_boe = (
                 bsee_data["fields"].get("recoverable_oil_mmbbl", 0)
-                + bsee_data["fields"].get("recoverable_gas_bcf", 0) / 6
+                + bsee_data["fields"].get("recoverable_gas_bcf", 0)
+                / MCF_PER_BOE_REPORTING
             )
 
             # Create scatter plot

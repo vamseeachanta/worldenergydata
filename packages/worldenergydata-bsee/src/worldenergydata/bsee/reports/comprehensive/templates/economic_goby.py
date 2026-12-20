@@ -5,6 +5,8 @@ Contains methods for calculating 14-row structure and field economics matching E
 
 from typing import TYPE_CHECKING, Any, Dict
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 from ._amounts import check_amounts
 
 if TYPE_CHECKING:
@@ -29,7 +31,7 @@ def calculate_goby_14_row_structure(
     oil_bbls = production_data.get("oil_bbls", 0)
     gas_mcf = production_data.get("gas_mcf", 0)
     water_bbls = production_data.get("water_bbls", 0)
-    boe_total = oil_bbls + (gas_mcf / 6)  # Convert gas to BOE
+    boe_total = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING)  # Convert gas to BOE
 
     # Extract financial values
     gross_revenue = revenue_calcs.get("gross_revenue", 0)
@@ -120,7 +122,9 @@ def apply_goby_revenue_calculations(
         production_data, revenue_calculations, cost_calculations
     )
 
-    boe_production = production_data["oil_bbls"] + (production_data["gas_mcf"] / 6)
+    boe_production = production_data["oil_bbls"] + (
+        production_data["gas_mcf"] / MCF_PER_BOE_REPORTING
+    )
 
     return {
         "goby_revenue_calculations": revenue_calculations,

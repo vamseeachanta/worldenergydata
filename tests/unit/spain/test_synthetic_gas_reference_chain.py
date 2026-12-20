@@ -49,7 +49,10 @@ def test_synthetic_pure_gas_chain_uses_existing_volume_conversion():
     metrics = result["pre_tax_metrics"]
     assert metrics["gross_revenue_usd"] == 3 * GWH_TO_MCF * 3.0
     assert metrics["royalty_usd"] == metrics["gross_revenue_usd"] * 0.125
-    assert metrics["net_cashflow_usd"] == metrics["gross_revenue_usd"] * 0.875
+    # PRO-106: dry fixed OPEX, 10 million USD/year, over two producing months.
+    assert metrics["net_cashflow_usd"] == pytest.approx(
+        metrics["gross_revenue_usd"] * 0.875 - 2 * 10.0e6 / 12.0
+    )
     assert result["economics_label"] == "chain_plumbing_pre_tax"
     assert metrics["onshore_model_mismatch"] is True
 

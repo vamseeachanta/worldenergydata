@@ -54,10 +54,11 @@ def run_spain_reference_chain(
         for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
     }
     dev_system = _spain_dev_system(field_meta, field_concept.water_depth_m)
-    cashflows = CashflowEngine(
+    engine = CashflowEngine(
         AssumptionsManager(),
         dev_system=dev_system,
-    ).generate_monthly_cashflow(
+    )
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         {"drilling_monthly": {}},
         price_deck,
@@ -74,6 +75,8 @@ def run_spain_reference_chain(
         "ranked_concepts": ranked_concepts,
         "concept_screening_label": "wiring_only_onshore_sparse_metadata",
         "economics_label": "chain_plumbing_pre_tax",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
         "dev_system": dev_system,
         "pre_tax_metrics": _pre_tax_metrics(
             cashflows, onshore_flag, gas_priced=gas_prices is not None

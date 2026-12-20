@@ -10,6 +10,7 @@ Date: 2025-10-03
 Source: Ported from FDAS generate_financial_summary.py
 """
 
+import math
 from typing import Optional, Tuple
 
 import numpy as np
@@ -182,7 +183,8 @@ def calculate_npv(
 
     Args:
         cashflows: Array of periodic cashflows
-        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%)
+        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), finite
+            and at least -1.0; rates above 1.0 are accepted (PRO-106)
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
@@ -201,7 +203,10 @@ def calculate_npv(
         raise FinancialCalculationError("Cashflow array cannot be empty")
     cashflows = _require_finite_cashflows(cashflows)
 
-    if not (-1.0 <= discount_rate_annual <= 1.0):
+    # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
+    # rate, and feeding it back must give zero present value; the former
+    # limit of 1.0 refused it. Below -100 % the discount factor has no meaning.
+    if not (math.isfinite(discount_rate_annual) and discount_rate_annual >= -1.0):
         raise FinancialCalculationError(
             f"Invalid discount rate: {discount_rate_annual}"
         )

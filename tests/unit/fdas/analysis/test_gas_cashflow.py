@@ -26,6 +26,11 @@ def block_network(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", refuse)
 
 
+# FDAS dry FIXED_OPEX_MM_PER_YEAR = 10 million USD, charged per producing
+# month since PRO-106 (it was written as 0.0 before).
+FIXED = 10.0e6 / 12.0
+
+
 def synthetic_production(oil=(0.0, 0.0), gas=(100.0, 200.0)):
     return pd.DataFrame(
         {
@@ -63,10 +68,14 @@ def test_synthetic_pure_gas_revenue_royalty_and_monthly_npv():
     assert [cf.total_revenue_usd for cf in flows] == [300.0, 600.0]
     assert [cf.royalty_usd for cf in flows] == [37.5, 75.0]
     net = np.array([cf.net_cashflow_usd for cf in flows])
-    assert net.tolist() == [262.5, 525.0]
-    assert calculate_npv(net, 0.12) == pytest.approx(262.5 + 525.0 / 1.12 ** (1 / 12))
+    assert net.tolist() == pytest.approx([262.5 - FIXED, 525.0 - FIXED])
+    assert calculate_npv(net, 0.12) == pytest.approx(
+        262.5 - FIXED + (525.0 - FIXED) / 1.12 ** (1 / 12)
+    )
     legacy = run_cashflow(synthetic_production(), None)
-    assert calculate_npv(np.array([cf.net_cashflow_usd for cf in legacy]), 0.12) == 0.0
+    assert calculate_npv(
+        np.array([cf.net_cashflow_usd for cf in legacy]), 0.12
+    ) == pytest.approx(-FIXED * (1 + 1 / 1.12 ** (1 / 12)))
 
 
 def test_synthetic_mixed_revenues_add_and_feed_fiscal_royalty():
@@ -78,13 +87,17 @@ def test_synthetic_mixed_revenues_add_and_feed_fiscal_royalty():
     assert [cf.gas_revenue_usd for cf in flows] == [300.0, 800.0]
     assert [cf.total_revenue_usd for cf in flows] == [1050.0, 2300.0]
     assert [cf.royalty_usd for cf in flows] == [131.25, 287.5]
-    assert [cf.net_cashflow_usd for cf in flows] == [838.75, 1852.5]
+    assert [cf.net_cashflow_usd for cf in flows] == pytest.approx(
+        [838.75 - FIXED, 1852.5 - FIXED]
+    )
     no_royalty = run_cashflow(
         synthetic_production(),
         {"2025-01": 3.0, "2025-02": 3.0},
         get_fiscal_terms("norway"),
     )
-    assert [cf.net_cashflow_usd for cf in no_royalty] == [300.0, 600.0]
+    assert [cf.net_cashflow_usd for cf in no_royalty] == pytest.approx(
+        [300.0 - FIXED, 600.0 - FIXED]
+    )
 
 
 @pytest.mark.parametrize("price", [float("nan"), float("inf"), -1.0])
@@ -142,4 +155,7 @@ def test_convenience_wrapper_forwards_gas_deck():
         gas_prices={"2025-01": 3.0, "2025-02": 3.0},
     )
     assert result["gas_revenue_usd"].tolist() == [300.0, 600.0]
-    assert result["net_cashflow_usd"].tolist() == [262.5, 525.0]
+    assert result["net_cashflow_usd"].tolist() == pytest.approx(
+        [262.5 - FIXED, 525.0 - FIXED]
+    )
+    assert result["fixed_opex_usd"].tolist() == pytest.approx([FIXED, FIXED])

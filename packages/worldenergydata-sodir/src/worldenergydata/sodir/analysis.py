@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 logger = logging.getLogger(__name__)
 
 
@@ -442,7 +444,7 @@ class SodirAnalysis:
             summary["portfolio_size"] = results["portfolio"]["total_fields"]
             summary["total_reserves_boe"] = (
                 results["portfolio"]["total_recoverable_oil"]
-                + results["portfolio"]["total_recoverable_gas"] / 6
+                + results["portfolio"]["total_recoverable_gas"] / MCF_PER_BOE_REPORTING
             )
 
         return summary
@@ -518,7 +520,7 @@ class PortfolioAnalyzer:
             "total_fields": len(fields_data),
             "average_field_size_mmboe": (
                 fields_data["recoverable_oil_mmbbl"]
-                + fields_data["recoverable_gas_bcf"] / 6
+                + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
             ).mean(),
             "portfolio_concentration": self._calculate_concentration(fields_data),
         }
@@ -527,7 +529,7 @@ class PortfolioAnalyzer:
         """Calculate portfolio concentration (Herfindahl index)"""
         total_boe = (
             fields_data["recoverable_oil_mmbbl"]
-            + fields_data["recoverable_gas_bcf"] / 6
+            + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
         ).sum()
 
         if total_boe == 0:
@@ -535,7 +537,7 @@ class PortfolioAnalyzer:
 
         market_shares = (
             fields_data["recoverable_oil_mmbbl"]
-            + fields_data["recoverable_gas_bcf"] / 6
+            + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
         ) / total_boe
 
         return (market_shares**2).sum()
@@ -730,7 +732,8 @@ class MetricsCalculator:
         metrics["total_oil_reserves_mmbbl"] = fields_data["recoverable_oil_mmbbl"].sum()
         metrics["total_gas_reserves_bcf"] = fields_data["recoverable_gas_bcf"].sum()
         metrics["total_boe_mmboe"] = (
-            metrics["total_oil_reserves_mmbbl"] + metrics["total_gas_reserves_bcf"] / 6
+            metrics["total_oil_reserves_mmbbl"]
+            + metrics["total_gas_reserves_bcf"] / MCF_PER_BOE_REPORTING
         )
 
         # Efficiency metrics
