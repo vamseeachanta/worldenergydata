@@ -9,12 +9,12 @@ volumes is listed with both values. Main kept the PDF row and said nothing.
 
 import logging
 
+from tests.unit.canada.production.test_cnloer_html import PDF_TEXT, synthetic_html
 from worldenergydata.canada.production.cnloer_loader import (
     CnloerProductionLoader,
     parse_cnloer_production_html,
     source_conflicts,
 )
-from tests.unit.canada.production.test_cnloer_html import PDF_TEXT, synthetic_html
 
 
 def test_disagreeing_month_is_reported_with_both_values(caplog):
