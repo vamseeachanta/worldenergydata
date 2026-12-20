@@ -46,7 +46,7 @@ def test_every_copy_points_at_a_kept_file_with_the_same_bytes() -> None:
     for row in rows.values():
         status = row["copy_status"]
         if status.startswith("copy of "):
-            kept = rows[status[len("copy of "):]]
+            kept = rows[status[len("copy of ") :]]
             assert kept["sha256"] == row["sha256"]
             assert kept["copy_status"].startswith("keep: ")
             assert "%20" not in kept["path"]
@@ -55,34 +55,54 @@ def test_every_copy_points_at_a_kept_file_with_the_same_bytes() -> None:
 
 def test_classify_reads_folder_names_and_obj_headers() -> None:
     head = "# Converted from GDF: hub.gdf\n# hub\n# Vertices: 1\n"
-    k = classify("hulls/converted_gdf/data/orcaflex_examples/K_renewables/"
-                 "K02%2010MW%20fixed-bottom%20OWT/hub.obj", head)
+    k = classify(
+        "hulls/converted_gdf/data/orcaflex_examples/K_renewables/"
+        "K02%2010MW%20fixed-bottom%20OWT/hub.obj",
+        head,
+    )
     assert k.source_set == "OrcaFlex example K02 10MW fixed-bottom OWT (Orcina)"
     assert "converted from hub.gdf, GDF title 'hub'" in k.evidence
     assert k.licence == VENDOR_LICENCE
-    l00 = classify("hulls/converted_gdf/docs/modules/orcawave/L00_validation_wamit/2.5/"
-                   "Wamit v7.3 files/Coarse/test06.msh", "$MeshFormat\n")
+    l00 = classify(
+        "hulls/converted_gdf/docs/modules/orcawave/L00_validation_wamit/2.5/"
+        "Wamit v7.3 files/Coarse/test06.msh",
+        "$MeshFormat\n",
+    )
     assert l00.source_set.startswith("OrcaWave validation against WAMIT, case 2.5")
     assert "Wamit v7.3 files/Coarse" in l00.evidence
-    ex = classify("hulls/converted_gdf/docs/modules/orcawave/examples/L01_default_vessel/x.msh", "")
+    ex = classify(
+        "hulls/converted_gdf/docs/modules/orcawave/examples/L01_default_vessel/x.msh",
+        "",
+    )
     assert ex.source_set == "OrcaWave example L01 (Orcina)"
     assert classify("other/thing.bin", "").source_set == "not identified"
 
 
 def test_check_reports_added_removed_and_changed_files(tmp_path: Path) -> None:
     (tmp_path / "marine_components").mkdir()
-    (tmp_path / "marine_components" / "a.obj").write_text("# A\nv 0 0 0\n", encoding="utf-8")
-    (tmp_path / "marine_components" / "b.obj").write_text("# A\nv 0 0 0\n", encoding="utf-8")
+    (tmp_path / "marine_components" / "a.obj").write_text(
+        "# A\nv 0 0 0\n", encoding="utf-8"
+    )
+    (tmp_path / "marine_components" / "b.obj").write_text(
+        "# A\nv 0 0 0\n", encoding="utf-8"
+    )
     assert check(tmp_path) == [f"{tmp_path / REGISTER} is missing"]
     assert main(["build", "--root", str(tmp_path)]) == 0
-    rows = list(csv.DictReader(io.StringIO((tmp_path / REGISTER).read_text(encoding="utf-8"))))
+    rows = list(
+        csv.DictReader(io.StringIO((tmp_path / REGISTER).read_text(encoding="utf-8")))
+    )
     assert [r["copy_status"] for r in rows] == [
-        "keep: 1 identical copy elsewhere", "copy of marine_components/a.obj"]
+        "keep: 1 identical copy elsewhere",
+        "copy of marine_components/a.obj",
+    ]
     assert check(tmp_path) == []
     (tmp_path / "marine_components" / "b.obj").write_text("# B\n", encoding="utf-8")
     (tmp_path / "marine_components" / "c.obj").write_text("# C\n", encoding="utf-8")
-    assert check(tmp_path) == ["not in register: marine_components/c.obj",
-                               "changed: marine_components/a.obj", "changed: marine_components/b.obj"]
+    assert check(tmp_path) == [
+        "not in register: marine_components/c.obj",
+        "changed: marine_components/a.obj",
+        "changed: marine_components/b.obj",
+    ]
     assert main(["check", "--root", str(tmp_path)]) == 1
 
 
