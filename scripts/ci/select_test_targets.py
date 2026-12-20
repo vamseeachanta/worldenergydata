@@ -597,8 +597,8 @@ def _pack_shards(
 
 
 def is_fast_gate(environ=os.environ) -> bool:
-    """The fast gate applies to pull request events only (push/dispatch: full)."""
-    return environ.get("GITHUB_EVENT_NAME") == "pull_request"
+    """Retest the whole push range with the same selection as a pull request."""
+    return environ.get("GITHUB_EVENT_NAME") in {"pull_request", "push"}
 
 
 def _existing_unique(targets: list[str], root: Path) -> list[str]:

@@ -44,7 +44,8 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Serialize publications, keeping pending deployments in order.
+  queue: max
 
 jobs:
   build:

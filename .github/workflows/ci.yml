@@ -5,8 +5,7 @@ name: CI
 # in 2 to 3 minutes. Tests run on Python 3.12 only, without coverage, and
 # without the heavy torch/transformers extras (those tests skip cleanly).
 # A shared-code change also runs the tests of the modules that import it
-# (scripts/ci/select_test_targets.py). Push to main stays light (lint +
-# secret scan). The full suite on all extras, coverage, type check, docs,
+# (scripts/ci/select_test_targets.py). Main retests the merged changes. The full suite on all extras, coverage, type check, docs,
 # package build, lockfile and other currency checks run in "Main full run"
 # (.github/workflows/main-full-run.yml) every night on GitHub-hosted runners.
 # Required checks: Lint, Security Scan, Test (PR gate).
@@ -129,7 +128,7 @@ jobs:
   # scripts/ci/select_test_targets.py --emit-matrix — the single source of truth
   # (a module is mapped iff tests/unit/<module>/ exists; new modules auto-map,
   # guarded by tests/ci/test_select_test_targets.py). On core-path changes the
-  # matrix fans out to EVERY domain on push/dispatch; on a pull request the
+  # nightly covers EVERY domain. On pushes and pull requests the
   # selector's fast-gate mode runs the always-on shard + touched modules, plus
   # the modules that import a changed shared module (packed into at most 8
   # jobs); the nightly Main full run covers the whole tree.
@@ -153,7 +152,7 @@ jobs:
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}domain-tests
     needs: [mode]
     if: >-
-      !cancelled() && needs.mode.result != 'skipped' && github.event_name == 'pull_request' &&
+      !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' &&
       (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
     uses: ./.github/workflows/domain-matrix.yml
     with:
@@ -484,7 +483,7 @@ jobs:
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Test (PR gate)
     needs: [mode, domain-tests]
-    if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' }}
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&

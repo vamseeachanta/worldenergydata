@@ -127,7 +127,7 @@ def test_full_fan_out_is_kept_outside_pull_requests():
     "event,expected",
     [
         ("pull_request", True),
-        ("push", False),
+        ("push", True),
         ("workflow_dispatch", False),
         (None, False),
     ],
@@ -137,7 +137,7 @@ def test_fast_gate_follows_the_event(event, expected):
     assert is_fast_gate(environ) is expected
 
 
-@pytest.mark.parametrize("event,scope", [("pull_request", "modules"), ("push", "full")])
+@pytest.mark.parametrize("event,scope", [("pull_request", "modules"), ("push", "modules")])
 def test_cli_emits_fast_matrix_for_pull_requests(tmp_path, event, scope):
     changed = tmp_path / "changed.txt"
     changed.write_text("uv.lock\n", encoding="utf-8")

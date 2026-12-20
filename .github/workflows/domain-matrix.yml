@@ -197,7 +197,7 @@ jobs:
           set -o pipefail
           if [ -n "$BASE_SHA" ]; then
             # --- PRIMARY (pull_request): unchanged from the original behavior ---
-            git diff --name-only "$BASE_SHA"...HEAD > changed-files.txt
+            git diff --no-renames --name-only "$BASE_SHA"...HEAD > changed-files.txt
           else
             echo "::notice::PR base SHA empty (non-PR event) — using fallback diff"
             DIFF_BASE=""
@@ -205,12 +205,15 @@ jobs:
                && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
                && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
               DIFF_BASE="$PUSH_BEFORE"
+            elif [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::error::Cannot verify the entire push range"
+              exit 1
             elif git rev-parse --verify -q "HEAD~1^{commit}" >/dev/null; then
               DIFF_BASE="HEAD~1"
             fi
             if [ -n "$DIFF_BASE" ]; then
               echo "Fallback diff base: $DIFF_BASE"
-              git diff --name-only "${DIFF_BASE}"...HEAD > changed-files.txt
+              git diff --no-renames --name-only "${DIFF_BASE}" HEAD > changed-files.txt
             else
               echo "::notice::no usable base commit — full fan-out via synthetic core path"
               echo "pyproject.toml" > changed-files.txt
