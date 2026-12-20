@@ -104,7 +104,7 @@ def scheduler_jobs(config: dict) -> dict[str, list[dict]]:
     return dict(owned)
 
 
-SUMMARY = re.compile(r"^=*\s*(\d+) tests? collected(?P<rest>.*)$")
+SUMMARY = re.compile(r"^=*\s*(\d+)(?:/\d+)? tests? collected(?P<rest>.*)$")
 
 
 def collected_per_file(collect_text: str) -> collections.Counter:
