@@ -25,6 +25,8 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.common.cli_options import refuse_unused_options
+
 # Initialize console
 console = Console()
 
@@ -198,6 +200,7 @@ def scrape_uscg(
 
 @scrape_app.command("ntsb")
 def scrape_ntsb(
+    ctx: typer.Context,
     start_year: Optional[int] = typer.Option(
         None, "--start-year", help="Starting year for data collection"
     ),
@@ -221,6 +224,11 @@ def scrape_ntsb(
         worldenergydata marine-safety scrape ntsb --start-year 2020 --end-year 2023
         worldenergydata marine-safety scrape ntsb --output ntsb_data.json --verbose
     """
+    refuse_unused_options(
+        ctx,
+        ("start_year", "end_year", "output", "verbose"),
+        "the NTSB scraper is not integrated, so no data are collected",
+    )
     try:
         with Progress(
             SpinnerColumn(),
@@ -242,7 +250,9 @@ def scrape_ntsb(
 
             progress.update(task, completed=True)
 
-        console.print("\n[green]NTSB scraping completed[/green]")
+        console.print(
+            "\n[yellow]No NTSB data were collected: the scraper is not integrated[/yellow]"
+        )
 
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -251,6 +261,7 @@ def scrape_ntsb(
 
 @scrape_app.command("maib")
 def scrape_maib(
+    ctx: typer.Context,
     start_year: Optional[int] = typer.Option(
         None, "--start-year", help="Starting year for data collection"
     ),
@@ -270,6 +281,11 @@ def scrape_maib(
     Examples:
         worldenergydata marine-safety scrape maib --start-year 2020
     """
+    refuse_unused_options(
+        ctx,
+        ("start_year", "end_year", "output", "verbose"),
+        "the MAIB importer is not integrated, so no data are collected",
+    )
     try:
         with Progress(
             SpinnerColumn(),
@@ -294,7 +310,9 @@ def scrape_maib(
 
             progress.update(task, completed=True)
 
-        console.print("\n[green]MAIB scraping completed[/green]")
+        console.print(
+            "\n[yellow]No MAIB data were collected: the importer is not integrated[/yellow]"
+        )
 
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -418,6 +436,7 @@ def db_init(
 
 @db_app.command("migrate")
 def db_migrate(
+    ctx: typer.Context,
     target_version: Optional[int] = typer.Option(
         None, "--target-version", help="Target migration version"
     ),
@@ -433,6 +452,12 @@ def db_migrate(
         worldenergydata marine-safety db migrate --target-version 5
         worldenergydata marine-safety db migrate --dry-run
     """
+    # The schema always migrated to the current version (#2506).
+    refuse_unused_options(
+        ctx,
+        ("target_version",),
+        "migrations always run to the current schema version; no other target is supported",
+    )
     try:
         with Progress(
             SpinnerColumn(),
@@ -823,6 +848,7 @@ def export(
 
 @app.command()
 def analyze(
+    ctx: typer.Context,
     incident_type: Optional[str] = typer.Option(
         None, "--type", "-t", help="Incident type to analyze"
     ),
@@ -840,6 +866,12 @@ def analyze(
         worldenergydata marine-safety analyze --type collision
         worldenergydata marine-safety analyze --region GOM --output ./analysis
     """
+    # --type and --region looked like filters of a result that was never made.
+    refuse_unused_options(
+        ctx,
+        ("incident_type", "region", "output"),
+        "cause analysis is not integrated, so no analysis is run",
+    )
     try:
         with Progress(
             SpinnerColumn(),
@@ -864,7 +896,9 @@ def analyze(
 
             progress.update(task, completed=True)
 
-        console.print("\n[green]Analysis completed[/green]")
+        console.print(
+            "\n[yellow]No analysis was run: cause analysis is not integrated[/yellow]"
+        )
 
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")

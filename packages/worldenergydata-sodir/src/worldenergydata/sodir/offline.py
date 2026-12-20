@@ -8,7 +8,18 @@ from typing import Any
 
 import numpy as np
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.sodir.analysis import SodirAnalysis
+
+_TOP_LEVEL = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "data",
+    "analysis",
+    "sodir",
+}
 
 
 class SodirOfflineWorkflow:
@@ -18,6 +29,16 @@ class SodirOfflineWorkflow:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run a local SODIR field summary workflow."""
+        # A misspelled key, or analysis.enabled: false, was accepted and changed
+        # nothing (#2506).
+        refuse_unknown_keys(cfg, _TOP_LEVEL, "sodir", engine_keys=True)
+        refuse_unknown_keys(cfg.get("data"), {"source", "input_path"}, "sodir data")
+        refuse_unknown_keys(cfg.get("analysis"), {"type", "enabled"}, "sodir analysis")
+        if cfg.get("analysis", {}).get("enabled", True) is False:
+            raise ValueError(
+                "sodir analysis.enabled is false, but the field summary is the only "
+                "step of the offline workflow; remove the key or set it true"
+            )
         analysis_type = cfg.get("analysis", {}).get("type", "field_summary")
         if analysis_type != "field_summary":
             raise ValueError(

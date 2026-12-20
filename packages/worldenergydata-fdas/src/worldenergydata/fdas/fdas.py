@@ -10,7 +10,31 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.fdas.api import EconomicsQuery
+
+_TOP_LEVEL = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "analysis",
+    "field",
+    "cashflow",
+    "sensitivity",
+    "fdas",
+}
+_ANALYSIS = {"type", "flag"}
+_CASHFLOW = {"source", "file", "period", "discount_rate"}
+_SENSITIVITY = {
+    "base_capex",
+    "oil_price",
+    "production_bbl_per_period",
+    "opex_per_period",
+    "periods",
+    "price_multipliers",
+    "rate_multipliers",
+}
 
 
 class FDAS:
@@ -18,8 +42,21 @@ class FDAS:
 
     module_name = "fdas"
 
+    @staticmethod
+    def _check_keys(cfg: dict[str, Any]) -> None:
+        """Refuse a key the router does not read (#2506).
+
+        ``cashflow.discount_rat`` used to leave the NPV at the 0.10 default.
+        ``field`` and ``meta`` are labels copied to the output and stay open.
+        """
+        refuse_unknown_keys(cfg, _TOP_LEVEL, "fdas", engine_keys=True)
+        refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "fdas analysis")
+        refuse_unknown_keys(cfg.get("cashflow"), _CASHFLOW, "fdas cashflow")
+        refuse_unknown_keys(cfg.get("sensitivity"), _SENSITIVITY, "fdas sensitivity")
+
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run the configured FDAS analysis and attach output metadata."""
+        self._check_keys(cfg)
         analysis_type = cfg.get("analysis", {}).get("type", "field_npv")
         cfg.setdefault(self.module_name, {})
         cfg[self.module_name].update({"analysis": cfg.get("analysis", {}).copy()})

@@ -8,7 +8,20 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.production.forecast.decline import ArpsDeclineCurve
+
+_TOP_LEVEL = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "analysis",
+    "cases",
+    "production_forecast",
+}
+_ANALYSIS = {"type", "flag"}
+_CASE = {"id", "model", "file", "economic_limit", "forecast_months"}
 
 
 class ProductionForecast:
@@ -18,6 +31,13 @@ class ProductionForecast:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run configured production forecast cases."""
+        # A misspelled key was accepted without a message (#2506).
+        refuse_unknown_keys(cfg, _TOP_LEVEL, "production_forecast", engine_keys=True)
+        refuse_unknown_keys(
+            cfg.get("analysis"), _ANALYSIS, "production_forecast analysis"
+        )
+        for index, case in enumerate(cfg.get("cases") or []):
+            refuse_unknown_keys(case, _CASE, f"production_forecast cases[{index}]")
         analysis_type = cfg.get("analysis", {}).get("type", "arps")
         if analysis_type != "arps":
             raise ValueError(f"Unsupported production forecast type: {analysis_type}")
@@ -34,6 +54,7 @@ class ProductionForecast:
         input_root = self._input_root(cfg)
         result_rows = []
         summary_cases = {}
+        forecast_frames = []
 
         for case in cfg["cases"]:
             production = pd.read_csv(input_root / case["file"])
@@ -54,13 +75,23 @@ class ProductionForecast:
             }
             result_rows.append(row)
             summary_cases[case["id"]] = row
+            # forecast_months set the length of a table that was then discarded,
+            # so the option changed nothing (#2506); the table is now written.
+            forecast = result.forecast_df.copy()
+            forecast.insert(0, "case_id", case["id"])
+            forecast_frames.append(forecast)
 
         label = cfg.get("meta", {}).get("label", "production_forecast_arps")
         result_folder = self._result_folder(cfg)
         cases_path = result_folder / f"{label}_cases.csv"
         summary_path = result_folder / f"{label}_summary.json"
+        forecast_path = result_folder / f"{label}_forecast.csv"
 
         pd.DataFrame(result_rows).to_csv(cases_path, index=False)
+        if forecast_frames:
+            pd.concat(forecast_frames, ignore_index=True).to_csv(
+                forecast_path, index=False
+            )
         summary = {
             "case_count": len(result_rows),
             "cases": summary_cases,
@@ -70,6 +101,7 @@ class ProductionForecast:
         return {
             "cases_csv": str(cases_path),
             "summary_json": str(summary_path),
+            "forecast_csv": str(forecast_path),
         }
 
     def _input_root(self, cfg: dict[str, Any]) -> Path:
