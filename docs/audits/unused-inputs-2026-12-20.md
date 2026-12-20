@@ -39,7 +39,7 @@ All 111 commands refuse a misspelled option: Click exits with code 2. The `well_
   - `vessel-hull-models list --type` is refused, because hull files carry no vessel type.
   - `metocean export netcdf` printed a note and exited 0 without writing `--output`. It now exits 1 and says that nothing was written.
 
-The shared helpers are `worldenergydata.common.config_keys.refuse_unknown_keys` and `worldenergydata.common.cli_options.refuse_unused_options`. `tests/unit/audit/test_unused_inputs_pro103.py` has 17 tests. 16 cover a correction; 15 of those were run against main with the source changes stashed, and all failed there. The `db migrate --target-version` case was not run on main, because on main that command migrates a database.
+The shared helpers are `worldenergydata.common.config_keys.refuse_unknown_keys` and `worldenergydata.common.cli_options.refuse_unused_options`. `tests/unit/audit/test_unused_inputs_pro103.py` has 19 tests, of which 18 cover a correction. 15 were run against main with the source changes stashed, and all failed there. Three were not run on main: the two review cases (`Cashflow`, `cash-flow`) and `db migrate --target-version`, which on main migrates a database.
 
 ## Open
 
