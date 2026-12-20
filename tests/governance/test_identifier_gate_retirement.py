@@ -46,7 +46,9 @@ class RetirementContract(unittest.TestCase):
         if (ROOT / "packages" / "worldenergydata-core").exists():
             self.assertIn("detect-private-key", hooks)
             workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-            self.assertRegex(workflow, r"uses: gitleaks/gitleaks-action@[0-9a-f]{40} # v3")
+            self.assertRegex(
+                workflow, r"uses: gitleaks/gitleaks-action@[0-9a-f]{40} # v3"
+            )
         if (ROOT / "src/digitalmodel").exists():
             self.assertIn("detect-private-key", hooks)
 
