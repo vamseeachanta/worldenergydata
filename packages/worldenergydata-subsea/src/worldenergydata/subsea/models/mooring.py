@@ -4,15 +4,20 @@ from math import isfinite
 from pathlib import Path
 
 import pandas as pd
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 
 class MooringComponentSpec(BaseModel):
-    """A mooring component specification from manufacturer catalogs."""
+    """A mooring component.
+
+    The curated table holds chain only, calculated from the class formulas in
+    IACS UR W22 Rev.6 Table 5 (#2343). Those rows have no manufacturer, and
+    studless rows have no mass, because the rule gives no formula for it.
+    """
 
     component_id: str
     component_type: str  # chain, wire_rope, polyester_rope, anchor, connector
-    manufacturer: str
+    manufacturer: str | None = None  # absent for values from a class formula
     size_mm: float
     mbl_kn: float  # minimum breaking load in kN
     weight_kg_per_m: float | None = None
@@ -20,6 +25,11 @@ class MooringComponentSpec(BaseModel):
     grade: str | None = None
     data_source: str
     notes: str | None = None
+    link_type: str | None = None  # chain only: studless or stud-link
+    proof_load_kn: float | None = None
+    mbl_formula: str | None = None  # d is size_mm in mm, load in kN
+    proof_formula: str | None = None
+    weight_formula: str | None = None  # d is size_mm in mm, mass in kg/m
 
     @field_validator("component_type")
     @classmethod
@@ -50,6 +60,30 @@ class MooringComponentSpec(BaseModel):
         if not isfinite(v) or v <= 0:
             raise ValueError("MBL must be positive and finite")
         return v
+
+    @field_validator("link_type")
+    @classmethod
+    def valid_link_type(cls, v: str | None) -> str | None:
+        """Link type, where given, must be one the class formula covers."""
+        valid = {"studless", "stud-link"}
+        if v is not None and v not in valid:
+            raise ValueError(f"link_type must be one of {valid}")
+        return v
+
+    @field_validator("proof_load_kn")
+    @classmethod
+    def proof_positive(cls, v: float | None) -> float | None:
+        """Absent proof load is allowed; a present one is finite and positive."""
+        if v is not None and (not isfinite(v) or v <= 0):
+            raise ValueError("Proof load must be positive and finite")
+        return v
+
+    @model_validator(mode="after")
+    def proof_below_break(self) -> "MooringComponentSpec":
+        """A proof load at or above the break load cannot be true."""
+        if self.proof_load_kn is not None and self.proof_load_kn >= self.mbl_kn:
+            raise ValueError("Proof load must be below the break load")
+        return self
 
     @field_validator("weight_kg_per_m")
     @classmethod

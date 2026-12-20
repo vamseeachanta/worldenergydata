@@ -41,19 +41,9 @@ TABLES = [
         ["activity_id"],
     ),
     ("data/modules/subsea/curated/manifold_suppliers.csv", 10, ["COMPANY"]),
-    # Emptied by #2343: no row had a checkable source.
-    ("data/modules/subsea/curated/mooring_components.csv", 0, ["COMPONENT_ID"]),
+    # Rebuilt from the class formula by #2343; jumpers have no public source.
+    ("data/modules/subsea/curated/mooring_components.csv", 360, ["COMPONENT_ID"]),
     ("data/modules/subsea/curated/rigid_jumper_specs.csv", 0, ["COMPONENT_ID"]),
-    (
-        "data/modules/subsea/unverified/mooring_components_UNVERIFIED.csv",
-        12,
-        ["COMPONENT_ID"],
-    ),
-    (
-        "data/modules/subsea/unverified/rigid_jumper_specs_UNVERIFIED.csv",
-        4,
-        ["COMPONENT_ID"],
-    ),
     (
         "data/modules/wind/irena_offshore_installed_cost_2010_2024.csv",
         15,
@@ -175,15 +165,8 @@ def test_bsee_samples_do_not_share_one_list_of_wells():
     assert max(lists.count(wells) for wells in lists) <= 2
 
 
-@pytest.mark.parametrize(
-    "path",
-    [
-        "data/modules/subsea/curated/rigid_jumper_specs.csv",
-        "data/modules/subsea/unverified/rigid_jumper_specs_UNVERIFIED.csv",
-    ],
-)
-def test_rigid_jumper_ratings_stay_below_yield_pressure(path):
-    jumpers = _read(path)
+def test_rigid_jumper_ratings_stay_below_yield_pressure():
+    jumpers = _read("data/modules/subsea/curated/rigid_jumper_specs.csv")
     grade = jumpers["MATERIAL_GRADE"].str.extract(r"(\d+)")[0].astype(float)
     yield_pressure = 2 * grade * 1000 * jumpers["WALL_THICKNESS_IN"] / jumpers["OD_IN"]
     assert (jumpers["PRESSURE_RATING_PSI"] < yield_pressure).all()

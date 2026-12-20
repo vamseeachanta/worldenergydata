@@ -2841,9 +2841,29 @@ modules:
         type: string
         description: ''
         unit: ''
-      row_count: 0
-      size_bytes: 1504
-      last_modified: '2026-03-26T04:20:02.844689+00:00'
+      - name: LINK_TYPE
+        type: string
+        description: ''
+        unit: ''
+      - name: PROOF_LOAD_KN
+        type: integer
+        description: ''
+        unit: kN
+      - name: MBL_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      - name: PROOF_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      - name: WEIGHT_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      row_count: 360
+      size_bytes: 142642
+      last_modified: '2026-12-20T00:46:55.082741+00:00'
     - name: rigid_jumper_specs.csv
       path: data/modules/subsea/curated/rigid_jumper_specs.csv
       format: csv

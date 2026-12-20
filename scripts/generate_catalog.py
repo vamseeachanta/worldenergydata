@@ -127,7 +127,7 @@ _UNIT_SUFFIXES = (
     ("_t", "tonnes"),
 )
 # Flags, dates and head counts that contain a word such as "depth" or "capacity".
-_UNITLESS_SUFFIXES = ("_date", "_dt", "_ind", "quarters_capacity")
+_UNITLESS_SUFFIXES = ("_date", "_dt", "_ind", "_formula", "quarters_capacity")
 # Pipe weight is reported per foot, not as a mass.
 _UNIT_HINTS = {"casing_weight": "lb/ft", **_UNIT_HINTS}
 _MODULE_DESC = {
