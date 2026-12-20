@@ -61,9 +61,9 @@ class IncidentReport(BaseReport):
         # Incidents without a severity form their own group (#2511); name it
         # instead of printing "Nan" on the card and the chart axis.
         severity_df["actual_severity"] = (
-            severity_df["actual_severity"].astype(object).where(
-                severity_df["actual_severity"].notna(), "severity_not_recorded"
-            )
+            severity_df["actual_severity"]
+            .astype(object)
+            .where(severity_df["actual_severity"].notna(), "severity_not_recorded")
         )
         for _, row in severity_df.iterrows():
             report.add_summary_stat(
