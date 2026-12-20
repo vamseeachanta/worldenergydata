@@ -14,6 +14,8 @@ from typing import Any, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
+
 from ..district_inputs import NUMERIC_DISTRICT_COLUMNS, require_district_names
 from ..validators import TexasDataValidator
 
@@ -45,15 +47,15 @@ class ProductionProcessor:
         "bbl_to_mbbl": 0.001,  # Barrels to thousand barrels
     }
 
-    # PRO-116 (#2506): main multiplied gas MCF by 0.1714 to give BOE. No source,
-    # comment, document or test in the repository names the basis of 0.1714
-    # (agent-pack section 3 records it as UNVERIFIED), so gas is not converted.
-    # A BOE that would include gas is NaN (None in records) and carries this
-    # status; oil barrels count as BOE on their own (1 bbl = 1 BOE).
-    BOE_NOT_EVALUATED = (
-        "not evaluated: the basis of a gas MCF to BOE factor is not "
-        "established in the repository (PRO-116)"
-    )
+    # PRO-127 (#2515, desk decision): gas volumes are in Mcf. RRC Production
+    # Data Query Dump Manual, OG_LEASE_CYCLE, pp. 12-13, field descriptions
+    # LEASE_GAS_PROD_VOL and LEASE_CSGD_PROD_VOL (cited in
+    # operator_screen/io.py), and the GAS_MCF / CASINGHEAD_GAS_MCF column names.
+    # BOE = oil bbl + gas Mcf / MCF_PER_BOE_REPORTING (6 Mcf/boe, the reporting
+    # convention); every BOE value carries BOE_BASIS_REPORTING beside it. The
+    # earlier 0.1714 boe/Mcf had no recorded basis (PRO-116) and does not
+    # return; against it the gas part of a BOE is 2.76 % lower (1/6 / 0.1714).
+    BOE_BASIS = BOE_BASIS_REPORTING
 
     # Column name mappings for common PDQ formats
     COLUMN_MAPPINGS = {
@@ -184,14 +186,15 @@ class ProductionProcessor:
         oil_col = "oil_production" if "oil_production" in result.columns else None
 
         if gas_col and oil_col:
-            has_gas = result[gas_col] != 0
-            result["boe_total"] = result[oil_col].where(~has_gas)
-            if has_gas.any():
-                result.attrs["boe_status"] = self.BOE_NOT_EVALUATED
+            result["boe_total"] = (
+                result[oil_col] + result[gas_col] / MCF_PER_BOE_REPORTING
+            )
         elif oil_col:
             result["boe_total"] = result[oil_col]
         else:
             result["boe_total"] = 0.0
+        result["boe_basis"] = self.BOE_BASIS
+        result.attrs["boe_basis"] = self.BOE_BASIS
 
         # Normalize API numbers if present
         if "api_number" in result.columns:
@@ -375,11 +378,8 @@ class ProductionProcessor:
         # Calculate BOE if gas production exists
         gas_prod = processed.get("gas_production", 0) or 0
         oil_prod = processed.get("oil_production", 0) or 0
-        if gas_prod > 0:
-            processed["boe_total"] = None
-            processed["boe_status"] = self.BOE_NOT_EVALUATED
-        else:
-            processed["boe_total"] = oil_prod
+        processed["boe_total"] = oil_prod + gas_prod / MCF_PER_BOE_REPORTING
+        processed["boe_basis"] = self.BOE_BASIS
 
         # Normalize API to 14-digit if present
         if "api_number" in processed:
@@ -451,6 +451,7 @@ class ProductionProcessor:
             "water_production": "sum",
             "condensate": "sum",
             "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
@@ -496,6 +497,7 @@ class ProductionProcessor:
             "water_production": "sum",
             "condensate": "sum",
             "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
@@ -532,6 +534,7 @@ class ProductionProcessor:
             "water_production": "sum",
             "condensate": "sum",
             "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
@@ -593,6 +596,7 @@ class ProductionProcessor:
             "water_production": "sum",
             "condensate": "sum",
             "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
