@@ -11,11 +11,36 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.production.unified.adapters.ukcs_adapter import UkcsAdapter
 from worldenergydata.ukcs.production.field_production import UKCSFieldProductionLoader
 from worldenergydata.ukcs.production.nsta_client import DEFAULT_BASE_URL, NSTAClient
 from worldenergydata.ukcs.reference_chain import run_ukcs_reference_chain
 from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "data",
+    "report",
+    "ukcs",
+}
+# ``csv`` reads ``input_path``; ``nsta_live`` reads the other four.
+_DATA = {"source", "input_path", "cache_dir", "year", "max_records", "force_refresh"}
+# The report section is echoed into the facts as ``input_echo``, so an
+# unknown key used to appear in the written report (#2506).
+_REPORT = {
+    "field_name",
+    "field_meta",
+    "drilling_timeline",
+    "start",
+    "end",
+    "oil_price_usd_bbl",
+}
 
 
 class _NstaFrameLoader:
@@ -159,6 +184,10 @@ class Ukcs:
         if not isinstance(cfg, dict) or cfg.get("basename") != "ukcs":
             raise ValueError("basename must be ukcs")
         data, report = cfg.get("data"), cfg.get("report")
+        if isinstance(data, dict):
+            refuse_unknown_keys(data, _DATA, "ukcs data")
+        if isinstance(report, dict):
+            refuse_unknown_keys(report, _REPORT, "ukcs report")
         if not isinstance(data, dict) or data.get("source") not in {"csv", "nsta_live"}:
             raise ValueError("data.source must be csv or nsta_live")
         if (

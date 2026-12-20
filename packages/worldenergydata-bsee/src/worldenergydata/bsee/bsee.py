@@ -1,17 +1,64 @@
 from worldenergydata.bsee.analysis.bsee_analysis import BSEEAnalysis
 from worldenergydata.bsee.data.bsee_data import BSEEData
+from worldenergydata.common.config_keys import META_KEYS, refuse_unknown_keys
+
+# Keys of the offline (``data.source: csv``) workflow file; the engine checks
+# the top level before it merges configuration and command-line options
+# (#2506). Other bsee inputs (zip, bin, benchmark) are not checked.
+TOP_LEVEL_KEYS = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "data",
+    "analysis",
+    "bsee",
+}
+# ``meta.mode: enhanced`` selects the enhanced data refresh.
+CSV_META_KEYS = META_KEYS | {"mode"}
+# ``apm`` and ``production`` are read when ``refresh`` is true; ``by_bin`` by
+# the block loader.
+_CSV_DATA = {
+    "source",
+    "refresh",
+    "apm",
+    "production",
+    "well_data",
+    "block_data",
+    "lease_data",
+    "production_data",
+    "by_bin",
+    "groups",
+}
+_CSV_GROUP = {"label", "api12", "bottom_block", "bottom_lease", "production"}
+_CSV_ANALYSIS = {"flag", "type"}
 
 bsee_data = BSEEData()
 bsee_analysis = BSEEAnalysis()
 
 
 class bsee:
-
     def __init__(self):
         self._bsee_data = bsee_data
         self._bsee_analysis = bsee_analysis
 
+    @staticmethod
+    def _check_csv_keys(cfg):
+        """Refuse a key the offline csv workflow does not read (#2506).
+
+        The ``data`` and ``analysis`` sections are copied whole into the saved
+        configuration, so a misspelled key appeared there and nowhere else.
+        """
+        data = cfg.get("data") or {}
+        if data.get("source") != "csv":
+            return
+        refuse_unknown_keys(data, _CSV_DATA, "bsee data")
+        for index, group in enumerate(data.get("groups") or []):
+            refuse_unknown_keys(group, _CSV_GROUP, f"bsee data.groups[{index}]")
+        refuse_unknown_keys(cfg.get("analysis"), _CSV_ANALYSIS, "bsee analysis")
+
     def router(self, cfg):
+        self._check_csv_keys(cfg)
         basename = cfg["basename"]
 
         cfg[basename] = {}

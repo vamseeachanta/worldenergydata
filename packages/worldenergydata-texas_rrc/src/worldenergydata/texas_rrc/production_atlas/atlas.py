@@ -16,7 +16,11 @@ from worldenergydata.texas_rrc.processors.production_processor import (
 )
 from worldenergydata.texas_rrc.validators import TexasDataValidator
 
-GAS_MCF_TO_BOE = ProductionProcessor.UNIT_CONVERSIONS["mcf_to_boe"]
+# PRO-116 (#2506): gas is not converted to BOE because the repository names no
+# basis for a gas factor (see ProductionProcessor.BOE_NOT_EVALUATED). A BOE value
+# that would include gas is NaN; months, activity and peaks use reported volumes.
+BOE_NOT_EVALUATED = ProductionProcessor.BOE_NOT_EVALUATED
+HYDROCARBON_COLUMNS = ("oil_bbl", "gas_mcf", "condensate_bbl")
 VALID_DISTRICTS = set(TexasDataValidator.VALID_DISTRICTS)
 AGGREGATION_LEVELS = ("field", "lease", "district", "operator", "statewide")
 ATLAS_COLUMNS = [
@@ -120,9 +124,9 @@ def normalize_production_frame(
     normalized["district"] = _normalize_districts(normalized["district"])
     normalized["production_month"] = _production_months(renamed, processor)
     normalized["oil_bbl"] = _numeric_values(renamed, "oil_production")
-    normalized["gas_mcf"] = _numeric_values(renamed, "gas_production") + _numeric_values(
-        renamed, "casinghead_gas"
-    )
+    normalized["gas_mcf"] = _numeric_values(
+        renamed, "gas_production"
+    ) + _numeric_values(renamed, "casinghead_gas")
     normalized["condensate_bbl"] = _condensate_values(renamed)
     for source, target in (
         ("water_production", "water_bbl"),
@@ -135,11 +139,8 @@ def normalize_production_frame(
             # A normalized zero can be a placeholder for an unreported value.
             available = available & ~renamed[availability_column].isin([False])
         normalized[availability_column] = available.astype(object)
-    normalized["boe"] = (
-        normalized["oil_bbl"]
-        + normalized["condensate_bbl"]
-        + normalized["gas_mcf"] * GAS_MCF_TO_BOE
-    )
+    liquids = normalized["oil_bbl"] + normalized["condensate_bbl"]
+    normalized["boe"] = liquids.where(normalized["gas_mcf"] == 0)
     normalized["report_filed"] = _report_filed_values(renamed)
     normalized["source_id"] = "production_pdq"
     if not sort_rows:
@@ -287,10 +288,8 @@ class _LevelAccumulator:
                 aggregation[column] = "any"
         if "report_filed" in production:
             aggregation["report_filed"] = "any"
-        monthly = (
-            production.groupby(columns or ["production_month"], as_index=False)
-            .agg(aggregation)
-            .reset_index(drop=True)
+        monthly = _strict_boe_groupby(
+            production, columns or ["production_month"], aggregation
         )
         for row in monthly.itertuples(index=False):
             data = row._asdict()
@@ -329,7 +328,7 @@ class _LevelAccumulator:
     ) -> None:
         peaks = self.lease_peaks.setdefault(key, _empty_metrics())
         _max_metrics(peaks, metrics)
-        if not month or metrics["boe"] <= 0:
+        if not month or not _reports_hydrocarbons(metrics):
             return
         self.lease_month_count[key] += 1
         self.lease_first_month[key] = min(month, self.lease_first_month.get(key, month))
@@ -356,7 +355,7 @@ class _LevelAccumulator:
     def _add_operator_boe(self, production: pd.DataFrame) -> None:
         columns = [*self.keys, "operator_number"]
         columns = list(dict.fromkeys(columns))
-        operator = production.groupby(columns, as_index=False)["boe"].sum()
+        operator = _strict_boe_groupby(production, columns, {"boe": "sum"})
         for row in operator.itertuples(index=False):
             data = row._asdict()
             key = self._key(data)
@@ -435,7 +434,7 @@ class _LevelAccumulator:
                 key,
                 {"months": set(), "peaks": _empty_metrics()},
             )
-            if month and metrics["boe"] > 0:
+            if month and _reports_hydrocarbons(metrics):
                 data["months"].add(month)
             _max_metrics(data["peaks"], metrics)
         return finalized
@@ -463,7 +462,7 @@ class _LevelAccumulator:
                     months
                     and months[-1] == max_month
                     and self.last_filed_month.get(key, "") == months[-1]
-                    and cumulative["boe"] > 0
+                    and _reports_hydrocarbons(cumulative)
                 ),
                 "production_month_count": len(months),
                 "production_span_months": (
@@ -502,6 +501,8 @@ class _LevelAccumulator:
         operators = self.operator_boe.get(key, {})
         if not operators:
             return {"operator_number": "", "operator_name": "", "boe": 0.0}
+        if any(pd.isna(boe) for boe in operators.values()):
+            return _top_operator_not_evaluated()
         operator_number, boe = sorted(
             operators.items(),
             key=lambda item: (-item[1], item[0]),
@@ -623,7 +624,54 @@ def _add_availability(target: dict[str, bool], values: dict[str, bool]) -> None:
 
 def _max_metrics(target: dict[str, float], values: dict[str, float]) -> None:
     for column, value in values.items():
-        target[column] = max(target[column], value)
+        current = target[column]
+        # A not-evaluated (NaN) BOE month leaves the BOE peak not evaluated.
+        if pd.isna(current) or pd.isna(value):
+            target[column] = float("nan")
+        else:
+            target[column] = max(current, value)
+
+
+def _reports_hydrocarbons(metrics: dict[str, float]) -> bool:
+    """Return True when oil, gas or condensate volume is positive.
+
+    Main tested ``boe > 0``; with non-negative volumes and a positive gas
+    factor that is the same test, and this one needs no gas factor.
+    """
+    return any(float(metrics[column]) > 0 for column in HYDROCARBON_COLUMNS)
+
+
+def _frame_reports_hydrocarbons(frame: pd.DataFrame) -> pd.Series:
+    mask = pd.Series(False, index=frame.index)
+    for column in HYDROCARBON_COLUMNS:
+        if column in frame:
+            mask |= pd.to_numeric(frame[column], errors="coerce").fillna(0.0) > 0
+    return mask
+
+
+def _strict_boe_groupby(
+    frame: pd.DataFrame,
+    columns: list[str],
+    aggregation: dict[str, object],
+) -> pd.DataFrame:
+    """Group and aggregate; a group with a not-evaluated BOE row gets NaN BOE.
+
+    pandas 2.3.3 ``GroupBy.sum`` skips NaN and has no ``skipna`` argument, so
+    the not-evaluated rows are counted beside the sum.
+    """
+    flagged = frame.assign(_boe_not_evaluated=frame["boe"].isna())
+    result = (
+        flagged.groupby(columns, as_index=False)
+        .agg({**aggregation, "_boe_not_evaluated": "any"})
+        .reset_index(drop=True)
+    )
+    result.loc[result["_boe_not_evaluated"].astype(bool), "boe"] = float("nan")
+    return result.drop(columns="_boe_not_evaluated")
+
+
+def _top_operator_not_evaluated() -> dict[str, object]:
+    """Ranking operators by BOE needs the gas factor that is not established."""
+    return {"operator_number": "", "operator_name": "", "boe": float("nan")}
 
 
 def _metric_columns(
@@ -646,6 +694,8 @@ def _available_value(value: object, available: bool) -> object:
 
 
 def _share(numerator: float, denominator: float) -> float:
+    if pd.isna(numerator) or pd.isna(denominator):
+        return float("nan")
     if not denominator:
         return 0.0
     return min(1.0, max(0.0, float(numerator) / float(denominator)))
@@ -718,7 +768,7 @@ def _summary_row(
     monthly = _monthly_totals(group)
     months = _positive_months(monthly)
     top_operator = _top_operator(group)
-    cumulative_boe = float(group["boe"].sum())
+    cumulative_boe = float(group["boe"].sum(skipna=False))
     availability = _metric_availability(group)
     last_filed_month = _max_filed_month(group)
     row = {column: "" for column in OUTPUT_KEY_COLUMNS}
@@ -738,7 +788,7 @@ def _summary_row(
                 months
                 and months[-1] == max_month
                 and last_filed_month == months[-1]
-                and cumulative_boe > 0
+                and bool(_frame_reports_hydrocarbons(monthly).any())
             ),
             "production_month_count": len(months),
             "production_span_months": (
@@ -777,25 +827,35 @@ def _summary_row(
 def _monthly_totals(group: pd.DataFrame) -> pd.DataFrame:
     if group.empty or "production_month" not in group:
         return pd.DataFrame(columns=["production_month", *NUMERIC_COLUMNS, "boe"])
-    return (
-        group.groupby("production_month", as_index=False, dropna=False)[
-            ["oil_bbl", "gas_mcf", "condensate_bbl", "water_bbl", "well_count", "boe"]
-        ]
-        .sum()
+    columns = ["oil_bbl", "gas_mcf", "condensate_bbl", "water_bbl", "well_count"]
+    flagged = group.assign(_boe_not_evaluated=group["boe"].isna())
+    monthly = (
+        flagged.groupby("production_month", as_index=False, dropna=False)
+        .agg(
+            {
+                **{column: "sum" for column in columns},
+                "boe": "sum",
+                "_boe_not_evaluated": "any",
+            }
+        )
         .sort_values("production_month", kind="mergesort")
     )
+    monthly.loc[monthly["_boe_not_evaluated"].astype(bool), "boe"] = float("nan")
+    return monthly.drop(columns="_boe_not_evaluated")
 
 
 def _positive_months(monthly: pd.DataFrame) -> list[str]:
-    if monthly.empty or "boe" not in monthly or "production_month" not in monthly:
+    if monthly.empty or "production_month" not in monthly:
         return []
-    positive = monthly[monthly["boe"] > 0]
+    positive = monthly[_frame_reports_hydrocarbons(monthly)]
     return sorted(
         month for month in positive["production_month"].dropna().unique() if month
     )
 
 
 def _top_operator(group: pd.DataFrame) -> dict[str, object]:
+    if group["boe"].isna().any():
+        return _top_operator_not_evaluated()
     operator = (
         group.groupby(["operator_number"], dropna=False, as_index=False)["boe"]
         .sum()
@@ -1004,7 +1064,8 @@ def _display_value(frame: pd.DataFrame, column: str) -> str:
 def _peak(frame: pd.DataFrame, column: str) -> float:
     if frame.empty or column not in frame:
         return 0.0
-    return float(frame[column].max())
+    # A not-evaluated (NaN) BOE month leaves the BOE peak not evaluated.
+    return float(frame[column].max(skipna=column != "boe"))
 
 
 def _nunique_text(frame: pd.DataFrame, column: str) -> int:
@@ -1025,8 +1086,8 @@ def _max_month(frame: pd.DataFrame) -> str | None:
             lambda value: False if value is None or pd.isna(value) else bool(value)
         )
         mask &= filed
-    if "boe" in frame:
-        mask &= pd.to_numeric(frame["boe"], errors="coerce").fillna(0.0) > 0
+    if any(column in frame for column in HYDROCARBON_COLUMNS):
+        mask &= _frame_reports_hydrocarbons(frame)
     months = [month for month in months[mask] if month]
     return max(months) if months else None
 

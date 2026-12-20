@@ -1,17 +1,17 @@
 workflow,version,input,change,effect,status
 cost-disclosure-benchmark,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-cost-disclosure-benchmark,1,meta.zz_misspelled_key,added,accepted silently,open
-cost-disclosure-benchmark,1,file_management.zz_misspelled_key,added,accepted silently,open
+cost-disclosure-benchmark,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+cost-disclosure-benchmark,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 cost-disclosure-benchmark,1,analysis.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
 cost-disclosure-benchmark,1,report.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-cost-disclosure-benchmark,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+cost-disclosure-benchmark,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 cost-disclosure-benchmark,1,analysis.flag,changed,no effect,fixed: refused with a message (PRO-103)
-bsee-production-summary,1,zz_misspelled_key,added,accepted silently,open
-bsee-production-summary,1,meta.zz_misspelled_key,added,accepted silently,open
-bsee-production-summary,1,file_management.zz_misspelled_key,added,accepted silently,open
-bsee-production-summary,1,data.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-bsee-production-summary,1,analysis.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-bsee-production-summary,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+bsee-production-summary,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-production-summary,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-production-summary,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-production-summary,1,data.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+bsee-production-summary,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+bsee-production-summary,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 bsee-production-summary,1,data.refresh,changed,changed the result,used
 bsee-production-summary,1,data.well_data,changed,refused (FileNotFoundError),open: refused with FileNotFoundError that does not name the key
 bsee-production-summary,1,data.block_data,changed,refused (FileNotFoundError),open: refused with FileNotFoundError that does not name the key
@@ -19,12 +19,12 @@ bsee-production-summary,1,data.lease_data,changed,changed the result,used
 bsee-production-summary,1,data.production_data,changed,refused (TypeError),open: refused with TypeError that does not name the key
 bsee-production-summary,1,data.groups.0.bottom_block.number,changed,changed the result,used
 bsee-production-summary,1,analysis.flag,changed,changed the result,used
-bsee-well-comparison,1,zz_misspelled_key,added,accepted silently,open
-bsee-well-comparison,1,meta.zz_misspelled_key,added,accepted silently,open
-bsee-well-comparison,1,file_management.zz_misspelled_key,added,accepted silently,open
-bsee-well-comparison,1,data.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-bsee-well-comparison,1,analysis.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-bsee-well-comparison,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+bsee-well-comparison,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-well-comparison,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-well-comparison,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+bsee-well-comparison,1,data.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+bsee-well-comparison,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+bsee-well-comparison,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 bsee-well-comparison,1,data.refresh,changed,changed the result,used
 bsee-well-comparison,1,data.well_data,changed,refused (FileNotFoundError),open: refused with FileNotFoundError that does not name the key
 bsee-well-comparison,1,data.block_data,changed,refused (FileNotFoundError),open: refused with FileNotFoundError that does not name the key
@@ -33,22 +33,22 @@ bsee-well-comparison,1,data.production_data,changed,refused (TypeError),open: re
 bsee-well-comparison,1,data.groups.0.bottom_block.number,changed,changed the result,used
 bsee-well-comparison,1,analysis.flag,changed,changed the result,used
 fdas-field-npv,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-field-npv,1,meta.zz_misspelled_key,added,accepted silently,open
-fdas-field-npv,1,file_management.zz_misspelled_key,added,accepted silently,open
-fdas-field-npv,1,field.zz_misspelled_key,added,accepted silently,open
+fdas-field-npv,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fdas-field-npv,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fdas-field-npv,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 fdas-field-npv,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
 fdas-field-npv,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
-fdas-field-npv,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+fdas-field-npv,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 fdas-field-npv,1,cashflow.discount_rate,changed,changed the result,used
 fdas-field-npv,1,analysis.flag,changed,changed the result,used
 fdas-npv-sensitivity,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,meta.zz_misspelled_key,added,accepted silently,open
-fdas-npv-sensitivity,1,file_management.zz_misspelled_key,added,accepted silently,open
-fdas-npv-sensitivity,1,field.zz_misspelled_key,added,accepted silently,open
+fdas-npv-sensitivity,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fdas-npv-sensitivity,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fdas-npv-sensitivity,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 fdas-npv-sensitivity,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
 fdas-npv-sensitivity,1,sensitivity.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
 fdas-npv-sensitivity,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+fdas-npv-sensitivity,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 fdas-npv-sensitivity,1,cashflow.discount_rate,changed,changed the result,used
 fdas-npv-sensitivity,1,sensitivity.base_capex,changed,changed the result,used
 fdas-npv-sensitivity,1,sensitivity.oil_price,changed,changed the result,used
@@ -58,60 +58,60 @@ fdas-npv-sensitivity,1,sensitivity.periods,changed,changed the result,used
 fdas-npv-sensitivity,1,sensitivity.price_multipliers,changed,changed the result,used
 fdas-npv-sensitivity,1,sensitivity.rate_multipliers,changed,changed the result,used
 fdas-npv-sensitivity,1,analysis.flag,changed,changed the result,used
-pipeline-safety-ffs,1,zz_misspelled_key,added,accepted silently,open
-pipeline-safety-ffs,1,meta.zz_misspelled_key,added,accepted silently,open
-pipeline-safety-ffs,1,file_management.zz_misspelled_key,added,accepted silently,open
-pipeline-safety-ffs,1,data.zz_misspelled_key,added,accepted silently,open
-pipeline-safety-ffs,1,analysis.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-pipeline-safety-ffs,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+pipeline-safety-ffs,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+pipeline-safety-ffs,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+pipeline-safety-ffs,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+pipeline-safety-ffs,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+pipeline-safety-ffs,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+pipeline-safety-ffs,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 pipeline-safety-ffs,1,analysis.flag,changed,changed the result,used
 production-forecast-arps,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-production-forecast-arps,1,meta.zz_misspelled_key,added,accepted silently,open
-production-forecast-arps,1,file_management.zz_misspelled_key,added,accepted silently,open
+production-forecast-arps,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+production-forecast-arps,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 production-forecast-arps,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
-production-forecast-arps,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+production-forecast-arps,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 production-forecast-arps,1,cases.0.economic_limit,changed,changed the result,used
 production-forecast-arps,1,cases.0.forecast_months,changed,no effect,fixed: now used (PRO-103)
 production-forecast-arps,1,cases.1.economic_limit,changed,changed the result,used
 production-forecast-arps,1,cases.1.forecast_months,changed,no effect,fixed: now used (PRO-103)
 production-forecast-arps,1,analysis.flag,changed,changed the result,used
-marine-safety-stats,1,zz_misspelled_key,added,accepted silently,open
-marine-safety-stats,1,meta.zz_misspelled_key,added,accepted silently,open
-marine-safety-stats,1,file_management.zz_misspelled_key,added,accepted silently,open
-marine-safety-stats,1,data.zz_misspelled_key,added,accepted silently,open
-marine-safety-stats,1,analysis.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
-marine-safety-stats,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+marine-safety-stats,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+marine-safety-stats,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+marine-safety-stats,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+marine-safety-stats,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+marine-safety-stats,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was only copied into the saved configuration
+marine-safety-stats,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 marine-safety-stats,1,analysis.flag,changed,changed the result,used
 sodir-field-summary,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-sodir-field-summary,1,meta.zz_misspelled_key,added,accepted silently,open
-sodir-field-summary,1,file_management.zz_misspelled_key,added,accepted silently,open
+sodir-field-summary,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+sodir-field-summary,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 sodir-field-summary,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
 sodir-field-summary,1,analysis.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-sodir-field-summary,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+sodir-field-summary,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 sodir-field-summary,1,analysis.enabled,changed,no effect,fixed: refused with a message (PRO-103)
-texas-rrc-production-summary,1,zz_misspelled_key,added,accepted silently,open
-texas-rrc-production-summary,1,meta.zz_misspelled_key,added,accepted silently,open
-texas-rrc-production-summary,1,file_management.zz_misspelled_key,added,accepted silently,open
-texas-rrc-production-summary,1,data.zz_misspelled_key,added,accepted silently,open
-texas-rrc-production-summary,1,analysis.zz_misspelled_key,added,accepted silently,open
-texas-rrc-production-summary,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+texas-rrc-production-summary,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+texas-rrc-production-summary,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+texas-rrc-production-summary,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+texas-rrc-production-summary,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+texas-rrc-production-summary,1,analysis.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+texas-rrc-production-summary,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 texas-rrc-production-summary,1,analysis.enabled,changed,changed the result,used
-federal-acreage-evidence,1,zz_misspelled_key,added,accepted silently,open
-federal-acreage-evidence,1,meta.zz_misspelled_key,added,accepted silently,open
-federal-acreage-evidence,1,file_management.zz_misspelled_key,added,accepted silently,open
-federal-acreage-evidence,1,data.zz_misspelled_key,added,accepted silently,open
+federal-acreage-evidence,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+federal-acreage-evidence,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+federal-acreage-evidence,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+federal-acreage-evidence,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 federal-acreage-evidence,1,tract.zz_misspelled_key,added,refused (ValidationError),refused with a message
-federal-acreage-evidence,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+federal-acreage-evidence,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 federal-acreage-evidence,1,tract.section,changed,refused (ValueError),refused with a message
 federal-acreage-evidence,1,tract.gross_area_acres,changed,refused (ValidationError),refused with a message
-ukcs-reference-report,1,zz_misspelled_key,added,accepted silently,open
-ukcs-reference-report,1,default.zz_misspelled_key,added,accepted silently,open
-ukcs-reference-report,1,meta.zz_misspelled_key,added,accepted silently,open
-ukcs-reference-report,1,file_management.zz_misspelled_key,added,accepted silently,open
-ukcs-reference-report,1,data.zz_misspelled_key,added,accepted silently,open
-ukcs-reference-report,1,report.zz_misspelled_key,added,changed the result,open: an added key changed the written result; the router reads its section whole
+ukcs-reference-report,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+ukcs-reference-report,1,default.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+ukcs-reference-report,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+ukcs-reference-report,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+ukcs-reference-report,1,data.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+ukcs-reference-report,1,report.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-116); the added key was echoed into the written facts and report and changed no figure
 ukcs-reference-report,1,default.config.overwrite.output,changed,changed the result,used
-ukcs-reference-report,1,file_management.flag,changed,refused (KeyError),open: refused with a KeyError that does not name the key
+ukcs-reference-report,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
 ukcs-reference-report,1,report.field_meta.water_depth_m,changed,changed the result,used
 ukcs-reference-report,1,report.oil_price_usd_bbl,changed,changed the result,used
 ukcs-reference-report,1,report.drilling_timeline.drilling_monthly.2023-12,changed,changed the result,used
