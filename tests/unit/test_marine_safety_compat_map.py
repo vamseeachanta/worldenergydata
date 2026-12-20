@@ -48,7 +48,9 @@ def load():
 
 
 def rows(inventory):
-    return [row for family in inventory["families"] for row in family["implementations"]]
+    return [
+        row for family in inventory["families"] for row in family["implementations"]
+    ]
 
 
 def test_three_families_of_the_pack_are_enrolled_and_not_counted():
