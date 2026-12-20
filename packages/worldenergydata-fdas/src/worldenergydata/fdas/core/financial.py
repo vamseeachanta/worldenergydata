@@ -28,6 +28,21 @@ class FinancialCalculationError(Exception):
     pass
 
 
+def _require_finite_cashflows(cashflows) -> np.ndarray:
+    """Refuse a missing (NaN) or infinite cashflow.
+
+    The Excel-style trimming and the sign masks would otherwise drop such an
+    entry, so a missing month would act as a zero month.
+    """
+    array = np.asarray(cashflows, dtype=float)
+    if not np.all(np.isfinite(array)):
+        index = int(np.flatnonzero(~np.isfinite(array))[0])
+        raise FinancialCalculationError(
+            f"cashflows[{index}] must be finite, got {array[index]}"
+        )
+    return array
+
+
 def excel_like_mirr(
     cashflows: np.ndarray,
     discount_rate_annual: float,
@@ -72,6 +87,7 @@ def excel_like_mirr(
     # Input validation
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
+    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -183,6 +199,7 @@ def calculate_npv(
     """
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
+    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -225,6 +242,7 @@ def calculate_trimmed_npv(
         >>> npv = calculate_trimmed_npv(cf, 0.10)
         # Equivalent to NPV of [-1000, 100, 200]
     """
+    cashflows = _require_finite_cashflows(cashflows)
     # Trim to first and last non-zero
     nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
 
@@ -290,7 +308,7 @@ def calculate_payback_period(
         >>> periods, years = calculate_payback_period(cf, 'monthly')
         >>> print(f"Payback: {years:.1f} years")
     """
-    cumulative = np.cumsum(cashflows)
+    cumulative = np.cumsum(_require_finite_cashflows(cashflows))
 
     # Find first period where cumulative is non-negative (breakeven or positive)
     positive_indices = np.where(cumulative >= 0)[0]
@@ -338,11 +356,16 @@ def validate_cashflow_stream(cashflows: np.ndarray) -> dict:
             "std": 0.0,
             "min": 0.0,
             "max": 0.0,
+            "missing_count": 0,
             "first_nonzero_index": None,
             "last_nonzero_index": None,
         }
 
-    has_nonzero = bool(np.any(np.abs(cashflows) > 1e-6))
+    cashflows = np.asarray(cashflows, dtype=float)
+    # A missing (NaN) entry is not a zero: it counts as an entry when the
+    # stream is trimmed, and the summary statistics stay NaN.
+    entries = ~(np.abs(cashflows) <= 1e-6)
+    has_nonzero = bool(np.any(entries))
     has_positive = bool(np.any(cashflows > 0))
     has_negative = bool(np.any(cashflows < 0))
 
@@ -358,11 +381,12 @@ def validate_cashflow_stream(cashflows: np.ndarray) -> dict:
         "std": float(np.std(cashflows)),
         "min": float(np.min(cashflows)),
         "max": float(np.max(cashflows)),
+        "missing_count": int(np.count_nonzero(~np.isfinite(cashflows))),
         "first_nonzero_index": (
-            int(np.where(np.abs(cashflows) > 1e-6)[0][0]) if has_nonzero else None
+            int(np.flatnonzero(entries)[0]) if has_nonzero else None
         ),
         "last_nonzero_index": (
-            int(np.where(np.abs(cashflows) > 1e-6)[0][-1]) if has_nonzero else None
+            int(np.flatnonzero(entries)[-1]) if has_nonzero else None
         ),
     }
 
