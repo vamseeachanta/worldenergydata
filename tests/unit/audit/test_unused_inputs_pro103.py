@@ -7,6 +7,7 @@ used. Each must now be refused with a message that names the key or option.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -72,6 +73,17 @@ REFUSED = {
         "fdas-npv-sensitivity",
         _rename(None, "cashflow", "cashflw"),
         "cashflw",
+    ),
+    # Review of #2508: a capitalised or hyphenated section was exempt as an engine key.
+    "fdas top-level Cashflow": (
+        "fdas-npv-sensitivity",
+        _rename(None, "cashflow", "Cashflow"),
+        "Cashflow",
+    ),
+    "fdas top-level cash-flow": (
+        "fdas-npv-sensitivity",
+        _rename(None, "cashflow", "cash-flow"),
+        "cash-flow",
     ),
     "fdas sensitivity.oil_prices": (
         "fdas-npv-sensitivity",
@@ -172,6 +184,9 @@ def test_unused_command_option_is_refused(case):
     from worldenergydata.cli.main import app
 
     args, flag = COMMANDS[case]
-    result = CliRunner().invoke(app, args)
+    result = CliRunner().invoke(app, args, env={"NO_COLOR": "1", "COLUMNS": "200"})
     assert result.exit_code == 2, result.output
-    assert f"{flag} is not used" in result.output
+    # Rich may colour and wrap the message inside a box; compare the words.
+    text = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    text = " ".join(re.sub(r"[│╭╮╰╯─]", " ", text).split())
+    assert f"{flag} is not used" in text, text

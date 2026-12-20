@@ -11,7 +11,9 @@ import pandas as pd
 from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.production.forecast.decline import ArpsDeclineCurve
 
-_TOP_LEVEL = {
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
     "basename",
     "meta",
     "file_management",
@@ -32,7 +34,6 @@ class ProductionForecast:
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run configured production forecast cases."""
         # A misspelled key was accepted without a message (#2506).
-        refuse_unknown_keys(cfg, _TOP_LEVEL, "production_forecast", engine_keys=True)
         refuse_unknown_keys(
             cfg.get("analysis"), _ANALYSIS, "production_forecast analysis"
         )

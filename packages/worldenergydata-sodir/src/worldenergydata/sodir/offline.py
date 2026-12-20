@@ -11,7 +11,9 @@ import numpy as np
 from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.sodir.analysis import SodirAnalysis
 
-_TOP_LEVEL = {
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
     "basename",
     "meta",
     "file_management",
@@ -31,7 +33,6 @@ class SodirOfflineWorkflow:
         """Run a local SODIR field summary workflow."""
         # A misspelled key, or analysis.enabled: false, was accepted and changed
         # nothing (#2506).
-        refuse_unknown_keys(cfg, _TOP_LEVEL, "sodir", engine_keys=True)
         refuse_unknown_keys(cfg.get("data"), {"source", "input_path"}, "sodir data")
         refuse_unknown_keys(cfg.get("analysis"), {"type", "enabled"}, "sodir analysis")
         if cfg.get("analysis", {}).get("enabled", True) is False:

@@ -11,37 +11,16 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 
-def _engine_key(key: Any) -> bool:
-    """Keys the engine and assetutilities add at the top level.
-
-    ``Analysis`` and ``_config_dir_path`` come from configuration. The engine
-    also merges command-line options (``--no-cov`` under pytest) as keys with
-    hyphens; workflow keys use underscores.
-    """
-    return isinstance(key, str) and (
-        key[:1].isupper() or key.startswith("_") or "-" in key
-    )
-
-
 def refuse_unknown_keys(
     mapping: Mapping[str, Any] | None,
     allowed: Iterable[str],
     where: str,
-    *,
-    engine_keys: bool = False,
 ) -> None:
-    """Raise ValueError naming every key of *mapping* outside *allowed*.
-
-    With ``engine_keys`` the keys the engine adds at the top level are allowed.
-    """
+    """Raise ValueError naming every key of *mapping* outside *allowed*."""
     if not mapping:
         return
     allowed = set(allowed)
-    unknown = sorted(
-        str(key)
-        for key in mapping
-        if key not in allowed and not (engine_keys and _engine_key(key))
-    )
+    unknown = sorted(str(key) for key in mapping if key not in allowed)
     if unknown:
         raise ValueError(
             f"{where}: unknown key(s) {', '.join(unknown)}; "

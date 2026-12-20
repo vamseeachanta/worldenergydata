@@ -6,7 +6,9 @@ from typing import Any
 from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.cost.reporting.benchmark_report import write_report
 
-_TOP_LEVEL = {
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
     "basename",
     "meta",
     "file_management",
@@ -24,7 +26,6 @@ class CostWorkflow:
         """Write both artifacts and mark completion only after successful writes."""
         # A misspelled key, or analysis.flag: false, was accepted and changed
         # nothing (#2506).
-        refuse_unknown_keys(cfg, _TOP_LEVEL, "cost", engine_keys=True)
         refuse_unknown_keys(cfg.get("analysis"), {"type", "flag"}, "cost analysis")
         refuse_unknown_keys(cfg.get("report"), {"report_date"}, "cost report")
         if cfg["analysis"].get("flag", True) is False:

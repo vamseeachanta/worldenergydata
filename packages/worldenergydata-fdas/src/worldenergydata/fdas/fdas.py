@@ -13,7 +13,9 @@ import pandas as pd
 from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.fdas.api import EconomicsQuery
 
-_TOP_LEVEL = {
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
     "basename",
     "meta",
     "file_management",
@@ -49,7 +51,6 @@ class FDAS:
         ``cashflow.discount_rat`` used to leave the NPV at the 0.10 default.
         ``field`` and ``meta`` are labels copied to the output and stay open.
         """
-        refuse_unknown_keys(cfg, _TOP_LEVEL, "fdas", engine_keys=True)
         refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "fdas analysis")
         refuse_unknown_keys(cfg.get("cashflow"), _CASHFLOW, "fdas cashflow")
         refuse_unknown_keys(cfg.get("sensitivity"), _SENSITIVITY, "fdas sensitivity")

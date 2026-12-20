@@ -5,7 +5,7 @@ PRO-103 (#2506) corrects the workflows and commands that affect money, volumes, 
 
 ## Method
 
-- `scripts/audits/unused_inputs.py`, adapted from digitalmodel's script of the same name, handles the workflows.
+- `scripts/audits/unused_inputs.py`, adapted from digitalmodel's script of the same name, handles the workflows. Top-level keys of the fdas, production_forecast, cost and offline sodir files are now checked in the engine, on the file as read, before configuration and command-line options are merged.
   - It runs each row of `docs/registry/workflows.yaml` the way `tests/workflows/test_durable_workflows.py` does: it copies the example folder and its fixtures, then runs `engine(inputfile=...)`.
   - It adds `zz_misspelled_key` at the top level and in each section, and it changes each numeric or Boolean leaf in turn.
   - It compares what the engine derives: new configuration leaves and written files.
@@ -46,3 +46,4 @@ The shared helpers are `worldenergydata.common.config_keys.refuse_unknown_keys` 
 - **Misspelled keys still accepted (40 rows):** `bsee-production-summary`, `bsee-well-comparison`, `pipeline-safety-ffs`, `marine-safety-stats`, `texas-rrc-production-summary`, `federal-acreage-evidence` (outside `tract`) and `ukcs-reference-report`. Also the `meta` and `file_management` sections everywhere. Each router has to declare the keys it reads, as the four corrected routers now do.
 - **`file_management.flag`:** a changed value stops with a `KeyError` that does not name the key, in all 12 workflows. The bsee `data.*_data` paths stop with `FileNotFoundError` or `TypeError`.
 - **An added key changed the written result (7 rows, bsee, ukcs):** these routers copy a whole section into an output. Each needs a reading of the router before it is corrected or marked harmless.
+- **bsee results vary between runs.** A rerun gave "changed the result" for the top-level, `meta` and `file_management` keys of both bsee workflows, where the first run gave "accepted silently". The two baseline runs agreed both times. The bsee rows therefore cannot tell "no effect" from a run-to-run difference until that output is made reproducible.
