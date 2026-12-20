@@ -82,3 +82,7 @@ onepager:
 onepager-ogor:
 	@test -n "$(POLICY)" -a -n "$(OGOR_CSV)" -a -n "$(OUT_DIR)" -a -n "$(OPERATOR)"
 	PYTHONPATH="src:packages/worldenergydata-bsee/src:$(PYTHONPATH)" $(PYTHON) -m worldenergydata.analysis.small_operator_screen.onepager --input "$(POLICY)" --ogor-csv $(OGOR_CSV) --operator "$(OPERATOR)" --out-dir "$(OUT_DIR)" --pdf $(if $(RETRIEVED),--retrieved "$(RETRIEVED)")
+
+.PHONY: fast-check
+fast-check:
+	@bash scripts/ci/fast_check.sh $(FAST_BASE)

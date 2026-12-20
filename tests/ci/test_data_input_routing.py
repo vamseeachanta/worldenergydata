@@ -115,6 +115,13 @@ def _assert_targets(result, expected, scope="modules"):
     assert all((REPO_ROOT / target).exists() for target in targets)
 
 
+@pytest.mark.parametrize("mode", MODES)
+def test_hull_inventory_digest_reaches_the_vessel_evidence_check(mode):
+    path = "data/modules/vessel_hull_models/INVENTORY.md"
+    assert (REPO_ROOT / path).is_file()
+    _assert_targets(_selection([path], mode), ("tests/unit/vessel_fleet",))
+
+
 def test_input_routes_cover_tracked_curated_and_staging_directories():
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "data", "packages", "src"],

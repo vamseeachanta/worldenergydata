@@ -89,6 +89,7 @@ CATALOG_SCHEMA_CONTRACT = (
 
 # Exact paths may select one contract suite or several related test files.
 CONTRACT_ROUTES = {
+    "data/modules/vessel_hull_models/INVENTORY.md": "tests/unit/vessel_fleet",
     "data/modules/offshore_assets/schema.yaml": CATALOG_SCHEMA_CONTRACT,
     "data/modules/offshore_assets/catalog_integration_schema.json": CATALOG_SCHEMA_CONTRACT,
     "scripts/career/build_semiconductor_packet.py": "tests/career/test_semiconductor_packet.py",
@@ -167,6 +168,37 @@ CONTRACT_ROUTES = {
 # (results.json, eval.py, PROMPT.md, run records and the shared evalkit) are
 # checked by tests/report_evals.
 CONTRACT_PREFIX_ROUTES = (
+    ("reports/", "tests/repo_structure/test_report_inventory.py"),
+    ("reports/capabilities/", "tests/test_capability_onepagers.py"),
+    ("scripts/capabilities/", "tests/test_capability_onepagers.py"),
+    ("reports/field_benchmark/", "tests/unit/production/unified/test_benchmark_hub.py"),
+    ("reports/lower_tertiary/", "tests/unit/lower_tertiary"),
+    ("scripts/lower_tertiary/", "tests/unit/lower_tertiary"),
+    ("docs/reports/modules/wenergymix/", "tests/unit/energy_mix/test_module_report.py"),
+    (
+        "scripts/reporting/build_wenergymix_report.py",
+        "tests/unit/energy_mix/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wfederalacreage/",
+        "tests/unit/federal_acreage/test_module_report.py",
+    ),
+    (
+        "scripts/reports/build_federal_acreage_report.py",
+        "tests/unit/federal_acreage/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wfielddevelopment/",
+        "tests/modules/field_development/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wvalidation/",
+        "tests/unit/reports/test_validation_module_report.py",
+    ),
+    (
+        "scripts/build_validation_module_report.py",
+        "tests/unit/reports/test_validation_module_report.py",
+    ),
     ("data/modules/cost/", "tests/unit/cost"),
     (
         "data/modules/facility_specs/",
@@ -597,8 +629,8 @@ def _pack_shards(
 
 
 def is_fast_gate(environ=os.environ) -> bool:
-    """The fast gate applies to pull request events only (push/dispatch: full)."""
-    return environ.get("GITHUB_EVENT_NAME") == "pull_request"
+    """Retest the whole push range with the same selection as a pull request."""
+    return environ.get("GITHUB_EVENT_NAME") in {"pull_request", "push"}
 
 
 def _existing_unique(targets: list[str], root: Path) -> list[str]:
@@ -613,7 +645,8 @@ def _existing_unique(targets: list[str], root: Path) -> list[str]:
         if t not in seen and (target.is_dir() or is_test_file):
             seen.add(t)
             out.append(t)
-    return out
+    # A direct page route and its owning suite may both be touched.
+    return [t for t in out if not any(t.startswith(parent + "/") for parent in seen)]
 
 
 def _full_tree(root: Path) -> list[str]:

@@ -4,16 +4,17 @@
 # origin/main, with the same markers, timeout and quarantine as CI.
 # Usage: bash scripts/ci/fast_check.sh [base-ref]
 set -euo pipefail
+export UV_PYTHON=3.12
 cd "$(git rev-parse --show-toplevel)"
 base="${1:-origin/main}"
-git fetch -q origin main 2>/dev/null || true
+if [[ "$base" == origin/main ]]; then git fetch -q origin main; fi
 if ! git rev-parse --verify -q "$base" >/dev/null; then
   echo "fast_check: base ref $base not found; fetch it or pass one as the first argument" >&2; exit 2
 fi
-committed=$(git diff --name-only "$base"...HEAD) || { echo "fast_check: cannot diff against $base" >&2; exit 2; }
-changed=$( { printf '%s\n' "$committed"; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
+committed=$(git diff --no-renames --name-only "$base"...HEAD) || { echo "fast_check: cannot diff against $base" >&2; exit 2; }
+changed=$( { printf '%s\n' "$committed"; git diff --no-renames --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 if [ -z "$changed" ]; then echo "fast_check: no changed files against $base"; exit 0; fi
-selection=$(printf '%s\n' "$changed" | GITHUB_EVENT_NAME=pull_request python3 scripts/ci/select_test_targets.py --files-from -)
+selection=$(printf '%s\n' "$changed" | GITHUB_EVENT_NAME=pull_request python3.12 scripts/ci/select_test_targets.py --files-from -)
 echo "$selection"
 xdist=$(printf '%s\n' "$selection" | sed -n 's/^xdist_targets=//p')
 seq=$(printf '%s\n' "$selection" | sed -n 's/^seq_targets=//p')

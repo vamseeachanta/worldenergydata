@@ -315,7 +315,10 @@ def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
             "github.event.action": "synchronize" if event == "pull_request" else None,
             "github.run_attempt": "1",
         }
+        context["github.run_id"] = 101
         key = 17 if event == "pull_request" else "refs/heads/main"
+        if name == "brand-guard.yml" and event != "pull_request":
+            key = 101
         assert _render(concurrency["group"], context) == f"Check-{key}"
         cancel = (
             concurrency["cancel-in-progress"].removeprefix("${{").removesuffix("}}")
@@ -445,7 +448,7 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
         " --timeout=60"
     )
-    assert caller["with"]["python-version"] == "3.12"
+    assert load_workflow("domain-matrix.yml")["env"]["UV_PYTHON"] == "3.12"
     assert "--with" not in caller["with"]["test-runner"]
     workflow = load_workflow("domain-matrix.yml")
     assert "test-runner" in workflow[True]["workflow_call"]["inputs"]
