@@ -52,6 +52,7 @@ members = [
     "worldenergydata-well-planning",
     "worldenergydata-west-africa",
 ]
+overrides = [{ name = "wkhtmltopdf", marker = "python_version < '0'" }]
 
 [[package]]
 name = "accelerate"
@@ -348,7 +349,6 @@ dependencies = [
     { name = "undetected-chromedriver" },
     { name = "utm" },
     { name = "webcolors" },
-    { name = "wkhtmltopdf" },
     { name = "xlsxwriter" },
 ]
 
@@ -9528,12 +9528,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/cc/e2/a8f6cfa9432f80a39
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fc/ca/98b1639cfdd3d6c58271a8cf199c3a302ad548bd9f5ba513ac39104c7886/windrose-1.10.0-py3-none-any.whl", hash = "sha256:956e6fe4823c4fc27d7f72ec496672a90cce5b73d0e91d989c73c541c76a874b", size = 20398, upload-time = "2026-04-10T10:20:13.304Z" },
 ]
-
-[[package]]
-name = "wkhtmltopdf"
-version = "0.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/72/33/60a1f2d8a784376ce4e56599ec26997dcee21fcc6340179fc7fac94d4aa4/wkhtmltopdf-0.2.tar.gz", hash = "sha256:530fffb5d1faf4f4cd5248c14fd1b4b7fe311541d0660dc2c2272c32b3c72211", size = 9725, upload-time = "2011-07-21T13:05:56.771Z" }
 
 [[package]]
 name = "worldenergydata"
