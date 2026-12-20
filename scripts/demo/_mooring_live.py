@@ -11,9 +11,8 @@ back its summary CSV. This keeps both repos independently deployable — the loo
 coupling the two-repo architecture is designed for (#764 engineering↔asset circle).
 
 Inputs: the mooring component catalog (``data/modules/subsea/curated/mooring_components.csv``)
-supplies chain geometry + MBL. Since #2343 that table holds no rows (none had a
-checkable source), so this demo stops with "no chain components" until a sourced
-chain row is added; it never falls back to the unverified file. The catalog does NOT carry cyclic loading, so the
+supplies chain geometry + MBL, calculated from IACS UR W22 Rev.6 Table 5 (#2343); no
+value is a manufacturer rating. The catalog does NOT carry cyclic loading, so the
 per-line tension scatter is a representative spectrum scaled to the line MBL (labelled
 as illustrative loading in the card ``basis``). The solver, S-N curve, Miner damage and
 fatigue life are all live digitalmodel.
@@ -41,14 +40,20 @@ DM_PY = DM_ROOT / ".venv/bin/python"
 DESIGN_LIFE_YEARS = 25.0
 DFF = 3.0  # required life = design life x DFF, as digitalmodel checks it
 N_LINES = 8
+# The table is a formula grid, so its highest MBL is only its largest chain. Keep the
+# size this card has always shown: R4 studless, 120 mm (same id as field_development).
+REPRESENTATIVE_CHAIN_ID = "MC-CH-R4-SL-120"
 
 
 def pick_chain_component(path: Path = COMPONENTS) -> dict:
-    """Largest-MBL steel chain in the catalog = a representative deepwater bottom line."""
+    """The representative deepwater bottom chain, or the largest MBL without it."""
     with open(path, newline="") as fh:
         chains = [r for r in csv.DictReader(fh) if r["COMPONENT_TYPE"] == "chain"]
     if not chains:
         raise RuntimeError(f"no chain components in {path}")
+    for row in chains:
+        if row["COMPONENT_ID"] == REPRESENTATIVE_CHAIN_ID:
+            return row
     return max(chains, key=lambda r: float(r["MBL_KN"]))
 
 

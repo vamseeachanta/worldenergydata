@@ -106,8 +106,7 @@ def test_vessel_feasibility_unknown_depth_noted():
 # --------------------------------------------------------------------------- #
 # Hardware picks
 # --------------------------------------------------------------------------- #
-# Test values only, not catalog data: the curated tables are header-only since
-# #2343 removed every row without a checkable source.
+# Test values only, not catalog data.
 _JUMPER_CSV = (
     "COMPONENT_ID,MANUFACTURER,OD_IN,WALL_THICKNESS_IN,LENGTH_FT,MATERIAL_GRADE,"
     "PRESSURE_RATING_PSI,WEIGHT_AIR_KIPS,CONNECTION_TYPE,DATA_SOURCE,NOTES\n"
@@ -143,11 +142,13 @@ def test_floating_host_picks_mooring(catalogs):
     assert hp.mooring_component_id == "TEST-CH-2"
 
 
-def test_empty_curated_catalogs_give_no_pick_and_say_so():
+def test_curated_catalogs_pick_the_named_chain_and_say_no_jumper():
+    """R4 studless 120 mm, not the largest chain in the formula table (#2343)."""
     sc = ScoredConcept(concept_type=ConceptType.SEMISUB_FPS, tree_type=TreeType.WET)
     hp = hardware_picks(FieldConcept(name="X", water_depth_m=2000.0), sc)
-    assert hp.rigid_jumper_id is None and hp.mooring_component_id is None
-    assert hp.note
+    assert hp.rigid_jumper_id is None
+    assert hp.mooring_component_id == "MC-CH-R4-SL-120"
+    assert "no jumper pick" in hp.note
 
 
 def test_dry_tree_fixed_jacket_no_hardware():

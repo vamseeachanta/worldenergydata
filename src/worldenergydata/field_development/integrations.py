@@ -51,6 +51,13 @@ _MOORED_HOSTS = {
 }
 
 
+# The curated chain table is a formula grid, so its highest break load is only its
+# largest diameter and top grade (222 mm R5), not a sensible default. Use the same
+# grade and size as the pick before #2343 emptied the table: R4 studless, 120 mm.
+# It is an illustration, not a mooring design.
+REPRESENTATIVE_CHAIN_ID = "MC-CH-R4-SL-120"
+
+
 def _subsea_data_dir() -> Path:
     """Repo curated-subsea dir, resolved relative to this file (worktree/install)."""
     return Path(__file__).parents[3] / "data" / "modules" / "subsea" / "curated"
@@ -262,11 +269,10 @@ def hardware_picks(
         hp.rigid_jumper_id = _pick_jumper(base / "rigid_jumper_specs.csv")
     if scored.concept_type in _MOORED_HOSTS:
         hp.mooring_component_id = _pick_mooring(base / "mooring_components.csv")
-    if hp.rigid_jumper_id is None and hp.mooring_component_id is None:
-        hp.note = (
-            "no catalog match (dry-tree fixed host, or catalogs unavailable; "
-            "the curated jumper and mooring tables hold no sourced rows, #2343)"
-        )
+    if scored.tree_type == TreeType.WET and hp.rigid_jumper_id is None:
+        hp.note = "no jumper pick: the curated jumper table has no sourced rows (#2343)"
+    elif hp.rigid_jumper_id is None and hp.mooring_component_id is None:
+        hp.note = "no catalog match (dry-tree fixed host, or catalogs unavailable)"
     return hp
 
 
@@ -284,7 +290,7 @@ def _pick_jumper(csv_path: Path) -> Optional[str]:
 
 
 def _pick_mooring(csv_path: Path) -> Optional[str]:
-    """Highest-MBL chain component as a representative mooring pick."""
+    """The named representative chain, or the highest-MBL chain without it."""
     try:
         from worldenergydata.subsea.models.mooring import load_mooring_components
 
@@ -294,6 +300,8 @@ def _pick_mooring(csv_path: Path) -> Optional[str]:
     chains = [c for c in comps if c.component_type == "chain"] or comps
     if not chains:
         return None
+    if any(c.component_id == REPRESENTATIVE_CHAIN_ID for c in chains):
+        return REPRESENTATIVE_CHAIN_ID
     return max(chains, key=lambda c: c.mbl_kn).component_id
 
 
