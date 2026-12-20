@@ -182,7 +182,8 @@ def fiscal_sensitivity(
         Tax         = Pre-tax CF * tax_rate
         Post-tax CF = Pre-tax CF - Tax
         Govt take   = Royalty + Tax  (as fraction of Revenue)
-        NPV         = sum(Post-tax CF / (1 + r)^t) with monthly discounting
+        NPV         = sum(Post-tax CF / (1 + m)^t), m = (1 + r)^(1/12) - 1
+                      the monthly equivalent of the yearly rate r
 
     Args:
         result: ProductionResult from UnifiedProductionClient.query().
@@ -209,7 +210,9 @@ def fiscal_sensitivity(
         )
 
     records = []
-    monthly_rate = _DISCOUNT_RATE / 12.0
+    # Monthly equivalent of the yearly rate; the nominal r / 12 compounds to
+    # 10.47 % a year, not the 10 % reported (PRO-142).
+    monthly_rate = (1.0 + _DISCOUNT_RATE) ** (1.0 / 12.0) - 1.0
 
     for (region, field), group in df.groupby(["region", "field_name"]):
         regime = _FISCAL_REGIMES.get(region, _GENERIC_DEFAULT_REGIME)

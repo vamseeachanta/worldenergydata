@@ -16,6 +16,29 @@ from worldenergydata.common.finance import (
 
 from .views_utils import PLOTLY_AVAILABLE
 
+# Dashboard rows are calendar months (BSEE OGOR-A reports production by month).
+MONTHS_PER_YEAR = 12
+# The dashboards' discount rate is 10 % a year; it was applied per row (PRO-142).
+DEFAULT_ANNUAL_DISCOUNT_RATE = 0.10
+
+
+def monthly_rate(annual_rate: float) -> float:
+    """Monthly rate equivalent to a yearly rate: (1 + r) ** (1 / 12) - 1.
+
+    Twelve monthly discount factors compound to one yearly factor, so a flow
+    twelve rows after time zero is discounted by exactly (1 + r) (PRO-142).
+    """
+    return (1.0 + annual_rate) ** (1.0 / MONTHS_PER_YEAR) - 1.0
+
+
+def discount_basis(annual_rate: float = DEFAULT_ANNUAL_DISCOUNT_RATE) -> str:
+    """State the rate and its period beside a result computed on monthly rows."""
+    return (
+        f"{annual_rate * 100:.1f} % a year, applied to monthly rows as "
+        f"{monthly_rate(annual_rate) * 100:.3f} % a month"
+    )
+
+
 # Import plotly components if available
 if PLOTLY_AVAILABLE:
     import plotly.graph_objects as go
@@ -39,7 +62,11 @@ class EconomicMetricsCalculator:
     def calculate_npv(
         self, cash_flows: np.ndarray, discount_rate: float = 0.1
     ) -> float:
-        """Calculate Net Present Value."""
+        """Calculate Net Present Value at ``discount_rate`` per row.
+
+        The rate must match the row period: for monthly rows pass
+        ``monthly_rate(annual_rate)`` (PRO-142).
+        """
         return net_present_value(cash_flows, discount_rate)
 
     def calculate_irr(self, cash_flows: np.ndarray) -> float:
