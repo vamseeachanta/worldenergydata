@@ -293,7 +293,7 @@ modules:
         update_frequency: annual
 
   vessel_hull_models:
-    license: "Public Industry Data"
+    license: "Not established: see data/modules/vessel_hull_models/provenance.csv (#2346)"
     default_update_frequency: static
     datasets: {}
 
