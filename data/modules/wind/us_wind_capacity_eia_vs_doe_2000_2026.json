@@ -14,21 +14,42 @@
     "explanation",
     "explanation_basis"
   ],
-  "retrieved": "2026-12-19",
+  "retrieved": "2026-12-20",
   "sources": [
     {
       "url": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
-      "retrieved": "2026-12-19",
+      "retrieved": "2026-12-20",
       "licence_or_terms": "not stated on the data page; EIA data page: https://www.eia.gov/electricity/data/eia860m/",
       "sha256": "18b37ac0aeb9e78da6fb0733dc857df2ed5c8f33dc506872fac7cdd61ab98a2c",
       "title": "EIA Preliminary Monthly Electric Generator Inventory (Form EIA-860M), October 2026 file; sheets Operating and Retired, technologies Onshore Wind Turbine and Offshore Wind Turbine, 50 states, nameplate MW"
     },
     {
       "url": "https://eta-publications.lbl.gov/sites/default/files/2026-08/data_file_land-based_wind_energy_technology_update_2026_edition_public_0.xlsx",
-      "retrieved": "2026-12-19",
+      "retrieved": "2026-12-20",
       "licence_or_terms": "CC BY 4.0 (Introduction sheet of the file)",
       "sha256": "e8a8e72af7fb8feb52776a05b0a4d15828dd84883a6404387d190f3b4c9fed5e",
       "title": "Land-Based Wind Energy Technology Update: 2026 Edition, data file, sheet Wind Capacity Growth (cumulative US wind capacity in GW, source ACP), US Department of Energy and Lawrence Berkeley National Laboratory, August 2026"
+    },
+    {
+      "url": "https://eta-publications.lbl.gov/sites/default/files/2024-12/land-based_wind_market_report_2024_edition_data_file.xlsx",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "CC BY 4.0, Introduction sheet",
+      "sha256": "f7214d82cd6430d6b3abc51a7aa9dbdf4fd034b1967da1251428c26483b91d43",
+      "title": "DOE and Berkeley Lab, Land-Based Wind Market Report 2024 Edition, Wind Capacity Growth A31:B54, 2000 to 2023, GW"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/eia860a/eia860a2000.zip",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "EIA federal data, https://www.eia.gov/about/copyrights_reuse.php",
+      "sha256": "7d07e5ee0d1c7ecf21638eb6c86289a0069b69dc4cf8f9f7a21b9cc73900f75b",
+      "title": "EIA-860A 2000, ExistingGenerators2000.xls, Existing Generators tab"
+    },
+    {
+      "url": "https://www.eia.gov/electricity/data/eia860/eia860b/eia860b2000.zip",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "EIA federal data, https://www.eia.gov/about/copyrights_reuse.php",
+      "sha256": "23a5ef92e8c4f34e81096a0c63775020f48e593c6e010cda1039857caa8d3fa7",
+      "title": "EIA-860B 2000, generator.xls, Existing Generators tab"
     }
   ],
   "notes": [
@@ -37,8 +58,9 @@
     "difference_pct = (EIA minus DOE) divided by DOE, times 100, rounded to 2 places. above_1_pct is true when the absolute value exceeds 1.",
     "The DOE file has no total for 2026, so that row has no DOE value. 26 of 27 years can be compared.",
     "The LBNL report pages (emp.lbl.gov) returned HTTP 403 and were not used. The same data file is listed on eta-publications.lbl.gov, which served it.",
-    "The DOE 2026 edition restates earlier years; older editions of the report were not compared.",
+    "20 December recheck: all 24 overlapping cumulative totals agree with the 2024 edition. Both editions use ACP. DOE is the comparison to EIA, not two independent measurements.",
     "Source of the EIA statement on retirements: https://www.eia.gov/electricity/data/eia860m/ (page sha256 9bd4fa4efc85f3dbff110b81a79a3ac63f96ef77806e7b26d1680a1cc5678f81).",
-    "The explanation columns were revised on 19 December 2026 from the project list in us_wind_capacity_gap_projects.csv. The earlier text gave missing pre-2002 retirements as the cause for 2000 and 2001."
+    "The explanation columns were revised on 19 December 2026 from the project list in us_wind_capacity_gap_projects.csv. The earlier text gave missing pre-2002 retirements as the cause for 2000 and 2001.",
+    "The 2000 archive check retains WT rows on the Existing Generators tabs except status RE. Sum nameplate kW and divide by 1,000. This diagnostic never replaces the October 2026 reconstruction."
   ]
 }

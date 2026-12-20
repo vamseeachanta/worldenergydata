@@ -62,6 +62,40 @@ def test_irena_is_unchanged_and_says_why(basis):
     assert all("unadjusted" in r["note"] for r in unsourced)
 
 
+def test_each_factor_is_sourced_and_unknown_scope_is_visible(basis):
+    last = {}
+    for row in basis:
+        key = row["figure_id"]
+        assert row["source"].strip()
+        assert row["factor"] != ""
+        if row["kind"] == "scope_unsourced":
+            assert row["factor"] == row["input_value"] == "not established"
+            assert row["value_after"] == last[key]["value_after"]
+        else:
+            before = last[key]["value_after"] if key in last else row["input_value"]
+            assert before * row["factor"] == pytest.approx(row["value_after"])
+        last[key] = row
+    strict = {key: row["strict_scope_usd_per_kw"] for key, row in last.items()}
+    assert strict == {
+        "NREL_fixed_bottom": pytest.approx((5411 - 552) * 313.689 / 304.702),
+        "BVG_UK_reference": "not established",
+        "IRENA_global_2024": "not established",
+    }
+
+
+@pytest.mark.parametrize("error", ["wrong year", "no source", "missing index year"])
+def test_cannot_silently_change_the_basis(inputs, error):
+    bad = json.loads(json.dumps(inputs))
+    if error == "wrong year":
+        bad["exchange_rates"]["GBP"]["year"] = 2023
+    elif error == "no source":
+        bad["price_indices"]["USD"]["source"] = ""
+    else:
+        del bad["price_indices"]["USD"]["values"]["2024"]
+    with pytest.raises(cb.BasisError):
+        cb.build_cost_basis(bad)
+
+
 def test_stored_csv_matches_the_function(basis, tmp_path):
     out = tmp_path / "x.csv"
     cb.write_csv(basis, out)
@@ -114,7 +148,7 @@ def test_irena_sidecar_counts_rows():
 
 def test_limits_shape_and_dates():
     rows = read("offshore_wind_limits_2026.csv")
-    assert len(rows) == 8
+    assert len(rows) == 10
     assert list(rows[0]) == [
         "limit",
         "role",
@@ -132,10 +166,11 @@ def test_limits_shape_and_dates():
         "Transformers",
         "Installation vessels",
         "Ports",
+        "Permits",
         "Turbine supply chain",
     }
     for r in rows:
-        assert r["publication_date"] > "2025-12-19"  # ISO dates compare as text
+        assert "2025-12-20" < r["publication_date"] <= "2026-12-20"
         assert r["source_url"].startswith("https://")
 
 
@@ -146,6 +181,43 @@ def test_each_limit_has_one_latest_row():
             r for r in rows if r["limit"] == limit and r["role"].startswith("latest")
         ]
         assert len(latest) == 1, limit
+
+
+def test_part_1d_limits_are_distinct_from_the_ports_appendix():
+    rows = read("offshore_wind_limits_2026.csv")
+    latest = {r["limit"]: r for r in rows if r["role"] == "latest"}
+    assert set(latest) == {
+        "Grid connection",
+        "Transformers",
+        "Installation vessels",
+        "Turbine supply chain",
+        "Permits",
+    }
+    assert "162 weeks" in latest["Transformers"]["latest_figure"]
+    assert latest["Transformers"]["comparable_with_part_1d"] == "partial"
+    # December 2017 to May 2021 = 4 * 12 + 5 - 12 months (PNNL timeline).
+    assert "41 months" in latest["Permits"]["latest_figure"]
+    assert "0.1%" in latest["Turbine supply chain"]["latest_figure"]
+    assert "715 million" in latest["Installation vessels"]["latest_figure"]
+    assert all(r["source_type"] == "primary" for r in latest.values())
+
+
+def test_policy_updates_keep_application_and_award_separate():
+    rows = read("offshore_wind_policy_events.csv")
+    updates = {(r["date"], r["region"]): r for r in rows}
+    assert "hearing" in updates["2026-11-02", "Germany"]["event"]
+    assert "2027" in updates["2026-12-07", "UK"]["event"]
+    assert "1 June to 1 August 2027" in updates["2026-12-10", "Germany"]["event"]
+    assert "1 GW" in updates["2026-12", "Denmark"]["event"]
+    assert "cancel" in updates["2026-12", "Denmark"]["event"]
+    assert "separate" in updates["2026-12-14", "US"]["event"]
+    assert "1.8 GW" in updates["2026-08-04", "Denmark"]["event"]
+    side = json.loads((DATA / "offshore_wind_policy_events.json").read_text())
+    assert len(rows) == side["row_count"]
+    urls = {source["url"] for source in side["sources"]}
+    for row in rows:
+        if row["date"] >= "2026-11":
+            assert urls.intersection(row["source_urls"].split())
 
 
 # ---- EIA against DOE ------------------------------------------------------
@@ -168,6 +240,73 @@ def test_capacity_shape():
         "explanation_basis",
     ]
     assert sum(1 for r in rows if r["doe_total_mw"]) == 26
+
+
+def test_early_years_against_doe_2024_edition():
+    # Read independently from the *2024* Land-Based Wind Market Report data
+    # file, Wind Capacity Growth, A31:B54, in GW. The CSV uses the 2026 edition.
+    doe_gw = (
+        2.502,
+        4.195,
+        4.603,
+        6.268,
+        6.665,
+        9.046,
+        11.512,
+        16.765,
+        25.135,
+        35.130,
+        40.346,
+        46.779,
+        60.067,
+        61.137,
+        65.874,
+        73.891,
+        82.037,
+        88.964,
+        96.383,
+        105.591,
+        122.464,
+        135.886,
+        144.173,
+        150.492,
+    )
+    rows = read("us_wind_capacity_eia_vs_doe_2000_2026.csv")
+    for year, gw in enumerate(doe_gw, 2000):
+        row = rows[year - 2000]
+        assert int(row["year"]) == year
+        assert float(row["doe_total_mw"]) == pytest.approx(1000 * gw)
+    assert [int(r["year"]) for r in rows if r["above_1_pct"] == "true"] == [
+        2000,
+        2001,
+        2005,
+        2020,
+        2021,
+        2022,
+        2023,
+    ]
+    assert all(
+        float(r["difference_mw"]) < 0 for r in rows if r["above_1_pct"] == "true"
+    )
+    # October is a partial year. A blank in numeric fields must not become zero.
+    assert rows[-1]["year"] == "2026"
+    assert all(
+        not rows[-1][k]
+        for k in ("doe_total_mw", "difference_mw", "difference_pct", "above_1_pct")
+    )
+    assert rows[-1]["explanation_basis"] == "not established"
+
+
+def test_2000_archive_is_a_check_and_does_not_replace_eia_or_doe():
+    # EIA-860A and B, Existing Generators tabs, kW by non-retired status.
+    utility = 70627 + 200 + 150
+    nonutility = 2273992 + 15510 + 23400 + 9800
+    archive_mw = (utility + nonutility) / 1000
+    row = read("us_wind_capacity_eia_vs_doe_2000_2026.csv")[0]
+    assert f"{archive_mw:,.3f} MW" in row["explanation"]
+    assert float(row["eia_total_mw"]) - archive_mw == pytest.approx(9.921)
+    assert float(row["difference_mw"]) == pytest.approx(2403.6 - 2502)
+    assert row["explanation_basis"] == "not established"
 
 
 def test_capacity_2025_by_hand():
@@ -207,12 +346,17 @@ def test_capacity_every_row_is_consistent_and_explained():
 def test_sidecars_have_sources_and_counts():
     for stem, rows in (
         ("offshore_wind_cost_basis_2024usd", 18),
-        ("offshore_wind_limits_2026", 8),
+        ("offshore_wind_limits_2026", 10),
         ("us_wind_capacity_eia_vs_doe_2000_2026", 27),
     ):
         side = json.loads((DATA / f"{stem}.json").read_text())
         assert side["row_count"] == rows
-        assert side["retrieved"] == "2026-12-19"
+        assert side["retrieved"] == "2026-12-20"
+        assert side["columns"] == list(read(side["file"])[0])
+        if stem == "offshore_wind_limits_2026":
+            assert {r["source_url"] for r in read(side["file"])} <= {
+                source["url"] for source in side["sources"]
+            }
         for s in side["sources"]:
             assert s["url"].startswith("https://")
             assert s["licence_or_terms"]
