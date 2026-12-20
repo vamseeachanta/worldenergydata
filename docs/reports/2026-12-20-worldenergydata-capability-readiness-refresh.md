@@ -212,12 +212,13 @@ subject and scheduler behaviour #351's; neither is scored here. No download was 
 ## 7. Regenerating this matrix
 
 ```bash
-uv sync --frozen --all-extras --python 3.12
-python scripts/audit/check_capability_inventory.py --project-root . --json-output .tmp/inventory.json
-uv run pytest --collect-only -q tests > .tmp/collect.txt
+uv sync --frozen --all-extras --python 3.12 &&
+python scripts/audit/check_capability_inventory.py --project-root . --json-output .tmp/inventory.json &&
+uv run pytest --collect-only -q tests > .tmp/collect.txt &&
 python scripts/audit/build_readiness_matrix.py --inventory .tmp/inventory.json \
     --collection .tmp/collect.txt --date <yyyy-mm-dd> --output docs/reports/<date>-...-refresh.yaml
 ```
 
-`scripts/audit/build_readiness_matrix.py` applies the rules of section 2; its tests are in
+`scripts/audit/build_readiness_matrix.py` applies the rules of section 2. It refuses a collection listing
+that reports an error or has no `tests collected` summary line, so a partly failed collection gives no lanes; its tests are in
 `tests/unit/audit/test_build_readiness_matrix.py`. A later run with the same rules gives comparable lane counts.

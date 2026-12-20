@@ -126,10 +126,53 @@ def test_lane_counts_cover_every_module(matrix):
 
 
 def test_empty_collection_is_refused(builder):
-    with pytest.raises(ValueError, match="no test ids"):
+    with pytest.raises(ValueError, match="no 'tests collected' summary"):
         builder.build_matrix(
             INVENTORY, "no tests ran\n", REGISTRY, SCHEDULER, date="2026-12-20"
         )
+
+
+def test_summary_without_ids_is_refused(builder):
+    with pytest.raises(ValueError, match="no test ids"):
+        builder.build_matrix(
+            INVENTORY,
+            "0 tests collected in 0.1s\n",
+            REGISTRY,
+            SCHEDULER,
+            date="2026-12-20",
+        )
+
+
+# Shape of pytest's output when one module fails to import: the other ids are listed.
+PARTLY_FAILED = COLLECT.replace(
+    "6 tests collected in 0.1s",
+    """==================================== ERRORS ====================================
+____________ ERROR collecting tests/unit/eta/test_e.py _____________
+E   ModuleNotFoundError: No module named 'jsonschema'
+=========================== short test summary info ============================
+ERROR tests/unit/eta/test_e.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+6 tests collected, 1 error in 0.1s""",
+)
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [
+        PARTLY_FAILED,
+        COLLECT.replace(
+            "6 tests collected in 0.1s", "6 tests collected, 2 errors in 0.1s"
+        ),
+        COLLECT.replace(
+            "6 tests collected in 0.1s",
+            "ERROR tests/unit/eta/test_e.py\n6 tests collected in 0.1s",
+        ),
+    ],
+    ids=["pytest-output", "error-summary", "error-line"],
+)
+def test_collection_errors_are_refused(builder, listing):
+    with pytest.raises(ValueError, match="collection errors"):
+        builder.build_matrix(INVENTORY, listing, REGISTRY, SCHEDULER, date="2026-12-20")
 
 
 def test_empty_registry_is_refused(builder):
