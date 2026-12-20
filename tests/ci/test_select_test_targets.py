@@ -125,7 +125,11 @@ def test_core_member_change_still_runs_full_tree():
 
 
 def test_noncode_only_change_skips_full_tree():
-    for path in ("reports/hse/x.html", "notebooks/demo.ipynb", "README.md"):
+    assert (
+        "tests/repo_structure/test_report_inventory.py"
+        in select(["reports/hse/x.html"], REPO_ROOT)["xdist"]
+    )
+    for path in ("notebooks/demo.ipynb", "README.md"):
         r = select([path], REPO_ROOT)
         assert r["scope"] == "skip", path
         # skip still runs the cheap always-on set, never module/full dirs

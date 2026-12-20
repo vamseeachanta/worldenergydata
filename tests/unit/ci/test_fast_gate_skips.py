@@ -58,12 +58,12 @@ def _collect(monkeypatch, fast_gate=False, nightly=False):
     return {name: item.skip_reason() for name, item in items.items()}
 
 
-def test_fast_gate_skips_network_slow_and_currency_tests(monkeypatch):
+def test_fast_gate_checks_currency_and_skips_network_and_nightly_tests(monkeypatch):
     reasons = _collect(monkeypatch, fast_gate=True)
     assert reasons["plain"] is None
     assert "network test" in reasons["network"]
     assert "slow test" in reasons["slow"]
-    assert "artifact currency" in reasons["currency"]
+    assert reasons["currency"] is None
     assert reasons["over_one_second"] is None
 
 

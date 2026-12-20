@@ -7,6 +7,11 @@ on:
     paths:
       - 'reports/**'
       - 'scripts/**'
+      - 'site_assets/**'
+      - 'config/nav_spine.json'
+      - 'config/analysis/lower_tertiary/**'
+      - 'docs/intervention-db/**'
+      - '.github/workflows/pages.yml'
       - '.github/workflows/brand-guard.yml'
   push:
     branches: [main]
@@ -38,3 +43,6 @@ jobs:
           python-version: '3.12'
       - name: Brand-token drift guard
         run: python scripts/enforcement/check_brand_drift.py
+      - name: Build Pages from the proposed reports
+        if: github.event_name == 'pull_request'
+        run: python scripts/build_pages.py --clean

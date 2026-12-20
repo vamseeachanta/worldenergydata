@@ -1,5 +1,5 @@
 # ABOUTME: PR fast gate (28 Oct 2026): core paths no longer fan out the whole tree on PRs.
-# ABOUTME: Push and dispatch keep the full fan-out; quarantine parsing matches the conftest.
+# ABOUTME: Dispatch keeps the full fan-out; quarantine parsing matches the conftest.
 
 """Tests for the fast-gate mode of scripts/ci/select_test_targets.py."""
 
@@ -137,7 +137,9 @@ def test_fast_gate_follows_the_event(event, expected):
     assert is_fast_gate(environ) is expected
 
 
-@pytest.mark.parametrize("event,scope", [("pull_request", "modules"), ("push", "modules")])
+@pytest.mark.parametrize(
+    "event,scope", [("pull_request", "modules"), ("push", "modules")]
+)
 def test_cli_emits_fast_matrix_for_pull_requests(tmp_path, event, scope):
     changed = tmp_path / "changed.txt"
     changed.write_text("uv.lock\n", encoding="utf-8")
@@ -182,3 +184,27 @@ def test_quarantine_file_parses_with_reasons_and_deselects(tmp_path):
     ]
     # Both historical spellings collapse to one canonical entry.
     assert conftest._canonical_node_id("unit/cli/x.py::t") == "tests/unit/cli/x.py::t"
+
+
+@pytest.mark.parametrize(
+    "path, target",
+    [
+        ("reports/capabilities/pdf/new.html", "tests/test_capability_onepagers.py"),
+        (
+            "reports/field_benchmark/_facts.json",
+            "tests/unit/production/unified/test_benchmark_hub.py",
+        ),
+        (
+            "scripts/reporting/build_wenergymix_report.py",
+            "tests/unit/energy_mix/test_module_report.py",
+        ),
+        (
+            "docs/reports/modules/wvalidation/index.html",
+            "tests/unit/reports/test_validation_module_report.py",
+        ),
+        ("scripts/lower_tertiary/build_dc_drilldown.py", "tests/unit/lower_tertiary"),
+        ("reports/hse/new.html", "tests/repo_structure/test_report_inventory.py"),
+    ],
+)
+def test_publication_inputs_select_regeneration(path, target):
+    assert target in select_fast([path], REPO_ROOT)["xdist"]
