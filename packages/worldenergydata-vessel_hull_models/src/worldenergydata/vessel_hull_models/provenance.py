@@ -156,7 +156,7 @@ def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
     for row in rows:
         groups[row["sha256"]].append(row)
     for sha, members in groups.items():
-        keep = sorted(members, key=lambda r: ("%20" in r["path"], r["path"]))[0]
+        keep = min(members, key=lambda r: ("%20" in r["path"], r["path"]))
         for row in members:
             row["copy_group"] = sha[:12]
             if len(members) == 1:
