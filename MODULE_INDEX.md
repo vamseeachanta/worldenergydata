@@ -1,7 +1,9 @@
 # worldenergydata Module Index
 
-Auto-generated 2026-02-20. Source: `module-manifest.yaml` (WRK-252).
-Total modules indexed: **27** (18 data-source + 7 infrastructure + 2 analysis/visualization).
+Generated 2026-02-20 from `module-manifest.yaml` (WRK-252); edited by hand since.
+Modules in the tables below: **28** (21 data-source and asset modules + 7 shared infrastructure).
+`module-manifest.yaml` has 30 rows. 29 source packages are not in this index yet, and four rows of the
+scheduler table name refresh jobs rather than packages: see the [readiness refresh of 20 Dec 2026](docs/reports/2026-12-20-worldenergydata-capability-readiness-refresh.md) (#349).
 
 ---
 
