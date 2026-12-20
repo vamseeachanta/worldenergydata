@@ -270,6 +270,10 @@ class TestEconomicMetricsCalculator(unittest.TestCase):
         )
 
         payback = self.calculator.calculate_payback_period(cash_flows)
+        if (np.cumsum(cash_flows) >= 0).all():
+            # Nothing to pay back: not applicable, not 0 (PRO-160).
+            self.assertIsNone(payback)
+            return
         self.assertIsInstance(payback, (int, float))
         self.assertTrue(0 <= payback <= 36)
 

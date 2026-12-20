@@ -80,3 +80,31 @@ def select_internal_rate(rates: list[float]) -> tuple[float, list[float]]:
 def internal_rate_of_return(cash_flows) -> float:
     """Return the unique internal rate of return per period, or raise ValueError."""
     return select_internal_rate(internal_rates_of_return(cash_flows))[0]
+
+
+PAYBACK_REACHED = "reached"
+PAYBACK_NOT_REACHED_STATUS = "not_reached"
+PAYBACK_NOT_APPLICABLE = "not_applicable"
+
+
+def payback_point(cash_flows) -> tuple[str, int | None, int | None]:
+    """Where a cash-flow stream pays back: ``(status, position, again)``.
+
+    The payback is the first position at which the cumulative cash flow, having
+    been below zero, is back at zero or above (the rule of PRO-142, #2523).
+    ``status`` is ``"not_applicable"`` when the cumulative is never below zero
+    (no investment to recover; position None), ``"not_reached"`` when it never
+    recovers (position None) and ``"reached"`` otherwise. ``again`` is the first
+    later position at which the cumulative falls below zero again, or None.
+    """
+    cumulative = np.cumsum(np.asarray(cash_flows, dtype=float))
+    negative = np.flatnonzero(cumulative < 0)
+    if negative.size == 0:
+        return PAYBACK_NOT_APPLICABLE, None, None
+    start = int(negative[0])
+    recovered = np.flatnonzero(cumulative[start:] >= 0)
+    if recovered.size == 0:
+        return PAYBACK_NOT_REACHED_STATUS, None, None
+    position = start + int(recovered[0])
+    later = np.flatnonzero(cumulative[position:] < 0)
+    return PAYBACK_REACHED, position, (position + int(later[0]) if later.size else None)

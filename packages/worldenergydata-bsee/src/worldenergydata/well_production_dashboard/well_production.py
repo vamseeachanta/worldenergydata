@@ -42,7 +42,8 @@ from worldenergydata.well_production_dashboard.verification_adapter import (
 from worldenergydata.well_production_dashboard.views_financial import (
     DEFAULT_ANNUAL_DISCOUNT_RATE,
     discount_basis,
-    monthly_rate,
+    period_rate,
+    row_period,
 )
 
 logger = get_logger(__name__)
@@ -758,13 +759,27 @@ class WellProductionDashboard(DashboardBuilder):
         total_revenue = well_subset["revenue"].sum() if "revenue" in well_subset else 0
         total_opex = well_subset["opex"].sum() if "opex" in well_subset else 0
 
+        # The row period comes from the dates; a table of mixed periods is
+        # refused. Without dates the rows are taken as months and the basis
+        # says so (PRO-160).
+        if "date" in well_subset:
+            period = row_period(well_subset["date"])
+            # Order by the parsed dates: raw strings such as 12/01/2023 sort
+            # out of calendar order.
+            order = pd.to_datetime(well_subset["date"], errors="coerce")
+            well_subset = well_subset.iloc[order.argsort(kind="stable")]
+            period_source = "from the dates"
+        else:
+            period = "month"
+            period_source = "assumed: no dates"
+
         # Calculate NPV if cash flows available
         if "revenue" in well_subset and "opex" in well_subset:
             cash_flows = (well_subset["revenue"] - well_subset["opex"]).tolist()
-            # Rows are months: discount at the monthly equivalent of the
-            # yearly rate, not 10 % a row (PRO-142).
+            # Discount at the row-period equivalent of the yearly rate, not
+            # 10 % a row (PRO-142).
             npv = WellMetrics.calculate_npv(
-                cash_flows, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+                cash_flows, period_rate(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
             )
         else:
             npv = 0
@@ -785,7 +800,8 @@ class WellProductionDashboard(DashboardBuilder):
             "roi": "capex not supplied",
         }
         metrics["npv"] = npv
-        metrics["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
+        metrics["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
+        metrics["row_period"] = f"{period} ({period_source})"
         metrics["total_revenue"] = total_revenue
         metrics["total_opex"] = total_opex
 

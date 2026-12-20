@@ -28,6 +28,7 @@ Issue: https://github.com/vamseeachanta/worldenergydata/issues/719
 from __future__ import annotations
 
 import json
+import logging
 import re
 from html.parser import HTMLParser
 from importlib.resources import files
@@ -38,6 +39,8 @@ from typing import List, Optional
 import pandas as pd
 
 from worldenergydata.common.units import GasUnits, OilUnits, WaterUnits
+
+logger = logging.getLogger(__name__)
 
 # --- documented conversion constants (prefer source imperial columns) -------
 # Oil/water: metric m3 -> barrels (API MPMS Ch. 11).
@@ -378,6 +381,42 @@ def parse_cnloer_production_html(html: str, *, field_name: str) -> pd.DataFrame:
     return out
 
 
+VOLUME_COLUMNS = ("oil_bbl", "gas_mcf", "water_bbl")
+
+
+def source_conflicts(pdf: pd.DataFrame, html: pd.DataFrame) -> list[dict]:
+    """Each month and volume where the PDF and the HTML statistics disagree.
+
+    The loader keeps the PDF value on overlap; this records what the HTML
+    said, so the dropped value is not silent (PRO-160). A value present in one
+    source and missing in the other counts as a disagreement.
+    """
+    both = pdf.merge(html, on=["year", "month"], suffixes=("_pdf", "_html"))
+    found = []
+    for _, row in both.sort_values(["year", "month"]).iterrows():
+        for column in VOLUME_COLUMNS:
+            if f"{column}_pdf" not in row or f"{column}_html" not in row:
+                continue
+            first, second = row[f"{column}_pdf"], row[f"{column}_html"]
+            missing = (pd.isna(first), pd.isna(second))
+            if missing == (True, True):
+                continue
+            if any(missing) or abs(float(first) - float(second)) > 1e-9 * max(
+                1.0, abs(float(first)), abs(float(second))
+            ):
+                found.append(
+                    {
+                        "year": int(row["year"]),
+                        "month": int(row["month"]),
+                        "column": column,
+                        "pdf": None if missing[0] else float(first),
+                        "html": None if missing[1] else float(second),
+                        "kept": "pdf",
+                    }
+                )
+    return found
+
+
 class CnloerProductionLoader:
     """Reads a C-NLOER field PDF (or injected text) -> long loader rows.
 
@@ -406,6 +445,9 @@ class CnloerProductionLoader:
         self._raw_text = raw_text
         self._raw_html = raw_html
         self._report_year = report_year
+        #: Months where the PDF and the HTML give different values; filled by
+        #: :meth:`load` (PRO-160).
+        self.source_conflicts: list[dict] = []
 
     def load(self) -> pd.DataFrame:
         historical = None
@@ -432,12 +474,26 @@ class CnloerProductionLoader:
             )
         if historical is None:
             return existing
-        return (
+        self.source_conflicts = source_conflicts(existing, historical)
+        if self.source_conflicts:
+            months = sorted(
+                {(row["year"], row["month"]) for row in self.source_conflicts}
+            )
+            logger.warning(
+                "C-NLOER %s: the PDF and the HTML statistics disagree in %d month(s) "
+                "(%s); the PDF values are kept",
+                self.field_name,
+                len(months),
+                ", ".join(f"{year}-{month:02d}" for year, month in months),
+            )
+        merged = (
             pd.concat([existing, historical], ignore_index=True)
             .drop_duplicates(["year", "month"], keep="first")
             .sort_values(["year", "month"])
             .reset_index(drop=True)
         )
+        merged.attrs["source_conflicts"] = list(self.source_conflicts)
+        return merged
 
     @staticmethod
     def _pdftotext(path: Optional[Path]) -> str:

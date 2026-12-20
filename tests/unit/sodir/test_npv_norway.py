@@ -195,9 +195,11 @@ class TestNorwayNPVCalculator:
         assert payback is not None
 
     def test_calculate_payback_no_positive(self):
+        # Never reached is +inf ("not reached"); None now means not applicable
+        # (no investment to recover) (PRO-160).
         cf = pd.Series([-100, -50, -20])
         payback = self.calculator._calculate_payback(cf)
-        assert payback is None
+        assert payback == float("inf")
 
     def test_cash_flow_result_summary(self):
         profile = self._make_production_profile()

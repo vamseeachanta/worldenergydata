@@ -30,8 +30,10 @@ from worldenergydata.bsee.reports.comprehensive.aggregators.field_aggregator_enh
 )
 from worldenergydata.bsee.reports.comprehensive.models import Field, Lease, Well
 from worldenergydata.common.finance import (
+    PAYBACK_NOT_APPLICABLE,
     internal_rate_of_return,
     net_present_value,
+    payback_point,
 )
 from worldenergydata.common.result_display import coverage_note, is_missing
 from worldenergydata.well_production_dashboard.views_financial import (
@@ -857,29 +859,58 @@ class FieldEconomicSummary:
 
     def calculate_payback_period(
         self, revenue: pd.Series, opex: pd.Series, capex: float
-    ) -> float:
+    ) -> float | None:
         """
         Calculate payback period in months.
 
         Args:
             revenue: Revenue series
             opex: Operating expense series
-            capex: Capital expenditure
+            capex: Capital expenditure, spent in the first month
 
         Returns:
-            Payback period in months
+            Months (1-indexed) until the cumulative cash flow, having been below
+            zero, is back at zero or above; ``inf`` when never reached. ``None``
+            when the cumulative is never below zero: there is no investment to
+            recover, so the payback is not applicable (main returned 1 month).
+            :meth:`payback_status` gives the status and note (PRO-160).
         """
-        # Calculate cumulative cash flow
-        net_cash_flow = revenue - opex
-        cumulative_cf = net_cash_flow.cumsum()
-
-        # Find when cumulative exceeds capex
-        payback_idx = cumulative_cf[cumulative_cf >= capex].index
-
-        if len(payback_idx) > 0:
-            return payback_idx[0] + 1  # Months (1-indexed)
-        else:
+        status, position, _again = payback_point(
+            self._payback_flows(revenue, opex, capex)
+        )
+        if status == PAYBACK_NOT_APPLICABLE:
+            return None
+        if position is None:
             return float("inf")  # Never pays back
+        return position + 1  # Months (1-indexed)
+
+    @staticmethod
+    def _payback_flows(revenue: pd.Series, opex: pd.Series, capex: float) -> np.ndarray:
+        flows = (revenue - opex).to_numpy(dtype=float).copy()
+        if flows.size:
+            flows[0] -= capex
+        return flows
+
+    def payback_status(
+        self, revenue: pd.Series, opex: pd.Series, capex: float
+    ) -> tuple[str, str]:
+        """(status, note) of the payback: reached, not_reached or not_applicable."""
+        flows = self._payback_flows(revenue, opex, capex)
+        status, position, again = payback_point(flows)
+        if status == PAYBACK_NOT_APPLICABLE:
+            return status, (
+                "not applicable: the cumulative cash flow is never below zero "
+                "(no investment to recover)"
+            )
+        if position is None:
+            return status, f"not reached within {len(flows)} months"
+        note = f"payback in month {position + 1}"
+        if again is not None:
+            note = (
+                f"first payback in month {position + 1}; the cumulative cash flow "
+                f"falls below zero again in month {again + 1}"
+            )
+        return status, note
 
     def generate_summary(self, economic_data: Dict[str, Any]) -> Dict[str, float]:
         """
@@ -913,6 +944,9 @@ class FieldEconomicSummary:
 
         # Calculate payback period
         summary["payback_period"] = self.calculate_payback_period(revenue, opex, capex)
+        summary["payback_status"], summary["payback_note"] = self.payback_status(
+            revenue, opex, capex
+        )
 
         # Calculate profit margin
         total_revenue = revenue.sum()

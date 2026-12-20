@@ -8,10 +8,13 @@ and waterfall chart visualization.
 from typing import Any, Dict
 
 import numpy as np
+import pandas as pd
 
 from worldenergydata.common.finance import (
+    PAYBACK_NOT_APPLICABLE,
     internal_rate_of_return,
     net_present_value,
+    payback_point,
 )
 
 from .views_utils import PLOTLY_AVAILABLE
@@ -31,11 +34,60 @@ def monthly_rate(annual_rate: float) -> float:
     return (1.0 + annual_rate) ** (1.0 / MONTHS_PER_YEAR) - 1.0
 
 
-def discount_basis(annual_rate: float = DEFAULT_ANNUAL_DISCOUNT_RATE) -> str:
-    """State the rate and its period beside a result computed on monthly rows."""
+def discount_basis(
+    annual_rate: float = DEFAULT_ANNUAL_DISCOUNT_RATE, period: str = "month"
+) -> str:
+    """State the rate and its period beside a result computed on rows of ``period``."""
+    if period == "year":
+        return f"{annual_rate * 100:.1f} % a year, applied to yearly rows"
+    rate = period_rate(annual_rate, period)
     return (
-        f"{annual_rate * 100:.1f} % a year, applied to monthly rows as "
-        f"{monthly_rate(annual_rate) * 100:.3f} % a month"
+        f"{annual_rate * 100:.1f} % a year, applied to {ROW_ADJECTIVE[period]} rows as "
+        f"{rate * 100:.3f} % a {period}"
+    )
+
+
+#: Rows a year for each row period the dashboards accept (PRO-160).
+ROWS_PER_YEAR = {"month": MONTHS_PER_YEAR, "quarter": 4, "year": 1}
+ROW_ADJECTIVE = {"month": "monthly", "quarter": "quarterly", "year": "yearly"}
+_PERIOD_BY_MONTHS = {1: "month", 3: "quarter", 12: "year"}
+
+
+def period_rate(annual_rate: float, period: str) -> float:
+    """Rate a row of ``period`` equivalent to a yearly rate: (1 + r) ** (1 / n) - 1."""
+    return (1.0 + annual_rate) ** (1.0 / ROWS_PER_YEAR[period]) - 1.0
+
+
+def row_period(dates) -> str:
+    """Period of dated rows: ``"month"``, ``"quarter"`` or ``"year"``.
+
+    The period is taken from the calendar months between consecutive dates.
+    A table whose rows are not all one period apart (mixed periods, a gap, a
+    repeated date or an unreadable date) is refused with ``ValueError``: its
+    flows cannot be discounted or counted as months (PRO-160).
+    """
+    parsed = pd.to_datetime(pd.Series(list(dates)), errors="coerce")
+    if parsed.isna().any():
+        raise ValueError(
+            f"row period: {int(parsed.isna().sum())} of {len(parsed)} dates are missing "
+            "or unreadable; the period of the rows is not established"
+        )
+    ordered = parsed.sort_values().reset_index(drop=True)
+    if len(ordered) < 2:
+        raise ValueError(
+            "row period: one dated row gives no period; supply two or more"
+        )
+    months = ordered.dt.year * 12 + ordered.dt.month
+    steps = months.diff().iloc[1:].astype(int)
+    found = sorted(set(steps))
+    if len(found) == 1 and found[0] in _PERIOD_BY_MONTHS:
+        return _PERIOD_BY_MONTHS[found[0]]
+    counts = ", ".join(
+        f"{step} month(s) x {int((steps == step).sum())}" for step in found
+    )
+    raise ValueError(
+        f"row period: the rows are not one period apart (steps between dates: {counts}); "
+        "mixed periods, gaps and repeated dates are refused"
     )
 
 
@@ -83,32 +135,51 @@ class EconomicMetricsCalculator:
         except (ValueError, np.linalg.LinAlgError):
             return float("nan")
 
-    def calculate_payback_period(self, cash_flows: np.ndarray) -> float:
+    def calculate_payback_period(self, cash_flows: np.ndarray) -> float | None:
         """Calculate payback period in periods.
 
-        Returns +inf when the cumulative cash flow never turns positive (the
-        former series length read as a payback reached at the last period)
-        and NaN when a cash flow is missing (PRO-123).
+        The payback is where the cumulative cash flow, having been below zero,
+        is back at zero or above (the rule of PRO-142, #2523), interpolated
+        within that period. Returns +inf when it is never reached (the former
+        series length read as a payback reached at the last period), NaN when
+        a cash flow is missing (PRO-123) and ``None`` when the cumulative is
+        never below zero: nothing to pay back, so not applicable (main returned
+        0). :meth:`payback_status` gives the status and note (PRO-160).
         """
         flows = np.asarray(cash_flows, dtype=float)
         if not np.all(np.isfinite(flows)):
             return float("nan")
-        cumulative = np.cumsum(flows)
-        positive_indices = np.where(cumulative > 0)[0]
-
-        if len(positive_indices) == 0:
+        status, position, _again = payback_point(flows)
+        if status == PAYBACK_NOT_APPLICABLE:
+            return None
+        if position is None:
             return float("inf")  # Never pays back
 
-        payback_index = positive_indices[0]
+        # Interpolate within the period; the cumulative before it is below zero.
+        prev_cumulative = float(np.sum(flows[:position]))
+        return float(position - 1 + (-prev_cumulative / flows[position]))
 
-        # Interpolate for fractional period
-        if payback_index > 0:
-            prev_cumulative = cumulative[payback_index - 1]
-            current_flow = flows[payback_index]
-            fraction = -prev_cumulative / current_flow
-            return float(payback_index - 1 + fraction)
-
-        return float(payback_index)
+    def payback_status(
+        self, cash_flows: np.ndarray, unit: str = "periods"
+    ) -> tuple[str, str]:
+        """(status, note) of the payback: reached, not_reached or not_applicable."""
+        flows = np.asarray(cash_flows, dtype=float)
+        if not np.all(np.isfinite(flows)):
+            return "not_evaluated", "not evaluated: a cash flow is missing"
+        status, position, again = payback_point(flows)
+        if status == PAYBACK_NOT_APPLICABLE:
+            return status, (
+                "not applicable: the cumulative cash flow is never below zero "
+                "(no investment to recover)"
+            )
+        if position is None:
+            return status, f"not reached within {len(flows)} {unit}"
+        if again is not None:
+            return status, (
+                f"the cumulative cash flow falls below zero again after the first "
+                f"payback, at {unit} index {again}"
+            )
+        return status, "reached"
 
     def create_waterfall_chart(
         self, revenue: float, opex: float, capex: float, taxes: float, well_name: str
