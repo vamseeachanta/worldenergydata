@@ -29,7 +29,6 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from worldenergydata.cli.verdicts import completion_line
-
 from worldenergydata.texas_rrc.validators import TexasDataValidator
 
 # Initialize console

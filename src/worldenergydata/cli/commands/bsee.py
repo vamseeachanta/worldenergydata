@@ -1286,9 +1286,11 @@ def stats(
         table.add_row("", "")  # Spacer
         table.add_row(
             "[dim]Module Status[/dim]",
-            "[green]Available[/green]"
-            if stats_data.get("module_loaded")
-            else "[yellow]Not loaded[/yellow]",
+            (
+                "[green]Available[/green]"
+                if stats_data.get("module_loaded")
+                else "[yellow]Not loaded[/yellow]"
+            ),
         )
 
         if verbose:

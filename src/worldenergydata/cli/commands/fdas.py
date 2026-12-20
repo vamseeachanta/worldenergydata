@@ -97,19 +97,23 @@ def summary_metric_rows(results: dict) -> List[Tuple[str, str]]:
     rows.append(
         (
             "NPV",
-            f"${npv:,.2f}"
-            if _finite(npv)
-            else _not_established(results.get("npv_error")),
+            (
+                f"${npv:,.2f}"
+                if _finite(npv)
+                else _not_established(results.get("npv_error"))
+            ),
         )
     )
     mirr = results.get("mirr_annual")
     rows.append(
         (
             "Annual MIRR",
-            f"{mirr:.2%}"
-            if _finite(mirr)
-            else _not_established(
-                results.get("mirr_error") or "MIRR not defined for these cashflows"
+            (
+                f"{mirr:.2%}"
+                if _finite(mirr)
+                else _not_established(
+                    results.get("mirr_error") or "MIRR not defined for these cashflows"
+                )
             ),
         )
     )

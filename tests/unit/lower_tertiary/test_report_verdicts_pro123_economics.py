@@ -7,7 +7,9 @@ from types import SimpleNamespace
 
 import pandas as pd
 
-from worldenergydata.lower_tertiary.comprehensive_report import _compute_executive_summary
+from worldenergydata.lower_tertiary.comprehensive_report import (
+    _compute_executive_summary,
+)
 
 
 def _result(name, npv):
@@ -36,7 +38,9 @@ def _summary(npvs):
 
 def test_all_negative_npv_headline_not_strongest_economics():
     bullets = _summary([-120.0, -40.0])
-    headline = next(b for b in bullets if "F1" in b and "NPV" in b and "Marginal" not in b)
+    headline = next(
+        b for b in bullets if "F1" in b and "NPV" in b and "Marginal" not in b
+    )
     # main: "Strongest economics: **F1** (NPV $-40.0 M ...)".
     assert not headline.startswith("Strongest economics")
     assert "no field has a positive NPV" in headline
@@ -45,7 +49,9 @@ def test_all_negative_npv_headline_not_strongest_economics():
 
 def test_positive_best_npv_headline_unchanged():
     bullets = _summary([500.0, -40.0])
-    assert any(b.startswith("Strongest economics: **F0** (NPV $500.0 M") for b in bullets)
+    assert any(
+        b.startswith("Strongest economics: **F0** (NPV $500.0 M") for b in bullets
+    )
 
 
 def test_payback_not_established_or_not_reached_has_no_unit():

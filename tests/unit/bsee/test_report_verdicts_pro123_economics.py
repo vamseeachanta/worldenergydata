@@ -324,7 +324,9 @@ def test_pdf_financial_section_undefined_results():
         PDFExporter,
     )
 
-    html = PDFExporter.__new__(PDFExporter)._generate_financial_section(_financial_data())
+    html = PDFExporter.__new__(PDFExporter)._generate_financial_section(
+        _financial_data()
+    )
     # main: "$-1,234.00", "$nan", "$inf", "None".
     assert not re.search(r"\bnan\b", html, re.I)
     assert "$inf" not in html and "None" not in html
@@ -346,7 +348,10 @@ def test_excel_financial_sheet_undefined_results():
         exporter.workbook.add_named_style(style)
     exporter._create_financial_sheet(_financial_data())
     ws = exporter.workbook["Financial Data"]
-    values = {ws.cell(row=r, column=1).value: ws.cell(row=r, column=2).value for r in range(3, 7)}
+    values = {
+        ws.cell(row=r, column=1).value: ws.cell(row=r, column=2).value
+        for r in range(3, 7)
+    }
     # main: NaN and inf written as numbers, None as a blank cell.
     assert values["Irr"] == "IRR not established"
     assert values["Payback Period Years"] == "not reached"

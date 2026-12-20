@@ -89,7 +89,10 @@ def test_severity_cards_state_incidents_without_recorded_severity():
     # the card names it instead of leaving them out or printing "Nan".
     assert stats["Severity Not Recorded"] == "2"
     assert "Nan" not in stats
-    assert sum(int(v.replace(",", "")) for k, v in stats.items() if k != "Total Incidents") == 4
+    assert (
+        sum(int(v.replace(",", "")) for k, v in stats.items() if k != "Total Incidents")
+        == 4
+    )
 
 
 # ---------------------------------------------------------------------------
