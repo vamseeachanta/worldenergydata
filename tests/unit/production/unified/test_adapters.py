@@ -105,9 +105,9 @@ class TestAdapterSchemaCompliance:
         df = adapter.fetch(_default_query(adapter))
         for col in ("oil_bbl", "gas_mcf", "water_bbl", "condensate_bbl"):
             values = df[col].dropna()
-            assert (values >= 0).all(), (
-                f"{AdapterClass.__name__}: negative values in '{col}'"
-            )
+            assert (
+                values >= 0
+            ).all(), f"{AdapterClass.__name__}: negative values in '{col}'"
 
     @pytest.mark.parametrize("AdapterClass", _ALL_ADAPTERS)
     def test_year_and_month_are_integers(self, AdapterClass):
