@@ -38,3 +38,5 @@ Required resolution:
 - Register legacy import dispatch, wildcard export and explicit export, the three method families in section 3, with their compatibility paths and the shared dispatch helper.
 - Distinguish delegating compatibility helpers from independent incident-analysis implementations.
 - Recompute the inventory and counted-family selection from the first map revision containing in-package rows.
+
+Status on 2026-12-20: the three families are enrolled as delegating helpers in the package-local [implementation-map.json](implementation-map.json), and section 9 of the pack is recomputed from it. digitalmodel's registry accepts only paths of its own checkout, so entry there remains open.
