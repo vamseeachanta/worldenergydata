@@ -10,7 +10,7 @@ the shared `worldenergydata.common` layer.
 ## Data relocation (option (i) — data travels with the package)
 
 The curated seed dataset, collector caches, and the optional `lng_terminals.yml`
-config override (~0.2 MB total) ship INSIDE this member at
+config override ship INSIDE this member at
 `worldenergydata/lng_terminals/_data/` and are resolved package-relative by
 `config.py`. The domain is self-contained — no repo-root or external data mount
 is required — and the data ships in the built wheel.
@@ -31,17 +31,20 @@ It compares each field with the cited observation before any edit.
 It also gives the resulting values and the signed change in million tonnes
 per year (MTPA). A missing baseline has no numeric change.
 
+The loader accepts both country names and three-letter codes so that it
+can return every row, including those without a capacity.
+
 The review is sorted by original capacity, largest first, with missing values
 last. Both rows tied at 3.6 MTPA are included in the first 101. All 101
 have direct page readings. Of those, 34 capacities agree, 14 differ and
 53 comparisons are **not established**. For example, the Calcasieu filing
 rates the whole project at 10 MTPA. It does not establish a separate
-10 MTPA Train 2. The Mexican inventory lists Altamira TLA but does not
-identify the floating unit in the seed. Both rows remain unverified.
+10 MTPA Train 2. Vopak identifies Altamira TLA as the only import terminal on Mexico’s
+east coast. It does not confirm a floating unit. Both rows remain unverified.
 
-Across the list, 186 records have page readings. Another 37 have only
-indexed excerpts. Four have no qualifying source found (Ace Gas,
-Transoceanic, Shenzhen Yingde and Sepetiba Bay). The date is when the
+Across the list, 188 records have page readings. Another 37 have only
+indexed excerpts. Two lack a qualifying source (Ace Gas and Shenzhen
+Yingde). The date is when the
 page or indicated excerpt was read. Older reports describe conditions at
 publication. Excerpts, uncertain identities and regional press leads alone
 cannot verify fields or trigger edits. Source licences are **not established**.
@@ -59,7 +62,8 @@ Only factual observations, references and original notes are recorded.
   current stage. Preserve unresolved seed values. Missing numeric seed cells
   remain empty so readers can parse them. The review spells out
   `not established`.
-- Only `verified_fields` are supported by the seed citation. The original
+- The seed citation supports only `verified_fields`. Name alone is insufficient
+  for verification. The original
   cost inventory retains its dated capacity and coordinates. Its new
   independent checks are in the review. LNG Canada's two operating trains
   support the status correction there. The dataset remains a sample.

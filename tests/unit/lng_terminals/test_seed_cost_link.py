@@ -70,10 +70,13 @@ def test_verified_rows_link_to_cost_or_direct_evidence(seed, plants, projects):
         assert evidence["source_url"] == row["source_url"]
         assert evidence["date_read"] == row["source_accessed_date"]
         assert evidence["name_agreement"] == "agrees"
-        if "capacity_mtpa" in row["verified_fields"]:
+        fields = row["verified_fields"].split(";")
+        assert "terminal_name" in fields
+        assert "capacity_mtpa" in fields or "status" in fields
+        if "capacity_mtpa" in fields:
             assert evidence["source_unit"] == "MTPA"
             assert float(evidence["source_capacity"]) == float(row["capacity_mtpa"])
-        if "status" in row["verified_fields"]:
+        if "status" in fields:
             assert evidence["source_status"] == row["status"]
 
 
