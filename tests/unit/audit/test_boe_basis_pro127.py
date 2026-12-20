@@ -26,6 +26,7 @@ import pytest
 from worldenergydata.common.units import BOE_BASIS_REPORTING
 from worldenergydata.sodir.datasets import BOE_NOT_EVALUATED, DatasetGenerator
 from worldenergydata.texas_rrc.opportunities.scoring import (
+    BOE_BASIS_NOT_RECORDED,
     build_field_opportunity_rankings,
 )
 from worldenergydata.texas_rrc.opportunities.sources import FieldOpportunityInputs
@@ -123,7 +124,41 @@ def test_texas_rrc_opportunity_ranking_carries_the_basis_beside_boe():
     from tests.unit.texas_rrc.test_field_opportunity_scoring import _summary_frame
 
     summary = _summary_frame()
-    rankings = build_field_opportunity_rankings(
+    summary["boe_basis"] = BASIS
+    rankings = _rank(summary)
+    # Every ranked BOE value states the basis its summary records (main had
+    # no basis column).
+    assert set(rankings["boe_basis"]) == {BASIS}
+    columns = list(rankings.columns)
+    assert columns.index("boe_basis") == columns.index("production_per_well_boe") + 1
+
+
+def test_texas_rrc_opportunity_ranking_marks_a_summary_without_a_basis():
+    """A summary built before PRO-127 has no basis column; its BOE values may
+    use 0.1714 Mcf/boe, so the ranking must not label them 6 Mcf/boe."""
+    from tests.unit.texas_rrc.test_field_opportunity_scoring import _summary_frame
+
+    summary = _summary_frame()
+    assert "boe_basis" not in summary.columns
+    rankings = _rank(summary)
+    assert set(rankings["boe_basis"]) == {BOE_BASIS_NOT_RECORDED}
+    assert BASIS not in set(rankings["boe_basis"])
+
+    summary["boe_basis"] = None
+    assert set(_rank(summary)["boe_basis"]) == {BOE_BASIS_NOT_RECORDED}
+
+
+def test_texas_rrc_field_atlas_summary_carries_the_basis():
+    from worldenergydata.texas_rrc.reports.field_atlas import SUMMARY_COLUMNS
+
+    assert "boe_basis" in SUMMARY_COLUMNS
+    assert SUMMARY_COLUMNS.index("boe_basis") == (
+        SUMMARY_COLUMNS.index("production_per_well_boe") + 1
+    )
+
+
+def _rank(summary):
+    return build_field_opportunity_rankings(
         FieldOpportunityInputs(
             field_atlas_summary=summary,
             input_paths=(),
@@ -131,10 +166,6 @@ def test_texas_rrc_opportunity_ranking_carries_the_basis_beside_boe():
             upstream_manifests=(),
         )
     )
-    # Every ranked BOE value now states its basis (main had no basis column).
-    assert set(rankings["boe_basis"]) == {BASIS}
-    columns = list(rankings.columns)
-    assert columns.index("boe_basis") == columns.index("production_per_well_boe") + 1
 
 
 def test_sodir_production_dataset_keeps_the_refusal_without_a_unit():

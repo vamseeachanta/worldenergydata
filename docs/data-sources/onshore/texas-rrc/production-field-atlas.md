@@ -66,7 +66,9 @@ Production Data Query Dump Manual, OG_LEASE_CYCLE, pp. 12–13, field
 descriptions `LEASE_GAS_PROD_VOL` and `LEASE_CSGD_PROD_VOL`. Every row carries
 `boe_basis` = "reporting convention, 6 Mcf/boe" (PRO-127, #2515). Earlier builds
 used 0.1714 boe/Mcf with no recorded basis. Against those builds, the gas part
-of each BOE value is 2.76 % lower. The
+of each BOE value is 2.76 % lower. The field-atlas summary carries the same
+`boe_basis` column, and the opportunity rankings copy it from that summary; a
+summary without it is marked "not recorded" rather than labelled 6 Mcf/boe. The
 `still_producing` flag uses the latest filed positive production month; future
 scheduled cycles with `PROD_REPORT_FILED_FLAG = N` do not move the active
 production horizon.
