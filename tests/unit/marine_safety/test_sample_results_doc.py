@@ -38,7 +38,9 @@ def test_stated_sample_results_match_the_code():
     assert "True Positives: 9 (" + ", ".join(detected) + ")" in text
     assert "Recall: 45% (9 of 20, on sample data)" in text
 
-    foundering = generator.analyze_founderings(_read("synthetic_foundering_incidents.csv"))
+    foundering = generator.analyze_founderings(
+        _read("synthetic_foundering_incidents.csv")
+    )
     assert foundering["total_fatalities"] == 38
     assert foundering["by_fatality_range"] == {"0": 4, "1-2": 4, "3-5": 5, "6+": 2}
     assert "- 0 fatalities: 4 incidents (27%)" in text
