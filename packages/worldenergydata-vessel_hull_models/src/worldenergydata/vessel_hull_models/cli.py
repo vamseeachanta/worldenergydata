@@ -21,6 +21,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.common.cli_options import refuse_unused_options
 from worldenergydata.vessel_hull_models.config import get_config
 from worldenergydata.vessel_hull_models.exceptions import OBJParseError
 from worldenergydata.vessel_hull_models.geometry.gdf_parser import (
@@ -188,6 +189,7 @@ def visualize(
 
 @app.command("list")
 def list_hulls(
+    ctx: typer.Context,
     directory: Optional[Path] = typer.Option(
         None, "--dir", "-d", help="Directory to search (default: module data dir)"
     ),
@@ -202,6 +204,10 @@ def list_hulls(
         $ python -m worldenergydata.vessel_hull_models.cli list
         $ python -m worldenergydata.vessel_hull_models.cli list --type crane_vessel
     """
+    # The filter was accepted and every hull was listed (#2506).
+    refuse_unused_options(
+        ctx, ("vessel_type",), "the hull files carry no vessel type to filter on"
+    )
     config = get_config()
 
     if directory is None:
