@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from worldenergydata.common.finance import internal_rate_of_return
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 logger = logging.getLogger(__name__)
 
@@ -312,7 +313,9 @@ class NorwayNPVCalculator:
         if "oil_production_mmbbl" in production_profile:
             boe += production_profile["oil_production_mmbbl"]
         if "gas_production_bcf" in production_profile:
-            boe += production_profile["gas_production_bcf"] / 6  # Gas to BOE conversion
+            boe += (
+                production_profile["gas_production_bcf"] / MCF_PER_BOE_REPORTING
+            )  # Gas to BOE conversion
 
         # Calculate OPEX
         opex["production_opex"] = boe * self.params.opex_per_boe * 1e6
@@ -345,15 +348,19 @@ class NorwayNPVCalculator:
         # Corporate tax (22%)
         taxes["corporate_tax"] = taxable_income * self.params.corporate_tax_rate
 
-        # Special petroleum tax (56% after corporate tax deduction)
-        # The special tax is calculated on income after corporate tax
-        special_tax_base = taxable_income * (1 - self.params.corporate_tax_rate)
+        # Special petroleum tax. PRO-106: the source recorded in this
+        # repository (fdas/fiscal/decks/norway.yml, norskpetroleum.no
+        # petroleum-tax page, deck effective 2026-07-03) gives a 78 % marginal
+        # regime of 22 % CIT + 56 % special tax. Applying 56 % to income after
+        # CIT gave 65.68 %, so the 56 % now applies to the same base. The tax
+        # act itself was not consulted.
+        special_tax_base = taxable_income
         taxes["petroleum_tax"] = special_tax_base * self.params.special_tax_rate
 
         # Total tax
         taxes["total_tax"] = taxes["corporate_tax"] + taxes["petroleum_tax"]
 
-        # Effective tax rate (should be ~78%)
+        # Effective tax rate (78 % at the default rates)
         taxes["effective_rate"] = (
             taxes["total_tax"] / taxable_income if taxable_income > 0 else 0
         )
@@ -418,9 +425,9 @@ class NorwayNPVCalculator:
                     annual_depreciation = capex * annual_depreciation_rate
                     for j in range(self.params.depreciation_years):
                         if idx + j < len(depreciation_schedule):
-                            depreciation_schedule.iloc[idx + j, 0] += (
-                                annual_depreciation
-                            )
+                            depreciation_schedule.iloc[
+                                idx + j, 0
+                            ] += annual_depreciation
 
         return depreciation_schedule
 

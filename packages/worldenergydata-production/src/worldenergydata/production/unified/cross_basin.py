@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
 from worldenergydata.production.unified.query import ProductionResult
 
 # Fiscal parameters per region: (royalty_rate, tax_rate, govt_take_frac)
@@ -160,8 +161,12 @@ def compare_cumulative_eur(result: ProductionResult) -> pd.DataFrame:
         .reset_index()
     )
     # 6 Mcf ≈ 1 BOE (SPE rule of thumb)
-    agg["eur_boe"] = agg["cumulative_oil_bbl"] + agg["cumulative_gas_mcf"] / 6.0
-    return agg.sort_values("eur_boe", ascending=False).reset_index(drop=True)
+    agg["eur_boe"] = (
+        agg["cumulative_oil_bbl"] + agg["cumulative_gas_mcf"] / MCF_PER_BOE_REPORTING
+    )
+    ranked = agg.sort_values("eur_boe", ascending=False).reset_index(drop=True)
+    ranked.attrs["boe_basis"] = BOE_BASIS_REPORTING
+    return ranked
 
 
 def fiscal_sensitivity(

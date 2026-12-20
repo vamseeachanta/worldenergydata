@@ -98,7 +98,7 @@ class TestCalculateNpv:
 
     def test_invalid_discount_rate(self):
         with pytest.raises(FinancialCalculationError, match="Invalid discount rate"):
-            calculate_npv(np.array([-1000, 500]), 1.5)
+            calculate_npv(np.array([-1000, 500]), -1.5)
 
     def test_invalid_period(self):
         with pytest.raises(FinancialCalculationError, match="Invalid period"):

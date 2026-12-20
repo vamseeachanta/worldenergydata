@@ -19,6 +19,8 @@ The UKCS reference report keeps its scale-defect notice when its committed facts
 
 ## Open
 
+PRO-106 closes the items below; see `identity-leftovers-2026-12-20.md`.
+
 - `fdas` cashflow: `fixed_opex_usd` and `facilities_capex_usd` are written as 0.0, although `FIXED_OPEX_MM_PER_YEAR` and `SURF_PER_WELL_MM` are read. The applied basis needs an owner decision.
 - `production.forecast.decline.ArpsDeclineCurve.simulate`: `cumulative_bbl` runs over the whole horizon and can exceed `eur_bbl` (9,508 against 5,000 for qi 1,000, Di 0.1, limit 500). The docstring states this; one object still reports both numbers.
 - `brazil_anp` concession royalty: a band rate applies to all revenue, so net income falls by 2.7 % between 5,000 and 5,001 bpd. The bands are flagged as illustrative.

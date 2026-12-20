@@ -19,6 +19,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 from .processors.field_processor import FieldProcessor
 
 logger = logging.getLogger(__name__)
@@ -209,7 +211,8 @@ class CrossRegionalAnalyzer:
 
         # Add calculated fields
         normalized["total_boe_mmboe"] = (
-            normalized["oil_reserves_mmbbl"] + normalized["gas_reserves_bcf"] / 6
+            normalized["oil_reserves_mmbbl"]
+            + normalized["gas_reserves_bcf"] / MCF_PER_BOE_REPORTING
         )
         normalized["gas_oil_ratio"] = normalized["gas_reserves_bcf"] / (
             normalized["oil_reserves_mmbbl"] + 1
@@ -267,7 +270,7 @@ class CrossRegionalAnalyzer:
         # Calculate BOE for comparison
         normalized["production_boe"] = (
             normalized.get("oil_production_mmbbl", 0)
-            + normalized.get("gas_production_bcf", 0) / 6
+            + normalized.get("gas_production_bcf", 0) / MCF_PER_BOE_REPORTING
         )
 
         # Calculate water cut if available

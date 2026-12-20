@@ -524,11 +524,19 @@ class EconomicMetrics:
         return 0.0
 
     def calculate_npv(self) -> float:
-        """Calculate NPV of net income"""
+        """NPV of ``net_income`` received at the end of each of
+        ``years_from_start`` years, with nothing at year 0.
+
+        PRO-106: ``npf.npv`` returns a scalar, so the former ``[-1]`` index
+        raised ``IndexError`` on every call.
+        """
         if self.years_from_start > 0:
-            return npf.npv(
-                self.discount_rate, [-0] + [self.net_income] * self.years_from_start
-            )[-1]
+            return float(
+                npf.npv(
+                    self.discount_rate,
+                    [0.0] + [self.net_income] * self.years_from_start,
+                )
+            )
         return self.net_income
 
     @classmethod

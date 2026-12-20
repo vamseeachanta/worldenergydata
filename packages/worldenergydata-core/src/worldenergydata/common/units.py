@@ -79,6 +79,23 @@ class EnergyUnits:
     BBL_TO_BOE: float = 1.0  # 1 bbl crude oil = 1 BOE (by definition)
     MCF_TO_BOE: float = _MCF_TO_BOE  # 1 MCF gas = 0.17862 BOE (1,036 Btu/cf)
     MWH_TO_BOE: float = 0.5883  # 1 MWh ≈ 0.5883 BOE (based on 5.8 MMBTU/BOE)
+    # PRO-106 desk decision: two bases, each named. MCF_TO_BOE above is the
+    # energy basis; the reporting convention of companies and reserves
+    # statements is 6 Mcf per barrel. Never mix the two in one comparison.
+    MCF_TO_BOE_ENERGY: float = _MCF_TO_BOE  # heat-content basis, 5.598 Mcf/boe
+    MCF_PER_BOE_REPORTING: float = 6.0  # reporting convention, 6 Mcf/boe
+    MCF_TO_BOE_REPORTING: float = 1.0 / 6.0
+
+
+#: Thousand cubic feet of gas per barrel of oil equivalent under the reporting
+#: convention of companies and reserves statements (6:1). Also Bcf per MMboe.
+MCF_PER_BOE_REPORTING: float = EnergyUnits.MCF_PER_BOE_REPORTING
+#: Barrels of oil equivalent per Mcf on the heat-content basis (1,036 Btu/cf
+#: gas, 5.8 MMBtu per barrel), 0.17862 boe/Mcf, i.e. 5.598 Mcf/boe.
+MCF_TO_BOE_ENERGY: float = EnergyUnits.MCF_TO_BOE_ENERGY
+#: Basis labels that results carry beside a boe value.
+BOE_BASIS_REPORTING = "reporting convention, 6 Mcf/boe"
+BOE_BASIS_ENERGY = "energy basis, heat content 5.598 Mcf/boe"
 
 
 # ---------------------------------------------------------------------------

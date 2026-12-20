@@ -7,6 +7,8 @@ from typing import Any, Dict, List
 
 import numpy_financial as npf
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 
 def determine_well_investment_grade(
     npv_12: float, irr: float, payback_years: float
@@ -87,7 +89,7 @@ def analyze_individual_well_economics(
             for year in range(1, well_life_years + 1)
         ]
     )
-    eur_boe = eur_oil + (eur_gas / 6)
+    eur_boe = eur_oil + (eur_gas / MCF_PER_BOE_REPORTING)
 
     # Well-level efficiency metrics
     finding_cost_per_boe = initial_well_cost / eur_boe if eur_boe > 0 else 0

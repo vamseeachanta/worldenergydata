@@ -5,6 +5,8 @@ Contains netback analysis, cost structure analysis, revenue optimization, and KP
 
 from typing import Any, Dict, List
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 from ._amounts import check_amounts
 
 # Re-export well analysis functions for backward compatibility
@@ -23,7 +25,9 @@ def calculate_enhanced_netback_analysis(context: Dict[str, Any]) -> Dict[str, An
     # Calculate BOE for per-unit calculations
     oil_bbls = production_metrics.get("oil_bbls", 0)
     gas_mcf = production_metrics.get("gas_mcf", 0)
-    total_boe = oil_bbls + (gas_mcf / 6) if oil_bbls or gas_mcf else 1
+    total_boe = (
+        oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) if oil_bbls or gas_mcf else 1
+    )
 
     # Revenue components per BOE
     revenue_per_boe_breakdown = {

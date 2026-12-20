@@ -13,6 +13,8 @@ from typing import Dict, Optional
 
 import pandas as pd
 import yaml
+
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
 from worldenergydata.lower_tertiary.partner_reference import validate_partners_by_field
 
 
@@ -164,13 +166,14 @@ def calculate_monthly_financials(
     df["oil_revenue"] = df.get("oil_bbl", 0.0) * oil_price
     df["gas_revenue"] = df.get("gas_mcf", 0.0) * gas_price
     df["total_revenue"] = df["oil_revenue"] + df["gas_revenue"]
-    df["boe"] = df.get("oil_bbl", 0.0) + df.get("gas_mcf", 0.0) / 6.0
+    df["boe"] = df.get("oil_bbl", 0.0) + df.get("gas_mcf", 0.0) / MCF_PER_BOE_REPORTING
     df["royalty"] = df["total_revenue"] * royalty_rate
     df["net_revenue"] = df["total_revenue"] - df["royalty"]
     df["opex"] = df["boe"] * opex_per_boe
     df["operating_income"] = df["net_revenue"] - df["opex"]
     df["tax"] = df["operating_income"].clip(lower=0) * tax_rate
     df["operating_cash_flow"] = df["operating_income"] - df["tax"]
+    df.attrs["boe_basis"] = BOE_BASIS_REPORTING
 
     return df
 
@@ -231,7 +234,7 @@ def summarize_field_financials(
     total_ocf = df.get("operating_cash_flow", pd.Series(0.0)).sum()
     npv_operations = df["pv_cash_flow"].sum()
 
-    boe = total_oil + total_gas / 6.0
+    boe = total_oil + total_gas / MCF_PER_BOE_REPORTING
 
     npv_operations_mm = npv_operations / 1_000_000.0
     npv_project_mm = npv_operations_mm - capex_total

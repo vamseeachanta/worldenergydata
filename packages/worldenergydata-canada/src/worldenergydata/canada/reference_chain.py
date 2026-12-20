@@ -79,9 +79,8 @@ def run_canada_reference_chain(
         for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
     }
 
-    cashflows = CashflowEngine(
-        AssumptionsManager(), dev_system=dev_system
-    ).generate_monthly_cashflow(
+    engine = CashflowEngine(AssumptionsManager(), dev_system=dev_system)
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         {"drilling_monthly": {}},
         price_deck,
@@ -95,6 +94,8 @@ def run_canada_reference_chain(
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
         "dev_system": dev_system,
         "dev_system_source": dev_system_source,
         "economics_limitations": _ECONOMICS_LIMITATIONS,

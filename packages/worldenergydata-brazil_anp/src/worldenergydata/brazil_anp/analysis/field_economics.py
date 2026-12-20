@@ -87,6 +87,11 @@ def calculate_royalties_concession(
     Field aggregation, averaging basis, production year and location class are
     not established by this interface. The bands are not qualified fiscal terms;
     see ROYALTY_SCALE_IS_ILLUSTRATIVE and the package README source comparison.
+
+    The bands are applied marginally (PRO-106): each slice of the rate carries
+    its own band rate and the royalty uses the blended rate. Applying one band
+    rate to all revenue dropped net income by 2.7 % between 5,000 and 5,001
+    barrels/day.
     """
     try:
         valid_rate = math.isfinite(production_rate_bpd) and production_rate_bpd >= 0
@@ -99,12 +104,17 @@ def calculate_royalties_concession(
     if gross_revenue <= 0:
         return 0.0
 
+    if production_rate_bpd == 0:
+        return gross_revenue * ROYALTY_SCALE[0][1]
+    weighted = 0.0
+    lower = 0.0
     for threshold, r in ROYALTY_SCALE:
+        weighted += max(0.0, min(production_rate_bpd, threshold) - lower) * r
         if production_rate_bpd <= threshold:
-            rate = r
             break
+        lower = threshold
 
-    return gross_revenue * rate
+    return gross_revenue * weighted / production_rate_bpd
 
 
 def calculate_special_participation(
