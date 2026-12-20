@@ -264,29 +264,32 @@ python3 scripts/marine_safety/generate_incident_report.py \
 
 ### Hatch Maloperation Detection
 
+Results on main for the synthetic CSVs in `data/modules/marine_safety/synthetic/`
+(checked 2026-12-20; `tests/unit/marine_safety/test_sample_results_doc.py` keeps
+these figures in step with the code):
+
 **Sample Data Results (30 incidents):**
 - Total incidents analyzed: 30
-- Hatch incidents detected: 20
+- Hatch incidents in the file: 20 (H001 to H020)
 - Non-hatch incidents (validation): 10
 
 **Detection Accuracy (Regex):**
-- True Positives: 20 (all hatch incidents detected)
+- True Positives: 9 (H001, H002, H003, H004, H006, H009, H018, H019, H020)
+- False Negatives: 11 (the regex patterns do not match the wording of the other hatch rows)
 - False Positives: 0 (no false detections)
 - Precision: 100%
-- Recall: 100% (on sample data)
+- Recall: 45% (9 of 20, on sample data)
 
-**Detection Accuracy (LLM - if enabled):**
-- True Positives: 20
-- False Positives: 0
-- Precision: 100%
-- Recall: 100%
-- Average Confidence: 0.89
+**Detection Accuracy (LLM - if enabled):** not established; the model is not part
+of the offline test environment and no recorded run is held in the repository.
 
-**By Severity:**
-- Critical: 8 incidents
-- High: 7 incidents
-- Medium: 5 incidents
-- Low: 1 incident (if applicable)
+**By Severity (detected incidents):**
+- Critical: 3 incidents
+- High: 3 incidents
+- Medium: 3 incidents
+
+The severity labels of all 20 hatch rows in the file are Critical 6, High 6,
+Medium 7 and Low 1.
 
 ### Foundering Analysis
 
@@ -296,23 +299,24 @@ python3 scripts/marine_safety/generate_incident_report.py \
 - Average fatalities per incident: 2.5
 
 **Fatality Distribution:**
-- 0 fatalities: 3 incidents (20%)
-- 1-2 fatalities: 5 incidents (33%)
-- 3-5 fatalities: 4 incidents (27%)
-- 6+ fatalities: 3 incidents (20%)
+- 0 fatalities: 4 incidents (27%)
+- 1-2 fatalities: 4 incidents (27%)
+- 3-5 fatalities: 5 incidents (33%)
+- 6+ fatalities: 2 incidents (13%)
 
 ### Fatality Analysis
 
 **Sample Data Results (20 incidents):**
 - Total fatal incidents: 20
-- Total deaths: 20
+- Total deaths: 22 (FA005 and FA010 record 2 deaths each)
 
 **Top Causes of Death:**
-1. Fall from height: 2 incidents
-2. Struck by object: 4 incidents
-3. Man overboard: 3 incidents
+1. Struck by object: 4 incidents
+2. Fall from height: 2 incidents
+3. Man overboard: 2 incidents
 4. Chemical exposure: 2 incidents
-5. Other causes: 9 incidents
+5. Caught between: 2 incidents
+6. Other causes: 8 incidents (one each)
 
 ## Troubleshooting
 
