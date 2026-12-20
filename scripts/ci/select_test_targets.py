@@ -89,6 +89,7 @@ CATALOG_SCHEMA_CONTRACT = (
 
 # Exact paths may select one contract suite or several related test files.
 CONTRACT_ROUTES = {
+    "data/modules/vessel_hull_models/INVENTORY.md": "tests/unit/vessel_fleet",
     "data/modules/offshore_assets/schema.yaml": CATALOG_SCHEMA_CONTRACT,
     "data/modules/offshore_assets/catalog_integration_schema.json": CATALOG_SCHEMA_CONTRACT,
     "scripts/career/build_semiconductor_packet.py": "tests/career/test_semiconductor_packet.py",
