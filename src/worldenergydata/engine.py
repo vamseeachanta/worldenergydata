@@ -42,6 +42,29 @@ def _configure_argv_inputfile(inputfile):
         sys.argv = original_argv
 
 
+def _check_top_level_keys(cfg, basename):
+    """Refuse an unknown top-level key of a workflow file (#2506).
+
+    Checked on the file as read, before configuration and command-line
+    options are merged, so ``Cashflow`` or ``cash-flow`` is refused as well.
+    Routers with a declared key set: fdas, production_forecast, cost and the
+    offline (csv) sodir workflow.
+    """
+    from worldenergydata.common.config_keys import refuse_unknown_keys
+
+    if basename == "fdas":
+        from worldenergydata.fdas.fdas import TOP_LEVEL_KEYS as keys
+    elif basename == "production_forecast":
+        from worldenergydata.production.forecast.router import TOP_LEVEL_KEYS as keys
+    elif basename == "cost":
+        from worldenergydata.cost.workflow import TOP_LEVEL_KEYS as keys
+    elif basename == "sodir" and (cfg.get("data") or {}).get("source") == "csv":
+        from worldenergydata.sodir.offline import TOP_LEVEL_KEYS as keys
+    else:
+        return
+    refuse_unknown_keys(cfg, keys, basename)
+
+
 def engine(
     inputfile: str = None,
     cfg: dict = None,
@@ -80,6 +103,8 @@ def engine(
         basename = cfg["meta"]["basename"]
     else:
         raise ValueError("basename not found in cfg")
+
+    _check_top_level_keys(cfg, basename)
 
     if embed:
         # NEW embed path — honors the caller cfg, routes every write under
