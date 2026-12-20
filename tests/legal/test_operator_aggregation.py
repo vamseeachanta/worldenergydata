@@ -688,9 +688,11 @@ def test_policy_defaults_to_parent_directory(tmp_path, monkeypatch, checker_modu
     )
     monkeypatch.delenv("WORKSPACE_DENYLIST", raising=False)
     monkeypatch.setattr(checker_module, "ROOT", tmp_path / "project")
-    monkeypatch.setattr(checker_module.sys, "argv", [
-        "checker", "--reports", str(reports), "--operator-denylist", str(POLICY)
-    ])
+    monkeypatch.setattr(
+        checker_module.sys,
+        "argv",
+        ["checker", "--reports", str(reports), "--operator-denylist", str(POLICY)],
+    )
     assert checker_module.main() == 1
 
 
