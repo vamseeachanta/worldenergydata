@@ -121,6 +121,9 @@ def _yoy(sub: pd.DataFrame) -> str:
     yc = sub.groupby("YEAR").size().sort_index()
     if len(yc) < 2:
         return "N/A"
+    if int(yc.index[-1]) - int(yc.index[-2]) > 1:
+        # The prior calendar year has no records; no YoY change exists.
+        return f"N/A (no records in {int(yc.index[-1]) - 1})"
     prev, cur = int(yc.iloc[-2]), int(yc.iloc[-1])
     return f"{(cur - prev) / prev * 100:+.1f}%" if prev else "N/A"
 
@@ -217,12 +220,12 @@ class InterventionDetailReport:
                 continue
             nw = sub["API_WELL_NUMBER"].nunique()
             nl = sub["BOTM_LEASE_NUM"].nunique()
-            nop = sub["BUS_ASC_NAME"].nunique() if self._hb else 0
+            nop = f"{sub['BUS_ASC_NAME'].nunique():,}" if self._hb else "not reported"
             parts.append(
                 f"<p>Records: <strong>{nr:,}</strong> | "
                 f"Wells: <strong>{nw:,}</strong> | "
                 f"Leases: <strong>{nl:,}</strong> | "
-                f"Operators: <strong>{nop:,}</strong> | "
+                f"Operators: <strong>{nop}</strong> | "
                 f"Avg campaign: <strong>{_camp(sub):.0f} days</strong> | "
                 f"YoY growth: <strong>{_yoy(sub)}</strong></p>"
             )
@@ -325,15 +328,18 @@ class InterventionDetailReport:
             sub = iv[iv["RIG_TYPE"] == sk]
             nr = len(sub)
             nw = sub["API_WELL_NUMBER"].nunique() if nr else 0
-            nop = sub["BUS_ASC_NAME"].nunique() if (self._hb and nr) else 0
+            if not self._hb:
+                nop = "not reported"
+            else:
+                nop = f"{sub['BUS_ASC_NAME'].nunique() if nr else 0:,}"
             ta = _mode(sub["AREA_CODE"]) if nr else "N/A"
             rows.append(
                 [
                     _SVC_DN[sk],
                     f"{nr:,}",
                     f"{nw:,}",
-                    f"{nop:,}",
-                    f"{_camp(sub):.0f}",
+                    nop,
+                    f"{_camp(sub):.0f}" if nr else "not computed",
                     _AN.get(ta, ta),
                     _yoy(sub),
                 ]
@@ -507,7 +513,10 @@ class InterventionDetailReport:
         for i, sk in enumerate(_SVC_TYPES):
             sub = iv[iv["RIG_TYPE"] == sk]
             if sub.empty:
-                rows.append([_SVC_DN[sk], "0", "0", "0", "0"])
+                # No records: durations are not computed; the well count is 0.
+                rows.append(
+                    [_SVC_DN[sk], "not computed", "not computed", "not computed", "0"]
+                )
                 continue
             dur = sub.groupby("API_WELL_NUMBER").size() * _WK
             fig.add_trace(

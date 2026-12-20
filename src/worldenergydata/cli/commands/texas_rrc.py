@@ -28,6 +28,8 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.cli.verdicts import completion_line
+
 from worldenergydata.texas_rrc.validators import TexasDataValidator
 
 # Initialize console
@@ -233,7 +235,9 @@ def collect(
                         results_table.add_row(dt, "[yellow]Pending[/yellow]", "-")
 
                 console.print(results_table)
-                console.print("\n[green]Data collection completed successfully[/green]")
+                console.print(
+                    completion_line("Data collection", types_to_collect, collected)
+                )
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:

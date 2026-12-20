@@ -63,6 +63,11 @@ class IncidentReport(BaseReport):
                 str(row["actual_severity"]).replace("_", " ").title(),
                 f"{int(row['count']):,}",
             )
+        # aggregate_by_severity counts rows with both a severity and an
+        # asset_id; state the incidents the severity cards leave out.
+        left_out = total - int(severity_df["count"].sum())
+        if left_out:
+            report.add_summary_stat("Not In Severity Counts", f"{left_out:,}")
 
         report.add_section(
             title="Severity Distribution",

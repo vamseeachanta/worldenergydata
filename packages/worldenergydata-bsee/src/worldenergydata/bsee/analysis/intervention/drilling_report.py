@@ -82,6 +82,13 @@ def _tbl(hdr: list[str], rows: list[list]) -> str:
     return f'<table class="data-table"><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>'
 
 
+def _num(value, spec: str, missing: str = "not established") -> str:
+    """Format a number; None/NaN (not computed) reads as ``missing``, never 0."""
+    if value is None or pd.isna(value):
+        return missing
+    return format(float(value), spec)
+
+
 def _mode(s: pd.Series) -> str:
     m = s.mode()
     return str(m.iloc[0]) if not m.empty else "N/A"
@@ -333,12 +340,16 @@ class DrillingAnalysisReport:
         )
         ch.append(_fhtml(f1, self._fi))
         self._fi += 1
-        rows, prev = [], 0
+        rows, prev, prev_yr = [], 0, None
         for yr in sorted(d["YEAR"].unique()):
             c = int(totals.get(yr, 0))
-            chg = f"{(c-prev)/prev*100:+.1f}%" if prev > 0 else "N/A"
+            if prev_yr is not None and yr - prev_yr > 1:
+                # The prior calendar year has no records; no YoY change exists.
+                chg = f"N/A (no records in {yr - 1})"
+            else:
+                chg = f"{(c-prev)/prev*100:+.1f}%" if prev > 0 else "N/A"
             rows.append([str(yr), f"{c:,}", chg])
-            prev = c
+            prev, prev_yr = c, yr
         return {
             "title": "Drilling Activity by Year",
             "content": _tbl(["Year", "Records", "YoY Change"], rows),
@@ -560,12 +571,19 @@ class DrillingAnalysisReport:
     # SE1: Actual Drilling Duration (enhanced only)
     def _se_duration(self) -> dict:
         eff = self._analysis.get("drilling_efficiency", {})
-        mean_d = eff.get("mean_drilling_days", 0.0)
-        med_d = eff.get("median_drilling_days", 0.0)
-        n = eff.get("total_wells_with_duration", 0)
+        n = int(eff.get("total_wells_with_duration", 0) or 0)
+        if n == 0:
+            # The analyzer reports 0.0 days when no well has SPUD and TD dates.
+            stats = (
+                "<p>Actual drilling duration is not established; no wells with "
+                "both SPUD and TD dates were supplied.</p>"
+            )
+            return {"title": "Actual Drilling Duration", "content": stats}
+        mean_d = eff.get("mean_drilling_days")
+        med_d = eff.get("median_drilling_days")
         stats = (
-            f"<p>Actual mean: <strong>{mean_d:.1f}</strong> days | "
-            f"Median: <strong>{med_d:.1f}</strong> days | "
+            f"<p>Actual mean: <strong>{_num(mean_d, '.1f')}</strong> days | "
+            f"Median: <strong>{_num(med_d, '.1f')}</strong> days | "
             f"Wells: <strong>{n:,}</strong></p>"
             "<p><em>Duration from borehole SPUD to TD dates (not WAR x 7 "
             "estimate).</em></p>"
@@ -575,8 +593,8 @@ class DrillingAnalysisReport:
             rows = [
                 [
                     str(r.get("RIG_TYPE", "")),
-                    f"{float(r.get('mean_days', 0)):.0f}",
-                    f"{float(r.get('median_days', 0)):.0f}",
+                    _num(r.get("mean_days"), ".0f"),
+                    _num(r.get("median_days"), ".0f"),
                     f"{int(r.get('count', 0)):,}",
                 ]
                 for _, r in by_rt.iterrows()
@@ -587,19 +605,27 @@ class DrillingAnalysisReport:
     # SE2: Well Depth Analysis (enhanced only)
     def _se_depth(self) -> dict:
         wd = self._analysis.get("well_depth", {})
-        mean_md = wd.get("mean_total_md", 0.0)
-        max_md = wd.get("max_total_md", 0.0)
-        stats = (
-            f"<p>Mean total MD: <strong>{mean_md:,.0f}</strong> ft | "
-            f"Max total MD: <strong>{max_md:,.0f}</strong> ft</p>"
-        )
         by_area = wd.get("by_area")
-        if hasattr(by_area, "iterrows") and not by_area.empty:
+        has_rows = hasattr(by_area, "iterrows") and not by_area.empty
+        if not has_rows:
+            # The analyzer reports 0.0 ft when no BH_TOTAL_MD values exist.
+            stats = (
+                "<p>Well depth is not established; no borehole total measured "
+                "depths (BH_TOTAL_MD) were supplied.</p>"
+            )
+            return {"title": "Well Depth Analysis (Borehole)", "content": stats}
+        mean_md = wd.get("mean_total_md")
+        max_md = wd.get("max_total_md")
+        stats = (
+            f"<p>Mean total MD: <strong>{_num(mean_md, ',.0f')}</strong> ft | "
+            f"Max total MD: <strong>{_num(max_md, ',.0f')}</strong> ft</p>"
+        )
+        if has_rows:
             rows = [
                 [
                     str(r.get("AREA_CODE", "")),
-                    f"{float(r.get('mean_md', 0)):,.0f}",
-                    f"{float(r.get('max_md', 0)):,.0f}",
+                    _num(r.get("mean_md"), ",.0f"),
+                    _num(r.get("max_md"), ",.0f"),
                     f"{int(r.get('count', 0)):,}",
                 ]
                 for _, r in by_area.iterrows()

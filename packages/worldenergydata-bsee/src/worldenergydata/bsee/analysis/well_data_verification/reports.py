@@ -376,15 +376,21 @@ class VerificationReportGenerator:
     def _format_summary(self, summary: VerificationSummary) -> str:
         """Format verification summary for report."""
         stats = summary.get_statistics()
+        if summary.total_wells > 0:
+            rate = f"{stats['verification_rate']:.1%}"
+            quality = f"{stats['quality_score']:.1%}"
+        else:
+            # get_statistics() returns 0.0 for an empty population.
+            rate = quality = "not established (no wells supplied)"
 
         content = f"""
         Verification Overview:
         - Total Wells: {summary.total_wells}
         - Wells Verified: {summary.wells_verified}
-        - Verification Rate: {stats['verification_rate']:.1%}
+        - Verification Rate: {rate}
         - Issues Found: {summary.issues_found}
         - Critical Issues: {summary.critical_issues}
-        - Quality Score: {stats['quality_score']:.1%}
+        - Quality Score: {quality}
         """
 
         return content.strip()
@@ -393,13 +399,26 @@ class VerificationReportGenerator:
         """Format data quality report."""
         metrics = quality.get_quality_metrics()
 
+        def pct(value) -> str:
+            if value is None or value != value:  # None or NaN: not evaluated
+                return "not evaluated"
+            return f"{value:.1%}"
+
+        overall = metrics["overall"]
+        # A NaN overall score fails every threshold and would grade "F".
+        grade = (
+            metrics["grade"]
+            if overall is not None and overall == overall
+            else "not graded (a component score is not evaluated)"
+        )
+
         content = f"""
         Data Quality Metrics:
-        - Completeness: {metrics['completeness']:.1%}
-        - Accuracy: {metrics['accuracy']:.1%}
-        - Consistency: {metrics['consistency']:.1%}
-        - Overall Score: {metrics['overall']:.1%}
-        - Quality Grade: {metrics['grade']}
+        - Completeness: {pct(metrics['completeness'])}
+        - Accuracy: {pct(metrics['accuracy'])}
+        - Consistency: {pct(metrics['consistency'])}
+        - Overall Score: {pct(overall)}
+        - Quality Grade: {grade}
 
         Validation Results:
         - Passed: {quality.passed_validations}

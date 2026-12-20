@@ -147,6 +147,14 @@ def _production_chart(df: pd.DataFrame) -> str:
 
     values = [float(df[c].iloc[0]) for c in metric_cols]
     labels = [c.replace("_", " ") for c in metric_cols]
+    title = "Key Production Metrics"
+    if len(df) > 1:
+        # The chart shows the first table row only; name it beside the table.
+        ident = next(
+            (str(df[c].iloc[0]) for c in ("FIELD_NAME", "FIELD_CODE") if c in df),
+            "first row",
+        )
+        title += f" \u2014 {ident} (row 1 of {len(df)} in the table)"
 
     trace = {
         "x": labels,
@@ -155,7 +163,7 @@ def _production_chart(df: pd.DataFrame) -> str:
         "marker": {"color": "#1a3a5c"},
     }
     layout = {
-        "title": {"text": "Key Production Metrics"},
+        "title": {"text": title},
         "margin": {"t": 40, "b": 60, "l": 60, "r": 20},
         "height": 320,
     }
@@ -252,6 +260,15 @@ def _warnings_section(report: FieldReport) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _cell_text(val) -> str:
+    """Cell text; None/NaN/NaT read as 'not reported', never 'nan' or blank."""
+    try:
+        missing = val is None or bool(pd.isna(val))
+    except (TypeError, ValueError):  # list-like cells have no scalar truth value
+        missing = False
+    return "not reported" if missing else str(val)
+
+
 def _dataframe_to_html(df: pd.DataFrame) -> str:
     """Convert a DataFrame to an HTML table with escaped cell values."""
     if df.empty:
@@ -267,7 +284,7 @@ def _dataframe_to_html(df: pd.DataFrame) -> str:
     for _, row in df.iterrows():
         parts.append("    <tr>")
         for val in row:
-            parts.append(f"      <td>{html.escape(str(val))}</td>")
+            parts.append(f"      <td>{html.escape(_cell_text(val))}</td>")
         parts.append("    </tr>")
 
     parts.append("  </tbody>")

@@ -102,17 +102,41 @@ def _hero(title: str, subtitle: str) -> str:
 
 
 def _index_metrics(rows: list[dict[str, Any]]) -> str:
-    total_boe = sum(_number(row.get("cumulative_boe")) for row in rows)
-    active_fields = sum(1 for row in rows if _number(row.get("active_well_count")) > 0)
+    boe = [_known_number(row.get("cumulative_boe")) for row in rows]
+    known_boe = [value for value in boe if value is not None]
+    active = [_known_number(row.get("active_well_count")) for row in rows]
+    active_fields = sum(1 for value in active if value is not None and value > 0)
+    unknown_active = sum(1 for value in active if value is None)
     access_count = sum(1 for row in rows if _has_infrastructure_access(row))
     return _metric_grid(
         [
             ("Fields", len(rows)),
-            ("Active Fields", active_fields),
-            ("Cumulative BOE", total_boe),
+            ("Active Fields", _qualified_count(active_fields, unknown_active)),
+            ("Cumulative BOE", _qualified_total(known_boe, len(rows))),
             ("Fields With Infrastructure Row", access_count),
         ]
     )
+
+
+def _qualified_total(known: list[float], total_rows: int) -> object:
+    """Return a total, stating how many fields it covers when any lack data."""
+    if not known:
+        return None
+    total = sum(known)
+    missing = total_rows - len(known)
+    if not missing:
+        return total
+    return (
+        f"{_fmt(total)} (total over {len(known)} of {total_rows} fields; "
+        f"{missing} without data)"
+    )
+
+
+def _qualified_count(count: int, unknown: int) -> object:
+    if not unknown:
+        return count
+    noun = "field" if unknown == 1 else "fields"
+    return f"{count:,} ({unknown} {noun} without an active-well count)"
 
 
 def _field_metrics(summary: dict[str, Any]) -> str:
@@ -139,15 +163,15 @@ def _top_fields_table(rows: list[dict[str, Any]]) -> str:
     table_rows = []
     for row in rows:
         link = _e(str(row.get("report_path") or ""))
-        name = _e(row.get("field_name"))
+        name = _cell(row.get("field_name"))
         table_rows.append(
             "<tr>"
             f'<td><a href="{link}">{name}</a></td>'
-            f"<td>{_e(row.get('district'))}</td>"
-            f"<td>{_e(row.get('field_number'))}</td>"
+            f"<td>{_cell(row.get('district'))}</td>"
+            f"<td>{_cell(row.get('field_number'))}</td>"
             f"<td>{_fmt(row.get('cumulative_boe'))}</td>"
-            f"<td>{_e(row.get('production_maturity_class'))}</td>"
-            f"<td>{_e(row.get('infrastructure_access_class'))}</td>"
+            f"<td>{_cell(row.get('production_maturity_class'))}</td>"
+            f"<td>{_cell(row.get('infrastructure_access_class'))}</td>"
             "</tr>"
         )
     return _table(
@@ -223,9 +247,9 @@ def _lease_table(rows: tuple[dict[str, Any], ...]) -> str:
         return '<p class="muted">No lease-level production rows are available.</p>'
     body = [
         "<tr>"
-        f"<td>{_e(row.get('lease_number'))}</td>"
-        f"<td>{_e(row.get('lease_name'))}</td>"
-        f"<td>{_e(row.get('operator_name'))}</td>"
+        f"<td>{_cell(row.get('lease_number'))}</td>"
+        f"<td>{_cell(row.get('lease_name'))}</td>"
+        f"<td>{_cell(row.get('operator_name'))}</td>"
         f"<td>{_fmt(row.get('cumulative_boe'))}</td>"
         "</tr>"
         for row in rows
@@ -254,8 +278,8 @@ def _table(headers: list[str], rows: list[str]) -> str:
 
 def _field_subtitle(page: FieldAtlasPage) -> str:
     return (
-        f"District {_e(page.district)} &bull; Field {_e(page.field_number)} "
-        f"&bull; {_e(page.summary.get('production_maturity_class'))}"
+        f"District {_cell(page.district)} &bull; Field {_cell(page.field_number)} "
+        f"&bull; {_cell(page.summary.get('production_maturity_class'))}"
     )
 
 
@@ -264,7 +288,7 @@ def _footer(text: str) -> str:
 
 
 def _fmt(value: object) -> str:
-    if value is None or _is_nan(value):
+    if _is_missing(value):
         return "Not available"
     if isinstance(value, str):
         return _e(value or "Not available")
@@ -276,7 +300,7 @@ def _fmt(value: object) -> str:
 
 
 def _percent(value: object) -> str:
-    if value is None or _is_nan(value):
+    if _is_missing(value):
         return "Not available"
     try:
         return f"{float(value) * 100:.1f}%"
@@ -284,12 +308,22 @@ def _percent(value: object) -> str:
         return str(value)
 
 
-def _number(value: object) -> float:
+def _known_number(value: object) -> float | None:
+    """Return a finite number, or None when the value is missing or not numeric."""
+    if value is None or isinstance(value, bool):
+        return None
     try:
         number = float(value)
     except (TypeError, ValueError):
-        return 0.0
-    return 0.0 if math.isnan(number) else number
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _cell(value: object) -> str:
+    """Escape a table cell; missing values read as not available, never blank."""
+    if _is_missing(value) or (isinstance(value, str) and not value.strip()):
+        return "Not available"
+    return _e(value)
 
 
 def _has_infrastructure_access(row: dict[str, Any]) -> bool:
@@ -299,6 +333,15 @@ def _has_infrastructure_access(row: dict[str, Any]) -> bool:
 
 def _is_nan(value: object) -> bool:
     return isinstance(value, float) and math.isnan(value)
+
+
+def _is_missing(value: object) -> bool:
+    if value is None or _is_nan(value):
+        return True
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):
+        return False
 
 
 def _e(value: object) -> str:

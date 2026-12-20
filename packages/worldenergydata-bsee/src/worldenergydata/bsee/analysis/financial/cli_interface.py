@@ -15,6 +15,7 @@ from typing import List, Optional
 
 import yaml
 
+from worldenergydata.bsee.reports._verdicts import fmt_money
 from worldenergydata.common import get_logger
 
 from .analyzer import AnalysisConfig, AnalysisResult, FinancialAnalyzer
@@ -339,8 +340,9 @@ def print_results_summary(result: AnalysisResult):
 
         if result.metrics_summary:
             logger.info("\n📊 Summary Metrics:")
+            # Absent total reads "not evaluated"; a loss keeps its sign (PRO-123).
             logger.info(
-                f"   Total NPV: ${result.metrics_summary.get('total_npv', 0):,.0f}"
+                f"   Total NPV: {fmt_money(result.metrics_summary.get('total_npv'))}"
             )
             logger.info(
                 f"   Total Oil: {result.metrics_summary.get('total_oil_bbls', 0):,.0f} bbls"

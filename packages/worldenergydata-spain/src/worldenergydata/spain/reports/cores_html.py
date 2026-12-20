@@ -241,7 +241,7 @@ svg{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;backgr
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .oil{background:var(--oil)}.gas{background:var(--gas)}
 .warning{border-left:4px solid #b35b11;background:#fff8ef;padding:10px 12px;margin:8px 0}
-.ok{border-left:4px solid var(--accent);background:#edf8f3;padding:10px 12px;margin:8px 0}
+.info{border-left:4px solid #8b98a8;background:#f3f5f7;padding:10px 12px;margin:8px 0}
 .table-wrap{overflow-x:auto;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-size:12px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
@@ -312,7 +312,13 @@ function renderEconomics(fieldName) {
     return;
   }
   const metrics = result.pre_tax_metrics;
-  economics.innerHTML = `<div class="ok"><strong>${escapeHtml(fieldName)}</strong> uses ${escapeHtml(result.dev_system)} reference-chain plumbing. onshore_model_mismatch=${metrics.onshore_model_mismatch}</div><dl><dt>Months</dt><dd>${fmt(metrics.months)}</dd><dt>Gross revenue USD</dt><dd>${fmt(metrics.gross_revenue_usd)}</dd><dt>Net cashflow USD</dt><dd>${fmt(metrics.net_cashflow_usd)}</dd><dt>Label</dt><dd>${escapeHtml(result.economics_label)}</dd></dl>`;
+  // PRO-123: reference-chain plumbing is not a verdict; no green "ok" panel, and
+  // a negative or unknown net cashflow is stated beside the figures.
+  const net = metrics.net_cashflow_usd;
+  const netNote = (net === null || net === undefined)
+    ? '<div class="warning">Net cashflow is not established.</div>'
+    : (net < 0 ? '<div class="warning">Net cashflow is negative.</div>' : '');
+  economics.innerHTML = `${netNote}<div class="info"><strong>${escapeHtml(fieldName)}</strong> uses ${escapeHtml(result.dev_system)} reference-chain plumbing. onshore_model_mismatch=${metrics.onshore_model_mismatch}</div><dl><dt>Months</dt><dd>${fmt(metrics.months)}</dd><dt>Gross revenue USD</dt><dd>${fmt(metrics.gross_revenue_usd)}</dd><dt>Net cashflow USD</dt><dd>${fmt(metrics.net_cashflow_usd)}</dd><dt>Label</dt><dd>${escapeHtml(result.economics_label)}</dd></dl>`;
 }
 
 function escapeHtml(value) {

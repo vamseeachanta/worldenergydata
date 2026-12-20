@@ -147,6 +147,8 @@ def test_live_cache_proves_timestamp_and_records_download_controls(cfg, monkeypa
         "row_count": 4,
         "first_period": "2023-01",
         "last_period": "2024-02",
+        # PRO-123: 14 calendar months in span, 4 observed, 10 absent.
+        "months_absent_in_span": 10,
     }
     assert facts["source"]["refreshed_at"]
     assert len(facts["source"]["raw_sha256"]) == 2

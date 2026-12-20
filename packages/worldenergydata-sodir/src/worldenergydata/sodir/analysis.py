@@ -79,9 +79,10 @@ class FieldAnalysisResult:
         return {
             "field_name": self.field_name,
             "key_metrics": {
-                "recovery_efficiency": self.metrics.get("recovery_efficiency", 0),
-                "production_maturity": self.metrics.get("production_maturity", 0),
-                "economic_viability": self.metrics.get("economic_viability", 0),
+                # Absent metrics were not evaluated; None keeps them from reading as 0.
+                "recovery_efficiency": self.metrics.get("recovery_efficiency"),
+                "production_maturity": self.metrics.get("production_maturity"),
+                "economic_viability": self.metrics.get("economic_viability"),
             },
             "reserves_status": self.reserves,
             "timestamp": self.timestamp.isoformat(),
@@ -264,6 +265,17 @@ class SodirAnalysis:
             "average_recovery_factor": fields_df["recovery_factor"].mean(),
             "average_water_depth": fields_df["water_depth_m"].mean(),
             "fields_by_status": fields_df.groupby("status").size().to_dict(),
+            # Fields that carry a value; sums and means skip the others, so
+            # writers state the coverage beside each total.
+            "recoverable_oil_field_count": int(
+                fields_df["recoverable_oil_mmbbl"].notna().sum()
+            ),
+            "recoverable_gas_field_count": int(
+                fields_df["recoverable_gas_bcf"].notna().sum()
+            ),
+            "recovery_factor_field_count": int(
+                fields_df["recovery_factor"].notna().sum()
+            ),
         }
 
         # Rank fields by various criteria
