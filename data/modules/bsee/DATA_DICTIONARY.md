@@ -7,71 +7,12 @@ state them.
 **Read [what is wrong with these files](README.md#what-is-wrong-with-current) first.**
 Other folders carry their own schema file.
 
-## `completions/completion_perforations.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `PERF_TOP_MD` | Top of perforations, measured depth | ft | 0 |
-| `PERF_BOTM_TVD` | Base of perforations, true vertical depth | ft | 0 |
-| `PERF_TOP_TVD` | Top of perforations, true vertical depth | ft | 0 |
-| `PERF_BASE_MD` | Base of perforations, measured depth | ft | 0 |
-
-## `completions/completion_properties.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `COMP_LATITUDE` | Completion latitude | degrees | 0 |
-| `COMP_LONGITUDE` | Completion longitude | degrees | 0 |
-| `COMP_RSVR_NAME` | Reservoir name |  | 0 |
-| `COMP_INTERVAL_NAME` | Interval name |  | 0 |
-
-## `completions/completion_summary.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `INTERVAL` | Completion interval |  | 0 |
-| `COMP_AREA_CODE` | Area code |  | 0 |
-| `COMP_BLOCK_NUMBER` | Block number |  | 0 |
-| `COMP_STATUS_CD` | Completion status code |  | 0 |
-| `VALUE` | Code value |  | 82 |
-| `VALUE_DESC` | Meaning of the code |  | 82 |
-
-## `geology/geology_markers.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `GEO_MARKER_NAME` | Geologic marker |  | 0 |
-| `TOP_MD` | Top, measured depth | ft | 0 |
-
-## `geology/hydrocarbon_bearing_interval.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `SN_HC_BEARING_INTVL` | Record key |  | 0 |
-| `SN_EOR_FK` | Key of the end-of-operations report |  | 0 |
-| `INTERVAL_NAME` | Interval name |  | 0 |
-| `TOP_MD` | Top, measured depth | ft | 0 |
-| `BOTTOM_MD` | Base, measured depth | ft | 0 |
-| `HYDROCARBON_TYPE_CD` | Hydrocarbon code, for example O = oil, G = gas |  | 0 |
+Ten 100-row samples were deleted on 20 December 2026 because their rows joined
+values from different wells (#2342): the three tables under `completions/`, the
+two under `geology/`, `operations/cut_casings.csv`,
+`operations/well_activity_open_hole.csv`, `operations/well_activity_remarks.csv`,
+`production/production.csv` and `wells/well_tubulars.csv`. BSEE's column
+definitions for them are on <https://www.data.bsee.gov>.
 
 ## `infrastructure/all_bsee_blocks.csv`
 
@@ -93,20 +34,6 @@ Other folders carry their own schema file.
 | `WELL_NM_BP_SFIX` | Bypass number |  | 0 |
 | `SUBSEA_TREE_HEIGHT_AML` | Subsea tree height above the mudline | ft | 93 |
 
-## `operations/cut_casings.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `CASING_SIZE` | Casing outside diameter | in | 0 |
-| `CASING_CUT_DATE` | Date of the cut |  | 0 |
-| `CASING_CUT_METHOD_CD` | Cut method code |  | 0 |
-| `CASING_CUT_DEPTH` | Depth of the cut from the mudline | ft | 0 |
-| `CASING_CUT_MDL_IND` | Position relative to the mudline, for example BELOW |  | 0 |
-
 ## `operations/well_activity_bop_tests.csv`
 
 100 rows.
@@ -118,33 +45,6 @@ Other folders carry their own schema file.
 | `ANNULAR_TST_PRSS` | Annular test pressure | psi | 47 |
 | `BUS_ASC_NAME` | Company name |  | 0 |
 | `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-
-## `operations/well_activity_open_hole.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `BUS_ASC_NAME` | Company name |  | 0 |
-| `OPERATIONS_COMPLETED_DATE` | Date logging finished |  | 0 |
-| `TOOL_LOGGING_METHOD_NAME` | Logging method |  | 0 |
-| `LOG_INTV_TOP_MD` | Top of logged interval, measured depth | ft | 0 |
-| `LOG_INTV_BOTM_MD` | Base of logged interval, measured depth | ft | 0 |
-| `LOG_TOOL_TYPE_CODE` | Logging tool code |  | 0 |
-
-## `operations/well_activity_remarks.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `WAR_START_DT` | Start of the report week |  | 0 |
-| `SN_WAR` | Key of the well activity report |  | 0 |
-| `TEXT_REMARK` | Operations remarks |  | 1 |
 
 ## `operations/well_activity_summary.csv`
 
@@ -160,15 +60,6 @@ Other folders carry their own schema file.
 | `WELL_ACTIVITY_CD` | Activity code |  | 1 |
 | `DRILLING_MD` | Measured depth at the report date | ft | 8 |
 | `DRILL_FLUID_WGT` | Drilling fluid weight | lb/gal | 2 |
-
-## `production/production.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `PRODUCTION_DATE` | Production month end |  | 0 |
 
 ## `wells/well_data.csv`
 
@@ -223,24 +114,3 @@ Committed as a Git LFS pointer. The real file has 100 rows and these columns.
 | `SURF_LONGITUDE` | Surface longitude | degrees | 0 |
 | `SURF_LATITUDE` | Surface latitude | degrees | 0 |
 
-## `wells/well_tubulars.csv`
-
-100 rows.
-
-| Column | Meaning | Unit | Blank rows |
-| --- | --- | --- | ---: |
-| `API_WELL_NUMBER` | 12-digit API well number |  | 0 |
-| `WELL_NAME` | Well name |  | 0 |
-| `WAR_START_DT` | Start of the report week |  | 0 |
-| `WAR_END_DT` | End of the report week |  | 0 |
-| `CSNG_INTV_TYPE_CD` | Interval type code, for example C = casing, L = liner |  | 0 |
-| `CSNG_HOLE_SIZE` | Hole size | in | 0 |
-| `CASING_SIZE` | Casing outside diameter | in | 0 |
-| `CASING_WEIGHT` | Casing weight | lb/ft | 0 |
-| `CASING_GRADE` | Steel grade |  | 0 |
-| `CSNG_LINER_TEST_PRSS` | Casing or liner test pressure | psi | 9 |
-| `CSNG_SHOE_TEST_PRSS` | Shoe test, as equivalent mud weight | lb/gal | 20 |
-| `CSNG_CEMENT_VOL` | Cement volume; the file does not state a unit |  | 3 |
-| `SN_WAR_CSNG_INTV` | Record key |  | 0 |
-| `CSNG_SETTING_BOTM_MD` | Base of casing, measured depth | ft | 0 |
-| `CSNG_SETTING_TOP_MD` | Top of casing, measured depth | ft | 0 |
