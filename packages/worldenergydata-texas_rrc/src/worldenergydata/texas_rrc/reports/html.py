@@ -102,6 +102,9 @@ def _hero(title: str, subtitle: str) -> str:
 
 
 def _index_metrics(rows: list[dict[str, Any]]) -> str:
+    # A row without BOE (gas with no recorded conversion basis) makes the total
+    # not available instead of an understated sum (PRO-116, review note on #2514);
+    # the metric says how many fields lack it (PRO-123).
     boe = [_known_number(row.get("cumulative_boe")) for row in rows]
     known_boe = [value for value in boe if value is not None]
     active = [_known_number(row.get("active_well_count")) for row in rows]
@@ -119,17 +122,14 @@ def _index_metrics(rows: list[dict[str, Any]]) -> str:
 
 
 def _qualified_total(known: list[float], total_rows: int) -> object:
-    """Return a total, stating how many fields it covers when any lack data."""
+    """Return the total, or say how many fields lack a value: a partial sum
+    would understate the total (PRO-116), so none is shown."""
     if not known:
         return None
-    total = sum(known)
     missing = total_rows - len(known)
     if not missing:
-        return total
-    return (
-        f"{_fmt(total)} (total over {len(known)} of {total_rows} fields; "
-        f"{missing} without data)"
-    )
+        return sum(known)
+    return f"Not available ({missing} of {total_rows} fields without data)"
 
 
 def _qualified_count(count: int, unknown: int) -> object:

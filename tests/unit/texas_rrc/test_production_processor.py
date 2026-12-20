@@ -20,7 +20,12 @@ class TestProductionProcessorInit:
         assert proc.validator is not None
 
     def test_unit_conversions(self):
-        assert ProductionProcessor.UNIT_CONVERSIONS["mcf_to_boe"] == 0.1714
+        # PRO-116: the gas-to-BOE factor 0.1714 has no basis in the repository.
+        assert "mcf_to_boe" not in ProductionProcessor.UNIT_CONVERSIONS
+        assert ProductionProcessor.UNIT_CONVERSIONS == {
+            "mcf_to_mmcf": 0.001,
+            "bbl_to_mbbl": 0.001,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +119,9 @@ class TestProcessRecord:
         result = proc._process_record(record)
         assert result["oil_production"] == 100.0
         assert result["gas_production"] == 500.0
-        assert result["boe_total"] == 100.0 + 500.0 * 0.1714
+        # PRO-116: gas BOE is not evaluated (no basis named for 0.1714).
+        assert result["boe_total"] is None
+        assert result["boe_status"] == ProductionProcessor.BOE_NOT_EVALUATED
 
     def test_zero_gas(self):
         proc = ProductionProcessor()

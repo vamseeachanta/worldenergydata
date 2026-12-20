@@ -642,9 +642,15 @@ class CashflowEngine:
             )
         drilling_capex_mm = self.calculate_drilling_capex(drilling_monthly, rig_rate_mm)
 
-        if self.fiscal_terms is not None or oil_prices_by_marker is not None:
-            if production_monthly["YEAR_MONTH"].astype(str).duplicated().any():
-                raise CashflowError("Duplicate production months in fiscal cashflow")
+        # The month-keyed dict below keeps only the last row of a repeated
+        # month, so the earlier rows' oil would leave revenue without a message.
+        repeated = production_monthly["YEAR_MONTH"].astype(str).duplicated(keep=False)
+        if repeated.any():
+            raise CashflowError(
+                f"Duplicate production months in cashflow: {int(repeated.sum())} "
+                f"rows share {production_monthly.loc[repeated, 'YEAR_MONTH'].nunique()}"
+                " month(s); aggregate them to one row per month first"
+            )
 
         # Convert production to dict (ensure string keys)
         prod_dict = {
@@ -688,6 +694,16 @@ class CashflowEngine:
         # (``completions_monthly`` in the timeline); without one it is not
         # computed and the omission is recorded in ``self.cost_notes``.
         self.cost_notes = []
+        if self.fiscal_terms is None and oil_prices_by_marker is None:
+            unpriced = sorted(m for m in prod_dict if m not in wti_prices)
+            if unpriced:
+                note = (
+                    f"{len(unpriced)} production month(s) have no WTI price and "
+                    "are priced at the default 75.0 USD/BBL, first "
+                    f"{unpriced[0]}"
+                )
+                self.cost_notes.append(note)
+                logger.warning(note)
         producing_mask = production_monthly["MONTHLY_OIL_BBL"].fillna(0) > 0
         if "MONTHLY_GAS_MCF" in production_monthly:
             producing_mask |= production_monthly["MONTHLY_GAS_MCF"].fillna(0) > 0

@@ -33,9 +33,10 @@ def _two_field_index() -> str:
 
 
 def test_index_cumulative_boe_states_fields_left_out_of_total() -> None:
-    # Main printed "2,025" as if the total covered both fields.
+    # Main printed "2,025" as if the total covered both fields. Since PRO-116 a
+    # partial sum is not shown; the metric says how many fields lack BOE.
     value = _metric(_two_field_index(), "Cumulative BOE")
-    assert value == "2,025 (total over 1 of 2 fields; 1 without data)"
+    assert value == "Not available (1 of 2 fields without data)"
 
 
 def test_index_active_fields_counts_unknown_well_status() -> None:

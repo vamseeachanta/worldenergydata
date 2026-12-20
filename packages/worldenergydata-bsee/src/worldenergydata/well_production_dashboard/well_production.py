@@ -185,8 +185,35 @@ class WellMetrics:
         )
 
 
+def _rollup_row_issues(well_data: pd.DataFrame) -> Dict[str, Any]:
+    """Count rows a by-date rollup drops (no date) or repeats (well-date)."""
+    no_date = well_data["date"].isna()
+    issues: Dict[str, Any] = {"missing_date_rows": int(no_date.sum())}
+    if "oil_production" in well_data:
+        issues["missing_date_oil"] = float(
+            pd.to_numeric(
+                well_data.loc[no_date, "oil_production"], errors="coerce"
+            ).sum()
+        )
+    if "well_id" in well_data:
+        repeated = well_data.duplicated(["well_id", "date"])
+        issues["duplicate_well_date_rows"] = int(repeated.sum())
+    if any(
+        issues[k]
+        for k in ("missing_date_rows", "duplicate_well_date_rows")
+        if k in issues
+    ):
+        logger.warning("Field rollup row issues: %s", issues)
+    return issues
+
+
 class FieldAggregator:
-    """Aggregates well data to field level."""
+    """Aggregates well data to field level.
+
+    Rows with no date are excluded by the by-date group-by and repeated
+    well-date rows are summed twice; both are counted beside the result in
+    ``result.attrs["row_issues"]``.
+    """
 
     @staticmethod
     def aggregate_field_data(well_data: pd.DataFrame, field_name: str) -> pd.DataFrame:
@@ -221,7 +248,9 @@ class FieldAggregator:
         field_data["total_oil"] = field_data["oil_production"]
         field_data["total_gas"] = field_data["gas_production"]
 
-        return field_data.reset_index()
+        result = field_data.reset_index()
+        result.attrs["row_issues"] = _rollup_row_issues(well_data)
+        return result
 
     def aggregate_field_production(self, field_name: str) -> pd.DataFrame:
         """Backward-compatible field production aggregation helper."""
@@ -272,7 +301,9 @@ class FieldAggregator:
         rollup["total_production"] = rollup["oil_production_sum"]
         rollup["field"] = field_name
 
-        return rollup.reset_index()
+        result = rollup.reset_index()
+        result.attrs["row_issues"] = _rollup_row_issues(well_data)
+        return result
 
     @staticmethod
     def compare_fields(
@@ -729,7 +760,9 @@ class WellProductionDashboard(DashboardBuilder):
             npv = 0
 
         metrics = WellMetrics.calculate_economic_indicators(
-            revenue=total_revenue, opex=total_opex, capex=0  # Would need capex data
+            revenue=total_revenue,
+            opex=total_opex,
+            capex=0,  # Would need capex data
         )
 
         # No CAPEX figure is supplied: payback and ROI computed against an

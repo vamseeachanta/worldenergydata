@@ -44,6 +44,7 @@ import pandas as pd
 
 from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
     load_ogor_bin,
+    parse_ogor_numeric,
 )
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.private_data import fdas_v30_dir
@@ -154,22 +155,24 @@ def _read_ogor_volume(raw: pd.DataFrame, vol_col: str) -> pd.DataFrame:
     """Project a raw OGOR-A frame to ``FIELD_NAME_CODE/PRODUCTION_DATE/VOL``.
 
     ``vol_col`` is the volume column to extract (``MON_O_PROD_VOL`` for oil,
-    ``MON_G_PROD_VOL`` for gas).  Quotes/whitespace are stripped; non-numeric
+    ``MON_G_PROD_VOL`` for gas).  Quotes/whitespace are stripped; blank
     volumes become ``0.0``; ``PRODUCTION_DATE`` is coerced to numeric YYYYMM.
+    An unparseable volume (for example ``"1,234"``) also becomes ``0.0`` but
+    is counted in ``frame.attrs["unparsed_volume_rows"]``.
     """
-    return pd.DataFrame(
+    volume, unparsed = parse_ogor_numeric(raw[vol_col])
+    frame = pd.DataFrame(
         {
             "FIELD_NAME_CODE": raw["BOEM_FIELD"]
             .astype(str)
             .str.replace('"', "", regex=False)
             .str.strip(),
             "PRODUCTION_DATE": pd.to_numeric(raw["PRODUCTION_DATE"], errors="coerce"),
-            "VOL": pd.to_numeric(
-                raw[vol_col].astype(str).str.replace('"', "", regex=False).str.strip(),
-                errors="coerce",
-            ).fillna(0.0),
+            "VOL": volume.fillna(0.0).astype(float),
         }
     )
+    frame.attrs["unparsed_volume_rows"] = unparsed
+    return frame
 
 
 def _build_field_revenue(
@@ -191,10 +194,16 @@ def _build_field_revenue(
     ``BOEM_FIELD`` and divided by 1e6.  Records whose month is absent from the
     price deck are dropped and logged (never fabricated).  Returns a frame with
     ``[FIELD_NAME_CODE, out_col]``, empty (typed) when nothing is priced.
+
+    Excluded rows are counted beside the result in ``attrs["rows_excluded"]``:
+    ``unpriced_rows``/``unpriced_volume`` (month absent from the deck or
+    unreadable) and ``unparsed_volume_rows`` (volume text that is not a
+    number, priced as zero).
     """
     frames = []
     loaded, missing = 0, 0
     dropped_rows, dropped_vol = 0, 0.0
+    unparsed_rows = 0
     for year in range(start_year, end_year + 1):
         path = data_dir / f"ogora{year}delimit.bin"
         if not path.exists():
@@ -206,6 +215,7 @@ def _build_field_revenue(
             continue
 
         work = _read_ogor_volume(raw, vol_col)
+        unparsed_rows += work.attrs.get("unparsed_volume_rows", 0)
         work["PRICE"] = work["PRODUCTION_DATE"].map(
             lambda d: prices.get(int(d)) if pd.notna(d) else None
         )
@@ -232,13 +242,28 @@ def _build_field_revenue(
             vol_unit,
         )
 
+    if unparsed_rows:
+        logger.warning(
+            "%d OGOR rows have an unparseable %s; priced as zero (counted).",
+            unparsed_rows,
+            vol_col,
+        )
+    excluded = {
+        "unpriced_rows": dropped_rows,
+        "unpriced_volume": dropped_vol,
+        "unparsed_volume_rows": unparsed_rows,
+        "volume_unit": vol_unit,
+    }
+
     if not frames:
         logger.warning(
             "No priced OGOR production loaded from %s (%d years missing/empty)",
             data_dir,
             missing,
         )
-        return pd.DataFrame(columns=out_columns)
+        empty = pd.DataFrame(columns=out_columns)
+        empty.attrs["rows_excluded"] = excluded
+        return empty
 
     combined = pd.concat(frames, ignore_index=True)
     grouped = (
@@ -256,7 +281,9 @@ def _build_field_revenue(
         missing,
         float(grouped[out_col].sum()),
     )
-    return grouped[out_columns]
+    result = grouped[out_columns]
+    result.attrs["rows_excluded"] = excluded
+    return result
 
 
 def build_field_oil_revenue(
@@ -388,6 +415,12 @@ def apply_field_revenue(
     -------
     pd.DataFrame
         Copy of ``result_df`` with a ``GROSS_OIL_REVENUE_MM_USD`` column.
+
+    Raises
+    ------
+    pandas.errors.MergeError
+        ``revenue_df`` holds two rows for one field code, which would
+        duplicate that field's result row and its totals.
     """
     out = result_df.copy()
     if "FIELD_CODE" not in out.columns:
@@ -408,6 +441,7 @@ def apply_field_revenue(
         how="left",
         left_on="_join_code",
         right_on="FIELD_NAME_CODE",
+        validate="many_to_one",
     )
     merged = merged.drop(columns=["_join_code", "FIELD_NAME_CODE"])
     return merged
@@ -433,7 +467,8 @@ def apply_field_gas_revenue(
     Requires :func:`apply_field_revenue` to have already added the oil column;
     if it is absent, the total is all ``NaN`` and a warning is logged.
 
-    ``result_df`` is not mutated.
+    ``result_df`` is not mutated.  A ``gas_df`` with two rows for one field
+    code raises ``pandas.errors.MergeError`` instead of duplicating rows.
     """
     out = result_df.copy()
     if "FIELD_CODE" not in out.columns:
@@ -453,6 +488,7 @@ def apply_field_gas_revenue(
             how="left",
             left_on="_join_code",
             right_on="FIELD_NAME_CODE",
+            validate="many_to_one",
         ).drop(columns=["_join_code", "FIELD_NAME_CODE"])
 
     if "GROSS_OIL_REVENUE_MM_USD" not in out.columns:

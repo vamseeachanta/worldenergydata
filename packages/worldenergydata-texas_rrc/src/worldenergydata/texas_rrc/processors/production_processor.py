@@ -20,6 +20,12 @@ from ..validators import TexasDataValidator
 logger = logging.getLogger(__name__)
 
 
+def _sum_unless_not_evaluated(values: pd.Series) -> float:
+    """Sum a BOE column; one not-evaluated (NaN) member makes the total NaN."""
+    # Records carry None for a not-evaluated BOE; coerce it to NaN first.
+    return pd.to_numeric(values, errors="coerce").sum(skipna=False)
+
+
 class ProductionProcessor:
     """
     Processor for Texas RRC production data.
@@ -32,12 +38,22 @@ class ProductionProcessor:
     - Pandas DataFrame support
     """
 
-    # Unit conversion factors
+    # Unit conversion factors. Each is a decimal prefix change, so its basis
+    # is the unit definition itself.
     UNIT_CONVERSIONS = {
         "mcf_to_mmcf": 0.001,  # MCF to MMCF
         "bbl_to_mbbl": 0.001,  # Barrels to thousand barrels
-        "mcf_to_boe": 0.1714,  # MCF gas to BOE (barrel oil equivalent)
     }
+
+    # PRO-116 (#2506): main multiplied gas MCF by 0.1714 to give BOE. No source,
+    # comment, document or test in the repository names the basis of 0.1714
+    # (agent-pack section 3 records it as UNVERIFIED), so gas is not converted.
+    # A BOE that would include gas is NaN (None in records) and carries this
+    # status; oil barrels count as BOE on their own (1 bbl = 1 BOE).
+    BOE_NOT_EVALUATED = (
+        "not evaluated: the basis of a gas MCF to BOE factor is not "
+        "established in the repository (PRO-116)"
+    )
 
     # Column name mappings for common PDQ formats
     COLUMN_MAPPINGS = {
@@ -168,9 +184,10 @@ class ProductionProcessor:
         oil_col = "oil_production" if "oil_production" in result.columns else None
 
         if gas_col and oil_col:
-            result["boe_total"] = (
-                result[oil_col] + result[gas_col] * self.UNIT_CONVERSIONS["mcf_to_boe"]
-            )
+            has_gas = result[gas_col] != 0
+            result["boe_total"] = result[oil_col].where(~has_gas)
+            if has_gas.any():
+                result.attrs["boe_status"] = self.BOE_NOT_EVALUATED
         elif oil_col:
             result["boe_total"] = result[oil_col]
         else:
@@ -359,8 +376,8 @@ class ProductionProcessor:
         gas_prod = processed.get("gas_production", 0) or 0
         oil_prod = processed.get("oil_production", 0) or 0
         if gas_prod > 0:
-            boe_from_gas = gas_prod * self.UNIT_CONVERSIONS["mcf_to_boe"]
-            processed["boe_total"] = oil_prod + boe_from_gas
+            processed["boe_total"] = None
+            processed["boe_status"] = self.BOE_NOT_EVALUATED
         else:
             processed["boe_total"] = oil_prod
 
@@ -433,7 +450,7 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
         }
 
         # Filter to columns that exist
@@ -478,7 +495,7 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
         }
 
         # Filter to columns that exist
@@ -514,7 +531,7 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
         }
 
         # Filter to columns that exist
@@ -575,7 +592,7 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
         }
 
         # Filter to columns that exist

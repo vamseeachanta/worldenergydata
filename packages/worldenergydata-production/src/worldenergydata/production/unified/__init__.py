@@ -101,6 +101,7 @@ class UnifiedProductionClient:
             summary=summary,
             sources_used=sources_used,
             coverage_gaps=gaps,
+            row_issues=list(normalised.attrs.get("row_issues", [])),
         )
 
     def list_regions(self) -> List[str]:

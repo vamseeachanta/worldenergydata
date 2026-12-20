@@ -207,14 +207,16 @@ def stats(
 
         try:
             with db_manager.session() as session:
-                # Build base query with optional source filter
-                base_query = session.query(Incident)
-                if source != "all":
-                    source_enum = get_source_enum(source)
-                    if source_enum:
-                        base_query = base_query.filter(
-                            Incident.source_agency == source_enum
-                        )
+                # Every figure below uses the same source filter, so a
+                # --source table never mixes in other sources' rows (#2511).
+                source_enum = get_source_enum(source) if source != "all" else None
+
+                def scoped(query):
+                    if source_enum is None:
+                        return query
+                    return query.filter(Incident.source_agency == source_enum)
+
+                base_query = scoped(session.query(Incident))
 
                 # Get total count
                 total_count = base_query.count()
@@ -247,12 +249,12 @@ def stats(
 
                 # Date range
                 min_date = (
-                    session.query(func.min(Incident.incident_date))
+                    scoped(session.query(func.min(Incident.incident_date)))
                     .filter(Incident.incident_date.isnot(None))
                     .scalar()
                 )
                 max_date = (
-                    session.query(func.max(Incident.incident_date))
+                    scoped(session.query(func.max(Incident.incident_date)))
                     .filter(Incident.incident_date.isnot(None))
                     .scalar()
                 )
@@ -262,8 +264,10 @@ def stats(
 
                 # Count by source
                 source_counts = (
-                    session.query(
-                        Incident.source_agency, func.count(Incident.incident_id)
+                    scoped(
+                        session.query(
+                            Incident.source_agency, func.count(Incident.incident_id)
+                        )
                     )
                     .group_by(Incident.source_agency)
                     .all()
@@ -281,8 +285,10 @@ def stats(
 
                 # Incident type distribution
                 type_counts = (
-                    session.query(
-                        Incident.incident_type, func.count(Incident.incident_id)
+                    scoped(
+                        session.query(
+                            Incident.incident_type, func.count(Incident.incident_id)
+                        )
                     )
                     .group_by(Incident.incident_type)
                     .order_by(func.count(Incident.incident_id).desc())
@@ -305,7 +311,7 @@ def stats(
 
                 # Records with GPS coordinates
                 incidents_with_location = (
-                    session.query(Incident)
+                    scoped(session.query(Incident))
                     .join(Location, Incident.location_id == Location.location_id)
                     .filter(
                         Location.latitude.isnot(None), Location.longitude.isnot(None)
@@ -326,7 +332,7 @@ def stats(
 
                 # Average data quality score
                 avg_quality = (
-                    session.query(func.avg(Incident.data_quality_score))
+                    scoped(session.query(func.avg(Incident.data_quality_score)))
                     .filter(Incident.data_quality_score.isnot(None))
                     .scalar()
                 )
@@ -341,7 +347,9 @@ def stats(
 
                     # Unique vessels
                     unique_vessels = (
-                        session.query(func.count(func.distinct(Incident.vessel_id)))
+                        scoped(
+                            session.query(func.count(func.distinct(Incident.vessel_id)))
+                        )
                         .filter(Incident.vessel_id.isnot(None))
                         .scalar()
                         or 0
@@ -350,7 +358,11 @@ def stats(
 
                     # Unique companies
                     unique_companies = (
-                        session.query(func.count(func.distinct(Incident.company_id)))
+                        scoped(
+                            session.query(
+                                func.count(func.distinct(Incident.company_id))
+                            )
+                        )
                         .filter(Incident.company_id.isnot(None))
                         .scalar()
                         or 0
@@ -359,18 +371,21 @@ def stats(
 
                     # Total fatalities
                     total_fatalities = (
-                        session.query(func.sum(Incident.fatalities)).scalar() or 0
+                        scoped(session.query(func.sum(Incident.fatalities))).scalar()
+                        or 0
                     )
                     table.add_row("Total Fatalities", f"{int(total_fatalities):,}")
 
                     # Total injuries
                     total_injuries = (
-                        session.query(func.sum(Incident.injuries)).scalar() or 0
+                        scoped(session.query(func.sum(Incident.injuries))).scalar() or 0
                     )
                     table.add_row("Total Injuries", f"{int(total_injuries):,}")
 
                     # Last updated record
-                    last_updated = session.query(func.max(Incident.updated_at)).scalar()
+                    last_updated = scoped(
+                        session.query(func.max(Incident.updated_at))
+                    ).scalar()
                     if last_updated:
                         table.add_row(
                             "Last Updated", last_updated.strftime("%Y-%m-%d %H:%M")

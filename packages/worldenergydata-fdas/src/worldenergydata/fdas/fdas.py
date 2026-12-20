@@ -28,6 +28,7 @@ TOP_LEVEL_KEYS = {
     "fdas",
 }
 _ANALYSIS = {"type", "flag"}
+_FIELD = {"name", "development_system"}
 _CASHFLOW = {"source", "file", "period", "discount_rate"}
 _SENSITIVITY = {
     "base_capex",
@@ -73,9 +74,11 @@ class FDAS:
         """Refuse a key the router does not read (#2506).
 
         ``cashflow.discount_rat`` used to leave the NPV at the 0.10 default.
-        ``field`` and ``meta`` are labels copied to the output and stay open.
+        ``field`` is a label copied to the output; an unknown key in it is
+        refused as well. The engine checks ``meta`` and ``file_management``.
         """
         refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "fdas analysis")
+        refuse_unknown_keys(cfg.get("field"), _FIELD, "fdas field")
         refuse_unknown_keys(cfg.get("cashflow"), _CASHFLOW, "fdas cashflow")
         refuse_unknown_keys(cfg.get("sensitivity"), _SENSITIVITY, "fdas sensitivity")
 

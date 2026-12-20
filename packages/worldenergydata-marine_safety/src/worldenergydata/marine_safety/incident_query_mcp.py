@@ -93,8 +93,7 @@ SOURCE_LICENCES: dict[str, dict[str, str]] = {
         publisher="Transportation Safety Board of Canada (TSB)",
         licence="Open Government Licence - Canada",
         attribution=(
-            "Contains information licensed under the Open Government "
-            "Licence - Canada."
+            "Contains information licensed under the Open Government Licence - Canada."
         ),
     ),
     "ntsb": dict(
@@ -247,16 +246,39 @@ def load_snapshot(csv_path: Path) -> tuple[list[dict], dict]:
     rows = list(csv.DictReader(io.StringIO(text)))
     held = set(meta.get("sources", {}))
     fake = synthetic_ids()
+    seen: set[tuple[str, str]] = set()
+    per_source: Counter = Counter()
     for row in rows:
         if row["source"] not in held:
             raise SnapshotUnavailableError(
                 f"snapshot row of source {row['source']!r} has no sidecar entry"
             )
-        if (row["source"], row["incident_id"]) in fake:
+        key = (row["source"], row["incident_id"])
+        if key in fake:
             raise SnapshotUnavailableError(
                 f"snapshot holds synthetic record {row['incident_id']}; rebuild it"
             )
+        # A repeated record would be counted twice in every total (#2511).
+        if key in seen:
+            raise SnapshotUnavailableError(
+                f"snapshot repeats {row['source']} record {row['incident_id']}; "
+                "rebuild it"
+            )
+        seen.add(key)
+        per_source[row["source"]] += 1
+        if not row["year"].isdigit() or row["year"] != row["date"][:4]:
+            raise SnapshotUnavailableError(
+                f"snapshot record {row['incident_id']} has year {row['year']!r} "
+                f"for date {row['date']!r}; rebuild it"
+            )
         row["year"] = int(row["year"])
+    for source, entry in meta.get("sources", {}).items():
+        expected = entry.get("records_held")
+        if expected is not None and per_source[source] != int(expected):
+            raise SnapshotUnavailableError(
+                f"snapshot holds {per_source[source]} {source} rows; its sidecar "
+                f"records {expected}; rebuild it"
+            )
     return rows, meta
 
 

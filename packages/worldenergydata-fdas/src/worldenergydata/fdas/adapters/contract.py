@@ -120,9 +120,17 @@ def to_fdas_production(
         }
     )
     for src, dst in _UNIFIED_TO_FDAS.items():
-        out[dst] = (
-            pd.to_numeric(unified_df[src], errors="coerce").astype("float64").values
-        )
+        parsed = pd.to_numeric(unified_df[src], errors="coerce")
+        # A blank volume stays NaN (absent); a value that is present but not a
+        # number ("1,234", "n/a") must not become NaN and leave the totals.
+        bad = parsed.isna() & unified_df[src].notna()
+        if bad.any():
+            raise FdasContractError(
+                f"{src} is not a number in {int(bad.sum())} row(s), first "
+                f"{unified_df[src][bad].iloc[0]!r}; text and thousands "
+                "separators are not parsed"
+            )
+        out[dst] = parsed.astype("float64").values
     # column order + membership pinned to the contract
     return out[list(FDAS_PRODUCTION_COLUMNS)]
 

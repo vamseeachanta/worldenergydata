@@ -343,6 +343,9 @@ class PHMSAImporter:
         """
         total_records = 0
         files_processed = 0
+        # Manifest files that were missing or unreadable; their rows are absent
+        # from every count below, so they are named in the result (#2511).
+        files_unread: list[dict[str, str]] = []
 
         for filename, sheet_name, pipeline_type, era in FILE_MANIFEST:
             if self.pipeline_types and pipeline_type not in self.pipeline_types:
@@ -351,6 +354,7 @@ class PHMSAImporter:
             filepath = self.data_dir / filename
             if not filepath.exists():
                 logger.warning("File not found, skipping: %s", filepath)
+                files_unread.append({"file": filename, "reason": "not found"})
                 continue
 
             logger.info(
@@ -373,6 +377,9 @@ class PHMSAImporter:
                 )
             except (OSError, ValueError, ImportError) as exc:
                 logger.error("Failed to read %s: %s", filename, exc)
+                files_unread.append(
+                    {"file": filename, "reason": f"unreadable ({type(exc).__name__})"}
+                )
                 continue
 
             files_processed += 1
@@ -405,6 +412,7 @@ class PHMSAImporter:
             "error_count": self.error_count,
             "total_records": total_records,
             "files_processed": files_processed,
+            "files_unread": files_unread,
             "missing_source_columns": sorted(self.missing_source_columns),
             "unit_assumptions": dict(IMPORT_UNIT_ASSUMPTIONS),
             "validation_errors": list(self.validation_errors),

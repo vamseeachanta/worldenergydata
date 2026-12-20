@@ -220,6 +220,14 @@ class BoemLeaseSource:
     def missing_members(self) -> list[str]:
         return [m for m in MEMBER_COLUMNS if self.rows(m) is None]
 
+    def rows_without_lease(self, member: str) -> int:
+        """Records of ``member`` with a blank LEASE_NUMBER, which no lease indexes."""
+        return sum(
+            1
+            for row in self.rows(member) or []
+            if not row.values.get("LEASE_NUMBER", "").strip()
+        )
+
     def by_lease(self, member: str) -> dict[str, list[SourceRow]]:
         if member not in self._by_lease:
             index: dict[str, list[SourceRow]] = defaultdict(list)

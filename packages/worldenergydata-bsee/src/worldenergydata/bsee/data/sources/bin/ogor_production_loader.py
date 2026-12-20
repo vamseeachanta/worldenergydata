@@ -57,6 +57,7 @@ OGOR_COLUMN_NAMES = [
 ]
 
 _N_COLS = len(OGOR_COLUMN_NAMES)
+_BLANK_TOKENS = frozenset({"", "nan", "none", "<na>", "null"})
 _DEFAULT_SUBDIR = "historical_production_yearly"
 
 
@@ -120,6 +121,26 @@ def load_ogor_bin(path: Path) -> pd.DataFrame:
     return df
 
 
+def parse_ogor_numeric(series: pd.Series) -> tuple[pd.Series, int]:
+    """Parse an OGOR numeric column; return values and the unparseable count.
+
+    Quotes and surrounding whitespace are stripped.  A blank or null cell is a
+    missing value.  Any other text that is not a number (for example a value
+    with a thousands separator such as ``"1,234"``, which the BSEE OGOR-A
+    field definitions do not document) is counted as unparseable rather than
+    silently read as a number or as zero.  Both kinds are returned as NaN.
+    """
+    cleaned = series.map(
+        lambda v: v.replace('"', "").strip() if isinstance(v, str) else v
+    )
+    blank = cleaned.isna() | cleaned.map(
+        lambda v: isinstance(v, str) and v.lower() in _BLANK_TOKENS
+    ).astype(bool)
+    values = pd.to_numeric(cleaned.mask(blank), errors="coerce")
+    unparsed = int((values.isna() & ~blank).sum())
+    return values, unparsed
+
+
 def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
     """Adapt raw OGOR-A columns to the AllFieldsRunner input schema.
 
@@ -127,6 +148,12 @@ def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
     ``FIELD_NAME_CODE``, ``LEASE_NUMBER``, ``API_WELL_NUMBER``,
     ``PROD_YEAR``, ``MON_O_PROD_VOL``, ``MON_G_PROD_VOL``,
     ``MON_WTR_PROD_VOL``, ``DAYS_ON_PROD``, ``OPERATOR``.
+
+    Unparseable values are counted beside the result in
+    ``out.attrs["unparsed_values"]`` (``{column: rows}``): an unreadable
+    ``PRODUCTION_DATE`` leaves ``PROD_YEAR`` null, and an unparseable volume
+    is read as 0.0 so the total excludes it.  The total is therefore short
+    by the excluded volume, which the count makes visible.
     """
     out_cols = [
         "FIELD_NAME_CODE",
@@ -164,18 +191,32 @@ def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
         df["API_WELL_NUMBER"].astype(str).str.replace('"', "", regex=False).str.strip()
     )
 
-    # Production year from YYYYMM integer.
-    prod_date = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
+    unparsed: dict[str, int] = {}
+
+    # Production year from YYYYMM integer; a month outside 01..12 is unreadable.
+    prod_date, bad_dates = parse_ogor_numeric(df["PRODUCTION_DATE"])
+    bad_month = prod_date.notna() & ~(prod_date % 100).between(1, 12)
+    bad_dates += int(bad_month.sum())
+    prod_date = prod_date.mask(bad_month)
     out["PROD_YEAR"] = (prod_date // 100).astype("Int64")
+    if bad_dates:
+        unparsed["PRODUCTION_DATE"] = bad_dates
 
-    # Volumes and days — numeric, NaN -> 0.
+    # Volumes and days — numeric; blank -> 0, unparseable -> 0 and counted.
     for col in ("MON_O_PROD_VOL", "MON_G_PROD_VOL", "MON_WTR_PROD_VOL", "DAYS_ON_PROD"):
-        out[col] = pd.to_numeric(
-            df[col].astype(str).str.replace('"', "", regex=False).str.strip(),
-            errors="coerce",
-        ).fillna(0.0)
+        values, bad = parse_ogor_numeric(df[col])
+        out[col] = values.fillna(0.0).astype(float)
+        if bad:
+            unparsed[col] = bad
 
-    return out[out_cols]
+    result = out[out_cols]
+    result.attrs["unparsed_values"] = unparsed
+    if unparsed:
+        logger.warning(
+            "OGOR rows with unparseable values (counted, excluded from totals): %s",
+            unparsed,
+        )
+    return result
 
 
 def load_all_fields_production(
@@ -206,6 +247,7 @@ def load_all_fields_production(
 
     frames = []
     loaded, missing = 0, 0
+    unparsed: dict[str, int] = {}
     for year in range(start_year, end_year + 1):
         path = data_dir / f"ogora{year}delimit.bin"
         if not path.exists():
@@ -215,7 +257,10 @@ def load_all_fields_production(
         if raw.empty:
             missing += 1
             continue
-        frames.append(to_runner_schema(raw))
+        frame = to_runner_schema(raw)
+        for col, count in frame.attrs.get("unparsed_values", {}).items():
+            unparsed[col] = unparsed.get(col, 0) + count
+        frames.append(frame)
         loaded += 1
 
     if not frames:
@@ -223,6 +268,7 @@ def load_all_fields_production(
         return to_runner_schema(pd.DataFrame())
 
     result = pd.concat(frames, ignore_index=True)
+    result.attrs["unparsed_values"] = unparsed
     logger.info(
         "Loaded %d OGOR years (%d missing/empty) from %s — %d rows. "
         "Note: ~1 row/file lost to source header-corruption.",
