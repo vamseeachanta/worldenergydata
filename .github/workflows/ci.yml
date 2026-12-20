@@ -139,8 +139,7 @@ jobs:
   # while preserving the x64 and fork-isolation policy. The defaults are
   # (selector scripts/ci/select_test_targets.py, uv sync --all-extras, quarantine
   # scripts/ci/quarantine.txt, python-setup uv, max-parallel 10). The test
-  # runner sets WED_FAST_GATE=1 so tests/conftest.py skips repo-wide
-  # artifact-currency tests (they run in the daily Main full run).
+  # runner sets WED_FAST_GATE=1. It includes selected artifact checks.
   # pytest-xdist comes pinned from the test extra into the job's own .venv and
   # pytest runs from it with --no-sync. A `uv run --with` overlay would live in the
   # runner's shared uv cache (builds-v0/.tmp*), where other jobs can remove it
@@ -256,8 +255,14 @@ jobs:
             *) exit "$status" ;;
           esac
 
-      - name: Install uv for scoped typing
+      - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-dependency-glob: "uv.lock"
 
       - name: Check typed common modules
         env:
@@ -270,15 +275,6 @@ jobs:
             packages/worldenergydata-core/src/worldenergydata/common/logging.py \
             packages/worldenergydata-core/src/worldenergydata/common/types.py \
             examples/typed_common.py
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
-        with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
 
       - name: Run Black, isort and flake8 (versions pinned by uv.lock)
         # No project install: the formatters run from uv's tool cache at the
