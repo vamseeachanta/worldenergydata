@@ -192,9 +192,9 @@ class TestSchedulerIndexMatchesConfig:
     def test_scheduler_owners_are_packages(self):
         owners = {module for module, _ in _module_index_scheduler_rows().values()}
         not_packages = owners - _source_packages()
-        assert not not_packages, (
-            f"Scheduler table names owners that are not packages: {not_packages}"
-        )
+        assert (
+            not not_packages
+        ), f"Scheduler table names owners that are not packages: {not_packages}"
 
     def test_manifest_scheduler_matches_config(self):
         enabled_owners = {
@@ -224,16 +224,18 @@ class TestIndexCoversSourcePackages:
 
     def test_every_indexed_module_is_a_package(self):
         not_packages = _module_index_modules() - _source_packages()
-        assert not not_packages, (
-            f"MODULE_INDEX.md lists names that are not packages: {sorted(not_packages)}"
-        )
+        assert (
+            not not_packages
+        ), f"MODULE_INDEX.md lists names that are not packages: {sorted(not_packages)}"
 
     def test_manifest_ids_are_indexed_packages(self):
         ids = {m["id"] for m in _load_manifest().get("modules", [])}
         stray = ids - _DATASET_ONLY_MANIFEST_IDS - _module_index_modules()
         assert not stray, f"Manifest ids missing from MODULE_INDEX.md: {sorted(stray)}"
         not_packages = ids - _DATASET_ONLY_MANIFEST_IDS - _source_packages()
-        assert not not_packages, f"Manifest ids that are not packages: {sorted(not_packages)}"
+        assert (
+            not not_packages
+        ), f"Manifest ids that are not packages: {sorted(not_packages)}"
 
 
 class TestCliInfoListsAllRegisteredSubapps:
