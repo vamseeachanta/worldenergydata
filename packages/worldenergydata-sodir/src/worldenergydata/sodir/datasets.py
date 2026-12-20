@@ -339,6 +339,12 @@ class DatasetGenerator:
                 # PRO-116 (#2506): main gave oil + gas / 6000. Neither column
                 # declares a unit, and no repository source names the unit the
                 # 6000 assumes, so BOE is not evaluated (NaN) and says why.
+                # PRO-127 (#2515): no code fills these columns from the Sodir
+                # columns prfPrdOilNetMillSm3 / prfPrdGasNetBillSm3 (the monthly
+                # loader and feature service read those into other names);
+                # callers supply them without a unit, so the Sodir rule
+                # (1,000 Sm3 gas = 1 Sm3 o.e.) cannot be applied and the
+                # refusal stays.
                 df["boe_production"] = float("nan")
                 df.attrs["boe_status"] = BOE_NOT_EVALUATED
 

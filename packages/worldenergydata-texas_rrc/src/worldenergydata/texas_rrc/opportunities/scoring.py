@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING
 from worldenergydata.texas_rrc.opportunities.architecture import (
     classify_architecture_signal,
 )
@@ -43,6 +44,7 @@ OUTPUT_COLUMNS = [
     "recommended_followup",
     "cumulative_boe",
     "production_per_well_boe",
+    "boe_basis",
     "remaining_activity_score",
     "active_well_count",
     "well_count",
@@ -67,6 +69,9 @@ def build_field_opportunity_rankings(inputs: FieldOpportunityInputs) -> pd.DataF
         return pd.DataFrame(columns=OUTPUT_COLUMNS)
     frame = inputs.field_atlas_summary.copy().reset_index(drop=True)
     frame = frame.where(pd.notna(frame), None)
+    # PRO-127 (#2515): BOE values come from the production atlas, gas at
+    # 6 Mcf/boe; the basis travels beside them.
+    frame["boe_basis"] = BOE_BASIS_REPORTING
     frame["production_scale_component_score"] = _rank_score(frame["cumulative_boe"])
     frame["remaining_activity_component_score"] = _clipped_number(
         frame.get("remaining_activity_score")

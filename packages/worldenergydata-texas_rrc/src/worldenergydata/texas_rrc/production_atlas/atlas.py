@@ -9,6 +9,7 @@ from typing import Iterable
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
 from worldenergydata.texas_rrc.data.loaders.pdq_loader import PDQLoader
 from worldenergydata.texas_rrc.district_inputs import require_district_names
 from worldenergydata.texas_rrc.processors.production_processor import (
@@ -16,10 +17,10 @@ from worldenergydata.texas_rrc.processors.production_processor import (
 )
 from worldenergydata.texas_rrc.validators import TexasDataValidator
 
-# PRO-116 (#2506): gas is not converted to BOE because the repository names no
-# basis for a gas factor (see ProductionProcessor.BOE_NOT_EVALUATED). A BOE value
-# that would include gas is NaN; months, activity and peaks use reported volumes.
-BOE_NOT_EVALUATED = ProductionProcessor.BOE_NOT_EVALUATED
+# PRO-127 (#2515): gas is in Mcf (see ProductionProcessor.BOE_BASIS). BOE is
+# oil + condensate bbl + gas Mcf / MCF_PER_BOE_REPORTING, and every atlas row
+# carries the basis in ``boe_basis``. The not-evaluated handling added by
+# PRO-116 stays for a row whose BOE is missing.
 HYDROCARBON_COLUMNS = ("oil_bbl", "gas_mcf", "condensate_bbl")
 VALID_DISTRICTS = set(TexasDataValidator.VALID_DISTRICTS)
 AGGREGATION_LEVELS = ("field", "lease", "district", "operator", "statewide")
@@ -52,6 +53,7 @@ ATLAS_COLUMNS = [
     "top_operator_name",
     "top_operator_boe",
     "top_operator_share",
+    "boe_basis",
 ]
 IDENTIFIER_COLUMNS = (
     "district",
@@ -139,8 +141,11 @@ def normalize_production_frame(
             # A normalized zero can be a placeholder for an unreported value.
             available = available & ~renamed[availability_column].isin([False])
         normalized[availability_column] = available.astype(object)
-    liquids = normalized["oil_bbl"] + normalized["condensate_bbl"]
-    normalized["boe"] = liquids.where(normalized["gas_mcf"] == 0)
+    normalized["boe"] = (
+        normalized["oil_bbl"]
+        + normalized["condensate_bbl"]
+        + normalized["gas_mcf"] / MCF_PER_BOE_REPORTING
+    )
     normalized["report_filed"] = _report_filed_values(renamed)
     normalized["source_id"] = "production_pdq"
     if not sort_rows:
@@ -686,6 +691,7 @@ def _metric_columns(
             metrics["water_bbl"], availability["water_bbl"]
         ),
         "cumulative_boe": metrics["boe"],
+        "boe_basis": BOE_BASIS_REPORTING,
     }
 
 
@@ -945,9 +951,9 @@ def _report_filed_values(frame: pd.DataFrame) -> pd.Series:
     if "report_filed" not in frame:
         return pd.Series([True] * len(frame.index), index=frame.index, dtype=object)
     filed = frame["report_filed"].map(
-        lambda value: value
-        if pd.api.types.is_bool(value)
-        else _text_value(value).upper() == "Y"
+        lambda value: (
+            value if pd.api.types.is_bool(value) else _text_value(value).upper() == "Y"
+        )
     )
     return filed.astype(object)
 
