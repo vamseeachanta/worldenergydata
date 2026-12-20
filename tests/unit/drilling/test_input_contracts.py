@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from worldenergydata.drilling import BatchDrillingEconomics, DrillCampaign, DrillingSite
+from worldenergydata.drilling.batch_economics.economics import NoBreakEvenError
 
 
 def site(well_id="W1", **changes):
@@ -217,7 +218,8 @@ def test_hand_calculated_units_and_ignored_compatibility_arguments():
     expected = dict(batch_npv=550, standalone_npv=800, batch_savings=250)
     assert calc.batch_vs_standalone_npv(model, -0.1) == expected
     assert calc.batch_vs_standalone_npv(model, 0) == expected
-    assert calc.break_even_n_wells(0, 10, 20, 1) == 1
+    with pytest.raises(NoBreakEvenError):  # was the sentinel 1 (PRO-142)
+        calc.break_even_n_wells(0, 10, 20, 1)
     assert calc.break_even_n_wells(100, 10, 20, 1) == 2
     assert calc.learning_curve_time(20, 2, 1) == 20
 
@@ -273,7 +275,7 @@ def test_ordered_wells_normalizes_site_subclasses(sequence):
 
 
 @pytest.mark.parametrize(
-    "mobilization,expected,last_position", [(0, 1, 200), (100, 2, 2)]
+    "mobilization,expected,last_position", [(0, None, 200), (100, 2, 2)]
 )
 def test_break_even_evaluates_each_position_once(
     monkeypatch, mobilization, expected, last_position
@@ -288,19 +290,30 @@ def test_break_even_evaluates_each_position_once(
 
     monkeypatch.setattr(calc, "learning_curve_time", tracked_duration)
     # Without learning, 10*20*N ties at zero mobilization; 100 USD saves at N=2.
-    assert calc.break_even_n_wells(mobilization, 10, 20, 1) == expected
+    # The tie is refused after the full search (formerly the sentinel 1, PRO-142).
+    if expected is None:
+        with pytest.raises(NoBreakEvenError):
+            calc.break_even_n_wells(mobilization, 10, 20, 1)
+    else:
+        assert calc.break_even_n_wells(mobilization, 10, 20, 1) == expected
     assert positions == list(range(1, last_position + 1))
 
 
 def test_break_even_fractional_duration_preserves_sum_semantics():
     # Without learning, every duration is 62.6 days. Built-in sum preserves
-    # the interpreter's legacy rounding: CPython 3.12 returns 1; 3.11 returns 21.
+    # the interpreter's legacy rounding: CPython 3.12 refuses; 3.11 returns 21.
     # Exact arithmetic ties: 350000 * 62.6 = 21910000 USD per well.
     expected = next(
         (n for n in range(1, 201) if 350000 * sum([62.6] * n) < n * 21910000),
-        1,
+        None,
     )
-    assert BatchDrillingEconomics().break_even_n_wells(0, 350000, 62.6, 1) == expected
+    if expected is None:  # no strict saving: refused (formerly 1, PRO-142)
+        with pytest.raises(NoBreakEvenError):
+            BatchDrillingEconomics().break_even_n_wells(0, 350000, 62.6, 1)
+    else:
+        assert (
+            BatchDrillingEconomics().break_even_n_wells(0, 350000, 62.6, 1) == expected
+        )
 
 
 def test_break_even_rejects_overflowing_duration_sum():

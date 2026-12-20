@@ -39,6 +39,11 @@ from worldenergydata.well_production_dashboard.verification_adapter import (
     DashboardVerification,
     valid_score,
 )
+from worldenergydata.well_production_dashboard.views_financial import (
+    DEFAULT_ANNUAL_DISCOUNT_RATE,
+    discount_basis,
+    monthly_rate,
+)
 
 logger = get_logger(__name__)
 
@@ -83,7 +88,8 @@ class WellMetrics:
 
         Args:
             cash_flows: List of cash flows by period
-            discount_rate: Discount rate (default 10%)
+            discount_rate: Discount rate per period (default 0.1); for monthly
+                rows pass the monthly equivalent of the yearly rate (PRO-142)
 
         Returns:
             NPV value
@@ -755,7 +761,11 @@ class WellProductionDashboard(DashboardBuilder):
         # Calculate NPV if cash flows available
         if "revenue" in well_subset and "opex" in well_subset:
             cash_flows = (well_subset["revenue"] - well_subset["opex"]).tolist()
-            npv = WellMetrics.calculate_npv(cash_flows)
+            # Rows are months: discount at the monthly equivalent of the
+            # yearly rate, not 10 % a row (PRO-142).
+            npv = WellMetrics.calculate_npv(
+                cash_flows, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+            )
         else:
             npv = 0
 
@@ -775,6 +785,7 @@ class WellProductionDashboard(DashboardBuilder):
             "roi": "capex not supplied",
         }
         metrics["npv"] = npv
+        metrics["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
         metrics["total_revenue"] = total_revenue
         metrics["total_opex"] = total_opex
 

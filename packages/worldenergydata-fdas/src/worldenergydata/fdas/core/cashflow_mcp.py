@@ -19,8 +19,10 @@ Conventions of the wrapped function, stated here and in every result:
 - A stream that changes sign more than once can have several IRRs. The only one at
   or above zero is returned and ``warnings`` gives the others; without exactly one,
   IRR is ``null`` and ``undefined`` lists the rates per period (#2419).
-- Payback is the first whole period at which the cumulative cash flow is zero
-  or more; it is not interpolated within a period.
+- Payback is the first whole period at which the cumulative cash flow, after
+  being below zero, is zero or more; it is not interpolated within a period. With
+  no investment (cumulative never below zero) it is null and not applicable. When
+  the cumulative falls below zero again later, ``warnings`` says so (PRO-142).
 """
 
 from __future__ import annotations
@@ -176,7 +178,11 @@ def mcp_tool(payload: dict) -> dict:
         result["payback_periods"] = int(metrics["payback_periods"])
         result["payback_years"] = float(payback_years)
     else:
-        undefined["payback_periods"] = "cumulative cash flow never reaches zero"
+        undefined["payback_periods"] = (
+            metrics.get("payback_note")
+            if metrics.get("payback_status") == "not_applicable"
+            else "cumulative cash flow never reaches zero"
+        )
         undefined["payback_years"] = undefined["payback_periods"]
 
     if result["irr_per_period"] is None:
@@ -200,6 +206,8 @@ def mcp_tool(payload: dict) -> dict:
             f"zero NPV: {listed} per year. The IRR reported is the only one at or "
             "above zero. Judge the project on NPV or MIRR."
         )
+    if metrics.get("payback_falls_below_zero_again_at") is not None:
+        warnings.append(f"Payback: {metrics['payback_note']}.")
 
     return {
         "tool": TOOL_NAME,
@@ -239,7 +247,10 @@ def mcp_tool(payload: dict) -> dict:
                 "the only rate at or above zero when several give a zero NPV; "
                 "null when that is not unique"
             ),
-            "payback": "first whole period with cumulative cash flow >= 0",
+            "payback": (
+                "first whole period at which the cumulative cash flow, after "
+                "being below zero, is >= 0; null (not applicable) with no investment"
+            ),
         },
         "source": {
             "address": FUNCTION_ADDRESS,
