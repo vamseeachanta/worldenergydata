@@ -5,6 +5,7 @@ Only relative report locations and severity are emitted, never matched text.
 """
 
 import argparse
+import os
 import re
 import stat
 import sys
@@ -152,7 +153,12 @@ def scan_reports(reports, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, default=ROOT / "reports/hse")
-    parser.add_argument("--workspace-denylist", type=Path, required=True)
+    parser.add_argument(
+        "--workspace-denylist",
+        type=Path,
+        default=os.environ.get("WORKSPACE_DENYLIST", ROOT.parent / ".legal-deny-list.yaml"),
+        help="Defaults to WORKSPACE_DENYLIST or .legal-deny-list.yaml in the parent directory.",
+    )
     parser.add_argument(
         "--operator-denylist",
         type=Path,
