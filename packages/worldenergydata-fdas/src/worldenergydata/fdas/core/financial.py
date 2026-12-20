@@ -75,7 +75,7 @@ def excel_like_mirr(
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> mirr_m, mirr_a = excel_like_mirr(cf, 0.10)
         >>> print(f"Annual MIRR: {mirr_a:.2%}")
-        Annual MIRR: 15.23%
+        Annual MIRR: 171.46%
 
     Notes:
         - Cashflows are trimmed to first/last non-zero values
@@ -195,7 +195,7 @@ def calculate_npv(
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> npv = calculate_npv(cf, 0.10, period='monthly')
         >>> print(f"NPV: ${npv:,.2f}")
-        NPV: $423.45
+        NPV: $457.02
     """
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")

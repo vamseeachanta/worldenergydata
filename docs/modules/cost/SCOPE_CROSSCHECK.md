@@ -133,7 +133,7 @@ These are the results for the invented demo scope against main:
 |---|---|
 | `surf_km` | Range from 10 SURF EPCI awards (3 point, 3 range, 3 lower bound, 1 upper bound) |
 | `trees` | Range from 5 SPS awards |
-| `host_tonnes` | Range from 3 floater EPC awards on 2 source pages, low confidence |
+| `host_tonnes` | Not in the demo scope, so no element is returned; a `host_tonnes`-only scope gives a range from 3 floater EPC awards on 2 source pages, low confidence (see Output) |
 | `project_capex` (subsea tieback) | Range from 13 register projects; P10/P50/P90 given |
 | `manifolds`, `umbilical_km` | No reference range; `sub-manifold-awards` and `sub-umbilical-awards` are `todo` |
 | `risers` | No reference range; one source only |
