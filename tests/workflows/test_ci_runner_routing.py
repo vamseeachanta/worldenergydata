@@ -315,7 +315,10 @@ def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
             "github.event.action": "synchronize" if event == "pull_request" else None,
             "github.run_attempt": "1",
         }
+        context["github.run_id"] = 101
         key = 17 if event == "pull_request" else "refs/heads/main"
+        if name == "brand-guard.yml" and event != "pull_request":
+            key = 101
         assert _render(concurrency["group"], context) == f"Check-{key}"
         cancel = (
             concurrency["cancel-in-progress"].removeprefix("${{").removesuffix("}}")
