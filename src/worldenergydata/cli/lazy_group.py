@@ -37,7 +37,13 @@ class LazyFamilyProxy(TyperGroup):
                 assert isinstance(group, TyperGroup)
                 real = group.commands[self.registry_name]
             else:
-                wrapper.command(self.registry_name, help=self.family.help)(target)
+                # A function may carry context_settings, for example to pass
+                # every argument through to a Click group it wraps.
+                wrapper.command(
+                    self.registry_name,
+                    help=self.family.help,
+                    context_settings=getattr(target, "context_settings", None),
+                )(target)
                 real = get_command(wrapper)
             assert isinstance(real, (TyperCommand, TyperGroup))
             real.name = self.registry_name

@@ -83,7 +83,7 @@ records their test counts and command-line families. `Distribution` is the folde
 | `west_africa` | Nigeria NUPRC production PDFs and EITI payment and production data | `worldenergydata-west_africa` |
 | `kansas_kgs` | Kansas Geological Survey well, pressure and observation ingestion; `kansas-kgs` command | `worldenergydata-kansas_kgs` |
 | `international_sources` | Bounded discovery of other regulators (Argentina, Colombia, Italy); metadata only, not qualified FDAS inputs | `src` |
-| `eia` | EIA API v2 client for weekly petroleum and gas feeds, bulk and monthly energy series; `eia` command. Its relation to `eia_us` is #2492 | `worldenergydata-eia` |
+| `eia` | EIA API v2 client for weekly petroleum and gas feeds, bulk and monthly energy series; `eia` command. Its relation to `eia_us` is under Command-Line Families | `worldenergydata-eia` |
 | `baker_hughes` | Baker Hughes weekly rig counts from the Excel downloads | `worldenergydata-baker_hughes` |
 | `federal_acreage` | Fixture-first federal lease-position and acreage evidence | `src` |
 
@@ -145,6 +145,29 @@ They have no package of their own and are left out of the tables above on purpos
 | `pipeline` | `data/catalog.yaml` | caller-input template and thickness-loss data |
 
 ---
+
+## Command-Line Families
+
+A module is reached from `worldenergydata <family>` or only from Python. The
+families are `COMMAND_FAMILIES` in `src/worldenergydata/cli/registry.py` (#2492).
+
+| Module | Command line |
+|--------|--------------|
+| `vessel_hull_models` | `vessel-hull-models`: validate, visualize, list, stats, compare |
+| `well_production_dashboard` | `well-dashboard`: run, analyze, export, field (its own Click group; every argument is passed to it) |
+| `pipeline_safety` | library-only: no command code in the package; Python API (`worldenergydata.pipeline_safety`); no scheduler job |
+| `subsea` | library-only: no command code; reference data (suppliers, mooring, jumpers) through the Python API |
+| `vessel_fleet` | library-only: no command code; fleet data through the Python API |
+| `brazil_anp` | library-only: no command code; refreshed by `brazil_anp_refresh`, read through the Python API and `UnifiedProductionClient` |
+| `ukcs` | library-only: no command code; refreshed by `ukcs_refresh`, read through the Python API and `UnifiedProductionClient` |
+| `eia_us` | library-only: no command code; analytics on EIA data (see `eia` and `eia_us` below) |
+
+### `eia` and `eia_us`
+
+- `eia` (`worldenergydata-eia`) is the EIA data access layer: the API v2 client, open bulk files, weekly and monthly series and incremental ingestion. It owns the `eia` command family.
+- `eia_us` (`worldenergydata-eia_us`) is US production analytics on EIA data: state and basin series, drilling productivity, Alaska examples, shale decline and fiscal models. It has no command family.
+- The `eia_us_refresh` job is named after `eia_us`, but it fetches through `worldenergydata.eia.bulk.EIABulkClient` and writes `data/modules/eia`.
+- Which one is canonical, and whether the job is renamed, is an owner decision (#2492). Nothing is renamed here.
 
 ## Agent Quick Reference
 
