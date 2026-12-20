@@ -449,3 +449,16 @@ def test_cli_summary_missing_and_negative_npv(caplog):
     cli_interface.print_results_summary(result)
     # main: "Total NPV: $-5,000"
     assert "Total NPV: -$5,000" in caplog.text
+
+
+def test_pandas_na_reads_as_missing_not_an_error():
+    """Review note on #2518: pd.NA from a nullable column must read as missing."""
+    import pandas as pd
+
+    from worldenergydata.bsee.reports import _verdicts as v
+
+    assert v.is_missing(pd.NA)
+    assert v.fmt_money(pd.NA) == v.NOT_EVALUATED
+    assert v.fmt_number(pd.NA) == v.NOT_EVALUATED
+    cell = pd.array([None], dtype="Float64")[0]
+    assert v.fmt_money(cell) == v.NOT_EVALUATED

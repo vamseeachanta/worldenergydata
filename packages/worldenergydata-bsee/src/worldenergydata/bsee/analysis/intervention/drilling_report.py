@@ -607,8 +607,15 @@ class DrillingAnalysisReport:
         wd = self._analysis.get("well_depth", {})
         by_area = wd.get("by_area")
         has_rows = hasattr(by_area, "iterrows") and not by_area.empty
-        if not has_rows:
-            # The analyzer reports 0.0 ft when no BH_TOTAL_MD values exist.
+        # The analyzer reports 0.0 ft when no BH_TOTAL_MD values exist; a measured
+        # depth is positive, so a positive maximum means depths were supplied even
+        # when there is no AREA_CODE column for the area table.
+        max_value = wd.get("max_total_md")
+        try:
+            has_depth = float(max_value) > 0
+        except (TypeError, ValueError):
+            has_depth = False
+        if not (has_rows or has_depth):
             stats = (
                 "<p>Well depth is not established; no borehole total measured "
                 "depths (BH_TOTAL_MD) were supplied.</p>"

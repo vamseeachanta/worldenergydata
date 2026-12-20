@@ -16,6 +16,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import pandas as pd
+
 NOT_EVALUATED = "not evaluated"
 IRR_NOT_ESTABLISHED = "IRR not established"
 PAYBACK_NOT_REACHED = "not reached"
@@ -28,8 +30,10 @@ def is_missing(value: Any) -> bool:
         return True
     if isinstance(value, str):
         return not value.strip() or value.strip().lower() in {"nan", "none", "n/a"}
+    if value is pd.NA or value is pd.NaT:
+        return True
     try:
-        return bool(value != value)  # NaN and pd.NA
+        return bool(value != value)  # NaN
     except (TypeError, ValueError):
         return False
 

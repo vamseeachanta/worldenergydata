@@ -170,6 +170,21 @@ def test_drilling_depth_not_computed_is_not_zero_feet():
     assert "not established" in content
 
 
+def test_drilling_depth_without_area_column_still_reports_depths():
+    """Review note on #2518: depths without AREA_CODE give an empty area table only."""
+    from worldenergydata.bsee.analysis.intervention.comprehensive_analyzer import (
+        ComprehensiveActivityAnalyzer as ComprehensiveAnalyzer,
+    )
+
+    df = pd.DataFrame({"BH_TOTAL_MD": [12000.0, 18000.0], "YEAR": [2020, 2021]})
+    depth = ComprehensiveAnalyzer(df)._analyze_well_depth()
+    assert depth["by_area"].empty
+    content = _drilling_report({"well_depth": depth})._se_depth()["content"]
+    assert "not established" not in content
+    assert "<strong>15,000</strong> ft" in content
+    assert "<strong>18,000</strong> ft" in content
+
+
 def test_drilling_yoy_not_computed_across_an_empty_year():
     from worldenergydata.bsee.analysis.intervention.drilling_report import (
         DrillingAnalysisReport,
