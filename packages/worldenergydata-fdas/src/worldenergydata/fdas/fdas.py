@@ -58,8 +58,12 @@ def _metric_statuses(metrics: dict[str, Any]) -> dict[str, str]:
             metrics.get("mirr_annual"),
             metrics.get("mirr_error") or "cash flows need both signs",
         ),
-        "payback": metric_status(
-            "payback", metrics.get("payback_years"), metrics.get("payback_error")
+        "payback": (
+            "not applicable: no investment to recover"
+            if metrics.get("payback_status") == "not_applicable"
+            else metric_status(
+                "payback", metrics.get("payback_years"), metrics.get("payback_error")
+            )
         ),
     }
 

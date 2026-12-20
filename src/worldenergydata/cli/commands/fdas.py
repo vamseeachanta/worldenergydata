@@ -132,12 +132,31 @@ def summary_metric_rows(results: dict) -> List[Tuple[str, str]]:
         rows.append(("Annual IRR", _not_established(results.get("irr_error"))))
     payback = results.get("payback_years")
     validation = results.get("validation") or {}
-    if payback is None or (isinstance(payback, float) and math.isnan(payback)):
+    if validation.get("has_negative") is False:
+        rows.append(("Payback Period", "Not applicable (no negative cashflow)"))
+    elif results.get("payback_status") == "not_applicable":
+        rows.append(
+            (
+                "Payback Period",
+                "Not applicable (cumulative cash flow never below zero)",
+            )
+        )
+    elif payback is None or (isinstance(payback, float) and math.isnan(payback)):
         rows.append(("Payback Period", _not_established(results.get("payback_error"))))
     elif payback == float("inf"):
         rows.append(("Payback Period", "[red]Never[/red]"))
-    elif validation.get("has_negative") is False:
-        rows.append(("Payback Period", "Not applicable (no negative cashflow)"))
+    elif results.get("payback_falls_below_zero_again_at") is not None:
+        # The first payback is reported; the later dip is stated (PRO-142).
+        rows.append(
+            (
+                "Payback Period",
+                (
+                    f"{payback:.1f} years; the cumulative cash flow falls below "
+                    f"zero again at period "
+                    f"{results['payback_falls_below_zero_again_at']}"
+                ),
+            )
+        )
     else:
         rows.append(("Payback Period", f"{payback:.1f} years"))
     return rows
