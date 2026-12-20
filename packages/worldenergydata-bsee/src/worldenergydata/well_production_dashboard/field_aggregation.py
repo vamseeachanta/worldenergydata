@@ -34,6 +34,11 @@ from worldenergydata.common.finance import (
     net_present_value,
 )
 from worldenergydata.common.result_display import coverage_note, is_missing
+from worldenergydata.well_production_dashboard.views_financial import (
+    DEFAULT_ANNUAL_DISCOUNT_RATE,
+    discount_basis,
+    monthly_rate,
+)
 
 # Import visualization components
 try:
@@ -678,9 +683,7 @@ class FieldComparator:
         comparison["npv_ranking"] = {
             field: rank + 1 for rank, (field, _) in enumerate(npv_ranked)
         }
-        comparison["npv_not_evaluated"] = [
-            f for f in npv_values if f not in evaluated
-        ]
+        comparison["npv_not_evaluated"] = [f for f in npv_values if f not in evaluated]
 
         comparison["profit_margins"] = profit_margins
         comparison["roi_comparison"] = roi_values
@@ -820,7 +823,8 @@ class FieldEconomicSummary:
             revenue: Revenue series
             opex: Operating expense series
             capex: Capital expenditure
-            discount_rate: Discount rate for NPV
+            discount_rate: Discount rate per row; for monthly rows pass the
+                monthly equivalent of the yearly rate (PRO-142)
 
         Returns:
             Field NPV
@@ -894,8 +898,12 @@ class FieldEconomicSummary:
         opex = economic_data.get("opex", pd.Series([0]))
         capex = economic_data.get("capex", 0)
 
-        # Calculate NPV
-        summary["npv"] = self.calculate_field_npv(revenue, opex, capex)
+        # Calculate NPV. Rows are months (payback is counted in months): the
+        # yearly rate is applied as its monthly equivalent (PRO-142).
+        summary["npv"] = self.calculate_field_npv(
+            revenue, opex, capex, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+        )
+        summary["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
 
         # Calculate IRR
         cash_flows = revenue - opex

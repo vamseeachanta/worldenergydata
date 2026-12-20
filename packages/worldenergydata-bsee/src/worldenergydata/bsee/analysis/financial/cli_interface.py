@@ -344,9 +344,18 @@ def print_results_summary(result: AnalysisResult):
             logger.info(
                 f"   Total NPV: {fmt_money(result.metrics_summary.get('total_npv'))}"
             )
+            oil = result.metrics_summary.get("total_oil_bbls")
             logger.info(
-                f"   Total Oil: {result.metrics_summary.get('total_oil_bbls', 0):,.0f} bbls"
+                "   Total Oil: "
+                + (f"{oil:,.0f} bbls" if oil is not None else "not evaluated")
             )
+            # Totals over developments without a figure are not evaluated; name them.
+            for total, names in (
+                result.metrics_summary.get("not_evaluated") or {}
+            ).items():
+                logger.info(
+                    f"   {total} not evaluated: no figure for {', '.join(names)}"
+                )
             logger.info(
                 f"   Developments: {result.metrics_summary.get('development_count', 0)}"
             )

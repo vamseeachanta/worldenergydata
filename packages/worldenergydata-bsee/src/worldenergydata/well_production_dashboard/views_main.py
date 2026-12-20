@@ -19,10 +19,25 @@ from worldenergydata.common.result_display import (
 )
 
 from .views_decline import DeclineCurveAnalyzer
-from .views_financial import EconomicMetricsCalculator
+from .views_financial import (
+    DEFAULT_ANNUAL_DISCOUNT_RATE,
+    MONTHS_PER_YEAR,
+    EconomicMetricsCalculator,
+    discount_basis,
+    monthly_rate,
+)
 from .views_production import ProductionChartBuilder
 from .views_utils import WellDetailConfig, logger
 from .views_verification import AuditTrailLink, VerificationStatusBadge
+
+
+def _monthly_irr_text(irr: float) -> str:
+    """IRR of monthly rows is a rate a month; state it with its yearly equivalent."""
+    text = format_irr(irr, reason="no unique rate gives NPV = 0")
+    if not text.endswith("%"):
+        return text
+    yearly = (1.0 + irr) ** MONTHS_PER_YEAR - 1.0
+    return f"{text} a month ({format_irr(yearly)} a year)"
 
 
 class WellDetailView:
@@ -152,22 +167,29 @@ class WellDetailView:
                 "without data"
             )
 
-            # NPV (signed; a loss reads -$...)
-            npv = self.metrics_calculator.calculate_npv(cash_flows.values)
+            # NPV (signed; a loss reads -$...). Rows are months: the yearly
+            # rate is applied as its monthly equivalent, not 10 % a row (PRO-142).
+            npv = self.metrics_calculator.calculate_npv(
+                cash_flows.values, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+            )
+            basis = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
             section["npv"] = {
                 "value": npv,
-                "formatted": format_amount(npv, missing=missing),
+                "formatted": (
+                    format_amount(npv, missing=missing)
+                    if n_missing
+                    else f"{format_amount(npv)} at {basis}"
+                ),
+                "discount_rate_annual": DEFAULT_ANNUAL_DISCOUNT_RATE,
+                "row_period": "month",
             }
 
             # IRR: NaN means no rate exists (or a period is missing)
             irr = self.metrics_calculator.calculate_irr(cash_flows.values)
             section["irr"] = {
                 "value": irr,
-                "formatted": (
-                    missing
-                    if n_missing
-                    else format_irr(irr, reason="no unique rate gives NPV = 0")
-                ),
+                "formatted": (missing if n_missing else _monthly_irr_text(irr)),
+                "period": "month",
             }
 
             # Payback period: +inf means never reached within the series

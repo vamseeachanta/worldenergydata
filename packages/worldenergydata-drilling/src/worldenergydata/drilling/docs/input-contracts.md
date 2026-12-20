@@ -101,8 +101,8 @@ does not alter the campaign. `ordered_wells()` retains identity only for canonic
 `DrillingSite` entries; entries that require normalization, including subclasses,
 are returned as validated replacements, and the campaign's own list is not
 modified. A one-shot iterable assigned to `wells` is consumed once per call.
-Default factors and the legacy
-break-even sentinel `1` remain unchanged. Strict floating-point cost comparisons
+Default factors remain unchanged; the legacy
+break-even sentinel `1` is replaced by `NoBreakEvenError` with the reason (PRO-142). Strict floating-point cost comparisons
 can still tie when small differences are below representable precision. Physical
 duration calibration and monetary comparison tolerance remain unqualified;
 [issue 1342](https://github.com/vamseeachanta/worldenergydata/issues/1342) retains

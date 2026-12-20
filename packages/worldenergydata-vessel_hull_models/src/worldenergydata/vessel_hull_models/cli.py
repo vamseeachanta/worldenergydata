@@ -148,6 +148,11 @@ def validate(
     for warning in result.get("warnings", []):
         console.print(f"\n[yellow]⚠ Warning:[/yellow] {warning}")
 
+    # A failed dimension check is a failed validation: exit non-zero so a script
+    # or CI step does not read it as success (PRO-142).
+    if mismatches:
+        raise typer.Exit(1)
+
 
 @app.command()
 def visualize(

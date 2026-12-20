@@ -120,12 +120,13 @@ class CorrelationReport(BaseReport):
                 )
             ]
         )
-        fig.add_vline(
-            x=result.peak_lag,
-            line_dash="dash",
-            line_color="#e53e3e",
-            annotation_text=f"Peak lag={result.peak_lag}",
-        )
+        if result.peak_lag is not None:
+            fig.add_vline(
+                x=result.peak_lag,
+                line_dash="dash",
+                line_color="#e53e3e",
+                annotation_text=f"Peak lag={result.peak_lag}",
+            )
         fig.update_layout(
             template="plotly_white",
             xaxis_title="Lag (periods)",

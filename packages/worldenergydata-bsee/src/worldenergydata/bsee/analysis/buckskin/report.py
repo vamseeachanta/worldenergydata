@@ -31,7 +31,6 @@ except ImportError:
 # Reference data (public domain)
 _AREA = "Keathley Canyon (KC), Ultra-deepwater Gulf of Mexico"
 _BLOCKS = "KC 785, KC 828, KC 829, KC 830, KC 871, KC 872"
-_WATER_DEPTH_FT = 6_800
 _FORMATION = "Lower Tertiary / Wilcox"
 _HOST_FACILITY = "Lucius Spar (LLOG operated)"
 
@@ -116,7 +115,7 @@ class BuckskinReport:
             self._head(),
             self._header(now),
             '<div class="content">',
-            self._executive_summary(inv, prod),
+            self._executive_summary(inv, prod, wells_df),
             self._boem_lease_section(boem_df),
             self._production_section(prod),
             self._production_chart_section(),
@@ -170,13 +169,17 @@ class BuckskinReport:
     # -- Executive Summary -------------------------------------------------
 
     @staticmethod
-    def _executive_summary(inv: dict[str, Any], prod: dict[str, Any]) -> str:
+    def _executive_summary(
+        inv: dict[str, Any], prod: dict[str, Any], wells: pd.DataFrame
+    ) -> str:
         return (
             '<div class="section"><h2>Executive Summary</h2>\n'
             '<div class="stats-grid">\n'
             + _card("Total Wells", f"{inv['total_wells']}", "")
-            + _card("Avg Water Depth", f"{_WATER_DEPTH_FT:,}", "ft")
-            + _card_value("Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL")
+            + _water_depth_card(wells)
+            + _card_value(
+                "Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL"
+            )
             + _card("Producing Wells", f"{prod['producing_well_count']}", "")
             + "</div></div>"
         )
@@ -199,7 +202,9 @@ class BuckskinReport:
         return (
             '<div class="section"><h2>Production Summary</h2>\n'
             '<div class="stats-grid">\n'
-            + _card_value("Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL")
+            + _card_value(
+                "Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL"
+            )
             + _card_value("Cumulative Gas", prod["cumulative_gas_bcf"], ",.2f", "BCF")
             + _card_value(
                 "Cumulative Water", prod["cumulative_water_mmbbl"], ",.2f", "MMBBL"
@@ -563,6 +568,23 @@ def _fmt(value: Any, spec: str, scale: float = 1.0) -> str:
     if value is None or pd.isna(value):
         return _NOT_REPORTED
     return format(float(value) * scale, spec)
+
+
+def _water_depth_card(wells: pd.DataFrame) -> str:
+    """Mean WATER_DEPTH of the wellbore table, with the wells it covers (PRO-142).
+
+    The card was a constant 6,800 ft labelled "Avg", not derived from any data.
+    """
+    column = _col(wells, ["WATER_DEPTH"]) if not wells.empty else None
+    depths = (
+        pd.to_numeric(wells[column], errors="coerce").dropna()
+        if column
+        else pd.Series(dtype=float)
+    )
+    if depths.empty:
+        return _card("Avg Water Depth", _NOT_REPORTED, "")
+    title = f"Avg Water Depth ({len(depths)} of {len(wells)} wells)"
+    return _card(title, f"{depths.mean():,.0f}", "ft")
 
 
 def _card(title: str, value: str, unit: str) -> str:

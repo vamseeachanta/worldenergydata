@@ -19,12 +19,15 @@ from .config import (
 )
 from .financial import (
     FinancialCalculationError,
+    PaybackNotApplicable,
+    PaybackResult,
     calculate_all_metrics,
     calculate_irr,
     calculate_npv,
     calculate_payback_period,
     calculate_trimmed_npv,
     excel_like_mirr,
+    payback_analysis,
     validate_cashflow_stream,
 )
 
@@ -35,6 +38,9 @@ __all__ = [
     "calculate_trimmed_npv",
     "calculate_irr",
     "calculate_payback_period",
+    "payback_analysis",
+    "PaybackNotApplicable",
+    "PaybackResult",
     "validate_cashflow_stream",
     "calculate_all_metrics",
     "FinancialCalculationError",

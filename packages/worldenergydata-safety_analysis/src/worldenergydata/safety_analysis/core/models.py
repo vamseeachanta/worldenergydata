@@ -84,7 +84,9 @@ class CorrelationResult(BaseModel):
     peak_correlation: float = Field(
         ..., description="Maximum absolute correlation found"
     )
-    peak_lag: int = Field(..., description="Lag at peak correlation")
+    peak_lag: int | None = Field(
+        ..., description="Lag at peak correlation; None when no lag is defined"
+    )
     observation_column: str = Field(
         default="obs_count", description="Observation series name"
     )

@@ -204,9 +204,14 @@ class RiskDashboard:
         names = []
         colors = []
 
+        left_out = []
         for s in scores:
-            frequency = s.acute.raw_metrics.get("total_incidents", 0)
-            severity = s.acute.raw_metrics.get("fatality_rate", 0)
+            frequency = s.acute.raw_metrics.get("total_incidents")
+            severity = s.acute.raw_metrics.get("fatality_rate")
+            # A missing frequency or fatality rate is not plotted at 0 (PRO-142).
+            if frequency is None or severity is None:
+                left_out.append(s.activity_name)
+                continue
             x_vals.append(frequency)
             y_vals.append(severity)
             sizes.append(max(10, s.composite_score * 8))
@@ -233,8 +238,15 @@ class RiskDashboard:
                 ),
             )
         )
+        title = "Risk Matrix: Frequency vs. Severity"
+        if left_out:
+            title += (
+                f"<br><sub>{len(x_vals)} of {len(scores)} activities plotted; "
+                f"{len(left_out)} without frequency or fatality rate: "
+                f"{', '.join(left_out)}</sub>"
+            )
         fig.update_layout(
-            title="Risk Matrix: Frequency vs. Severity",
+            title=title,
             xaxis_title="Frequency (Total Incidents)",
             yaxis_title="Severity (Fatality Rate)",
             height=500,
