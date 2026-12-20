@@ -34,6 +34,8 @@
 from __future__ import annotations
 
 
+import json
+
 import pandas as pd
 
 from worldenergydata.common.data_resolver import get_module_data
@@ -52,6 +54,10 @@ well_data_path = get_module_data("bsee") / "current" / "wells" / "well_data.csv"
 adapter = WellDataAdapter(str(well_data_path))
 wells = adapter.load()
 wells = adapter.add_dev_system_classification()
+# The rebuild manifest records when BSEE's borehole file was retrieved (#2386).
+well_manifest = json.loads(
+    well_data_path.with_name("well_data.manifest.json").read_text(encoding="utf-8")
+)
 print(f"Loaded {len(wells):,} BSEE wells from {well_data_path.name}")
 print("DEV_SYSTEM distribution:")
 print(wells["DEV_SYSTEM"].value_counts())
@@ -172,7 +178,7 @@ citations = pd.DataFrame(
             "input": f"BSEE wells loaded ({len(wells):,})",
             "publisher": "BSEE",
             "code_id": "data.bsee.gov/Well/Files/BoreholeRawData.zip",
-            "revision": "2026-03-15",
+            "revision": well_manifest["retrieved_utc"][:10],
         },
         {
             "input": f"Royalty rate {royalty_rate:.1%}",
