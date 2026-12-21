@@ -378,7 +378,13 @@ def test_hosted_jobs_on_trusted_events(event, branch, pr_runner):
         ("release.yml", "publish-pypi"),
     }
     if event == "push" and branch == "main":
-        expected.add(("domain-matrix.yml", "test-domain"))
+        # Both jobs share a selector. Only the regular matrix runs on a push.
+        expected.update(
+            {("domain-matrix.yml", "test-domain"), ("domain-matrix.yml", "early")}
+        )
+    caller = load_workflow("ci.yml")["jobs"]["domain-tests"]
+    early = caller["with"]["early-domains"].removeprefix("${{").removesuffix("}}")
+    assert _evaluate_expression(early, context) is False
     assert hosted - nightly == expected
 
 
@@ -402,6 +408,7 @@ def test_package_verification_uses_an_isolated_tool_environment():
     [
         ("domain-matrix.yml", "discover", 10),
         ("domain-matrix.yml", "test-domain", 60),
+        ("domain-matrix.yml", "early", 60),
         ("ci.yml", "pr-gate", 15),
         ("ci.yml", "lint", 30),
         ("ci.yml", "security", 30),
@@ -481,7 +488,7 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     )
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"discover", "test-domain"}
+    assert set(jobs) == {"discover", "early", "test-domain"}
     assert jobs["test-domain"]["strategy"]["fail-fast"] is False
     assert jobs["test-domain"]["strategy"]["matrix"] == (
         "${{ fromJSON(needs.discover.outputs.matrix) }}"
@@ -495,6 +502,11 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     for key, source in {
         "discover-result": "jobs.discover.result",
         "test-domain-result": "jobs.test-domain.result",
+        "early-result": "jobs.early.result",
+        "plan": "jobs.discover.outputs.plan",
+        "plan0": "jobs.early.outputs.plan0",
+        "plan1": "jobs.early.outputs.plan1",
+        "remaining": "jobs.discover.outputs.remaining",
         "matrix-size": "jobs.discover.outputs.matrix-size",
         "enforce-contract": "inputs.enforce-contract",
     }.items():
@@ -507,15 +519,30 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
                 assert step["with"]["persist-credentials"] is False
 
 
-def test_only_pull_requests_limit_bytecode_compilation() -> None:
-    steps = load_workflow("domain-matrix.yml")["jobs"]["test-domain"]["steps"]
-    install = next(s for s in steps if s["name"] == "Install dependencies")
+@pytest.mark.parametrize(
+    "job_id,event,name,entry,precompile",
+    [
+        ("test-domain", "pull_request", "ci", "", True),
+        ("early", "pull_request", "", '{"name":"ci"}', True),
+        ("early", "pull_request", "", "", False),
+        ("test-domain", "push", "ci", "", False),
+        ("test-domain", "workflow_dispatch", "ci", "", False),
+    ],
+)
+def test_only_pull_requests_limit_bytecode_compilation(
+    job_id, event, name, entry, precompile
+) -> None:
+    steps = load_workflow("domain-matrix.yml")["jobs"][job_id]["steps"]
+    install = next(s for s in steps if s.get("name") == "Install dependencies")
     warm = next(s for s in steps if "compileall" in s.get("run", ""))
-    tests = next(s for s in steps if s["name"].startswith("Run domain tests"))
+    tests = next(s for s in steps if s.get("name", "").startswith("Run domain tests"))
     assert steps.index(install) < steps.index(warm) < steps.index(tests)
-    for event in ("pull_request", "push"):
-        context = {"github.event_name": event}
-        assert _evaluate_expression(warm["if"], context) == (event == "pull_request")
+    context = {
+        "github.event_name": event,
+        "matrix.name": name,
+        "steps.partition.outputs.entry": entry,
+    }
+    assert _evaluate_expression(warm["if"], context) is precompile
     # Invalid escapes in these dependencies fail imports under pytest's -W error.
     assert "metocean_stats" in warm["run"]
     assert "virocon" in warm["run"]
@@ -698,7 +725,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 1)],
+    [("ci.yml", 1), ("domain-matrix.yml", 2)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int

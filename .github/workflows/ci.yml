@@ -140,6 +140,8 @@ jobs:
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/domain-matrix.yml
     with:
+      # Start smoke and the first touched domain while discovery schedules the rest.
+      early-domains: ${{ github.event_name == 'pull_request' }}
       # The test extra supplies the pytest plugins and flake8. The default dev
       # group supplies mypy and numpy-financial. Lint runs its own formatters.
       # Override uv.toml explicitly. UV_COMPILE_BYTECODE=0 still compiles
@@ -493,6 +495,12 @@ jobs:
         if: needs.mode.result != 'success' || needs.mode.outputs.replay != 'true'
         env:
           FULL_RESULT: ${{ needs.domain-tests.result }}
+          EARLY: ${{ github.event_name == 'pull_request' }}
+          EARLY_RESULT: ${{ needs.domain-tests.outputs.early-result }}
+          PLAN: ${{ needs.domain-tests.outputs.plan }}
+          PLAN0: ${{ needs.domain-tests.outputs.plan0 }}
+          PLAN1: ${{ needs.domain-tests.outputs.plan1 }}
+          REMAINING: ${{ needs.domain-tests.outputs.remaining }}
           DISCOVER_RESULT: ${{ needs.domain-tests.outputs.discover-result }}
           TEST_DOMAIN_RESULT: ${{ needs.domain-tests.outputs.test-domain-result }}
           MATRIX_SIZE: ${{ needs.domain-tests.outputs.matrix-size }}
@@ -500,6 +508,18 @@ jobs:
         shell: bash
         run: |
           echo "Discovery=$DISCOVER_RESULT domains=$TEST_DOMAIN_RESULT workflow=$FULL_RESULT matrix=${MATRIX_SIZE:-0}"
+          if [[ "$EARLY" == true ]]; then
+            if [[ "$EARLY_RESULT" != success || -z "$PLAN" || "$PLAN0" != "$PLAN" || "$PLAN1" != "$PLAN" ]]; then
+              echo "::error::Early domain tests failed or selections disagree"
+              exit 1
+            fi
+            # A skipped matrix is expected only when the early workers ran every domain.
+            case "$MATRIX_SIZE:$REMAINING:$TEST_DOMAIN_RESULT" in
+              1:false:skipped|2:false:skipped) TEST_DOMAIN_RESULT="$EARLY_RESULT" ;;
+              *:true:success) test "$MATRIX_SIZE" -gt 2 ;;
+              *) echo "::error::Unexpected result for remaining domains"; exit 1 ;;
+            esac
+          fi
           if [[ "$DISCOVER_RESULT" != success || "$TEST_DOMAIN_RESULT" != success || "$FULL_RESULT" != success ]]; then
             echo "::error::Discovery, domain tests and the full workflow must all succeed"
             exit 1

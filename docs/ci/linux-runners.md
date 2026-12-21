@@ -74,14 +74,14 @@ may use literal self-hosted label lists.
 | `brand-guard.yml` | 1 | 0 | 0 |
 | `ci.yml` | 6 | 0 | 0 |
 | `docs.yml` | 1 | 0 | 0 |
-| `domain-matrix.yml` | 1 | 1 | 0 |
+| `domain-matrix.yml` | 1 | 2 | 0 |
 | `main-full-run.yml` | 0 | 0 | 12 |
 | `pages.yml` | 0 | 2 | 0 |
 | `pr-validation.yml` | 4 | 0 | 0 |
 | `release.yml` | 0 | 4 | 2 |
 | `wheel-ownership.yml` | 1 | 0 | 0 |
 
-Table 1. Runner selectors by workflow. All 21 jobs that can use self-hosted
+Table 1. Runner selectors by workflow. All 22 jobs that can use self-hosted
 runners check the full repository name on pull requests.
 
 Both `{self-hosted, Linux, X64}` and `{self-hosted, Linux, ARM64}` contain the
@@ -89,7 +89,9 @@ labels requested by compatible jobs. GitHub matches all requested labels; see
 [runner routing][routing]. This label check does not establish workflow execution.
 The CI `domain-tests` job calls `domain-matrix.yml` for discovery and tests.
 It has no `runs-on` selector. The single summary job, `Test (PR gate)` in
-`ci.yml`, checks both results and the matrix size on either architecture.
+`ci.yml`, checks discovery, domain results and the matrix size on either
+architecture. On PRs it also checks that both early workers selected the
+same domains as discovery.
 
 ### Lightweight PR-gate tool audit
 
@@ -110,7 +112,7 @@ The checkout and Python setup actions use Node 24 JavaScript runtimes. No
 workflow step in these jobs selects an x64-only binary, CAD dependency or
 licensed solver. Discovery retains its existing runner Python requirement;
 reusable callers remain responsible for their supplied selector. The
-`test-domain` job retains x64 routing. This audit establishes
+`early` and `test-domain` jobs retain x64 routing. This audit establishes
 no successful ARM64 workflow execution or live runner-tool availability.
 
 ### Publishing exception
