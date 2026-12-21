@@ -365,6 +365,42 @@ def test_full_jobs_honor_cancellation() -> None:
     assert artifact["with"]["name"].startswith("gate-tip-")
 
 
+def test_gitleaks_requires_checkout_and_config(tmp_path: Path) -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    guard = next(s for s in steps if s.get("name") == "Verify secret scan target")
+    assert "if" not in guard
+    assert not guard.get("continue-on-error")
+    command = ["bash", "-e", "-c", guard["run"]]
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    config = checkout / ".gitleaks.toml"
+    shutil.copy(WORKFLOWS.parents[1] / config.name, config)
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _git(checkout, "init")
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _commit(checkout, "sample.py", "value = 1\n")
+    link = tmp_path / "linked-checkout"
+    link.symlink_to(checkout, target_is_directory=True)
+    subprocess.run(command, cwd=link, check=True)
+    config.unlink()
+    assert subprocess.run(command, cwd=link).returncode != 0
+
+
+def test_gitleaks_uploads_from_workspace_even_outside_runner_home() -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    scan = next(s for s in steps if s.get("uses", "").startswith("gitleaks/"))
+    assert not scan.get("continue-on-error")
+    assert steps[0]["with"]["fetch-depth"] == 0
+    assert steps[steps.index(scan) - 1]["name"] == "Verify secret scan target"
+    assert scan["env"]["GITLEAKS_ENABLE_UPLOAD_ARTIFACT"] == "false"
+    upload = steps[steps.index(scan) + 1]
+    assert upload["uses"].startswith("actions/upload-artifact@")
+    assert upload["with"]["path"] == "results.sarif"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["if"] == "${{ !cancelled() && steps.gitleaks.outcome != 'skipped' }}"
+    assert scan["id"] == "gitleaks"
+
+
 def _checkout_steps() -> list:
     """Enumerate every checkout, including the optional full test matrix."""
     return [
