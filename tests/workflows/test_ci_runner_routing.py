@@ -183,7 +183,7 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
 
 
 def test_wed_pr_runner_switch_is_limited_to_pr_path_workflows() -> None:
-    """Only PR-triggered workflows read WED_PR_RUNNER; trusted runs keep self-hosted."""
+    """Only PR-triggered workflows read WED_PR_RUNNER."""
     switched = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
         workflow = load_workflow(path.name)
@@ -343,13 +343,19 @@ def test_release_preserves_independent_runs():
     assert all("concurrency" not in job for job in workflow["jobs"].values())
 
 
-@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
-def test_only_index_publish_jobs_are_hosted_on_trusted_events(event):
-    """Only index uploads keep tokens and OIDC off persistent workers."""
+@pytest.mark.parametrize("pr_runner", [None, "self-hosted"])
+@pytest.mark.parametrize(
+    "event,branch",
+    [("push", "main"), ("push", "develop"), ("workflow_dispatch", "main")],
+)
+def test_hosted_jobs_on_trusted_events(event, branch, pr_runner):
+    """The PR switch must leave post-merge and release isolation intact."""
     context = {
         "github.event_name": event,
+        "github.ref": f"refs/heads/{branch}",
         "github.event.pull_request.head.repo.full_name": "same",
         "github.repository": "same",
+        "vars.WED_PR_RUNNER": pr_runner,
     }
     hosted = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -367,10 +373,13 @@ def test_only_index_publish_jobs_are_hosted_on_trusted_events(event):
             assert labels == "ubuntu-latest", (path.name, job_id, event, labels)
             hosted.add((path.name, job_id))
     nightly = {(NIGHTLY, job_id) for job_id in load_workflow(NIGHTLY)["jobs"]}
-    assert hosted - nightly == {
+    expected = {
         ("release.yml", "publish-testpypi"),
         ("release.yml", "publish-pypi"),
     }
+    if event == "push" and branch == "main":
+        expected.add(("domain-matrix.yml", "test-domain"))
+    assert hosted - nightly == expected
 
 
 def test_package_verification_uses_an_isolated_tool_environment():

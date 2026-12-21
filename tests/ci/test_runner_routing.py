@@ -16,10 +16,16 @@ FORK_PREFIX = (
     "github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('"
 )
 # PR-path workflows: hosted by default; vars.WED_PR_RUNNER == 'self-hosted' rolls back.
-SWITCH_PREFIX = (
-    "${{ (github.event_name != 'pull_request' || "
+PR_GUARD = (
+    "(github.event_name != 'pull_request' || "
     "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.WED_PR_RUNNER == 'self-hosted')) && fromJSON('"
+    "vars.WED_PR_RUNNER == 'self-hosted'))"
+)
+SWITCH_PREFIX = "${{ " + PR_GUARD + " && fromJSON('"
+DOMAIN_PREFIX = (
+    "${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') && "
+    + PR_GUARD
+    + " && fromJSON('"
 )
 FORK_SUFFIX = "') || 'ubuntu-latest' }}"
 FORK_ROUTING = FORK_PREFIX + '["self-hosted","Linux"]' + FORK_SUFFIX
@@ -66,7 +72,8 @@ def _local_jobs(filename):
 def _required_labels(selector):
     if isinstance(selector, str):
         selector = " ".join(selector.split())
-        prefix = next(p for p in (FORK_PREFIX, SWITCH_PREFIX) if selector.startswith(p))
+        prefixes = (FORK_PREFIX, SWITCH_PREFIX, DOMAIN_PREFIX)
+        prefix = next(p for p in prefixes if selector.startswith(p))
         assert selector.endswith(FORK_SUFFIX)
         selector = json.loads(selector.removeprefix(prefix).removesuffix(FORK_SUFFIX))
     return {label.casefold() for label in selector}
@@ -87,7 +94,7 @@ def test_linux_runner_routing(filename, job_count):
     for name, job in jobs.items():
         if filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY:
             assert " ".join(job["runs-on"].split()) == (
-                prefix + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+                DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
             ), name
         else:
             assert " ".join(job["runs-on"].split()) == (
@@ -107,7 +114,7 @@ def test_domain_tests_stay_x64(job_id):
     """CAD-dependent tests retain the existing x64 policy."""
     selector = _local_jobs("domain-matrix.yml")[job_id]["runs-on"]
     assert " ".join(selector.split()) == (
-        SWITCH_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+        DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
     )
 
 

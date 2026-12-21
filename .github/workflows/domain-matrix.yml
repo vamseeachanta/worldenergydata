@@ -246,8 +246,11 @@ jobs:
   test-domain:
     name: Domain ${{ matrix.name }}
     needs: discover
+    # Concurrent merges stalled Python startup, imports and source reads on
+    # shared disks. Give each main push shard its own hosted x64 runner.
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
+      ${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') &&
+          (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
