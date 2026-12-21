@@ -9,8 +9,8 @@ Complete command-line interface documentation for WorldEnergyData.
 uv sync
 uv run worldenergydata --help
 
-# Using pip
-pip install -e .
+# Into an environment you manage (uv reads the in-repo packages; plain pip cannot)
+uv pip install -e .
 worldenergydata --help
 ```
 

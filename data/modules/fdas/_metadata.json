@@ -3,16 +3,12 @@
   "generated_at": "2026-05-15T03:45:14.534537+00:00",
   "last_refresh": "2026-05-15",
   "record_count": 0,
-  "file_count": 3,
-  "total_size_bytes": 4596767,
-  "total_size_human": "4.4 MB",
+  "file_count": 2,
+  "total_size_bytes": 2888,
+  "total_size_human": "2.8 KB",
   "source_url": null,
-  "format": ".csv,.json,.yaml",
+  "format": ".json,.yaml",
   "format_breakdown": {
-    ".csv": {
-      "count": 1,
-      "size_bytes": 4593879
-    },
     ".json": {
       "count": 1,
       "size_bytes": 1025
@@ -30,12 +26,6 @@
       "path": "_metadata.json",
       "size_bytes": 1025,
       "modified": "2026-05-15"
-    },
-    {
-      "name": "well_data_enhanced.csv",
-      "path": "enhanced/wells/well_data_enhanced.csv",
-      "size_bytes": 4593879,
-      "modified": "2025-10-04"
     },
     {
       "name": "schema.yaml",

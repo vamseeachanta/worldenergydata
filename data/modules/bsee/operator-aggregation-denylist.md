@@ -69,13 +69,17 @@ Run from the repository with Python and PyYAML available:
 bash scripts/legal/check-operator-aggregation.sh
 ```
 
-The shared policy is `.legal-deny-list.yaml` in the private fleet-ops repository;
-this repository's own file of that name covers fewer patterns and does not replace
-it. The checker finds a fleet-ops checkout beside this one or in the home folder.
-Set `FLEET_OPS_ROOT` for any other checkout, or name the file with
-`--workspace-denylist`. Without the shared policy the checker stops with exit status
-two, so worktrees and standalone checkouts cannot silently omit that half of the union. `--reports` selects a
-report directory (default `reports/hse/`). `--operator-denylist` permits a
+The checker uses the shared policy alongside the operator list. It checks
+`--workspace-denylist` first, then `WORKSPACE_DENYLIST`, then the
+`.legal-deny-list.yaml` file in the checkout named by `FLEET_OPS_ROOT`.
+A missing or invalid explicit policy stops the scan. Without an explicit
+setting the checker looks for `.legal-deny-list.yaml` in the parent directory,
+then in a fleet-ops checkout beside this repository, under the home workspace
+or directly under the home directory. The local project list cannot replace
+the shared policy. If no shared policy is available the checker exits with
+status two.
+
+`--reports` selects a report directory (default `reports/hse/`). `--operator-denylist` permits a
 specific local policy version. Both lists are validated before any scanning;
 each must supply at least one rule. An empty section is permitted only when
 another section in the same policy supplies rules.
@@ -118,10 +122,13 @@ scan blocks.
 The Phase 1A acceptance item is not met because the memo does not exist. When
 it is written, it is to be scanned the same way before it is committed.
 
-The 4 blocking lines are two operator tables in the 2 Feb 2026 WRK-013 mishap
+The 4 blocking lines were in two operator tables of the 2 Feb 2026 WRK-013 mishap
 report (sections 2.2 and 4.3). They rank three operators by BSEE incident of
-noncompliance count. Two of the three are on this list; the third is not, because
-it is outside the 2024 oil top twenty. A list built from one year's ranking therefore
-does not cover historical reports that name earlier large operators. That
-report predates this policy and has not been rewritten; whether to pool or
-remove its operator tables is a separate decision.
+noncompliance count. On 19 Dec 2026 both tables changed to neutral wording: the
+rows are labelled A, B and C in rank order under the column heading "Operator",
+and every count is unchanged. The whole `reports/hse/` directory (14 files) then
+returned exit status 0 with no blocking match, with the shared workspace list.
+`test_operator_aggregation_memos.py` repeats that scan with the local lists.
+
+A list built from one year's ranking does not cover historical reports that name
+earlier large operators; such reports require manual review.

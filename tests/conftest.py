@@ -686,8 +686,8 @@ _QUARANTINE_FILE = Path(__file__).resolve().parents[1] / "scripts/ci/quarantine.
 # Three kinds of run:
 # - nightly Main full run (WED_NIGHTLY=1): every test.
 # - PR fast gate (WED_FAST_GATE=1): the touched modules' tests, without
-#   artifact_currency (repo-wide generated artifacts: inventories, census,
-#   evidence maps), nightly_only (over five seconds) and network (outside hosts).
+#   nightly_only (over five seconds) and network (outside hosts). Selected
+#   artifact currency checks always run, including on pull requests.
 # - full default run (neither): every test except nightly_only, network and
 #   slow (over one second), so the whole suite stays within two minutes on four
 #   processes. Slow tests still run in the PR gate for the modules a PR touches.
@@ -756,9 +756,6 @@ def pytest_collection_modifyitems(config, items):
     fast_gate = os.environ.get(_FAST_GATE_ENV) == "1"
     nightly = os.environ.get(_NIGHTLY_ENV) == "1" and not fast_gate
     full_default = not fast_gate and not nightly
-    currency_skip = pytest.mark.skip(
-        reason="artifact currency check: runs in the daily Main full run"
-    )
     slow_skip = pytest.mark.skip(reason="slow test: runs in the nightly Main full run")
     network_skip = pytest.mark.skip(
         reason="network test: runs in the nightly Main full run"
@@ -778,8 +775,6 @@ def pytest_collection_modifyitems(config, items):
         node = item.nodeid.split("[", 1)[0].replace("\\", "/")
         if node in needs_workbooks or node.split("::", 1)[0] in needs_workbooks:
             item.add_marker(workbook_skip)
-        if fast_gate and item.get_closest_marker("artifact_currency"):
-            item.add_marker(currency_skip)
         if not nightly and item.get_closest_marker("nightly_only"):
             item.add_marker(slow_skip)
         if not nightly and item.get_closest_marker("network"):

@@ -76,11 +76,12 @@ def run_ukcs_reference_chain(
         dev_system = "subsea15"
 
     assumptions = AssumptionsManager()
-    cashflows = CashflowEngine(
+    engine = CashflowEngine(
         assumptions,
         dev_system=dev_system,
         fiscal_terms=get_fiscal_terms("uk"),
-    ).generate_monthly_cashflow(
+    )
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         drilling_timeline,
         price_deck,
@@ -95,6 +96,8 @@ def run_ukcs_reference_chain(
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
         "field_metadata": (
             None
             if fields_metadata is None

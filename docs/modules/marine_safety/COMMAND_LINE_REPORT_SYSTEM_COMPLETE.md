@@ -224,30 +224,33 @@ Plotly.newPlot('plot-severity', {
 
 ### Sample Data Analysis Results
 
+Results on main for the synthetic CSVs (checked 2026-12-20; see
+`COMMAND_LINE_ANALYSIS.md`, "Analysis Statistics"):
+
 **Hatch Maloperation Detection (30 incidents)**:
 - Total analyzed: 30
-- Detected: 20 (100% of actual hatch incidents)
+- Detected: 9 of the 20 hatch incidents (regex)
 - False positives: 0
 - Precision: 100%
-- Recall: 100%
+- Recall: 45%
 
-**By Severity**:
-- Critical: 8 incidents (40%)
-- High: 7 incidents (35%)
-- Medium: 5 incidents (25%)
+**By Severity (detected incidents)**:
+- Critical: 3 incidents (33%)
+- High: 3 incidents (33%)
+- Medium: 3 incidents (33%)
 
 **Foundering Analysis (15 incidents)**:
 - Total events: 15
 - Total fatalities: 38
 - Average fatalities/incident: 2.5
-- Zero-fatality incidents: 3 (20%)
-- High-fatality incidents (6+): 3 (20%)
+- Zero-fatality incidents: 4 (27%)
+- High-fatality incidents (6+): 2 (13%)
 
 **Fatality Analysis (20 incidents)**:
 - Total fatal incidents: 20
-- Total deaths: 20
+- Total deaths: 22
 - Top cause: Struck by object (4 incidents)
-- Second: Man overboard (3 incidents)
+- Next: Fall from height, Man overboard, Chemical exposure and Caught between (2 incidents each)
 
 ### Report Generation Performance
 

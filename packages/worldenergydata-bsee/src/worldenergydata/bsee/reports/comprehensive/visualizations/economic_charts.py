@@ -12,6 +12,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from worldenergydata.bsee.reports._verdicts import undefined_label
+
 
 @dataclass
 class EconomicMetrics:
@@ -141,15 +143,28 @@ class EconomicChart:
             ],
         )
 
+        # An undefined result (no IRR, payback never reached, missing value)
+        # is shown in words with no value and no colour band (PRO-123).
+        roi_note = undefined_label("roi", metrics.roi)
+        npv_note = undefined_label("npv", metrics.npv)
+        irr_note = undefined_label("irr", metrics.irr)
+        payback_note = undefined_label("payback", metrics.payback_period)
+
+        def _title(text, note):
+            return {"text": text if note is None else f"{text}: {note}"}
+
+        def _value(value, note):
+            return None if note is not None else value
+
         # ROI Gauge
-        roi_color = (
+        roi_color = "lightgray" if roi_note else (
             "green" if metrics.roi > 15 else "orange" if metrics.roi > 10 else "red"
         )
         fig.add_trace(
             go.Indicator(
                 mode="gauge+number+delta",
-                value=metrics.roi,
-                title={"text": "ROI (%)"},
+                value=_value(metrics.roi, roi_note),
+                title=_title("ROI (%)", roi_note),
                 delta={"reference": benchmarks.get("roi", 15) if benchmarks else 15},
                 gauge={
                     "axis": {"range": [None, 50]},
@@ -170,12 +185,12 @@ class EconomicChart:
         )
 
         # NPV Gauge
-        npv_millions = metrics.npv / 1_000_000
+        npv_millions = None if npv_note else metrics.npv / 1_000_000
         fig.add_trace(
             go.Indicator(
                 mode="number+delta",
                 value=npv_millions,
-                title={"text": f"NPV ({self.currency}M)"},
+                title=_title(f"NPV ({self.currency}M)", npv_note),
                 delta={
                     "reference": (
                         benchmarks.get("npv", 100) / 1_000_000 if benchmarks else 100
@@ -189,14 +204,14 @@ class EconomicChart:
         )
 
         # IRR Gauge
-        irr_color = (
+        irr_color = "lightgray" if irr_note else (
             "green" if metrics.irr > 20 else "orange" if metrics.irr > 15 else "red"
         )
         fig.add_trace(
             go.Indicator(
                 mode="gauge+number+delta",
-                value=metrics.irr,
-                title={"text": "IRR (%)"},
+                value=_value(metrics.irr, irr_note),
+                title=_title("IRR (%)", irr_note),
                 delta={"reference": benchmarks.get("irr", 18) if benchmarks else 18},
                 gauge={
                     "axis": {"range": [None, 40]},
@@ -217,7 +232,7 @@ class EconomicChart:
         )
 
         # Payback Period Gauge
-        payback_color = (
+        payback_color = "lightgray" if payback_note else (
             "green"
             if metrics.payback_period < 3
             else "orange" if metrics.payback_period < 5 else "red"
@@ -225,8 +240,8 @@ class EconomicChart:
         fig.add_trace(
             go.Indicator(
                 mode="gauge+number+delta",
-                value=metrics.payback_period,
-                title={"text": "Payback (Years)"},
+                value=_value(metrics.payback_period, payback_note),
+                title=_title("Payback (Years)", payback_note),
                 delta={
                     "reference": benchmarks.get("payback", 4) if benchmarks else 4,
                     "decreasing": {"color": "green"},

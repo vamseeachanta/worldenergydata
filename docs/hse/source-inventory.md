@@ -2,7 +2,7 @@
 
 ## Summary
 
-The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
+The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links; since #1934 (2026-12-19) they cover 7 in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
 
 ## Revision history
 

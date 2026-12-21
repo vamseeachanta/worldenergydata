@@ -11,12 +11,16 @@ back its summary CSV. This keeps both repos independently deployable — the loo
 coupling the two-repo architecture is designed for (#764 engineering↔asset circle).
 
 Inputs: the mooring component catalog (``data/modules/subsea/curated/mooring_components.csv``)
-supplies chain geometry + MBL. Since #2343 that table holds no rows (none had a
-checkable source), so this demo stops with "no chain components" until a sourced
-chain row is added; it never falls back to the unverified file. The catalog does NOT carry cyclic loading, so the
+supplies chain geometry + MBL, calculated from IACS UR W22 Rev.6 Table 5 (#2343); no
+value is a manufacturer rating. The catalog does NOT carry cyclic loading, so the
 per-line tension scatter is a representative spectrum scaled to the line MBL (labelled
 as illustrative loading in the card ``basis``). The solver, S-N curve, Miner damage and
 fatigue life are all live digitalmodel.
+
+The curve is the studless chain curve of DNVGL-OS-E301 Ch.2 Sec.2 [6.2.1], Table 4:
+N = 6.0e10 x S^-3, S the tension range over the area of both bars, in sea water. The card
+first used DNV-RP-C203 class D, a welded-detail curve that does not apply to chain;
+digitalmodel refuses it since its pull request 5105.
 """
 
 from __future__ import annotations
@@ -35,20 +39,27 @@ from worldenergydata.hse.grounding_card import AnalysisSummary
 
 REPO = Path(__file__).resolve().parents[2]
 COMPONENTS = REPO / "data/modules/subsea/curated/mooring_components.csv"
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", REPO.parent / "digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0
 DFF = 3.0  # required life = design life x DFF, as digitalmodel checks it
 N_LINES = 8
+SN_CURVE = {"curve": "DNVGL-OS-E301:studless_chain", "environment": "seawater"}
+# The table is a formula grid, so its highest MBL is only its largest chain. Keep the
+# size this card has always shown: R4 studless, 120 mm (same id as field_development).
+REPRESENTATIVE_CHAIN_ID = "MC-CH-R4-SL-120"
 
 
 def pick_chain_component(path: Path = COMPONENTS) -> dict:
-    """Largest-MBL steel chain in the catalog = a representative deepwater bottom line."""
+    """The representative deepwater bottom chain, or the largest MBL without it."""
     with open(path, newline="") as fh:
         chains = [r for r in csv.DictReader(fh) if r["COMPONENT_TYPE"] == "chain"]
     if not chains:
         raise RuntimeError(f"no chain components in {path}")
+    for row in chains:
+        if row["COMPONENT_ID"] == REPRESENTATIVE_CHAIN_ID:
+            return row
     return max(chains, key=lambda r: float(r["MBL_KN"]))
 
 
@@ -81,7 +92,7 @@ def build_cfg(comp: dict, out_dir: Path) -> dict:
         "mooring_fatigue": {
             "design_life_years": DESIGN_LIFE_YEARS,
             "dff": DFF,
-            "sn_curve": {"curve": "D", "environment": "seawater_cp"},
+            "sn_curve": dict(SN_CURVE),
             "output_dir": str(out_dir),
             "lines": lines,
         },
@@ -139,13 +150,18 @@ def build_live_analysis() -> AnalysisSummary:
             (f"{required:,.0f} yr", "Required life"),
         ],
         method=(
-            "Live digitalmodel mooring_fatigue — T-N screening (DNV-RP-C203 S-N curve D, "
-            f"seawater with CP), Miner's-rule damage across the tension scatter, DFF {DFF:g}"
+            f"Live digitalmodel mooring_fatigue — S-N screening ({gov['standard']} "
+            f"({gov['edition']}) {gov['clause']}: studless chain in {gov['environment']}, "
+            f"new chain, tension only), Miner's-rule damage across the tension scatter, DFF {DFF:g}"
         ),
         basis=(
             f"LIVE digitalmodel mooring_fatigue run (subprocess, dm's own venv). Component "
             f"{comp['COMPONENT_ID']} — MBL {comp['MBL_KN']} kN, {comp['DATA_SOURCE']}; geometry + MBL "
             f"from the mooring component catalog. Tension scatter is a representative spectrum scaled "
-            f"to MBL (illustrative loading; the catalog carries no cyclic history). #768."
+            f"to MBL (illustrative loading; the catalog carries no cyclic history), so this is "
+            f"not a verdict on a real mooring. DFF {DFF:g} is the API RP 2SK 7.5 factor; "
+            f"DNVGL-OS-E301 [6.4.2] asks for 5 to 8 on lines not regularly inspected ashore. "
+            f"The result first published here is withdrawn: it used a welded-detail curve "
+            f"(DNV-RP-C203 class D) and a break load with no checkable source. #768, #2343."
         ),
     )

@@ -16,6 +16,7 @@ from typing import Dict, List, Optional
 import pandas as pd
 
 from ..core.config import classify_dev_system_by_depth
+from ..data.production import checked_keys, numeric_volumes
 
 
 class AdapterError(Exception):
@@ -285,11 +286,22 @@ class ProductionAdapter:
         ]
         if missing:
             raise AdapterError(f"Missing required columns: {missing}")
+        # A groupby sum counts a missing volume as zero production.
+        for column in ("OIL_VOLUME", "WATER_VOLUME", "GAS_VOLUME"):
+            if column in self.production_data.columns:
+                blank = self.production_data[column].isna()
+                if blank.any():
+                    raise AdapterError(
+                        f"{column} is missing in {int(blank.sum())} row(s); "
+                        "a missing volume is not zero"
+                    )
 
-        # Convert date to year-month
-        self.production_data["YEAR_MONTH"] = pd.to_datetime(
-            self.production_data["PROD_DATE"]
-        ).dt.to_period("M")
+        # Text volumes and rows without a key or date would be concatenated
+        # or dropped by the groupby; a lease absent from the mapping has no
+        # DEV_NAME and its production would leave the total.
+        numeric_volumes(self.production_data, AdapterError)
+        dates = checked_keys(self.production_data, by, "PROD_DATE", AdapterError)
+        self.production_data["YEAR_MONTH"] = dates.dt.to_period("M")
 
         # Sum source volumes without conversion, matching
         # data/production.py:ProductionProcessor.aggregate_monthly (F2 units).

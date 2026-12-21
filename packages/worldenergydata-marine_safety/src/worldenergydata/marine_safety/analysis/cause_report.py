@@ -67,6 +67,27 @@ class ReportFilters:
         return filtered
 
 
+def _casualty_total(incidents: List[Dict[str, Any]], key: str) -> str:
+    """Display the total of ``key`` over incidents that report a count.
+
+    A missing count (absent, None or NaN) is not a zero count: with no count the
+    total reads "not reported"; a partial total states its coverage.
+    """
+    values = [
+        value
+        for inc in incidents
+        if (value := inc.get(key)) is not None and value == value
+    ]
+    if not values:
+        return f"not reported (0 of {len(incidents)} incidents report a count)"
+    if len(values) < len(incidents):
+        return (
+            f"{sum(values)} ({len(values)} of {len(incidents)} incidents "
+            "report a count)"
+        )
+    return str(sum(values))
+
+
 class CauseAnalysisReport:
     """Generate comprehensive HTML reports for incident cause analysis.
 
@@ -309,8 +330,8 @@ class CauseAnalysisReport:
         """Generate executive summary section."""
         # Calculate summary statistics
         total_incidents = len(self.incidents)
-        total_fatalities = sum(inc.get("fatalities", 0) for inc in self.incidents)
-        total_injuries = sum(inc.get("injuries", 0) for inc in self.incidents)
+        total_fatalities = _casualty_total(self.incidents, "fatalities")
+        total_injuries = _casualty_total(self.incidents, "injuries")
 
         # Cause category breakdown
         cause_counts = Counter(inc["cause_category"].value for inc in self.incidents)
@@ -362,7 +383,7 @@ class CauseAnalysisReport:
                 <ul>
                     <li><strong>Most Common Cause:</strong> {most_common_cause[0].replace('_', ' ').title()} ({most_common_cause[1]} incidents)</li>
                     <li><strong>Severity Distribution:</strong> {serious_or_higher} incidents classified as Serious or higher ({(serious_or_higher/total_incidents*100):.1f}%)</li>
-                    <li><strong>Safety Impact:</strong> {total_fatalities} fatalities and {total_injuries} injuries reported across all incidents</li>
+                    <li><strong>Safety Impact:</strong> fatalities: {total_fatalities}; injuries: {total_injuries}</li>
                 </ul>
             </div>
         </div>
@@ -579,8 +600,11 @@ class CauseAnalysisReport:
         )
 
         # Analyze hatch-related incidents
-        hatch_fatalities = sum(inc.get("fatalities", 0) for inc in hatch_incidents)
-        hatch_injuries = sum(inc.get("injuries", 0) for inc in hatch_incidents)
+        hatch_fatalities = _casualty_total(hatch_incidents, "fatalities")
+        hatch_injuries = _casualty_total(hatch_incidents, "injuries")
+        shown_note = (
+            f"Showing {min(10, hatch_count)} of {hatch_count} hatch-related incidents."
+        )
 
         hatch_table_rows = ""
         for inc in hatch_incidents[:10]:  # Show top 10
@@ -609,6 +633,7 @@ class CauseAnalysisReport:
             </div>
 
             <h4 class="mt-4">Hatch-Related Incident Details</h4>
+            <p>{shown_note}</p>
             <div class="text-end mb-2">
                 <button class="btn btn-sm btn-primary btn-export" onclick="exportTableToCSV('hatch-table', 'hatch_incidents.csv')">
                     Export CSV

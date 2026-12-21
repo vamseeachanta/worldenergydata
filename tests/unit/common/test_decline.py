@@ -47,3 +47,10 @@ def test_zero_decline_and_empty_times():
         np.testing.assert_array_equal(model([0, 1], 100, 0), [100, 100])
         assert model([], 100, 0).size == 0
     np.testing.assert_array_equal(hyperbolic_rate([0, 1], 100, 0, 0.5), [100, 100])
+
+
+# Input-sweep correction (PRO-74, worldenergydata #2500): b = -1 at
+# b*D*t = -1 * 1 * 1 gives log1p(-1) = -inf, so main returned a rate of 0.0.
+def test_hyperbolic_rate_refuses_negative_exponent():
+    with pytest.raises(ValueError, match="b must be nonnegative"):
+        hyperbolic_rate(1.0, 100.0, 1.0, -1.0)

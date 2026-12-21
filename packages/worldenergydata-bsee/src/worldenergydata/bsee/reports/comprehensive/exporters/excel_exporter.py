@@ -31,6 +31,8 @@ except ImportError:
 
 import pandas as pd
 
+from worldenergydata.bsee.reports._verdicts import is_rate_or_period_key, undefined_label
+
 from .base import ExportConfig, ExportFormat, ExportResult, ReportExporter
 
 
@@ -389,9 +391,20 @@ class ExcelExporter(ReportExporter):
         # Add financial metrics
         for key, value in financial_data.items():
             ws.cell(row=row, column=1, value=self._format_key(key))
+            # A missing or undefined result is written as words, not as a
+            # blank, NaN or inf cell; rates and periods are not currency (PRO-123).
+            label = undefined_label(key, value)
+            if label is not None:
+                ws.cell(row=row, column=2, value=label)
+                row += 1
+                continue
             cell = ws.cell(row=row, column=2, value=self._format_value(value))
 
-            if isinstance(value, (int, float, Decimal)):
+            if (
+                isinstance(value, (int, float, Decimal))
+                and not isinstance(value, bool)
+                and not is_rate_or_period_key(key)
+            ):
                 cell.style = "currency"
 
             row += 1

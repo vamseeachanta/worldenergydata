@@ -62,6 +62,8 @@ def test_rollup_totals_equal_the_hand_sums(dashboard, wells):
         "total_water_bbls": 1000.0,  # 450 + 550
         "oil_per_well": 1355.0,  # 2710 / 2
         "gas_per_well": 2710.0,  # 5420 / 2
+        "wells_with_data": 2,  # PRO-123: the totals state their coverage
+        "coverage": "total over all 2 wells",
     }
     assert (rollup["well_count"], rollup["active_wells"]) == (2, 1)
 

@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+import pytest
+
 from worldenergydata.marine_safety.importers.imo_parser import (
     build_environmental_impact,
     build_location_description,
@@ -275,3 +277,19 @@ class TestCalculateSeverity:
 
     def test_minimal(self):
         assert calculate_severity(0, 0, 0) == 1
+
+
+# Input-sweep correction (PRO-74, worldenergydata #2500): a NaN count failed
+# every comparison, so calculate_severity(nan, 0, 0) returned 1 (minimal).
+@pytest.mark.parametrize(
+    "counts, name",
+    [
+        ((float("nan"), 0, 0), "fatalities"),
+        ((0, float("nan"), 0), "injuries"),
+        ((0, 0, float("nan")), "missing"),
+        ((-1, 0, 0), "fatalities"),
+    ],
+)
+def test_calculate_severity_refuses_missing_or_negative_count(counts, name):
+    with pytest.raises(ValueError, match=name):
+        calculate_severity(*counts)

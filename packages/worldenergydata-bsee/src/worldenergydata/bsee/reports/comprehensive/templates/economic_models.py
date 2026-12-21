@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 import numpy_financial as npf
 
 from worldenergydata.common.finance import internal_rate_of_return
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 if TYPE_CHECKING:
     from ..hierarchical_aggregator import CostStructure, PriceDeck
@@ -70,7 +71,7 @@ class RevenueBreakdown:
         self, oil_bbls: float, gas_mcf: float, ngl_bbls: float = 0.0
     ):
         """Set production volumes to calculate per-BOE metrics"""
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
         if total_boe > 0:
             self._revenue_per_boe = self.total_revenue / total_boe
         else:
@@ -147,7 +148,7 @@ class CostAnalysis:
         self, oil_bbls: float, gas_mcf: float, ngl_bbls: float = 0.0
     ):
         """Set production volumes to calculate per-BOE metrics"""
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
         if total_boe > 0:
             self._cost_per_boe = self.total_costs / total_boe
         else:
@@ -165,7 +166,7 @@ class CostAnalysis:
         oil_bbls = production_data.get("oil_bbls", 0)
         gas_mcf = production_data.get("gas_mcf", 0)
         ngl_bbls = production_data.get("ngl_bbls", 0)
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
 
         # Calculate costs
         operating_costs = total_boe * cost_structure.operating_cost_per_bbl

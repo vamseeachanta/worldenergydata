@@ -8,10 +8,25 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.pipeline_safety.workflow import (
     ASSESSMENT_UNITS,
     PipelineSafetyWorkflow,
 )
+
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "data",
+    "analysis",
+    "pipeline_safety",
+}
+_DATA = {"source", "file"}
+_ANALYSIS = {"type", "flag", "method"}
 
 
 class PipelineSafety:
@@ -21,6 +36,10 @@ class PipelineSafety:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run the configured pipeline safety workflow."""
+        # A misspelled key was accepted and only copied into the saved
+        # configuration (#2506).
+        refuse_unknown_keys(cfg.get("data"), _DATA, "pipeline_safety data")
+        refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "pipeline_safety analysis")
         analysis_type = cfg.get("analysis", {}).get("type", "ffs")
         if analysis_type != "ffs":
             raise ValueError(

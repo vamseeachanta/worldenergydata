@@ -213,6 +213,8 @@ def parse_godrive_directory_page(
     rows_per_page: int,
 ) -> GoDriveDirectoryPage:
     """Return zip rows and pagination metadata from a GoDrive directory page."""
+    if not (isinstance(rows_per_page, int) and rows_per_page >= 1):
+        raise ValueError(f"rows_per_page must be a positive integer, got {rows_per_page}")
     row_count = _extract_row_count(html_text)
     effective_rows_per_page = _extract_rows_per_page(html_text) or rows_per_page
     return _parse_directory_fragment(
@@ -258,6 +260,13 @@ def _parse_directory_fragment(
     view_state: str | None = None,
     require_zip_rows: bool = True,
 ) -> GoDriveDirectoryPage:
+    # A negative offset or count misplaced every row index; a page needs rows.
+    if not (isinstance(page_first, int) and page_first >= 0):
+        raise ValueError(f"page_first must be a nonnegative integer, got {page_first}")
+    if not (isinstance(rows_per_page, int) and rows_per_page >= 1):
+        raise ValueError(f"rows_per_page must be a positive integer, got {rows_per_page}")
+    if row_count is not None and not (isinstance(row_count, int) and row_count >= 0):
+        raise ValueError(f"row_count must be a nonnegative integer, got {row_count}")
     parser = GoDriveDirectoryParser(page_first)
     parser.feed(html_text)
     page_view_state = view_state or _last_view_state(parser.view_states, html_text)

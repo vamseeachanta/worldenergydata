@@ -106,6 +106,9 @@ def build_section(
     that answers that lesson. A lesson without a link is listed in
     ``open_items``; the section is not ready to issue until that list is empty.
     """
+    if left_out < 0:
+        # The text would state a negative number of records left out.
+        raise ValueError(f"left_out must not be negative, got {left_out}")
     term = EQUIPMENT_CLASSES[equipment_class]
     picked = query(rows, equipment_class)
     used_sources = {r.source_id for r in picked} or {s.source_id for s in stats}

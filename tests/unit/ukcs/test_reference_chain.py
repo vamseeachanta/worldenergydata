@@ -118,8 +118,12 @@ def test_drilling_cost_includes_months_before_first_oil(chain_inputs):
     drilling = (2 + 1.5) * 600_000
     assert basis["applied_costs_usd"]["drilling_capex"] == pytest.approx(drilling)
     barrels = result["fdas_production"]["MONTHLY_OIL_BBL"].sum()
+    # PRO-106: dry fixed OPEX of 10 million USD/year over the producing months.
+    producing = (result["fdas_production"]["MONTHLY_OIL_BBL"] > 0).sum()
+    fixed = producing * 10.0e6 / 12.0
+    assert basis["applied_costs_usd"]["fixed_opex"] == pytest.approx(fixed)
     assert result["pre_tax_metrics"]["net_cashflow_usd"] == pytest.approx(
-        barrels * (75 - 8) - drilling
+        barrels * (75 - 8) - drilling - fixed
     )
 
 

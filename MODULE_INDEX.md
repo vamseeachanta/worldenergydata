@@ -1,7 +1,11 @@
 # worldenergydata Module Index
 
-Auto-generated 2026-02-20. Source: `module-manifest.yaml` (WRK-252).
-Total modules indexed: **27** (18 data-source + 7 infrastructure + 2 analysis/visualization).
+Generated 2026-02-20 from `module-manifest.yaml` (WRK-252); edited by hand since.
+Modules in the tables below: **57** source packages (28 from the earlier index plus 29 added on 20 Dec 2026, #2491).
+`module-manifest.yaml` has 30 rows and covers the main data modules; every manifest row is in this index.
+`tests/unit/cli/test_capability_drift.py` fails when a source package is missing here, when a name here is not a
+package, or when the scheduler table differs from `config/scheduler/scheduler_config.yml`.
+Background: the [readiness refresh of 20 Dec 2026](docs/reports/2026-12-20-worldenergydata-capability-readiness-refresh.md) (#349).
 
 ---
 
@@ -48,7 +52,7 @@ Total modules indexed: **27** (18 data-source + 7 infrastructure + 2 analysis/vi
 | `subsea` | Global | manifold suppliers (key players), mooring components, rigid jumper specs | stable |
 | `vessel_fleet` | Global | construction vessels, drilling risers, BOP equipment | stable |
 | `vessel_hull_models` | Global | hull geometry (OBJ), rig hulls | stable |
-| `well_production_dashboard` | Gulf of Mexico | interactive dashboards, well metrics, field aggregation | stable |
+| `well_production_dashboard` | Gulf of Mexico | interactive dashboards, well metrics, field aggregation (code ships in the `worldenergydata-bsee` distribution) | stable |
 | `landman` | United States | mineral ownership, lease records, BLM claims, well records | stable |
 
 ## Infrastructure Modules (shared utilities)
@@ -60,10 +64,110 @@ Total modules indexed: **27** (18 data-source + 7 infrastructure + 2 analysis/vi
 | `validation` | Data validation framework | `DataValidator`, `ValidationSchema`, `ValidationRules` |
 | `scheduler` | Automated data refresh orchestrator (WRK-076) | `DataScheduler`, `SchedulerConfig` |
 | `reporting` | Report generation templates and utilities | HTML/Excel/JSON templates |
-| `analysis` | Placeholder (migrated to `lower_tertiary`) | — |
+| `analysis` | US onshore join and readiness checks, small-operator and underpressured screens, a compatibility wrapper for well detail views (`lower_tertiary` moved out, WRK-096) | `onshore_join_readiness`, `us_onshore_readiness`, `small_operator_screen`, `underpressured_screen` |
 | `testing` | Shared test utilities and fixtures | cleanup, data, performance helpers |
 
+## Modules added to the index on 20 Dec 2026 (#2491)
+
+The purpose of each row is taken from the package's own docstring and file list. The status of these
+packages has not been assessed, so no status column is given; the readiness refresh of 20 Dec 2026
+records their test counts and command-line families. `Distribution` is the folder under `packages/`
+(`src` means `src/worldenergydata/`).
+
+### Regional and source data
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `australia` | Australia (DataVic, NOPTA) field-development screening: monthly production, field concepts and AEMO Gas Bulletin Board facility flows (#721) | `worldenergydata-australia` |
+| `spain` | Spain CORES production loaders and field-concept normaliser (#763); owns `spain_cores_refresh` | `worldenergydata-spain` |
+| `west_africa` | Nigeria NUPRC production PDFs and EITI payment and production data | `worldenergydata-west_africa` |
+| `kansas_kgs` | Kansas Geological Survey well, pressure and observation ingestion; `kansas-kgs` command | `worldenergydata-kansas_kgs` |
+| `international_sources` | Bounded discovery of other regulators (Argentina, Colombia, Italy); metadata only, not qualified FDAS inputs | `src` |
+| `eia` | EIA API v2 client for weekly petroleum and gas feeds, bulk and monthly energy series; `eia` command. Its relation to `eia_us` is under Command-Line Families | `worldenergydata-eia` |
+| `baker_hughes` | Baker Hughes weekly rig counts from the Excel downloads | `worldenergydata-baker_hughes` |
+| `federal_acreage` | Fixture-first federal lease-position and acreage evidence | `src` |
+
+### Wells, drilling and reservoir
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `drilling` | Batch drilling economics: campaign models, NPV and BSEE campaign detection (WRK-219) | `worldenergydata-drilling` |
+| `drilling_pressure_management` | Managed pressure drilling systems, configurations and fleet capability | `worldenergydata-drilling_pressure_management` |
+| `well_bore_design` | Well bore design data models, hydraulics calculator and decision framework | `worldenergydata-well_bore_design` |
+| `well_planning` | Well planning risk classification in three authority tiers, with a risk registry and calibrator | `worldenergydata-well_planning` |
+| `reservoir` | Probabilistic oil volumetrics with PRMS-style exceedance values (not a reserves classification) | `worldenergydata-reservoir` |
+
+### Cost, economics and field development
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `cost` | Cost basis time series, sanctioned-project calibration, escalation and concept estimates; `cost-check`, `cost-crosscheck`, `cost-estimate` commands; owns `cost_reference_refresh` | `worldenergydata-cost` |
+| `economics` | Field development economics: discounted cash flow, NPV, MIRR and carbon cost sensitivity | `worldenergydata-economics` |
+| `decommissioning` | Decommissioning cost model, regulations, late-life field identification and facility liability | `worldenergydata-decommissioning` |
+| `field_development` | Offshore field-development playbook: the `FieldConcept` contract, analogs, basin and bathymetry inputs (epic #567) | `src` |
+| `offshore_value_chain` | Sourced company financials, FPSO fleet, support vessel and production tables | `src` |
+| `underwriting` | Landman diligence reports from public evidence; ownership is never inferred | `src` |
+
+### Energy transition and other sectors
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `energy_mix` | Country and year energy-mix tables (IRENA) with source provenance | `src` |
+| `wind` | Offline wind turbine readers (USWTDB), offshore wind cost basis and capacity charts | `src` |
+| `esg_carbon` | Evaluations of candidate ESG data sources (IEA methane) | `src` |
+| `semiconductor` | Offline semiconductor CAD and FEM research and portfolio planning utilities | `src` |
+
+### Marine
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `marine` | GIS and spatial analysis for the vessel fleet | `worldenergydata-marine` |
+
+### Shared, internal and compatibility
+
+| Module | Purpose | Distribution |
+|--------|---------|--------------|
+| `cli` | The `worldenergydata` command line: entry point and command-family registry | `src` |
+| `citations` | Immutable citation sidecars and fail-closed wiki metadata checks | `worldenergydata-core` |
+| `dashboard` | Plotly Dash application for BSEE and FDAS data; `dashboard` command | `worldenergydata-dashboard` |
+| `workflow_api` | Deterministic workflow API returning the assetutilities result envelope | `src` |
+| `modules` | Compatibility shim for the old `worldenergydata.modules.<name>` imports; emits a deprecation warning | `src` |
+
+### Names that are data modules, not packages
+
+These names appear in `module-manifest.yaml` or `data/catalog.yaml` as data folders under `data/modules/`.
+They have no package of their own and are left out of the tables above on purpose.
+
+| Name | Where it is listed | Owning code |
+|------|--------------------|-------------|
+| `frontier_basins` | manifest row, `data/modules/frontier_basins/` | `worldenergydata.canada.emerging_basins` |
+| `oil_price` | `data/catalog.yaml` | `scripts/eia/refresh_prices.py` |
+| `pipeline` | `data/catalog.yaml` | caller-input template and thickness-loss data |
+
 ---
+
+## Command-Line Families
+
+A module is reached from `worldenergydata <family>` or only from Python. The
+families are `COMMAND_FAMILIES` in `src/worldenergydata/cli/registry.py` (#2492).
+
+| Module | Command line |
+|--------|--------------|
+| `vessel_hull_models` | `vessel-hull-models`: validate, visualize, list, stats, compare |
+| `well_production_dashboard` | `well-dashboard`: run, analyze, export, field (its own Click group; every argument is passed to it) |
+| `pipeline_safety` | library-only: no command code in the package; Python API (`worldenergydata.pipeline_safety`); no scheduler job |
+| `subsea` | library-only: no command code; reference data (suppliers, mooring, jumpers) through the Python API |
+| `vessel_fleet` | library-only: no command code; fleet data through the Python API |
+| `brazil_anp` | library-only: no command code; refreshed by `brazil_anp_refresh`, read through the Python API and `UnifiedProductionClient` |
+| `ukcs` | library-only: no command code; refreshed by `ukcs_refresh`, read through the Python API and `UnifiedProductionClient` |
+| `eia_us` | library-only: no command code; analytics on EIA data (see `eia` and `eia_us` below) |
+
+### `eia` and `eia_us`
+
+- `eia` (`worldenergydata-eia`) is the EIA data access layer: the API v2 client, open bulk files, weekly and monthly series and incremental ingestion. It owns the `eia` command family.
+- `eia_us` (`worldenergydata-eia_us`) is US production analytics on EIA data: state and basin series, drilling productivity, Alaska examples, shale decline and fiscal models. It has no command family.
+- The `eia_us_refresh` job is named after `eia_us`, but it fetches through `worldenergydata.eia.bulk.EIABulkClient` and writes `data/modules/eia`.
+- Which one is canonical, and whether the job is renamed, is an owner decision (#2492). Nothing is renamed here.
 
 ## Agent Quick Reference
 
@@ -145,22 +249,24 @@ settings = get_settings()
 
 ## Scheduler Status
 
-Modules wired into the WRK-076 automated refresh scheduler:
+Jobs in `config/scheduler/scheduler_config.yml` (the authority), with the module whose code each job runs:
 
-| Module | Scheduler Job | Authority |
-|--------|--------------|-----------|
-| `bsee` | `bsee_refresh` | `config/scheduler/scheduler_config.yml` |
-| `sodir` | `sodir_refresh` | `config/scheduler/scheduler_config.yml` |
-| `ukcs` | `ukcs_refresh` | `config/scheduler/scheduler_config.yml` |
-| `brazil_anp` | `brazil_anp_refresh` | `config/scheduler/scheduler_config.yml` |
-| `eia_us` | `eia_us_refresh` | `config/scheduler/scheduler_config.yml` |
-| `metocean` | `metocean_refresh` | `config/scheduler/scheduler_config.yml` |
-| `lng_terminals` | `lng_terminals_refresh` | `config/scheduler/scheduler_config.yml` |
-| `hse` | `hse_refresh` | `config/scheduler/scheduler_config.yml` |
-| `hse_sources` | `hse_sources_refresh` | `config/scheduler/scheduler_config.yml` |
-| `boem_lease` | `boem_lease_refresh` | `config/scheduler/scheduler_config.yml` |
-| `cost_reference` | `cost_reference_refresh` | `config/scheduler/scheduler_config.yml` |
-| `spain_cores` | `spain_cores_refresh` | `config/scheduler/scheduler_config.yml` |
+| Module | Scheduler Job | Enabled |
+|--------|--------------|---------|
+| `bsee` | `bsee_refresh` | yes |
+| `bsee` | `boem_lease_refresh` | yes |
+| `hse` | `hse_refresh` | yes |
+| `hse` | `hse_sources_refresh` | yes |
+| `sodir` | `sodir_refresh` | yes |
+| `eia_us` | `eia_us_refresh` | yes |
+| `metocean` | `metocean_refresh` | yes |
+| `brazil_anp` | `brazil_anp_refresh` | yes |
+| `cost` | `cost_reference_refresh` | yes |
+| `ukcs` | `ukcs_refresh` | yes |
+| `lng_terminals` | `lng_terminals_refresh` | no |
+| `spain` | `spain_cores_refresh` | yes |
+
+`lng_terminals_refresh` is disabled until a real upstream refresh writes data (#458).
 
 Config-only, no active scheduler job (config present but not wired):
 `texas_rrc` (config/texas_rrc.yml), `mexico_cnh` (config/mexico_cnh.yml)

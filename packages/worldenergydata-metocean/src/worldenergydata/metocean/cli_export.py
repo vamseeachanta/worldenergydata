@@ -195,5 +195,10 @@ def export_netcdf(
         )
         raise typer.Exit(1)
 
-    console.print("[yellow]NetCDF export is not yet fully implemented.[/yellow]")
+    # The command printed a note and exited 0 without writing --output (#2506).
+    console.print(
+        f"[yellow]NetCDF export is not implemented; nothing was written to {output} "
+        f"for station {station}.[/yellow]"
+    )
     console.print("[dim]Consider using CSV or JSON export for now.[/dim]")
+    raise typer.Exit(1)

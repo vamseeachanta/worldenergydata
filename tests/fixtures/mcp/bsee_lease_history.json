@@ -41,7 +41,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "query": {
           "lease": "G28148"
         },
@@ -329,9 +329,37 @@
             "joined_records": null
           }
         ],
+        "holder_periods": [
+          {
+            "lease_number": "G28148",
+            "status": "not_determinable",
+            "message": "No holder is given for G28148: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": [],
+            "gaps": []
+          }
+        ],
+        "holders_source": [
+          {
+            "source_file": "SerialRegRawData/mv_serreg_lease_owner_remarks.txt",
+            "used_for": "dated owner sets",
+            "address": "https://www.data.boem.gov/Leasing/Files/SerialRegRawData.zip",
+            "retrieved": "2026-11-14"
+          },
+          {
+            "source_file": "LeaseOwnerRawData/mv_lease_owners_main.txt",
+            "used_for": "check of the present owners",
+            "address": "https://www.data.boem.gov/Leasing/Files/LeaseOwnerRawData.zip",
+            "retrieved": "2026-11-14"
+          }
+        ],
+        "interest_check": {
+          "flagged_leases": [],
+          "failures": []
+        },
         "notes": [
           "Rows are the BOEM records as published, one per dated event; owners from different tables are not merged. Undated rows (current status) come last.",
-          "holders_as_of: lease_owners_main rows effective on or before as_of whose termination date is blank or after as_of."
+          "Rows from lease_owners_main are the present owners, as listed on the retrieval date. They are not the owners on an earlier date.",
+          "Holder dates are assignment effective dates. end_date is the day the next assignment took effect or, where end_basis is 'lease ended', the last day of the lease."
         ],
         "source": {
           "dataset": "BOEM lease raw files: record spans in tests/fixtures/bsee/boem_raw (see its provenance.json)",
@@ -375,7 +403,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "query": {
           "area": "WR",
           "block": 53
@@ -664,9 +692,37 @@
             "joined_records": null
           }
         ],
+        "holder_periods": [
+          {
+            "lease_number": "G28148",
+            "status": "not_determinable",
+            "message": "No holder is given for G28148: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": [],
+            "gaps": []
+          }
+        ],
+        "holders_source": [
+          {
+            "source_file": "SerialRegRawData/mv_serreg_lease_owner_remarks.txt",
+            "used_for": "dated owner sets",
+            "address": "https://www.data.boem.gov/Leasing/Files/SerialRegRawData.zip",
+            "retrieved": "2026-11-14"
+          },
+          {
+            "source_file": "LeaseOwnerRawData/mv_lease_owners_main.txt",
+            "used_for": "check of the present owners",
+            "address": "https://www.data.boem.gov/Leasing/Files/LeaseOwnerRawData.zip",
+            "retrieved": "2026-11-14"
+          }
+        ],
+        "interest_check": {
+          "flagged_leases": [],
+          "failures": []
+        },
         "notes": [
           "Rows are the BOEM records as published, one per dated event; owners from different tables are not merged. Undated rows (current status) come last.",
-          "holders_as_of: lease_owners_main rows effective on or before as_of whose termination date is blank or after as_of."
+          "Rows from lease_owners_main are the present owners, as listed on the retrieval date. They are not the owners on an earlier date.",
+          "Holder dates are assignment effective dates. end_date is the day the next assignment took effect or, where end_basis is 'lease ended', the last day of the lease."
         ],
         "source": {
           "dataset": "BOEM lease raw files: record spans in tests/fixtures/bsee/boem_raw (see its provenance.json)",
@@ -711,7 +767,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "query": {
           "area": "MC",
           "block": 252,
@@ -1129,11 +1185,57 @@
             "joined_records": null
           }
         ],
+        "holders_by_lease": [
+          {
+            "lease_number": "G08487",
+            "status": "not_determinable",
+            "message": "No holder is given for G08487: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": []
+          },
+          {
+            "lease_number": "G18207",
+            "status": "not_determinable",
+            "message": "No holder is given for G18207: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": []
+          },
+          {
+            "lease_number": "G32306",
+            "status": "not_determinable",
+            "message": "No holder is given for G32306: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": []
+          },
+          {
+            "lease_number": "G35491",
+            "status": "not_determinable",
+            "message": "No holder is given for G35491: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+            "holders": []
+          }
+        ],
         "holders_as_of": [],
-        "holders_message": "No lease_owners_main row is in force on 2022-01-01; the owner rows from the serial register are in rows",
+        "holders_message": "No holder is given for G08487: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt. No holder is given for G18207: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt. No holder is given for G32306: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt. No holder is given for G35491: source file missing: SerialRegRawData/mv_serreg_lease_owner_remarks.txt.",
+        "holders_source": [
+          {
+            "source_file": "SerialRegRawData/mv_serreg_lease_owner_remarks.txt",
+            "used_for": "dated owner sets",
+            "address": "https://www.data.boem.gov/Leasing/Files/SerialRegRawData.zip",
+            "retrieved": "2026-11-14"
+          },
+          {
+            "source_file": "LeaseOwnerRawData/mv_lease_owners_main.txt",
+            "used_for": "check of the present owners",
+            "address": "https://www.data.boem.gov/Leasing/Files/LeaseOwnerRawData.zip",
+            "retrieved": "2026-11-14"
+          }
+        ],
+        "interest_check": {
+          "flagged_leases": [],
+          "failures": []
+        },
         "notes": [
           "Rows are the BOEM records as published, one per dated event; owners from different tables are not merged. Undated rows (current status) come last.",
-          "holders_as_of: lease_owners_main rows effective on or before as_of whose termination date is blank or after as_of."
+          "Rows from lease_owners_main are the present owners, as listed on the retrieval date. They are not the owners on an earlier date.",
+          "Holder dates are assignment effective dates. end_date is the day the next assignment took effect or, where end_basis is 'lease ended', the last day of the lease.",
+          "holders_as_of is deprecated and leaves in version 2.0.0; read holders_by_lease. It now holds the same holders, from the dated owner sets, and is empty for a lease whose owners on as_of cannot be given."
         ],
         "source": {
           "dataset": "BOEM lease raw files: record spans in tests/fixtures/bsee/boem_raw (see its provenance.json)",
@@ -1177,7 +1279,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "error": {
           "field": "block",
           "message": "No lease found on MC 9999"
@@ -1192,7 +1294,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "error": {
           "field": "block",
           "message": "block must be between 1 and 9999"
@@ -1208,7 +1310,7 @@
       },
       "expected": {
         "tool": "bsee_lease_history",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "error": {
           "field": "lease",
           "message": "give either lease, or area with block, not both"

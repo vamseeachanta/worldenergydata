@@ -150,6 +150,10 @@ def header_delay(
     semantics. Use the configured window and the smaller possible remaining
     balance. This is a conservative assumption, not measured capacity.
     """
+    # A missing or negative spacing shortened the wait between requests.
+    for name, value in (("fallback", fallback), ("window", window)):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
     h = {key.lower(): value for key, value in headers.items()}
     candidates = [fallback]
     remaining = _number(h.get("ratelimit-remaining"))

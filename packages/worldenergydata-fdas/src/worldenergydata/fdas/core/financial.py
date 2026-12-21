@@ -10,6 +10,8 @@ Date: 2025-10-03
 Source: Ported from FDAS generate_financial_summary.py
 """
 
+import math
+from dataclasses import dataclass
 from typing import Optional, Tuple
 
 import numpy as np
@@ -26,6 +28,42 @@ class FinancialCalculationError(Exception):
     """Raised when financial calculations cannot be completed"""
 
     pass
+
+
+class PaybackNotApplicable(FinancialCalculationError):
+    """Raised when the cumulative cash flow is never below zero: nothing to recover."""
+
+
+@dataclass(frozen=True)
+class PaybackResult:
+    """Payback of a cash-flow stream, with what happens after it (PRO-142).
+
+    ``status`` is ``"reached"``, ``"not_reached"`` (``years`` is +inf) or
+    ``"not_applicable"`` (no investment: ``periods`` and ``years`` are None).
+    ``falls_below_zero_again_at`` is the first period after the payback at which
+    the cumulative cash flow is negative again, or None.
+    """
+
+    status: str
+    periods: int | None
+    years: float | None
+    falls_below_zero_again_at: int | None
+    note: str
+
+
+def _require_finite_cashflows(cashflows) -> np.ndarray:
+    """Refuse a missing (NaN) or infinite cashflow.
+
+    The Excel-style trimming and the sign masks would otherwise drop such an
+    entry, so a missing month would act as a zero month.
+    """
+    array = np.asarray(cashflows, dtype=float)
+    if not np.all(np.isfinite(array)):
+        index = int(np.flatnonzero(~np.isfinite(array))[0])
+        raise FinancialCalculationError(
+            f"cashflows[{index}] must be finite, got {array[index]}"
+        )
+    return array
 
 
 def excel_like_mirr(
@@ -60,7 +98,7 @@ def excel_like_mirr(
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> mirr_m, mirr_a = excel_like_mirr(cf, 0.10)
         >>> print(f"Annual MIRR: {mirr_a:.2%}")
-        Annual MIRR: 15.23%
+        Annual MIRR: 171.46%
 
     Notes:
         - Cashflows are trimmed to first/last non-zero values
@@ -72,6 +110,7 @@ def excel_like_mirr(
     # Input validation
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
+    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -166,7 +205,8 @@ def calculate_npv(
 
     Args:
         cashflows: Array of periodic cashflows
-        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%)
+        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), finite
+            and at least -1.0; rates above 1.0 are accepted (PRO-106)
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
@@ -179,12 +219,16 @@ def calculate_npv(
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> npv = calculate_npv(cf, 0.10, period='monthly')
         >>> print(f"NPV: ${npv:,.2f}")
-        NPV: $423.45
+        NPV: $457.02
     """
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
+    cashflows = _require_finite_cashflows(cashflows)
 
-    if not (-1.0 <= discount_rate_annual <= 1.0):
+    # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
+    # rate, and feeding it back must give zero present value; the former
+    # limit of 1.0 refused it. Below -100 % the discount factor has no meaning.
+    if not (math.isfinite(discount_rate_annual) and discount_rate_annual >= -1.0):
         raise FinancialCalculationError(
             f"Invalid discount rate: {discount_rate_annual}"
         )
@@ -225,6 +269,7 @@ def calculate_trimmed_npv(
         >>> npv = calculate_trimmed_npv(cf, 0.10)
         # Equivalent to NPV of [-1000, 100, 200]
     """
+    cashflows = _require_finite_cashflows(cashflows)
     # Trim to first and last non-zero
     nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
 
@@ -272,6 +317,57 @@ def _annual_rate(period_rate: float, period: str) -> float:
     return (1.0 + period_rate) ** 12 - 1.0 if period == "monthly" else period_rate
 
 
+def payback_analysis(cashflows: np.ndarray, period: str = "monthly") -> PaybackResult:
+    """Payback: the first period at which the cumulative cash flow, having been
+    below zero, is back at zero or above.
+
+    A stream whose cumulative cash flow is never below zero has nothing to pay
+    back: the payback is not applicable (it is not 0). When the cumulative falls
+    below zero again after the payback (for example an abandonment cost), the
+    first payback is reported and the note says so (PRO-142).
+    """
+    flows = _require_finite_cashflows(cashflows)
+    cumulative = np.cumsum(flows)
+    per_year = 12.0 if period == "monthly" else 1.0
+    negative = np.flatnonzero(cumulative < 0)
+    if negative.size == 0:
+        return PaybackResult(
+            "not_applicable",
+            None,
+            None,
+            None,
+            "not applicable: the cumulative cash flow is never below zero "
+            "(no investment to recover)",
+        )
+    first_negative = int(negative[0])
+    recovered = np.flatnonzero(cumulative[first_negative:] >= 0)
+    if recovered.size == 0:
+        return PaybackResult(
+            "not_reached",
+            len(flows),
+            np.inf,
+            None,
+            f"not reached within {len(flows)} periods",
+        )
+    payback = first_negative + int(recovered[0])
+    years = payback / per_year
+    later = np.flatnonzero(cumulative[payback:] < 0)
+    if later.size:
+        again = payback + int(later[0])
+        note = (
+            f"first payback at period {payback} ({years:g} years); the cumulative "
+            f"cash flow falls below zero again at period {again}"
+        )
+        return PaybackResult("reached", payback, years, again, note)
+    return PaybackResult(
+        "reached",
+        payback,
+        years,
+        None,
+        f"payback at period {payback} ({years:g} years)",
+    )
+
+
 def calculate_payback_period(
     cashflows: np.ndarray, period: str = "monthly"
 ) -> Tuple[int, float]:
@@ -283,30 +379,23 @@ def calculate_payback_period(
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
-        Tuple of (periods_to_payback, years_to_payback)
+        Tuple of (periods_to_payback, years_to_payback); the first payback when
+        the cumulative later falls below zero again (see :func:`payback_analysis`
+        for that note). ``(len(cashflows), inf)`` when never reached.
+
+    Raises:
+        PaybackNotApplicable: The cumulative cash flow is never below zero, so
+            there is nothing to pay back; main returned ``(0, 0.0)`` (PRO-142).
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
         >>> periods, years = calculate_payback_period(cf, 'monthly')
         >>> print(f"Payback: {years:.1f} years")
     """
-    cumulative = np.cumsum(cashflows)
-
-    # Find first period where cumulative is non-negative (breakeven or positive)
-    positive_indices = np.where(cumulative >= 0)[0]
-
-    if positive_indices.size == 0:
-        return len(cashflows), np.inf
-
-    payback_period = int(positive_indices[0])
-
-    # Convert to years
-    if period == "monthly":
-        years_to_payback = payback_period / 12.0
-    else:
-        years_to_payback = float(payback_period)
-
-    return payback_period, years_to_payback
+    result = payback_analysis(cashflows, period)
+    if result.status == "not_applicable":
+        raise PaybackNotApplicable(result.note)
+    return result.periods, result.years
 
 
 def validate_cashflow_stream(cashflows: np.ndarray) -> dict:
@@ -338,11 +427,16 @@ def validate_cashflow_stream(cashflows: np.ndarray) -> dict:
             "std": 0.0,
             "min": 0.0,
             "max": 0.0,
+            "missing_count": 0,
             "first_nonzero_index": None,
             "last_nonzero_index": None,
         }
 
-    has_nonzero = bool(np.any(np.abs(cashflows) > 1e-6))
+    cashflows = np.asarray(cashflows, dtype=float)
+    # A missing (NaN) entry is not a zero: it counts as an entry when the
+    # stream is trimmed, and the summary statistics stay NaN.
+    entries = ~(np.abs(cashflows) <= 1e-6)
+    has_nonzero = bool(np.any(entries))
     has_positive = bool(np.any(cashflows > 0))
     has_negative = bool(np.any(cashflows < 0))
 
@@ -358,11 +452,12 @@ def validate_cashflow_stream(cashflows: np.ndarray) -> dict:
         "std": float(np.std(cashflows)),
         "min": float(np.min(cashflows)),
         "max": float(np.max(cashflows)),
+        "missing_count": int(np.count_nonzero(~np.isfinite(cashflows))),
         "first_nonzero_index": (
-            int(np.where(np.abs(cashflows) > 1e-6)[0][0]) if has_nonzero else None
+            int(np.flatnonzero(entries)[0]) if has_nonzero else None
         ),
         "last_nonzero_index": (
-            int(np.where(np.abs(cashflows) > 1e-6)[0][-1]) if has_nonzero else None
+            int(np.flatnonzero(entries)[-1]) if has_nonzero else None
         ),
     }
 
@@ -436,14 +531,19 @@ def calculate_all_metrics(
         results["irr_other_annual"] = []
         results["irr_error"] = f"IRR calculation failed: {e}"
 
-    # Payback
+    # Payback: "not applicable" with no investment, never 0; a later dip below
+    # zero is stated in payback_note (PRO-142).
     try:
-        pb_p, pb_y = calculate_payback_period(cashflows, period)
-        results["payback_periods"] = pb_p
-        results["payback_years"] = pb_y
+        payback = payback_analysis(cashflows, period)
+        results["payback_periods"] = payback.periods
+        results["payback_years"] = payback.years
+        results["payback_status"] = payback.status
+        results["payback_note"] = payback.note
+        results["payback_falls_below_zero_again_at"] = payback.falls_below_zero_again_at
     except Exception as e:
         results["payback_periods"] = None
         results["payback_years"] = None
+        results["payback_status"] = "not_evaluated"
         results["payback_error"] = str(e)
 
     return results

@@ -1,12 +1,15 @@
 """Series-kit rules checked with independent annual values and rendered artifacts."""
 
 import csv
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import unicodedata
+from collections import defaultdict
+from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -925,3 +928,493 @@ def test_mixed_axes_and_empty_cohorts_with_static_depth_panels(tmp_path):
     assert len(svg.findall(".//{*}g[@class='panel']")) == 4
     assert "Approval year" in " ".join(svg.getroot().itertext())
     assert not (tmp_path / "figure-e.html").exists()
+
+
+# Bar figures and per-figure line options. The digests below were captured from
+# the kit before bar figures existed: a line figure set must stay byte-identical.
+LINE_DIGESTS = {
+    "appendix": {
+        "annual_trends.csv": (
+            "59b1966fa8a86507ef02ed80652ff567967793ef142dfe6f4b6498603dc5871f"
+        ),
+        "figure-1a.html": (
+            "36669fe57ea47d89d78153d8272f70e6b31f41a7cc8cc95146960ab8eeb94405"
+        ),
+        "figure-1a.svg": (
+            "f894a65dc348381a60ce3a039babfa94157e8ddbe5ae45413a6bd5503d91b0f0"
+        ),
+        "figure-1b.html": (
+            "266db8a67dc834306f7d5bc8a8450e2ae6cb5f8642c0666b12e2cc1facdadfb0"
+        ),
+        "figure-1b.svg": (
+            "c6c649faf809cf1c562478b5fd5a3d5fb9abd3a607faee42ec7cb39e2229303b"
+        ),
+        "figure-e1.svg": (
+            "e44c77c66b5742f2f79f20ef79ab129786718a36bd19be3c812748bd58e96740"
+        ),
+        "figures.json": (
+            "b91e8e8a7386855f0671186a572e5f92077656014222ff738d46a88f413b26d4"
+        ),
+    },
+    "completion": {
+        "annual_trends.csv": (
+            "4b26162a201cce13d9649861f00b5473d9171b00e317b7543f770de9965319bd"
+        ),
+        "figure-1a.html": (
+            "05de57e75d2455d006ded9c06aa86d69a6ca49808991baecb2c0c8f238a53a8c"
+        ),
+        "figure-1a.svg": (
+            "811adeee13ff144520d67f96c0b55f44f870f4c04332f3b99a96b73ea8972269"
+        ),
+        "figures.json": (
+            "bf2291c1c271d64035633561ec596f8cd261d2d3e40e5079cb03679620572ed7"
+        ),
+    },
+    "paired": {
+        "annual_trends.csv": (
+            "c47c6fe63a60fb27751a2eea129be117fdd6e462fd64a1aae76e9862b08c15fc"
+        ),
+        "figure-1a.html": (
+            "f620c2334e2e07b566941b4acb0824d7eaf6335e5d7bcb37dc7c0b0b9a2a13e5"
+        ),
+        "figure-1a.svg": (
+            "2ab6862a724deb7d72a660b8fe5810b1fe231d430d66395b9ed734ab08341653"
+        ),
+        "figure-1b.html": (
+            "d87e751007d5a0a9559f1392efea3142797dadf044c147b758d9b03b21ebd6c3"
+        ),
+        "figure-1b.svg": (
+            "6c1d853d229d500f8c624894ad1f9f91ef29765f5faae019a84797e43d697340"
+        ),
+        "figures.json": (
+            "87c66e9c0400991e108030c4282e23776cf91caaad610c7779882e0ab5780a04"
+        ),
+    },
+}
+
+
+def _digests(directory):
+    return {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(Path(directory).iterdir())
+    }
+
+
+def _appendix_line_set(tmp_path):
+    rows = [
+        dict(group=f"d|{band}", band=band, year=year, value=index * 5 + year % 4)
+        for index, band in enumerate(BANDS)
+        for year in range(2015, 2025)
+    ]
+    rows += [dict(group="a", year=y, value=10 + y % 3) for y in range(2015, 2025)]
+    figures = [
+        make_figure("1A", "Count", "Count per year", "count", [("a", "A")], "Note"),
+        make_figure(
+            "1B",
+            "Count by depth",
+            "Count per year",
+            "count",
+            [(f"d|{band}", band) for band in BANDS],
+            "Note.",
+            by_depth=True,
+        ),
+        make_figure(
+            "E1",
+            "Count panels",
+            "Count per year",
+            "count",
+            [(f"d|{band}", "Count") for band in BANDS],
+            "Note.",
+        ),
+    ]
+    figures[2].update(role="appendix", layout="4x1_shared_x", panel_by="depth_band")
+    del figures[2]["interactive"]
+    write_figures(
+        tmp_path,
+        figures,
+        with_trends(rows, partial_year=2024).to_dict("records"),
+        xlabel="Year",
+    )
+    return tmp_path
+
+
+def test_completion_line_figure_bytes_are_unchanged(completion_figure):
+    assert _digests(completion_figure) == LINE_DIGESTS["completion"]
+
+
+def test_paired_line_figure_bytes_are_unchanged(paired_figures):
+    assert _digests(paired_figures) == LINE_DIGESTS["paired"]
+
+
+def test_overlay_and_appendix_bytes_are_unchanged(tmp_path):
+    assert _digests(_appendix_line_set(tmp_path)) == LINE_DIGESTS["appendix"]
+
+
+def _bar_rows(values, first=2020, partial_year=None):
+    rows = [
+        dict(group=group, year=first + i, value=value)
+        for group, series in values.items()
+        for i, value in enumerate(series)
+    ]
+    return with_trends(rows, partial_year=partial_year).to_dict("records")
+
+
+def _axis_frame(root):
+    """Pixel rows of the zero and top gridlines, read from the y tick labels."""
+    ticks = [
+        (Decimal(t.text.replace(",", "")), float(t.get("y")) - 5)
+        for t in root.findall("{*}text[@text-anchor='end']")
+        if re.fullmatch(r"[\d,.]+", t.text or "")
+    ]
+    (zero,) = [y for value, y in ticks if value == 0]
+    return zero, min(y for _, y in ticks), max(value for value, _ in ticks)
+
+
+def _bars(root):
+    bars = defaultdict(list)
+    for group in root.findall(".//{*}g[@data-series]"):
+        for rect in group.findall("{*}rect"):
+            bars[int(rect.get("data-year"))].append((group.get("data-label"), rect))
+    return bars
+
+
+def _box(rect):
+    return tuple(float(rect.get(k)) for k in ("x", "y", "width", "height"))
+
+
+STACK = {"a": [30, 10, 0, 25, 5], "b": [40, 20, 15, 0, 2]}
+
+
+@pytest.fixture
+def stacked(tmp_path):
+    figure = make_figure(
+        "1D",
+        "Stacked counts",
+        "Count per year",
+        "count",
+        [("a", "Alpha"), ("b", "Beta")],
+        "Note.",
+        kind="stacked_bar",
+    )
+    write_figures(
+        tmp_path,
+        [figure],
+        _bar_rows(STACK, partial_year=2024),
+        xlabel="Year",
+    )
+    return tmp_path
+
+
+def test_stacked_bar_draws_one_rect_per_segment_per_year(stacked):
+    (fig,) = json.loads((stacked / "figures.json").read_bytes())
+    assert (fig["kind"], fig["trend"]) == ("stacked_bar", "none")
+    # The largest bar total is 70; the largest segment alone (40) would give 40.
+    assert fig["y_scale"] == {"max": 80, "step": 20, "shared": "panels"}
+    root = ET.parse(stacked / fig["svg"]).getroot()
+    zero, top, maximum = _axis_frame(root)
+    assert maximum == 80
+    units = 80 / (zero - top)
+    bars = _bars(root)
+    assert sorted(bars) == list(range(2020, 2025))
+    for i, year in enumerate(range(2020, 2025)):
+        assert [name for name, _ in bars[year]] == ["Alpha", "Beta"]
+        (ax, ay, aw, ah), (bx, by, bw, bh) = (_box(r) for _, r in bars[year])
+        assert ay + ah == pytest.approx(zero, abs=0.01)
+        assert by + bh == pytest.approx(ay, abs=0.02)
+        assert (ax, aw) == (bx, bw)
+        assert 68 <= ax and ax + aw <= 764 and top - 0.01 <= by
+        assert ah * units == pytest.approx(STACK["a"][i], abs=0.01)
+        assert (ah + bh) * units == pytest.approx(
+            STACK["a"][i] + STACK["b"][i], abs=0.02
+        )
+        for _, rect in bars[year]:
+            assert (rect.get("fill") == "white") == (year == 2024)
+    alpha_2020 = bars[2020][0][1].findtext("{*}title")
+    assert alpha_2020 == "Alpha, 2020. Value 30 of bar total 70 (42.9%)."
+    assert bars[2024][1][1].findtext("{*}title").startswith("Beta, 2024 (partial).")
+    assert "partial" in "".join(root.itertext())
+
+
+def test_stacked_bar_page_reads_out_segments_and_total(stacked):
+    svg = (stacked / "figure-1d.svg").read_text(encoding="utf-8")
+    page = (stacked / "figure-1d.html").read_text(encoding="utf-8")
+    assert svg.strip() in page
+    data = json.loads(re.search(r"^const bars = (.+);$", page, re.M)[1])
+    assert data["totals"][0] == "70"
+    assert data["series"][0][0] == [2020, 30, False, "30", "42.9"]
+    assert data["series"][1][-1] == [2024, 2, True, "2", "28.6"]
+    assert "Bar total" in page and "Share of bar total (%)" in page
+
+
+def test_grouped_bars_sit_side_by_side_and_do_not_add(tmp_path):
+    values = {"m": [30, 86, 10], "r": [20, 50, 5]}
+    figure = make_figure(
+        "E6",
+        "Flags",
+        "Count per year",
+        "count",
+        [("m", "Modify"), ("r", "Again")],
+        "Note.",
+        kind="grouped_bar",
+    )
+    write_figures(tmp_path, [figure], _bar_rows(values), xlabel="Year")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    # The tallest single bar is 86. The sum of 136 is never drawn.
+    assert fig["y_scale"]["max"] == 100
+    root = ET.parse(tmp_path / fig["svg"]).getroot()
+    zero, top, _ = _axis_frame(root)
+    for i, (year, pair) in enumerate(sorted(_bars(root).items())):
+        (mx, my, mw, mh), (rx, ry, rw, rh) = (_box(r) for _, r in pair)
+        assert mx + mw <= rx and 68 <= mx and rx + rw <= 764
+        assert my + mh == pytest.approx(zero, abs=0.01)
+        assert ry + rh == pytest.approx(zero, abs=0.01)
+        assert mh * 100 / (zero - top) == pytest.approx(values["m"][i], abs=0.01)
+    page = (tmp_path / fig["interactive"]).read_text(encoding="utf-8")
+    assert "Bar total" not in page
+    assert (
+        json.loads(re.search(r"^const bars = (.+);$", page, re.M)[1])["totals"] is None
+    )
+
+
+def test_a_blank_segment_leaves_its_whole_bar_out(tmp_path):
+    figure = make_figure(
+        "1D",
+        "Stacked",
+        "Count",
+        "count",
+        [("a", "A"), ("b", "B")],
+        "",
+        kind="stacked_bar",
+    )
+    values = {"a": [1, None, 2], "b": [3, 4, 5]}
+    write_figures(tmp_path, [figure], _bar_rows(values), xlabel="Y")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert fig["blank_cells"] == ["2021 A"]
+    assert "Blank annual values: 2021 A." in fig["caption"]
+    bars = _bars(ET.parse(tmp_path / fig["svg"]).getroot())
+    # A partial stack would understate the total, so 2021 draws no segment at all.
+    assert sorted(bars) == [2020, 2022]
+    page = (tmp_path / fig["interactive"]).read_text(encoding="utf-8")
+    data = json.loads(re.search(r"^const bars = (.+);$", page, re.M)[1])
+    assert data["totals"] == ["4", None, "7"]
+
+
+def test_unknown_figure_kind_is_rejected():
+    with pytest.raises(ValueError, match="kind"):
+        make_figure("1", "T", "Y", "count", [("a", "A")], "", kind="pie")
+
+
+def test_stacked_bar_pools_on_its_bar_total(tmp_path):
+    line = make_figure("1A", "Line", "Count", "count", [("a", "A")], "")
+    bars = make_figure(
+        "1D", "Bars", "Count", "count", [("a", "A"), ("b", "B")], "", kind="stacked_bar"
+    )
+    values = {"a": [400, 300, 350], "b": [257, 100, 0]}
+    write_figures(tmp_path, [line, bars], _bar_rows(values), xlabel="Year")
+    line, bars = json.loads((tmp_path / "figures.json").read_bytes())
+    assert (
+        line["y_scale"]
+        == bars["y_scale"]
+        == {
+            "max": 800,
+            "step": 200,
+            "shared": "measure:count",
+        }
+    )
+
+
+def test_line_without_means_draws_annual_values_only(tmp_path):
+    rows = _bar_rows({"a": [5, 6, 7, 8, 9, 10, 11]})
+    figure = make_figure(
+        "3C", "Shares", "Share (%)", "share", [("a", "A")], "", means=False
+    )
+    write_figures(tmp_path, [figure], rows, xlabel="Year")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert (fig["means"], fig["trend"]) == (False, "none")
+    root = ET.parse(tmp_path / fig["svg"]).getroot()
+    assert root.findall(".//{*}path[@class='trend']") == []
+    assert len(root.findall(".//{*}path[@class='annual']")) == 1
+    text = " ".join(root.itertext())
+    assert "Markers and thin lines show annual values." in text
+    assert "mean" not in text.lower()
+    page = (tmp_path / fig["interactive"]).read_text(encoding="utf-8")
+    assert "5 year mean" not in page
+    assert "No complete five year window" not in page
+
+
+def test_trend_only_figure_draws_band_coloured_means(tmp_path):
+    rows = _bar_rows({"e": [1, 2, 3, 4, 5, 6, None], "d": [9, 9, 9, 9, 9, 9, 9]})
+    figure = make_figure(
+        "3F",
+        "Means",
+        "Share (%)",
+        "share",
+        [("e", "Exploratory, Under 100 m"), ("d", "Development, Under 100 m")],
+        "",
+        annual=False,
+        bands=[BANDS[0], BANDS[0]],
+        dashed=["d"],
+    )
+    write_figures(tmp_path, [figure], rows, xlabel="Year")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert fig["annual"] is False and fig["trend"] == "moving_average_5y_trailing"
+    assert fig["series_by"] == "depth_band" and fig["bands"] == [BANDS[0]] * 2
+    root = ET.parse(tmp_path / fig["svg"]).getroot()
+    assert root.findall(".//{*}path[@class='annual']") == []
+    trends = root.findall(".//{*}path[@class='trend']")
+    assert len(trends) == 2
+    assert "Thick lines show the 5 year trailing mean." in "".join(root.itertext())
+    # Without annual lines to set them apart, means keep the full band colour.
+    assert trends[0].get("stroke") == trends[1].get("stroke") == BAND_COLORS[BANDS[0]]
+    assert trends[0].get("stroke-dasharray") is None
+    assert trends[1].get("stroke-dasharray") == "9 6"
+    # Hover targets carry the mean and draw nothing.
+    targets = root.findall(".//{*}g[@data-series]/{*}circle")
+    assert targets and all(c.get("fill-opacity") == "0" for c in targets)
+    assert {int(c.get("data-year")) for c in targets} == {2024, 2025, 2026}
+    assert [int(c.get("data-year")) for c in targets[:2]] == [2024, 2025]
+    # The blank annual value is kept in the manifest, not listed under a chart
+    # that draws no annual values.
+    assert fig["blank_cells"] == ["2026 Exploratory, Under 100 m"]
+    assert "Blank annual values" not in fig["caption"]
+    assert targets[0].findtext("{*}title") == (
+        "Exploratory, Under 100 m, 2024. Five year mean 3."
+    )
+
+
+def test_own_scale_leaves_pooling_but_stays_in_the_notes():
+    figs = [make_figure(k, k, "Count", "count", [(k, k)], "") for k in "AC"]
+    figs.insert(
+        1, make_figure("B", "B", "Count", "count", [("B", "B")], "", own_scale=True)
+    )
+    assign_scales(figs, {"A": 751, "B": 429, "C": 667})
+    assert [f["y_scale"] for f in figs] == [
+        {"max": 800, "step": 200, "shared": "measure:count"},
+        {"max": 500, "step": 100, "shared": "panels"},
+        {"max": 800, "step": 200, "shared": "measure:count"},
+    ]
+    assert figs[1]["own_scale"] is True
+    assert (
+        figs[0]["scale_note"]
+        == "Y maximum 800, against 500 in Figure B, 800 in Figure C."
+    )
+
+
+def test_explicit_colours_and_dash_patterns_reach_lines_and_legend(tmp_path):
+    rows = _bar_rows({"e": [1, 2, 3, 4, 5, 6], "d": [9, 9, 9, 9, 9, 9]})
+    figure = make_figure(
+        "3F",
+        "Means",
+        "Share (%)",
+        "share",
+        [("e", "Exploratory"), ("d", "Development")],
+        "",
+        annual=False,
+        colors=["#245476", "#245476"],
+        dashed={"d": "1 7"},
+    )
+    write_figures(tmp_path, [figure], rows, xlabel="Year")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert fig["colors"] == ["#245476", "#245476"] and fig["dashed"] == {"d": "1 7"}
+    root = ET.parse(tmp_path / fig["svg"]).getroot()
+    trends = root.findall(".//{*}path[@class='trend']")
+    keys = root.findall(".//{*}g[@data-legend]/{*}line")
+    for line in (trends, keys):
+        assert [x.get("stroke") for x in line] == ["#245476", "#245476"]
+        assert [x.get("stroke-dasharray") for x in line] == [None, "1 7"]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        dict(colors=["blue"]),
+        dict(colors=["#245476", "#245476"]),
+        dict(dashed={"a": " "}),
+        dict(dashed={"z": "2 2"}),
+    ],
+)
+def test_invalid_colours_or_dash_patterns_are_rejected(options):
+    with pytest.raises(ValueError):
+        make_figure("1", "T", "Y", "count", [("a", "A")], "", **options)
+
+
+def test_caption_of_a_figure_without_means_never_mentions_means(tmp_path):
+    rows = [dict(group="a", year=y, value=5, denominator=10) for y in range(2018, 2025)]
+    rows[2].update(value=None, denominator=0)
+    figure = make_figure(
+        "3C", "Shares", "Share (%)", "share", [("a", "A")], "", means=False
+    )
+    write_figures(tmp_path, [figure], with_trends(rows).to_dict("records"), xlabel="Y")
+    (fig,) = json.loads((tmp_path / "figures.json").read_bytes())
+    assert "The chart omits those points. " in fig["coverage_note"]
+    assert "mean" not in fig["caption"].lower()
+    svg = (tmp_path / fig["svg"]).read_text(encoding="utf-8")
+    assert "mean" not in " ".join(ET.fromstring(svg).itertext()).lower()
+
+
+@pytest.fixture
+def trend_only(tmp_path):
+    # 2018 is blank, so the 2020, 2021 and 2022 windows lack a year. 2025 is partial.
+    values = {"e": [1, 2, None, 4, 5, 6, 7, 8, 9, 10], "d": [9] * 10}
+    figure = make_figure(
+        "3F",
+        "Means",
+        "Share (%)",
+        "share",
+        [("e", "Exploratory"), ("d", "Development")],
+        "",
+        annual=False,
+    )
+    write_figures(
+        tmp_path,
+        [figure],
+        _bar_rows(values, first=2016, partial_year=2025),
+        xlabel="Year",
+    )
+    return tmp_path
+
+
+def test_trend_only_axis_ends_at_the_last_complete_year(trend_only):
+    (fig,) = json.loads((trend_only / "figures.json").read_bytes())
+    root = ET.parse(trend_only / fig["svg"]).getroot()
+    text = [t.text for t in root.findall("{*}text")]
+    assert [t for t in text if t and t.isdigit() and len(t) == 4] == [
+        "2016",
+        "2020",
+        "2024",
+    ]
+    assert "partial" not in " ".join(root.itertext())
+    page = (trend_only / fig["interactive"]).read_text(encoding="utf-8")
+    assert 'value="2025"' not in page and 'value="2024"' in page
+
+
+def test_trend_only_caption_counts_means_left_out(trend_only):
+    (fig,) = json.loads((trend_only / "figures.json").read_bytes())
+    assert fig["means_left_out"] == 3
+    assert fig["coverage_note"] == (
+        "3 five year means are left out because a year in their window is blank. "
+        "The interactive year table identifies the affected series."
+    )
+    assert "annual" not in fig["caption"]
+
+
+def test_adjacent_scale_notes_state_own_scale_and_neighbouring_shares():
+    figs = [make_figure(k, k, "Count", "count", [(k, k)], "") for k in "ABCD"]
+    figs[1] = make_figure("B", "B", "Count", "count", [("B", "B")], "", own_scale=True)
+    figs.append(make_figure("E", "E", "Rate", "rate", [("E", "E")], ""))
+    assign_scales(
+        figs, {"A": 751, "B": 429, "C": 667, "D": 700, "E": 1}, notes="adjacent"
+    )
+    assert [f.get("scale_note") for f in figs] == [
+        "Y maximum 800.",
+        "Y maximum 500.",
+        "Y maximum 800, shared with Figure D.",
+        "Y maximum 800, shared with Figure C.",
+        None,
+    ]
+
+
+def test_scale_note_style_is_validated():
+    figs = [make_figure("A", "A", "Count", "count", [("A", "A")], "")]
+    with pytest.raises(ValueError, match="notes"):
+        assign_scales(figs, {"A": 1}, notes="nearby")

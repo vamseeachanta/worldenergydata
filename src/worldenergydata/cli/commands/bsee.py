@@ -73,6 +73,36 @@ class DataType(str, Enum):
     all = "all"
 
 
+def _record_count(data: object) -> int | None:
+    """Record count; None when the data were not found or have no length."""
+    if data is None or not hasattr(data, "__len__"):
+        return None
+    return len(data)
+
+
+def retrieval_status(data: object) -> tuple[str, str]:
+    """Return (records, status) cells; missing data never read as 0 or Available."""
+    count = _record_count(data)
+    if count is None:
+        return "Not established", "[yellow]Not found[/yellow]"
+    if count == 0:
+        return "0", "[yellow]Empty (0 records)[/yellow]"
+    return f"{count:,}", "[green]Available[/green]"
+
+
+def retrieval_closing_line(rows: list[tuple[str, str, str]] | None) -> str:
+    """Close the data command; not-found or empty data types are named."""
+    if not rows:
+        return "\n[yellow]Data retrieval produced no results[/yellow]"
+    short = [label for label, _count, status in rows if "Available" not in status]
+    if short:
+        return (
+            f"\n[yellow]Data retrieval incomplete: {len(short)} of {len(rows)} "
+            f"data types not found or empty ({', '.join(short)})[/yellow]"
+        )
+    return "\n[green]Data retrieval completed[/green]"
+
+
 @app.command()
 def analyze(
     block: Optional[str] = typer.Option(  # noqa: B008
@@ -413,6 +443,7 @@ def data(
         worldenergydata bsee data --block 759 --type production
         worldenergydata bsee data --lease OCS-G-12345 --output data.json
     """
+    retrieval_rows = None
     try:
         if not any([api, block, lease]):
             console.print(
@@ -487,29 +518,12 @@ def data(
                 results_table.add_column("Records", justify="right")
                 results_table.add_column("Status")
 
-                if well_data is not None:
-                    count = len(well_data) if hasattr(well_data, "__len__") else 0
-                    results_table.add_row(
-                        "Well Data", str(count), "[green]Available[/green]"
-                    )
-                else:
-                    results_table.add_row(
-                        "Well Data", "0", "[yellow]Not found[/yellow]"
-                    )
-
-                if production_data is not None:
-                    count = (
-                        len(production_data)
-                        if hasattr(production_data, "__len__")
-                        else 0
-                    )
-                    results_table.add_row(
-                        "Production Data", str(count), "[green]Available[/green]"
-                    )
-                else:
-                    results_table.add_row(
-                        "Production Data", "0", "[yellow]Not found[/yellow]"
-                    )
+                retrieval_rows = [
+                    ("Well Data", *retrieval_status(well_data)),
+                    ("Production Data", *retrieval_status(production_data)),
+                ]
+                for label, count_text, status_text in retrieval_rows:
+                    results_table.add_row(label, count_text, status_text)
 
                 console.print(results_table)
 
@@ -524,12 +538,9 @@ def data(
                             "lease": lease,
                             "data_type": data_type.value,
                         },
-                        "well_data_count": (
-                            len(well_data) if well_data is not None else 0
-                        ),
-                        "production_data_count": (
-                            len(production_data) if production_data is not None else 0
-                        ),
+                        # None means not found; 0 means found and empty.
+                        "well_data_count": _record_count(well_data),
+                        "production_data_count": _record_count(production_data),
                         "retrieved_at": datetime.now().isoformat(),
                     }
                     with open(output, "w") as f:
@@ -542,7 +553,7 @@ def data(
                     f"[yellow]Warning:[/yellow] Could not import BSEE data module: {e}"
                 )
 
-        console.print("\n[green]Data retrieval completed[/green]")
+        console.print(retrieval_closing_line(retrieval_rows))
 
     except typer.Exit:
         raise
@@ -1240,6 +1251,7 @@ def stats(
                     from worldenergydata.bsee.data.bsee_data import BSEEData
 
                     _bsee_data = BSEEData()  # noqa: F841
+                    stats_data["module_loaded"] = True
                     # Note: Would need to actually query data to get real counts
                     stats_data["data_files"] = total_files
                     stats_data["data_size_mb"] = total_size / (1024 * 1024)
@@ -1272,7 +1284,14 @@ def stats(
             table.add_row("Data Files", "[yellow]No data files found[/yellow]")
 
         table.add_row("", "")  # Spacer
-        table.add_row("[dim]Module Status[/dim]", "[green]Available[/green]")
+        table.add_row(
+            "[dim]Module Status[/dim]",
+            (
+                "[green]Available[/green]"
+                if stats_data.get("module_loaded")
+                else "[yellow]Not loaded[/yellow]"
+            ),
+        )
 
         if verbose:
             table.add_row("", "")

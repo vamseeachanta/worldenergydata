@@ -7,7 +7,7 @@ contribute rows that are assembled into ProductionResult.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 
 import pandas as pd
@@ -57,6 +57,8 @@ class ProductionResult:
                  avg_monthly).
         sources_used: Adapter source identifiers that contributed data.
         coverage_gaps: Descriptions of missing date ranges per field.
+        row_issues: Rows excluded from, or repeated in, the totals, each with
+                    its kind, column, row count and reason.
     """
 
     query: ProductionQuery
@@ -64,6 +66,7 @@ class ProductionResult:
     summary: pd.DataFrame
     sources_used: List[str]
     coverage_gaps: List[dict]
+    row_issues: List[dict] = field(default_factory=list)
 
     # ------------------------------------------------------------------
     # Helpers

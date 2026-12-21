@@ -488,3 +488,16 @@ class TestConvenienceFunctions:
 
     def test_is_valid_contract_id_false(self):
         assert is_valid_contract_id("") is False
+
+
+# Input-sweep correction (PRO-74, worldenergydata #2500): a NaN coordinate
+# failed every bounds comparison, so main reported it as inside Mexico.
+def test_nan_coordinate_is_not_inside_mexico():
+    nan = float("nan")
+    assert is_valid_mexico_coordinates(nan, -99.0) is False
+    assert is_valid_mexico_coordinates(19.4, nan) is False
+    validator = MexicoCNHValidator()
+    assert validator.validate_mexico_coordinates(nan, -92.0, offshore_only=True) == (
+        False,
+        "Latitude or longitude is missing",
+    )

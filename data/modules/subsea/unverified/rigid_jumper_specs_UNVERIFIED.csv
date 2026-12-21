@@ -1,5 +1,0 @@
-COMPONENT_ID,MANUFACTURER,OD_IN,WALL_THICKNESS_IN,LENGTH_FT,MATERIAL_GRADE,PRESSURE_RATING_PSI,WEIGHT_AIR_KIPS,CONNECTION_TYPE,DATA_SOURCE,NOTES,UNVERIFIED_REASON
-RJ-06-CAM-5K,Cameron,6.625,0.432,20.0,X-52,5000,2.1,flanged,Cameron catalog,6in rigid jumper for low-pressure service,"passes yield bound (rating 5000 psi < 2*SMYS*t/D = 6782 psi, ratio 0.74); source 'Cameron catalog' has no address, page or retrieval date"
-RJ-06-CAM-10K,Cameron,6.625,0.562,25.0,X-60,10000,2.8,hub,Cameron catalog,6in rigid jumper for HP service,"passes yield bound (rating 10000 psi < 2*SMYS*t/D = 10180 psi, ratio 0.98); source 'Cameron catalog' has no address, page or retrieval date"
-RJ-08-CAM-5K,Cameron,8.625,0.500,20.0,X-52,5000,3.5,flanged,Cameron catalog,8in rigid jumper standard,"passes yield bound (rating 5000 psi < 2*SMYS*t/D = 6029 psi, ratio 0.83); source 'Cameron catalog' has no address, page or retrieval date"
-RJ-06-NOV-5K,NOV,6.625,0.432,15.0,X-52,5000,1.8,clamp,NOV Product Guide,6in rigid jumper short spool,"passes yield bound (rating 5000 psi < 2*SMYS*t/D = 6782 psi, ratio 0.74); source 'NOV Product Guide' has no address, page or retrieval date"

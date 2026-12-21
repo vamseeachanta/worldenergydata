@@ -16,7 +16,6 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKSPACE_POLICY = ".legal-deny-list.yaml"
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -151,24 +150,23 @@ def scan_reports(reports, rules):
     return int(blocked)
 
 
-def find_workspace_policy():
-    """Return the shared policy of a private fleet-ops checkout, or raise.
-
-    FLEET_OPS_ROOT, when set, is the only place searched.
-    """
-    named = os.environ.get("FLEET_OPS_ROOT")
-    roots = (
-        [Path(named)]
-        if named
-        else [
-            ROOT.parent / "fleet-ops",
-            Path.home() / "ws" / "fleet-ops",
-            Path.home() / "fleet-ops",
-        ]
-    )
-    for root in roots:
-        if (root / WORKSPACE_POLICY).is_file():
-            return root / WORKSPACE_POLICY
+def default_workspace_policy():
+    """Honor explicit paths even if invalid, so a missing policy stops the scan."""
+    name = ".legal-deny-list.yaml"
+    if "WORKSPACE_DENYLIST" in os.environ:
+        return Path(os.environ["WORKSPACE_DENYLIST"])
+    if "FLEET_OPS_ROOT" in os.environ:
+        root = os.environ["FLEET_OPS_ROOT"]
+        if not root:
+            raise ValueError("empty policy root")
+        return Path(root) / name
+    parent = ROOT.parent / name
+    if parent.exists() or parent.is_symlink():
+        return parent
+    for root in (ROOT.parent, Path.home() / "ws", Path.home()):
+        policy = root / "fleet-ops" / name
+        if policy.exists() or policy.is_symlink():
+            return policy
     raise FileNotFoundError("shared policy not found")
 
 
@@ -178,7 +176,7 @@ def main():
     parser.add_argument(
         "--workspace-denylist",
         type=Path,
-        help=f"default: {WORKSPACE_POLICY} of the fleet-ops checkout",
+        help="Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, the parent policy or a fleet-ops checkout.",
     )
     parser.add_argument(
         "--operator-denylist",
@@ -187,10 +185,9 @@ def main():
     )
     args = parser.parse_args()
     try:
-        # "is None", not falsy: an empty argument must fail, not select the default.
         workspace = args.workspace_denylist
         if workspace is None:
-            workspace = find_workspace_policy()
+            workspace = default_workspace_policy()
         rules = load_rules(workspace) + load_rules(args.operator_denylist)
         return scan_reports(args.reports, rules)
     except (OSError, UnicodeError, TypeError, ValueError, yaml.YAMLError, re.error):

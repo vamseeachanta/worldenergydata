@@ -6,6 +6,7 @@ import csv
 import hashlib
 import html
 import json
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -26,7 +27,7 @@ def json_bytes(value):
 
 
 def format_value(value):
-    if value is None:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
         return "not established"
     if isinstance(value, float):
         return f"{value:.1f}"

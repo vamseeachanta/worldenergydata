@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   pr-title:
+    timeout-minutes: 15
     permissions:
       pull-requests: read
     name: Validate PR Title
@@ -36,9 +37,10 @@ jobs:
 
     steps:
       - name: Check PR title format
-        uses: amannn/action-semantic-pull-request@v6
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           types: |
             feat
@@ -58,7 +60,16 @@ jobs:
             The subject "{subject}" found in the pull request title "{title}"
             doesn't match the required pattern. The subject must be 80 characters or less.
 
+      - name: Check fork title without an API token
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: [^[:space:]].{0,79}$'
+          [[ "$TITLE" =~ $pattern ]]
+
   file-size:
+    timeout-minutes: 15
     name: >-
       ${{ github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null) && 'Not run for a metadata edit - ' || '' }}Check File Sizes
@@ -73,8 +84,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Check for large files
@@ -96,6 +108,7 @@ jobs:
           fi
 
   sensitive-files:
+    timeout-minutes: 15
     name: >-
       ${{ github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null) && 'Not run for a metadata edit - ' || '' }}Check Sensitive Files
@@ -108,8 +121,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           # Parent access: actions/checkout README, "Checkout HEAD^" (2026).
           # https://github.com/actions/checkout#checkout-head
           fetch-depth: 2
@@ -163,6 +177,7 @@ jobs:
           echo "No potentially sensitive filenames in PR changes."
 
   pack-lint:
+    timeout-minutes: 15
     name: >-
       ${{ github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null) && 'Not run for a metadata edit - ' || '' }}Lint Changed Knowledge Packs
@@ -177,14 +192,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Lint changed agent packs
         env:

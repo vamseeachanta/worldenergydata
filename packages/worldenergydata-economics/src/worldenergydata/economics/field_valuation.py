@@ -21,6 +21,20 @@ from worldenergydata.common.decline import hyperbolic_rate
 DAYS_PER_YEAR = 365.0
 
 
+def _require(name: str, value: float, minimum: float = 0.0) -> None:
+    """Refuse a missing (NaN) or infinite value, or one below *minimum*."""
+    if not (np.isfinite(value) and value >= minimum):
+        raise ValueError(f"{name} must be finite and at least {minimum}, got {value}")
+
+
+def _require_finite_array(name: str, values) -> np.ndarray:
+    array = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(array)):
+        index = int(np.flatnonzero(~np.isfinite(array))[0])
+        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+    return array
+
+
 @dataclass(frozen=True)
 class DeclineFit:
     """Arps parameters for a rate normalised to 1.0 at time zero."""
@@ -56,9 +70,12 @@ def fit_normalised_decline(
         return observed - np.log(hyperbolic_rate(time, 1.0, params[0], exponent))
 
     if b is None:
-        start, bounds = [0.12, np.mean(b_bounds)], (
-            [1e-4, b_bounds[0]],
-            [3.0, b_bounds[1]],
+        start, bounds = (
+            [0.12, np.mean(b_bounds)],
+            (
+                [1e-4, b_bounds[0]],
+                [3.0, b_bounds[1]],
+            ),
         )
     else:
         start, bounds = [0.12], ([1e-4], [3.0])
@@ -85,6 +102,12 @@ def modified_hyperbolic_rate(
     the initial decline is already below the terminal value, it is kept.
     """
     time = np.asarray(time, dtype=float)
+    # Arps exponents and declines are not signed; a negative b reaches zero
+    # rate in finite time, and a NaN terminal decline would skip the switch.
+    _require("initial_rate", initial_rate)
+    _require("nominal_decline", nominal_decline)
+    _require("b", b)
+    _require("terminal_decline", terminal_decline)
     if b <= 0 or terminal_decline <= 0:
         return hyperbolic_rate(time, initial_rate, nominal_decline, b)
     floor = min(terminal_decline, nominal_decline)
@@ -107,6 +130,9 @@ def annual_average_rates(
     terminal_decline: float = 0.0,
 ) -> np.ndarray:
     """Average rate in each of *n_years*, the first beginning at time *start*."""
+    # A start before the first production is outside the decline curve.
+    _require("start", start)
+    _require("n_years", n_years, minimum=1)
     steps = 24
     offsets = (np.arange(steps) + 0.5) / steps
     times = start + np.arange(n_years)[:, None] + offsets[None, :]
@@ -127,6 +153,7 @@ def single_well_response(
     *first_year_rate* is the average over the well's first twelve months, half
     of which falls in the calendar year it starts.
     """
+    _require("first_year_rate", first_year_rate)
     raw = annual_average_rates(1.0, decline, b, 0.0, n_years, terminal_decline)
     well = first_year_rate * raw / raw[0]
     return 0.5 * (well + np.concatenate([[0.0], well[:-1]]))
@@ -134,7 +161,11 @@ def single_well_response(
 
 def programme_rate(wells_per_year, response) -> np.ndarray:
     """Total annual rate of a programme, given one well's *response*."""
-    wells = np.asarray(wells_per_year, dtype=float)
+    # A missing year of wells or of response must not count as none.
+    wells = _require_finite_array("wells_per_year", wells_per_year)
+    response = _require_finite_array("response", response)
+    if np.any(wells < 0):
+        raise ValueError("wells_per_year must not be negative")
     return np.convolve(wells, response)[: len(wells)]
 
 
@@ -147,8 +178,10 @@ def decline_offset_programme(
     assuming the next year's wells come at the same pace. That holds a hub
     level to within about one percent instead of growing it.
     """
-    existing = np.asarray(existing, dtype=float)
-    limit = np.asarray(max_wells_per_year, dtype=float)
+    existing = _require_finite_array("existing", existing)
+    limit = _require_finite_array("max_wells_per_year", max_wells_per_year)
+    response = _require_finite_array("response", response)
+    _require("ceiling", ceiling)
     n = len(existing)
     wells = np.zeros(n)
     for i in range(n - 1):
@@ -176,6 +209,17 @@ def ramp_plateau_decline(
     the volume allows and is followed by exponential decline. If the volume is
     too small for any plateau, the whole profile is scaled down.
     """
+    _require("recoverable", recoverable)
+    _require("plateau_rate", plateau_rate)
+    _require("decline", decline)
+    _require("n_years", n_years, minimum=2)
+    for name, value in (
+        ("first_year_fraction", first_year_fraction),
+        ("ramp_fraction", ramp_fraction),
+    ):
+        _require(name, value)
+        if value > 1.0:
+            raise ValueError(f"{name} must be at most 1, got {value}")
 
     def profile(plateau_years: float) -> np.ndarray:
         head = [first_year_fraction * ramp_fraction, 0.5 * (ramp_fraction + 1.0)]
@@ -209,7 +253,14 @@ def tax_deductions(
 
     Balances still open at the end of the horizon are deducted in the last year.
     """
-    capex = np.asarray(capex, dtype=float)
+    capex = _require_finite_array("capex", capex)
+    _require("expensed_fraction", expensed_fraction)
+    if expensed_fraction > 1.0:
+        raise ValueError(
+            f"expensed_fraction must be at most 1, got {expensed_fraction}"
+        )
+    # Fewer than one year would deduct nothing of the capitalised part.
+    _require("amortisation_years", amortisation_years, minimum=1)
     out = capex * expensed_fraction
     for i, value in enumerate(capex * (1.0 - expensed_fraction)):
         for k in range(amortisation_years):
@@ -246,9 +297,20 @@ def after_tax_cash_flow(
     Negative tax is allowed: the owner is assumed to have other taxable income
     in the same country. That is an assumption of the caller's case.
     """
+    # A missing year must not be taxed as a zero; a rate outside 0 to 1
+    # reverses or exceeds the taxable amount.
     revenue, opex, capex, abandonment = (
-        np.asarray(x, dtype=float) for x in (revenue, opex, capex, abandonment)
+        _require_finite_array(name, x)
+        for name, x in (
+            ("revenue", revenue),
+            ("opex", opex),
+            ("capex", capex),
+            ("abandonment", abandonment),
+        )
     )
+    _require("tax_rate", tax_rate)
+    if tax_rate > 1.0:
+        raise ValueError(f"tax_rate must be at most 1, got {tax_rate}")
     taxable = (
         revenue
         - opex
@@ -260,7 +322,11 @@ def after_tax_cash_flow(
 
 def economic_life(revenue, opex) -> int:
     """Number of leading years before operating cash flow first turns negative for good."""
-    margin = np.asarray(revenue, dtype=float) - np.asarray(opex, dtype=float)
+    # A missing year is not a loss-making year: refuse it instead of ending
+    # the life there.
+    margin = _require_finite_array("revenue", revenue) - _require_finite_array(
+        "opex", opex
+    )
     positive = np.flatnonzero(margin > 0)
     return int(positive[-1] + 1) if len(positive) else 0
 

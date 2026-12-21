@@ -82,6 +82,10 @@ class CrossDatabaseResult:
     # does not give. Such counts are null (``pd.NA``), never zero, and their
     # severity is null.
     casualties_unknown: dict = field(default_factory=dict)
+    # Incidents per source left out by a start_year/end_year filter because
+    # their date is unreadable, so their year is unknown (#2511). Empty when
+    # no year filter is given.
+    undated_left_out: dict = field(default_factory=dict)
 
 
 # What each source needs in ``importer_config`` to load real records.
@@ -773,6 +777,17 @@ class CrossDatabaseAnalyzer:
             df = df[df["incident_type"].isin(q.incident_types)]
         if q.vessel_types:
             df = df[df["vessel_type"].isin(q.vessel_types)]
+        undated_left_out: dict = {}
+        if q.start_year is not None or q.end_year is not None:
+            undated = df[df["year"].isna()]
+            undated_left_out = {
+                str(src): int(n) for src, n in undated["source"].value_counts().items()
+            }
+            if undated_left_out:
+                logger.warning(
+                    "%d incidents without a readable date left out by the year filter",
+                    sum(undated_left_out.values()),
+                )
         if q.start_year is not None:
             df = df[df["year"] >= q.start_year]
         if q.end_year is not None:
@@ -812,6 +827,7 @@ class CrossDatabaseAnalyzer:
         }
         data.attrs["casualties_unknown"] = casualties_unknown
         data.attrs["records_left_out"] = left_out
+        data.attrs["undated_left_out"] = undated_left_out
 
         return CrossDatabaseResult(
             data=data,
@@ -824,6 +840,7 @@ class CrossDatabaseAnalyzer:
             unavailable_sources=unavailable,
             records_left_out=left_out,
             casualties_unknown=casualties_unknown,
+            undated_left_out=undated_left_out,
         )
 
     def correlations(self, data: pd.DataFrame) -> dict:
@@ -887,6 +904,7 @@ class CrossDatabaseAnalyzer:
             .reset_index(name="count")
             .sort_values(["year", "source"])
         )
+        trend.attrs["undated_left_out"] = len(data) - len(dated)
 
         return {
             "incident_type_severity": type_sev,
@@ -899,19 +917,23 @@ class CrossDatabaseAnalyzer:
         """
         Year-over-year incident counts by source and incident type.
 
-        Incidents without a date are left out.
+        Incidents without a date are left out; ``attrs["undated_left_out"]``
+        gives their number.
 
         Returns
         -------
         DataFrame with columns: year, source, incident_type, count.
         """
-        return (
-            _dated(data)
-            .groupby(["year", "source", "incident_type"])
+        dated = _dated(data)
+        trend = (
+            dated.groupby(["year", "source", "incident_type"])
             .size()
             .reset_index(name="count")
             .sort_values(["year", "source", "incident_type"])
         )
+        # The undated incidents are counted beside the table (#2511).
+        trend.attrs["undated_left_out"] = len(data) - len(dated)
+        return trend
 
     def top_incident_types(self, data: pd.DataFrame, n: int = 10) -> pd.DataFrame:
         """

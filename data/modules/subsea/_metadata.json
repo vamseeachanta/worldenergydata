@@ -2,16 +2,16 @@
   "module": "subsea",
   "generated_at": "2026-05-15T03:45:14.646790+00:00",
   "last_refresh": "2026-05-15",
-  "record_count": 0,
+  "record_count": 360,
   "file_count": 4,
-  "total_size_bytes": 6306,
-  "total_size_human": "6.2 KB",
+  "total_size_bytes": 146360,
+  "total_size_human": "142.9 KB",
   "source_url": null,
   "format": ".csv,.json,.yaml",
   "format_breakdown": {
     ".csv": {
       "count": 2,
-      "size_bytes": 3116
+      "size_bytes": 142787
     },
     ".json": {
       "count": 1,
@@ -19,7 +19,7 @@
     },
     ".yaml": {
       "count": 1,
-      "size_bytes": 2021
+      "size_bytes": 2404
     }
   },
   "has_external_data": false,
@@ -34,20 +34,20 @@
     {
       "name": "mooring_components.csv",
       "path": "curated/mooring_components.csv",
-      "size_bytes": 1504,
-      "modified": "2026-03-26"
+      "size_bytes": 142642,
+      "modified": "2026-12-19"
     },
     {
       "name": "rigid_jumper_specs.csv",
       "path": "curated/rigid_jumper_specs.csv",
-      "size_bytes": 1612,
-      "modified": "2026-03-26"
+      "size_bytes": 145,
+      "modified": "2026-12-19"
     },
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 2021,
-      "modified": "2026-05-15"
+      "size_bytes": 2404,
+      "modified": "2026-12-19"
     }
   ],
   "files_truncated": false

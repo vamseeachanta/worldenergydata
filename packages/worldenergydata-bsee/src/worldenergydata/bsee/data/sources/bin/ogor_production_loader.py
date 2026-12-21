@@ -28,6 +28,11 @@ from typing import Optional
 
 import pandas as pd
 
+from worldenergydata.bsee.data.production_duplicates import (
+    DUPLICATE_ROWS_DROPPED,
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.common.data_resolver import get_module_data_safe
 
 logger = logging.getLogger(__name__)
@@ -57,6 +62,7 @@ OGOR_COLUMN_NAMES = [
 ]
 
 _N_COLS = len(OGOR_COLUMN_NAMES)
+_BLANK_TOKENS = frozenset({"", "nan", "none", "<na>", "null"})
 _DEFAULT_SUBDIR = "historical_production_yearly"
 
 
@@ -120,6 +126,26 @@ def load_ogor_bin(path: Path) -> pd.DataFrame:
     return df
 
 
+def parse_ogor_numeric(series: pd.Series) -> tuple[pd.Series, int]:
+    """Parse an OGOR numeric column; return values and the unparseable count.
+
+    Quotes and surrounding whitespace are stripped.  A blank or null cell is a
+    missing value.  Any other text that is not a number (for example a value
+    with a thousands separator such as ``"1,234"``, which the BSEE OGOR-A
+    field definitions do not document) is counted as unparseable rather than
+    silently read as a number or as zero.  Both kinds are returned as NaN.
+    """
+    cleaned = series.map(
+        lambda v: v.replace('"', "").strip() if isinstance(v, str) else v
+    )
+    blank = cleaned.isna() | cleaned.map(
+        lambda v: isinstance(v, str) and v.lower() in _BLANK_TOKENS
+    ).astype(bool)
+    values = pd.to_numeric(cleaned.mask(blank), errors="coerce")
+    unparsed = int((values.isna() & ~blank).sum())
+    return values, unparsed
+
+
 def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
     """Adapt raw OGOR-A columns to the AllFieldsRunner input schema.
 
@@ -127,6 +153,18 @@ def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
     ``FIELD_NAME_CODE``, ``LEASE_NUMBER``, ``API_WELL_NUMBER``,
     ``PROD_YEAR``, ``MON_O_PROD_VOL``, ``MON_G_PROD_VOL``,
     ``MON_WTR_PROD_VOL``, ``DAYS_ON_PROD``, ``OPERATOR``.
+
+    Unparseable values are counted beside the result in
+    ``out.attrs["unparsed_values"]`` (``{column: rows}``): an unreadable
+    ``PRODUCTION_DATE`` leaves ``PROD_YEAR`` null, and an unparseable volume
+    is read as 0.0 so the total excludes it.  The total is therefore short
+    by the excluded volume, which the count makes visible.
+
+    Repeated records are checked on the raw OGOR-A columns first
+    (:func:`~worldenergydata.bsee.data.production_duplicates.check_production_duplicates`
+    with :data:`OGOR_RECORD_KEY`): an exact copy is dropped and counted in
+    ``out.attrs["duplicate_rows_dropped"]``; the same record key with
+    different values raises ``DuplicateProductionError``.
     """
     out_cols = [
         "FIELD_NAME_CODE",
@@ -140,8 +178,11 @@ def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
         "OPERATOR",
     ]
     if df.empty:
-        return pd.DataFrame(columns=out_cols)
+        empty = pd.DataFrame(columns=out_cols)
+        empty.attrs[DUPLICATE_ROWS_DROPPED] = 0
+        return empty
 
+    df = check_production_duplicates(df, OGOR_RECORD_KEY, source="OGOR-A rows")
     out = pd.DataFrame(index=df.index)
 
     # Field code (BOEM_FIELD) and identifiers — strip whitespace/quotes.
@@ -164,18 +205,33 @@ def to_runner_schema(df: pd.DataFrame) -> pd.DataFrame:
         df["API_WELL_NUMBER"].astype(str).str.replace('"', "", regex=False).str.strip()
     )
 
-    # Production year from YYYYMM integer.
-    prod_date = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
+    unparsed: dict[str, int] = {}
+
+    # Production year from YYYYMM integer; a month outside 01..12 is unreadable.
+    prod_date, bad_dates = parse_ogor_numeric(df["PRODUCTION_DATE"])
+    bad_month = prod_date.notna() & ~(prod_date % 100).between(1, 12)
+    bad_dates += int(bad_month.sum())
+    prod_date = prod_date.mask(bad_month)
     out["PROD_YEAR"] = (prod_date // 100).astype("Int64")
+    if bad_dates:
+        unparsed["PRODUCTION_DATE"] = bad_dates
 
-    # Volumes and days — numeric, NaN -> 0.
+    # Volumes and days — numeric; blank -> 0, unparseable -> 0 and counted.
     for col in ("MON_O_PROD_VOL", "MON_G_PROD_VOL", "MON_WTR_PROD_VOL", "DAYS_ON_PROD"):
-        out[col] = pd.to_numeric(
-            df[col].astype(str).str.replace('"', "", regex=False).str.strip(),
-            errors="coerce",
-        ).fillna(0.0)
+        values, bad = parse_ogor_numeric(df[col])
+        out[col] = values.fillna(0.0).astype(float)
+        if bad:
+            unparsed[col] = bad
 
-    return out[out_cols]
+    result = out[out_cols]
+    result.attrs["unparsed_values"] = unparsed
+    result.attrs[DUPLICATE_ROWS_DROPPED] = df.attrs[DUPLICATE_ROWS_DROPPED]
+    if unparsed:
+        logger.warning(
+            "OGOR rows with unparseable values (counted, excluded from totals): %s",
+            unparsed,
+        )
+    return result
 
 
 def load_all_fields_production(
@@ -206,6 +262,12 @@ def load_all_fields_production(
 
     frames = []
     loaded, missing = 0, 0
+    unparsed: dict[str, int] = {}
+    duplicates = 0
+    # Per loaded file: (path, kept raw index labels, months present).  The
+    # record key includes the month, so rows in different files can only
+    # repeat a record in a month that two files share.
+    sources: list[tuple[Path, pd.Index, set[str]]] = []
     for year in range(start_year, end_year + 1):
         path = data_dir / f"ogora{year}delimit.bin"
         if not path.exists():
@@ -215,7 +277,12 @@ def load_all_fields_production(
         if raw.empty:
             missing += 1
             continue
-        frames.append(to_runner_schema(raw))
+        frame = to_runner_schema(raw)
+        for col, count in frame.attrs.get("unparsed_values", {}).items():
+            unparsed[col] = unparsed.get(col, 0) + count
+        duplicates += frame.attrs[DUPLICATE_ROWS_DROPPED]
+        sources.append((path, frame.index, set(_month_tokens(raw["PRODUCTION_DATE"]))))
+        frames.append(frame)
         loaded += 1
 
     if not frames:
@@ -223,6 +290,12 @@ def load_all_fields_production(
         return to_runner_schema(pd.DataFrame())
 
     result = pd.concat(frames, ignore_index=True)
+    across = _cross_file_duplicates(sources)
+    if len(across):
+        result = result.drop(index=across).reset_index(drop=True)
+        duplicates += len(across)
+    result.attrs["unparsed_values"] = unparsed
+    result.attrs[DUPLICATE_ROWS_DROPPED] = duplicates
     logger.info(
         "Loaded %d OGOR years (%d missing/empty) from %s — %d rows. "
         "Note: ~1 row/file lost to source header-corruption.",
@@ -232,3 +305,49 @@ def load_all_fields_production(
         len(result),
     )
     return result
+
+
+def _month_tokens(values: pd.Series) -> pd.Series:
+    """Raw PRODUCTION_DATE values as comparable text (quotes, blanks, ``.0`` removed)."""
+    text = values.map(lambda v: str(v).replace('"', "").strip())
+    return text.str.replace(r"\.0$", "", regex=True)
+
+
+def _cross_file_duplicates(sources: list[tuple[Path, pd.Index, set[str]]]) -> list[int]:
+    """Positions (in the concatenated result) of records repeated across files.
+
+    Only months present in more than one file can repeat a record, so only
+    those files are read again, restricted to the shared months.  An exact copy
+    in a later file is dropped (its position is returned); a conflicting copy
+    raises ``DuplicateProductionError``.
+    """
+    seen: dict[str, int] = {}
+    for _, _, months in sources:
+        for month in months:
+            seen[month] = seen.get(month, 0) + 1
+    shared = {month for month, count in seen.items() if count > 1}
+    if not shared:
+        return []
+
+    parts, offsets, offset = [], [], 0
+    for number, (path, kept, months) in enumerate(sources):
+        offsets.append((offset, kept))
+        offset += len(kept)
+        if not months & shared:
+            continue
+        raw = load_ogor_bin(path).loc[kept]
+        raw = raw[_month_tokens(raw["PRODUCTION_DATE"]).isin(shared)]
+        raw.index = pd.MultiIndex.from_arrays(
+            [[number] * len(raw), raw.index], names=["file", "row"]
+        )
+        parts.append(raw)
+    combined = pd.concat(parts)
+    survivors = check_production_duplicates(
+        combined, OGOR_RECORD_KEY, source="OGOR-A rows across yearly files"
+    )
+    dropped = combined.index.difference(survivors.index)
+    positions = []
+    for number, label in dropped:
+        start, kept = offsets[number]
+        positions.append(start + int(kept.get_loc(label)))
+    return sorted(positions)

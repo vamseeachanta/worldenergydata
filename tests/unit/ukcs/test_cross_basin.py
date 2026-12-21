@@ -13,6 +13,11 @@ from worldenergydata.ukcs.analysis.cross_basin_example import (
     CrossBasinComparator,
 )
 
+# The yearly rate whose monthly equivalent is exactly 1 %: 1.01 ** 12 - 1 = 12.683 %.
+# These tests used 0.12, which gave 1 % a month only under the nominal 0.12 / 12
+# that PRO-142 replaced with (1 + r) ** (1 / 12) - 1.
+ONE_PERCENT_A_MONTH = 1.01**12 - 1
+
 
 class TestBasinProfile:
     def test_forties_profile_has_name(self):
@@ -179,7 +184,7 @@ class TestComparatorCashflowContract:
     def test_loss_month_retains_signed_cashflow(self, profile, opex_per_bbl):
         """One bbl at USD 1 loses money before or after the existing royalty."""
         profile.opex_per_bbl_usd = opex_per_bbl
-        comparator = CrossBasinComparator(discount_rate=0.12)
+        comparator = CrossBasinComparator(discount_rate=ONE_PERCENT_A_MONTH)
         expected = (1.0 - opex_per_bbl - GOM_ROYALTY_RATE) / 1.01
 
         assert expected < 0.0
@@ -189,7 +194,7 @@ class TestComparatorCashflowContract:
         )
 
     def test_price_sensitivity_retains_losses(self, profile):
-        comparator = CrossBasinComparator(discount_rate=0.12)
+        comparator = CrossBasinComparator(discount_rate=ONE_PERCENT_A_MONTH)
         sensitivity = comparator.compare(profile).npv_sensitivity[profile.name]
 
         for key, price in (("base", 1.0), ("high_price", 1.1), ("low_price", 0.9)):
@@ -204,7 +209,7 @@ class TestComparatorCashflowContract:
         profile.monthly_production_bbl = [4.0, -1.0]
         profile.oil_price_usd_bbl = 10.0
         profile.capex_mm_usd = 3.0 / 1_000_000.0
-        comparator = CrossBasinComparator(discount_rate=0.12)
+        comparator = CrossBasinComparator(discount_rate=ONE_PERCENT_A_MONTH)
 
         first_royalty = 40.0 * GOM_ROYALTY_RATE
         first_tax = (40.0 - first_royalty - 8.0) * GOM_FEDERAL_TAX_RATE

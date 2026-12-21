@@ -8,12 +8,15 @@ from assetutilities.common.yml_utilities import WorkingWithYAML  # noqa
 from assetutilities.modules.zip_utilities.zip_files_to_dataframe import ZipFilestoDf
 from loguru import logger
 
+from worldenergydata.bsee.data.production_duplicates import (
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
 from worldenergydata.bsee.data.utils.api_well_normalizer import select_by_api
 
 
 class GetProdDataFromZip:
-
     def __init__(self):
         self._wwy = WorkingWithYAML()
         self._zip_files_to_df = ZipFilestoDf()
@@ -260,7 +263,14 @@ class GetProdDataFromZip:
                     f"Production data NOT found for API {api12} in file {file_name}."
                 )
 
-        return api12_dataframes
+        # PRO-140: exact copies across archives are dropped and counted;
+        # the same record key with different values raises.
+        return {
+            api: check_production_duplicates(
+                frame, OGOR_RECORD_KEY, source=f"OGOR-A zip rows for API {api}"
+            )
+            for api, frame in api12_dataframes.items()
+        }
 
     def _load_dataframe_from_zip(self, file_path, column_names):
         cfg_zip_utilities = {
@@ -307,7 +317,6 @@ class GetProdDataFromZip:
 
         df_api12_array = pd.DataFrame()
         for file_name in os.listdir(folder_path_bin):
-
             file_name_with_path = os.path.join(folder_path_bin, file_name)
             with open(file_name_with_path, "rb") as file:
                 df = pickle.load(file)
@@ -318,6 +327,13 @@ class GetProdDataFromZip:
 
             df_filtered = df[df["API_WELL_NUMBER"].isin(api12_array)]
             df_api12_array = pd.concat([df_api12_array, df_filtered], ignore_index=True)
+
+        # PRO-140: a record repeated across the yearly bins would be summed
+        # twice; exact copies are dropped and counted, conflicts raise.
+        if not df_api12_array.empty:
+            df_api12_array = check_production_duplicates(
+                df_api12_array, OGOR_RECORD_KEY, source="OGOR-A bin rows"
+            )
 
         # Filter the DataFrame based on the API12 value
         api12_dataframes = {}

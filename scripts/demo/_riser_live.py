@@ -14,6 +14,13 @@ The riser *section* (OD / WT) and the wave+VIV scatter are a representative SCR 
 (labelled illustrative in the card ``basis``) — worldenergydata's field registers carry
 riser *counts*, not per-riser stress histograms. The solver, DNV S-N curve, Miner damage
 and fatigue life are all live digitalmodel.
+
+The detail is the root of a girth weld made from the outside only, the usual riser weld.
+DNV-RP-C203 (October 2011) Sec.2.10.1 and Table 2-4 put it in class F1 when the wall
+offset is at most min(0.15 t, 3 mm); a larger offset is class F3. The curve is Table 2-2,
+seawater with cathodic protection: log a = 11.299, m = 3 up to 1e6 cycles, then
+log a = 14.832, m = 5. The first card (825 years) came from a digitalmodel that held the
+first slope up to 1e7 cycles; its pull request 2192 corrected that.
 """
 
 from __future__ import annotations
@@ -29,11 +36,21 @@ import yaml
 
 from worldenergydata.hse.grounding_card import AnalysisSummary
 
-DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", "/mnt/local-analysis/digitalmodel"))
+REPO = Path(__file__).resolve().parents[2]
+DM_ROOT = Path(os.environ.get("DIGITALMODEL_ROOT", REPO.parent / "digitalmodel"))
 DM_PY = DM_ROOT / ".venv/bin/python"
 
 DESIGN_LIFE_YEARS = 25.0
 DFF = 10.0  # DNV-OS-F201 riser; required life = design life x DFF
+SN_CURVE = {
+    "curve": "F1",
+    "environment": "seawater_cp",
+    "basis": (
+        "DNV-RP-C203 (October 2011) Sec.2.10.1 and Table 2-4: root of a girth weld made "
+        "from the outside only, wall offset at most min(0.15 t, 3 mm), is class F1; "
+        "curve from Table 2-2, seawater with cathodic protection"
+    ),
+}
 
 # Representative steel catenary riser (SCR) in the touchdown zone — 10.75" x 22 mm
 # API 5L X65, with an illustrative long-term wave stress histogram + a VIV case.
@@ -47,6 +64,10 @@ _SEGMENT = {
         "cycles": [1.2e7, 1.5e6, 6.0e4, 1.0e3],
         "scf": 1.15,
         "histogram_period_years": 1.0,
+        "histogram_basis": {
+            "period_years": 1.0,
+            "evidence": "Illustrative cycle counts for one year, not a measurement",
+        },
     },
     "viv_cases": [
         {"stress_range_MPa": 6.0, "frequency_hz": 0.2, "exposure_fraction": 0.05},
@@ -60,7 +81,7 @@ def build_cfg(out_dir: Path) -> dict:
         "riser_fatigue": {
             "design_life_years": DESIGN_LIFE_YEARS,
             "dff": DFF,
-            "sn_curve": {"curve": "F1", "environment": "seawater_cp"},
+            "sn_curve": dict(SN_CURVE),
             "output_dir": str(out_dir),
             "segments": [_SEGMENT],
         },
@@ -109,18 +130,24 @@ def build_live_analysis() -> AnalysisSummary:
         ),
         metrics=[
             (f"{life:,.0f} yr", "Min fatigue life"),
-            (f"{float(gov['wave_damage']):.3f}", "Wave damage"),
-            (f"{float(gov['viv_damage']):.3f}", "VIV damage"),
+            (f"{float(gov['wave_damage']):.4f}", "Wave damage"),
+            (f"{float(gov['viv_damage']):.4f}", "VIV damage"),
             (f"{required:,.0f} yr", "Required life"),
         ],
         method=(
-            "Live digitalmodel riser_fatigue — DNV-RP-C203 S-N (curve F1, seawater w/ CP), "
-            "wave-histogram + VIV Miner damage, DNV-OS-F201 DFF 10"
+            f"Live digitalmodel riser_fatigue — {SN_CURVE['basis']}. Wave-histogram + VIV "
+            f"Miner damage, DNV-OS-F201 DFF {DFF:g}"
         ),
         basis=(
             "LIVE digitalmodel riser_fatigue run (subprocess, dm's own venv). Representative "
             "SCR section (273 mm × 22 mm, API 5L X65) + illustrative wave/VIV stress scatter; "
-            "field registers carry riser counts, not per-riser stress histograms. Solver, S-N "
-            "curve, Miner damage and life are live digitalmodel. #771."
+            "field registers carry riser counts, not per-riser stress histograms, so this is "
+            "not a verdict on a real riser. The wave stresses carry a factor of 1.15, although "
+            "Table 2-4 allows 1.0 for this class. The weld offset is assumed to meet the class "
+            "F1 limit. The weld root faces the bore: the in-air curve gives the same life at "
+            "these low stresses, but a corrosive fluid needs the free-corrosion curve, which "
+            "gives about 64 yr, below the required life. The 825 yr first published here is "
+            "withdrawn: it used a curve whose slope changed at 1e7 cycles, not at 1e6 as in "
+            "Table 2-2. #771, #2343."
         ),
     )

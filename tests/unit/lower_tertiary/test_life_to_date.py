@@ -60,11 +60,15 @@ def test_missing_year_fails_closed(dataset):
 
 
 def test_duplicate_completion_month_fails_closed(dataset):
+    # PRO-140: an exact copy is dropped and counted; a repeated record key
+    # with a different value still fails closed.
     manifest_path = dataset / "sources.json"
     manifest = json.loads(manifest_path.read_text())
     source = next(f for f in manifest["files"] if f["path"] == "raw/ogora2016.csv")
     path = dataset / source["path"]
-    path.write_bytes(path.read_bytes() + path.read_bytes().splitlines(keepends=True)[0])
+    first = path.read_bytes().splitlines(keepends=True)[0].decode().split(",")
+    first[3] = '"01"'  # DAYS_ON_PROD differs from the retained record
+    path.write_bytes(path.read_bytes() + ",".join(first).encode())
     source["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     source["record_count"] += 1
     source["source_row_numbers"].append(source["source_row_numbers"][0])

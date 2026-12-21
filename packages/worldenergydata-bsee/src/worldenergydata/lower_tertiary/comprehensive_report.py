@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 import yaml
 
+from worldenergydata.bsee.reports._verdicts import fmt_money
 from worldenergydata.lower_tertiary.portfolio import (
     LT_FIELDS_2026,
     fields_config_dir,
@@ -295,6 +296,15 @@ def _format_number(value) -> str:
     return "Not established" if value is None or pd.isna(value) else f"{value:,.1f}"
 
 
+def _format_payback(value, unit: str) -> str:
+    """Payback with its unit, or a word when it is missing or never reached."""
+    if value is None or pd.isna(value):
+        return "Not established"
+    if value == float("inf"):
+        return "Not reached"
+    return f"{value:,.1f} {unit}"
+
+
 def _report_summary_frame(result: ComprehensiveReportResult) -> pd.DataFrame:
     frame = result.economics_run.to_summary_frame()
     for name in ("irr_annual", "mirr_annual"):
@@ -421,11 +431,20 @@ def _compute_executive_summary(
 
     # Strongest field by NPV.
     best = max(economics_run.results, key=lambda r: r.npv_mm_usd)
-    bullets.append(
-        f"Strongest economics: **{best.display_name}** "
-        f"(NPV ${best.npv_mm_usd:,.1f} M @ {economics_run.discount_rate:.1%}, "
-        f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl)"
-    )
+    if best.npv_mm_usd > 0:
+        bullets.append(
+            f"Strongest economics: **{best.display_name}** "
+            f"(NPV ${best.npv_mm_usd:,.1f} M @ {economics_run.discount_rate:.1%}, "
+            f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl)"
+        )
+    else:
+        # PRO-123: the highest NPV is not "strong" when it is not positive.
+        bullets.append(
+            f"Highest NPV: **{best.display_name}** "
+            f"(NPV {fmt_money(best.npv_mm_usd, 1, suffix=' M')} @ {economics_run.discount_rate:.1%}, "
+            f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl); "
+            f"no field has a positive NPV at ${economics_run.oil_price_usd_per_bbl:.1f}/bbl"
+        )
 
     # Marginal / negative NPV fields.
     negatives = [r for r in economics_run.results if r.npv_mm_usd < 0]
@@ -615,7 +634,7 @@ def render_markdown(result: ComprehensiveReportResult, path: Path | str) -> Path
         parts.append(f"- **Capex:** ${econ.capex_mm_usd:,.0f} M total")
         parts.append(f"- **Plateau:** {econ.plateau_mbopd:,.0f} thousand bbl/day")
         parts.append(f"- **NPV @ {result.economics_run.discount_rate:.1%}:** ${econ.npv_mm_usd:,.1f} M")
-        parts.append(f"- **Payback:** {_format_number(econ.payback_years)} years")
+        parts.append(f"- **Payback:** {_format_payback(econ.payback_years, 'years')}")
         parts.append(
             f"- **Breakeven oil price:** " f"${_format_number(econ.breakeven_oil_usd_per_bbl)}/bbl"
         )
@@ -770,7 +789,7 @@ def render_html(result: ComprehensiveReportResult, path: Path | str) -> Path:
             f"Capex: <b>${econ.capex_mm_usd:,.0f} M</b> &middot; "
             f"Plateau: <b>{econ.plateau_mbopd:,.0f} thousand bbl/day</b><br>"
             f"NPV at {result.economics_run.discount_rate:.1%}: <b>${econ.npv_mm_usd:,.1f} M</b> &middot; "
-            f"Payback: <b>{_format_number(econ.payback_years)} yr</b> &middot; "
+            f"Payback: <b>{_format_payback(econ.payback_years, 'yr')}</b> &middot; "
             f"Breakeven: <b>${_format_number(econ.breakeven_oil_usd_per_bbl)}/bbl</b> &middot; "
             f"Cashflow basis: <code>{html.escape(econ.cashflow_basis)}</code></div>"
         )

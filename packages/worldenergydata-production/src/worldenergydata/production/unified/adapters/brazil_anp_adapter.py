@@ -1,7 +1,7 @@
-"""Brazil ANP adapter — pre-salt and post-salt field production data.
+"""Use synthetic Brazilian rows unless supplied with an ANP loader.
 
-Mock data for four benchmark Brazilian fields.  ANP reports in Sm3; this
-adapter converts to bbl using OilUnits.SM3_TO_BBL and gas to Mcf.
+Synthetic output carries ``source = "brazil_anp_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ _SM3_GAS_TO_MCF = GasUnits.SM3_TO_SCF / 1000.0
 
 
 class BrazilAnpAdapter(AbstractProductionAdapter):
-    """Brazilian ANP production adapter (pre-salt + post-salt)."""
+    """Use synthetic Brazilian rows unless supplied with an ANP loader."""
 
     region: str = "brazil"
 
@@ -64,6 +64,7 @@ class BrazilAnpAdapter(AbstractProductionAdapter):
                     )
                 )
             df = pd.DataFrame(rows)
+            df.attrs["synthetic"] = True
 
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)

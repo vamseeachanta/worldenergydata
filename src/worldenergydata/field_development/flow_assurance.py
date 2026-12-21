@@ -56,8 +56,11 @@ def seabed_temperature_c(
     season — but captures the dominant control on hydrate/wax risk: deep water is
     cold. Returns ``None`` when depth is unknown.
     """
-    if water_depth_m is None:
+    # max(floor, NaN) returned the floor for a missing depth.
+    if water_depth_m is None or water_depth_m != water_depth_m:
         return None
+    if water_depth_m < 0:
+        raise ValueError(f"water_depth_m must not be negative, got {water_depth_m}")
     temp = th.seabed_temp_surface_c - th.seabed_temp_gradient_c_per_m * water_depth_m
     return max(th.seabed_temp_floor_c, temp)
 

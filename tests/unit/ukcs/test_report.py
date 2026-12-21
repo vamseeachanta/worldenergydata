@@ -82,6 +82,7 @@ def test_facts_flatten_real_chain_in_month_order(chain):
         "row_count": 2,
         "first_period": "2024-01",
         "last_period": "2024-02",
+        "months_absent_in_span": 0,
     }
     assert [r["period"] for r in facts["production_history"]] == ["2024-01", "2024-02"]
     assert facts["production_history"][0]["oil_bbl"] == pytest.approx(7330.0)
@@ -148,6 +149,7 @@ def test_empty_coverage_does_not_fabricate_zero_production(chain):
         "row_count": 0,
         "first_period": None,
         "last_period": None,
+        "months_absent_in_span": None,
     }
     assert facts["production_history"] == []
     assert facts["provenance"] == "fixture"

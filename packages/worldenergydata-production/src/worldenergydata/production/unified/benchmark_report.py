@@ -257,12 +257,15 @@ def build_benchmark(
                 {
                     "region": str(fr["region"]),
                     "field_name": str(fr["field_name"]),
-                    "peak_oil_bbl": float(peak_lookup.get(key, 0.0)),
+                    # An absent peak is not a zero peak (PRO-123).
+                    "peak_oil_bbl": float(peak_lookup.get(key, float("nan"))),
                     "govt_take": float(fr["effective_govt_take_pct"]),
                     # Discounted post-tax cash flow over HISTORICAL production
                     # only, excluding all capex — NOT an investment NPV. Named
                     # honestly per #723 review Finding 3.
                     "disc_posttax_cf_usd": float(fr["operator_npv_usd"]),
+                    "oil_months": int(fr["oil_months"]),
+                    "oil_months_missing": int(fr["oil_months_missing"]),
                     "provenance": region_prov,
                 }
             )
@@ -408,22 +411,38 @@ footer{
 """
 
 
+# A missing value reads as words, not a bare dash or a zero (PRO-123).
+_NOT_EVALUATED = "not evaluated"
+
+
 def _fmt_int(v: float) -> str:
     try:
         if v is None or (isinstance(v, float) and math.isnan(v)):
-            return "—"
+            return _NOT_EVALUATED
         return f"{v:,.0f}"
     except (TypeError, ValueError):
-        return "—"
+        return _NOT_EVALUATED
 
 
 def _fmt_pct(v: float) -> str:
     try:
         if v is None or (isinstance(v, float) and math.isnan(v)):
-            return "—"
+            return _NOT_EVALUATED
         return f"{v:.1f}%"
     except (TypeError, ValueError):
-        return "—"
+        return _NOT_EVALUATED
+
+
+def _months_note(row: dict) -> str:
+    """Say how many months a field total covers when some lack data."""
+    months = row.get("oil_months")
+    missing = row.get("oil_months_missing") or 0
+    if not months or not missing:
+        return ""
+    return (
+        f'<br><span class="sub">over {months - missing} of {months} months; '
+        f"{missing} without data</span>"
+    )
 
 
 def render_benchmark_html(benchmark: dict) -> str:
@@ -458,9 +477,9 @@ def render_benchmark_html(benchmark: dict) -> str:
                 prov=html.escape(prov),
                 region=html.escape(str(r.get("region", ""))),
                 field=html.escape(str(r.get("field_name", ""))),
-                peak=_fmt_int(r.get("peak_oil_bbl", 0.0)),
-                take=_fmt_pct(r.get("govt_take", 0.0)),
-                npv=_fmt_int(r.get("disc_posttax_cf_usd", 0.0)),
+                peak=_fmt_int(r.get("peak_oil_bbl")),
+                take=_fmt_pct(r.get("govt_take")),
+                npv=_fmt_int(r.get("disc_posttax_cf_usd")) + _months_note(r),
                 cls=badge_cls,
                 badge=html.escape(badge_txt),
             )

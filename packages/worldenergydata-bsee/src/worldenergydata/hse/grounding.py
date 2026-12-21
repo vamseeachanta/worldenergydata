@@ -188,6 +188,8 @@ class Grounding:
     def render_card(self) -> str:
         L = [f"### Real-world precedent — {self.failure_mode}", ""]
         L.append("**Latest on record:**")
+        if not self.latest:
+            L.append("- _(no incident records)_")
         for i in self.latest:
             L.append(
                 f"- **{i.date}** — {i.location} — {i.description} "
@@ -195,6 +197,8 @@ class Grounding:
             )
         L.append("")
         L.append("**Highest-consequence on record:**")
+        if not self.most_severe:
+            L.append("- _(no incident records)_")
         for i in self.most_severe:
             L.append(
                 f"- **{i.date}** — {i.location} — {i.description} "
@@ -315,6 +319,8 @@ def load_bsee(mode: FailureMode, path: Optional[Path] = None) -> list[Incident]:
     return out
 
 
+UNAVAILABLE_COUNT = "not available (incident corpus file not found)"
+
 SOURCE_LOADERS: dict[str, Callable[..., list[Incident]]] = {
     "bsee": load_bsee,
 }
@@ -338,6 +344,12 @@ def ground(failure_mode: str, *, bsee_path: Optional[Path] = None) -> Grounding:
         if name not in mode.sources:
             counts[name.upper()] = "not routed (off-domain for this mode)"
             continue
+        if name == "bsee":
+            resolved = bsee_path or default_bsee_path()
+            if resolved is None or not Path(resolved).exists():
+                # A missing corpus is not evidence of zero incidents.
+                counts[name.upper()] = UNAVAILABLE_COUNT
+                continue
         loader = SOURCE_LOADERS[name]
         got = loader(mode, bsee_path) if name == "bsee" else loader(mode)
         counts[name.upper()] = len(got)

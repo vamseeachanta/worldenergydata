@@ -233,11 +233,16 @@ class InterventionDashboard:
         yy = _ybc(self._df)
         iv = int(yy["intervention"].sum())
         dr = int(yy["drilling"].sum())
-        sh = iv / (iv + dr) * 100 if (iv + dr) else 0
+        share = (
+            f"Intervention = <strong>{iv / (iv + dr) * 100:.0f}%</strong> "
+            "of classified activity."
+            if (iv + dr)
+            else "Intervention share is not established; no records are "
+            "classified as drilling or intervention."
+        )
         bl.append(
             f"<strong>{n:,}</strong> enriched WAR records spanning "
-            f"<strong>{y0}-{y1}</strong>. Intervention = <strong>{sh:.0f}%</strong> "
-            f"of classified activity."
+            f"<strong>{y0}-{y1}</strong>. {share}"
         )
         idf = _islice(self._df)
         if not idf.empty:
@@ -651,9 +656,13 @@ class InterventionDashboard:
                     ch.append(_fhtml(f2, self._fi))
                     self._fi += 1
         aw, al = int(by["w"].mean()), int(by["l"].mean())
+        # The mean runs over years with intervention records only (2015-2025).
+        span = 2025 - 2015 + 1
         nar = (
             f"<p>On average, <strong>{aw:,}</strong> unique wells across "
-            f"<strong>{al:,}</strong> leases require intervention annually.</p>"
+            f"<strong>{al:,}</strong> leases require intervention annually "
+            f"(mean over the {len(by)} of {span} years in 2015-2025 with "
+            "intervention records).</p>"
         )
         return {"title": "Addressable Market", "content": nar, "charts": ch}
 
@@ -662,57 +671,64 @@ class InterventionDashboard:
         ti = len(idf)
         p = []
         # 9.1
-        wl = len(idf[idf["RIG_TYPE"] == "wireline_unit"]) if not idf.empty else 0
-        wp = wl / ti * 100 if ti else 0
-        ww = (
-            idf[idf["RIG_TYPE"] == "wireline_unit"]["API_WELL_NUMBER"].nunique()
-            if not idf.empty
-            else 0
+        none_2015 = (
+            "not established; no intervention records in 2015-2025"
         )
+        if ti:
+            wl = len(idf[idf["RIG_TYPE"] == "wireline_unit"])
+            ww = idf[idf["RIG_TYPE"] == "wireline_unit"]["API_WELL_NUMBER"].nunique()
+            wire = (
+                f"Wireline = <strong>{wl / ti * 100:.0f}%</strong> of intervention, "
+                f"<strong>{ww:,}</strong> unique wells."
+            )
+        else:
+            wire = f"Wireline share is {none_2015}."
         p.append(
             f"<h3>9.1 Well Intervention Engineering</h3>"
             f"<p>Wireline program design, CT job planning, snubbing engineering. "
-            f"Wireline = <strong>{wp:.0f}%</strong> of intervention, "
-            f"<strong>{ww:,}</strong> unique wells.</p>"
+            f"{wire}</p>"
         )
         # 9.2
-        dp = 0.0
-        if self._has_bus and not idr.empty:
+        if not self._has_bus:
+            decom = "Decom operator share is not evaluated; operator names are absent."
+        elif idr.empty:
+            decom = (
+                "Decom operator share is not established; no intervention "
+                "records in 2020-2025."
+            )
+        else:
             dp = idr["BUS_ASC_NAME"].apply(_decom).sum() / len(idr) * 100
+            decom = f"Decom operators = <strong>{dp:.1f}%</strong> of recent activity."
         p.append(
             f"<h3>9.2 Decommissioning &amp; P&amp;A Engineering</h3>"
             f"<p>P&amp;A program management, well abandonment engineering. "
-            f"Decom operators = <strong>{dp:.1f}%</strong> of recent activity.</p>"
+            f"{decom}</p>"
         )
         # 9.3
         mt = {"lift_boat", "support_vessel"}
-        mc = len(idf[idf["RIG_TYPE"].isin(mt)]) if not idf.empty else 0
-        mp = mc / ti * 100 if ti else 0
-        an = []
-        if not idf.empty:
+        if ti:
+            mc = len(idf[idf["RIG_TYPE"].isin(mt)])
             ma = idf[idf["RIG_TYPE"].isin(mt)].groupby("AREA_CODE").size()
             an = [_AL.get(a, a) for a in ma.sort_values(ascending=False).head(3).index]
-        p.append(
-            f"<h3>9.3 Marine &amp; Logistics Coordination</h3>"
-            f"<p>Lift boat + support vessel = <strong>{mp:.0f}%</strong> of "
-            f"intervention in <strong>{', '.join(an) if an else 'N/A'}</strong>.</p>"
-        )
+            marine = (
+                f"Lift boat + support vessel = <strong>{mc / ti * 100:.0f}%</strong> "
+                f"of intervention in <strong>{', '.join(an) if an else 'N/A'}"
+                "</strong>."
+            )
+        else:
+            marine = f"Lift boat + support vessel share is {none_2015}."
+        p.append(f"<h3>9.3 Marine &amp; Logistics Coordination</h3><p>{marine}</p>")
         # 9.4
-        yw = (
-            idf.groupby("YEAR")["API_WELL_NUMBER"].nunique().mean()
-            if not idf.empty
-            else 0
-        )
-        yl = (
-            idf.groupby("YEAR")["BOTM_LEASE_NUM"].nunique().mean()
-            if not idf.empty
-            else 0
-        )
-        p.append(
-            f"<h3>9.4 Asset Integrity &amp; Well Surveillance</h3>"
-            f"<p><strong>{int(yw):,}</strong> wells / <strong>{int(yl):,}</strong> "
-            f"leases annually require intervention.</p>"
-        )
+        if ti:
+            yw = idf.groupby("YEAR")["API_WELL_NUMBER"].nunique().mean()
+            yl = idf.groupby("YEAR")["BOTM_LEASE_NUM"].nunique().mean()
+            annual = (
+                f"<strong>{int(yw):,}</strong> wells / <strong>{int(yl):,}</strong> "
+                f"leases annually require intervention."
+            )
+        else:
+            annual = f"Annual wells and leases requiring intervention are {none_2015}."
+        p.append(f"<h3>9.4 Asset Integrity &amp; Well Surveillance</h3><p>{annual}</p>")
         # 9.5
         sp = (
             int(self._df["YEAR"].max()) - int(self._df["YEAR"].min()) + 1

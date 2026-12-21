@@ -44,9 +44,9 @@
 
   <section>
     <h2>Engineering result</h2>
-    <p class="headline">Minimum fatigue life 825 yr at the SCR touchdown zone — above the required 250 yr (25-yr design life x DFF 10).</p>
-    <div class="metrics"><div class="metric"><div class="m-val">825 yr</div><div class="m-lab">Min fatigue life</div></div><div class="metric"><div class="m-val">0.030</div><div class="m-lab">Wave damage</div></div><div class="metric"><div class="m-val">0.000</div><div class="m-lab">VIV damage</div></div><div class="metric"><div class="m-val">250 yr</div><div class="m-lab">Required life</div></div></div>
-    <p class="basis">Live digitalmodel riser_fatigue — DNV-RP-C203 S-N (curve F1, seawater w/ CP), wave-histogram + VIV Miner damage, DNV-OS-F201 DFF 10 · LIVE digitalmodel riser_fatigue run (subprocess, dm&#x27;s own venv). Representative SCR section (273 mm × 22 mm, API 5L X65) + illustrative wave/VIV stress scatter; field registers carry riser counts, not per-riser stress histograms. Solver, S-N curve, Miner damage and life are live digitalmodel. #771.</p>
+    <p class="headline">Minimum fatigue life 3,828 yr at the SCR touchdown zone — above the required 250 yr (25-yr design life x DFF 10).</p>
+    <div class="metrics"><div class="metric"><div class="m-val">3,828 yr</div><div class="m-lab">Min fatigue life</div></div><div class="metric"><div class="m-val">0.0064</div><div class="m-lab">Wave damage</div></div><div class="metric"><div class="m-val">0.0001</div><div class="m-lab">VIV damage</div></div><div class="metric"><div class="m-val">250 yr</div><div class="m-lab">Required life</div></div></div>
+    <p class="basis">Live digitalmodel riser_fatigue — DNV-RP-C203 (October 2011) Sec.2.10.1 and Table 2-4: root of a girth weld made from the outside only, wall offset at most min(0.15 t, 3 mm), is class F1; curve from Table 2-2, seawater with cathodic protection. Wave-histogram + VIV Miner damage, DNV-OS-F201 DFF 10 · LIVE digitalmodel riser_fatigue run (subprocess, dm&#x27;s own venv). Representative SCR section (273 mm × 22 mm, API 5L X65) + illustrative wave/VIV stress scatter; field registers carry riser counts, not per-riser stress histograms, so this is not a verdict on a real riser. The wave stresses carry a factor of 1.15, although Table 2-4 allows 1.0 for this class. The weld offset is assumed to meet the class F1 limit. The weld root faces the bore: the in-air curve gives the same life at these low stresses, but a corrosive fluid needs the free-corrosion curve, which gives about 64 yr, below the required life. The 825 yr first published here is withdrawn: it used a curve whose slope changed at 1e7 cycles, not at 1e6 as in Table 2-2. #771, #2343.</p>
   </section>
 
   <section>
@@ -67,13 +67,13 @@
   </section>
 
   <footer>
-    <div class="vintage">Data vintage: BSEE incident investigations; corpus current to 2026-01-08.</div>
+    <div class="vintage">Data vintage: BSEE incident investigations; corpus current to 2026-09-28.</div>
     Source: BSEE incident investigations (data.bsee.gov), public record. Incidents are cited by area block + lease and date only —
-    no operator names (aggregation policy). Generated 2026-07-04.
+    no operator names (aggregation policy). Generated 2026-12-19.
   </footer>
 </div>
 <script>
-  Plotly.newPlot("timeline", [{"x": ["2017-10-16", "2016-01-30"], "y": [30, 30], "text": ["2017-10-16 \u00b7 MC 778 G09868<br>Other Lifting Device - Incident >$25K - Dropped Object - Riser Jt.<br><b>property_>$25k</b> (BSEE (offshore))", "2016-01-30 \u00b7 MC 471 G33735<br>Incident >$25K - Pressurized Riser String<br><b>property_>$25k</b> (BSEE (offshore))"], "mode": "markers", "name": "Latest on record", "type": "scatter", "marker": {"size": 16, "symbol": "circle", "color": ["#1d4ed8", "#1d4ed8"], "line": {"width": 1.5, "color": "#1e293b"}}, "hovertemplate": "%{text}<extra></extra>"}, {"x": ["2000-02-28", "2007-12-02"], "y": [90, 50], "text": ["2000-02-28 \u00b7 MC 538 G16614<br>Blowout - Pollution - Accidental riser disconnect<br><b>catastrophic</b> (BSEE (offshore))", "2007-12-02 \u00b7 GC 652 G21810<br>Pollution - Riser Emergency Disconnect<br><b>environmental</b> (BSEE (offshore))"], "mode": "markers", "name": "Highest-consequence", "type": "scatter", "marker": {"size": 16, "symbol": "diamond", "color": ["#b91c1c", "#a16207"], "line": {"width": 1.5, "color": "#1e293b"}}, "hovertemplate": "%{text}<extra></extra>"}], {
+  Plotly.newPlot("timeline", [{"x": ["2017-10-16", "2016-01-30"], "y": [30, 30], "text": ["2017-10-16 \u00b7 MC 778 G09868\u003cbr>Other Lifting Device - Incident >$25K - Dropped Object - Riser Jt.\u003cbr>\u003cb>property_>$25k\u003c/b> (BSEE (offshore))", "2016-01-30 \u00b7 MC 471 G33735\u003cbr>Incident >$25K - Pressurized Riser String\u003cbr>\u003cb>property_>$25k\u003c/b> (BSEE (offshore))"], "mode": "markers", "name": "Latest on record", "type": "scatter", "marker": {"size": 16, "symbol": "circle", "color": ["#1d4ed8", "#1d4ed8"], "line": {"width": 1.5, "color": "#1e293b"}}, "hovertemplate": "%{text}\u003cextra>\u003c/extra>"}, {"x": ["2000-02-28", "2007-12-02"], "y": [90, 50], "text": ["2000-02-28 \u00b7 MC 538 G16614\u003cbr>Blowout - Pollution - Accidental riser disconnect\u003cbr>\u003cb>catastrophic\u003c/b> (BSEE (offshore))", "2007-12-02 \u00b7 GC 652 G21810\u003cbr>Pollution - Riser Emergency Disconnect\u003cbr>\u003cb>environmental\u003c/b> (BSEE (offshore))"], "mode": "markers", "name": "Highest-consequence", "type": "scatter", "marker": {"size": 16, "symbol": "diamond", "color": ["#b91c1c", "#a16207"], "line": {"width": 1.5, "color": "#1e293b"}}, "hovertemplate": "%{text}\u003cextra>\u003c/extra>"}], {
     margin:{t:10,r:10,b:36,l:44},
     xaxis:{title:"Incident date", type:"date"},
     yaxis:{title:"Severity rank", range:[0,105]},

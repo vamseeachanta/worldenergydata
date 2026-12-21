@@ -1,12 +1,15 @@
-import importlib.util, sys
+import importlib.util
 import math
+import sys
 from pathlib import Path
+
 import pytest
 
 # load the tool module by repo-relative path (tests/unit/hf/ -> repo root is parents[3])
 _TOOL = Path(__file__).resolve().parents[3] / "scripts" / "hf" / "save_results_to_hf.py"
 _spec = importlib.util.spec_from_file_location("srhf", _TOOL)
-srhf = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(srhf)
+srhf = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(srhf)
 
 
 def test_flatten_dotted_keys_and_list_stringified():
@@ -23,8 +26,9 @@ def test_discover_list_of_dicts():
 def test_discover_dict_of_dicts_injects_id():
     # a scalar sibling ("note") stops the top level being read as one dict-of-dicts,
     # so walk recurses and finds `wells` as its own dict-of-dicts table.
-    t = srhf.discover_tables({"wells": {"w1": {"depth": 10}, "w2": {"depth": 20}},
-                              "note": "meta"})
+    t = srhf.discover_tables(
+        {"wells": {"w1": {"depth": 10}, "w2": {"depth": 20}}, "note": "meta"}
+    )
     assert t["wells"][0]["_id"] == "w1"
 
 
@@ -40,6 +44,7 @@ def test_clean_name_sanitizes():
 
 def test_numeric_stats_reports_min_max_nulls():
     import pandas as pd
+
     lines = srhf.numeric_stats("t", pd.DataFrame({"v": [1.0, 2.0, None]}))
     assert any("min=1.0" in l and "max=2.0" in l and "nulls=1" in l for l in lines)
 
@@ -73,9 +78,15 @@ def test_numeric_stats_signed_mean_and_negative_count(signed_numeric_frame):
 
     assert set(stats) == {"t.v"}
     # Expected values come from the fixture's hand calculation, not the tool.
-    assert stats["t.v"] == pytest.approx({
-        "min": -2, "max": 4, "mean": 2 / 3, "neg": 1, "nulls": 1,
-    })
+    assert stats["t.v"] == pytest.approx(
+        {
+            "min": -2,
+            "max": 4,
+            "mean": 2 / 3,
+            "neg": 1,
+            "nulls": 1,
+        }
+    )
 
 
 def test_numeric_stats_mixed_frame_includes_only_numeric_columns(signed_numeric_frame):
@@ -92,10 +103,12 @@ def test_numeric_stats_mixed_frame_includes_only_numeric_columns(signed_numeric_
 def test_numeric_stats_empty_float_column():
     import pandas as pd
 
-    frame = pd.DataFrame({
-        "empty": pd.Series(dtype="float64"),
-        "text": pd.Series(dtype="object"),
-    })
+    frame = pd.DataFrame(
+        {
+            "empty": pd.Series(dtype="float64"),
+            "text": pd.Series(dtype="object"),
+        }
+    )
     stats = _parse_numeric_stats(srhf.numeric_stats("t", frame))
 
     assert set(stats) == {"t.empty"}
@@ -111,31 +124,49 @@ def test_numeric_stats_text_only_frame_excludes_all_columns():
     import pandas as pd
 
     # Numeric-looking strings repeat the authored example but remain text.
-    frame = pd.DataFrame({
-        "numeric_text": ["-2", "0", "4", None],
-        "label": ["negative", "zero", "positive", None],
-    })
+    frame = pd.DataFrame(
+        {
+            "numeric_text": ["-2", "0", "4", None],
+            "label": ["negative", "zero", "positive", None],
+        }
+    )
 
     assert srhf.numeric_stats("t", frame) == []
 
 
 def test_card_note_appears_in_card():
-    card = srhf.build_card("aceengineer/x-y", {"t": {"rows": 1, "cols": 2}},
-                           {"s.json": "a" * 40}, "cc-by-4.0", None, None, None,
-                           "WITHHELD column z — see #99")
+    card = srhf.build_card(
+        "aceengineer/x-y",
+        {"t": {"rows": 1, "cols": 2}},
+        {"s.json": "a" * 40},
+        "cc-by-4.0",
+        None,
+        None,
+        None,
+        "WITHHELD column z — see #99",
+    )
     assert "## Data-quality notes" in card
     assert "WITHHELD column z — see #99" in card
 
 
 def test_card_note_absent_when_none():
-    card = srhf.build_card("aceengineer/x-y", {"t": {"rows": 1, "cols": 2}},
-                           {"s.json": "a" * 40}, "cc-by-4.0", None, None, None, None)
+    card = srhf.build_card(
+        "aceengineer/x-y",
+        {"t": {"rows": 1, "cols": 2}},
+        {"s.json": "a" * 40},
+        "cc-by-4.0",
+        None,
+        None,
+        None,
+        None,
+    )
     assert "## Data-quality notes" not in card
 
 
 def test_refuses_runs_target(monkeypatch):
-    monkeypatch.setattr(sys, "argv",
-                        ["prog", "--repo-id", "aceengineer/foo-runs", "--input", "x.json"])
+    monkeypatch.setattr(
+        sys, "argv", ["prog", "--repo-id", "aceengineer/foo-runs", "--input", "x.json"]
+    )
     with pytest.raises(SystemExit) as exc:
         srhf.main()
     assert "runs" in str(exc.value).lower()
@@ -143,18 +174,25 @@ def test_refuses_runs_target(monkeypatch):
 
 # --- C5 (wh#3488): rebuild-on-publish Vercel Deploy Hook trigger ---
 
+
 class _FakeResp:
     status = 200
-    def __enter__(self): return self
-    def __exit__(self, *a): return False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
 
 
 def test_trigger_deploy_hook_fires_when_env_set(monkeypatch):
     calls = {}
+
     def fake_urlopen(req, timeout=None):
         calls["url"] = req.full_url
         calls["method"] = req.get_method()
         return _FakeResp()
+
     monkeypatch.setenv("VERCEL_DEPLOY_HOOK_URL", "https://hook.example/deploy/abc")
     monkeypatch.setattr(srhf.urllib.request, "urlopen", fake_urlopen)
     status = srhf.trigger_deploy_hook()
@@ -166,8 +204,11 @@ def test_trigger_deploy_hook_fires_when_env_set(monkeypatch):
 def test_trigger_deploy_hook_skips_when_env_unset(monkeypatch):
     monkeypatch.delenv("VERCEL_DEPLOY_HOOK_URL", raising=False)
     called = {"n": 0}
-    monkeypatch.setattr(srhf.urllib.request, "urlopen",
-                        lambda *a, **k: called.__setitem__("n", called["n"] + 1))
+    monkeypatch.setattr(
+        srhf.urllib.request,
+        "urlopen",
+        lambda *a, **k: called.__setitem__("n", called["n"] + 1),
+    )
     assert srhf.trigger_deploy_hook() is None
     assert called["n"] == 0  # no network call when the hook isn't configured
 
@@ -175,16 +216,21 @@ def test_trigger_deploy_hook_skips_when_env_unset(monkeypatch):
 def test_trigger_deploy_hook_disabled_flag_skips(monkeypatch):
     monkeypatch.setenv("VERCEL_DEPLOY_HOOK_URL", "https://hook.example/deploy/abc")
     called = {"n": 0}
-    monkeypatch.setattr(srhf.urllib.request, "urlopen",
-                        lambda *a, **k: called.__setitem__("n", called["n"] + 1))
+    monkeypatch.setattr(
+        srhf.urllib.request,
+        "urlopen",
+        lambda *a, **k: called.__setitem__("n", called["n"] + 1),
+    )
     assert srhf.trigger_deploy_hook(enabled=False) is None
     assert called["n"] == 0
 
 
 def test_trigger_deploy_hook_never_raises_on_failure(monkeypatch):
     monkeypatch.setenv("VERCEL_DEPLOY_HOOK_URL", "https://hook.example/deploy/abc")
+
     def boom(*a, **k):
         raise OSError("network down")
+
     monkeypatch.setattr(srhf.urllib.request, "urlopen", boom)
     # a failed rebuild trigger must NEVER fail an otherwise-successful publish
     assert srhf.trigger_deploy_hook() is None
@@ -253,6 +299,7 @@ def test_ensure_visibility_falls_back_to_update_repo_visibility_on_older_hub():
 def test_ensure_visibility_exits_when_no_visibility_api_exists():
     class _Ancient:
         pass
+
     with pytest.raises(SystemExit) as e:
         srhf.ensure_visibility(_Ancient(), "aceengineer/x", public=True)
     assert "VISIBILITY" in str(e.value)
@@ -319,9 +366,11 @@ def test_plain_dict_of_dicts_is_still_one_table():
 
 
 def test_contains_nested_table_detects_both_shapes():
-    assert srhf._contains_nested_table({"s": [{"a": 1}]})            # list-of-dicts
-    assert srhf._contains_nested_table({"s": {"k": [{"a": 1}]}})     # dict-of-lists-of-dicts
-    assert not srhf._contains_nested_table({"s": {"a": 1}})          # plain scalars
+    assert srhf._contains_nested_table({"s": [{"a": 1}]})  # list-of-dicts
+    assert srhf._contains_nested_table(
+        {"s": {"k": [{"a": 1}]}}
+    )  # dict-of-lists-of-dicts
+    assert not srhf._contains_nested_table({"s": {"a": 1}})  # plain scalars
 
 
 def test_deeply_nested_section_map_is_not_one_table():
@@ -331,7 +380,10 @@ def test_deeply_nested_section_map_is_not_one_table():
         "series": {
             "4-leg jacket": {
                 "temperate": {
-                    "bare": [{"l": 10.0, "mass": 12692.3}, {"l": 15.0, "mass": 19038.4}],
+                    "bare": [
+                        {"l": 10.0, "mass": 12692.3},
+                        {"l": 15.0, "mass": 19038.4},
+                    ],
                     "good-coating": [{"l": 10.0, "mass": 11103.8}],
                 },
             },
@@ -340,7 +392,9 @@ def test_deeply_nested_section_map_is_not_one_table():
     t = srhf.discover_tables(doc)
     assert "records" not in t, "the file collapsed into one row-per-section table again"
     assert t["series.4-leg jacket.temperate.bare"] == [
-        {"l": 10.0, "mass": 12692.3}, {"l": 15.0, "mass": 19038.4}]
+        {"l": 10.0, "mass": 12692.3},
+        {"l": 15.0, "mass": 19038.4},
+    ]
     assert len(t["series.4-leg jacket.temperate.good-coating"]) == 1
 
 

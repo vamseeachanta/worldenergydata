@@ -9,7 +9,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from worldenergydata.bsee.data.sources.bin.ogor_production_loader import OGOR_COLUMN_NAMES
+from worldenergydata.bsee.data.production_duplicates import (
+    DUPLICATE_ROWS_DROPPED,
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
+from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
+    OGOR_COLUMN_NAMES,
+)
 
 
 def load_verified(data_dir):
@@ -24,14 +31,13 @@ def load_verified(data_dir):
         if source["path"].startswith("raw/ogora"):
             frames.append(pd.read_csv(io.BytesIO(verified[source["path"]]), names=OGOR_COLUMN_NAMES,
                                       dtype=str, keep_default_na=False))
-    frame = pd.concat(frames, ignore_index=True)
+    # PRO-140: an exact copy of a record is dropped and counted; the same
+    # record key with different values raises.
+    frame = check_production_duplicates(pd.concat(frames, ignore_index=True), OGOR_RECORD_KEY,
+                                        source="life-to-date OGOR-A rows")
     frame["date"] = pd.to_datetime(frame["PRODUCTION_DATE"], format="%Y%m")
     for source, target in [("MON_O_PROD_VOL", "oil_bbl"), ("MON_G_PROD_VOL", "gas_mcf")]:
         frame[target] = pd.to_numeric(frame[source])
-    keys = ["LEASE_NUMBER", "API_WELL_NUMBER", "COMPLETION_NAME", "PRODUCTION_DATE",
-            "PROD_INTERVAL_CD", "UNIT_AGT_NUMBER", "UNIT_ALOC_SUFFIX", "PRODUCT_CODE"]
-    if frame.duplicated(keys).any():
-        raise ValueError("duplicate completion-month record")
     if set(frame.BOEM_FIELD.str.strip()) != {basis["field_code"]}:
         raise ValueError("production field does not agree with basis")
     if not set(frame.LEASE_NUMBER.str.strip()).issubset(basis["leases"]):
@@ -44,6 +50,7 @@ def load_verified(data_dir):
         raise ValueError("no observed oil production")
     if monthly.date.tolist() != pd.date_range(first, monthly.date.max(), freq="MS").tolist():
         raise ValueError("production month coverage is incomplete")
+    monthly.attrs[DUPLICATE_ROWS_DROPPED] = frame.attrs[DUPLICATE_ROWS_DROPPED]
     return monthly, basis, provenance
 
 
@@ -81,7 +88,8 @@ def verify_inputs(data_dir, basis, provenance):
 def analyse(data_dir):
     """Calculate a pre-tax scenario against observed monthly production only."""
     from worldenergydata.lower_tertiary.npv import (
-        calculate_monthly_financials, summarize_field_financials,
+        calculate_monthly_financials,
+        summarize_field_financials,
     )
 
     monthly, basis, provenance = load_verified(data_dir)

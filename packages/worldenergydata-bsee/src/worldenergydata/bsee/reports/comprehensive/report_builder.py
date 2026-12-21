@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 from .hierarchical_aggregator import HierarchicalAggregator
 
 logger = logging.getLogger(__name__)
@@ -298,7 +300,8 @@ class GoByReportBuilder:
                 "labels": ["Oil (BOE)", "Gas (BOE)", "NGL (BOE)"],
                 "values": [
                     summary.get("total_oil_bbls", 0),
-                    summary.get("total_gas_mcf", 0) / 6,  # Convert to BOE
+                    summary.get("total_gas_mcf", 0)
+                    / MCF_PER_BOE_REPORTING,  # Convert to BOE
                     0,  # NGL if available
                 ],
             },

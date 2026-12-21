@@ -21,6 +21,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.common.cli_options import refuse_unused_options
 from worldenergydata.vessel_hull_models.config import get_config
 from worldenergydata.vessel_hull_models.exceptions import OBJParseError
 from worldenergydata.vessel_hull_models.geometry.gdf_parser import (
@@ -83,7 +84,36 @@ def validate(
     )
 
     if result["valid"]:
-        console.print("[green]✓[/green] File is valid\n")
+        # validate_obj_file reports a dimension mismatch as a warning; the
+        # verdict must not read "valid" beside it, nor PASS for an unchecked one.
+        mismatches = [w for w in result["warnings"] if "mismatch" in w]
+        requested = [
+            name
+            for name, value in (
+                ("LOA", expected_loa),
+                ("beam", expected_beam),
+                ("depth", expected_depth),
+            )
+            if value is not None
+        ]
+        if mismatches:
+            console.print("[green]✓[/green] File parses\n")
+            console.print(
+                f"[red]✗ Dimension check: FAIL[/red] ({len(mismatches)} of "
+                f"{len(requested)} requested dimensions outside the "
+                f"{tolerance:.1%} tolerance)\n"
+            )
+        elif requested:
+            console.print("[green]✓[/green] File is valid\n")
+            console.print(
+                f"Dimension check: PASS ({', '.join(requested)} within the "
+                f"{tolerance:.1%} tolerance)\n"
+            )
+        else:
+            console.print("[green]✓[/green] File parses\n")
+            console.print(
+                "Dimension check: NOT_EVALUATED (no --loa, --beam or --depth given)\n"
+            )
     else:
         console.print("[red]✗[/red] Validation failed\n")
         for error in result["errors"]:
@@ -117,6 +147,11 @@ def validate(
     # Display warnings
     for warning in result.get("warnings", []):
         console.print(f"\n[yellow]⚠ Warning:[/yellow] {warning}")
+
+    # A failed dimension check is a failed validation: exit non-zero so a script
+    # or CI step does not read it as success (PRO-142).
+    if mismatches:
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -188,6 +223,7 @@ def visualize(
 
 @app.command("list")
 def list_hulls(
+    ctx: typer.Context,
     directory: Optional[Path] = typer.Option(
         None, "--dir", "-d", help="Directory to search (default: module data dir)"
     ),
@@ -202,6 +238,10 @@ def list_hulls(
         $ python -m worldenergydata.vessel_hull_models.cli list
         $ python -m worldenergydata.vessel_hull_models.cli list --type crane_vessel
     """
+    # The filter was accepted and every hull was listed (#2506).
+    refuse_unused_options(
+        ctx, ("vessel_type",), "the hull files carry no vessel type to filter on"
+    )
     config = get_config()
 
     if directory is None:
@@ -369,7 +409,7 @@ def info() -> None:
     table.add_row("Synthetic Path", str(config.storage.synthetic_path))
     table.add_row("Cache Path", str(config.storage.cache_path))
     table.add_row(
-        "Max File Size", f"{config.storage.max_file_size / (1024*1024):.0f} MB"
+        "Max File Size", f"{config.storage.max_file_size / (1024 * 1024):.0f} MB"
     )
 
     # Geometry settings

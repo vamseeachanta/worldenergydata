@@ -12,14 +12,29 @@ from scipy.optimize import minimize
 from .models import MatchResult, ProductionData, ReservoirParams, TypeCurveSet
 
 
+def _series(name: str, values) -> NDArray[np.float64]:
+    """Refuse a missing or negative entry; the guards below mapped both to 0."""
+    array = np.asarray(values, dtype=float)
+    bad = ~(np.isfinite(array) & (array >= 0))
+    if np.any(bad):
+        index = int(np.flatnonzero(bad)[0])
+        raise ValueError(
+            f"{name}[{index}] must be finite and nonnegative, got {array[index]}"
+        )
+    return array
+
+
 def material_balance_time(
     rate: NDArray[np.float64],
     cumulative: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Compute material balance time tc = Np / q.
 
-    Returns tc array (same units as time in cumulative/rate).
+    Returns tc array (same units as time in cumulative/rate). A zero rate
+    (shut-in) gives tc = 0.
     """
+    rate = _series("rate", rate)
+    cumulative = _series("cumulative", cumulative)
     with np.errstate(divide="ignore", invalid="ignore"):
         tc = np.where(rate > 0, cumulative / rate, 0.0)
     return tc
@@ -29,7 +44,9 @@ def normalized_rate(
     rate: NDArray[np.float64],
     pressure_drawdown: NDArray[np.float64],
 ) -> NDArray[np.float64]:
-    """Compute q / (pi - pwf)."""
+    """Compute q / (pi - pwf); a zero drawdown gives 0."""
+    rate = _series("rate", rate)
+    pressure_drawdown = _series("pressure_drawdown", pressure_drawdown)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(pressure_drawdown > 0, rate / pressure_drawdown, 0.0)
 
@@ -39,6 +56,8 @@ def rate_integral(
     tc: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Rate integral: (1/tc) * integral(q_norm * dtc) via trapezoidal rule."""
+    q_norm = _series("q_norm", q_norm)
+    tc = _series("tc", tc)
     n = len(tc)
     if n == 0:
         return np.array([])
@@ -66,6 +85,8 @@ def rate_integral_derivative(
         window: smoothing window in log-cycles (not currently used for
                 simple 3-point derivative; kept for API compatibility).
     """
+    qDdi = _series("qDdi", qDdi)
+    tc = _series("tc", tc)
     n = len(tc)
     if n < 3:
         return np.zeros(n)
@@ -88,7 +109,7 @@ def rate_integral_derivative(
 
 def _bDpss_radial(reD: float) -> float:
     """Pseudo-steady-state constant for radial model."""
-    if reD <= 1.0:
+    if not reD > 1.0:  # a NaN reD passed "reD <= 1.0"
         raise ValueError(f"reD must be > 1, got {reD}")
     return max(np.log(reD) - 0.5, 1e-6)
 

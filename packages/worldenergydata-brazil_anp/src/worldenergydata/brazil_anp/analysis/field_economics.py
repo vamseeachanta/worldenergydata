@@ -87,6 +87,11 @@ def calculate_royalties_concession(
     Field aggregation, averaging basis, production year and location class are
     not established by this interface. The bands are not qualified fiscal terms;
     see ROYALTY_SCALE_IS_ILLUSTRATIVE and the package README source comparison.
+
+    The bands are applied marginally (PRO-106): each slice of the rate carries
+    its own band rate and the royalty uses the blended rate. Applying one band
+    rate to all revenue dropped net income by 2.7 % between 5,000 and 5,001
+    barrels/day.
     """
     try:
         valid_rate = math.isfinite(production_rate_bpd) and production_rate_bpd >= 0
@@ -99,12 +104,17 @@ def calculate_royalties_concession(
     if gross_revenue <= 0:
         return 0.0
 
+    if production_rate_bpd == 0:
+        return gross_revenue * ROYALTY_SCALE[0][1]
+    weighted = 0.0
+    lower = 0.0
     for threshold, r in ROYALTY_SCALE:
+        weighted += max(0.0, min(production_rate_bpd, threshold) - lower) * r
         if production_rate_bpd <= threshold:
-            rate = r
             break
+        lower = threshold
 
-    return gross_revenue * rate
+    return gross_revenue * weighted / production_rate_bpd
 
 
 def calculate_special_participation(
@@ -154,11 +164,29 @@ def calculate_special_participation(
     return total
 
 
+def _check_psa_inputs(profit_oil_gov_share: float, **amounts: float) -> None:
+    """Refuse a missing (NaN), infinite or negative PSA amount.
+
+    max(0.0, NaN) is 0.0, so a missing revenue or cost would report no profit
+    oil at all instead of an unknown one.
+    """
+    for name, value in amounts.items():
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+    if not (math.isfinite(profit_oil_gov_share) and 0 <= profit_oil_gov_share <= 1):
+        raise ValueError(
+            f"profit_oil_gov_share must be between 0 and 1, got {profit_oil_gov_share}"
+        )
+
+
 def calculate_psa_government_take(
     gross_revenue: float,
     cost_oil: float,
     profit_oil_gov_share: float,
 ) -> dict[str, float]:
+    _check_psa_inputs(
+        profit_oil_gov_share, gross_revenue=gross_revenue, cost_oil=cost_oil
+    )
     royalties = gross_revenue * PSA_ROYALTY_RATE
     net_after_royalties = gross_revenue - royalties
     profit_oil = max(0.0, net_after_royalties - cost_oil)
@@ -220,6 +248,9 @@ class PSARegime:
         capex: float,
         profit_oil_gov_share: float = 0.50,
     ) -> FiscalResult:
+        _check_psa_inputs(
+            profit_oil_gov_share, gross_revenue=gross_revenue, opex=opex, capex=capex
+        )
         royalties = gross_revenue * PSA_ROYALTY_RATE
         cost_oil = opex + capex
         profit_oil = max(0.0, gross_revenue - royalties - cost_oil)

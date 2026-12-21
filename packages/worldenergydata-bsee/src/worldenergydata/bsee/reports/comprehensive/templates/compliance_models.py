@@ -5,6 +5,7 @@ This module contains the dataclass definitions for compliance metrics,
 environmental metrics, safety metrics, production quotas, and regulatory milestones.
 """
 
+import math
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Dict, Optional
@@ -74,6 +75,22 @@ class EnvironmentalMetrics:
     waste_generated_tons: float = 0.0
     environmental_violations: int = 0
     permit_compliance_score: float = 0.0
+
+    def __post_init__(self) -> None:
+        # Counts, volumes and scores are not signed; a missing value was
+        # compared as false against every threshold and read as compliant.
+        for name in (
+            "spill_incidents",
+            "total_spill_volume_bbls",
+            "air_emissions_tons",
+            "water_discharge_bbls",
+            "waste_generated_tons",
+            "environmental_violations",
+            "permit_compliance_score",
+        ):
+            value = getattr(self, name)
+            if not (math.isfinite(value) and value >= 0):
+                raise ValueError(f"{name} must be finite and nonnegative, got {value}")
 
     def calculate_environmental_score(self) -> float:
         """Calculate overall environmental compliance score"""

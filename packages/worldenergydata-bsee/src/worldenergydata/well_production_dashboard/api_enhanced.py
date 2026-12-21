@@ -16,6 +16,7 @@ from functools import wraps
 from typing import Any, Dict, List, Optional, Set
 
 import numpy as np
+import pandas as pd
 
 # Handle optional imports
 try:
@@ -834,23 +835,38 @@ class EnhancedDashboardAPI(DashboardAPI):
         # Get latest production rates
         latest = well_data.iloc[-1]
 
-        # Calculate trends
-        if len(well_data) > 1:
-            prev = well_data.iloc[-2]
-            oil_trend = "up" if latest["oil_rate"] > prev["oil_rate"] else "down"
-            gas_trend = "up" if latest["gas_rate"] > prev["gas_rate"] else "down"
-        else:
-            oil_trend = gas_trend = "stable"
+        def rate(column):
+            # An absent column or a missing figure is not a zero rate.
+            value = latest.get(column)
+            return None if value is None or pd.isna(value) else value
+
+        def trend(column):
+            # One record, or a missing figure, has no trend (PRO-123): the
+            # former "stable"/"down" were claims without a comparison.
+            if len(well_data) < 2 or column not in well_data.columns:
+                return "not evaluated"
+            now, before = latest[column], well_data.iloc[-2][column]
+            if pd.isna(now) or pd.isna(before):
+                return "not evaluated"
+            if now == before:
+                return "flat"
+            return "up" if now > before else "down"
 
         return {
             "well_id": well_id,
             "current_rates": {
-                "oil": latest.get("oil_rate", 0),
-                "gas": latest.get("gas_rate", 0),
-                "water": latest.get("water_rate", 0),
+                "oil": rate("oil_rate"),
+                "gas": rate("gas_rate"),
+                "water": rate("water_rate"),
             },
-            "trend": {"oil": oil_trend, "gas": gas_trend},
-            "anomaly_detection": {"status": "normal", "confidence": 0.95},
+            "trend": {"oil": trend("oil_rate"), "gas": trend("gas_rate")},
+            # No anomaly check runs here: the former fixed "normal" at 0.95
+            # confidence was a hard-coded good badge (PRO-123).
+            "anomaly_detection": {
+                "status": "not evaluated",
+                "confidence": None,
+                "note": "no anomaly check runs for this endpoint",
+            },
             "timestamp": datetime.now().isoformat(),
         }
 
