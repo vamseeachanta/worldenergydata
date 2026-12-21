@@ -271,6 +271,17 @@ def test_daily_run_bounds_test_duration():
     assert "steps.test-targets.outcome == 'success'" in sequential["if"]
 
 
+def test_domain_install_bounds_bytecode_workers_to_the_test_worker_budget():
+    matrix = WORKFLOW.with_name("domain-matrix.yml")
+    jobs = yaml.safe_load(matrix.read_text(encoding="utf-8"))["jobs"]
+    steps = jobs["test-domain"]["steps"]
+    install = next(s for s in steps if s["name"] == "Install dependencies")
+    run = next(s["run"] for s in steps if s["name"].startswith("Run domain tests"))
+    workers = int(install["env"]["UV_CONCURRENT_INSTALLS"])
+    assert workers > 0
+    assert f"--maxprocesses={workers} " in run
+
+
 def test_pull_request_jobs_use_every_cpu_and_the_warmed_cache():
     """``-n auto`` counts physical cores: half the CPUs of a hosted runner."""
     folder = WORKFLOW.parent
