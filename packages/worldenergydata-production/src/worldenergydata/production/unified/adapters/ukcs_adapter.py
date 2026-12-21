@@ -1,8 +1,7 @@
-"""UKCS adapter — UK Continental Shelf production data.
+"""Use synthetic UK rows unless supplied with an NSTA loader.
 
-When constructed with an NSTA loader, this adapter returns direct-source UKCS
-production rows bridged to the unified ``STANDARD_COLUMNS`` contract. Without a
-loader it retains the historical benchmark fixture used by legacy adapter tests.
+Synthetic output carries ``source = "ukcs_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ from worldenergydata.production.unified.query import STANDARD_COLUMNS, Productio
 
 
 class UkcsAdapter(AbstractProductionAdapter):
-    """UK Continental Shelf (NSTA) production adapter."""
+    """Use synthetic UK rows unless supplied with an NSTA loader."""
 
     region: str = "ukcs"
 
@@ -66,6 +65,7 @@ class UkcsAdapter(AbstractProductionAdapter):
             )
 
         df = pd.DataFrame(rows)
+        df.attrs["synthetic"] = True
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
         return df.reset_index(drop=True)

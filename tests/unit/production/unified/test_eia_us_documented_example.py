@@ -58,6 +58,7 @@ def test_documented_synthetic_adapter_example_is_offline(documented_example):
     assert output.out.splitlines() == [
         "routing-region: eia_us",
         "source: eia_us_mock",
+        "synthetic: True",
     ]
     assert not output.err
 

@@ -1,8 +1,7 @@
-"""Texas RRC adapter — Permian Basin sub-play production data.
+"""Generate synthetic Texas production from the built-in play table.
 
-Texas Railroad Commission data covers stacked-pay Permian sub-plays.
-This adapter treats each sub-play as a "field" using the unified schema.
-Volumes in bbl / Mcf natively.
+Synthetic output carries ``source = "texas_rrc_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from worldenergydata.production.unified.query import ProductionQuery
 
 
 class TexasRrcAdapter(AbstractProductionAdapter):
-    """Texas RRC Permian sub-play production adapter."""
+    """Generate synthetic Texas production from the built-in play table."""
 
     region: str = "texas"
 
@@ -53,6 +52,7 @@ class TexasRrcAdapter(AbstractProductionAdapter):
             )
 
         df = pd.DataFrame(rows)
+        df.attrs["synthetic"] = True
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
         return df.reset_index(drop=True)

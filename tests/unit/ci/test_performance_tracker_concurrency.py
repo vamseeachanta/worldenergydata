@@ -20,6 +20,7 @@ def _child_environment():
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "PYTEST_ADDOPTS"):
         env.pop(key, None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(
         [str(REPO_ROOT / "src"), env.get("PYTHONPATH", "")]
     )
@@ -37,11 +38,15 @@ def _run_session(tmp_path, *args):
         encoding="utf-8",
     )
     run_temp = tmp_path / "run-temp"
+    # These disposable projects only need the repository hook and, for
+    # the multi-worker case, xdist. Keep the controller and workers alike.
+    plugins = ["-p", "xdist.plugin"] if "-n" in args else []
     result = subprocess.run(
         [
             sys.executable,
             "-m",
             "pytest",
+            *plugins,
             "-c",
             "pytest.ini",
             "-q",
