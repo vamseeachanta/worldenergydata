@@ -46,27 +46,27 @@ def _make_hs_tp(n: int = 3000, seed: int = 42):
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def eva_result():
     hs = _make_hs_series()
     eva = ExtremeValueAnalysis()
     return eva.fit_pot(hs)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def joint_model():
     hs, tp = _make_hs_tp()
     jpm = JointProbabilityModel()
     return jpm.fit(hs, tp)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def contour_result(joint_model):
     ec = EnvironmentalContour()
     return ec.lonowe(joint_model, return_period=50)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def operability_result():
     hs = _make_hs_series()
     wwa = WeatherWindowAnalysis()

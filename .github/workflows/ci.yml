@@ -169,7 +169,7 @@ jobs:
       # importable without loading their plugins in every worker.
       test-runner: >-
         env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
-        --timeout=60 --durations=20 -p no:dash -p no:faker
+        --timeout=60 --durations=50 -p no:dash -p no:faker
 
   lint:
     name: >-

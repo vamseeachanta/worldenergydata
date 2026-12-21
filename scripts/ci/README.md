@@ -46,7 +46,7 @@ The final local run at `caca8ce2` used Python 3.12.16, all frozen extras, `WED_N
 
 ### Timing
 
-[PR run 50691419665](https://github.com/vamseeachanta/worldenergydata/actions/runs/50691419665) took 143 s including queues. The critical shared job spent 31 s installing dependencies (15.84 s compiling bytecode) and 37 s running tests. Discovery started 17 s after the trigger. It can now start alongside the base lookup, with the required result still waiting for both. With the same queues and the observed local improvement to the shared job, this example projects to about 118 s (143 s minus 10 s of discovery delay and 15 s of pytest time). Hosted time after this change is not established. The estimate only applies to a PR where the shared job finishes last.
+[PR run 50691419665](https://github.com/vamseeachanta/worldenergydata/actions/runs/50691419665) took 143 s including queues. The critical shared job spent 31 s installing dependencies (15.84 s compiling bytecode) and 37 s running tests. Discovery started 17 s after the trigger. It can now start alongside the base lookup, with the required result still waiting for both. With the same queues and the observed local improvement to the shared job, this example projects to about 118 s (143 s minus 10 s of discovery delay and 15 s of pytest time). The [follow-up](#follow-up-to-2534) records the actual time with BSEE finishing last.
 
 We measured wall time on the same four CPUs with Python 3.12.16, a warm frozen dev/test environment and identical target lists. We used each revision’s PR runner with `-n logical --maxprocesses=4 --dist=worksteal` and JUnit XML. The initial profile used `--durations=0 --durations-min=0`. The last three pairs used `--durations=20`. CI runs the entries concurrently when selected. Times include process startup. System load, live feeds and available archives vary.
 
@@ -84,3 +84,20 @@ Marine matching fixture setup took 17.89 → 5.66 worker seconds from `--duratio
 | `test_hatch_maloperation_analysis.py` with the default detector | 32 | The same cases use fixed incidents and pattern detection. Nightly also shares the optional model per worker and resets counters between tests. With all extras the 32 cases took 279.68 worker seconds including a cold download. The next run used a warm model cache, so the isolated saving is not established. |
 | `test_integration.py` in metocean, classes `TestNDBCIntegration`, `TestCOOPSIntegration`, `TestOpenMeteoIntegration` and `TestDataHarmonizerIntegration` | 10 | Mocked clients, recorded endpoint samples and the local cache check remain. |
 | `TestExtremeValueAnalysis` methods `test_return_periods_table_structure`, `test_full_analysis_workflow`, `test_reproducibility_with_seed` and `test_different_seeds_produce_different_results` with 20 draws | 4 | Two seeded draws exercise the fallback path. The interval-ordering test still uses 100 draws in both runs. |
+
+### Follow-up to #2534
+
+[Hosted CI](https://github.com/vamseeachanta/worldenergydata/actions/runs/50705443348) took **134 s** including queues. The 118 s estimate assumed the shared job would finish last. [BSEE](https://github.com/vamseeachanta/worldenergydata/actions/runs/50705443348/job/156463871313) finished last, spending 31 s installing dependencies and 45 s testing. Hosted time after the split is not established.
+
+Local wall times used the same four CPUs, Python 3.12.16, warm frozen dev/test extras, PR flags and work stealing. Profiles used JUnit XML and `--durations=0 --durations-min=0`.
+
+| Run | Before (5d62e2fe) | After (7b408f2a) |
+|---|---:|---:|
+| `bash scripts/ci/fast_check.sh fcf774de` | 107.84 s | 101.21 s |
+| Combined with fixture timing | 129.75 s | 123.72 s |
+| Passed / skipped | 11,752 / 160 | 11,756 / 160 |
+| BSEE, timed separately | 42.39 s | 26.16 s directories, 20.49 s files |
+
+The [50 slowest tests and fixtures](../../docs/ci/pr-profile.csv) use JUnit elapsed times and cumulative `pytest_fixture_setup` times per module and fixture. These overlap. Eight ocean replays fell from 21.495 to 0.170 worker seconds. Joint model setups fell from four to one and calibration fits from twelve to one.
+
+BSEE uses a spare job within the existing cap. Parallel execution costs more total runner time. All 5,980 BSEE results matched. Only the full incident archive and BSEE calibration exports moved to nightly. Both already skipped locally for missing inputs.
