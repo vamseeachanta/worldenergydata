@@ -162,6 +162,31 @@ def test_additional_terminal_ratings_and_scope(review):
         assert row["new_capacity_mtpa"] == UNKNOWN
 
 
+def test_source_scope_for_jaigarh_yokkaichi_and_nangang(review):
+    seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
+
+    # Ministry table III.9 lists Jaigarh as planned or under construction.
+    # H-Energy describes a commissioned phase I unit. Service is unresolved.
+    jaigarh = review["jaigarh_fsru_india"]
+    assert jaigarh["source_status"] == "planned or under construction"
+    assert jaigarh["status_agreement"] == UNKNOWN
+    assert "status" not in seed["jaigarh_fsru_india"]["verified_fields"].split(";")
+
+    # Toho Gas, Yokkaichi terms I.1(1), lists its works separately from JERA.
+    works = seed["yokkaichi_works_lng_japan"]
+    assert works["operator"] == "Toho Gas"
+    assert "operator" in works["verified_fields"].split(";")
+    assert seed["yokkaichi_lng_center_japan"]["operator"] == "JERA"
+
+    # TEDA reports 500 x 10,000 tonnes/year for Beijing Gas, not CNOOC.
+    nangang = review["tianjin_nangang_lng_china"]
+    assert nangang["source_capacity"] == "5"
+    assert nangang["source_unit"] == "MTPA"
+    assert nangang["name_agreement"] == UNKNOWN
+    assert nangang["new_capacity_mtpa"] == UNKNOWN
+    assert not seed["tianjin_nangang_lng_china"]["capacity_mtpa"]
+
+
 def test_unresolved_rows_are_explicit_and_claim_no_fields(review):
     for row in rows("terminals_seed.csv"):
         if row["verification_status"] == "unverified":
