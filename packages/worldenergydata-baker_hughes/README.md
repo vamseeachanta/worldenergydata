@@ -27,5 +27,14 @@ labels (for example `Total`) are kept in order and are **not** detected, so addi
 up all rows can count rigs twice. A `complete` status covers only the checks it
 lists; it does not show that rows are unique or independent.
 
-Other loaders in this repository that read workbook dates are listed in
-[docs/date-parser-inventory.md](docs/date-parser-inventory.md).
+## Distributed documentation
+
+The wheel and source archive include the
+[knowledge pack](src/worldenergydata/baker_hughes/docs/agent-pack.md) so readers
+can check how this version handles workbook cells and where its checks stop.
+The pack is a draft. Independent verification of the source workbooks remains
+open in #1336.
+
+The source archive includes this README. The wheel uses it as the package
+description. The [date parser inventory](docs/date-parser-inventory.md)
+compares other packages and stays in the repository.
