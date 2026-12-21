@@ -8,7 +8,8 @@ name: CI
 # (scripts/ci/select_test_targets.py). Main retests the merged changes. The full suite on all extras, coverage, type check, docs,
 # package build, lockfile and other currency checks run in "Main full run"
 # (.github/workflows/main-full-run.yml) every night on GitHub-hosted runners.
-# Required checks: Lint, Security Scan, Test (PR gate).
+# Required checks: Lint, Security Scan, Test (PR gate) and Check Sensitive Files
+# (pr-validation.yml).
 # Runners: pull request jobs use ubuntu-latest unless the repository variable
 # WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md); push stays self-hosted.
 on:
@@ -134,8 +135,8 @@ jobs:
   # jobs); the nightly Main full run covers the whole tree.
   # The aggregate `pr-gate` job is the single required test check.
 
-  # The discover -> test-domain (matrix) -> aggregate scaffolding now lives in
-  # the local reusable workflow. Its conventions match the shared defaults
+  # The local reusable workflow reports discovery and matrix results directly
+  # to pr-gate. Its conventions match the shared defaults
   # while preserving the x64 and fork-isolation policy. The defaults are
   # (selector scripts/ci/select_test_targets.py, uv sync --all-extras, quarantine
   # scripts/ci/quarantine.txt, python-setup uv, max-parallel 10). The test
@@ -507,8 +508,28 @@ jobs:
         if: needs.mode.result != 'success' || needs.mode.outputs.replay != 'true'
         env:
           FULL_RESULT: ${{ needs.domain-tests.result }}
+          DISCOVER_RESULT: ${{ needs.domain-tests.outputs.discover-result }}
+          TEST_DOMAIN_RESULT: ${{ needs.domain-tests.outputs.test-domain-result }}
+          MATRIX_SIZE: ${{ needs.domain-tests.outputs.matrix-size }}
+          ENFORCE_CONTRACT: ${{ needs.domain-tests.outputs.enforce-contract }}
+        shell: bash
         run: |
-          if [ "$FULL_RESULT" != success ]; then
-            echo "::error::Full gate did not succeed: $FULL_RESULT"
+          echo "Discovery=$DISCOVER_RESULT domains=$TEST_DOMAIN_RESULT workflow=$FULL_RESULT matrix=${MATRIX_SIZE:-0}"
+          if [[ "$DISCOVER_RESULT" != success || "$TEST_DOMAIN_RESULT" != success || "$FULL_RESULT" != success ]]; then
+            echo "::error::Discovery, domain tests and the full workflow must all succeed"
             exit 1
+          fi
+          # Discovery reports zero for an invalid selector. As before, a
+          # missing size counts as zero and an unreadable integer always fails.
+          size=${MATRIX_SIZE:-0}
+          if [[ ! "$size" =~ ^[+-]?[0-9]+$ ]]; then
+            echo "::error::Invalid domain matrix size"
+            exit 1
+          fi
+          if [[ "$size" == -* || ! "$size" =~ [1-9] ]]; then
+            if [[ "$ENFORCE_CONTRACT" == true ]]; then
+              echo "::error::Empty or invalid domain matrix"
+              exit 1
+            fi
+            echo "::warning::Empty or invalid domain matrix"
           fi

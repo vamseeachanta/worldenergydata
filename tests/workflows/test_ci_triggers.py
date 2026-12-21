@@ -237,6 +237,48 @@ def test_base_change_runs_full_gate() -> None:
         )
 
 
+# A successful two-shard run. Vary one input at a time below.
+DOMAIN_RESULTS = {
+    "DISCOVER_RESULT": "success",
+    "TEST_DOMAIN_RESULT": "success",
+    "MATRIX_SIZE": "2",
+    "ENFORCE_CONTRACT": "false",
+}
+
+
+@pytest.mark.parametrize("field", ["DISCOVER_RESULT", "TEST_DOMAIN_RESULT"])
+@pytest.mark.parametrize("result", ["failure", "skipped", "cancelled", ""])
+def test_domain_failure_blocks_even_a_successful_workflow(field, result):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={**DOMAIN_RESULTS, "FULL_RESULT": "success", field: result},
+        capture_output=True,
+    )
+    assert completed.returncode == 1
+
+
+@pytest.mark.parametrize("enforce", ["false", "true"])
+@pytest.mark.parametrize("size", ["2", "0", "-1", "", "invalid"])
+def test_domain_matrix_contract(size, enforce):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={
+            **DOMAIN_RESULTS,
+            "FULL_RESULT": "success",
+            "MATRIX_SIZE": size,
+            "ENFORCE_CONTRACT": enforce,
+        },
+        capture_output=True,
+        text=True,
+    )
+    # The original parser rejected non-integers even in advisory mode.
+    advisory = size in ("0", "-1", "") and enforce == "false"
+    assert completed.returncode == (0 if size == "2" or advisory else 1)
+    assert ("::warning::" in completed.stdout) is advisory
+
+
 def test_required_names_have_single_result_job() -> None:
     """Each required check has one cancellable job that gates full or replay."""
     jobs = _load_workflow()["jobs"]
@@ -286,7 +328,7 @@ def test_required_names_have_single_result_job() -> None:
         ]:
             completed = subprocess.run(
                 ["bash", "-e", "-c", full["run"]],
-                env={**os.environ, "FULL_RESULT": result},
+                env={**os.environ, **DOMAIN_RESULTS, "FULL_RESULT": result},
                 capture_output=True,
             )
             assert completed.returncode == expected

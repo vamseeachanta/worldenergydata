@@ -1,11 +1,22 @@
 name: Domain Matrix (reusable)
 
-# Discovery admits either Linux architecture; tests and aggregation retain x64.
+# Discovery admits either Linux architecture; tests retain x64.
 permissions:
   contents: read
 
 on:
   workflow_call:
+    # The caller checks these alongside the workflow result. A skipped job
+    # must not pass just because the reusable workflow itself succeeded.
+    outputs:
+      discover-result:
+        value: ${{ jobs.discover.result }}
+      test-domain-result:
+        value: ${{ jobs.test-domain.result }}
+      matrix-size:
+        value: ${{ jobs.discover.outputs.matrix-size }}
+      enforce-contract:
+        value: ${{ inputs.enforce-contract }}
     inputs:
       selector:
         description: "Path to the caller's stdlib selector supporting --emit-matrix."
@@ -390,80 +401,3 @@ jobs:
           name: test-results-${{ matrix.name }}
           path: test-results-*.xml
           if-no-files-found: ignore
-
-  # -------------------------------------------------------------- aggregate --
-  aggregate:
-    name: Aggregate domain results
-    needs: [discover, test-domain]
-    if: always()
-    runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      - name: Aggregate domain results
-        env:
-          DISCOVER_RESULT: ${{ needs.discover.result }}
-          TEST_DOMAIN_RESULT: ${{ needs.test-domain.result }}
-          SCOPE: ${{ needs.discover.outputs.scope }}
-          MATRIX_SIZE: ${{ needs.discover.outputs.matrix-size }}
-          ENFORCE_CONTRACT: ${{ inputs.enforce-contract }}
-        run: |
-          # BEGIN GENERATED: domain_matrix_aggregate.py
-          mkdir -p "$RUNNER_TEMP/domain-matrix-tools"
-          cat > "$RUNNER_TEMP/domain-matrix-tools/domain_matrix_aggregate.py" <<'DOMAIN_MATRIX_SCRIPT'
-          """Domain decision extracted from domain-matrix.yml; contract: issue #4227.
-
-          Exit codes follow the original workflow: zero passes, one fails. Scope is
-          informational. A positive matrix size is required by the new fail-closed rule.
-          """
-
-          import argparse
-
-
-          def decide(discover: str, test_domain: str, scope: str, matrix_size: int) -> tuple[int, str]:
-              """Require successful discovery, successful tests and a nonempty matrix."""
-              if discover != "success":
-                  return 1, "domain discovery failed"
-              if test_domain != "success":
-                  return 1, "one or more domain jobs failed — see the Domain * jobs"
-              if matrix_size <= 0:
-                  return 1, f"empty or invalid domain matrix (scope={scope!r})"
-              return 0, "All domains green ✅"
-
-
-          def main() -> int:
-              parser = argparse.ArgumentParser(description=__doc__)
-              parser.add_argument("discover")
-              parser.add_argument("test_domain")
-              parser.add_argument("scope")
-              parser.add_argument("matrix_size", type=int)
-              parser.add_argument("--advisory", action="store_true", help="Keep the original job-result gate.")
-              args = parser.parse_args()
-              code, message = decide(args.discover, args.test_domain, args.scope, args.matrix_size)
-              print(f"discover:    {args.discover}")
-              print(f"test-domain: {args.test_domain}")
-              print(f"scope:       {args.scope}")
-              print(f"matrix size: {args.matrix_size}")
-              print(("::warning::" if args.advisory else "::error::") + message if code else message)
-              if args.advisory:
-                  return int(args.discover != "success" or args.test_domain != "success")
-              return code
-
-
-          if __name__ == "__main__":
-              raise SystemExit(main())
-          DOMAIN_MATRIX_SCRIPT
-          # END GENERATED: domain_matrix_aggregate.py
-          AGGREGATE_FLAGS=()
-          if [ "$ENFORCE_CONTRACT" != "true" ]; then
-            AGGREGATE_FLAGS=(--advisory)
-          fi
-          python3 "$RUNNER_TEMP/domain-matrix-tools/domain_matrix_aggregate.py" \
-            "$DISCOVER_RESULT" "$TEST_DOMAIN_RESULT" "$SCOPE" "${MATRIX_SIZE:-0}" \
-            "${AGGREGATE_FLAGS[@]}"
