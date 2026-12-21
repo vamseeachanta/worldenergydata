@@ -451,7 +451,12 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     # tests that re-launch sys.executable never point at a `uv run --with`
     # overlay environment in the runner's shared uv cache, which other jobs
     # can remove mid-run. The heavy extras stay out of the PR gate.
-    assert caller["with"]["install-cmd"] == "uv sync --frozen --extra test"
+    install = caller["with"]["install-cmd"]
+    frozen = "uv sync --frozen --extra test"
+    assert _render(install, {"github.event_name": "push"}) == frozen
+    assert _render(install, {"github.event_name": "pull_request"}) == (
+        frozen + " --no-compile-bytecode"
+    )
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
         " --timeout=60 --durations=50 -p no:dash -p no:faker"
@@ -478,6 +483,21 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
         for step in job.get("steps", []):
             if "checkout@" in step.get("uses", ""):
                 assert step["with"]["persist-credentials"] is False
+
+
+def test_only_pull_requests_limit_bytecode_compilation() -> None:
+    steps = load_workflow("domain-matrix.yml")["jobs"]["test-domain"]["steps"]
+    install = next(s for s in steps if s["name"] == "Install dependencies")
+    warm = next(s for s in steps if "compileall" in s.get("run", ""))
+    tests = next(s for s in steps if s["name"].startswith("Run domain tests"))
+    assert steps.index(install) < steps.index(warm) < steps.index(tests)
+    for event in ("pull_request", "push"):
+        context = {"github.event_name": event}
+        assert _evaluate_expression(warm["if"], context) == (event == "pull_request")
+    # Invalid escapes in these dependencies fail imports under pytest's -W error.
+    assert "metocean_stats" in warm["run"]
+    assert "virocon" in warm["run"]
+    assert "--no-sync" in warm["run"]
 
 
 def test_domain_contract_reads_utf8_and_writes_lf_with_ascii_locale(tmp_path):

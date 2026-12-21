@@ -280,14 +280,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      # UV_PYTHON pins uv to the requested interpreter. uv.toml compiles bytecode
-      # at install. Keep that: without it the xdist workers all compile the same
-      # packages at startup, which takes as long, and third-party syntax warnings
-      # then surface inside tests as errors.
+      # Most of the test environment is unused by a single PR shard. Keep
+      # uv.toml's full compilation on pushes and in the nightly suite.
       - name: Install dependencies
         env:
           UV_PYTHON: "3.12"
         run: ${{ inputs.install-cmd }}
+
+      - name: Precompile dependencies with Python 3.12 invalid escapes
+        if: github.event_name == 'pull_request'
+        run: |
+          # Keep third-party SyntaxWarnings out of pytest without relaxing
+          # warning filters for this project's own source.
+          site=$(uv run --no-sync python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          uv run --no-sync python -m compileall -q "$site"/{metocean_stats,virocon}
 
       - name: Run domain tests (${{ matrix.name }})
         env:

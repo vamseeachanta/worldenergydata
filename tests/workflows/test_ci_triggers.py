@@ -518,7 +518,16 @@ def history_for(tmp_path_factory):
 @pytest.mark.slow
 @pytest.mark.parametrize("job_id,index", _checkout_steps())
 @pytest.mark.parametrize(
-    "case", ["moved_base", "conflict", "shallow", "descendant", "no_api"]
+    "case",
+    [
+        "moved_base",
+        "conflict",
+        # Every case uses a depth-one clone. Nightly also exercises the
+        # history that goes beyond the first 50-commit fetch.
+        pytest.param("shallow", marks=pytest.mark.nightly_only),
+        "descendant",
+        "no_api",
+    ],
 )
 def test_local_merge_behavior(
     tmp_path: Path,
