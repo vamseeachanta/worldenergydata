@@ -9,7 +9,7 @@ contract for F1–F6 and F11–F12. Section 11 retains the date completeness
 contract. Section 15 adds count-token and integer-allocation resource budgets
 for #1859 and retains row diagnostics when integer string conversion is refused.
 Section 16 defines calendar-date and text-label rules and the limits of summary
-row identity for #1863.
+row identity for #1863. Section 17 records the distribution check for #1338.
 Sections 1–10 remain historical evidence at the code revision below;
 source qualification remains unestablished.
 
@@ -25,14 +25,15 @@ source qualification remains unestablished.
 | 8 | 2026-11-13 | Bound count parsing and integer allocation while preserving exact in-budget counts; record synthetic resource-budget detection. |
 | 9 | 2026-11-15 | Retained count and row diagnostics when integer string conversion is refused; added regressions for both signs and refreshed loader evidence. |
 | 10 | 2026-12-18 | Defined calendar dates, text labels and retained summary rows so a date format or label type is never inferred (#1863). |
+| 11 | 2026-12-21 | Verified which documents ship in the wheel and source archive (#1338). |
 
 | Header | Value |
 | --- | --- |
 | Module | baker_hughes |
 | Repository | worldenergydata |
 | Path | packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes |
-| Pack revision | 10 |
-| Pack date | 2026-12-18 |
+| Pack revision | 11 |
+| Pack date | 2026-12-21 |
 | Code revision (historical sections 1–10) | b1394197a66f95d78615425b4e1ad4ff78bd9de2 |
 | Analysis family | EC; data pipeline; AQG r0 Python calculations gate set |
 | Quality role | Calculations quality manager; deputy: to be appointed |
@@ -177,7 +178,7 @@ The export caller `main` saves non-empty results to parquet without `load_pivot_
 | Schema and completeness | F7–F10, F13–F19; empty-filter, missing/extra-column and missing-dimension/report cases lack detection checks | #1335 |
 | Independent evidence | UNVERIFIED: Source workbook revision, depth units, independent counts and signed fingerprinted QA evidence are not established | #1336 |
 | Map coverage | No in-package map family; add section-3 method families and the outside-package collector/export path before counting in-package rows | #1337 |
-| Distribution boundary | Existing package-data glob includes `**/*.md`; excluding docs from distribution is not established and no packaging code is changed. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
+| Distribution boundary | The historical review identified the `**/*.md` pattern. Section 17 confirms inclusion in both archives. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
 | Documentation discovery | Read the member README and all three package Python files; module-naming documentation found in 6 repository discovery documents, including 1 discovery file with identifying names; individual identifying paths are withheld | #1336 |
 | Testing coverage | Read all 15 test definitions across the loader tests and smoke tests; 3 regression cases are listed in section 4. [tests/test_baker_hughes_loader.py:L13-L135] [tests/unit/baker_hughes/test_smoke.py:L8-L14] | #1336 |
 | Governance | Deputy role and QA evidence indexing still require maintainer action; draft references are filed | #1336 |
@@ -560,3 +561,25 @@ detected, and `complete` statuses do not imply uniqueness or independent counts.
 
 Detection tests are in `tests/unit/baker_hughes/test_interpretation_contract.py`;
 all workbooks there are synthetic. Source-workbook qualification stays open in #1336.
+
+## 17. Distributed documentation (#1338)
+
+Keep the draft pack with the loaders so readers can check the input rules
+and their limits for the version they use. On 2026-12-21, a build of member
+0.1.0 in a temporary directory with Python 3.12 and setuptools 82.0.0 produced
+the following Markdown inventory. Paths omit the source archive's versioned
+top directory.
+
+| Archive | Markdown files |
+| --- | --- |
+| Wheel | `worldenergydata/baker_hughes/docs/agent-pack.md` |
+| Source | `README.md` and `src/worldenergydata/baker_hughes/docs/agent-pack.md` |
+
+The wheel also carries the README text in its metadata. Neither archive
+contains the repository's `docs/date-parser-inventory.md`. The existing
+package rules already implement this policy.
+
+`tests/unit/baker_hughes/test_packaging.py::test_distributed_documentation`
+builds both archives, checks the Markdown inventory and compares the shipped
+pack bytes with the source. This check leaves the independent workbook
+review in #1336 open.
