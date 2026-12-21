@@ -258,7 +258,12 @@ jobs:
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
           restore-cache: ${{ runner.environment != 'self-hosted' }}
           save-cache: ${{ runner.environment != 'self-hosted' }}
+          # Match warm-pr-cache, including Python before uv installs it.
+          # The default CI prune removes downloaded wheels even on a key hit.
+          python-version: "3.12"
           cache-dependency-glob: "uv.lock"
+          cache-suffix: test
+          prune-cache: false
 
       # Python provisioning is selected by `python-setup`:
       #  * "uv" (default) — uv-MANAGED interpreter, NOT on PATH as system python.
