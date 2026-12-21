@@ -420,6 +420,7 @@ def test_html_escapes_evidence(inputs):
     assert "&lt;script&gt;" in html
 
 
+@pytest.mark.nightly_only
 def test_real_export_smoke(tmp_path):
     """Enable with WED_DATA_ROOT holding reviewed well_access_calibration CSVs.
 

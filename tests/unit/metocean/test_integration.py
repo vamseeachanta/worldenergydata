@@ -14,6 +14,7 @@ pytestmark = [
 ]
 
 
+@pytest.mark.network
 class TestNDBCIntegration:
     """Tests against real NDBC API."""
 
@@ -89,6 +90,7 @@ class TestNDBCIntegration:
         assert station.longitude < 0  # Western hemisphere
 
 
+@pytest.mark.network
 class TestCOOPSIntegration:
     """Tests against real CO-OPS API."""
 
@@ -128,6 +130,7 @@ class TestCOOPSIntegration:
             assert hasattr(obs, "water_level_m")
 
 
+@pytest.mark.network
 class TestOpenMeteoIntegration:
     """Tests against real Open-Meteo API."""
 
@@ -167,6 +170,7 @@ class TestOpenMeteoIntegration:
         assert result.records_count > 0
 
 
+@pytest.mark.network
 class TestDataHarmonizerIntegration:
     """Integration tests for data harmonization."""
 

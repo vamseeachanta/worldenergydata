@@ -1,8 +1,7 @@
-"""BSEE adapter — Gulf of Mexico deepwater production data.
+"""Generate synthetic Gulf of Mexico rows from the built-in field table.
 
-Mock data for four benchmark GoM deepwater fields.  All volumes already in
-field units (bbl / Mcf) — no conversion required because GoM data is
-natively reported in these units.
+Synthetic output carries ``source = "bsee_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from worldenergydata.production.unified.query import ProductionQuery
 
 
 class BseeAdapter(AbstractProductionAdapter):
-    """Gulf of Mexico (BSEE) production adapter."""
+    """Generate synthetic Gulf of Mexico rows from the built-in field table."""
 
     region: str = "gom"
 
@@ -55,6 +54,7 @@ class BseeAdapter(AbstractProductionAdapter):
             )
 
         df = pd.DataFrame(rows)
+        df.attrs["synthetic"] = True
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
         return df.reset_index(drop=True)

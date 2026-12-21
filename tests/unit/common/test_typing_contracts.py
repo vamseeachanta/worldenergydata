@@ -61,6 +61,12 @@ def test_documented_json_key_order() -> None:
     assert list(documented["error"]) == list(actual["error"])
 
 
+@pytest.fixture(scope="module")
+def mypy_cache(tmp_path_factory) -> Path:
+    """Reuse checked imports on this worker. Each consumer has its own path."""
+    return tmp_path_factory.mktemp("mypy-cache")
+
+
 def run_mypy(source: Path, cache_dir: Path) -> subprocess.CompletedProcess[str]:
     """Check a consumer and the selected implementations, using repository rules."""
     env = os.environ.copy()
@@ -92,7 +98,9 @@ def run_mypy(source: Path, cache_dir: Path) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.slow
-def test_typed_consumer_accepts_mutable_mapping(tmp_path: Path) -> None:
+def test_typed_consumer_accepts_mutable_mapping(
+    tmp_path: Path, mypy_cache: Path
+) -> None:
     """The logging base-class contract accepts MutableMapping, including UserDict.
 
     Source: Python 3.10 logging reference, LoggerAdapter.process; expected result
@@ -118,7 +126,7 @@ def test_typed_consumer_accepts_mutable_mapping(tmp_path: Path) -> None:
         "page_count: int = pages.total_pages\n",
         encoding="utf-8",
     )
-    checked = run_mypy(consumer, tmp_path / "mypy-cache")
+    checked = run_mypy(consumer, mypy_cache)
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
@@ -192,7 +200,7 @@ def test_type_aliases_without_pandas(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_typed_consumer_rejects_invalid_arguments(
-    tmp_path: Path, statement: str
+    tmp_path: Path, statement: str, mypy_cache: Path
 ) -> None:
     """Each call violates a declared argument type, so mypy must reject it.
 
@@ -206,7 +214,7 @@ def test_typed_consumer_rejects_invalid_arguments(
         "from worldenergydata.common.types import DataResult\n" + statement + "\n",
         encoding="utf-8",
     )
-    checked = run_mypy(consumer, tmp_path / "mypy-cache")
+    checked = run_mypy(consumer, mypy_cache)
     assert checked.returncode != 0
     errors = [line for line in checked.stdout.splitlines() if ": error:" in line]
     assert errors, checked.stdout + checked.stderr

@@ -191,7 +191,7 @@ def _line(parent, x1, y1, x2, y2, colour, width, **attrs):
 
 
 def _marker(parent, x, y, colour, *, partial=False):
-    _element(
+    return _element(
         parent,
         "circle",
         cx=x,
@@ -335,7 +335,9 @@ def _panel(
     height=122,
     partial_label,
     decimals,
+    hover=None,
 ):
+    # hover: one callable per data entry, (year, value, mean, partial) -> marker text.
     panel = _element(root, "g", **{"class": "panel"})
     if label:
         _text(panel, left, top, label, 17, font_weight="bold", fill=label_colour)
@@ -398,20 +400,34 @@ def _panel(
                     (year, None if value is None else (x_of(year), y_of(value)))
                 )
             _path(panel, points, kind, stroke, dashed, decimals)
-    for series, colour, _ in data:
-        for year, (value, _) in sorted(series.items()):
+    for index, (series, colour, _) in enumerate(data):
+        for year, (value, mean) in sorted(series.items()):
             if value is not None:
-                _marker(
+                marker = _marker(
                     panel,
                     f"{x_of(year):.{decimals}f}",
                     f"{y_of(value):.{decimals}f}",
                     colour,
                     partial=year == partial_year,
                 )
+                if hover is not None:
+                    marker.set("data-year", str(year))
+                    ET.SubElement(marker, "title").text = hover[index](
+                        year, value, mean, year == partial_year
+                    )
 
 
 def _band_panels(
-    root, ylabel, measures, cells, years, partial_year, ticks, y_ticks, **panel_options
+    root,
+    ylabel,
+    measures,
+    cells,
+    years,
+    partial_year,
+    ticks,
+    y_ticks,
+    hover=None,
+    **panel_options,
 ):
     _line(root, 34, 60, 68, 60, _COLORS[2], _YEARLY_WIDTH)
     _marker(root, 51, 60, _COLORS[2])
@@ -453,7 +469,17 @@ def _band_panels(
             ticks,
             y_ticks=y_ticks,
             show_year_labels=i == len(BANDS) - 1,
-            **panel_options,
+            **{
+                **panel_options,
+                "hover": (
+                    None
+                    if hover is None
+                    else [
+                        (lambda yr, v, m, p, g=g, b=band: hover(g, b, yr, v, m, p))
+                        for g in measures
+                    ]
+                ),
+            },
         )
         y += 181
     # The shared year ticks and partial-year annotation sit below the bottom row.
@@ -517,6 +543,7 @@ def render_svg(
     y_scale=None,
     partial_label="partial",
     coordinate_decimals=None,
+    hover=None,
 ):
     """Render with_trend rows or their CSV readback, preserving measure order.
 
@@ -525,9 +552,14 @@ def render_svg(
     shared_depth_y_scales for qualifying figures of the same measure.
     Set series_names to draw the named groups in order on one panel, with an
     optional panel_title. The note appears below the horizontal axis label.
+    ``hover``, for depth-band panels only, is a callable
+    (measure, band, year, value, mean, partial) -> text; each marker then
+    carries its year and that text as a title.
     """
     if coordinate_decimals is not None:
         validate_coordinate_decimals(coordinate_decimals)
+    if hover is not None and (series_names is not None or not callable(hover)):
+        raise ValueError("hover is a callable for depth-band panels")
     panel_options = dict(
         partial_label=partial_label,
         decimals=2 if coordinate_decimals is None else coordinate_decimals,
@@ -603,6 +635,7 @@ def render_svg(
             partial_year,
             ticks,
             y_scale,
+            hover=hover,
             **panel_options,
         )
     else:

@@ -1,6 +1,8 @@
 """Execute the edit subscribers' job guards and check names for real event shapes."""
 
 import re
+from copy import deepcopy
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,7 @@ CODE_EVENTS = [
 ]
 
 
+@cache
 def workflow(filename):
     return yaml.safe_load((WORKFLOWS / filename).read_text(encoding="utf-8"))
 
@@ -182,7 +185,7 @@ def test_only_title_check_reads_pr_text():
     """Change-marker presence is allowed. The current and previous text are inputs."""
     title_action = "amannn/action-semantic-pull-request@"
     for path in WORKFLOWS.glob("*.y*ml"):
-        config = workflow(path.name)
+        config = deepcopy(workflow(path.name))
         if path.name == "pr-validation.yml":
             step, fork = config["jobs"]["pr-title"]["steps"]
             assert step.pop("uses").startswith(title_action)
