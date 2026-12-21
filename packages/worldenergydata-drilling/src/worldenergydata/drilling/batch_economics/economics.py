@@ -28,6 +28,11 @@ from worldenergydata.drilling.batch_economics.models import (
     PositiveReal,
 )
 
+
+class NoBreakEvenError(ValueError):
+    """No batch size in the search is cheaper than standalone wells."""
+
+
 logger = logging.getLogger(__name__)
 
 # Legacy signature default; the cost comparison does not use discount_rate.
@@ -123,7 +128,7 @@ class BatchDrillingEconomics:
         base_well_days: PositiveReal,
         lc_factor: LearningFactor = 0.85,
     ) -> int:
-        """First strictly cheaper batch size, or a legacy no-savings sentinel.
+        """First strictly cheaper batch size; refused when there is none.
 
         Compares undiscounted costs, not revenue, discounted cash flows or
         recovery of an additional investment. Source: drilling knowledge pack,
@@ -148,14 +153,17 @@ class BatchDrillingEconomics:
         Returns:
             First integer size with strictly lower batch cost in the existing
             bounded search (through 200 wells; pack revision 2, section 3).
-            Returns 1 if the search finds none, including zero mobilization
-            with no learning. This sentinel does not establish break-even.
             The search bound is a legacy implementation choice, not a sourced
             engineering acceptance limit. Floating-point comparisons are strict;
             no monetary tolerance is applied. Duration prefixes use built-in
             sum, whose floating-point rounding can depend on the Python version.
             Inputs and intermediate costs must be finite; overflow raises
             ValueError before comparison.
+
+        Raises:
+            NoBreakEvenError: No size through 200 wells is strictly cheaper,
+                including zero mobilization with no learning. The former
+                return value 1 read as a break-even at one well (PRO-142).
         """
         # Accounting basis: OpenStax, Principles of Accounting, Volume 2:
         # Managerial Accounting (2019), section 3.2: fixed plus variable cost.
@@ -177,8 +185,17 @@ class BatchDrillingEconomics:
             if batch_total < standalone_total:
                 return n
 
-        # Fallback: effectively no break-even found within 200 wells
-        return 1
+        # PRO-142: the former sentinel 1 read as "batching pays from one well".
+        raise NoBreakEvenError(
+            "no batch size from 1 to 200 wells has a lower total cost than drilling "
+            "the wells standalone"
+            + (
+                ": with zero mobilization cost and no learning (factor 1.0) batch "
+                "and standalone costs are equal at every size"
+                if mob_cost == 0 and lc_factor == 1
+                else ""
+            )
+        )
 
     # ------------------------------------------------------------------
     # Undiscounted cost comparison (legacy NPV API)

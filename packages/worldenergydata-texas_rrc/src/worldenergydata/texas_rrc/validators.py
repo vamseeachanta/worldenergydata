@@ -13,6 +13,7 @@ Provides validation for:
 """
 
 import logging
+import math
 import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -150,6 +151,10 @@ class TexasDataValidator:
         try:
             lat = float(latitude)
             lon = float(longitude)
+
+            # NaN fails every bounds comparison, so it would pass them all.
+            if not (math.isfinite(lat) and math.isfinite(lon)):
+                return False, "Latitude or longitude is missing"
 
             if lat < self.TEXAS_LAT_MIN or lat > self.TEXAS_LAT_MAX:
                 return (

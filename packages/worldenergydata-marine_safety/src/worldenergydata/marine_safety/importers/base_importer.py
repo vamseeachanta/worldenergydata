@@ -6,13 +6,25 @@ Abstract base class for bulk data importers.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional
+from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
 from sqlalchemy.orm import Session
 
 from worldenergydata.common import get_logger
 
 logger = get_logger(__name__)
+
+
+class BatchCommitError(RuntimeError):
+    """A batch of records failed to commit and was rolled back (#2445).
+
+    ``stats`` holds the importer statistics at the time of the failure, so the
+    caller can see how many records earlier batches committed.
+    """
+
+    def __init__(self, message: str, stats: Dict[str, int]):
+        super().__init__(message)
+        self.stats = dict(stats)
 
 
 class BaseImporter(ABC):
@@ -44,7 +56,11 @@ class BaseImporter(ABC):
             "skipped": 0,
             "errors": 0,
             "duplicates": 0,
+            "failed_batches": 0,
         }
+        # (source_agency, source_incident_id) of records already accepted in
+        # this run; the database cannot see them until their batch commits.
+        self._seen_keys: Set[Tuple[str, str]] = set()
 
         logger.info(f"Initialized {self.__class__.__name__}")
         logger.info(f"Source: {source_path}")
@@ -136,6 +152,9 @@ class BaseImporter(ABC):
                     continue
 
                 # Add to batch
+                key = self._record_key(model_instance)
+                if key is not None:
+                    self._seen_keys.add(key)
                 batch.append(model_instance)
 
                 # Commit batch when full
@@ -168,22 +187,49 @@ class BaseImporter(ABC):
         """
         Commit a batch of records to database.
 
+        A failed commit is rolled back, counted in ``errors`` and
+        ``failed_batches``, and raised as ``BatchCommitError``: the caller must
+        not read a partial import as a complete one (#2445).
+
         Args:
             batch: List of model instances
+
+        Raises:
+            BatchCommitError: the commit failed and the batch was rolled back
         """
         try:
             self.session.add_all(batch)
             self.session.commit()
-            self.stats["imported"] += len(batch)
-            logger.debug(f"Committed batch of {len(batch)} records")
         except Exception as e:
             logger.error(f"Batch commit failed: {e}")
             self.session.rollback()
             self.stats["errors"] += len(batch)
+            self.stats["failed_batches"] += 1
+            raise BatchCommitError(
+                f"{self.__class__.__name__}: a batch of {len(batch)} records "
+                f"failed to commit and was rolled back: {e}",
+                self.stats,
+            ) from e
+        self.stats["imported"] += len(batch)
+        logger.debug(f"Committed batch of {len(batch)} records")
+
+    @staticmethod
+    def _record_key(model_instance: Any) -> Optional[Tuple[str, str]]:
+        """Return ``(source_agency, source_incident_id)``, or None if either is absent."""
+        agency = getattr(model_instance, "source_agency", None)
+        incident_id = getattr(model_instance, "source_incident_id", None)
+        if not agency or not incident_id:
+            return None
+        return (str(agency), str(incident_id))
 
     def is_duplicate(self, model_instance: Any) -> bool:
         """
-        Check if record already exists in database.
+        Check if the record was already accepted in this run or stored before.
+
+        The key is ``source_agency`` plus ``source_incident_id``, the unique
+        constraint ``uq_source_incident`` on ``Incident``. A record without
+        both fields cannot be checked and is not reported as a duplicate.
+        Subclasses may override this with a source-specific rule.
 
         Args:
             model_instance: Model instance to check
@@ -191,8 +237,24 @@ class BaseImporter(ABC):
         Returns:
             True if duplicate, False otherwise
         """
-        # Default implementation - override in subclass for specific logic
-        return False
+        key = self._record_key(model_instance)
+        if key is None:
+            return False
+        if key in self._seen_keys:
+            return True
+        model = type(model_instance)
+        query = getattr(self.session, "query", None)
+        if query is None or not hasattr(model, "source_agency"):
+            return False
+        existing = (
+            query(model)
+            .filter(
+                model.source_agency == model_instance.source_agency,
+                model.source_incident_id == model_instance.source_incident_id,
+            )
+            .first()
+        )
+        return existing is not None
 
     def get_stats(self) -> Dict[str, int]:
         """

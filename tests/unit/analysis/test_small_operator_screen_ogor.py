@@ -155,10 +155,17 @@ def test_report_lists_inputs_behind_top_rows(data):
 
 
 def test_rejects_duplicate_completion_month(tmp_path):
+    # PRO-140: an exact copy is dropped and counted; the same record with a
+    # different volume is rejected.
     lines = FIXTURE.read_text().splitlines()
     copy = tmp_path / "dup.csv"
     copy.write_text("\n".join([*lines, lines[0]]) + "\n")
-    with pytest.raises(ValueError, match="duplicate OGOR record"):
+    assert screen_data_from_ogor(read_ogor_csv(copy), "2024-03") == (
+        screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    )
+    conflict = lines[0].replace('"000000155"', '"000000156"')
+    copy.write_text("\n".join([*lines, conflict]) + "\n")
+    with pytest.raises(ValueError, match="MON_O_PROD_VOL"):
         screen_data_from_ogor(read_ogor_csv(copy), "2024-03")
 
 

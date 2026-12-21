@@ -1,25 +1,26 @@
 {
   "schema_version": 1,
   "repository": "worldenergydata",
-  "revision": "f82ff2f186158d6f3fa4c457d4049f7ec08c1aeb",
-  "status": "pending_review",
-  "scope": "Package-local enrollment proposal following the drilling package precedent; external registry is unchanged.",
+  "revision": "fcf774ded3c4e6e4f8083f365cf82dbf9b6180f2",
+  "status": "reviewed",
+  "scope": "Package-local registry for EIA US. Counted families follow the section 9 ranking. External acceptance is not established.",
   "external_map": {
     "repository": "digitalmodel",
     "path": "docs/registry/implementation-map.yaml",
-    "artifact_commit": "b5acbe5f61ed4c755c1f7ea4fafa4611bd14e407",
-    "revision": "947fa50ff9a9e210de7e8f90e01b37add85c5954",
-    "file_sha256": "ff8e59964cf4719b34caca3880e0b213a79c48546b49fb7fcb8ca6394e78001a",
+    "artifact_commit": "931c11a86ecd999467c9ce34e78aa9eebc7e92ad",
+    "revision": "b2796da3a6b19c1d3f30538ddeba2203b77dfa33",
+    "file_sha256": "39ad70be04d4e72bfe323280e6f082d3c00dfe18de49ed9cbe4c115c9a96c470",
     "in_package_rows": 0,
     "counted_families": 0,
-    "families_inspected": 13,
-    "observed_at": "2026-10-21",
-    "evidence": "Public registry bytes read at the artifact commit; membership checked across families[].implementations[].path."
+    "families_inspected": 19,
+    "observed_at": "2026-12-20",
+    "evidence": "Parsed families[].implementations[].path at the public artifact commit. This registry covers digitalmodel."
   },
   "families": [
     {
       "id": "retrieval-cache",
-      "counted": false,
+      "title": "Series retrieval and cache",
+      "counted": true,
       "qualification": "NOT_EVALUATED",
       "implementations": [
         {
@@ -27,9 +28,9 @@
           "symbol": "_CacheEntry.__init__",
           "line": 50,
           "end_line": 52,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Stores the response and its monotonic expiry time.",
           "targets": []
         },
         {
@@ -37,9 +38,9 @@
           "symbol": "_CacheEntry.is_expired",
           "line": 54,
           "end_line": 55,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Compares monotonic time with the expiry time.",
           "targets": []
         },
         {
@@ -47,9 +48,9 @@
           "symbol": "EIACache.__init__",
           "line": 61,
           "end_line": 63,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Initialises an in-memory store with a default lifetime.",
           "targets": []
         },
         {
@@ -57,29 +58,33 @@
           "symbol": "EIACache.get",
           "line": 65,
           "end_line": 73,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
-          "targets": []
+          "basis": "Checks expiry and removes stale entries before returning data.",
+          "targets": [
+            "_CacheEntry.is_expired"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIACache.set",
           "line": 75,
           "end_line": 78,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
-          "targets": []
+          "basis": "Stores a new entry with the requested or default lifetime.",
+          "targets": [
+            "_CacheEntry.__init__"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIACache.clear",
           "line": 80,
           "end_line": 82,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Empties the in-memory store.",
           "targets": []
         },
         {
@@ -87,50 +92,53 @@
           "symbol": "EIAApiClient.__init__",
           "line": 116,
           "end_line": 154,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
-          "targets": []
+          "basis": "Sets request spacing and initialises a series cache.",
+          "targets": [
+            "EIACache.__init__"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient.build_series_url",
           "line": 158,
           "end_line": 161,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Builds the series route from the base URL and series ID.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient.generate_cache_key",
           "line": 163,
-          "end_line": 168,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "end_line": 171,
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Separates mock and live keys and sorts query parameters.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient.parse_series_response",
-          "line": 172,
-          "end_line": 211,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "line": 175,
+          "end_line": 220,
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Validates the data array and converts values to numbers or None.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient.fetch_series",
-          "line": 215,
-          "end_line": 265,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "line": 224,
+          "end_line": 274,
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "delegates",
-          "basis": "Orchestrates cache, mock data and live path; mock parsing is inline, not parse_series_response.",
+          "basis": "Checks the mode-specific cache. Parses synthetic records inline or delegates live retrieval.",
           "targets": [
+            "EIAApiClient.generate_cache_key",
             "EIACache.get",
             "EIACache.set",
             "EIAApiClient._fetch_live"
@@ -139,47 +147,75 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient._fetch_live",
-          "line": 267,
-          "end_line": 307,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "line": 276,
+          "end_line": 319,
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "delegates",
-          "basis": "Calls requests.get then the local parser and cache; transport is not a second production algorithm.",
+          "basis": "Calls requests.get, handles transport errors and caches only parsed responses.",
           "targets": [
-            "EIAApiClient.parse_series_response",
             "EIAApiClient._apply_rate_limit",
+            "EIAApiClient.build_series_url",
+            "EIAApiClient.parse_series_response",
             "EIACache.set"
           ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
           "symbol": "EIAApiClient._apply_rate_limit",
-          "line": 309,
-          "end_line": 316,
-          "file_sha256": "3205c312af736d3e7b1530f55a9ccf4d711d7487cbab02a7ce24c84a3932398b",
+          "line": 321,
+          "end_line": 328,
+          "file_sha256": "37c0f854e58c61518ada11c67e825f323d5e736a1b30063428e647a63109fa45",
           "relation": "helper",
-          "basis": "Retrieval/cache infrastructure, not a production calculation; see the pinned method body.",
+          "basis": "Spaces requests using elapsed monotonic time.",
           "targets": []
         }
       ],
+      "search_signals": [
+        {
+          "pattern": "EIAApiClient|EIAFeedClient|EIACache|fetch_series|parse_series_response"
+        }
+      ],
       "search": {
-        "pattern": "EIAApiClient|EIAFeedClient|EIACache",
+        "pattern": "EIAApiClient|EIAFeedClient|EIACache|fetch_series|parse_series_response",
         "command": "git grep -l -E <pattern> <revision> -- '*.py'",
         "results": [
           {
             "path": "notebooks/quickstart_eia.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia/src/worldenergydata/eia/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-eia/src/worldenergydata/eia/bulk.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "EIABulkClient"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia/src/worldenergydata/eia/client.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "EIAFeedClient",
+              "EIAFeedClient.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia/src/worldenergydata/eia/ingestion.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "EIAIngestionSync.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
@@ -195,14 +231,25 @@
           },
           {
             "path": "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/eia_us_refresh.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "EiaUsRefreshJob.run"
+            ]
           },
           {
             "path": "tests/unit/eia/test_client.py",
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/eia/test_monthly_energy.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/eia/test_pagination.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia/test_transport.py",
             "classification": "test_consumer"
           },
           {
@@ -214,74 +261,149 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/scheduler/test_retry_classification.py",
+            "path": "tests/unit/eia_us/test_eia_transport_contract.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_implementation_map.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_state_production_input_contract.py",
             "classification": "test_consumer"
           }
         ],
-        "conclusion": "Bounded lexical discovery, not proof of algorithmic uniqueness; outside candidates require symbol review."
+        "package_hits": [
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIACache",
+            "lines": [
+              58
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIAApiClient",
+            "lines": [
+              105
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIAApiClient.__init__",
+            "lines": [
+              141,
+              148
+            ],
+            "classification": "helper"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIAApiClient.parse_series_response",
+            "lines": [
+              175
+            ],
+            "classification": "helper"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIAApiClient.fetch_series",
+            "lines": [
+              224
+            ],
+            "classification": "delegates"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py",
+            "symbol": "EIAApiClient._fetch_live",
+            "lines": [
+              314
+            ],
+            "classification": "delegates"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
+            "symbol": "<module>",
+            "lines": [
+              7
+            ],
+            "classification": "reference"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
+            "symbol": "StateProductionLoader.load",
+            "lines": [
+              68
+            ],
+            "classification": "reference"
+          }
+        ]
       }
     },
     {
       "id": "normalisation-aggregation",
-      "counted": false,
+      "title": "Production normalisation and aggregation",
+      "counted": true,
       "qualification": "NOT_EVALUATED",
       "implementations": [
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
           "symbol": "STATE_SERIES_ID",
-          "line": 34,
-          "end_line": 44,
-          "file_sha256": "aae697f83d4592af2de0ecbe2b6ca4ca414a4ff1bc45a22e7ff438ee3b146222",
+          "line": 40,
+          "end_line": 50,
+          "file_sha256": "2b85ec1885cf6aef1c6d5e2def614e23c02ffe4805def58ff8f33728440ce6c8",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Builds the monthly state series identifier.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
           "symbol": "StateProductionLoader.load",
-          "line": 53,
-          "end_line": 102,
-          "file_sha256": "aae697f83d4592af2de0ecbe2b6ca4ca414a4ff1bc45a22e7ff438ee3b146222",
+          "line": 59,
+          "end_line": 146,
+          "file_sha256": "2b85ec1885cf6aef1c6d5e2def614e23c02ffe4805def58ff8f33728440ce6c8",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Validates periods, units and duplicates locally and converts monthly thousand barrels to barrels.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
           "symbol": "StateProductionLoader.annual_total",
-          "line": 104,
-          "end_line": 113,
-          "file_sha256": "aae697f83d4592af2de0ecbe2b6ca4ca414a4ff1bc45a22e7ff438ee3b146222",
+          "line": 148,
+          "end_line": 175,
+          "file_sha256": "2b85ec1885cf6aef1c6d5e2def614e23c02ffe4805def58ff8f33728440ce6c8",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Sums supplied monthly volumes by state and year. An unknown month makes the total unknown.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
           "symbol": "StateProductionLoader.filter_year",
-          "line": 115,
-          "end_line": 117,
-          "file_sha256": "aae697f83d4592af2de0ecbe2b6ca4ca414a4ff1bc45a22e7ff438ee3b146222",
+          "line": 177,
+          "end_line": 179,
+          "file_sha256": "2b85ec1885cf6aef1c6d5e2def614e23c02ffe4805def58ff8f33728440ce6c8",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by year.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
           "symbol": "StateProductionLoader.filter_state",
-          "line": 119,
-          "end_line": 121,
-          "file_sha256": "aae697f83d4592af2de0ecbe2b6ca4ca414a4ff1bc45a22e7ff438ee3b146222",
+          "line": 181,
+          "end_line": 183,
+          "file_sha256": "2b85ec1885cf6aef1c6d5e2def614e23c02ffe4805def58ff8f33728440ce6c8",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by state.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
           "symbol": "BasinRecord.net_change_bopd",
-          "line": 47,
-          "end_line": 49,
-          "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
+          "line": 49,
+          "end_line": 51,
+          "file_sha256": "ce935a3d7be99d2b703cbe3653c6f7a7ab99580dd1c9c4fabfdf64b85b0496b3",
           "relation": "independent",
           "basis": "Own scalar addition of new-well contribution and legacy decline; duplicated independently by DrillingProductivityReport.net_change_summary.",
           "targets": []
@@ -289,11 +411,11 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
           "symbol": "BasinProductionLoader.load",
-          "line": 64,
-          "end_line": 92,
-          "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
+          "line": 66,
+          "end_line": 102,
+          "file_sha256": "ce935a3d7be99d2b703cbe3653c6f7a7ab99580dd1c9c4fabfdf64b85b0496b3",
           "relation": "independent",
-          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "basis": "Builds the domain record using shared input checks.",
           "targets": [
             "parse_label",
             "parse_month",
@@ -303,51 +425,51 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
           "symbol": "BasinProductionLoader.filter_basin",
-          "line": 94,
-          "end_line": 96,
-          "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
+          "line": 104,
+          "end_line": 106,
+          "file_sha256": "ce935a3d7be99d2b703cbe3653c6f7a7ab99580dd1c9c4fabfdf64b85b0496b3",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by basin.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
           "symbol": "BasinProductionLoader.filter_period",
-          "line": 98,
-          "end_line": 100,
-          "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
+          "line": 108,
+          "end_line": 110,
+          "file_sha256": "ce935a3d7be99d2b703cbe3653c6f7a7ab99580dd1c9c4fabfdf64b85b0496b3",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by period.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
           "symbol": "BasinProductionLoader.to_records",
-          "line": 102,
-          "end_line": 116,
-          "file_sha256": "c4a00f83e0659a519d1f4db6b21715340d012ffc4460e3656767e419f4e7de9a",
+          "line": 112,
+          "end_line": 126,
+          "file_sha256": "ce935a3d7be99d2b703cbe3653c6f7a7ab99580dd1c9c4fabfdf64b85b0496b3",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Converts tabular rows to records.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaFieldRecord.total_liquids_bopd",
-          "line": 34,
-          "end_line": 36,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 36,
+          "end_line": 38,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Adds crude and NGL daily rates.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaProductionLoader.load",
-          "line": 44,
-          "end_line": 70,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 46,
+          "end_line": 76,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "independent",
-          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "basis": "Builds the domain record using shared input checks.",
           "targets": [
             "parse_label",
             "parse_month",
@@ -357,41 +479,41 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaProductionLoader.filter_field",
-          "line": 72,
-          "end_line": 74,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 78,
+          "end_line": 80,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by field.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaProductionLoader.filter_period",
-          "line": 76,
-          "end_line": 78,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 82,
+          "end_line": 84,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by period.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaProductionLoader.annual_total",
-          "line": 80,
-          "end_line": 95,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 86,
+          "end_line": 120,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Multiplies each rate by calendar days before summing supplied volumes by field and year. Unknown rates propagate.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
           "symbol": "AlaskaProductionLoader.to_records",
-          "line": 97,
-          "end_line": 109,
-          "file_sha256": "66e07baae5f6200e663106a429cbfae1caa8280f2020c94a87ef4461239e24d1",
+          "line": 122,
+          "end_line": 134,
+          "file_sha256": "3efe0e14e1cb40f287ec573ee4dc0325df182b3ae04287de5a36f4f782e71171",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Converts tabular rows to records.",
           "targets": []
         },
         {
@@ -399,9 +521,9 @@
           "symbol": "DrillingProductivityReport.__init__",
           "line": 23,
           "end_line": 24,
-          "file_sha256": "efe16fd1b64173e190e74e693724246a582c4b9476f1dea2d8bb6163f156f352",
+          "file_sha256": "31d5fcfcd494c8ef815168114b5ab46766df067eff646ab6d8221d9381ba357d",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Initialises the model or loader.",
           "targets": []
         },
         {
@@ -409,7 +531,7 @@
           "symbol": "DrillingProductivityReport.load_all_basins",
           "line": 26,
           "end_line": 35,
-          "file_sha256": "efe16fd1b64173e190e74e693724246a582c4b9476f1dea2d8bb6163f156f352",
+          "file_sha256": "31d5fcfcd494c8ef815168114b5ab46766df067eff646ab6d8221d9381ba357d",
           "relation": "delegates",
           "basis": "Returns self._loader.load(records); no independent normalization.",
           "targets": [
@@ -420,18 +542,18 @@
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
           "symbol": "DrillingProductivityReport.rig_count_summary",
           "line": 37,
-          "end_line": 51,
-          "file_sha256": "efe16fd1b64173e190e74e693724246a582c4b9476f1dea2d8bb6163f156f352",
+          "end_line": 54,
+          "file_sha256": "31d5fcfcd494c8ef815168114b5ab46766df067eff646ab6d8221d9381ba357d",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Selects the first observation at the latest period per basin and sorts by rig count.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
           "symbol": "DrillingProductivityReport.net_change_summary",
-          "line": 53,
-          "end_line": 67,
-          "file_sha256": "efe16fd1b64173e190e74e693724246a582c4b9476f1dea2d8bb6163f156f352",
+          "line": 56,
+          "end_line": 70,
+          "file_sha256": "31d5fcfcd494c8ef815168114b5ab46766df067eff646ab6d8221d9381ba357d",
           "relation": "independent",
           "basis": "Own vectorized addition; does not call BasinRecord.net_change_bopd.",
           "targets": []
@@ -439,11 +561,11 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
           "symbol": "CountryProductionLoader.load",
-          "line": 82,
-          "end_line": 106,
-          "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
+          "line": 84,
+          "end_line": 116,
+          "file_sha256": "5fd78a414167d7af9df499953a0fa670c9b3e061faf20d8c3bba945e970aac84",
           "relation": "independent",
-          "basis": "Own record layout and units; each field is checked by the shared helpers in production/_inputs.py.",
+          "basis": "Builds the domain record using shared input checks.",
           "targets": [
             "parse_label",
             "parse_quantity"
@@ -452,94 +574,162 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
           "symbol": "CountryProductionLoader.filter_country",
-          "line": 108,
-          "end_line": 110,
-          "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
+          "line": 118,
+          "end_line": 120,
+          "file_sha256": "5fd78a414167d7af9df499953a0fa670c9b3e061faf20d8c3bba945e970aac84",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by country.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
           "symbol": "CountryProductionLoader.filter_year",
-          "line": 112,
-          "end_line": 114,
-          "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
+          "line": 122,
+          "end_line": 124,
+          "file_sha256": "5fd78a414167d7af9df499953a0fa670c9b3e061faf20d8c3bba945e970aac84",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Selects records by year.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
           "symbol": "CountryProductionLoader.top_producers",
-          "line": 116,
-          "end_line": 145,
-          "file_sha256": "2103f08d2578d4908df48fc887008b03eb9c3a68427c28ee7aaf9d9912e43cc4",
+          "line": 126,
+          "end_line": 155,
+          "file_sha256": "5fd78a414167d7af9df499953a0fa670c9b3e061faf20d8c3bba945e970aac84",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
-          "targets": []
+          "basis": "Ranks country maxima after optional year selection.",
+          "targets": [
+            "CountryProductionLoader.filter_year"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
           "symbol": "parse_month",
           "relation": "helper",
-          "basis": "Checks a YYYY-MM period; no engineering equation.",
-          "targets": []
+          "basis": "Checks a YYYY-MM period.",
+          "targets": [],
+          "line": 15,
+          "end_line": 24,
+          "file_sha256": "71bc9e8d2540c2f869ff1b1d3a5e4123323fad57d1c73ddbb05c44219557a85c"
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
           "symbol": "parse_label",
           "relation": "helper",
-          "basis": "Checks a text label; no engineering equation.",
-          "targets": []
+          "basis": "Checks a text label.",
+          "targets": [],
+          "line": 27,
+          "end_line": 32,
+          "file_sha256": "71bc9e8d2540c2f869ff1b1d3a5e4123323fad57d1c73ddbb05c44219557a85c"
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/_inputs.py",
           "symbol": "parse_quantity",
           "relation": "helper",
-          "basis": "Checks a finite quantity and keeps a missing one unknown (NaN); no engineering equation.",
-          "targets": []
+          "basis": "Checks a finite quantity and keeps a missing one unknown (NaN).",
+          "targets": [],
+          "line": 35,
+          "end_line": 51,
+          "file_sha256": "71bc9e8d2540c2f869ff1b1d3a5e4123323fad57d1c73ddbb05c44219557a85c"
+        }
+      ],
+      "search_signals": [
+        {
+          "pattern": "ProductionLoader|DrillingProductivityReport|net_change_bopd|new_well_ip_bopd|net_change_summary|rig_count_summary|EiaUsAdapter|eia_us_mock"
         }
       ],
       "search": {
-        "pattern": "ProductionLoader|DrillingProductivityReport|net_change_bopd",
+        "pattern": "ProductionLoader|DrillingProductivityReport|net_change_bopd|new_well_ip_bopd|net_change_summary|rig_count_summary|EiaUsAdapter|eia_us_mock",
         "command": "git grep -l -E <pattern> <revision> -- '*.py'",
         "results": [
           {
+            "path": "examples/ukcs/production_components.py",
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "main"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/anp_client.py",
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "ANPClient._read_partition_csv"
+            ]
+          },
+          {
             "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/well_production.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "WellProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/lower_tertiary/analyzer.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>",
+              "LTAnalyzer.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/lower_tertiary/legacy_loader.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "LegacyProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/api.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "ProductionQuery",
+              "ProductionQuery.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/data/loaders/production/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/data/loaders/production/production_loader.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "ProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-canada/src/worldenergydata/canada/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-canada/src/worldenergydata/canada/production/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnloer_loader.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "CnloerProductionLoader"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnsoer_loader.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "CnsoerProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
@@ -562,68 +752,155 @@
             "classification": "in_package"
           },
           {
+            "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/__init__.py",
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "EiaUsAdapter",
+              "EiaUsAdapter._generate_field_rows"
+            ]
+          },
+          {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/sodir_adapter.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "SodirAdapter.__init__",
+              "SodirAdapter._loader_to_standard_columns"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/spain_cores_adapter.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "SpainCoresAdapter._default_loader"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/ukcs_adapter.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "UkcsAdapter._loader_to_standard_columns"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/router.py",
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "RegionRouter.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/brazil_anp_refresh.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "BrazilAnpRefreshJob.run"
+            ]
           },
           {
             "path": "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/spain_cores_refresh.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "SpainCoresRefreshJob._loader_class"
+            ]
           },
           {
             "path": "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/ukcs_refresh.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "UkcsRefreshJob.run"
+            ]
           },
           {
             "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/feature_service.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "_production_record"
+            ]
           },
           {
             "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/production/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/production/monthly_loader.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "MonthlyProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>",
+              "__getattr__"
+            ]
           },
           {
             "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_live.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "CoresLiveProductionLoader",
+              "CoresLiveProductionLoader._load_product"
+            ]
           },
           {
             "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_loader.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "CoresFixtureProductionLoader",
+              "CoresProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/field_production.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "UKCSFieldProductionLoader"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/ukcs.py",
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "_NstaFrameLoader.__init__"
+            ]
           },
           {
             "path": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/country_production.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "CountryProductionLoader"
+            ]
           },
           {
             "path": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/blend_production.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "BlendProductionLoader"
+            ]
           },
           {
             "path": "scripts/bsee/generate_world_oil_reports.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "generate_reports"
+            ]
           },
           {
             "path": "tests/benchmarks/test_eia_benchmarks.py",
@@ -638,7 +915,19 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/audit/test_dropped_rows_pro117_a.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/brazil_anp/test_ingestion_integrity.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/brazil_anp/test_well_production.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/canada/production/test_cnloer_annual.py",
             "classification": "test_consumer"
           },
           {
@@ -650,6 +939,14 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/canada/production/test_cnsoer_loader.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/canada/production/test_pro160_source_conflicts.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/eia_us/test_alaska_production.py",
             "classification": "test_consumer"
           },
@@ -658,11 +955,43 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/eia_us/test_drilling_productivity_summary.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_implementation_map.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/eia_us/test_international_production.py",
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/eia_us/test_production_input_contract.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/eia_us/test_state_production.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_state_production_input_contract.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/fdas/adapters/test_registration_checklist.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/production/unified/test_adapters.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/production/unified/test_eia_us_documented_example.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/production/unified/test_router.py",
             "classification": "test_consumer"
           },
           {
@@ -714,7 +1043,19 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/ukcs/test_missing_is_not_zero.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/ukcs/test_production_components.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/ukcs/test_reference_chain.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/ukcs/test_report.py",
             "classification": "test_consumer"
           },
           {
@@ -724,62 +1065,182 @@
           {
             "path": "tests/unit/west_africa/test_country_production.py",
             "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/west_africa/test_issue_1292.py",
+            "classification": "test_consumer"
           }
         ],
-        "conclusion": "Bounded lexical discovery, not proof of algorithmic uniqueness; outside candidates require symbol review."
+        "package_hits": [
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py",
+            "symbol": "CountryProductionLoader",
+            "lines": [
+              79
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py",
+            "symbol": "AlaskaProductionLoader",
+            "lines": [
+              41
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
+            "symbol": "BasinRecord",
+            "lines": [
+              44
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
+            "symbol": "BasinRecord.net_change_bopd",
+            "lines": [
+              49,
+              51
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
+            "symbol": "BasinProductionLoader",
+            "lines": [
+              54,
+              61
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
+            "symbol": "BasinProductionLoader.load",
+            "lines": [
+              92
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py",
+            "symbol": "BasinProductionLoader.to_records",
+            "lines": [
+              121
+            ],
+            "classification": "helper"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
+            "symbol": "<module>",
+            "lines": [
+              15
+            ],
+            "classification": "reference"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
+            "symbol": "DrillingProductivityReport",
+            "lines": [
+              20
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
+            "symbol": "DrillingProductivityReport.__init__",
+            "lines": [
+              24
+            ],
+            "classification": "helper"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
+            "symbol": "DrillingProductivityReport.rig_count_summary",
+            "lines": [
+              37
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py",
+            "symbol": "DrillingProductivityReport.net_change_summary",
+            "lines": [
+              56,
+              63,
+              66,
+              69
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py",
+            "symbol": "StateProductionLoader",
+            "lines": [
+              53
+            ],
+            "classification": "class"
+          }
+        ]
       }
     },
     {
       "id": "decline",
-      "counted": false,
+      "title": "Decline fitting, forecasting and diagnostics",
+      "counted": true,
       "qualification": "NOT_EVALUATED",
       "implementations": [
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "arps_hyperbolic",
-          "line": 43,
-          "end_line": 60,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 62,
+          "end_line": 89,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Evaluates the monthly Arps equation locally, including the exponential limit.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel.__init__",
-          "line": 76,
-          "end_line": 86,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 110,
+          "end_line": 138,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "helper",
-          "basis": "Configuration, selection, representation or key construction; no independent engineering equation.",
+          "basis": "Initialises the model or loader.",
           "targets": []
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel.predict",
-          "line": 88,
-          "end_line": 104,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 140,
+          "end_line": 162,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "independent",
-          "basis": "Calls local arps_hyperbolic then owns optional terminal-switch and clipping logic; no external decline implementation is called.",
-          "targets": []
+          "basis": "Samples local rates from month zero, optionally switches to a terminal tail and clips negative values.",
+          "targets": [
+            "arps_hyperbolic",
+            "HyperbolicDeclineModel._apply_terminal_switch"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel._apply_terminal_switch",
-          "line": 106,
-          "end_line": 131,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 164,
+          "end_line": 179,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
-          "targets": []
+          "basis": "Joins an exponential tail at the analytical nominal decline crossing, independent of forecast horizon.",
+          "targets": [
+            "arps_hyperbolic"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineResult.predict",
-          "line": 146,
-          "end_line": 148,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 199,
+          "end_line": 201,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "delegates",
           "basis": "Returns self.model.predict(n_months); no independent forecast.",
           "targets": [
@@ -789,39 +1250,94 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineAnalyzer.fit",
-          "line": 157,
-          "end_line": 219,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 217,
+          "end_line": 282,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "independent",
-          "basis": "Calls scipy.optimize.curve_fit with local arps_hyperbolic; owns initial guesses, bounds, fallback and diagnostic orchestration. Not a second optimizer implementation.",
-          "targets": []
+          "basis": "Sets guesses and bounds for SciPy curve_fit. Raises DeclineFitError on optimizer failure. Computes RMSE and calls R-squared on the unswitched objective.",
+          "targets": [
+            "arps_hyperbolic",
+            "ShaleDeclineAnalyzer._r_squared"
+          ]
         },
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineAnalyzer._r_squared",
-          "line": 222,
-          "end_line": 229,
-          "file_sha256": "df3dcc7fded3d541a5d294c2d91429b4d7b5e10c69c0f6cb434aac5b5f269344",
+          "line": 285,
+          "end_line": 295,
+          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Computes unclipped R-squared with a separate constant-observation convention.",
           "targets": []
         }
       ],
+      "search_signals": [
+        {
+          "pattern": "arps_hyperbolic|hyperbolic_decline|_fit_hyperbolic|ArpsDeclineCurve|hyperbolic_rate|HyperbolicDeclineModel|ShaleDecline"
+        }
+      ],
       "search": {
-        "pattern": "arps_hyperbolic|hyperbolic_decline|_fit_hyperbolic|ArpsDeclineCurve",
+        "pattern": "arps_hyperbolic|hyperbolic_decline|_fit_hyperbolic|ArpsDeclineCurve|hyperbolic_rate|HyperbolicDeclineModel|ShaleDecline",
         "command": "git grep -l -E <pattern> <revision> -- '*.py'",
         "results": [
           {
             "path": ".claude/agent-library/worldenergydata/oil-and-gas-expert/templates/calculations.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "hyperbolic_decline"
+            ]
+          },
+          {
+            "path": "examples/production_database.py",
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "run_example"
+            ]
           },
           {
             "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/decline_curves.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "DeclineCurveAnalyzer._fit_hyperbolic",
+              "DeclineCurveAnalyzer.fit"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/forecasting/monthly_dca.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "ModifiedArps.rate"
+            ]
           },
           {
             "path": "packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard/views_decline.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "DeclineCurveAnalyzer.fit_hyperbolic_decline",
+              "DeclineCurveAnalyzer.forecast_production"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-core/src/worldenergydata/common/decline.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "harmonic_rate",
+              "hyperbolic_rate"
+            ]
+          },
+          {
+            "path": "packages/worldenergydata-economics/src/worldenergydata/economics/field_valuation.py",
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "annual_average_rates",
+              "fit_normalised_decline",
+              "modified_hyperbolic_rate"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
@@ -829,46 +1345,95 @@
           },
           {
             "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "ProductionForecaster.hyperbolic_decline"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/__init__.py",
-            "classification": "candidate_requires_review"
+            "classification": "reference",
+            "symbols": [
+              "<module>"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/cli.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "run"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "<module>",
+              "ArpsDeclineCurve",
+              "ArpsDeclineCurve._fit_params",
+              "ArpsDeclineCurve._rate_fn"
+            ]
           },
           {
             "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/router.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "ProductionForecast._run_arps"
+            ]
           },
           {
             "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/forecasting.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "ProductionForecaster._fit_hyperbolic_decline",
+              "ProductionForecaster.fit_decline_curve"
+            ]
           },
           {
             "path": "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/decline_curves.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "DeclineCurveAnalyzer._fit_hyperbolic",
+              "DeclineCurveAnalyzer.fit"
+            ]
           },
           {
             "path": "scripts/gtm/generate_fdas_gtm_report.py",
-            "classification": "candidate_requires_review"
+            "classification": "caller",
+            "symbols": [
+              "<module>",
+              "generate_html",
+              "main",
+              "run_decline_curve_demo"
+            ]
           },
           {
             "path": "src/worldenergydata/modules/well_production_dashboard/well_detail_views.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "DeclineCurveAnalyzer.fit_hyperbolic_decline"
+            ]
           },
           {
             "path": "tests/modules/sodir-integration/test_analysis.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/audit/test_identity_leftovers_pro106.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/audit/test_input_sweep_pro86.py",
             "classification": "test_consumer"
           },
           {
@@ -880,7 +1445,27 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/common/test_calculation_adapters.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/common/test_decline.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/economics/test_field_valuation.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/economics/test_input_sweep_refusals.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/eia_us/test_basin_decline.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_decline_fit_diagnostics.py",
             "classification": "test_consumer"
           },
           {
@@ -889,6 +1474,10 @@
           },
           {
             "path": "tests/unit/production/forecast/test_decline.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/production/forecast/test_decline_simulate.py",
             "classification": "test_consumer"
           },
           {
@@ -904,11 +1493,83 @@
             "classification": "test_consumer"
           }
         ],
-        "conclusion": "Bounded lexical discovery, not proof of algorithmic uniqueness; outside candidates require symbol review."
+        "package_hits": [
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "arps_hyperbolic",
+            "lines": [
+              62
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "HyperbolicDeclineModel",
+            "lines": [
+              95
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "HyperbolicDeclineModel.predict",
+            "lines": [
+              156
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "HyperbolicDeclineModel._apply_terminal_switch",
+            "lines": [
+              174
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "ShaleDeclineResult",
+            "lines": [
+              186,
+              195
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "ShaleDeclineResult.predict",
+            "lines": [
+              200
+            ],
+            "classification": "delegates"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "ShaleDeclineAnalyzer",
+            "lines": [
+              214
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
+            "symbol": "ShaleDeclineAnalyzer.fit",
+            "lines": [
+              223,
+              233,
+              257,
+              271,
+              273,
+              277
+            ],
+            "classification": "independent"
+          }
+        ]
       }
     },
     {
       "id": "fiscal",
+      "title": "Fiscal arithmetic",
       "counted": false,
       "qualification": "NOT_EVALUATED",
       "implementations": [
@@ -917,9 +1578,9 @@
           "symbol": "FederalOnshoreFiscal.calculate",
           "line": 63,
           "end_line": 90,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Calculates royalty and net income from supplied revenue and costs.",
           "targets": []
         },
         {
@@ -927,9 +1588,9 @@
           "symbol": "TexasFiscal.calculate_oil",
           "line": 102,
           "end_line": 128,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Calculates oil severance and net income locally.",
           "targets": []
         },
         {
@@ -937,9 +1598,9 @@
           "symbol": "TexasFiscal.calculate_gas",
           "line": 130,
           "end_line": 156,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Calculates gas severance and net income locally.",
           "targets": []
         },
         {
@@ -947,19 +1608,28 @@
           "symbol": "NorthDakotaFiscal.calculate",
           "line": 169,
           "end_line": 200,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "independent",
-          "basis": "Own implementation; no delegation to another enrolled method.",
+          "basis": "Adds extraction and production taxes before subtracting costs.",
           "targets": []
         }
       ],
+      "search_signals": [
+        {
+          "pattern": "FederalOnshoreFiscal|TexasFiscal|NorthDakotaFiscal|calculate_royalties|FEDERAL_ONSHORE_ROYALTY_RATE"
+        }
+      ],
       "search": {
-        "pattern": "FederalOnshoreFiscal|TexasFiscal|NorthDakotaFiscal|calculate_royalties",
+        "pattern": "FederalOnshoreFiscal|TexasFiscal|NorthDakotaFiscal|calculate_royalties|FEDERAL_ONSHORE_ROYALTY_RATE",
         "command": "git grep -l -E <pattern> <revision> -- '*.py'",
         "results": [
           {
             "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/analysis/field_economics.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "ConcessionRegime.calculate",
+              "calculate_royalties_concession"
+            ]
           },
           {
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
@@ -967,14 +1637,28 @@
           },
           {
             "path": "scripts/bsee/lower_tertiary_analysis.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "LowerTertiaryAnalyzer._execute_calculate_royalties"
+            ]
           },
           {
             "path": "scripts/lower_tertiary_analysis.py",
-            "classification": "candidate_requires_review"
+            "classification": "reviewed_overlap",
+            "symbols": [
+              "LowerTertiaryAnalyzer._execute_calculate_royalties"
+            ]
+          },
+          {
+            "path": "tests/unit/audit/test_identity_leftovers_pro106.py",
+            "classification": "test_consumer"
           },
           {
             "path": "tests/unit/brazil_anp/test_field_economics.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/brazil_anp/test_ingestion_integrity.py",
             "classification": "test_consumer"
           },
           {
@@ -986,11 +1670,53 @@
             "classification": "test_consumer"
           }
         ],
-        "conclusion": "Bounded lexical discovery, not proof of algorithmic uniqueness; outside candidates require symbol review."
+        "package_hits": [
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "<module>",
+            "lines": [
+              24
+            ],
+            "classification": "reference"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "FederalOnshoreFiscal",
+            "lines": [
+              56
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "FederalOnshoreFiscal.calculate",
+            "lines": [
+              79
+            ],
+            "classification": "independent"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "TexasFiscal",
+            "lines": [
+              96
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "NorthDakotaFiscal",
+            "lines": [
+              162
+            ],
+            "classification": "class"
+          }
+        ]
       }
     },
     {
       "id": "production-crosscheck",
+      "title": "Production crosschecks",
       "counted": false,
       "qualification": "NOT_EVALUATED",
       "implementations": [
@@ -999,7 +1725,7 @@
           "symbol": "GoMCrosscheck.__init__",
           "line": 214,
           "end_line": 215,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "helper",
           "basis": "Stores caller tolerance; no comparison.",
           "targets": []
@@ -1008,11 +1734,16 @@
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
           "symbol": "GoMCrosscheck.compare",
           "line": 217,
-          "end_line": 243,
-          "file_sha256": "00597f0c167f4e325489fec01b45ff391a72ee4ff396c13b5c7b122cdfd8c9c8",
+          "end_line": 254,
+          "file_sha256": "239215621f3f4e0c4b2fac9da5c6c5e977f57101342a987d2cf7b335465f1362",
           "relation": "independent",
-          "basis": "Own difference and relative-error arithmetic; a zero reference was settled in #1607.",
+          "basis": "Subtracts BSEE from EIA and uses the absolute BSEE denominator. Nonzero EIA against zero BSEE yields indeterminate relative error and tolerance.",
           "targets": []
+        }
+      ],
+      "search_signals": [
+        {
+          "pattern": "GoMCrosscheck|eia_production_kbd|bsee_production_kbd"
         }
       ],
       "search": {
@@ -1026,79 +1757,506 @@
           {
             "path": "tests/unit/eia_us/test_us_fiscal.py",
             "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_zero_reference_crosscheck.py",
+            "classification": "test_consumer"
           }
         ],
-        "conclusion": "Bounded lexical discovery, not proof of algorithmic uniqueness; outside candidates require symbol review."
+        "package_hits": [
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "GoMCrosscheck",
+            "lines": [
+              206
+            ],
+            "classification": "class"
+          },
+          {
+            "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py",
+            "symbol": "GoMCrosscheck.compare",
+            "lines": [
+              219,
+              220,
+              225,
+              226,
+              240,
+              241,
+              245,
+              249,
+              250
+            ],
+            "classification": "independent"
+          }
+        ]
       }
     }
   ],
   "overlaps": [
     {
+      "family": "retrieval-cache",
       "path": "packages/worldenergydata-eia/src/worldenergydata/eia/client.py",
       "symbol": "EIAFeedClient.fetch_petroleum_weekly",
-      "line": 196,
-      "end_line": 219,
-      "file_sha256": "d0312ae0f3e376381493e7eb408dc6a6d1cc8bae618286b0c21201a857c760f6",
-      "relation": "independent",
-      "basis": "Separate weekly feed HTTP path; does not delegate to EIAApiClient.",
-      "targets": []
+      "relation": "delegates",
+      "basis": "Labels records returned by its own weekly feed client.",
+      "targets": [
+        "EIAFeedClient._get"
+      ],
+      "line": 255,
+      "end_line": 278,
+      "file_sha256": "80d07cbdd0d2683823e1c04982efbb128450af9f3fef14f117b02f152036ddb9"
     },
     {
+      "family": "retrieval-cache",
+      "path": "packages/worldenergydata-eia/src/worldenergydata/eia/client.py",
+      "symbol": "EIAFeedClient._get",
+      "relation": "independent",
+      "basis": "Paginates weekly feed requests using its own page and parsing methods. No EIA US series cache.",
+      "targets": [],
+      "line": 180,
+      "end_line": 251,
+      "file_sha256": "80d07cbdd0d2683823e1c04982efbb128450af9f3fef14f117b02f152036ddb9"
+    },
+    {
+      "family": "retrieval-cache",
+      "path": "packages/worldenergydata-eia/src/worldenergydata/eia/bulk.py",
+      "symbol": "EIABulkClient._fetch",
+      "relation": "independent",
+      "basis": "Reads weekly feeds through the bulk download and record extraction path.",
+      "targets": [],
+      "line": 149,
+      "end_line": 157,
+      "file_sha256": "92f8d1ae5b2e9d65559f44f55c1db35bbbe4c344a18b556f445fca06f34f2b01"
+    },
+    {
+      "family": "retrieval-cache",
+      "path": "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/eia_us_refresh.py",
+      "symbol": "EiaUsRefreshJob.run",
+      "relation": "delegates",
+      "basis": "Calls the separate weekly feed ingestion pipeline.",
+      "targets": [
+        "EIAIngestionSync.run_all"
+      ],
+      "line": 41,
+      "end_line": 110,
+      "file_sha256": "b0cb86bd781a662ace64a382a657a0a7ca86942ceef646aa8b3055b85d95fb16"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/well_production.py",
+      "symbol": "WellProductionLoader.load",
+      "relation": "independent",
+      "basis": "Normalises ANP well records using its own schema and conversions.",
+      "targets": [],
+      "line": 42,
+      "end_line": 82,
+      "file_sha256": "627419ed3094c5da9ab33dbb4f37b025c3507b3410eeaadb4d3908a6961a21eb"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/lower_tertiary/legacy_loader.py",
+      "symbol": "LegacyProductionLoader.field_total_rate",
+      "relation": "independent",
+      "basis": "Sums well rates for each date.",
+      "targets": [],
+      "line": 109,
+      "end_line": 128,
+      "file_sha256": "696be741c9d39561944825318375f2b8f6f9f587ff1f2f1f8ecbcb9ea1ea8db7"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/data/loaders/production/production_loader.py",
+      "symbol": "ProductionLoader.annual_summary",
+      "relation": "independent",
+      "basis": "Sums lease volumes and counts distinct leases for a selected year.",
+      "targets": [],
+      "line": 84,
+      "end_line": 106,
+      "file_sha256": "3f93b2e97913b2de7064ddb3fa4fe96175f5301e53208012658553fb8cdfb97b"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnloer_loader.py",
+      "symbol": "CnloerProductionLoader.load",
+      "relation": "independent",
+      "basis": "Combines parsed monthly records and resolves duplicate months with PDF precedence.",
+      "targets": [],
+      "line": 452,
+      "end_line": 496,
+      "file_sha256": "e7c849a65171c8405facd6a74db5651db73350f600bae4e0e42fa71709c0d31c"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-canada/src/worldenergydata/canada/production/cnsoer_loader.py",
+      "symbol": "CnsoerProductionLoader.load_field_production",
+      "relation": "delegates",
+      "basis": "Checks field and project membership before calling the text parser.",
+      "targets": [
+        "parse_cnsoer_production_text"
+      ],
+      "line": 141,
+      "end_line": 148,
+      "file_sha256": "618f266b54dd516ca3f79d3eba34602724733e4f6f40f4a77e8ad5f95ce31615"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/production/monthly_loader.py",
+      "symbol": "MonthlyProductionLoader.parse_raw_record",
+      "relation": "independent",
+      "basis": "Normalises monthly field records with the SODIR schema.",
+      "targets": [],
+      "line": 87,
+      "end_line": 118,
+      "file_sha256": "e1669d7bc8418815eb194bc4988886f24c9a503c8ba69a59c84fe21618facf20"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_live.py",
+      "symbol": "CoresLiveProductionLoader._load_product",
+      "relation": "delegates",
+      "basis": "Sends the source workbook to the CORES loader.",
+      "targets": [
+        "CoresProductionLoader.load"
+      ],
+      "line": 133,
+      "end_line": 151,
+      "file_sha256": "a67f9baecac944cf10870289e271c7e99a76595c76f26dd897a9ede9cca7fd8b"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_loader.py",
+      "symbol": "CoresProductionLoader.load",
+      "relation": "delegates",
+      "basis": "Passes the raw sheet to the CORES frame parser.",
+      "targets": [
+        "parse_cores_frame"
+      ],
+      "line": 290,
+      "end_line": 305,
+      "file_sha256": "dbcd974e279b5e16c83ed4bb1f0ebafc0df45888c9673cb36d3e549ce0c256da"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_loader.py",
+      "symbol": "parse_cores_frame",
+      "relation": "independent",
+      "basis": "Reshapes monthly field data and applies product-specific conversions.",
+      "targets": [],
+      "line": 91,
+      "end_line": 117,
+      "file_sha256": "dbcd974e279b5e16c83ed4bb1f0ebafc0df45888c9673cb36d3e549ce0c256da"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-spain/src/worldenergydata/spain/production/cores_loader.py",
+      "symbol": "CoresFixtureProductionLoader.load_all_production",
+      "relation": "helper",
+      "basis": "Reads a prepared CSV fixture.",
+      "targets": [],
+      "line": 320,
+      "end_line": 321,
+      "file_sha256": "dbcd974e279b5e16c83ed4bb1f0ebafc0df45888c9673cb36d3e549ce0c256da"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/field_production.py",
+      "symbol": "UKCSFieldProductionLoader.annual_aggregate",
+      "relation": "independent",
+      "basis": "Sums supplied field volumes by year with component-level missingness.",
+      "targets": [],
+      "line": 134,
+      "end_line": 175,
+      "file_sha256": "c918e3cee977c1683d6030160430a3173d610203662b71f73637b159da4b55a9"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/country_production.py",
+      "symbol": "CountryProductionLoader.load",
+      "relation": "delegates",
+      "basis": "Retrieves and parses EITI records using a separate client and parser.",
+      "targets": [
+        "EitiApiClient.get_production_data",
+        "_parse_production_record"
+      ],
+      "line": 112,
+      "end_line": 153,
+      "file_sha256": "ebe56a1099c783c2108635a3e146752e27722e3b68d8c73f603b8466b9dc6b0b"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/blend_production.py",
+      "symbol": "BlendProductionLoader.total_production",
+      "relation": "independent",
+      "basis": "Adds blend rates across the supplied records.",
+      "targets": [],
+      "line": 143,
+      "end_line": 153,
+      "file_sha256": "452cfa9f6e15d105873b86bd965abbb16959f75e19f36d6a599d99b3af5f1c2c"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py",
+      "symbol": "EiaUsAdapter._generate_field_rows",
+      "relation": "independent",
+      "basis": "Produces synthetic monthly rows from its own ramp and decline rules.",
+      "targets": [],
+      "synthetic": true,
+      "source": "eia_us_mock",
+      "line": 78,
+      "end_line": 115,
+      "file_sha256": "a4aae36ee4190943b04e99ebc5f354363cd25c5a7c9645cd3d8177bef46aceb1"
+    },
+    {
+      "family": "normalisation-aggregation",
+      "path": "packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py",
+      "symbol": "EiaUsAdapter.fetch",
+      "relation": "delegates",
+      "basis": "Expands the built-in play table and filters synthetic rows. No EIA US loader is called.",
+      "targets": [
+        "EiaUsAdapter._generate_field_rows",
+        "AbstractProductionAdapter._filter_by_fields",
+        "AbstractProductionAdapter._filter_by_date"
+      ],
+      "synthetic": true,
+      "source": "eia_us_mock",
+      "line": 41,
+      "end_line": 69,
+      "file_sha256": "a4aae36ee4190943b04e99ebc5f354363cd25c5a7c9645cd3d8177bef46aceb1"
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-core/src/worldenergydata/common/decline.py",
+      "symbol": "hyperbolic_rate",
+      "relation": "independent",
+      "basis": "Shared log1p implementation of Arps with an exponential limit.",
+      "targets": [],
+      "line": 35,
+      "end_line": 48,
+      "file_sha256": "fdd7a855361ccd1f05b001875cdde07d06687161fa0c3e5bf5d89261230e94da"
+    },
+    {
+      "family": "decline",
       "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py",
       "symbol": "ArpsDeclineCurve._rate_fn",
-      "line": 260,
-      "end_line": 277,
-      "file_sha256": "f19582acce955ae6994d5c314b26b65a4a96e74fc765b0d812aa80bd0b77a59d",
-      "relation": "independent",
-      "basis": "Own Arps rate formulas; no call to eia_us arps_hyperbolic.",
-      "targets": []
+      "relation": "delegates",
+      "basis": "Selects wrappers around the shared rate functions.",
+      "targets": [
+        "exponential_rate",
+        "harmonic_rate",
+        "hyperbolic_rate"
+      ],
+      "line": 397,
+      "end_line": 414,
+      "file_sha256": "8b2974642429ec755e1587878592e922b4ae0d3836f3e32b782111a07a07936d"
     },
     {
+      "family": "decline",
+      "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py",
+      "symbol": "ArpsDeclineCurve._fit_params",
+      "relation": "independent",
+      "basis": "Fits the shared rates with its own guesses and bounds.",
+      "targets": [
+        "hyperbolic_rate"
+      ],
+      "line": 352,
+      "end_line": 395,
+      "file_sha256": "8b2974642429ec755e1587878592e922b4ae0d3836f3e32b782111a07a07936d"
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py",
+      "symbol": "ArpsDeclineCurve._r_squared",
+      "relation": "independent",
+      "basis": "Computes a separate fit diagnostic from residual and total sums of squares.",
+      "targets": [],
+      "line": 477,
+      "end_line": 483,
+      "file_sha256": "8b2974642429ec755e1587878592e922b4ae0d3836f3e32b782111a07a07936d"
+    },
+    {
+      "family": "decline",
       "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
       "symbol": "ProductionForecaster.hyperbolic_decline",
-      "line": 327,
-      "end_line": 353,
-      "file_sha256": "b664eb8f631b356421dc34ba67e84ce99ad30c6512df3366f34dd9d0068287c7",
-      "relation": "independent",
-      "basis": "Own hyperbolic formula using yearly time conversion.",
-      "targets": []
+      "relation": "delegates",
+      "basis": "Converts month indices to years and calls the shared rate.",
+      "targets": [
+        "hyperbolic_rate"
+      ],
+      "line": 396,
+      "end_line": 413,
+      "file_sha256": "1d938a5fcee4b812404ed0cbe9c6b6755cdc0a301b80d3241b10fec71351252e"
     },
     {
+      "family": "decline",
+      "path": "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/forecasting/monthly_dca.py",
+      "symbol": "ModifiedArps.rate",
+      "relation": "independent",
+      "basis": "Applies its own exponential tail in years to the shared rate.",
+      "targets": [
+        "hyperbolic_rate"
+      ],
+      "line": 66,
+      "end_line": 79,
+      "file_sha256": "fc7787757dba36bf3f0afa2d8ca748648dd7eef087642eefb2e93639328d60b1"
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-economics/src/worldenergydata/economics/field_valuation.py",
+      "symbol": "fit_normalised_decline",
+      "relation": "independent",
+      "basis": "Fits positive rate ratios with log residuals and robust loss.",
+      "targets": [
+        "hyperbolic_rate"
+      ],
+      "line": 49,
+      "end_line": 89,
+      "file_sha256": "69d3188abf4938ccdc10113b5676a73695de5c107e2ea6fd6b5c2c8eb7389318"
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-economics/src/worldenergydata/economics/field_valuation.py",
+      "symbol": "modified_hyperbolic_rate",
+      "relation": "independent",
+      "basis": "Computes its own switch and exponential tail around the shared rate.",
+      "targets": [
+        "hyperbolic_rate"
+      ],
+      "line": 92,
+      "end_line": 121,
+      "file_sha256": "69d3188abf4938ccdc10113b5676a73695de5c107e2ea6fd6b5c2c8eb7389318"
+    },
+    {
+      "family": "decline",
       "path": "packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/decline_curves.py",
       "symbol": "DeclineCurveAnalyzer._fit_hyperbolic",
-      "line": 163,
-      "end_line": 190,
-      "file_sha256": "e514dfe033f81af653d440468eedaabe49a76184ade759b3b30f58788d17063c",
+      "line": 162,
+      "end_line": 189,
+      "file_sha256": "30a5caac5a9977b66c73cf55f5febc64357a942f4b96aeda9e3c3a9d243c229c",
       "relation": "independent",
       "basis": "Own curve_fit and local hyperbolic function.",
       "targets": []
     },
     {
+      "family": "decline",
       "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/decline_curves.py",
       "symbol": "DeclineCurveAnalyzer._fit_hyperbolic",
-      "line": 134,
-      "end_line": 161,
-      "file_sha256": "5658c2dbd66480e99f9412b8e33400ed0b6253ceee4568af318eda574bbe5f5d",
+      "line": 133,
+      "end_line": 160,
+      "file_sha256": "7ec73b0f943a645ff77f42646b5594aeb8696bca9970f41be1c657ef1a0cb9ae",
       "relation": "independent",
       "basis": "Own curve_fit and local hyperbolic function.",
       "targets": []
     },
     {
+      "family": "decline",
       "path": "packages/worldenergydata-sodir/src/worldenergydata/sodir/forecasting.py",
       "symbol": "ProductionForecaster._fit_hyperbolic_decline",
       "line": 195,
       "end_line": 233,
-      "file_sha256": "2099a531fa34bdedbdaee39eedccb5a48d66f40f5abd199340ff39356af262e3",
+      "file_sha256": "748394b01aae6a72ad1248c76a7d79d70ed26370ad088cf6ed6ae62bc24de046",
       "relation": "independent",
       "basis": "Own curve_fit and local hyperbolic function.",
       "targets": []
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard/views_decline.py",
+      "symbol": "DeclineCurveAnalyzer.fit_hyperbolic_decline",
+      "relation": "independent",
+      "basis": "Uses an exponential fit and fixed exponent with an adjusted diagnostic.",
+      "targets": [
+        "DeclineCurveAnalyzer.fit_exponential_decline"
+      ],
+      "line": 66,
+      "end_line": 81,
+      "file_sha256": "515a3352f64ecdcc9e494b71a6448731279f1d46700e961ff55967385824ada6"
+    },
+    {
+      "family": "decline",
+      "path": "packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard/views_decline.py",
+      "symbol": "DeclineCurveAnalyzer.forecast_production",
+      "relation": "delegates",
+      "basis": "Converts the decline to monthly units before calling the shared rate functions.",
+      "targets": [
+        "exponential_rate",
+        "hyperbolic_rate"
+      ],
+      "line": 95,
+      "end_line": 114,
+      "file_sha256": "515a3352f64ecdcc9e494b71a6448731279f1d46700e961ff55967385824ada6"
+    },
+    {
+      "family": "decline",
+      "path": "src/worldenergydata/modules/well_production_dashboard/well_detail_views.py",
+      "symbol": "DeclineCurveAnalyzer.fit_hyperbolic_decline",
+      "relation": "independent",
+      "basis": "Uses an exponential fit and fixed exponent with an adjusted diagnostic.",
+      "targets": [
+        "DeclineCurveAnalyzer.fit_exponential_decline"
+      ],
+      "line": 604,
+      "end_line": 619,
+      "file_sha256": "fdae3417136b92447b323d198510dd156a9cf28ee921a4d5d62fce3846dc9fd0"
+    },
+    {
+      "family": "decline",
+      "path": "src/worldenergydata/modules/well_production_dashboard/well_detail_views.py",
+      "symbol": "DeclineCurveAnalyzer.forecast_production",
+      "relation": "independent",
+      "basis": "Legacy dashboard evaluates its own hyperbolic expression.",
+      "targets": [],
+      "line": 633,
+      "end_line": 652,
+      "file_sha256": "fdae3417136b92447b323d198510dd156a9cf28ee921a4d5d62fce3846dc9fd0"
+    },
+    {
+      "family": "decline",
+      "path": ".claude/agent-library/worldenergydata/oil-and-gas-expert/templates/calculations.py",
+      "symbol": "hyperbolic_decline",
+      "relation": "independent",
+      "basis": "Template evaluates a separate rate expression in days.",
+      "targets": [],
+      "line": 93,
+      "end_line": 118,
+      "file_sha256": "a04e4ebc085e703fdec589aff05cab89cfc5d3cece31922dc38db019ae2d8a73"
+    },
+    {
+      "family": "fiscal",
+      "path": "packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/analysis/field_economics.py",
+      "symbol": "calculate_royalties_concession",
+      "relation": "independent",
+      "basis": "Applies illustrative marginal bands to supplied revenue under a different regime.",
+      "targets": [],
+      "line": 81,
+      "end_line": 117,
+      "file_sha256": "fa9babd78e70d2aed04c17f97c83d0716880a9d5941a004d8907392ce2594ec1"
+    },
+    {
+      "family": "fiscal",
+      "path": "scripts/bsee/lower_tertiary_analysis.py",
+      "symbol": "LowerTertiaryAnalyzer._execute_calculate_royalties",
+      "relation": "helper",
+      "basis": "Logs the configured rate without computing a royalty payment.",
+      "targets": [],
+      "line": 238,
+      "end_line": 243,
+      "file_sha256": "90d7ddc96772888a981eb591f730dac2bba2764419e56816e54cf031ebdfc2f8"
+    },
+    {
+      "family": "fiscal",
+      "path": "scripts/lower_tertiary_analysis.py",
+      "symbol": "LowerTertiaryAnalyzer._execute_calculate_royalties",
+      "relation": "helper",
+      "basis": "Logs the configured rate without computing a royalty payment.",
+      "targets": [],
+      "line": 238,
+      "end_line": 243,
+      "file_sha256": "90d7ddc96772888a981eb591f730dac2bba2764419e56816e54cf031ebdfc2f8"
     }
   ],
   "limits": [
-    "External enrollment and counted-family approval require registry maintenance; not asserted here.",
-    "Pending families were all searched at the source revision; counted-family grep remains NOT_APPLICABLE.",
-    "Search results are file-level lexical hits. Independent implementations are not interchangeable without unit and applicability review.",
-    "Decline applicability #1604, production units #1605, and fiscal authority #361 remain unqualified. Cache modes #1606 and crosscheck zero reference #1607 are closed.",
-    "line, end_line, file_sha256 and search results describe the recorded revision, not the current files. Rows without them were added later."
+    "The count and search apply to the local map. No external approval or engineering qualification is inferred.",
+    "Search is bounded by the recorded signals and revision. Outside rows identify related computations and delegates. Equivalence of inputs, units and applicability is not established.",
+    "A successful synthetic production query supplies no EIA US loader or live retrieval evidence."
   ]
 }

@@ -82,6 +82,18 @@ def field_geometry(points: Iterable[tuple[float, float]]) -> FieldGeometry:
     values = tuple(points)
     if not values:
         raise ValueError("field geometry requires at least one point")
+    for index, (latitude, longitude) in enumerate(values):
+        # min() and max() skip a NaN depending on its position.
+        if not (
+            math.isfinite(latitude)
+            and math.isfinite(longitude)
+            and -90 <= latitude <= 90
+            and -180 <= longitude <= 180
+        ):
+            raise ValueError(
+                f"points[{index}] must be a finite geographic (lat, lon), "
+                f"got {(latitude, longitude)}"
+            )
     latitudes = [point[0] for point in values]
     longitudes = [point[1] for point in values]
     centroid_latitude = sum(latitudes) / len(latitudes)

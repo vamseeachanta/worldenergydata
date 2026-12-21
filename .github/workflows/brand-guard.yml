@@ -7,6 +7,11 @@ on:
     paths:
       - 'reports/**'
       - 'scripts/**'
+      - 'site_assets/**'
+      - 'config/nav_spine.json'
+      - 'config/analysis/lower_tertiary/**'
+      - 'docs/intervention-db/**'
+      - '.github/workflows/pages.yml'
       - '.github/workflows/brand-guard.yml'
   push:
     branches: [main]
@@ -18,20 +23,26 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   brand-guard:
+    timeout-minutes: 15
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          python-version: '3.11'
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
       - name: Brand-token drift guard
         run: python scripts/enforcement/check_brand_drift.py
+      - name: Build Pages from the proposed reports
+        if: github.event_name == 'pull_request'
+        run: python scripts/build_pages.py --clean

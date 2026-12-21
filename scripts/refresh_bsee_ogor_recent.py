@@ -3,8 +3,9 @@
 
 The bulk refresher (scripts/refresh_bsee_all.py) only *backfills Git-LFS
 stubs* — it skips any bin that is already real data, so it cannot UPDATE
-existing files.  It also hardcodes OGOR-A years 1996-2024 plus one
-unsuffixed "current" file, a mapping that goes stale every January:
+existing files.  Its OGOR-A years run from 1996 to
+``OGOR_A_LAST_FINALIZED_YEAR`` (url_registry.py) plus one unsuffixed
+"current" file, and that constant has to be raised when a year finalizes:
 
     - When a year finalizes, BSEE publishes ogora<YEAR>delimit.zip and the
       unsuffixed ogoradelimit.zip rolls forward to the new in-progress year.

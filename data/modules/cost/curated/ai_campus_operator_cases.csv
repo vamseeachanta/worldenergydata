@@ -1,0 +1,15 @@
+CASE_ID,OPERATOR,CONTRACT_ID,PRICE_MM_PER_MW_YEAR,PRICE_MEANING,TERM_YEARS,TERM_MEANING,CAPITAL_SET,FACILITY_MM_PER_MW,IT_MM_PER_MW,IRR_PCT,NPV_8_USD_BN,NPV_10_USD_BN,NPV_12_USD_BN,BREAKEVEN_10_MM_PER_MW_YEAR
+present_base,IREN,,9.7,derived from a signed contract,5,stated,base,15,30,5.6,-4.1,-6.6,-8.4,11.16
+present_late_2026,IREN,,17,stated,5,stated,late_2026,20,40,15.0,18.2,11.1,5.8,14.54
+coreweave_low_4y_base,CoreWeave,coreweave_long_contracts_2026q3,20,low end of the stated range,4,stated,base,15,30,27.3,36.5,28.4,22.0,12.97
+coreweave_low_4y_late_2026,CoreWeave,coreweave_long_contracts_2026q3,20,low end of the stated range,4,stated,late_2026,20,40,16.1,18.8,12.3,7.3,16.96
+coreweave_low_5y_base,CoreWeave,coreweave_long_contracts_2026q3,20,low end of the stated range,5,stated,base,15,30,30.9,51.2,40.0,31.2,11.16
+coreweave_low_5y_late_2026,CoreWeave,coreweave_long_contracts_2026q3,20,low end of the stated range,5,stated,late_2026,20,40,20.5,34.3,24.7,17.3,14.54
+coreweave_high_4y_base,CoreWeave,coreweave_long_contracts_2026q3,25,high end of the stated range,4,stated,base,15,30,37.6,60.2,48.7,39.5,12.97
+coreweave_high_4y_late_2026,CoreWeave,coreweave_long_contracts_2026q3,25,high end of the stated range,4,stated,late_2026,20,40,25.1,42.4,32.6,24.7,16.96
+coreweave_high_5y_base,CoreWeave,coreweave_long_contracts_2026q3,25,high end of the stated range,5,stated,base,15,30,40.6,78.0,62.5,50.3,11.16
+coreweave_high_5y_late_2026,CoreWeave,coreweave_long_contracts_2026q3,25,high end of the stated range,5,stated,late_2026,20,40,28.8,61.1,47.3,36.5,14.54
+nebius_q2_5y_base,Nebius,nebius_contracts_2026q2,20,floor (more than),5,longest; deals run up to 5 years,base,15,30,30.9,51.2,40.0,31.2,11.16
+nebius_q2_5y_late_2026,Nebius,nebius_contracts_2026q2,20,floor (more than),5,longest; deals run up to 5 years,late_2026,20,40,20.5,34.3,24.7,17.3,14.54
+nebius_q3_5y_base,Nebius,nebius_contracts_2026q3,25,floor (more than),5,longest; deals run up to 5 years,base,15,30,40.6,78.0,62.5,50.3,11.16
+nebius_q3_5y_late_2026,Nebius,nebius_contracts_2026q3,25,floor (more than),5,longest; deals run up to 5 years,late_2026,20,40,28.8,61.1,47.3,36.5,14.54

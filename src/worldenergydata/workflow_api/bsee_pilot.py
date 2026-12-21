@@ -39,6 +39,7 @@ import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
 
+import pandas as pd
 import yaml
 from assetutilities.workflow_api import artifact, identity, inputs, metrics
 from assetutilities.workflow_api import output_contract as oc
@@ -51,6 +52,10 @@ from assetutilities.workflow_api.publication.hf_port import InMemoryHfPort
 from assetutilities.workflow_api.publication.ledger import Ledger
 from assetutilities.workflow_api.runner import ResultLocator, extract_result
 
+from worldenergydata.bsee.data.production_duplicates import (
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.workflow_api import runner as R
 
 CONFIG_PATH = "config/publication/bsee-production-summary.yml"
@@ -323,13 +328,26 @@ def execute_variant(
 
 
 def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
-    """Algorithm-scoped metric VALUES over the selected wells (from snapshot bytes)."""
+    """Algorithm-scoped metric VALUES over the selected wells (from snapshot bytes).
+
+    PRO-140: an exact copy of a snapshot row is dropped (logged) before the
+    sums; the same OGOR-A record key with different values raises.
+    """
     reader = csv.DictReader(io.StringIO(fixture_bytes.decode("utf-8")))
+    rows = list(reader)
+    if rows:
+        key = ["PROD_DATE" if c == "PRODUCTION_DATE" else c for c in OGOR_RECORD_KEY]
+        checked = check_production_duplicates(
+            pd.DataFrame(rows, columns=reader.fieldnames),
+            key,
+            source="BSEE pilot snapshot",
+        )
+        rows = [rows[i] for i in checked.index]
     sel = set(api12)
     total_oil = 0.0
     wells = set()
     peak_rate = 0.0
-    for row in reader:
+    for row in rows:
         if row["API_WELL_NUMBER"] not in sel:
             continue
         oil = float(row["OIL_PRODUCTION"])

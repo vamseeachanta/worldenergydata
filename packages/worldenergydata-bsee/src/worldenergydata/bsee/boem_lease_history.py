@@ -220,6 +220,14 @@ class BoemLeaseSource:
     def missing_members(self) -> list[str]:
         return [m for m in MEMBER_COLUMNS if self.rows(m) is None]
 
+    def rows_without_lease(self, member: str) -> int:
+        """Records of ``member`` with a blank LEASE_NUMBER, which no lease indexes."""
+        return sum(
+            1
+            for row in self.rows(member) or []
+            if not row.values.get("LEASE_NUMBER", "").strip()
+        )
+
     def by_lease(self, member: str) -> dict[str, list[SourceRow]]:
         if member not in self._by_lease:
             index: dict[str, list[SourceRow]] = defaultdict(list)
@@ -622,7 +630,13 @@ def lease_history(
 
 
 def current_owners(history: pd.DataFrame) -> pd.DataFrame:
-    """Rows of ``lease_owners_main`` still current (status ``C``, no end date)."""
+    """Present owners as BOEM listed them on the retrieval date of the source.
+
+    These are the ``lease_owners_main`` rows with status ``C``. They are not the
+    owners on any earlier date. The source repeats some records; they are kept.
+    For the holders on a date use
+    :class:`worldenergydata.bsee.boem_lease_holders.LeaseHolders`.
+    """
     mask = (
         (history["event"] == "owner")
         & (history["source_file"] == "LeaseOwnerRawData/mv_lease_owners_main.txt")
@@ -635,7 +649,7 @@ def current_owners(history: pd.DataFrame) -> pd.DataFrame:
 # --- MCP tool bsee_lease_history (issue 2379) --------------------------------
 
 LEASE_HISTORY_TOOL = "bsee_lease_history"
-LEASE_HISTORY_VERSION = "1.0.0"
+LEASE_HISTORY_VERSION = "1.1.0"
 SNAPSHOT_SIDECAR = "lease_history_snapshot.json"
 LEASE_HISTORY_INPUT_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -670,8 +684,9 @@ LEASE_HISTORY_INPUT_SCHEMA: dict[str, Any] = {
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             "description": (
-                "Optional ISO date (YYYY-MM-DD): also return the holders on "
-                "that date and only the dated rows up to it."
+                "Optional ISO date (YYYY-MM-DD), not after the retrieval date: "
+                "also return the holders on that date and only the dated rows up "
+                "to it."
             ),
         },
     },
@@ -741,23 +756,27 @@ def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
-def holders_on(history: pd.DataFrame, on: date) -> pd.DataFrame:
-    """``lease_owners_main`` owner rows in force on ``on``.
+def _retrieval_date(provenance: dict[str, Any]) -> date | None:
+    """Day the source files were retrieved, from ``provenance``."""
+    raw = provenance.get("retrieved_utc")
+    return date.fromisoformat(raw[:10]) if raw else None
 
-    In force: effective on or before ``on`` and no termination date, or a
-    termination date after ``on``. Rows without an effective date are left out.
-    """
-    main = history[
-        (history["event"] == "owner")
-        & (history["source_file"] == "LeaseOwnerRawData/mv_lease_owners_main.txt")
-    ]
-    keep = [
-        row.effective_date is not None
-        and row.effective_date <= on
-        and (row.end_date is None or pd.isna(row.end_date) or row.end_date > on)
-        for row in main.itertuples()
-    ]
-    return main.loc[keep].reset_index(drop=True)
+
+def _old_holder_rows(
+    history: pd.DataFrame, answers: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``holders_by_lease`` in the row shape of the old ``holders_as_of`` field."""
+    ends = {
+        (h["source_file"], h["source_record"]): h["end_date"]
+        for answer in answers
+        for h in answer["holders"]
+    }
+    out = []
+    for row in _records(history[history["event"] == "owner"]):
+        key = (row["source_file"], row["source_record"])
+        if key in ends:
+            out.append({**row, "end_date": ends[key]})
+    return out
 
 
 def load_lease_history_snapshot(
@@ -797,12 +816,35 @@ def mcp_tool(
     that fails ``LEASE_HISTORY_INPUT_SCHEMA`` is refused with the field name in
     ``error.field``. An unknown lease or block is refused on ``lease`` or
     ``block`` with the reason, never answered with an empty success.
+
+    ``as_of`` needs ``provenance["retrieved_utc"]`` and is refused after that day.
     """
+    from worldenergydata.bsee.boem_lease_holders import (
+        DATED_MEMBER,
+        PRESENT_MEMBER,
+        LeaseHolders,
+        interest_failures,
+    )
+
     if not isinstance(payload, dict):
         return _refusal("payload", "payload must be a JSON object")
     problem = _schema_problem(payload)
     if problem:
         return _refusal(*problem)
+    retrieved = _retrieval_date(provenance)
+    if "as_of" in payload:
+        if retrieved is None:
+            return _refusal(
+                "as_of",
+                "the source has no retrieval date, so holders cannot be given for a "
+                "date",
+            )
+        if date.fromisoformat(payload["as_of"]) > retrieved:
+            return _refusal(
+                "as_of",
+                f"as_of {payload['as_of']} is after {retrieved}, the day the source "
+                "was retrieved",
+            )
     src = source if isinstance(source, BoemLeaseSource) else BoemLeaseSource(source)
     try:
         if "lease" in payload:
@@ -822,23 +864,52 @@ def mcp_tool(
         "leases": sorted(set(history["lease_number"])),
         "missing_members": src.missing_members(),
     }
+    timelines = [LeaseHolders(src, lease) for lease in result["leases"]]
     if "as_of" in payload:
         on = date.fromisoformat(payload["as_of"])
         dated = history[[d is not None and d <= on for d in history["event_date"]]]
         result["rows"] = _records(dated)
-        result["holders_as_of"] = _records(holders_on(history, on))
-        if not result["holders_as_of"]:
-            result["holders_message"] = (
-                f"No lease_owners_main row is in force on {on.isoformat()}; "
-                "the owner rows from the serial register are in rows"
-            )
+        answers = [timeline.on(on) for timeline in timelines]
+        result["holders_by_lease"] = answers
+        result["holders_as_of"] = _old_holder_rows(history, answers)
+        messages = [a["message"] for a in answers if a["message"]]
+        if messages:
+            result["holders_message"] = " ".join(messages)
     else:
         result["rows"] = _records(history)
+        result["holder_periods"] = [timeline.periods() for timeline in timelines]
+    archives = provenance.get("archives") or {}
+    result["holders_source"] = [
+        {
+            "source_file": member,
+            "used_for": use,
+            "address": (archives.get(member.split("/")[0]) or {}).get("address"),
+            "retrieved": retrieved and retrieved.isoformat(),
+        }
+        for member, use in (
+            (DATED_MEMBER, "dated owner sets"),
+            (PRESENT_MEMBER, "check of the present owners"),
+        )
+    ]
+    failures = [f for lease in result["leases"] for f in interest_failures(src, lease)]
+    result["interest_check"] = {
+        "flagged_leases": sorted({f["lease_number"] for f in failures}),
+        "failures": failures,
+    }
     result["notes"] = [
         "Rows are the BOEM records as published, one per dated event; owners from "
         "different tables are not merged. Undated rows (current status) come last.",
-        "holders_as_of: lease_owners_main rows effective on or before as_of whose "
-        "termination date is blank or after as_of.",
+        "Rows from lease_owners_main are the present owners, as listed on the "
+        "retrieval date. They are not the owners on an earlier date.",
+        "Holder dates are assignment effective dates. end_date is the day the next "
+        "assignment took effect or, where end_basis is 'lease ended', the last day "
+        "of the lease.",
     ]
+    if "as_of" in payload:
+        result["notes"].append(
+            "holders_as_of is deprecated and leaves in version 2.0.0; read "
+            "holders_by_lease. It now holds the same holders, from the dated owner "
+            "sets, and is empty for a lease whose owners on as_of cannot be given."
+        )
     result["source"] = provenance
     return result

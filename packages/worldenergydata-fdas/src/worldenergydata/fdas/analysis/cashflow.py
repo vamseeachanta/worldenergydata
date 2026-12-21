@@ -167,6 +167,7 @@ class CashflowEngine:
         self.assumptions = assumptions_mgr
         self.dev_system = dev_system
         self.fiscal_terms = fiscal_terms
+        self.cost_notes: List[str] = []
 
     def calculate_host_capex_timing(
         self,
@@ -615,7 +616,10 @@ class CashflowEngine:
         """
         # Extract parameters from assumptions
         host_capex_mm = self.assumptions.get(self.dev_system, "HOST_CAPEX_MM")
-        self.assumptions.get(self.dev_system, "SURF_PER_WELL_MM")
+        surf_per_well_mm = self.assumptions.get(self.dev_system, "SURF_PER_WELL_MM")
+        annual_fixed_opex_mm = self.assumptions.get(
+            self.dev_system, "FIXED_OPEX_MM_PER_YEAR"
+        )
         rig_rate_mm = self.assumptions.get(self.dev_system, "MODU_LOADED_DAYRATE_MM")
 
         # Calculate CAPEX timing
@@ -638,9 +642,15 @@ class CashflowEngine:
             )
         drilling_capex_mm = self.calculate_drilling_capex(drilling_monthly, rig_rate_mm)
 
-        if self.fiscal_terms is not None or oil_prices_by_marker is not None:
-            if production_monthly["YEAR_MONTH"].astype(str).duplicated().any():
-                raise CashflowError("Duplicate production months in fiscal cashflow")
+        # The month-keyed dict below keeps only the last row of a repeated
+        # month, so the earlier rows' oil would leave revenue without a message.
+        repeated = production_monthly["YEAR_MONTH"].astype(str).duplicated(keep=False)
+        if repeated.any():
+            raise CashflowError(
+                f"Duplicate production months in cashflow: {int(repeated.sum())} "
+                f"rows share {production_monthly.loc[repeated, 'YEAR_MONTH'].nunique()}"
+                " month(s); aggregate them to one row per month first"
+            )
 
         # Convert production to dict (ensure string keys)
         prod_dict = {
@@ -678,12 +688,58 @@ class CashflowEngine:
         )
         variable_opex_monthly = self.calculate_variable_opex(prod_dict)
 
+        # PRO-106: fixed OPEX and facilities CAPEX were written as 0.0 although
+        # both inputs were read. Fixed OPEX now runs from the first to the last
+        # producing month. Facilities CAPEX needs a well count per month
+        # (``completions_monthly`` in the timeline); without one it is not
+        # computed and the omission is recorded in ``self.cost_notes``.
+        self.cost_notes = []
+        if self.fiscal_terms is None and oil_prices_by_marker is None:
+            unpriced = sorted(m for m in prod_dict if m not in wti_prices)
+            if unpriced:
+                note = (
+                    f"{len(unpriced)} production month(s) have no WTI price and "
+                    "are priced at the default 75.0 USD/BBL, first "
+                    f"{unpriced[0]}"
+                )
+                self.cost_notes.append(note)
+                logger.warning(note)
+        producing_mask = production_monthly["MONTHLY_OIL_BBL"].fillna(0) > 0
+        if "MONTHLY_GAS_MCF" in production_monthly:
+            producing_mask |= production_monthly["MONTHLY_GAS_MCF"].fillna(0) > 0
+        producing = sorted(
+            production_monthly.loc[producing_mask, "YEAR_MONTH"].astype(str)
+        )
+        fixed_opex_monthly: Dict[str, float] = {}
+        if producing:
+            fixed_opex_monthly = self.calculate_fixed_opex(
+                producing[0], producing[-1], annual_fixed_opex_mm
+            )
+        completions_monthly = drilling_timeline.get("completions_monthly")
+        facilities_capex_mm: Dict[str, float] = {}
+        if completions_monthly:
+            facilities_capex_mm = self.calculate_facilities_capex(
+                {str(k): v for k, v in completions_monthly.items()},
+                surf_per_well_mm,
+            )
+        elif surf_per_well_mm:
+            note = (
+                f"facilities CAPEX not included: SURF_PER_WELL_MM="
+                f"{surf_per_well_mm} for dev_system={self.dev_system!r} needs "
+                "completions_monthly (wells per month) in the drilling timeline; "
+                "NPV overstates value by the omitted SURF cost"
+            )
+            self.cost_notes.append(note)
+            logger.warning(note)
+
         # Get date range (all keys as strings)
         months = sorted(
             set(
                 list(prod_dict.keys())
                 + list(host_capex_monthly.keys())
                 + list(drilling_capex_mm.keys())
+                + list(facilities_capex_mm.keys())
+                + list(fixed_opex_monthly.keys())
             )
         )
 
@@ -696,10 +752,12 @@ class CashflowEngine:
                 oil_revenue_usd=oil_revenues.get(month, 0.0),
                 royalty_usd=royalty_monthly.get(month, 0.0),
                 variable_opex_usd=variable_opex_monthly.get(month, 0.0),
-                fixed_opex_usd=0.0,  # Would be calculated from production period
+                fixed_opex_usd=fixed_opex_monthly.get(month, 0.0) * 1_000_000,
                 drilling_capex_usd=drilling_capex_mm.get(month, 0.0) * 1_000_000,
-                facilities_capex_usd=0.0,
-                host_capex_usd=host_capex_monthly.get(month, 0.0),
+                facilities_capex_usd=facilities_capex_mm.get(month, 0.0) * 1_000_000,
+                # The timing table is in million USD, like the drilling line
+                # above; it was added unconverted (PRO-97: 300 instead of 3.0e8).
+                host_capex_usd=host_capex_monthly.get(month, 0.0) * 1_000_000,
             )
             if gas_prices is not None:
                 cf = GasMonthlyCashflowModel(
@@ -763,5 +821,7 @@ def generate_monthly_cashflow(
         oil_prices_by_marker=kwargs.get("oil_prices_by_marker"),
     )
 
-    # Convert to DataFrame
-    return pd.DataFrame([vars(cf) for cf in cashflows])
+    # Convert to DataFrame; omitted cost lines travel beside the rows.
+    frame = pd.DataFrame([vars(cf) for cf in cashflows])
+    frame.attrs["cost_notes"] = list(engine.cost_notes)
+    return frame

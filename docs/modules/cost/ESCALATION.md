@@ -64,8 +64,10 @@ used for current held project values.
 
 Independent held-data checks:
 
-- 2010 factor = `(229/207) * 0.5*(332.822/263.7667 + 396.3942/433.7167)`.
-- 2013 factor = `0.5*(332.822/263.7667 + 396.3942/433.7167)`.
+- 2010 factor = `(229/207) * 0.5*(336.447/263.7667 + 400.1825/433.7167)` = 1.215929.
+- 2013 factor = `0.5*(336.447/263.7667 + 400.1825/433.7167)` = 1.099115.
+- The 2026 means are those of the snapshot retrieved on 2026-12-18; they change with
+  each monthly refresh (before that refresh, 332.822 and 396.3942 gave 1.203496 and 1.087876).
 - 2009 UCCI annual anchor = `(210+202)/2 = 206`.
 - A 2026 nominal amount has factor 1 and is unchanged.
 
@@ -163,9 +165,9 @@ The 2006 observation covers six months ending October; 2008 is a Q3 peak print;
 measure different baskets and geographies. Different selected paths across rows
 limit comparability. There is no qualified uncertainty interval for these proxies.
 
-As retrieved on 2026-11-12, the two PPI 2026 means contain **nine monthly
-observations** (January to September) and the CPI 2026 mean contains ten
-(January to October), not twelve. CPI 2025 contains eleven. The month counts
+As retrieved on 2026-12-18, the two PPI 2026 means contain **eleven monthly
+observations** (January to November) and the CPI 2026 mean also contains eleven
+(January to November), not twelve. CPI 2025 contains eleven. The month counts
 change with each monthly refresh; the `NOTES` of each held row and
 `reference_series.manifest.json` state the current ones. Results therefore
 represent provisional part-year 2026 price levels, not established full-calendar-2026 USD. Partial-year source notes

@@ -1,5 +1,5 @@
 {
-  "revision": "3",
+  "revision": "4",
   "summary": {
     "api12": "177114156300",
     "record_count": 109,
@@ -32,6 +32,11 @@
       "revision": "3",
       "date": "2026-12-18",
       "change": "Refresh the method digest after repeated and incomplete stations are handled; station results are unchanged"
+    },
+    {
+      "revision": "4",
+      "date": "2026-12-19",
+      "change": "Well dates taken from the rebuilt BSEE borehole row for the surveyed well; the earlier dates came from a catalog that mixed wells. Station results are unchanged"
     }
   ],
   "source": {
@@ -59,8 +64,18 @@
     "held_catalog_sha256": "a83e923852e0b38caab59d3369446858f743eb1f337cdd91ddbda6894c6f78d3",
     "held_catalog_vintage": "not recorded",
     "well_dates": {
-      "TOTAL_DEPTH_DATE": "8/18/1988",
-      "WELL_SPUD_DATE": "5/31/1988"
+      "TOTAL_DEPTH_DATE": "1/14/2015",
+      "WELL_SPUD_DATE": "1/1/2015"
+    },
+    "well_dates_source": {
+      "url": "https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip",
+      "member": "BoreholeRawData/mv_boreholes_all.txt",
+      "retrieved_at": "2026-12-19T04:57:52Z",
+      "source_zip_sha256": "fabcd402706dccca1da40febc7107ac2d03346aaf6768c9ad9af554f6786d6c7",
+      "held_table": "data/modules/bsee/current/wells/well_data.csv",
+      "held_table_sha256": "0899e964eb77d8ad8646c44350345731dd9f7638d76e5c1ddb5867065f8d01f1",
+      "identity_check": "Borehole BH_TOTAL_MD 10282 and WELL_BORE_TVD 10281 equal the last retained survey station; surface latitude and longitude agree to 1e-5 degree",
+      "replaces": "5/31/1988 and 8/18/1988, read from the pre-rebuild catalog whose dates belonged to other wells (#2342, #2392)"
     },
     "rights_basis": "Public federal data; source catalog identifies government public-domain collection",
     "readiness": "partial; regression comparison only",
@@ -92,9 +107,9 @@
   },
   "input_digests": {
     "stations.csv": "fca147bb9eab935d36825f987964f23e6d5aa51bbbcf506fa3ddb1d8496a7790",
-    "source.json": "19c9a815c3939e0902fff150ace53a740f4450f5c7b07b3f8051a7c2d2f46554",
+    "source.json": "cc3e445dcbcb1ad08e8c226da245e1aa753767f3548abda8944eb5285be53346",
     "criteria.json": "bb04abbb7f60c354b150bea768fd07cc294ea69cf00510dba809fe1382140801",
-    "revision.json": "b28f9928f06ca1e59dd72ec02ff0a50fc9fe637db5720f1c94bfab87c711d474",
+    "revision.json": "375a168d205eb05951520f6e451b7bcef5f72af1d25cb656374f13fc5cd735f0",
     "execution.json": "1f1d4ec32f1a07676c986dbf93ab273b7f046e251fdeec34afb71a5ef980f9ca"
   },
   "method_digests": {

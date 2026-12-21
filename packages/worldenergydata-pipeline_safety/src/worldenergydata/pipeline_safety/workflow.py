@@ -385,6 +385,13 @@ class PipelineSafetyWorkflow:
         hr = report_df.loc[min_idx]
         incident_id = _first_present_text(hr["incident_id"]) or "missing"
         types_str = ", ".join(sorted(report_df["defect_type"].unique().tolist()))
+        # assess_ffs never assigns "monitor" (no sourced monitoring threshold);
+        # a zero there is a category not evaluated, not zero monitored defects.
+        monitor = (
+            str(summary["monitor"])
+            if summary["monitor"]
+            else "NOT_EVALUATED (no sourced monitoring threshold)"
+        )
         lines = [
             "=" * 60,
             "PHMSA PIPELINE SAFETY — FFS CASE STUDY",
@@ -396,7 +403,7 @@ class PipelineSafetyWorkflow:
             "",
             "2. FFS RESULTS SUMMARY (ASME B31G / Modified B31G)",
             f"   Accept  : {summary['accept']}",
-            f"   Monitor : {summary['monitor']}",
+            f"   Monitor : {monitor}",
             f"   Repair  : {summary['repair']}",
             f"   Replace : {summary['replace']}",
             "",

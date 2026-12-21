@@ -57,9 +57,8 @@ def run_australia_reference_chain(
         str(year_month): oil_price_usd_bbl
         for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
     }
-    cashflows = CashflowEngine(
-        AssumptionsManager(), dev_system=dev_system
-    ).generate_monthly_cashflow(
+    engine = CashflowEngine(AssumptionsManager(), dev_system=dev_system)
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         {"drilling_monthly": {}},
         price_deck,
@@ -76,6 +75,8 @@ def run_australia_reference_chain(
         "production_available": False,
         "concept_screening_label": "fieldconcept_screening_only_no_production",
         "economics_label": "no_production_source_placeholder",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
         "pre_tax_metrics": _pre_tax_metrics(cashflows),
     }
 

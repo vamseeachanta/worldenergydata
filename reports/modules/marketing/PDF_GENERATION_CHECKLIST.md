@@ -65,7 +65,7 @@
 
 **Verify all brochures exist and are well-formed:**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Check file existence
 for brochure in \
@@ -142,7 +142,7 @@ grep -l "About WorldEnergyData" reports/modules/marketing/marketing_brochure_*.m
 
 **Before generating all PDFs, test with one brochure:**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Test with BSEE brochure (usually most complete)
 input_file="reports/modules/marketing/marketing_brochure_bsee_data_integration.md"
@@ -172,7 +172,7 @@ fi
 
 **Method 1: Using generator script (recommended)**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Generate PDFs for all brochures
 python scripts/reporting/generate_marketing_brochures.py --pdf
@@ -200,7 +200,7 @@ fi
 
 **Method 2: Manual batch generation (if script fails)**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata/reports/modules/marketing
+cd worldenergydata/reports/modules/marketing
 
 # Loop through all markdown brochures
 for md_file in marketing_brochure_*.md; do
@@ -234,7 +234,7 @@ cd ../../..
 
 **Check PDF file properties:**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata/reports/modules/marketing
+cd worldenergydata/reports/modules/marketing
 
 for pdf in marketing_brochure_*.pdf; do
   echo "File: $pdf"
@@ -350,7 +350,7 @@ cd ../../..
 
 **Organize PDFs for distribution:**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Create distribution directory (optional)
 mkdir -p reports/modules/marketing/pdf_distribution
@@ -558,7 +558,7 @@ gh release create v1.0-marketing \
 
 **When markdown brochures are updated:**
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Regenerate all PDFs
 python scripts/reporting/generate_marketing_brochures.py --pdf

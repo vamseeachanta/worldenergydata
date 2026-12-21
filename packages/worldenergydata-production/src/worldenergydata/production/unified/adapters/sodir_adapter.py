@@ -1,8 +1,7 @@
-"""SODIR adapter — Norwegian Continental Shelf production data.
+"""Use synthetic Norwegian rows unless supplied with a SODIR loader.
 
-Returns mock data for the four benchmark NCS fields using realistic
-production profiles.  Unit source: Sm3 → bbl via OilUnits.SM3_TO_BBL;
-gas MSm3 → MCF via GasUnits.MSM3_TO_MMSCF * 1000.
+Synthetic output carries ``source = "sodir_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ _SM3_TO_BBL = OilUnits.SM3_TO_BBL
 
 
 class SodirAdapter(AbstractProductionAdapter):
-    """Norwegian Continental Shelf (SODIR) production adapter."""
+    """Use synthetic Norwegian rows unless supplied with a SODIR loader."""
 
     region: str = "ncs"
 
@@ -42,7 +41,7 @@ class SodirAdapter(AbstractProductionAdapter):
                 optionally, ``load_field_production(field_name)`` that
                 returns the SODIR ``MonthlyProductionLoader`` output columns
                 (field_name/year/month/oil_sm3/.../oil_bbl/gas_mcf). When
-                provided, ``fetch`` returns REAL SODIR production normalized to
+                provided, ``fetch`` returns supplied records normalized to
                 ``STANDARD_COLUMNS``. When ``None`` (default), ``fetch`` returns
                 the synthetic benchmark profile — keeping the conformance suite
                 non-empty without live data. Dependency-injected so this adapter
@@ -78,6 +77,7 @@ class SodirAdapter(AbstractProductionAdapter):
                     )
                 )
             df = pd.DataFrame(rows)
+            df.attrs["synthetic"] = True
 
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)

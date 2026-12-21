@@ -65,6 +65,25 @@ entries in `constants.py` follow from 1,055.056 J per Btu (NIST SP 811, B.8): Bt
 rise by 0.053 % (1.0545 to 1.055056 GJ per MMBTU), BOE and barrel of oil to GJ fall by 0.011 %
 (6.12 to 6.1193), and GJ to Btu and MMBTU change by less than 0.002 %.
 
+Release note, 20 Dec 2026 (PRO-116, #2506): two gas-to-BOE factors had no stated basis and are
+withdrawn; neither is replaced by one of the named bases above, because that choice is not recorded.
+
+- Texas RRC `ProductionProcessor` multiplied gas MCF by 0.1714. No source, comment, document or
+  test in the repository names the basis of 0.1714, and the texas_rrc agent-pack (section 3)
+  records it as UNVERIFIED. `boe_total` is now NaN (`None` in record dicts) wherever gas is
+  reported, with the reason in `boe_status` or `attrs["boe_status"]`; oil-only rows keep
+  1 bbl = 1 BOE. The production atlas reports `cumulative_boe`, `peak_boe`, `top_operator_boe`,
+  `top_operator_share` and the top operator as not evaluated (NaN, empty) for any group with
+  reported gas. Production months, activity and still-producing status use reported oil, gas
+  and condensate volumes, so they do not change.
+- SODIR `DatasetGenerator.create_production_dataset` gave `oil_production + gas_production / 6000`.
+  Neither column declares a unit, no SODIR loader in the package produces them, and no
+  repository source names the unit that 6000 assumes. `boe_production` is now NaN with the
+  reason in `attrs["boe_status"]`; volumes and cumulative sums are kept.
+
+Either conversion can return once a source for its basis (and, for SODIR, the column units) is
+recorded beside the factor. Regressions: `tests/unit/audit/test_gas_units_pro116.py`.
+
 ---
 
 ## Python Usage

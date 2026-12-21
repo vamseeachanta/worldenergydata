@@ -74,12 +74,18 @@ class CrossDatabaseResult:
     # absent from ``data`` and ``by_source`` rather than counted as zero.
     unavailable_sources: list = field(default_factory=list)
     # Live records the importer read but the query left out, per source:
-    # ``{"not_parsed": n, "no_identifier": m}``. Synthetic sources have none.
+    # ``{"not_parsed": n, "no_identifier": m, "invalid_count": k}``, where
+    # ``invalid_count`` is records with a negative casualty count (#2445).
+    # Synthetic sources have none.
     records_left_out: dict = field(default_factory=dict)
     # Returned incidents per source whose fatality or injury count the source
     # does not give. Such counts are null (``pd.NA``), never zero, and their
     # severity is null.
     casualties_unknown: dict = field(default_factory=dict)
+    # Incidents per source left out by a start_year/end_year filter because
+    # their date is unreadable, so their year is unknown (#2511). Empty when
+    # no year filter is given.
+    undated_left_out: dict = field(default_factory=dict)
 
 
 # What each source needs in ``importer_config`` to load real records.
@@ -356,7 +362,8 @@ def _casualty_count(value: Any) -> Optional[int]:
     """Return a casualty count, or None when the source does not give one.
 
     An absent count is unknown, not zero: "no casualty data" must not read as
-    "nobody was hurt" (#2450).
+    "nobody was hurt" (#2450). A negative count is not a count of people, so it
+    raises ``ValueError`` rather than passing through (#2445).
     """
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
@@ -365,7 +372,10 @@ def _casualty_count(value: Any) -> Optional[int]:
             return None
     except (TypeError, ValueError):
         pass
-    return int(value)
+    count = int(value)
+    if count < 0:
+        raise ValueError(f"negative casualty count: {value!r}")
+    return count
 
 
 def _calc_severity(fatalities: Optional[int], injuries: Optional[int]) -> Optional[str]:
@@ -577,13 +587,24 @@ class CrossDatabaseAnalyzer:
             raise ValueError(f"Unknown source for live import: {source!r}")
 
         rows: List[dict] = []
-        left_out = {"not_parsed": 0, "no_identifier": 0}
+        left_out = {"not_parsed": 0, "no_identifier": 0, "invalid_count": 0}
         for raw in importer.read_source():
             parsed = importer.parse_record(raw)
             if parsed is None:
                 left_out["not_parsed"] += 1
                 continue
-            normalized = normalizer(parsed)
+            try:
+                normalized = normalizer(parsed)
+            except ValueError as exc:
+                # A negative casualty count is refused, not passed on (#2445).
+                logger.warning(
+                    "%s: record %s left out: %s",
+                    source,
+                    parsed.get("source_incident_id", "?"),
+                    exc,
+                )
+                left_out["invalid_count"] += 1
+                continue
             if normalized.get("incident_id"):
                 rows.append(normalized)
             else:
@@ -591,10 +612,12 @@ class CrossDatabaseAnalyzer:
         self._left_out[source] = left_out
         if any(left_out.values()):
             logger.warning(
-                "%s: %d records not parsed and %d without an identifier left out",
+                "%s: %d records not parsed, %d without an identifier and %d with "
+                "a negative casualty count left out",
                 source,
                 left_out["not_parsed"],
                 left_out["no_identifier"],
+                left_out["invalid_count"],
             )
 
         if not rows:
@@ -720,7 +743,8 @@ class CrossDatabaseAnalyzer:
             total over the known counts only, not over every incident.
             ``records_left_out`` (and ``data.attrs["records_left_out"]``)
             gives, per live source, the records read but left out because
-            they did not parse or had no identifier.
+            they did not parse, had no identifier or gave a negative casualty
+            count.
 
         Raises
         ------
@@ -753,6 +777,17 @@ class CrossDatabaseAnalyzer:
             df = df[df["incident_type"].isin(q.incident_types)]
         if q.vessel_types:
             df = df[df["vessel_type"].isin(q.vessel_types)]
+        undated_left_out: dict = {}
+        if q.start_year is not None or q.end_year is not None:
+            undated = df[df["year"].isna()]
+            undated_left_out = {
+                str(src): int(n) for src, n in undated["source"].value_counts().items()
+            }
+            if undated_left_out:
+                logger.warning(
+                    "%d incidents without a readable date left out by the year filter",
+                    sum(undated_left_out.values()),
+                )
         if q.start_year is not None:
             df = df[df["year"] >= q.start_year]
         if q.end_year is not None:
@@ -792,6 +827,7 @@ class CrossDatabaseAnalyzer:
         }
         data.attrs["casualties_unknown"] = casualties_unknown
         data.attrs["records_left_out"] = left_out
+        data.attrs["undated_left_out"] = undated_left_out
 
         return CrossDatabaseResult(
             data=data,
@@ -804,6 +840,7 @@ class CrossDatabaseAnalyzer:
             unavailable_sources=unavailable,
             records_left_out=left_out,
             casualties_unknown=casualties_unknown,
+            undated_left_out=undated_left_out,
         )
 
     def correlations(self, data: pd.DataFrame) -> dict:
@@ -867,6 +904,7 @@ class CrossDatabaseAnalyzer:
             .reset_index(name="count")
             .sort_values(["year", "source"])
         )
+        trend.attrs["undated_left_out"] = len(data) - len(dated)
 
         return {
             "incident_type_severity": type_sev,
@@ -879,19 +917,23 @@ class CrossDatabaseAnalyzer:
         """
         Year-over-year incident counts by source and incident type.
 
-        Incidents without a date are left out.
+        Incidents without a date are left out; ``attrs["undated_left_out"]``
+        gives their number.
 
         Returns
         -------
         DataFrame with columns: year, source, incident_type, count.
         """
-        return (
-            _dated(data)
-            .groupby(["year", "source", "incident_type"])
+        dated = _dated(data)
+        trend = (
+            dated.groupby(["year", "source", "incident_type"])
             .size()
             .reset_index(name="count")
             .sort_values(["year", "source", "incident_type"])
         )
+        # The undated incidents are counted beside the table (#2511).
+        trend.attrs["undated_left_out"] = len(data) - len(dated)
+        return trend
 
     def top_incident_types(self, data: pd.DataFrame, n: int = 10) -> pd.DataFrame:
         """

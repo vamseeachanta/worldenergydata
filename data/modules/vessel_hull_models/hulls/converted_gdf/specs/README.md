@@ -1,7 +1,3 @@
-# Specs Pointer
+# Specs
 
-Specs for `worldenergydata` (data/modules/vessel_hull_models/hulls/converted_gdf/specs) are centralized in workspace-hub:
-
-`../specs/repos/worldenergydata/data/modules/vessel_hull_models/hulls/converted_gdf/specs/`
-
-Do not add new specs locally.
+No specifications are kept here. The earlier ones were held outside this repository, in workspace-hub (retired December 2026).

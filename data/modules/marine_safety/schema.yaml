@@ -1,10 +1,14 @@
 module: marine_safety
 description: Maritime casualty and safety incident data [663.1 KB]
 datasets:
-- name: fatality_incidents.csv
-  path: data/modules/marine_safety/input/fatality_incidents.csv
+- name: synthetic_fatality_incidents.csv
+  path: data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv
   format: csv
   columns:
+  - name: data_status
+    type: string
+    description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+    unit: ''
   - name: incident_id
     type: string
     description: ''
@@ -36,10 +40,14 @@ datasets:
   row_count: 20
   size_bytes: 3324
   last_modified: '2025-10-23T01:01:14.205854+00:00'
-- name: foundering_incidents.csv
-  path: data/modules/marine_safety/input/foundering_incidents.csv
+- name: synthetic_foundering_incidents.csv
+  path: data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv
   format: csv
   columns:
+  - name: data_status
+    type: string
+    description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+    unit: ''
   - name: incident_id
     type: string
     description: ''
@@ -67,10 +75,14 @@ datasets:
   row_count: 15
   size_bytes: 2464
   last_modified: '2025-10-23T01:01:00.862546+00:00'
-- name: hatch_incidents.csv
-  path: data/modules/marine_safety/input/hatch_incidents.csv
+- name: synthetic_hatch_incidents.csv
+  path: data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv
   format: csv
   columns:
+  - name: data_status
+    type: string
+    description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+    unit: ''
   - name: incident_id
     type: string
     description: ''

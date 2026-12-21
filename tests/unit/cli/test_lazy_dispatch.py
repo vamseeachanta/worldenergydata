@@ -28,6 +28,8 @@ EXPECTED_FAMILIES = (
     "cost-check",
     "cost-estimate",
     "cost-crosscheck",
+    "vessel-hull-models",
+    "well-dashboard",
 )
 EXPECTED_INFO_ORDER = (
     "bsee",
@@ -51,6 +53,8 @@ EXPECTED_INFO_ORDER = (
     "cost-check",
     "cost-estimate",
     "cost-crosscheck",
+    "vessel-hull-models",
+    "well-dashboard",
 )
 DENIED_MODULES = {
     "pandas",

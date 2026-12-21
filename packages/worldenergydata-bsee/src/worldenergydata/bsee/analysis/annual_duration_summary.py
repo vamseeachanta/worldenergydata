@@ -133,6 +133,8 @@ def annual_duration_summary(
         raise ValueError("min_cell_size must be a positive integer")
     if year_floor is not None:
         year_floor = _integer(year_floor, "year_floor")
+        if year_floor < 1:
+            raise ValueError("year_floor must be a calendar year")
     for name, caveat in (
         ("year_floor_caveat", year_floor_caveat),
         ("quantization_caveat", quantization_caveat),

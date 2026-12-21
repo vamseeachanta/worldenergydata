@@ -9,6 +9,7 @@ at render time (all assets inlined via plotly.io.to_html with full_html=True).
 from __future__ import annotations
 
 import datetime
+import math
 from dataclasses import dataclass
 
 import plotly.graph_objects as go
@@ -21,6 +22,22 @@ from worldenergydata.metocean.statistics.environmental_contours import (
 from worldenergydata.metocean.statistics.eva import EVAResult, ExtremeValueAnalysis
 from worldenergydata.metocean.statistics.joint_probability import JointModel
 from worldenergydata.metocean.statistics.weather_windows import OperabilityResult
+
+NOT_EVALUATED = "NOT_EVALUATED"
+
+
+def _missing(value) -> bool:
+    """True for None, an empty string and a nonfinite float (NaN)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return True
+    return isinstance(value, float) and math.isnan(value)
+
+
+def _shown(value, spec: str = "", suffix: str = "") -> str:
+    """Format ``value``; a missing or NaN value reads NOT_EVALUATED, never blank/nan."""
+    if _missing(value):
+        return NOT_EVALUATED
+    return f"{value:{spec}}{suffix}" if spec else f"{value}{suffix}"
 
 
 @dataclass
@@ -82,6 +99,7 @@ class MetoceanReport:
         table_html = table.to_html(
             classes="report-table",
             float_format=lambda x: f"{x:.3f}",
+            na_rep=NOT_EVALUATED,
             border=0,
         )
 
@@ -115,15 +133,15 @@ class MetoceanReport:
         params_html = self._params_to_html(
             {
                 "n_samples": model.n_samples,
-                "marginal_hs_distribution": model.marginal_hs.get("distribution", ""),
+                "marginal_hs_distribution": model.marginal_hs.get("distribution"),
                 **{
                     f"marginal_hs_{k}": v
                     for k, v in model.marginal_hs.items()
                     if k != "distribution"
                 },
-                "conditional_tp_model": model.conditional_tp.get("model", ""),
-                "mu_tp": model.conditional_tp.get("mu", ""),
-                "variance_tp": model.conditional_tp.get("variance", ""),
+                "conditional_tp_model": model.conditional_tp.get("model"),
+                "mu_tp": model.conditional_tp.get("mu"),
+                "variance_tp": model.conditional_tp.get("variance"),
             }
         )
 
@@ -178,13 +196,28 @@ class MetoceanReport:
         result:
             OperabilityResult from WeatherWindowAnalysis.operability().
         """
+        # With no qualifying window the mean window length does not exist;
+        # WeatherWindowAnalysis stores 0.0, which must not read as a 0 h mean.
+        if result.total_windows is None:
+            mean_window = result.windows_status
+        elif result.total_windows == 0:
+            mean_window = (
+                "not established; no window of at least "
+                f"{result.min_window_hours} h below the threshold"
+            )
+        else:
+            mean_window = _shown(result.mean_window_hours, ".1f")
         summary_html = self._params_to_html(
             {
-                "Threshold": f"{result.threshold:.2f}",
-                "Min window (h)": result.min_window_hours,
-                "Operability (%)": f"{result.operability_pct:.1f}%",
-                "Mean window (h)": f"{result.mean_window_hours:.1f}",
-                "Total windows": result.total_windows,
+                "Threshold": _shown(result.threshold, ".2f"),
+                "Min window (h)": _shown(result.min_window_hours),
+                "Operability (%)": _shown(result.operability_pct, ".1f", "%"),
+                "Mean window (h)": mean_window,
+                "Total windows": (
+                    _shown(result.total_windows)
+                    if result.total_windows is not None
+                    else result.windows_status
+                ),
             }
         )
 
@@ -295,7 +328,7 @@ class MetoceanReport:
     def _params_to_html(params: dict) -> str:
         """Render a key-value dict as an HTML summary table."""
         rows = "".join(
-            f"<tr><td><strong>{k}</strong></td><td>{v}</td></tr>"
+            f"<tr><td><strong>{k}</strong></td><td>{_shown(v)}</td></tr>"
             for k, v in params.items()
         )
         return f'<table class="summary-table">{rows}</table>'

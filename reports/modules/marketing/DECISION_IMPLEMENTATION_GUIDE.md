@@ -351,7 +351,7 @@ sudo apt-get install -y pandoc texlive-xetex
 **Generate PDFs**:
 ```bash
 # Navigate to repo root
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 
 # Generate PDFs for all brochures
 python scripts/reporting/generate_marketing_brochures.py --pdf

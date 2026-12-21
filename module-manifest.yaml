@@ -22,6 +22,7 @@
 
 version: "1.0"
 generated_at: "2026-05-04"
+# Updated 2026-12-20 (#2491): analysis row renamed from safety_analysis_infra; in_scheduler follows enabled jobs.
 total_modules: 30
 
 modules:
@@ -48,7 +49,7 @@ modules:
     status: beta
     entry_point: "from worldenergydata.cost.timeseries import CostObservation, CostComponent"
     notes: "Living cost-basis time-series (#844): sourced rig/vessel day rates and cost indices 2000-2026, dual-basis (CPI + UCCI) inflation normalization, sanctioned-project back-allocation to lifecycle stages, and fitted trend curves. Every figure carries a citation; unsourced cells are explicit TODO rows, never estimates."
-    in_scheduler: false
+    in_scheduler: true   # cost_reference_refresh
     public_cli: false
     catalog_status: full
     capability_source: manifest
@@ -117,7 +118,7 @@ modules:
       Existing authorities: BSEE, OSHA and EPA. Source-neutral public offshore
       evidence registers UK HSE notices, OPRED, Havtil, NOPSEMA and US CSB; registry
       records acquisition gaps. UK HSE offshore statistics: not acquired.
-    in_scheduler: false
+    in_scheduler: true   # hse_refresh, hse_sources_refresh
     public_cli: true
     catalog_status: sample
     capability_source: manifest
@@ -488,7 +489,7 @@ modules:
     status: beta
     entry_point: "from worldenergydata.lng_terminals import ..."
     notes: "Global LNG terminal dataset with engineering design data — terminal locations, capacities, and infrastructure specifications queryable by region and operator."
-    in_scheduler: true   # lng_terminals_refresh in scheduler_config.yml
+    in_scheduler: false   # lng_terminals_refresh is disabled in scheduler_config.yml (#458)
     public_cli: true
     catalog_status: full
     capability_source: manifest
@@ -530,7 +531,7 @@ modules:
       - DiscoverySchema
     status: stable
     entry_point: "from worldenergydata.canada.emerging_basins import FrontierDiscoveryLoader"
-    notes: "Discovery-level catalog of the three frontier deepwater oil plays — Guyana (Stabroek + adjacent), Suriname (Block 58 + adjacent), Namibia (Orange Basin) — with operator, partners, year, water depth, public resource estimates, and a high/medium/low confidence tier, each row source-attributed (issue #603)."
+    notes: "Data module data/modules/frontier_basins, not a package: the code is the canada subpackage worldenergydata.canada.emerging_basins. Discovery-level catalog of the three frontier deepwater oil plays — Guyana (Stabroek + adjacent), Suriname (Block 58 + adjacent), Namibia (Orange Basin) — with operator, partners, year, water depth, public resource estimates, and a high/medium/low confidence tier, each row source-attributed (issue #603)."
     in_scheduler: false
     public_cli: false
     catalog_status: full
@@ -713,16 +714,16 @@ modules:
     capability_source: manifest
     related_wrk: []
 
-  - id: safety_analysis_infra
-    name: "Analysis — Shared Analysis Utilities"
+  - id: analysis
+    name: "Analysis — US Onshore Readiness and Screens"
     package: "worldenergydata.analysis"
-    region: []
-    domain: [infrastructure]
+    region: [usa]
+    domain: [infrastructure, screening]
     data_types: []
     key_classes: []
-    status: stub
-    entry_point: "from worldenergydata.analysis import ..."
-    notes: "Placeholder analysis package — lower_tertiary content migrated to worldenergydata.lower_tertiary (WRK-096); currently empty."
+    status: beta
+    entry_point: "from worldenergydata.analysis import us_onshore_readiness"
+    notes: "US onshore join and readiness checks (onshore_join_readiness, us_onshore_readiness), the small-operator and underpressured screens, and a compatibility wrapper for well detail views. The lower_tertiary content moved to worldenergydata.lower_tertiary (WRK-096). Formerly listed as safety_analysis_infra."
     in_scheduler: false
     public_cli: false
     catalog_status: not_applicable

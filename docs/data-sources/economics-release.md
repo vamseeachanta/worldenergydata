@@ -25,7 +25,9 @@ The authoritative inputs are:
 - [Performance contract](../../reports/lower_tertiary/lifecycle/_performance.json):
   the release status, basis, nullable economics and reserve provenance.
 - [Explorer bundle](../../reports/field-atlas/results/explorer_results_bundle.json):
-  the economics carried to public consumers.
+  the economics carried to public consumers. On main (checked 2026-12-20) the
+  committed file is a `withheld` notice with no records: the data set is held
+  privately pending a redistribution-terms review.
 - [Sensitivity snapshot](../../reports/lower_tertiary/parametric/lt_economics_parametric.json):
   the independent grid snapshot and recorded baseline matches.
 - [Report builder](../../scripts/lower_tertiary/generate_field_economics_report.py):
@@ -44,9 +46,12 @@ production forecast or a discounted model implementation.
 ## Evidence and release policy
 
 The offline propagation test compares each exported economics level with the
-committed performance contract and each contract record with the Explorer
-bundle. It also compares the sensitivity snapshot's recorded baseline NPV with
-the surfaced performance NPV. The current snapshots agree. This establishes
+committed performance contract. While the Explorer bundle is withheld, the
+committed file holds no records to compare, and the tests that read it check
+only that it is a notice; the contract-to-bundle comparison is not established
+on main. The sensitivity snapshot's recorded baseline NPV still equals the
+surfaced performance NPV (Jack/St. Malo -804.5 USD MM, Julia -482.8 USD MM,
+difference 0.0 on 2026-12-20). This establishes
 propagation of the reviewed correction, not independent validation of the cost
 model or reserves.
 

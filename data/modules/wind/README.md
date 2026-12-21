@@ -9,6 +9,7 @@
 | `offshore_wind_cost_basis_2024usd.csv`, `offshore_wind_cost_basis_inputs.json` | NREL, BVG and IRENA cost figures on one basis (USD, 2024 prices, stated scope), one row per step | NREL, BVG, IRENA, BLS, IRS | Read 19 December 2026 |
 | `offshore_wind_limits_2026.csv` | Latest public figure for the five limits in Part 1D, with dates | WindEurope, Wood Mackenzie, GAO, Siemens Energy and others | 2026 |
 | `us_wind_capacity_eia_vs_doe_2000_2026.csv` | Year-end US wind capacity, EIA inventory against the US Department of Energy total, 27 years | EIA, US Department of Energy and Berkeley Lab | 2000 to 2026 |
+| `us_wind_capacity_gap_by_year.csv`, `us_wind_capacity_gap_projects.csv` | Why EIA is more than 1 % below the Department of Energy total in seven years, and the projects behind it | EIA, USGS and Berkeley Lab | Read 19 December 2026 |
 
 Refresh the CSV with `python scripts/wind/refresh_uswtdb.py`; USGS publishes about
 every three months. Column meanings and units are in the metadata file inside

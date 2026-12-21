@@ -24,7 +24,10 @@ from worldenergydata.fdas.core.config import AssumptionsManager
 from worldenergydata.fdas.fiscal import get_fiscal_terms
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.production.unified.query import ProductionQuery
-from worldenergydata.ukcs.field_concept import build_uk_field_concept
+from worldenergydata.ukcs.field_concept import (
+    build_uk_field_concept,
+    ukcs_field_to_concept_with_metadata,
+)
 
 
 def run_ukcs_reference_chain(
@@ -36,11 +39,18 @@ def run_ukcs_reference_chain(
     start: Optional[str] = None,
     end: Optional[str] = None,
     oil_price_usd_bbl: float = 75.0,
+    fields_metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the UKCS chain with a flat assumed Brent price in USD/BBL.
 
     Supply active drilling days by YYYY-MM in ``drilling_timeline["drilling_monthly"]``,
     including months before first oil. The oil price is a scenario input.
+
+    ``fields_metadata`` (optional, #795) is a fields-theme record from
+    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`.
+    Its operator enters the concept; the whole record is returned under
+    ``field_metadata`` and labelled ``metadata_screening_only``. Economics and
+    the production query do not change.
     """
     _validate_drilling_timeline(drilling_timeline)
     unified = adapter.fetch(
@@ -53,7 +63,10 @@ def run_ukcs_reference_chain(
     )
     fdas_production = to_fdas_production(unified)
     first_oil = _first_oil_date(fdas_production)
-    field_concept = build_uk_field_concept(field_meta)
+    if fields_metadata is None:
+        field_concept = build_uk_field_concept(field_meta)
+    else:
+        field_concept = ukcs_field_to_concept_with_metadata(field_meta, fields_metadata)
     ranked_concepts = recommend(field_concept)
 
     price_deck = dict.fromkeys(fdas_production["YEAR_MONTH"], oil_price_usd_bbl)
@@ -63,11 +76,12 @@ def run_ukcs_reference_chain(
         dev_system = "subsea15"
 
     assumptions = AssumptionsManager()
-    cashflows = CashflowEngine(
+    engine = CashflowEngine(
         assumptions,
         dev_system=dev_system,
         fiscal_terms=get_fiscal_terms("uk"),
-    ).generate_monthly_cashflow(
+    )
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         drilling_timeline,
         price_deck,
@@ -82,6 +96,13 @@ def run_ukcs_reference_chain(
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
+        "field_metadata": (
+            None
+            if fields_metadata is None
+            else {**fields_metadata, "label": "metadata_screening_only"}
+        ),
         "pre_tax_metrics": _pre_tax_metrics(cashflows),
         "cashflow_basis": {
             "development_system": dev_system,

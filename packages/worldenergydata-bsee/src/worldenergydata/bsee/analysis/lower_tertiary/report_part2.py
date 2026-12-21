@@ -17,6 +17,8 @@ from typing import Any
 
 import plotly.graph_objects as go
 
+from worldenergydata.bsee.reports._verdicts import fmt_money, is_missing
+
 from .analyzer import LTAnalyzer
 
 logger = logging.getLogger(__name__)
@@ -43,6 +45,18 @@ def _card(title: str, value: str, unit: str = "") -> str:
         f'<div class="stat-card"><h3>{title}</h3>'
         f'<div class="value">{value}{u}</div></div>\n'
     )
+
+
+def _billion(value: Any) -> str:
+    """Signed USD billion label: ``-$1.2B``; ``not evaluated`` when missing."""
+    if is_missing(value):
+        return fmt_money(None)
+    return fmt_money(value, decimals=_decimals(value), suffix="B")
+
+
+def _decimals(value: Any) -> int:
+    text = repr(float(value)).rstrip("0").rstrip(".")
+    return len(text.split(".")[1]) if "." in text else 0
 
 
 def _tbl(hdr: list[str], rows: list[list[Any]]) -> str:
@@ -126,7 +140,7 @@ class Part2Report:
         )
         content += _card(
             "Mean Subsea NPV",
-            f"${npv['mean_subsea_npv_billion']}B",
+            _billion(npv.get("mean_subsea_npv_billion")),
             f"@{npv['discount_rate'] * 100:.0f}%",
         )
         content += _card(
@@ -277,8 +291,9 @@ class Part2Report:
         m = self._a.aggregate_metrics
         npv = self._a.economics
         cost = m["intervention_cost_per_well_million"]
-        npv_abs = abs(npv["mean_subsea_npv_billion"])
-        npv_millions = npv_abs * 1000
+        npv_billion = npv.get("mean_subsea_npv_billion")
+        # The NPV keeps its sign: a negative NPV is drawn below zero (PRO-123).
+        npv_millions = None if is_missing(npv_billion) else float(npv_billion) * 1000
 
         fig = go.Figure()
         fig.add_trace(
@@ -288,7 +303,7 @@ class Part2Report:
                 marker_color=[_PAL[3], _PAL[0]],
                 text=[
                     f"${cost}M",
-                    f"-${npv_abs}B",
+                    _billion(npv_billion),
                 ],
                 textposition="outside",
             )
@@ -300,10 +315,10 @@ class Part2Report:
         )
         fig.add_annotation(
             x="Mean Subsea NPV",
-            y=npv_millions,
+            y=npv_millions or 0,
             text=(
                 f"Mean NPV @ {npv['discount_rate'] * 100:.0f}% = "
-                f"${npv['mean_subsea_npv_billion']}B"
+                f"{_billion(npv_billion)}"
             ),
             showarrow=True,
             arrowhead=2,

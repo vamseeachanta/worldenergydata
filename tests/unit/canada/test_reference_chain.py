@@ -129,10 +129,9 @@ def test_reference_chain_terra_nova_is_fpso_subsea_override(host_assumptions):
     # generic 0.188 royalty fraction and the supplied host CAPEX assumptions.
     assert metrics["gross_revenue_usd"] == pytest.approx(551_250_000.0)
     assert metrics["royalty_usd"] == pytest.approx(103_635_000.0)
-    # Known engine defect: MM inputs are emitted without conversion in the
-    # USD-labelled metric. Compare the supplied deck, not a hard-coded defect.
+    # The deck gives host CAPEX in million USD; the metric is in USD (PRO-97).
     assert metrics["host_capex_usd"] == pytest.approx(
-        host_assumptions.get("subsea15", "HOST_CAPEX_MM")
+        host_assumptions.get("subsea15", "HOST_CAPEX_MM") * 1_000_000
     )
     assert result["field_concept"].water_depth_m == 95.0
     assert result["field_concept"].concept_type is None
@@ -160,9 +159,9 @@ def test_reference_chain_uses_explicit_field_economics(
     metrics = result["pre_tax_metrics"]
     assert metrics["dev_system_source"] == "field_concept_override"
     assert metrics["royalty_usd"] == pytest.approx(royalty_usd)
-    # Native host CAPEX is still in MM despite the existing metric's name.
+    # The deck gives host CAPEX in million USD; the metric is in USD (PRO-97).
     assert metrics["host_capex_usd"] == pytest.approx(
-        host_assumptions.get(dev_system, "HOST_CAPEX_MM")
+        host_assumptions.get(dev_system, "HOST_CAPEX_MM") * 1_000_000
     )
     assert result["field_concept"].concept_type is None
 

@@ -59,7 +59,7 @@ You need IMO Web Accounts credentials. If you don't have them:
 ### Method 1: Interactive Script (Easiest)
 
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 ./scripts/download_imo_quickstart.sh
 ```
 
@@ -118,7 +118,7 @@ sudo apt install -f
 ### 2. Install Python Dependencies
 
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 pip3 install -r scripts/requirements_imo_download.txt
 ```
 

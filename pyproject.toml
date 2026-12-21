@@ -550,17 +550,13 @@ worldenergydata-baker_hughes = { workspace = true }
 worldenergydata-marine = { workspace = true }
 
 [tool.uv]
-# UV environment configuration
-python = "3.11"
-system = false
-seed = true
-compile = true
-
-[tool.uv.pip]
-index-url = "https://pypi.org/simple"
-extra-index-url = []
-no-cache = false
-pre = false
+# Keep only keys uv knows: one unknown key makes it drop this whole table.
+# wkhtmltopdf is withdrawn from PyPI ("Known security vulnerability"), so a new
+# resolution fails. Only assetutilities v0.2.1 asks for it and nothing imports it.
+# The marker is never true, so it is not installed. Remove this override when the
+# assetutilities pin moves to a tag without it (its main dropped it, issue 278).
+# `uv lock` and `uv sync` read it here; `uv pip` reads the same line in uv.toml.
+override-dependencies = ["wkhtmltopdf ; python_version < '0'"]
 
 # MANDATORY: Parallel Processing Configuration
 [tool.parallel]

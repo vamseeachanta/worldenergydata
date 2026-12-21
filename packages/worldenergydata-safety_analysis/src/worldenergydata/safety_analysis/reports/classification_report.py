@@ -17,6 +17,24 @@ from worldenergydata.safety_analysis.reports.base_report import BaseReport
 
 logger = get_logger(__name__)
 
+NOT_EVALUATED = "NOT_EVALUATED"
+
+
+def _metric(value: Any) -> Optional[float]:
+    """Return a finite metric value, or None when absent or NaN."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if np.isfinite(number) else None
+
+
+def _shown(value: Any, spec: str) -> str:
+    number = _metric(value)
+    return NOT_EVALUATED if number is None else f"{number:{spec}}"
+
 
 class ClassificationReport(BaseReport):
     """Generates classification model evaluation reports."""
@@ -52,23 +70,23 @@ class ClassificationReport(BaseReport):
         """
         report = cls()
 
-        accuracy = eval_results.get("accuracy", 0.0)
-        report.add_summary_stat("Accuracy", f"{accuracy:.1%}")
+        # An absent or NaN metric reads NOT_EVALUATED, never 0.0% or nan.
+        report.add_summary_stat("Accuracy", _shown(eval_results.get("accuracy"), ".1%"))
 
         class_report = eval_results.get("classification_report", {})
         weighted = class_report.get("weighted avg", {})
         if weighted:
             report.add_summary_stat(
                 "Weighted F1",
-                f"{weighted.get('f1-score', 0.0):.3f}",
+                _shown(weighted.get("f1-score"), ".3f"),
             )
             report.add_summary_stat(
                 "Weighted Precision",
-                f"{weighted.get('precision', 0.0):.3f}",
+                _shown(weighted.get("precision"), ".3f"),
             )
             report.add_summary_stat(
                 "Weighted Recall",
-                f"{weighted.get('recall', 0.0):.3f}",
+                _shown(weighted.get("recall"), ".3f"),
             )
 
         cm = eval_results.get("confusion_matrix")
@@ -118,9 +136,7 @@ class ClassificationReport(BaseReport):
                 text=text,
                 texttemplate="%{text}",
                 hovertemplate=(
-                    "Predicted: %{x}<br>"
-                    "Actual: %{y}<br>"
-                    "Count: %{z}<extra></extra>"
+                    "Predicted: %{x}<br>Actual: %{y}<br>Count: %{z}<extra></extra>"
                 ),
             )
         )
@@ -149,9 +165,10 @@ class ClassificationReport(BaseReport):
             if not isinstance(metrics, dict):
                 continue
             class_names.append(label)
-            precisions.append(metrics.get("precision", 0.0))
-            recalls.append(metrics.get("recall", 0.0))
-            f1s.append(metrics.get("f1-score", 0.0))
+            # None leaves a gap in the bar chart; a missing metric is no 0 bar.
+            precisions.append(_metric(metrics.get("precision")))
+            recalls.append(_metric(metrics.get("recall")))
+            f1s.append(_metric(metrics.get("f1-score")))
 
         fig = go.Figure(
             data=[
@@ -180,8 +197,8 @@ class ClassificationReport(BaseReport):
     ) -> go.Figure:
         """Bar chart comparing multiple model metrics."""
         names = [m.get("name", f"Model {i}") for i, m in enumerate(models)]
-        accuracies = [m.get("accuracy", 0.0) for m in models]
-        f1_scores = [m.get("f1_weighted", 0.0) for m in models]
+        accuracies = [_metric(m.get("accuracy")) for m in models]
+        f1_scores = [_metric(m.get("f1_weighted")) for m in models]
 
         fig = go.Figure(
             data=[

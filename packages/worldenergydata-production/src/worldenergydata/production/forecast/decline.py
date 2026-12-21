@@ -132,6 +132,10 @@ class ArpsDeclineCurve:
 
         t = production["month"].values.astype(float)
         q = production["rate_bbl"].values.astype(float)
+        blank = ~np.isfinite(q)
+        if blank.any():
+            # Name the months instead of the fitter's generic NaN error.
+            raise ValueError(f"rate_bbl is missing for month(s) {t[blank].tolist()}")
 
         qi_fit, Di_fit, b_fit = self._fit_params(t, q, model)
 
@@ -201,7 +205,10 @@ class ArpsDeclineCurve:
         helper's minimum. The profile follows :meth:`forecast`: month-end
         rates at months 1 through ``months``, with their cumulative sum.
         These samples are not integrated monthly volumes. The horizon is
-        fixed and is not truncated at the economic limit.
+        fixed and ``rate_bbl`` continues past the economic limit, but
+        ``cumulative_bbl`` counts only months at or above the limit, where
+        the well produces (PRO-106). The month-end sum of a declining rate
+        then cannot exceed ``eur_bbl``, the integral to the limit.
 
         Returns a :class:`ForecastResult` with ``r_squared=NaN`` and no
         confidence intervals because no fit occurred. Invalid inputs raise
@@ -269,6 +276,13 @@ class ArpsDeclineCurve:
             profile = self._build_forecast_df(qi, Di, b, model, int(months))
         if not np.isfinite(profile.to_numpy()).all():
             raise ValueError("Profile is not representable in floating point")
+        # PRO-106: production stops at the economic limit. Before, cumulative
+        # ran past it and reached 9,508 bbl against an EUR of 5,000 bbl.
+        shut_in = profile["rate_bbl"] < limit_rate
+        if shut_in.any():
+            profile["cumulative_bbl"] = (
+                profile["rate_bbl"].where(~shut_in, 0.0).cumsum()
+            )
 
         return ForecastResult(
             model=model,

@@ -12,6 +12,12 @@ WorldEnergyData integrates multiple public energy data sources to provide unifie
 [International country source readiness](international-source-readiness.html) records
 bounded Argentina discovery, Colombia monthly samples and remaining access limits.
 
+[International country materialization matrix](country-materialization.html) (provisional,
+#918) shows, for 14 countries, the evidence for source discovery, raw materialization,
+normalized production and wells, scheduler job, FDAS chain, report and rights. It is generated
+from [`country-materialization.json`](country-materialization.json) by
+`python scripts/audit/build_country_materialization.py`.
+
 ### 🛢️ [BSEE - Bureau of Safety and Environmental Enforcement](bsee/)
 
 The most comprehensive data source in WorldEnergyData, covering US Gulf of Mexico offshore operations.

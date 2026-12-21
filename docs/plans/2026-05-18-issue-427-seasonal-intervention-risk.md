@@ -1,5 +1,10 @@
 # Plan for #427: feat(analysis): seasonal intervention risk windows — hurricane × WAR × ops
 
+> **Correction (2026-12-19, issue #2344):** the incident counts quoted in this plan
+> (65 records, 60 deaths and the per-file counts) come from invented sample files,
+> not real incidents. The infographic was withdrawn and the files were renamed to
+> `data/modules/marine_safety/synthetic/synthetic_*_incidents.csv`.
+
 > **Status:** plan-review
 > **Complexity:** T2 — combines two existing pipelines (#403 hurricane + #416 WAR/HSE)
 > **Date:** 2026-05-18

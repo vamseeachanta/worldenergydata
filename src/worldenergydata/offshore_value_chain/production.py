@@ -10,6 +10,7 @@ figures only when they share a unit and a basis::
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -44,6 +45,10 @@ def load_world() -> pd.DataFrame:
 def add_volumes(volumes: Iterable[tuple[float, str]]) -> tuple[float, str]:
     """Add ``(value, unit)`` pairs; raise ``ValueError`` if the units differ."""
     pairs = list(volumes)
+    for value, _ in pairs:
+        # A missing or negative volume would lower the total unseen.
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"Volume must be finite and nonnegative, got {value}")
     units = {unit for _, unit in pairs}
     if len(units) != 1:
         raise ValueError(f"Cannot add different units: {sorted(units)}")

@@ -13,33 +13,19 @@ def pytest_addoption(parser):
         "--runslow",
         action="store_true",
         default=False,
-        help="run slow tests (performance, memory tests)",
-    )
-    parser.addoption(
-        "--with-llm",
-        action="store_true",
-        default=False,
-        help="run LLM integration tests (requires transformers and torch)",
+        help="legacy flag, PR and nightly runs already include slow tests",
     )
 
 
 def pytest_configure(config):
     """Configure pytest markers."""
-    config.addinivalue_line(
-        "markers", "slow: mark test as slow (deselect with '-m \"not slow\"')"
-    )
     config.addinivalue_line("markers", "llm: mark test as requiring LLM dependencies")
     config.addinivalue_line("markers", "integration: mark test as integration test")
 
 
 def pytest_collection_modifyitems(config, items):
-    """Modify test collection based on command line options."""
-    if not config.getoption("--runslow"):
-        skip_slow = pytest.mark.skip(reason="need --runslow option to run")
-        for item in items:
-            if "slow" in item.keywords:
-                item.add_marker(skip_slow)
-
+    """Gate opt-in model tests. The root hook owns the slow marker for all items."""
+    # --with-llm and --llm-model-path are registered in tests/conftest.py.
     if not config.getoption("--with-llm"):
         skip_llm = pytest.mark.skip(reason="need --with-llm option to run")
         for item in items:
@@ -58,6 +44,27 @@ def suppress_warnings():
     warnings.filterwarnings("ignore", category=FutureWarning, module="pandas")
 
     yield
+
+
+@pytest.fixture(scope="session")
+def llm_model_path(pytestconfig):
+    """Local folder of the zero-shot model for tests marked llm.
+
+    Skips when no path is given. Hugging Face downloads are switched off, so a
+    test never fetches a model.
+    """
+    import os
+    from pathlib import Path
+
+    value = pytestconfig.getoption("--llm-model-path")
+    if not value:
+        pytest.skip("need --llm-model-path or WED_LLM_MODEL_PATH for a real model")
+    path = Path(value).expanduser()
+    if not path.is_dir():
+        pytest.fail(f"--llm-model-path is not a folder: {path}")
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    return path
 
 
 @pytest.fixture(scope="session")

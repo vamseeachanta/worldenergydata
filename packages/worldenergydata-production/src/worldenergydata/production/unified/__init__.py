@@ -64,12 +64,15 @@ class UnifiedProductionClient:
 
         Returns:
             ``ProductionResult`` with normalised data, summary stats,
-            sources list, and coverage gaps.
+            sources list, and coverage gaps. For mixed queries,
+            ``data.attrs["synthetic_sources"]`` lists generated source tags.
+            The ``source`` column identifies each row even after export.
         """
         canonical_regions = self._router.resolve_regions(query.regions)
 
         frames: List[pd.DataFrame] = []
         sources_used: List[str] = []
+        synthetic_sources: List[str] = []
 
         for region in canonical_regions:
             adapter = self._router.get_adapter(region)
@@ -81,6 +84,8 @@ class UnifiedProductionClient:
                 for src in df["source"].unique():
                     if src not in sources_used:
                         sources_used.append(src)
+                    if df.attrs.get("synthetic") and src not in synthetic_sources:
+                        synthetic_sources.append(src)
 
         if frames:
             merged = pd.concat(frames, ignore_index=True)
@@ -92,6 +97,8 @@ class UnifiedProductionClient:
             self._normalizer.validate(merged)
 
         normalised = self._normalizer.normalize(merged)
+        # Concatenating frames with different metadata drops their attrs.
+        normalised.attrs["synthetic_sources"] = synthetic_sources
         summary = self._normalizer.build_summary(normalised)
         gaps = self._normalizer.find_coverage_gaps(normalised)
 
@@ -101,6 +108,7 @@ class UnifiedProductionClient:
             summary=summary,
             sources_used=sources_used,
             coverage_gaps=gaps,
+            row_issues=list(normalised.attrs.get("row_issues", [])),
         )
 
     def list_regions(self) -> List[str]:

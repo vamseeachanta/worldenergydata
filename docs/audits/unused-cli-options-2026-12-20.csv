@@ -1,0 +1,549 @@
+command,input,change,effect,status
+bsee analyze,block,inspected,read,used
+bsee analyze,field,inspected,read,used
+bsee analyze,lease,inspected,read,used
+bsee analyze,api,inspected,read,used
+bsee analyze,output,inspected,read,used
+bsee analyze,verbose,inspected,read,used
+bsee analyze,--zz-misspelled-option,added,refused (exit 2),refused
+bsee data,api,inspected,read,used
+bsee data,block,inspected,read,used
+bsee data,lease,inspected,read,used
+bsee data,data_type,inspected,read,used
+bsee data,output,inspected,read,used
+bsee data,verbose,inspected,read,used
+bsee data,--zz-misspelled-option,added,refused (exit 2),refused
+bsee field-package,bundle,inspected,read,used
+bsee field-package,output,inspected,read,used
+bsee field-package,verbose,inspected,read,used
+bsee field-package,--zz-misspelled-option,added,refused (exit 2),refused
+bsee import-reviewer-inputs,ready_input,inspected,read,used
+bsee import-reviewer-inputs,decision_log,inspected,read,used
+bsee import-reviewer-inputs,output,inspected,read,used
+bsee import-reviewer-inputs,sqlite_product,inspected,read,used
+bsee import-reviewer-inputs,verbose,inspected,read,used
+bsee import-reviewer-inputs,--zz-misspelled-option,added,refused (exit 2),refused
+bsee index-documents,manifest,inspected,read,used
+bsee index-documents,package_dir,inspected,read,used
+bsee index-documents,output,inspected,read,used
+bsee index-documents,term,inspected,read,used
+bsee index-documents,max_pages,inspected,read,used
+bsee index-documents,verbose,inspected,read,used
+bsee index-documents,--zz-misspelled-option,added,refused (exit 2),refused
+bsee infrastructure-bundle,field,inspected,read,used
+bsee infrastructure-bundle,output,inspected,read,used
+bsee infrastructure-bundle,data_root,inspected,read,used
+bsee infrastructure-bundle,verbose,inspected,read,used
+bsee infrastructure-bundle,--zz-misspelled-option,added,refused (exit 2),refused
+bsee lease-history,target,inspected,read,used
+bsee lease-history,block,inspected,read,used
+bsee lease-history,source,inspected,read,used
+bsee lease-history,fetch,inspected,read,used
+bsee lease-history,output,inspected,read,used
+bsee lease-history,--zz-misspelled-option,added,refused (exit 2),refused
+bsee ocr-documents,index,inspected,read,used
+bsee ocr-documents,package_dir,inspected,read,used
+bsee ocr-documents,output,inspected,read,used
+bsee ocr-documents,family,inspected,read,used
+bsee ocr-documents,term,inspected,read,used
+bsee ocr-documents,limit,inspected,read,used
+bsee ocr-documents,max_pages,inspected,read,used
+bsee ocr-documents,dpi,inspected,read,used
+bsee ocr-documents,verbose,inspected,read,used
+bsee ocr-documents,--zz-misspelled-option,added,refused (exit 2),refused
+bsee refresh,data_type,inspected,read,used
+bsee refresh,force,inspected,read,used
+bsee refresh,verbose,inspected,read,used
+bsee refresh,dry_run,inspected,read,used
+bsee refresh,--zz-misspelled-option,added,refused (exit 2),refused
+bsee report,report_type,inspected,read,used
+bsee report,entity_id,inspected,read,used
+bsee report,output_format,inspected,read,used
+bsee report,output,inspected,read,used
+bsee report,oil_price,inspected,read,used
+bsee report,gas_price,inspected,read,used
+bsee report,discount_rate,inspected,read,used
+bsee report,verbose,inspected,read,used
+bsee report,--zz-misspelled-option,added,refused (exit 2),refused
+bsee retrieve-documents,queue,inspected,read,used
+bsee retrieve-documents,output,inspected,read,used
+bsee retrieve-documents,limit,inspected,read,used
+bsee retrieve-documents,overwrite,inspected,read,used
+bsee retrieve-documents,timeout,inspected,read,used
+bsee retrieve-documents,verbose,inspected,read,used
+bsee retrieve-documents,--zz-misspelled-option,added,refused (exit 2),refused
+bsee stats,verbose,inspected,read,used
+bsee stats,--zz-misspelled-option,added,refused (exit 2),refused
+canada analyze,province,inspected,read,used
+canada analyze,field,inspected,read,used
+canada analyze,operator,inspected,read,used
+canada analyze,include_economics,inspected,read,used
+canada analyze,output,inspected,read,used
+canada analyze,data_path,inspected,read,used
+canada analyze,verbose,inspected,read,used
+canada analyze,--zz-misspelled-option,added,refused (exit 2),refused
+canada collect,provinces,inspected,read,used
+canada collect,data_types,inspected,read,used
+canada collect,output,inspected,read,used
+canada collect,format,inspected,read,used
+canada collect,start_date,inspected,read,used
+canada collect,end_date,inspected,read,used
+canada collect,verbose,inspected,read,used
+canada collect,--zz-misspelled-option,added,refused (exit 2),refused
+canada status,data_path,inspected,read,used
+canada status,verbose,inspected,read,used
+canada status,--zz-misspelled-option,added,refused (exit 2),refused
+canada validate-uwi,uwi,inspected,read,used
+canada validate-uwi,verbose,inspected,read,used
+canada validate-uwi,--zz-misspelled-option,added,refused (exit 2),refused
+cost-check,scope_file,inspected,read,used
+cost-check,benchmarks,inspected,read,used
+cost-check,--zz-misspelled-option,added,refused (exit 2),refused
+cost-crosscheck,scope_file,inspected,read,used
+cost-crosscheck,root,inspected,read,used
+cost-crosscheck,--zz-misspelled-option,added,refused (exit 2),refused
+cost-estimate,scope_file,inspected,read,used
+cost-estimate,benchmarks,inspected,read,used
+cost-estimate,indices,inspected,read,used
+cost-estimate,--zz-misspelled-option,added,refused (exit 2),refused
+eia sync,feed,inspected,read,used
+eia sync,output,inspected,read,used
+eia sync,state_dir,inspected,read,used
+eia sync,verbose,inspected,read,used
+eia sync,--zz-misspelled-option,added,refused (exit 2),refused
+fdas analyze,field,inspected,read,used
+fdas analyze,lease,inspected,read,used
+fdas analyze,dev_system,inspected,read,used
+fdas analyze,discount_rate,inspected,read,used
+fdas analyze,oil_price,inspected,read,used
+fdas analyze,gas_price,inspected,read,used
+fdas analyze,royalty_rate,inspected,read,used
+fdas analyze,output,inspected,read,used
+fdas analyze,verbose,inspected,read,used
+fdas analyze,--zz-misspelled-option,added,refused (exit 2),refused
+fdas calculate-all,cashflows,inspected,read,used
+fdas calculate-all,discount_rate,inspected,read,used
+fdas calculate-all,period,inspected,read,used
+fdas calculate-all,--zz-misspelled-option,added,refused (exit 2),refused
+fdas calculate-irr,cashflows,inspected,read,used
+fdas calculate-irr,period,inspected,read,used
+fdas calculate-irr,--zz-misspelled-option,added,refused (exit 2),refused
+fdas calculate-mirr,cashflows,inspected,read,used
+fdas calculate-mirr,discount_rate,inspected,read,used
+fdas calculate-mirr,reinvestment_rate,inspected,read,used
+fdas calculate-mirr,--zz-misspelled-option,added,refused (exit 2),refused
+fdas calculate-npv,cashflows,inspected,read,used
+fdas calculate-npv,discount_rate,inspected,read,used
+fdas calculate-npv,period,inspected,read,used
+fdas calculate-npv,--zz-misspelled-option,added,refused (exit 2),refused
+fdas classify,water_depth,inspected,read,used
+fdas classify,--zz-misspelled-option,added,refused (exit 2),refused
+fdas info,--zz-misspelled-option,added,refused (exit 2),refused
+hse incidents query,operator,inspected,read,used
+hse incidents query,year,inspected,read,used
+hse incidents query,severity,inspected,read,used
+hse incidents query,source,inspected,read,used
+hse incidents query,database_url,inspected,read,used
+hse incidents query,demo,inspected,read,used
+hse incidents query,output,inspected,read,used
+hse incidents query,--zz-misspelled-option,added,refused (exit 2),refused
+info,--zz-misspelled-option,added,refused (exit 2),refused
+kansas-kgs build-pressure-observations,root,inspected,read,used
+kansas-kgs build-pressure-observations,dry_run,inspected,read,used
+kansas-kgs build-pressure-observations,refresh,inspected,read,used
+kansas-kgs build-pressure-observations,allow_non_ace_root,inspected,read,used
+kansas-kgs build-pressure-observations,--zz-misspelled-option,added,refused (exit 2),refused
+landman county-info,state,inspected,read,used
+landman county-info,county,inspected,read,used
+landman county-info,output_format,inspected,read,used
+landman county-info,show_instructions,inspected,read,used
+landman county-info,verbose,inspected,read,used
+landman county-info,--zz-misspelled-option,added,refused (exit 2),refused
+landman lookup,state,inspected,read,used
+landman lookup,county,inspected,read,used
+landman lookup,document_number,inspected,read,used
+landman lookup,book,inspected,read,used
+landman lookup,page,inspected,read,used
+landman lookup,legal_description,inspected,read,used
+landman lookup,output_format,inspected,read,used
+landman lookup,verbose,inspected,read,used
+landman lookup,--zz-misspelled-option,added,refused (exit 2),refused
+landman providers,state,inspected,read,used
+landman providers,online_only,inspected,read,used
+landman providers,output_format,inspected,read,used
+landman providers,verbose,inspected,read,used
+landman providers,--zz-misspelled-option,added,refused (exit 2),refused
+landman search,state,inspected,read,used
+landman search,county,inspected,read,used
+landman search,section,inspected,read,used
+landman search,township,inspected,read,used
+landman search,range_,inspected,read,used
+landman search,owner,inspected,read,used
+landman search,record_type,inspected,read,used
+landman search,provider,inspected,read,used
+landman search,output_format,inspected,read,used
+landman search,output_file,inspected,read,used
+landman search,verbose,inspected,read,used
+landman search,--zz-misspelled-option,added,refused (exit 2),refused
+landman status,data_path,inspected,read,used
+landman status,verbose,inspected,read,used
+landman status,--zz-misspelled-option,added,refused (exit 2),refused
+lng-terminals collect,refresh_mode,inspected,read,used
+lng-terminals collect,verbose,inspected,read,used
+lng-terminals collect,--zz-misspelled-option,added,refused (exit 2),refused
+lng-terminals export,output_dir,inspected,read,used
+lng-terminals export,formats,inspected,read,used
+lng-terminals export,refresh_mode,inspected,read,used
+lng-terminals export,verbose,inspected,read,used
+lng-terminals export,--zz-misspelled-option,added,refused (exit 2),refused
+lng-terminals pipeline,output_dir,inspected,read,used
+lng-terminals pipeline,refresh_mode,inspected,read,used
+lng-terminals pipeline,verbose,inspected,read,used
+lng-terminals pipeline,--zz-misspelled-option,added,refused (exit 2),refused
+lng-terminals process,refresh_mode,inspected,read,used
+lng-terminals process,verbose,inspected,read,used
+lng-terminals process,--zz-misspelled-option,added,refused (exit 2),refused
+lng-terminals report,output_dir,inspected,read,used
+lng-terminals report,refresh_mode,inspected,read,used
+lng-terminals report,verbose,inspected,read,used
+lng-terminals report,--zz-misspelled-option,added,refused (exit 2),refused
+lower-tertiary comprehensive-report,output_dir,inspected,read,used
+lower-tertiary comprehensive-report,--zz-misspelled-option,added,refused (exit 2),refused
+lower-tertiary portfolio-analytics,output_dir,inspected,read,used
+lower-tertiary portfolio-analytics,output_html,inspected,read,used
+lower-tertiary portfolio-analytics,section,inspected,read,used
+lower-tertiary portfolio-analytics,--zz-misspelled-option,added,refused (exit 2),refused
+lower-tertiary portfolio-economics,output_csv,inspected,read,used
+lower-tertiary portfolio-economics,output_html,inspected,read,used
+lower-tertiary portfolio-economics,discount_rate,inspected,read,used
+lower-tertiary portfolio-economics,oil_price,inspected,read,used
+lower-tertiary portfolio-economics,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety analyze,incident_type,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety analyze,region,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety analyze,output,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety analyze,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety db init,force,inspected,read,used
+marine-safety db init,db_url,inspected,read,used
+marine-safety db init,dev_mode,inspected,read,used
+marine-safety db init,dry_run,inspected,read,used
+marine-safety db init,verbose,inspected,read,used
+marine-safety db init,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety db migrate,target_version,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety db migrate,dry_run,inspected,read,used
+marine-safety db migrate,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety export,export_format,inspected,read,used
+marine-safety export,output,inspected,read,used
+marine-safety export,source,inspected,read,used
+marine-safety export,start_date,inspected,read,used
+marine-safety export,end_date,inspected,read,used
+marine-safety export,limit,inspected,read,used
+marine-safety export,verbose,inspected,read,used
+marine-safety export,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety info,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety scrape maib,start_year,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape maib,end_year,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape maib,output,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape maib,verbose,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape maib,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety scrape ntsb,start_year,inspected,read,used
+marine-safety scrape ntsb,end_year,inspected,read,used
+marine-safety scrape ntsb,output,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape ntsb,verbose,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+marine-safety scrape ntsb,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety scrape uscg,start_year,inspected,read,used
+marine-safety scrape uscg,end_year,inspected,read,used
+marine-safety scrape uscg,output,inspected,read,used
+marine-safety scrape uscg,checkpoint_dir,inspected,read,used
+marine-safety scrape uscg,no_resume,inspected,read,used
+marine-safety scrape uscg,verbose,inspected,read,used
+marine-safety scrape uscg,--zz-misspelled-option,added,refused (exit 2),refused
+marine-safety stats,source,inspected,read,used
+marine-safety stats,verbose,inspected,read,used
+marine-safety stats,--zz-misspelled-option,added,refused (exit 2),refused
+metocean cache cleanup,--zz-misspelled-option,added,refused (exit 2),refused
+metocean cache clear,source,inspected,read,used
+metocean cache clear,confirm,inspected,read,used
+metocean cache clear,--zz-misspelled-option,added,refused (exit 2),refused
+metocean cache status,--zz-misspelled-option,added,refused (exit 2),refused
+metocean db init,force,inspected,read,used
+metocean db init,--zz-misspelled-option,added,refused (exit 2),refused
+metocean db status,--zz-misspelled-option,added,refused (exit 2),refused
+metocean export csv,output,inspected,read,used
+metocean export csv,station,inspected,read,used
+metocean export csv,source,inspected,read,used
+metocean export csv,start,inspected,read,used
+metocean export csv,end,inspected,read,used
+metocean export csv,--zz-misspelled-option,added,refused (exit 2),refused
+metocean export json,output,inspected,read,used
+metocean export json,station,inspected,read,used
+metocean export json,source,inspected,read,used
+metocean export json,start,inspected,read,used
+metocean export json,end,inspected,read,used
+metocean export json,--zz-misspelled-option,added,refused (exit 2),refused
+metocean export netcdf,output,inspected,never read by the command,fixed: the command exits 1 and says nothing was written (PRO-103)
+metocean export netcdf,station,inspected,never read by the command,fixed: the command exits 1 and says nothing was written (PRO-103)
+metocean export netcdf,source,inspected,never read by the command,fixed: the command exits 1 and says nothing was written (PRO-103)
+metocean export netcdf,start,inspected,never read by the command,fixed: the command exits 1 and says nothing was written (PRO-103)
+metocean export netcdf,end,inspected,never read by the command,fixed: the command exits 1 and says nothing was written (PRO-103)
+metocean export netcdf,--zz-misspelled-option,added,refused (exit 2),refused
+metocean fetch coops,station_id,inspected,read,used
+metocean fetch coops,params,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+metocean fetch coops,hours,inspected,read,used
+metocean fetch coops,datum,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+metocean fetch coops,output,inspected,read,used
+metocean fetch coops,--zz-misspelled-option,added,refused (exit 2),refused
+metocean fetch ndbc,station_id,inspected,read,used
+metocean fetch ndbc,params,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+metocean fetch ndbc,hours,inspected,read,used
+metocean fetch ndbc,output,inspected,read,used
+metocean fetch ndbc,--zz-misspelled-option,added,refused (exit 2),refused
+metocean fetch open-meteo,coords,inspected,read,used
+metocean fetch open-meteo,days,inspected,read,used
+metocean fetch open-meteo,params,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+metocean fetch open-meteo,output,inspected,read,used
+metocean fetch open-meteo,--zz-misspelled-option,added,refused (exit 2),refused
+metocean historical,identifier,inspected,read,used
+metocean historical,start_date,inspected,read,used
+metocean historical,end_date,inspected,read,used
+metocean historical,source,inspected,read,used
+metocean historical,output,inspected,read,used
+metocean historical,fuse,inspected,read,used
+metocean historical,--zz-misspelled-option,added,refused (exit 2),refused
+metocean info,--zz-misspelled-option,added,refused (exit 2),refused
+metocean stations info,station_id,inspected,read,used
+metocean stations info,source,inspected,read,used
+metocean stations info,--zz-misspelled-option,added,refused (exit 2),refused
+metocean stations list,source,inspected,read,used
+metocean stations list,region,inspected,read,used
+metocean stations list,active_only,inspected,read,used
+metocean stations list,output,inspected,read,used
+metocean stations list,limit,inspected,read,used
+metocean stations list,--zz-misspelled-option,added,refused (exit 2),refused
+metocean stations search,bbox,inspected,read,used
+metocean stations search,source,inspected,read,used
+metocean stations search,--zz-misspelled-option,added,refused (exit 2),refused
+metocean status,--zz-misspelled-option,added,refused (exit 2),refused
+metocean unified,lat,inspected,read,used
+metocean unified,lon,inspected,read,used
+metocean unified,start,inspected,read,used
+metocean unified,end,inspected,read,used
+metocean unified,parameters,inspected,read,used
+metocean unified,erddap_dataset,inspected,read,used
+metocean unified,erddap_bbox,inspected,read,used
+metocean unified,dashboard,inspected,read,used
+metocean unified,output,inspected,read,used
+metocean unified,--zz-misspelled-option,added,refused (exit 2),refused
+metocean update,config,inspected,read,used
+metocean update,data_root,inspected,read,used
+metocean update,refresh,inspected,read,used
+metocean update,--zz-misspelled-option,added,refused (exit 2),refused
+mexico-cnh download-open-data,data_types,inspected,read,used
+mexico-cnh download-open-data,output,inspected,read,used
+mexico-cnh download-open-data,format,inspected,read,used
+mexico-cnh download-open-data,verbose,inspected,read,used
+mexico-cnh download-open-data,--zz-misspelled-option,added,refused (exit 2),refused
+mexico-cnh scrape,data_types,inspected,read,used
+mexico-cnh scrape,headless,inspected,read,used
+mexico-cnh scrape,output,inspected,read,used
+mexico-cnh scrape,format,inspected,read,used
+mexico-cnh scrape,timeout,inspected,read,used
+mexico-cnh scrape,start_date,inspected,read,used
+mexico-cnh scrape,end_date,inspected,read,used
+mexico-cnh scrape,verbose,inspected,read,used
+mexico-cnh scrape,--zz-misspelled-option,added,refused (exit 2),refused
+mexico-cnh status,data_path,inspected,read,used
+mexico-cnh status,check_selenium,inspected,read,used
+mexico-cnh status,verbose,inspected,read,used
+mexico-cnh status,--zz-misspelled-option,added,refused (exit 2),refused
+mexico-cnh validate-clave,clave,inspected,read,used
+mexico-cnh validate-clave,verbose,inspected,read,used
+mexico-cnh validate-clave,--zz-misspelled-option,added,refused (exit 2),refused
+safety-analysis classify,data,inspected,read,used
+safety-analysis classify,model,inspected,read,used
+safety-analysis classify,classifier,inspected,read,used
+safety-analysis classify,train,inspected,read,used
+safety-analysis classify,output,inspected,read,used
+safety-analysis classify,verbose,inspected,read,used
+safety-analysis classify,--zz-misspelled-option,added,refused (exit 2),refused
+safety-analysis correlate,observations,inspected,read,used
+safety-analysis correlate,incidents,inspected,read,used
+safety-analysis correlate,max_lag,inspected,read,used
+safety-analysis correlate,output,inspected,read,used
+safety-analysis correlate,verbose,inspected,read,used
+safety-analysis correlate,--zz-misspelled-option,added,refused (exit 2),refused
+safety-analysis load,observations,inspected,read,used
+safety-analysis load,incidents,inspected,read,used
+safety-analysis load,schema,inspected,read,used
+safety-analysis load,output,inspected,read,used
+safety-analysis load,verbose,inspected,read,used
+safety-analysis load,--zz-misspelled-option,added,refused (exit 2),refused
+safety-analysis report,data,inspected,read,used
+safety-analysis report,report_type,inspected,read,used
+safety-analysis report,output,inspected,read,used
+safety-analysis report,fmt,inspected,read,used
+safety-analysis report,verbose,inspected,read,used
+safety-analysis report,--zz-misspelled-option,added,refused (exit 2),refused
+safety-analysis status,--zz-misspelled-option,added,refused (exit 2),refused
+sodir analyze,field,inspected,read,used
+sodir analyze,analysis_type,inspected,read,used
+sodir analyze,include_npv,inspected,read,used
+sodir analyze,include_forecast,inspected,read,used
+sodir analyze,oil_price,inspected,read,used
+sodir analyze,discount_rate,inspected,read,used
+sodir analyze,output,inspected,read,used
+sodir analyze,data_path,inspected,read,used
+sodir analyze,verbose,inspected,read,used
+sodir analyze,--zz-misspelled-option,added,refused (exit 2),refused
+sodir clear-cache,confirm,inspected,read,used
+sodir clear-cache,--zz-misspelled-option,added,refused (exit 2),refused
+sodir collect,types,inspected,read,used
+sodir collect,output,inspected,read,used
+sodir collect,format,inspected,read,used
+sodir collect,rate_limit,inspected,read,used
+sodir collect,cache_ttl,inspected,read,used
+sodir collect,no_cache,inspected,read,used
+sodir collect,verbose,inspected,read,used
+sodir collect,--zz-misspelled-option,added,refused (exit 2),refused
+sodir status,data_path,inspected,read,used
+sodir status,verbose,inspected,read,used
+sodir status,--zz-misspelled-option,added,refused (exit 2),refused
+status,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc analyze,district,inspected,read,used
+texas-rrc analyze,county,inspected,read,used
+texas-rrc analyze,operator,inspected,read,used
+texas-rrc analyze,include_economics,inspected,read,used
+texas-rrc analyze,output,inspected,read,used
+texas-rrc analyze,data_path,inspected,read,used
+texas-rrc analyze,verbose,inspected,read,used
+texas-rrc analyze,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-field-architecture-dossiers,root,inspected,read,used
+texas-rrc build-field-architecture-dossiers,output_root,inspected,read,used
+texas-rrc build-field-architecture-dossiers,dry_run,inspected,read,used
+texas-rrc build-field-architecture-dossiers,require_sources,inspected,read,used
+texas-rrc build-field-architecture-dossiers,allow_non_ace_output,inspected,read,used
+texas-rrc build-field-architecture-dossiers,max_fields,inspected,read,used
+texas-rrc build-field-architecture-dossiers,class_coverage_limit,inspected,read,used
+texas-rrc build-field-architecture-dossiers,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-field-architecture-portfolio,root,inspected,read,used
+texas-rrc build-field-architecture-portfolio,output_root,inspected,read,used
+texas-rrc build-field-architecture-portfolio,dry_run,inspected,read,used
+texas-rrc build-field-architecture-portfolio,require_sources,inspected,read,used
+texas-rrc build-field-architecture-portfolio,allow_non_ace_output,inspected,read,used
+texas-rrc build-field-architecture-portfolio,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-field-development-metrics,root,inspected,read,used
+texas-rrc build-field-development-metrics,output_root,inspected,read,used
+texas-rrc build-field-development-metrics,dry_run,inspected,read,used
+texas-rrc build-field-development-metrics,require_sources,inspected,read,used
+texas-rrc build-field-development-metrics,build_missing_lifecycle,inspected,read,used
+texas-rrc build-field-development-metrics,build_missing_production,inspected,read,used
+texas-rrc build-field-development-metrics,allow_non_ace_output,inspected,read,used
+texas-rrc build-field-development-metrics,chunksize,inspected,read,used
+texas-rrc build-field-development-metrics,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-field-opportunities,root,inspected,read,used
+texas-rrc build-field-opportunities,output_root,inspected,read,used
+texas-rrc build-field-opportunities,dry_run,inspected,read,used
+texas-rrc build-field-opportunities,require_sources,inspected,read,used
+texas-rrc build-field-opportunities,allow_non_ace_output,inspected,read,used
+texas-rrc build-field-opportunities,max_fields,inspected,read,used
+texas-rrc build-field-opportunities,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-infrastructure-access-metrics,root,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,output_root,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,refresh_gis,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,require_sources,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,dry_run,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,nearby_radius_miles,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,allow_non_ace_output,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,rows_per_page,inspected,read,used
+texas-rrc build-infrastructure-access-metrics,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-pressure-observations,raw_root,inspected,read,used
+texas-rrc build-pressure-observations,output_root,inspected,read,used
+texas-rrc build-pressure-observations,dry_run,inspected,read,used
+texas-rrc build-pressure-observations,require_sources,inspected,read,used
+texas-rrc build-pressure-observations,allow_non_ace_output,inspected,read,used
+texas-rrc build-pressure-observations,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc build-production-atlas,raw_root,inspected,read,used
+texas-rrc build-production-atlas,output_root,inspected,read,used
+texas-rrc build-production-atlas,dry_run,inspected,read,used
+texas-rrc build-production-atlas,require_sources,inspected,read,used
+texas-rrc build-production-atlas,allow_non_ace_output,inspected,read,used
+texas-rrc build-production-atlas,chunksize,inspected,read,used
+texas-rrc build-production-atlas,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc collect,data_types,inspected,read,used
+texas-rrc collect,districts,inspected,read,used
+texas-rrc collect,output,inspected,read,used
+texas-rrc collect,format,inspected,read,used
+texas-rrc collect,start_date,inspected,read,used
+texas-rrc collect,end_date,inspected,read,used
+texas-rrc collect,verbose,inspected,read,used
+texas-rrc collect,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc normalize-lifecycle,raw_root,inspected,read,used
+texas-rrc normalize-lifecycle,output_root,inspected,read,used
+texas-rrc normalize-lifecycle,dry_run,inspected,read,used
+texas-rrc normalize-lifecycle,require_sources,inspected,read,used
+texas-rrc normalize-lifecycle,allow_non_ace_output,inspected,read,used
+texas-rrc normalize-lifecycle,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc publish-field-atlas-reports,root,inspected,read,used
+texas-rrc publish-field-atlas-reports,output_root,inspected,read,used
+texas-rrc publish-field-atlas-reports,dry_run,inspected,read,used
+texas-rrc publish-field-atlas-reports,require_sources,inspected,read,used
+texas-rrc publish-field-atlas-reports,allow_non_ace_output,inspected,read,used
+texas-rrc publish-field-atlas-reports,max_fields,inspected,read,used
+texas-rrc publish-field-atlas-reports,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc refresh,source,inspected,read,used
+texas-rrc refresh,all_sources,inspected,read,used
+texas-rrc refresh,dry_run,inspected,read,used
+texas-rrc refresh,list_sources,inspected,read,used
+texas-rrc refresh,output_root,inspected,read,used
+texas-rrc refresh,since_date,inspected,read,used
+texas-rrc refresh,through_date,inspected,read,used
+texas-rrc refresh,selection,inspected,read,used
+texas-rrc refresh,rows_per_page,inspected,read,used
+texas-rrc refresh,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc status,data_path,inspected,read,used
+texas-rrc status,verbose,inspected,read,used
+texas-rrc status,--zz-misspelled-option,added,refused (exit 2),refused
+texas-rrc validate-api,api_number,inspected,read,used
+texas-rrc validate-api,verbose,inspected,read,used
+texas-rrc validate-api,--zz-misspelled-option,added,refused (exit 2),refused
+version,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models batch-convert,directory,inspected,read,used
+vessel-hull-models batch-convert,output_dir,inspected,read,used
+vessel-hull-models batch-convert,recursive,inspected,read,used
+vessel-hull-models batch-convert,obj,inspected,read,used
+vessel-hull-models batch-convert,msh,inspected,read,used
+vessel-hull-models batch-convert,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models compare,files,inspected,read,used
+vessel-hull-models compare,output,inspected,read,used
+vessel-hull-models compare,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models convert-gdf,file_path,inspected,read,used
+vessel-hull-models convert-gdf,output_dir,inspected,read,used
+vessel-hull-models convert-gdf,obj,inspected,read,used
+vessel-hull-models convert-gdf,msh,inspected,read,used
+vessel-hull-models convert-gdf,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models info,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models list,directory,inspected,read,used
+vessel-hull-models list,vessel_type,inspected,never read by the command,fixed: refused with a message that names it (PRO-103)
+vessel-hull-models list,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models list-gdf,directory,inspected,read,used
+vessel-hull-models list-gdf,recursive,inspected,read,used
+vessel-hull-models list-gdf,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models stats,file_path,inspected,read,used
+vessel-hull-models stats,json_output,inspected,read,used
+vessel-hull-models stats,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models validate,file_path,inspected,read,used
+vessel-hull-models validate,expected_loa,inspected,read,used
+vessel-hull-models validate,expected_beam,inspected,read,used
+vessel-hull-models validate,expected_depth,inspected,read,used
+vessel-hull-models validate,tolerance,inspected,read,used
+vessel-hull-models validate,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models validate-gdf,file_path,inspected,read,used
+vessel-hull-models validate-gdf,--zz-misspelled-option,added,refused (exit 2),refused
+vessel-hull-models visualize,file_path,inspected,read,used
+vessel-hull-models visualize,output,inspected,read,used
+vessel-hull-models visualize,title,inspected,read,used
+vessel-hull-models visualize,color_by,inspected,read,used
+vessel-hull-models visualize,show_waterline,inspected,read,used
+vessel-hull-models visualize,show_dimensions,inspected,read,used
+vessel-hull-models visualize,open_browser,inspected,read,used
+vessel-hull-models visualize,--zz-misspelled-option,added,refused (exit 2),refused
+well-dashboard,--zz-misspelled-option,added,refused (exit 2),refused

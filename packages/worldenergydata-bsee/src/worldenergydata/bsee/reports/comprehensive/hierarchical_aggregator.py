@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, Optional
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 from .data_loader_enhanced import HierarchicalDataLoader
 from .models import Block, Field, Lease, Well
 
@@ -46,7 +48,7 @@ class CostStructure:
     def get_operating_cost(self, oil_bbls: float, gas_mcf: float) -> float:
         """Calculate operating costs"""
         # Convert gas to BOE (6 mcf = 1 BOE)
-        boe = oil_bbls + (gas_mcf / 6)
+        boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING)
         return boe * self.operating_cost_per_bbl
 
     def get_royalties(self, gross_revenue: float) -> float:
@@ -391,7 +393,7 @@ class FieldAggregator(BaseAggregator):
             metrics["avg_revenue_per_lease"] = total_gross_revenue / total_leases
 
         # Calculate BOE (Barrel of Oil Equivalent)
-        boe = total_oil + (total_gas / 6) + total_ngl
+        boe = total_oil + (total_gas / MCF_PER_BOE_REPORTING) + total_ngl
         metrics["total_boe"] = boe
 
         return metrics
@@ -490,7 +492,7 @@ class BlockAggregator(BaseAggregator):
             metrics["avg_revenue_per_well"] = total_gross_revenue / total_wells
 
         # Calculate BOE
-        boe = total_oil + (total_gas / 6) + total_ngl
+        boe = total_oil + (total_gas / MCF_PER_BOE_REPORTING) + total_ngl
         metrics["total_boe"] = boe
 
         # Identify top performers
@@ -690,7 +692,7 @@ class HierarchicalAggregator:
             "total_oil_bbls": total_oil,
             "total_gas_mcf": total_gas,
             "total_water_bbls": total_water,
-            "total_boe": total_oil + (total_gas / 6),
+            "total_boe": total_oil + (total_gas / MCF_PER_BOE_REPORTING),
             "total_gross_revenue": total_revenue,
             "total_costs": total_costs,
             "total_net_income": total_net_income,

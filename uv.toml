@@ -1,6 +1,8 @@
 # UV Configuration
 python-preference = "managed"
 compile-bytecode = true
+# Withdrawn from PyPI for a security fault; same line and reason in pyproject.toml.
+override-dependencies = ["wkhtmltopdf ; python_version < '0'"]
 
 [pip]
 index-url = "https://pypi.org/simple"

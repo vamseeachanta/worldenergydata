@@ -25,6 +25,7 @@ def test_metadata_inventory_checks_every_input_module(tmp_path, monkeypatch):
         "import argparse\nfrom pathlib import Path\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--output-root', type=Path)\n"
+        "parser.add_argument('--external-data-root', type=Path)\n"
         "root = parser.parse_args().output_root / 'data/modules/present'\n"
         "root.mkdir(parents=True)\n"
         "(root / '_metadata.json').write_text('{}', encoding='utf-8')\n",
@@ -62,6 +63,7 @@ def _child_environment():
         "GIT_COMMON_DIR",
         "GIT_INDEX_FILE",
         "PYTEST_ADDOPTS",
+        "COVERAGE_FILE",
         # Each child pytest session establishes its own worker identity.
         "PYTEST_XDIST_TESTRUNUID",
         "PYTEST_XDIST_WORKER",
@@ -112,6 +114,16 @@ def _session(root, tmp_path, *options, bindings=None):
     """Run the copied repository hooks inside the fixture repository."""
     env = _child_environment()
     env.update(bindings or {})
+    # Each disposable test project only needs the plugin under test. Avoid
+    # importing the entire development environment in every child session.
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    plugins = []
+    if "-n" in options:
+        plugins.extend(["-p", "xdist.plugin"])
+    if any(option.startswith("--cov=") for option in options):
+        plugins.extend(["-p", "pytest_cov.plugin"])
+    if any(option.startswith("--benchmark-json=") for option in options):
+        plugins.extend(["-p", "pytest_benchmark.plugin"])
     return subprocess.run(
         [
             sys.executable,
@@ -121,6 +133,7 @@ def _session(root, tmp_path, *options, bindings=None):
             "-p",
             "no:cacheprovider",
             "--basetemp=" + str(tmp_path / "run-temp"),
+            *plugins,
             *options,
         ],
         cwd=root,
@@ -303,10 +316,14 @@ def test_guard_accepts_declared_junit_file(tmp_path):
         (None, None),
     ],
 )
-def test_guard_accepts_declared_coverage_output(tmp_path, kind, destination):
+def test_guard_accepts_declared_coverage_output(
+    tmp_path, kind, destination, monkeypatch
+):
     """Coverage file and directory destinations, plus data, are session outputs."""
     pytest.importorskip("pytest_cov", reason="Coverage integration requires pytest-cov")
     root = _fixture_repository(tmp_path, "assert True")
+    # Even a caller running with coverage must leave the child its own database.
+    monkeypatch.setenv("COVERAGE_FILE", str(tmp_path / "parent.coverage"))
     options = ["--cov=test_sample"]
     if kind is not None:
         options.append(f"--cov-report={kind}:{destination}")
@@ -492,6 +509,7 @@ def test_metadata_generator_runs_once_per_class(tmp_path):
         "import argparse, json\nfrom pathlib import Path\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--output-root', type=Path)\n"
+        "parser.add_argument('--external-data-root', type=Path)\n"
         "root = parser.parse_args().output_root / 'data/modules/sample'\n"
         "root.mkdir(parents=True, exist_ok=True)\n"
         f"counter = Path({str(counter)!r})\n"

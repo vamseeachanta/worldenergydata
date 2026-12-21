@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,6 +22,7 @@ class _Item:
     """The parts of a pytest item that the collection hook reads."""
 
     def __init__(self, name, *markers):
+        self.keywords = set(markers)
         self.nodeid = f"tests/unit/fake/test_fake.py::{name}"
         self.markers = [getattr(pytest.mark, marker) for marker in markers]
 
@@ -54,16 +56,23 @@ def _collect(monkeypatch, fast_gate=False, nightly=False):
         "currency": _Item("test_currency", "artifact_currency"),
         "over_one_second": _Item("test_over_one_second", "slow"),
     }
+    # A nested conftest receives *all* items when its directory is collected.
+    from tests.unit.marine_safety.analysis import conftest as marine
+
+    marine.pytest_collection_modifyitems(
+        config=SimpleNamespace(getoption=lambda option: False),
+        items=list(items.values()),
+    )
     conftest.pytest_collection_modifyitems(config=None, items=list(items.values()))
     return {name: item.skip_reason() for name, item in items.items()}
 
 
-def test_fast_gate_skips_network_slow_and_currency_tests(monkeypatch):
+def test_fast_gate_checks_currency_and_skips_network_and_nightly_tests(monkeypatch):
     reasons = _collect(monkeypatch, fast_gate=True)
     assert reasons["plain"] is None
     assert "network test" in reasons["network"]
     assert "slow test" in reasons["slow"]
-    assert "artifact currency" in reasons["currency"]
+    assert reasons["currency"] is None
     assert reasons["over_one_second"] is None
 
 

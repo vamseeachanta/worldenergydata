@@ -12,7 +12,24 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.reports._verdicts import (
+    coverage,
+    fmt_irr_percent,
+    fmt_payback_years,
+)
+
 logger = logging.getLogger(__name__)
+
+_NO_DATA = "no data"
+
+
+def _cell(value, spec: str) -> str:
+    """Format a table cell; a missing value reads 'no data', never blank or 'nan'."""
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return _NO_DATA
+    if isinstance(value, str):
+        return value if value.strip() else _NO_DATA
+    return format(value, spec)
 
 
 class AllFieldsReport:
@@ -101,9 +118,22 @@ class AllFieldsReport:
         total_gas = self._df["CUM_GAS_BCF"].sum() if not self._df.empty else 0
         n_eras = self._df["GEOLOGICAL_ERA"].nunique() if not self._df.empty else 0
 
+        def _over(column: str, reason: str = "without data") -> str:
+            # A total that leaves rows out says how many (PRO-123).
+            counted = int(self._df[column].notna().sum()) if column in self._df else 0
+            if counted == n_fields:
+                return ""
+            return f" ({coverage(counted, n_fields, 'fields', reason)})"
+
         lines.append(f"- **Total fields analyzed**: {n_fields}")
-        lines.append(f"- **Cumulative oil production**: {total_oil:,.1f} MMBBL")
-        lines.append(f"- **Cumulative gas production**: {total_gas:,.1f} BCF")
+        lines.append(
+            f"- **Cumulative oil production**: {total_oil:,.1f} MMBBL"
+            f"{_over('CUM_OIL_MMBBL') if n_fields else ''}"
+        )
+        lines.append(
+            f"- **Cumulative gas production**: {total_gas:,.1f} BCF"
+            f"{_over('CUM_GAS_BCF') if n_fields else ''}"
+        )
         lines.append(f"- **Geological eras represented**: {n_eras}")
         has_rev = not self._df.empty and "GROSS_OIL_REVENUE_MM_USD" in self._df.columns
         if has_rev:
@@ -111,12 +141,13 @@ class AllFieldsReport:
             n_with_rev = int(self._df["GROSS_OIL_REVENUE_MM_USD"].notna().sum())
             lines.append(
                 f"- **Gross oil revenue (pre-royalty, pre-cost, oil only)**: "
-                f"${total_rev:,.0f} MM across {n_with_rev} fields"
+                f"${total_rev:,.0f} MM across "
+                f"{coverage(n_with_rev, n_fields, 'fields', 'without priced oil')}"
             )
             lines.append(
                 "  - *Monthly oil production x real monthly WTI; topline "
                 "revenue only (no royalty/opex/capex). Fields without "
-                "priced production are left blank, not zeroed.*"
+                "priced production read 'no data', not zero.*"
             )
         has_gas_rev = (
             not self._df.empty and "GROSS_GAS_REVENUE_MM_USD" in self._df.columns
@@ -126,13 +157,14 @@ class AllFieldsReport:
             n_with_gas_rev = int(self._df["GROSS_GAS_REVENUE_MM_USD"].notna().sum())
             lines.append(
                 f"- **Gross gas revenue (pre-royalty, pre-cost, gas only)**: "
-                f"${total_gas_rev:,.0f} MM across {n_with_gas_rev} fields"
+                f"${total_gas_rev:,.0f} MM across "
+                f"{coverage(n_with_gas_rev, n_fields, 'fields', 'without priced gas')}"
             )
             lines.append(
                 "  - *Monthly gas production x real monthly Henry Hub; gas "
                 "valued at Henry Hub x 1.037 MMBtu/Mcf; gas pre-1997 unpriced "
                 "(deck starts 1997). Topline only (no royalty/opex/capex). "
-                "Fields without priced gas are left blank, not zeroed.*"
+                "Fields without priced gas read 'no data', not zero.*"
             )
         has_total_rev = (
             not self._df.empty and "GROSS_TOTAL_REVENUE_MM_USD" in self._df.columns
@@ -143,12 +175,12 @@ class AllFieldsReport:
             lines.append(
                 f"- **Gross total revenue (oil + gas, pre-royalty, "
                 f"pre-cost)**: ${total_rev_all:,.0f} MM across "
-                f"{n_with_total} fields"
+                f"{coverage(n_with_total, n_fields, 'fields', 'without priced oil')}"
             )
             lines.append(
                 "  - *Sum of gross oil + gross gas revenue (gas null treated "
-                "as 0 where oil is present); fields with no priced oil are "
-                "left blank. Topline only.*"
+                "as 0 where oil is present); fields with no priced oil read "
+                "'no data'. Topline only.*"
             )
         has_decom = not self._df.empty and "DECOM_P50_MM_USD" in self._df.columns
         if has_decom:
@@ -158,14 +190,14 @@ class AllFieldsReport:
             lines.append(
                 f"- **Decommissioning liability (BSEE estimate, P50/P90)**: "
                 f"${decom_p50:,.0f} MM / ${decom_p90:,.0f} MM across "
-                f"{n_with_decom} fields"
+                f"{coverage(n_with_decom, n_fields, 'fields', 'without an estimate')}"
             )
             lines.append(
                 "  - *Future abandonment liability; BSEE-provided P50/P70/P90 "
                 "estimates (their own uncertainty bands), summed across cost "
                 "categories per lease and rolled up to field. Covers only "
                 "leases with a decom estimate that map to a producing field, "
-                "not all fields; fields without an estimate are left blank.*"
+                "not all fields; fields without an estimate read 'no data'.*"
             )
         has_netback = (
             not self._df.empty
@@ -177,7 +209,7 @@ class AllFieldsReport:
             lines.append(
                 f"- **Netback sensitivity (oil; SENSITIVITY, not NPV)**: "
                 f"basin net revenue after royalty ${net_total:,.0f} MM across "
-                f"{n_with_net} fields"
+                f"{coverage(n_with_net, n_fields, 'fields', 'without priced oil')}"
             )
             lines.append(
                 "  - *Royalty 18.75% assumed (deepwater default, not a "
@@ -250,30 +282,22 @@ class AllFieldsReport:
                 )
                 for _, row in top.iterrows():
                     name = row.get("FIELD_NAME", row.get("FIELD_CODE", ""))
-                    era = row.get("GEOLOGICAL_ERA", "")
-                    oil = row.get("CUM_OIL_MMBBL", 0)
-                    gas = row.get("CUM_GAS_BCF", 0)
-                    wells = int(row.get("WELL_COUNT", 0))
-                    first = row.get("FIRST_PRODUCTION", "")
-                    wd = row.get("WATER_DEPTH_AVG", "")
-                    wd_str = f"{wd:,.0f}" if pd.notna(wd) else ""
-                    rpw = row.get("REC_PER_WELL_MMBBL", None)
-                    rpw_str = f"{rpw:,.3f}" if pd.notna(rpw) else ""
-                    bpw = row.get("AVG_BOPD_PER_WELL", None)
-                    bpw_str = f"{bpw:,.0f}" if pd.notna(bpw) else ""
-                    rev = row.get("GROSS_OIL_REVENUE_MM_USD", None)
-                    rev_str = f"{rev:,.0f}" if pd.notna(rev) else ""
-                    tot = row.get("GROSS_TOTAL_REVENUE_MM_USD", None)
-                    tot_str = f"{tot:,.0f}" if pd.notna(tot) else ""
-                    dec = row.get("DECOM_P50_MM_USD", None)
-                    dec_str = f"{dec:,.0f}" if pd.notna(dec) else ""
-                    be = row.get("BREAKEVEN_OPEX_USD_BBL", None)
-                    be_str = f"{be:,.2f}" if pd.notna(be) else ""
-                    lines.append(
-                        f"| {name} | {era} | {oil:,.1f} | {gas:,.1f} | {wells} "
-                        f"| {rpw_str} | {bpw_str} | {first} | {wd_str} "
-                        f"| {rev_str} | {tot_str} | {dec_str} | {be_str} |"
-                    )
+                    cells = [
+                        _cell(name, ""),
+                        _cell(row.get("GEOLOGICAL_ERA"), ""),
+                        _cell(row.get("CUM_OIL_MMBBL"), ",.1f"),
+                        _cell(row.get("CUM_GAS_BCF"), ",.1f"),
+                        _cell(row.get("WELL_COUNT"), ",.0f"),
+                        _cell(row.get("REC_PER_WELL_MMBBL"), ",.3f"),
+                        _cell(row.get("AVG_BOPD_PER_WELL"), ",.0f"),
+                        _cell(row.get("FIRST_PRODUCTION"), ""),
+                        _cell(row.get("WATER_DEPTH_AVG"), ",.0f"),
+                        _cell(row.get("GROSS_OIL_REVENUE_MM_USD"), ",.0f"),
+                        _cell(row.get("GROSS_TOTAL_REVENUE_MM_USD"), ",.0f"),
+                        _cell(row.get("DECOM_P50_MM_USD"), ",.0f"),
+                        _cell(row.get("BREAKEVEN_OPEX_USD_BBL"), ",.2f"),
+                    ]
+                    lines.append("| " + " | ".join(cells) + " |")
                 lines.append("")
 
             # Tier 2 Financial Summary
@@ -281,14 +305,21 @@ class AllFieldsReport:
             if not tier2.empty:
                 lines.append("## Lower Tertiary Financial Summary")
                 lines.append("")
+                lines.append(
+                    "NPV10 is listed for "
+                    f"{coverage(len(tier2), n_fields, 'fields', 'without an NPV10')}."
+                )
+                lines.append("")
                 lines.append("| Field | NPV10 ($MM) | IRR (%) | Payback (yrs) |")
                 lines.append("|-------|-------------|---------|---------------|")
                 for _, row in tier2.iterrows():
                     name = row.get("FIELD_NAME", row.get("FIELD_CODE", ""))
-                    npv = row.get("NPV10_MM_USD", 0)
-                    irr = row.get("IRR_PCT", 0)
-                    payback = row.get("PAYBACK_YRS", "")
-                    lines.append(f"| {name} | {npv:,.0f} | {irr:.1f} | {payback} |")
+                    npv = row.get("NPV10_MM_USD")
+                    irr = fmt_irr_percent(row.get("IRR_PCT"))
+                    payback = fmt_payback_years(row.get("PAYBACK_YRS"), unit="")
+                    lines.append(
+                        f"| {name} | {_cell(npv, ',.0f')} | {irr} | {payback} |"
+                    )
                 lines.append("")
 
         output_path.write_text("\n".join(lines))

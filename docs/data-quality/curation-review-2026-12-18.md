@@ -11,6 +11,15 @@ Most of the data can be used: 63 of 102 graded datasets are A or B. **Do not use
 
 One row can cover several files that share a source and a fault. One more row, the withheld asset tables, has no grade because the data is not here.
 
+## Changes since the review
+
+**19 December 2026, #2343.** The two subsea component tables graded D are repaired or empty, so 5 graded D remain from this review unless another fix is noted on its issue.
+
+- `subsea/curated/mooring_components.csv`: now 360 chain rows, calculated from IACS UR W22 Rev.6 Table 5 and checked against ABS (August 2025) and Lloyd's Register (July 2022). **Regraded A.** The six old chain break loads were 14 to 21% low. Rope, connector and anchor rows are removed: no public source.
+- `subsea/curated/rigid_jumper_specs.csv`: 0 rows. No public document gives a rating with the pipe wall, so there is nothing to grade.
+
+The counts and rows below are as reviewed on 18 December.
+
 ## Top fixes
 
 | | Fix | Issue |
@@ -128,8 +137,8 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | Well intervention reference tables in `bsee` (eight files) | Derived from BSEE records and held fleet lists | Nov 2026 | 8 YAML files | Not profiled (YAML) | Seven of eight have no links or dates | Seven of eight | B | Add links and dates |
 | `vessel_hull_models/` hull shapes | Look like software vendor example files; no licence recorded | May 2026 | 174 files | 81 distinct, 93 exact copies (16.5 MB) | No source address | Loader only | C | #2346 |
 | `vessel_hull_models/csv/rig_hulls/sample_rigs.csv` | Fleet pages, no address | May 2026 | 5 | 4 columns empty | All marked as measured | Loader only | C | #2346 |
-| `subsea/curated/rigid_jumper_specs.csv` | Catalogues named, no address or page | May 2026 | 14 | 10 of 14 ratings are above the pipe's yield pressure | Units documented | Strict xfail | D | #2343 |
-| `subsea/curated/mooring_components.csv` | Catalogues named, no address or page | May 2026 | 14 | All 6 chain break loads are 14 to 21% low | Anchor mass sits in a size column | Yes | D | #2343 |
+| `subsea/curated/rigid_jumper_specs.csv` | Catalogues named, no address or page | May 2026 | 14 | 10 of 14 ratings are above the pipe's yield pressure | Units documented | Strict xfail | D | Emptied 19 Dec, #2343 |
+| `subsea/curated/mooring_components.csv` | Catalogues named, no address or page | May 2026 | 14 | All 6 chain break loads are 14 to 21% low | Anchor mass sits in a size column | Yes | D | Rebuilt 19 Dec, now A, #2343 |
 | `subsea/curated/manifold_suppliers` | Company pages | 21 Jun 2026 | 10 | None; CSV and Parquet agree | Links held | Yes (new) | B | Yearly check |
 
 ### Pipelines, held

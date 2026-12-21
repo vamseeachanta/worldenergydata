@@ -28,6 +28,7 @@ frozen assumption set rather than a sourced, time-varying basis.
 | [`curated/megaprojects_data_center_campuses.csv`](curated/megaprojects_data_center_campuses.csv) | Megaprojects reference class: 104 large AI data center campuses in 21 countries and 4 programmes with stage (pre-FID to operating) and its evidence, capacity, announced capex, cost per MW, builder, power notes and approximate map coordinates; one cited source table. See [scope and gaps](curated/MEGAPROJECTS_DATA_CENTER_CAMPUSES.md). |
 | [`curated/data_center_load_statements.csv`](curated/data_center_load_statements.csv) | Ten quoted IT, facility or compute megawatt statements that do not fit one row of the campus table (part of a site, another scope, or ended). |
 | [`curated/ai_campus_economics_inputs.csv`](curated/ai_campus_economics_inputs.csv) | Cited inputs for the NPV and IRR of a representative 1 GW AI campus, with `ai_campus_economics_sources.csv`. See [basis and gaps](curated/AI_CAMPUS_ECONOMICS.md). |
+| [`curated/ai_campus_operator_cases.csv`](curated/ai_campus_operator_cases.csv) | Derived: return of the same campus with the CoreWeave and Nebius prices and contract lengths, beside the base case. See [the cases](curated/AI_CAMPUS_ECONOMICS.md#the-return-with-other-operators-prices). |
 
 The [project/field crosswalk guide](../../../docs/modules/cost/PROJECT_FIELD_CROSSWALK.md)
 defines join keys, one-to-many links, evidence, limitations and refresh steps.

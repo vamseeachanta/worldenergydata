@@ -14,10 +14,69 @@ from typing import Any, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
+
 from ..district_inputs import NUMERIC_DISTRICT_COLUMNS, require_district_names
 from ..validators import TexasDataValidator
 
 logger = logging.getLogger(__name__)
+
+_BLANK_TOKENS = frozenset({"", "nan", "none", "<na>", "null", "n/a"})
+
+
+def strict_volume_values(values: pd.Series, column: str) -> pd.Series:
+    """Parse a volume column; a blank is missing, unparseable text raises.
+
+    A blank or null cell (or the text ``nan``, ``none``, ``<na>``, ``null``,
+    ``n/a``) is returned as NaN (callers read it as 0.0, as
+    before).  Any other text that is not a number, for example ``"1,234"``
+    (the RRC PDQ layout documents no thousands separator), raises
+    ``ValueError`` naming the column, the count and examples: reading it as
+    0.0 would make the total short by that volume without a message (PRO-140).
+    """
+    text = values.map(lambda v: v.strip() if isinstance(v, str) else v)
+    blank = text.isna() | text.map(
+        lambda v: isinstance(v, str) and v.lower() in _BLANK_TOKENS
+    ).astype(bool)
+    parsed = pd.to_numeric(text.mask(blank), errors="coerce")
+    unparsed = parsed.isna() & ~blank
+    if unparsed.any():
+        examples = ", ".join(repr(v) for v in values[unparsed].head(3))
+        raise ValueError(
+            f"{column} has {int(unparsed.sum())} unparseable value(s) "
+            f"({examples}); totals would omit them"
+        )
+    return parsed
+
+
+def _count_undated(
+    df: pd.DataFrame, key: pd.Series, result: pd.DataFrame, column: str
+) -> pd.DataFrame:
+    """Count the rows a date group-by left out (PRO-140).
+
+    ``groupby`` drops rows whose date key is missing.  They are counted beside
+    the result in ``attrs["dropped_rows"]`` (rows, oil, gas and the reason)
+    with a warning, so the totals are visibly short by that volume.
+    """
+    undated = key.isna()
+    dropped = {"rows": int(undated.sum()), "reason": f"missing {column}"}
+    for volume in ("oil_production", "gas_production"):
+        if volume in df.columns:
+            dropped[volume] = float(
+                pd.to_numeric(df.loc[undated, volume], errors="coerce").sum()
+            )
+    result.attrs["dropped_rows"] = dropped
+    if dropped["rows"]:
+        logger.warning(
+            "Production rows without a %s left out of the totals: %s", column, dropped
+        )
+    return result
+
+
+def _sum_unless_not_evaluated(values: pd.Series) -> float:
+    """Sum a BOE column; one not-evaluated (NaN) member makes the total NaN."""
+    # Records carry None for a not-evaluated BOE; coerce it to NaN first.
+    return pd.to_numeric(values, errors="coerce").sum(skipna=False)
 
 
 class ProductionProcessor:
@@ -32,12 +91,22 @@ class ProductionProcessor:
     - Pandas DataFrame support
     """
 
-    # Unit conversion factors
+    # Unit conversion factors. Each is a decimal prefix change, so its basis
+    # is the unit definition itself.
     UNIT_CONVERSIONS = {
         "mcf_to_mmcf": 0.001,  # MCF to MMCF
         "bbl_to_mbbl": 0.001,  # Barrels to thousand barrels
-        "mcf_to_boe": 0.1714,  # MCF gas to BOE (barrel oil equivalent)
     }
+
+    # PRO-127 (#2515, desk decision): gas volumes are in Mcf. RRC Production
+    # Data Query Dump Manual, OG_LEASE_CYCLE, pp. 12-13, field descriptions
+    # LEASE_GAS_PROD_VOL and LEASE_CSGD_PROD_VOL (cited in
+    # operator_screen/io.py), and the GAS_MCF / CASINGHEAD_GAS_MCF column names.
+    # BOE = oil bbl + gas Mcf / MCF_PER_BOE_REPORTING (6 Mcf/boe, the reporting
+    # convention); every BOE value carries BOE_BASIS_REPORTING beside it. The
+    # earlier 0.1714 boe/Mcf had no recorded basis (PRO-116) and does not
+    # return; against it the gas part of a BOE is 2.76 % lower (1/6 / 0.1714).
+    BOE_BASIS = BOE_BASIS_REPORTING
 
     # Column name mappings for common PDQ formats
     COLUMN_MAPPINGS = {
@@ -159,9 +228,7 @@ class ProductionProcessor:
         ]
         for field in numeric_fields:
             if field in result.columns:
-                result[field] = pd.to_numeric(result[field], errors="coerce").fillna(
-                    0.0
-                )
+                result[field] = strict_volume_values(result[field], field).fillna(0.0)
 
         # Calculate BOE (barrel oil equivalent)
         gas_col = "gas_production" if "gas_production" in result.columns else None
@@ -169,12 +236,14 @@ class ProductionProcessor:
 
         if gas_col and oil_col:
             result["boe_total"] = (
-                result[oil_col] + result[gas_col] * self.UNIT_CONVERSIONS["mcf_to_boe"]
+                result[oil_col] + result[gas_col] / MCF_PER_BOE_REPORTING
             )
         elif oil_col:
             result["boe_total"] = result[oil_col]
         else:
             result["boe_total"] = 0.0
+        result["boe_basis"] = self.BOE_BASIS
+        result.attrs["boe_basis"] = self.BOE_BASIS
 
         # Normalize API numbers if present
         if "api_number" in result.columns:
@@ -350,19 +419,15 @@ class ProductionProcessor:
         ]
         for field in numeric_fields:
             if field in processed and processed[field] is not None:
-                try:
-                    processed[field] = float(processed[field])
-                except (ValueError, TypeError):
-                    processed[field] = 0.0
+                # PRO-140: unparseable text such as "1,234" raises; blank is 0.0.
+                value = strict_volume_values(pd.Series([processed[field]]), field)
+                processed[field] = 0.0 if pd.isna(value[0]) else float(value[0])
 
         # Calculate BOE if gas production exists
         gas_prod = processed.get("gas_production", 0) or 0
         oil_prod = processed.get("oil_production", 0) or 0
-        if gas_prod > 0:
-            boe_from_gas = gas_prod * self.UNIT_CONVERSIONS["mcf_to_boe"]
-            processed["boe_total"] = oil_prod + boe_from_gas
-        else:
-            processed["boe_total"] = oil_prod
+        processed["boe_total"] = oil_prod + gas_prod / MCF_PER_BOE_REPORTING
+        processed["boe_basis"] = self.BOE_BASIS
 
         # Normalize API to 14-digit if present
         if "api_number" in processed:
@@ -433,7 +498,8 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
@@ -442,7 +508,8 @@ class ProductionProcessor:
         if "production_date" not in df.columns:
             return df
 
-        return df.groupby("production_date").agg(agg_cols).reset_index()
+        result = df.groupby("production_date").agg(agg_cols).reset_index()
+        return _count_undated(df, df["production_date"], result, "production_date")
 
     def aggregate_annual(
         self,
@@ -478,13 +545,15 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
         agg_cols = {k: v for k, v in agg_cols.items() if k in df.columns}
 
-        return df.groupby("year").agg(agg_cols).reset_index()
+        result = df.groupby("year").agg(agg_cols).reset_index()
+        return _count_undated(df, df["year"], result, "year")
 
     def aggregate_by_district(
         self,
@@ -514,7 +583,8 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist
@@ -575,7 +645,8 @@ class ProductionProcessor:
             "gas_production": "sum",
             "water_production": "sum",
             "condensate": "sum",
-            "boe_total": "sum",
+            "boe_total": _sum_unless_not_evaluated,
+            "boe_basis": "first",
         }
 
         # Filter to columns that exist

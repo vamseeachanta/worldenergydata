@@ -41,8 +41,9 @@ TABLES = [
         ["activity_id"],
     ),
     ("data/modules/subsea/curated/manifold_suppliers.csv", 10, ["COMPANY"]),
-    ("data/modules/subsea/curated/mooring_components.csv", 14, ["COMPONENT_ID"]),
-    ("data/modules/subsea/curated/rigid_jumper_specs.csv", 14, ["COMPONENT_ID"]),
+    # Rebuilt from the class formula by #2343; jumpers have no public source.
+    ("data/modules/subsea/curated/mooring_components.csv", 360, ["COMPONENT_ID"]),
+    ("data/modules/subsea/curated/rigid_jumper_specs.csv", 0, ["COMPONENT_ID"]),
     (
         "data/modules/wind/irena_offshore_installed_cost_2010_2024.csv",
         15,
@@ -153,8 +154,8 @@ def test_well_table_rows_have_well_numbers():
     assert wells["API_WELL_NUMBER"].notna().all()
 
 
-@pytest.mark.xfail(strict=True, reason="eleven samples share one list of wells")
 def test_bsee_samples_do_not_share_one_list_of_wells():
+    # The ten samples that shared one list were deleted (PRO-132, #2342).
     lists = []
     for path in sorted(CURRENT.glob("*/*.csv")):
         sample = pd.read_csv(path, nrows=100, low_memory=False)
@@ -164,7 +165,6 @@ def test_bsee_samples_do_not_share_one_list_of_wells():
     assert max(lists.count(wells) for wells in lists) <= 2
 
 
-@pytest.mark.xfail(strict=True, reason="ratings above the pipe's own yield pressure")
 def test_rigid_jumper_ratings_stay_below_yield_pressure():
     jumpers = _read("data/modules/subsea/curated/rigid_jumper_specs.csv")
     grade = jumpers["MATERIAL_GRADE"].str.extract(r"(\d+)")[0].astype(float)
@@ -172,9 +172,9 @@ def test_rigid_jumper_ratings_stay_below_yield_pressure():
     assert (jumpers["PRESSURE_RATING_PSI"] < yield_pressure).all()
 
 
-def test_invented_incidents_are_labelled_where_they_are_kept_and_published():
-    folder = MODULES / "marine_safety" / "input"
+def test_invented_incidents_are_labelled_and_nothing_publishes_them():
+    folder = MODULES / "marine_safety" / "synthetic"
     assert "not real" in (folder / "README.md").read_text(encoding="utf-8")
+    # The hurricane mooring infographic built on them was withdrawn (#2344).
     reports = ROOT / "reports" / "modules" / "marketing"
-    for page in reports.glob("hurricane_mooring_risk_avoidance_infographic*.html"):
-        assert "invented sample data" in page.read_text(encoding="utf-8"), page.name
+    assert not list(reports.glob("*hurricane_mooring*"))

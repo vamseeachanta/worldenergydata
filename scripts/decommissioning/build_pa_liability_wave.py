@@ -17,10 +17,11 @@ Outputs (self-contained, no external assets):
     reports/decommissioning/pa_liability_wave.csv
     reports/decommissioning/pa_liability_wave.html
 
-FLAG-DON'T-FAKE: every number below is computed from the source file. Per-well
-WATER_DEPTH is populated for only 100 of 57,281 boreholes, so the depth term of
-the cost model cannot be applied per well; costs are priced at the model's GoM
-P&A base with a documented depth-sensitivity band instead of invented depths.
+FLAG-DON'T-FAKE: every number below is computed from the source file. Since
+the table was rebuilt from BSEE's borehole file (#2386), WATER_DEPTH is populated
+for most boreholes, but this report does not yet apply the cost model's depth
+term per well: costs are priced at the model's GoM P&A base with a documented
+depth-sensitivity band (PRO-132, #2342).
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ OUT_CSV = PROJECT_ROOT / "reports" / "decommissioning" / "pa_liability_wave.csv"
 OUT_HTML = PROJECT_ROOT / "reports" / "decommissioning" / "pa_liability_wave.html"
 
 FT_PER_M = 3.280839895
+DEEPWATER_FT = 1000.0  # BOEM deepwater threshold, water depth 1,000 ft or more
 
 # Tiers of the forward P&A liability (boreholes NOT yet permanently plugged).
 FORWARD_TIERS = {
@@ -89,8 +91,10 @@ def main() -> None:
     base = est.estimate("well_p_and_a", water_depth_m=0, region="gom")
     shelf = est.estimate("well_p_and_a", water_depth_m=60, region="gom")  # ~200 ft
     shelf_edge = est.estimate("well_p_and_a", water_depth_m=200, region="gom")
-    # Deepwater reference = median of the boreholes that DO carry a depth (n=100)
-    dw_med_ft = float(wd_ft.dropna().median())
+    # Deepwater reference = median depth of the boreholes in deep water, which
+    # BOEM counts from 1,000 ft. Before #2386 only 100 rows carried a depth and
+    # their median was used; over the rebuilt table that median is a shelf depth.
+    dw_med_ft = float(wd_ft[wd_ft >= DEEPWATER_FT].median())
     dw_med_m = dw_med_ft / FT_PER_M
     deep = est.estimate("well_p_and_a", water_depth_m=dw_med_m, region="gom")
     per_well_base = base.estimated_cost_musd  # 8.0 MUSD floor (depth term = 0)
@@ -153,7 +157,8 @@ def main() -> None:
             f"# per-well GoM P&A cost (model well_p_and_a, region gom): base ${per_well_base}M"
             f" (depth term=0); shelf ~60m ${shelf.estimated_cost_musd}M;"
             f" deepwater ~{dw_med_m:.0f}m ${deep.estimated_cost_musd}M\n"
-            f"# WATER_DEPTH populated for only {n_wd}/{n_total} boreholes -> $ priced at GoM base\n"
+            f"# WATER_DEPTH populated for {n_wd}/{n_total} boreholes; depth term not applied"
+            f" per well -> $ priced at GoM base\n"
         )
     table.to_csv(OUT_CSV, mode="a", index=False)
 
@@ -382,7 +387,7 @@ def render_html(**k) -> str:
       (model confidence: {html.escape(k['deep'].confidence)}). The <b>headline liability range prices the whole
       forward population at the shelf band</b> (${per:.0f}–{k['shelf'].estimated_cost_musd:.0f}M/well), where the
       GoM P&amp;A backlog overwhelmingly sits; the deepwater figure is per-well escalation, not applied to every
-      well (the data does not carry a per-well depth to weight the mix). Cited P&amp;A cost benchmark, not a project quote.
+      well (this page does not weight the mix by per-well depth). Cited P&amp;A cost benchmark, not a project quote.
     </p>
 
     <p class="note"><b>Forward P&amp;A demand context.</b> The
@@ -403,8 +408,8 @@ def render_html(**k) -> str:
       · TA {scget('TA'):,} · CNL {scget('CNL'):,} · other {scget('DSI')+scget('AST')+scget('DRL')+scget('APD'):,}.
       Sidetrack (<code>ST</code>) and cancelled/permit (<code>CNL</code>/<code>DSI</code>/<code>APD</code>) boreholes are
       excluded from the forward P&amp;A count (not standalone plug units).<br>
-      <b>Data limits.</b> Per-well <code>WATER_DEPTH</code> is populated for only {k['n_wd']:,} of {k['n_total']:,}
-      boreholes, so the cost model's depth term cannot be applied per well; every $ figure is priced at the GoM
+      <b>Data limits.</b> Per-well <code>WATER_DEPTH</code> is populated for {k['n_wd']:,} of {k['n_total']:,}
+      boreholes, but this page does not apply the cost model's depth term per well; every $ figure is priced at the GoM
       P&amp;A base (${per:.0f}M) as a floor, with the shelf-to-deepwater band shown separately. Counts are boreholes,
       not distinct wellbores (a re-entered well may carry multiple status records). "Completed/open" includes active
       producers whose P&amp;A obligation is real but not yet due; the temporarily-abandoned tier is the imminent

@@ -312,7 +312,19 @@ def calculate_severity(fatalities: int, injuries: int, missing: int) -> int:
 
     Returns:
         Severity level (1=minimal, 2=minor, 3=moderate, 4=serious, 5=catastrophic)
+
+    Raises:
+        ValueError: If a count is missing (NaN) or negative. A missing count is
+            not zero: every comparison with NaN is false, so a NaN fatality
+            count would fall through to the injury bands.
     """
+    for name, count in (
+        ("fatalities", fatalities),
+        ("injuries", injuries),
+        ("missing", missing),
+    ):
+        if not (count >= 0):
+            raise ValueError(f"{name} must be a nonnegative count, got {count}")
     total_severe = fatalities + missing
 
     if total_severe >= 10:

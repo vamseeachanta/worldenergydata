@@ -32,7 +32,14 @@ def comparison_report(rows: list[dict[str, str]]) -> str:
     leases = defaultdict(dict)
     for row in rows:
         if row["REGION"] == "GoM" and row["SCOPE"] == "installed":
-            leases[row["ASSET_OR_LEASE"], row["ASSET_CLASS"]][row["PERCENTILE"]] = row
+            bands = leases[row["ASSET_OR_LEASE"], row["ASSET_CLASS"]]
+            # A repeated row would silently replace the first in the means.
+            if row["PERCENTILE"] in bands:
+                raise ValueError(
+                    "Duplicate installed estimate for "
+                    f"{row['ASSET_OR_LEASE']} {row['ASSET_CLASS']} {row['PERCENTILE']}"
+                )
+            bands[row["PERCENTILE"]] = row
 
     groups = defaultdict(list)
     excluded = Counter()

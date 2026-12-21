@@ -62,12 +62,13 @@ class BuckskinAnalyzer:
         well_col = _pick_col(df, ["API_WELL_NUMBER", "API"])
         block_col = _pick_col(df, ["BOTM_BLOCK_NUM", "BLOCK_NUM"])
 
-        cum_oil = float(df[oil_col].sum()) if oil_col else 0.0
-        cum_gas = float(df[gas_col].sum()) if gas_col else 0.0
-        cum_water = float(df[water_col].sum()) if water_col else 0.0
+        # An absent volume column is not reported (None), never zero volume.
+        cum_oil = float(df[oil_col].sum()) if oil_col else None
+        cum_gas = float(df[gas_col].sum()) if gas_col else None
+        cum_water = float(df[water_col].sum()) if water_col else None
 
         # Peak annual rate
-        peak_bopd = 0.0
+        peak_bopd = None
         if oil_col and year_col:
             annual = df.groupby(year_col)[oil_col].sum()
             peak_bopd = float(annual.max()) / 365.0
@@ -87,15 +88,20 @@ class BuckskinAnalyzer:
         if block_col:
             for block_num, block_df in df.groupby(block_col):
                 per_block[int(block_num)] = {
-                    "oil_bbl": float(block_df[oil_col].sum()) if oil_col else 0.0,
-                    "gas_mcf": float(block_df[gas_col].sum()) if gas_col else 0.0,
-                    "water_bbl": float(block_df[water_col].sum()) if water_col else 0.0,
+                    "oil_bbl": float(block_df[oil_col].sum()) if oil_col else None,
+                    "gas_mcf": float(block_df[gas_col].sum()) if gas_col else None,
+                    "water_bbl": (
+                        float(block_df[water_col].sum()) if water_col else None
+                    ),
                 }
 
+        def _scaled(value, factor):
+            return None if value is None else value * factor
+
         return {
-            "cumulative_oil_mmbbl": cum_oil * _BBL_TO_MMBBL,
-            "cumulative_gas_bcf": cum_gas * _MCF_TO_BCF,
-            "cumulative_water_mmbbl": cum_water * _BBL_TO_MMBBL,
+            "cumulative_oil_mmbbl": _scaled(cum_oil, _BBL_TO_MMBBL),
+            "cumulative_gas_bcf": _scaled(cum_gas, _MCF_TO_BCF),
+            "cumulative_water_mmbbl": _scaled(cum_water, _BBL_TO_MMBBL),
             "peak_oil_rate_bopd": peak_bopd,
             "producing_well_count": well_count,
             "first_production_year": first_year,
@@ -105,11 +111,12 @@ class BuckskinAnalyzer:
 
     @staticmethod
     def _empty_production_summary() -> dict[str, Any]:
+        # No production frame: volumes are not reported (None), not zero.
         return {
-            "cumulative_oil_mmbbl": 0.0,
-            "cumulative_gas_bcf": 0.0,
-            "cumulative_water_mmbbl": 0.0,
-            "peak_oil_rate_bopd": 0.0,
+            "cumulative_oil_mmbbl": None,
+            "cumulative_gas_bcf": None,
+            "cumulative_water_mmbbl": None,
+            "peak_oil_rate_bopd": None,
             "producing_well_count": 0,
             "first_production_year": None,
             "last_production_year": None,

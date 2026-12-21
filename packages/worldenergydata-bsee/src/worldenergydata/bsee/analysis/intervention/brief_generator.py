@@ -93,14 +93,24 @@ def _tag(confidence: Optional[str]) -> str:
     return f"[{str(confidence).replace('_', ' ')}]"
 
 
+def _is_missing(value) -> bool:
+    """None or a float NaN: a value that was not evaluated, never zero."""
+    if value is None:
+        return True
+    try:
+        return bool(value != value)  # NaN is the only value unequal to itself.
+    except TypeError:  # pandas NA has no truth value; it is a missing marker.
+        return True
+
+
 def _fmt_share(share) -> str:
-    if share is None:
+    if _is_missing(share):
         return "n/a"
     return f"{float(share) * 100:.1f}%"
 
 
 def _fmt_int(value) -> str:
-    if value is None:
+    if _is_missing(value):
         return "n/a"
     try:
         return f"{int(value):,}"
@@ -110,11 +120,13 @@ def _fmt_int(value) -> str:
 
 def _fmt_usd_m(value) -> str:
     """Render a USD amount as ``$X.XM`` / ``$X.XB``; ``n/a`` for None."""
-    if value is None:
+    if _is_missing(value):
         return "n/a"
     try:
         v = float(value)
     except (TypeError, ValueError):
+        return "n/a"
+    if v != v:
         return "n/a"
     if abs(v) >= 1e9:
         return f"${v / 1e9:.1f}B"
@@ -123,7 +135,7 @@ def _fmt_usd_m(value) -> str:
 
 def _fmt_num(value) -> str:
     """Render a number with thousands separators, keeping a fractional part."""
-    if value is None:
+    if _is_missing(value):
         return "n/a"
     try:
         return f"{float(value):,.0f}"
@@ -132,7 +144,7 @@ def _fmt_num(value) -> str:
 
 
 def _fmt_ratio(value) -> str:
-    if value is None:
+    if _is_missing(value):
         return "n/a"
     try:
         return f"{float(value):.1f}x"
@@ -371,18 +383,41 @@ def _section_planned(planned: dict) -> str:
     projects = planned.get("on_record_projects", [])
     rate = planned.get("analyst_rate", {})
 
-    total_wells = sum(int(p.get("wells", 0) or 0) for p in projects)
+    counted = [p for p in projects if not _is_missing(p.get("wells"))]
+    total_wells = sum(int(p["wells"]) for p in counted)
+    uncounted = len(projects) - len(counted)
+    coverage = (
+        f" over {len(counted)} of {len(projects)} developments; "
+        f"{uncounted} without a well count"
+        if uncounted
+        else ""
+    )
 
     by_year: dict = {}
+    missing_by_year: dict = {}
     for proj in projects:
         year = proj.get("first_oil_year")
-        by_year[year] = by_year.get(year, 0) + int(proj.get("wells", 0) or 0)
+        if _is_missing(proj.get("wells")):
+            missing_by_year[year] = missing_by_year.get(year, 0) + 1
+            by_year.setdefault(year, None)
+            continue
+        by_year[year] = (by_year.get(year) or 0) + int(proj["wells"])
+
+    def _year_cell(year) -> str:
+        wells, missing = by_year[year], missing_by_year.get(year, 0)
+        if wells is None:
+            return "not reported"
+        if missing:
+            noun = "project" if missing == 1 else "projects"
+            return f"{wells} ({missing} {noun} without a well count)"
+        return str(wells)
 
     lines = [
         "## Planned / projected new subsea wells",
         "",
         f"The on-record FID register itemises **{len(projects)} announced US GoM "
-        f"developments** totalling **{total_wells} new subsea wells [on record]** "
+        f"developments** totalling **{total_wells} new subsea wells [on record]**"
+        f"{coverage} "
         "— a FLOOR, since later infill phases are deliberately not itemised. "
         "Trion is excluded (Mexican waters).",
         "",
@@ -392,7 +427,7 @@ def _section_planned(planned: dict) -> str:
         "| --- | ---: |",
     ]
     for year in sorted(by_year, key=lambda y: (y is None, y)):
-        lines.append(f"| {year if year is not None else 'n/a'} | {by_year[year]} |")
+        lines.append(f"| {year if year is not None else 'n/a'} | {_year_cell(year)} |")
 
     lines += [
         "",

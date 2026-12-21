@@ -5,6 +5,7 @@ import pytest
 
 from worldenergydata.fdas.core.financial import (
     FinancialCalculationError,
+    PaybackNotApplicable,
     calculate_all_metrics,
     calculate_irr,
     calculate_npv,
@@ -98,7 +99,7 @@ class TestCalculateNpv:
 
     def test_invalid_discount_rate(self):
         with pytest.raises(FinancialCalculationError, match="Invalid discount rate"):
-            calculate_npv(np.array([-1000, 500]), 1.5)
+            calculate_npv(np.array([-1000, 500]), -1.5)
 
     def test_invalid_period(self):
         with pytest.raises(FinancialCalculationError, match="Invalid period"):
@@ -188,11 +189,12 @@ class TestCalculatePaybackPeriod:
         assert periods == len(cf)
         assert years == np.inf
 
-    def test_immediate_payback(self):
+    def test_no_investment_payback_is_not_applicable(self):
+        # Cumulative 100, 300, 600 is never below zero: nothing to pay back.
+        # This test expected (0, 0.0), an immediate payback (PRO-142).
         cf = np.array([100, 200, 300])
-        periods, years = calculate_payback_period(cf, "monthly")
-        assert periods == 0
-        assert years == 0.0
+        with pytest.raises(PaybackNotApplicable):
+            calculate_payback_period(cf, "monthly")
 
 
 # ---------------------------------------------------------------------------

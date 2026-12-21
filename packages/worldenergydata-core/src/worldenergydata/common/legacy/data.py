@@ -397,6 +397,9 @@ def getClosestIntegerInList(
     list_data: list[int | float], close_value: int | float
 ) -> tuple[int | float, int]:
     list_data_arr = np.asarray(list_data)
+    # argmin() returns the first NaN, so a missing entry or target won the match.
+    if not (np.all(np.isfinite(list_data_arr)) and np.isfinite(close_value)):
+        raise ValueError("list_data and close_value must be finite")
     idx: int = int((np.abs(list_data_arr - close_value)).argmin())
     return list_data_arr[idx], idx
 

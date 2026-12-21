@@ -118,7 +118,16 @@ class TestRendering:
         for fid in EXPECTED_FIELDS:
             assert fid in contents
 
-    @pytest.mark.slow
+    def test_render_all_without_browser(self, tmp_path, report, monkeypatch):
+        from worldenergydata.lower_tertiary import comprehensive_report
+
+        monkeypatch.setattr(comprehensive_report.shutil, "which", lambda name: None)
+        paths = render_all(report, tmp_path)
+        assert set(paths) == {"markdown", "html"}
+        assert all(path.stat().st_size > 1000 for path in paths.values())
+        assert not (tmp_path / "comprehensive_2026.pdf").exists()
+
+    @pytest.mark.nightly_only
     def test_render_all_writes_three_outputs(self, tmp_path, report):
         paths = render_all(report, tmp_path)
         assert {"markdown", "html"} <= set(paths)

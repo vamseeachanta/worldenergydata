@@ -83,6 +83,14 @@ def load_register(path: Optional[Path] = None) -> dict:
     return data
 
 
+def _wells(project: dict) -> int:
+    """Return a project's well count; a negative count reduced the total."""
+    wells = int(project.get("wells") or 0)
+    if wells < 0:
+        raise ValueError(f"wells must not be negative, got {wells}")
+    return wells
+
+
 def on_record_projects(register: dict) -> list:
     """Return the list of on-record (FID) project records."""
     return list(register.get("on_record_projects", []))
@@ -114,10 +122,10 @@ def wells_by_year(register: dict) -> "OrderedDict[int, int]":
     totals: dict[int, int] = {}
     for proj in on_record_projects(register):
         year = proj.get("first_oil_year")
-        wells = proj.get("wells") or 0
+        wells = _wells(proj)
         if year is None:
             continue
-        totals[int(year)] = totals.get(int(year), 0) + int(wells)
+        totals[int(year)] = totals.get(int(year), 0) + wells
     return OrderedDict((y, totals[y]) for y in sorted(totals))
 
 
@@ -127,14 +135,14 @@ def wells_by_band(register: dict) -> "OrderedDict[str, int]":
     counts[UNKNOWN_BAND] = 0
     for proj in on_record_projects(register):
         band = project_band(proj)
-        wells = int(proj.get("wells") or 0)
+        wells = _wells(proj)
         counts[band] = counts.get(band, 0) + wells
     return counts
 
 
 def total_on_record_wells(register: dict) -> int:
     """Total itemised on-record new subsea wells across all projects."""
-    return sum(int(p.get("wells") or 0) for p in on_record_projects(register))
+    return sum(_wells(p) for p in on_record_projects(register))
 
 
 # ---------------------------------------------------------------------------

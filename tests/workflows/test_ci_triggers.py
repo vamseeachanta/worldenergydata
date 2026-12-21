@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ CI_WORKFLOW = WORKFLOWS / "ci.yml"
 FULL_RUN_WORKFLOW = WORKFLOWS / "main-full-run.yml"
 
 
+@cache
 def _load_workflow() -> dict:
     """Read the workflow with the YAML 1.1 event-key conversion handled."""
     return yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
@@ -229,6 +231,52 @@ def test_base_change_runs_full_gate() -> None:
         }
         assert _evaluate_expression(mode["if"][3:-2], context) is (not skip)
         assert _evaluate_expression(candidate[3:-2], context) is skip
+        domain = _load_workflow()["jobs"]["domain-tests"]
+        assert _evaluate_expression(domain["if"], context) is (
+            not skip and event != "workflow_dispatch"
+        )
+
+
+# A successful two-shard run. Vary one input at a time below.
+DOMAIN_RESULTS = {
+    "DISCOVER_RESULT": "success",
+    "TEST_DOMAIN_RESULT": "success",
+    "MATRIX_SIZE": "2",
+    "ENFORCE_CONTRACT": "false",
+}
+
+
+@pytest.mark.parametrize("field", ["DISCOVER_RESULT", "TEST_DOMAIN_RESULT"])
+@pytest.mark.parametrize("result", ["failure", "skipped", "cancelled", ""])
+def test_domain_failure_blocks_even_a_successful_workflow(field, result):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={**DOMAIN_RESULTS, "FULL_RESULT": "success", field: result},
+        capture_output=True,
+    )
+    assert completed.returncode == 1
+
+
+@pytest.mark.parametrize("enforce", ["false", "true"])
+@pytest.mark.parametrize("size", ["2", "0", "-1", "", "invalid"])
+def test_domain_matrix_contract(size, enforce):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={
+            **DOMAIN_RESULTS,
+            "FULL_RESULT": "success",
+            "MATRIX_SIZE": size,
+            "ENFORCE_CONTRACT": enforce,
+        },
+        capture_output=True,
+        text=True,
+    )
+    # The original parser rejected non-integers even in advisory mode.
+    advisory = size in ("0", "-1", "") and enforce == "false"
+    assert completed.returncode == (0 if size == "2" or advisory else 1)
+    assert ("::warning::" in completed.stdout) is advisory
 
 
 def test_required_names_have_single_result_job() -> None:
@@ -248,7 +296,7 @@ def test_required_names_have_single_result_job() -> None:
         assert gate["needs"] == ["mode", heavy_id]
         assert "!cancelled()" in gate["if"]
         assert "needs.mode.outputs.replay" not in gate["if"]
-        assert gate["permissions"] == {"contents": "read", "actions": "read"}
+        assert gate["permissions"] == {}
         replay, full = gate["steps"]
         assert replay["if"] == (
             "needs.mode.result == 'success' && needs.mode.outputs.replay == 'true'"
@@ -280,7 +328,7 @@ def test_required_names_have_single_result_job() -> None:
         ]:
             completed = subprocess.run(
                 ["bash", "-e", "-c", full["run"]],
-                env={**os.environ, "FULL_RESULT": result},
+                env={**os.environ, **DOMAIN_RESULTS, "FULL_RESULT": result},
                 capture_output=True,
             )
             assert completed.returncode == expected
@@ -342,7 +390,11 @@ def test_result_environment_before_step_selection(gate_id, evidence, replay_sele
 def test_full_jobs_honor_cancellation() -> None:
     """All three fast-gate jobs remain cancellable after mode failure."""
     jobs = _load_workflow()["jobs"]
-    for key in ("domain-tests", "lint", "security"):
+    domain = jobs["domain-tests"]
+    assert not domain.get("needs"), "discovery can run alongside the base-tip lookup"
+    assert "!cancelled()" in domain["if"]
+    assert "always()" not in domain["if"]
+    for key in ("lint", "security"):
         condition = jobs[key]["if"]
         assert "always()" not in condition, key
         assert "!cancelled()" in condition, key
@@ -353,6 +405,42 @@ def test_full_jobs_honor_cancellation() -> None:
     artifact = jobs["mode"]["steps"][-1]
     assert artifact["with"]["retention-days"] == 14
     assert artifact["with"]["name"].startswith("gate-tip-")
+
+
+def test_gitleaks_requires_checkout_and_config(tmp_path: Path) -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    guard = next(s for s in steps if s.get("name") == "Verify secret scan target")
+    assert "if" not in guard
+    assert not guard.get("continue-on-error")
+    command = ["bash", "-e", "-c", guard["run"]]
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    config = checkout / ".gitleaks.toml"
+    shutil.copy(WORKFLOWS.parents[1] / config.name, config)
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _git(checkout, "init")
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _commit(checkout, "sample.py", "value = 1\n")
+    link = tmp_path / "linked-checkout"
+    link.symlink_to(checkout, target_is_directory=True)
+    subprocess.run(command, cwd=link, check=True)
+    config.unlink()
+    assert subprocess.run(command, cwd=link).returncode != 0
+
+
+def test_gitleaks_uploads_from_workspace_even_outside_runner_home() -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    scan = next(s for s in steps if s.get("uses", "").startswith("gitleaks/"))
+    assert not scan.get("continue-on-error")
+    assert steps[0]["with"]["fetch-depth"] == 0
+    assert steps[steps.index(scan) - 1]["name"] == "Verify secret scan target"
+    assert scan["env"]["GITLEAKS_ENABLE_UPLOAD_ARTIFACT"] == "false"
+    upload = steps[steps.index(scan) + 1]
+    assert upload["uses"].startswith("actions/upload-artifact@")
+    assert upload["with"]["path"] == "results.sarif"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["if"] == "${{ !cancelled() && steps.gitleaks.outcome != 'skipped' }}"
+    assert scan["id"] == "gitleaks"
 
 
 def _checkout_steps() -> list:
@@ -390,7 +478,10 @@ def test_checkout_builds_current_base_merge(job_id: str, index: int) -> None:
     assert "${{" not in script
     assert 'echo "tip=$tip"' in script
     assert "git cat-file -p HEAD" in script
-    for forbidden in ("merge_commit_sha", "gh api", "curl", "sleep"):
+    assert "curl" not in script
+    # Only the token-free fork scanner downloads a checksummed release.
+    assert CI_WORKFLOW.read_text(encoding="utf-8").count("curl") == 1
+    for forbidden in ("merge_commit_sha", "gh api", "sleep"):
         assert forbidden not in CI_WORKFLOW.read_text(encoding="utf-8")
     for line in script.splitlines():
         if "EVENT_BASE" in line:
@@ -491,18 +582,34 @@ def test_fixture_history_does_not_override_git_identity(tmp_path):
     assert _git(source, "rev-list", "--count", "HEAD") == "2"
 
 
+@pytest.fixture(scope="module")
+def history_for(tmp_path_factory):
+    """Share each bare origin on this worker. Each script gets its own clone."""
+
+    @cache
+    def history(case):
+        return _fixture_history(tmp_path_factory.mktemp("history"), case)
+
+    return history
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("job_id,index", _checkout_steps())
 @pytest.mark.parametrize(
     "case", ["moved_base", "conflict", "shallow", "descendant", "no_api"]
 )
 def test_local_merge_behavior(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, job_id: str, index: int, case: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    job_id: str,
+    index: int,
+    case: str,
+    history_for,
 ) -> None:
     """Execute each inline script against real repositories, without an API."""
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
         monkeypatch.delenv(key, raising=False)
-    origin, event_base, tip, head = _fixture_history(tmp_path, case)
+    origin, event_base, tip, head = history_for(case)
     runner = tmp_path / "runner"
     _git(
         tmp_path, "clone", "--depth=1", "--branch=feature", origin.as_uri(), str(runner)
@@ -604,7 +711,10 @@ def test_mode_evidence_controls_full_gate_fallback(tmp_path, evidence):
     assert candidate["id"] == "candidate"
     assert checkout["if"] == lookup["if"] == "steps.candidate.outputs.replay == 'true'"
     assert lookup["id"] == "lookup"
-    assert lookup["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert lookup["env"]["GH_TOKEN"] == (
+        "${{ github.event.pull_request.head.repo.full_name == github.repository "
+        "&& github.token || '' }}"
+    )
     assert lookup["run"].endswith("python scripts/ci/replay_gate.py --mode\n")
     assert select["id"] == "mode"
     assert select["env"]["REPLAY"] == "${{ steps.lookup.outputs.replay || 'false' }}"

@@ -20,6 +20,7 @@ from worldenergydata.marine_safety.cli_utils import (
     console,
     create_progress_spinner,
 )
+from worldenergydata.marine_safety.synthetic import refuse_synthetic
 
 # Schema version tracked inside the database
 _CURRENT_SCHEMA_VERSION = 1
@@ -310,6 +311,7 @@ def seed(data_dir: Optional[Path], clear_existing: bool, db_url: Optional[str]):
     Seed database with incident data from CSV files
 
     Loads CSV files from data/modules/marine_safety/input/ by default.
+    Invented sample data (data/modules/marine_safety/synthetic/) is refused.
 
     Examples:
         marine-safety db seed
@@ -329,6 +331,8 @@ def seed(data_dir: Optional[Path], clear_existing: bool, db_url: Optional[str]):
             data_dir = get_module_data_safe("marine_safety") / "input"
 
         csv_files = sorted(data_dir.glob("*.csv"))
+        for csv_file in csv_files:
+            refuse_synthetic(csv_file)
         if not csv_files:
             console.print(f"[yellow]No CSV files found in {data_dir}[/yellow]")
             return

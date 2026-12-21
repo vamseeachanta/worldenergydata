@@ -90,7 +90,9 @@ class MetoceanDashboard:
         ts_html = ts_fig.to_html(full_html=False, include_plotlyjs="cdn")
         comp_html = comp_fig.to_html(full_html=False, include_plotlyjs=False)
         map_html = map_fig.to_html(full_html=False, include_plotlyjs=False)
-        stats_html = stats_df.to_html(classes="stats-table", border=1)
+        stats_html = stats_df.to_html(
+            classes="stats-table", border=1, na_rep="NOT_EVALUATED"
+        )
 
         lat = result.query.lat
         lon = result.query.lon
@@ -356,17 +358,37 @@ class MetoceanDashboard:
             result: MetoceanResult
 
         Returns:
-            DataFrame with statistics; empty DataFrame if no data
+            DataFrame with statistics; empty DataFrame if no data.
+            ``count`` is the number of values used; ``missing`` is the number
+            of rows of the group without a value (excluded from the statistics).
+            A statistic that cannot be computed (no value, or std of one value)
+            is NaN in the frame and NOT_EVALUATED in the dashboard.
         """
         df = result.data
         if df.empty:
             return pd.DataFrame(
-                columns=["source", "parameter", "count", "mean", "std", "min", "max"]
+                columns=[
+                    "source",
+                    "parameter",
+                    "count",
+                    "missing",
+                    "mean",
+                    "std",
+                    "min",
+                    "max",
+                ]
             )
 
         stats = (
             df.groupby(["source", "parameter"])["value"]
-            .agg(count="count", mean="mean", std="std", min="min", max="max")
+            .agg(
+                count="count",
+                missing=lambda values: int(values.isna().sum()),
+                mean="mean",
+                std="std",
+                min="min",
+                max="max",
+            )
             .reset_index()
         )
         stats = stats.round(3)

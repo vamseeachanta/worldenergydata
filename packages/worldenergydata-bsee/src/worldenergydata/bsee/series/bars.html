@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 800px; padding: .5rem; color: #203340; font: 16px 'DejaVu Sans','Segoe UI',Arial,sans-serif }
+  .plot { overflow-x: auto }
+  svg { display: block; width: 100%; min-width: 750px; height: auto }
+  [data-year] { cursor: pointer }
+  select { margin-left: .4rem; font: inherit }
+  table { width: 100%; border-collapse: collapse; margin-block: .7rem }
+  th, td { text-align: right; padding: .35rem; border-bottom: 1px solid #cfd9de }
+  th:first-child { text-align: left }
+  caption { caption-side: bottom; text-align: left; margin: .5rem 0 }
+</style>
+<main>
+  <div class="plot">{{SVG}}</div>
+  <p>Hover over or tap a bar to inspect a year.</p>
+  <label>{{XLABEL}}<select id="year">{{OPTIONS}}</select></label>
+  <table>
+    <caption id="caption"></caption>
+    <thead><tr><th scope="col">Series</th>{{HEAD}}</tr></thead>
+    <tbody id="readout"></tbody>
+  </table>
+</main>
+<script>
+const bars = {{DATA}};
+const select = document.querySelector('#year');
+const chart = document.querySelector('svg');
+chart.setAttribute('role', 'group');
+const groups = [...chart.querySelectorAll('[data-series]')];
+function cells(row, texts) {
+  for (const text of texts) row.insertCell().textContent = text;
+}
+function update() {
+  const tbody = document.querySelector('#readout');
+  tbody.replaceChildren();
+  const index = select.selectedIndex;
+  const total = bars.totals === null ? undefined : bars.totals[index];
+  for (const [position, group] of groups.entries()) {
+    const [, , , valueText, shareText] = bars.series[position][index];
+    const row = tbody.insertRow();
+    const label = document.createElement('th');
+    label.scope = 'row';
+    label.textContent = group.dataset.label;
+    row.append(label);
+    const texts = [valueText ?? 'No eligible value'];
+    if (total !== undefined) texts.push(shareText ?? 'No bar drawn');
+    cells(row, texts);
+  }
+  if (total !== undefined) {
+    const row = tbody.insertRow();
+    const label = document.createElement('th');
+    label.scope = 'row';
+    label.textContent = bars.total_label;
+    row.append(label);
+    cells(row, [total ?? 'No bar drawn', total === null ? '' : '100.0']);
+  }
+  document.querySelector('#caption').textContent = select.selectedOptions[0].textContent + ' · {{UNIT}}';
+}
+function inspect(event) {
+  const bar = event.target.closest('[data-year]');
+  if (bar) {
+    select.value = bar.dataset.year;
+    update();
+  }
+}
+chart.addEventListener('pointerover', inspect);
+chart.addEventListener('click', inspect);
+select.addEventListener('change', update);
+update();
+</script>
+</html>

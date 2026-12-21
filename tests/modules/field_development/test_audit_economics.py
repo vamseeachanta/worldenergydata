@@ -102,7 +102,8 @@ def test_missing_assumption_cannot_be_zero_cost(fdas, monkeypatch, key):
         rows = ET.fromstring("<table" + table.split("<table", 1)[1] + "</table>")
         assert len(rows.findall("tr")) > 1
         for row in rows.findall("tr")[1:]:
-            assert row.findall("td")[2].text == "—"
+            # PRO-123: an unevaluated result is named, not a bare dash.
+            assert row.findall("td")[2].text == "Not evaluated"
             assert key in row.findall("td")[5].text
 
 

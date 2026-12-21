@@ -8,7 +8,22 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
 from worldenergydata.marine_safety.cross_database import CrossDatabaseAnalyzer
+
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "data",
+    "analysis",
+    "marine_safety",
+}
+_DATA = {"source", "file"}
+_ANALYSIS = {"type", "flag"}
 
 
 class MarineSafety:
@@ -18,6 +33,10 @@ class MarineSafety:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run configured marine safety analysis."""
+        # A misspelled key was accepted and only copied into the saved
+        # configuration (#2506).
+        refuse_unknown_keys(cfg.get("data"), _DATA, "marine_safety data")
+        refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "marine_safety analysis")
         analysis_type = cfg.get("analysis", {}).get("type", "incident_stats")
         if analysis_type != "incident_stats":
             raise ValueError(

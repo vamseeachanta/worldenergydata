@@ -35,8 +35,13 @@ _HULL_FORMS = {"drillship": "drillship", "semi_submersible": "semi_sub"}
 
 def rig_findings(rigs: pd.DataFrame) -> pd.DataFrame:
     """Rows that break a rule, as columns ``RIG_NAME``, ``rule`` and ``detail``."""
-    loa, beam, kind = rigs["LOA_M"], rigs["BEAM_M"], rigs["RIG_TYPE"]
-    rating, recorded = rigs["WATER_DEPTH_RATING_FT"], rigs["MAX_WATER_DEPTH_FT"]
+    # A column whose values are all missing arrives as object dtype; comparing
+    # it with floats raises instead of leaving the rule unmet.
+    loa, beam, rating, recorded = (
+        pd.to_numeric(rigs[c], errors="raise")
+        for c in ("LOA_M", "BEAM_M", "WATER_DEPTH_RATING_FT", "MAX_WATER_DEPTH_FT")
+    )
+    kind = rigs["RIG_TYPE"]
     ratio = loa / beam
     ship_shaped = ratio > SHIP_SHAPE_MIN_RATIO
     floater = kind.isin(list(_HULL_FORMS))

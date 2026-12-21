@@ -29,6 +29,18 @@ def _json_safe(value):
     return value
 
 
+def _optional_float(value):
+    """Convert a measurement; None stays None (rendered as not established)."""
+    return None if value is None else float(value)
+
+
+def _months_absent(history):
+    if not history:
+        return None
+    months = {int(r["period"][:4]) * 12 + int(r["period"][5:7]) for r in history}
+    return (max(months) - min(months) + 1) - len(months)
+
+
 def _aware_timestamp(value):
     try:
         return (
@@ -65,7 +77,7 @@ def build_report_facts(
         {
             "period": f"{int(row.year):04d}-{int(row.month):02d}",
             **{
-                name: float(getattr(row, name))
+                name: _optional_float(getattr(row, name))
                 for name in ("oil_bbl", "gas_mcf", "water_bbl")
             },
         }
@@ -93,6 +105,9 @@ def build_report_facts(
             "row_count": len(history),
             "first_period": history[0]["period"] if history else None,
             "last_period": history[-1]["period"] if history else None,
+            # Calendar months between first and last period with no row; they
+            # are not imputed, and the count keeps gaps from passing unnoticed.
+            "months_absent_in_span": _months_absent(history),
         },
         "ranked_concepts": ranked,
         "economics_label": chain_result["economics_label"],
@@ -200,14 +215,22 @@ def _cashflow_basis_html(basis):
         for name, value in costs.items()
         if name != "host_capex"
     )
-    capital = (
-        "A default host capital is applied by the existing chain. Known scale defect: "
-        "HOST_CAPEX_MM is passed as USD without the million-to-USD conversion; "
-        "the applied amount above is not a valid development cost estimate. "
-        "The default schedule includes assumed first oil and the preceding 23 months."
-        if costs["host_capex"]
-        else "No host capital is applied."
-    )
+    schedule = "The default schedule includes assumed first oil and the preceding 23 months."
+    if not costs["host_capex"]:
+        capital = "No host capital is applied."
+    elif costs["host_capex"] == basis["host_capex_assumption_mm_usd"]:
+        # Facts written before PRO-97 carry the unconverted million-USD figure.
+        capital = (
+            "A default host capital is applied by the existing chain. Known scale defect: "
+            "HOST_CAPEX_MM is passed as USD without the million-to-USD conversion; "
+            "the applied amount above is not a valid development cost estimate. " + schedule
+        )
+    else:
+        capital = (
+            "A default host capital is applied by the existing chain: HOST_CAPEX_MM "
+            "converted from million USD to USD. It is a generic deck default, not a "
+            "development cost estimate for this field. " + schedule
+        )
     return (
         _table(["Cashflow basis / pre-tax cost", "Value"], rows) + f"<p>{capital}</p>"
     )

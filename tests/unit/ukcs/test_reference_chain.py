@@ -118,8 +118,12 @@ def test_drilling_cost_includes_months_before_first_oil(chain_inputs):
     drilling = (2 + 1.5) * 600_000
     assert basis["applied_costs_usd"]["drilling_capex"] == pytest.approx(drilling)
     barrels = result["fdas_production"]["MONTHLY_OIL_BBL"].sum()
+    # PRO-106: dry fixed OPEX of 10 million USD/year over the producing months.
+    producing = (result["fdas_production"]["MONTHLY_OIL_BBL"] > 0).sum()
+    fixed = producing * 10.0e6 / 12.0
+    assert basis["applied_costs_usd"]["fixed_opex"] == pytest.approx(fixed)
     assert result["pre_tax_metrics"]["net_cashflow_usd"] == pytest.approx(
-        barrels * (75 - 8) - drilling
+        barrels * (75 - 8) - drilling - fixed
     )
 
 
@@ -147,3 +151,57 @@ def test_reference_chain_rejects_empty_production(chain_inputs):
     chain_inputs.update(start="1976-01", end="1976-12")
     with pytest.raises(ValueError, match="No production observations"):
         run_ukcs_reference_chain(**chain_inputs)
+
+
+def _synthetic_fields_metadata():
+    """Fields-theme record from an invented snapshot (#795); not NSTA values."""
+    from worldenergydata.ukcs.field_metadata import read_fields_theme_metadata
+
+    raw = (
+        b'{"features": [{"attributes": {"OBJECTID": 11, "FIELDNAME": "FORTIES",'
+        b' "CURR_OPER": "Synthetic Operator Ltd", "STATUS": "PRODUCING"}}]}'
+    )
+    return read_fields_theme_metadata(
+        raw,
+        "FORTIES",
+        source_url="https://example.invalid/nsta/fields/0/query",
+        retrieved_at="2026-12-19T19:30:00+00:00",
+    )
+
+
+def test_sparse_chain_has_no_field_metadata(chain_inputs):
+    result = run_ukcs_reference_chain(**chain_inputs)
+    assert result["field_metadata"] is None
+    assert result["field_concept"].operator is None
+
+
+def test_enriched_chain_keeps_region_economics_and_ranking(chain_inputs):
+    sparse = run_ukcs_reference_chain(**chain_inputs)
+    first = run_ukcs_reference_chain(
+        **chain_inputs, fields_metadata=_synthetic_fields_metadata()
+    )
+    second = run_ukcs_reference_chain(
+        **chain_inputs, fields_metadata=_synthetic_fields_metadata()
+    )
+
+    concept = first["field_concept"]
+    assert concept.operator == "Synthetic Operator Ltd"
+    assert concept.region == "uk"
+    assert concept.water_depth_m == 128.0
+    assert concept.data_source == "NSTA"
+    assert first["economics_label"] == "chain_plumbing_pre_tax"
+    assert first["pre_tax_metrics"] == sparse["pre_tax_metrics"]
+    assert set(first["unified_production"]["region"]) == {"ukcs"}
+
+    meta = first["field_metadata"]
+    assert meta["label"] == "metadata_screening_only"
+    assert meta["field_status"] == "PRODUCING"
+    assert meta["recommendation_ready"] is False
+    assert meta["source"]["object_ids"] == [11]
+    assert meta == second["field_metadata"]
+    assert [r.concept_type for r in first["ranked_concepts"]] == [
+        r.concept_type for r in second["ranked_concepts"]
+    ]
+    assert [r.concept_type for r in first["ranked_concepts"]] == [
+        r.concept_type for r in sparse["ranked_concepts"]
+    ]

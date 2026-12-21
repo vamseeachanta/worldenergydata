@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from worldenergydata.common.fields_registry import normalize_lease
 
 # Registry-only callers have no verified per-lease attributes.
@@ -69,7 +71,21 @@ def build_landman(
                 "dev_system": v.get("dev_system"),
             }
         )
+    for row in rows:
+        depth = row["water_depth_ft"]
+        if depth is not None and not (math.isfinite(depth) and depth >= 0):
+            raise ValueError(
+                f"water_depth_ft for {row['lease_num']} must be finite and "
+                f"nonnegative, got {depth}"
+            )
     wi = field_facts.get("working_interest") or []
+    for partner in wi:
+        share = partner.get("wi")
+        # A negative or missing share passed into the partner split.
+        if share is not None and not (math.isfinite(share) and share >= 0):
+            raise ValueError(
+                f"working interest must be finite and nonnegative, got {share}"
+            )
     return {
         "leases": rows,
         "n_leases": len(rows),

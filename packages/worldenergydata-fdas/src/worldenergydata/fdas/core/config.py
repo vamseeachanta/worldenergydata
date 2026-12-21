@@ -107,6 +107,9 @@ def classify_dev_system_by_depth(
         return "unknown"
 
     depth = float(water_depth)
+    # A negative depth is not a water depth; it fell into "dry".
+    if depth < 0:
+        return "unknown"
 
     if depth < 500:
         return "dry"

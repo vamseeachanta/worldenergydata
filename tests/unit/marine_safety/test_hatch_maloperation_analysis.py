@@ -126,16 +126,35 @@ def hatch_maloperation_incidents() -> List[Dict[str, Any]]:
     ]
 
 
+@pytest.fixture(
+    scope="module",
+    params=["patterns", pytest.param("default", marks=pytest.mark.network)],
+)
+def hatch_analyzer(request):
+    """Only the nightly default detector may fetch an optional model."""
+    from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
+        HatchMaloperationAnalyzer,
+    )
+
+    if request.param == "default":
+        return HatchMaloperationAnalyzer()
+    return HatchMaloperationAnalyzer(use_llm=False)
+
+
+@pytest.fixture
+def analyzer(hatch_analyzer):
+    """Share compiled patterns and model weights while isolating counters."""
+    hatch_analyzer.reset_detection_statistics()
+    return hatch_analyzer
+
+
 class TestHatchMaloperationPatternMatching:
     """Tests for identifying hatch maloperation incidents from descriptions."""
 
-    def test_identifies_hatch_maloperation_basic(self, hatch_maloperation_incidents):
+    def test_identifies_hatch_maloperation_basic(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test basic identification of hatch maloperation terminology."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Should identify first incident as hatch maloperation
         incident = hatch_maloperation_incidents[0]
@@ -143,13 +162,10 @@ class TestHatchMaloperationPatternMatching:
 
         assert is_hatch_incident is True
 
-    def test_identifies_hatch_failure_terminology(self, hatch_maloperation_incidents):
+    def test_identifies_hatch_failure_terminology(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of 'hatch failure' variation."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Second incident uses "hatch failure"
         incident = hatch_maloperation_incidents[1]
@@ -157,13 +173,10 @@ class TestHatchMaloperationPatternMatching:
 
         assert is_hatch_incident is True
 
-    def test_identifies_opening_maloperation(self, hatch_maloperation_incidents):
+    def test_identifies_opening_maloperation(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of 'opening maloperation' variation."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Third incident uses "opening maloperation"
         incident = hatch_maloperation_incidents[2]
@@ -171,13 +184,10 @@ class TestHatchMaloperationPatternMatching:
 
         assert is_hatch_incident is True
 
-    def test_identifies_access_cover_terminology(self, hatch_maloperation_incidents):
+    def test_identifies_access_cover_terminology(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of 'access cover' terminology."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Second incident includes "access cover maloperation"
         incident = hatch_maloperation_incidents[1]
@@ -185,13 +195,8 @@ class TestHatchMaloperationPatternMatching:
 
         assert is_hatch_incident is True
 
-    def test_rejects_non_hatch_incidents(self, hatch_maloperation_incidents):
+    def test_rejects_non_hatch_incidents(self, analyzer, hatch_maloperation_incidents):
         """Test that non-hatch incidents are correctly excluded."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Last incident is a collision with no hatch involvement
         incident = hatch_maloperation_incidents[-1]
@@ -199,13 +204,8 @@ class TestHatchMaloperationPatternMatching:
 
         assert is_hatch_incident is False
 
-    def test_extract_relevant_text(self, hatch_maloperation_incidents):
+    def test_extract_relevant_text(self, analyzer, hatch_maloperation_incidents):
         """Test extraction of hatch-related text from descriptions."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[0]
         relevant_text = analyzer.extract_hatch_related_text(incident)
@@ -218,13 +218,10 @@ class TestHatchMaloperationPatternMatching:
 class TestLocationClassification:
     """Tests for classifying hatch maloperation by location."""
 
-    def test_classify_engine_room_location(self, hatch_maloperation_incidents):
+    def test_classify_engine_room_location(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test classification of engine room hatch incidents."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # First incident explicitly mentions engine room
         incident = hatch_maloperation_incidents[0]
@@ -232,13 +229,10 @@ class TestLocationClassification:
 
         assert location_type == "engine_room"
 
-    def test_classify_other_enclosure_location(self, hatch_maloperation_incidents):
+    def test_classify_other_enclosure_location(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test classification of other enclosure types."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Third incident mentions deck access opening (not engine room)
         incident = hatch_maloperation_incidents[2]
@@ -246,13 +240,8 @@ class TestLocationClassification:
 
         assert location_type in ["other_enclosure", "deck_access"]
 
-    def test_get_location_statistics(self, hatch_maloperation_incidents):
+    def test_get_location_statistics(self, analyzer, hatch_maloperation_incidents):
         """Test generation of location-based statistics."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Filter to only hatch incidents
         hatch_incidents = [
@@ -271,39 +260,28 @@ class TestLocationClassification:
 class TestConsequenceAnalysis:
     """Tests for analyzing consequences of hatch maloperation incidents."""
 
-    def test_identify_flooding_consequence(self, hatch_maloperation_incidents):
+    def test_identify_flooding_consequence(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of flooding as a consequence."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[0]
         consequences = analyzer.analyze_consequences(incident)
 
         assert "flooding" in consequences
 
-    def test_identify_fire_consequence(self, hatch_maloperation_incidents):
+    def test_identify_fire_consequence(self, analyzer, hatch_maloperation_incidents):
         """Test identification of fire as a consequence."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[1]
         consequences = analyzer.analyze_consequences(incident)
 
         assert "fire" in consequences
 
-    def test_identify_personnel_injury_consequence(self, hatch_maloperation_incidents):
+    def test_identify_personnel_injury_consequence(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of personnel injury as a consequence."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Second incident has injuries
         incident = hatch_maloperation_incidents[1]
@@ -311,13 +289,10 @@ class TestConsequenceAnalysis:
 
         assert "personnel_injury" in consequences
 
-    def test_identify_fatality_consequence(self, hatch_maloperation_incidents):
+    def test_identify_fatality_consequence(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of fatalities as a consequence."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Fifth incident has a fatality
         incident = hatch_maloperation_incidents[4]
@@ -325,13 +300,8 @@ class TestConsequenceAnalysis:
 
         assert "fatality" in consequences
 
-    def test_get_consequence_statistics(self, hatch_maloperation_incidents):
+    def test_get_consequence_statistics(self, analyzer, hatch_maloperation_incidents):
         """Test generation of consequence statistics."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc
@@ -350,13 +320,8 @@ class TestConsequenceAnalysis:
 class TestContributingFactorIdentification:
     """Tests for identifying contributing factors in hatch maloperation incidents."""
 
-    def test_identify_human_error_factor(self, hatch_maloperation_incidents):
+    def test_identify_human_error_factor(self, analyzer, hatch_maloperation_incidents):
         """Test identification of human error as a contributing factor."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # First incident mentions crew failure to secure hatch
         incident = hatch_maloperation_incidents[0]
@@ -364,13 +329,8 @@ class TestContributingFactorIdentification:
 
         assert "human_error" in factors
 
-    def test_identify_maintenance_factor(self, hatch_maloperation_incidents):
+    def test_identify_maintenance_factor(self, analyzer, hatch_maloperation_incidents):
         """Test identification of maintenance issues as a contributing factor."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Third incident mentions improperly maintained hinge mechanism
         incident = hatch_maloperation_incidents[2]
@@ -378,13 +338,10 @@ class TestContributingFactorIdentification:
 
         assert "maintenance_issue" in factors
 
-    def test_identify_equipment_failure_factor(self, hatch_maloperation_incidents):
+    def test_identify_equipment_failure_factor(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test identification of equipment failure as a contributing factor."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Fourth incident is seal failure
         incident = hatch_maloperation_incidents[3]
@@ -392,13 +349,8 @@ class TestContributingFactorIdentification:
 
         assert "equipment_failure" in factors
 
-    def test_identify_weather_factor(self, hatch_maloperation_incidents):
+    def test_identify_weather_factor(self, analyzer, hatch_maloperation_incidents):
         """Test identification of weather as a contributing factor."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Fifth incident occurs during storm conditions
         incident = hatch_maloperation_incidents[4]
@@ -410,13 +362,8 @@ class TestContributingFactorIdentification:
 class TestRiskScoring:
     """Tests for calculating risk scores for hatch maloperation incidents."""
 
-    def test_calculate_risk_score_basic(self, hatch_maloperation_incidents):
+    def test_calculate_risk_score_basic(self, analyzer, hatch_maloperation_incidents):
         """Test basic risk score calculation."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[0]
         risk_score = analyzer.calculate_risk_score(incident)
@@ -425,14 +372,9 @@ class TestRiskScoring:
         assert 0 <= risk_score <= 100
 
     def test_catastrophic_incident_has_high_risk_score(
-        self, hatch_maloperation_incidents
+        self, analyzer, hatch_maloperation_incidents
     ):
         """Test that catastrophic incidents have higher risk scores."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Compare catastrophic incident (with fatality) to minor incident
         catastrophic = hatch_maloperation_incidents[4]  # Has fatality
@@ -445,13 +387,10 @@ class TestRiskScoring:
         assert catastrophic_score >= 80  # Should be high risk
         assert minor_score <= 40  # Should be lower risk
 
-    def test_fatalities_increase_risk_score(self, hatch_maloperation_incidents):
+    def test_fatalities_increase_risk_score(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test that fatalities significantly increase risk score."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Incident with fatality vs without
         with_fatality = hatch_maloperation_incidents[4]
@@ -468,14 +407,9 @@ class TestRecommendationGeneration:
     """Tests for generating recommendations based on incident patterns."""
 
     def test_generate_recommendations_for_human_error(
-        self, hatch_maloperation_incidents
+        self, analyzer, hatch_maloperation_incidents
     ):
         """Test recommendation generation for human error cases."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[0]
         recommendations = analyzer.generate_recommendations(incident)
@@ -484,14 +418,9 @@ class TestRecommendationGeneration:
         assert any("training" in rec.lower() for rec in recommendations)
 
     def test_generate_recommendations_for_maintenance_issues(
-        self, hatch_maloperation_incidents
+        self, analyzer, hatch_maloperation_incidents
     ):
         """Test recommendation generation for maintenance-related incidents."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[2]
         recommendations = analyzer.generate_recommendations(incident)
@@ -503,14 +432,9 @@ class TestRecommendationGeneration:
         )
 
     def test_generate_recommendations_for_equipment_failure(
-        self, hatch_maloperation_incidents
+        self, analyzer, hatch_maloperation_incidents
     ):
         """Test recommendation generation for equipment failure cases."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[3]
         recommendations = analyzer.generate_recommendations(incident)
@@ -522,14 +446,9 @@ class TestRecommendationGeneration:
         )
 
     def test_aggregate_recommendations_from_multiple_incidents(
-        self, hatch_maloperation_incidents
+        self, analyzer, hatch_maloperation_incidents
     ):
         """Test aggregating recommendations from multiple similar incidents."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc
@@ -546,13 +465,8 @@ class TestRecommendationGeneration:
 class TestCaseStudyExtraction:
     """Tests for extracting detailed case studies from significant incidents."""
 
-    def test_extract_case_study_basic(self, hatch_maloperation_incidents):
+    def test_extract_case_study_basic(self, analyzer, hatch_maloperation_incidents):
         """Test basic case study extraction."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         incident = hatch_maloperation_incidents[0]
         case_study = analyzer.extract_case_study(incident)
@@ -564,13 +478,10 @@ class TestCaseStudyExtraction:
         assert "consequences" in case_study
         assert "lessons_learned" in case_study
 
-    def test_significant_incidents_flagged(self, hatch_maloperation_incidents):
+    def test_significant_incidents_flagged(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test that significant incidents are properly flagged."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Catastrophic incident with fatality should be flagged as significant
         incident = hatch_maloperation_incidents[4]
@@ -578,13 +489,8 @@ class TestCaseStudyExtraction:
 
         assert is_significant is True
 
-    def test_minor_incidents_not_flagged(self, hatch_maloperation_incidents):
+    def test_minor_incidents_not_flagged(self, analyzer, hatch_maloperation_incidents):
         """Test that minor incidents are not flagged as significant."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         # Near miss with no injuries should not be significant
         incident = hatch_maloperation_incidents[3]
@@ -596,13 +502,10 @@ class TestCaseStudyExtraction:
 class TestStatisticsAndVisualization:
     """Tests for generating statistics and visualization data."""
 
-    def test_generate_severity_distribution(self, hatch_maloperation_incidents):
+    def test_generate_severity_distribution(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test generation of severity distribution statistics."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc
@@ -616,13 +519,8 @@ class TestStatisticsAndVisualization:
         assert "Catastrophic" in severity_dist
         assert severity_dist["Catastrophic"] >= 1
 
-    def test_generate_time_series_data(self, hatch_maloperation_incidents):
+    def test_generate_time_series_data(self, analyzer, hatch_maloperation_incidents):
         """Test generation of time series data for trending."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc
@@ -635,13 +533,8 @@ class TestStatisticsAndVisualization:
         assert isinstance(time_series, (list, dict))
         assert len(time_series) > 0
 
-    def test_calculate_trends(self, hatch_maloperation_incidents):
+    def test_calculate_trends(self, analyzer, hatch_maloperation_incidents):
         """Test trend calculation over time."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc
@@ -658,13 +551,10 @@ class TestStatisticsAndVisualization:
 class TestComprehensiveAnalysis:
     """Tests for comprehensive analysis combining all features."""
 
-    def test_full_analysis_report_generation(self, hatch_maloperation_incidents):
+    def test_full_analysis_report_generation(
+        self, analyzer, hatch_maloperation_incidents
+    ):
         """Test generation of comprehensive analysis report."""
-        from worldenergydata.marine_safety.analysis.incidents.hatch_maloperation_analysis import (
-            HatchMaloperationAnalyzer,
-        )
-
-        analyzer = HatchMaloperationAnalyzer()
 
         hatch_incidents = [
             inc

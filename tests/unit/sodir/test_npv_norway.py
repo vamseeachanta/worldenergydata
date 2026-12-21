@@ -179,7 +179,9 @@ class TestNorwayNPVCalculator:
     def test_build_capex_dataframe(self):
         capex_df = self.calculator._build_capex_dataframe([100, 200, 300], 5)
         assert len(capex_df) == 5
-        assert capex_df["capex"].iloc[0] == 100
+        assert (
+            capex_df["capex"].iloc[0] == 100e6
+        )  # million USD schedule, USD frame (PRO-97)
         assert capex_df["capex"].iloc[3] == 0
 
     def test_calculate_npv_from_cashflows(self):
@@ -193,9 +195,11 @@ class TestNorwayNPVCalculator:
         assert payback is not None
 
     def test_calculate_payback_no_positive(self):
+        # Never reached is +inf ("not reached"); None now means not applicable
+        # (no investment to recover) (PRO-160).
         cf = pd.Series([-100, -50, -20])
         payback = self.calculator._calculate_payback(cf)
-        assert payback is None
+        assert payback == float("inf")
 
     def test_cash_flow_result_summary(self):
         profile = self._make_production_profile()
@@ -210,4 +214,5 @@ class TestNorwayNPVCalculator:
     def test_profitability_index_zero_capex(self):
         cf = pd.Series([100, 200, 300])
         pi = self.calculator._calculate_profitability_index(cf, 0)
-        assert pi == 0
+        # PV / 0 is undefined; this test expected 0 (PRO-142).
+        assert pi is None
