@@ -102,7 +102,7 @@ def test_allowlist_is_exact_and_requires_reasons(audit, tmp_path):
             audit.read_allowlist(allow)
 
 
-@pytest.mark.slow
+@pytest.mark.nightly_only
 def test_real_tree_comparison_is_report_only(audit, tmp_path):
     """Unrouted additions remain visible without failing an unrelated full run."""
     import json
