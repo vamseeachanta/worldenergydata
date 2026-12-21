@@ -103,6 +103,58 @@ def test_flow_is_not_annual_mass(review):
     assert "capacity_mtpa" not in seed["verified_fields"].split(";")
 
 
+def test_all_capacity_edits_against_published_ratings(review):
+    # Independent of both CSVs. Chinese sources report 10,000 tonnes/year.
+    ten_thousand_tonnes = {
+        "dapeng_lng_chn": 680,
+        "tianjin_lng_cnooc_china": 1200,
+        "hainan_yangpu_lng_china": 300,
+        "zhangzhou_lng_china": 300,
+        "tangshan_caofeidian_lng_china": 650,
+        "qingdao_lng_china": 1100,
+        "beihai_guangxi_lng_china": 300,
+        "tianjin_lng_sinopec_china": 1080,
+        "wenzhou_lng_china": 300,
+        "chaozhou_huaying_lng_china": 600,
+        "longkou_nanshan_lng_china": 500,
+        "yantai_lng_china": 590,
+        "ningbo_lng_phase_iii_china": 600,
+    }
+    mtpa = {
+        "south_hook_lng_gbr": "19.5",
+        "isle_of_grain_lng_gbr": "25",
+        "yung_an_lng_twn": "12",
+        "venture_global_calcasieu_pass_train_2_usa": "0.56",
+        "boryeong_lng_south_korea": "3.5",
+        # Ministry nameplate table, then statistics III.9 rows 10 and 11.
+        "dahej_lng_ind": "22.5",
+        "hazira_lng_terminal_india": "6",
+        "ennore_lng_terminal_india": "5",
+        "mundra_lng_terminal_india": "5",
+        "dhamra_lng_terminal_india": "5",
+        "chhara_lng_terminal_india": "5",
+        "jaigarh_fsru_india": "4",
+        "jafrabad_fsru_india": "5",
+        "thi_vai_lng_terminal_vietnam": "1",
+        "cai_mep_lng_terminal_vietnam": "3",
+        "fgen_batangas_fsru_philippines": "5.26",
+        "filipinas_lng_gateway_fsru_philippines": "4.4",
+        "nusantara_regas_satu_fsru_indonesia": "3",
+        "lampung_fsru_indonesia": "3",
+        "arun_lng_regasification_indonesia": "3",
+        "terminal_gas_sul_fsru_brazil": "6",
+    }
+    expected = {tid: Decimal(value) for tid, value in mtpa.items()}
+    expected.update(
+        {tid: Decimal(value) / 100 for tid, value in ten_thousand_tonnes.items()}
+    )
+    assert {
+        tid: Decimal(row["new_capacity_mtpa"])
+        for tid, row in review.items()
+        if row["old_capacity_mtpa"] != row["new_capacity_mtpa"]
+    } == expected
+
+
 def test_only_directly_supported_values_change(review):
     for seed in rows("terminals_seed.csv"):
         entry = review[seed["terminal_id"]]
@@ -112,10 +164,14 @@ def test_only_directly_supported_values_change(review):
         old = entry["old_capacity_mtpa"]
         current = seed["capacity_mtpa"] or UNKNOWN
         if current != old:
+            assert "capacity_mtpa" in seed["verified_fields"].split(";")
+            assert entry["source_locator"] not in ("", UNKNOWN)
             assert entry["source_unit"] == "MTPA"
             assert Decimal(current) == Decimal(entry["source_capacity"])
             if old != UNKNOWN:
                 assert Decimal(current) - Decimal(old) == Decimal(entry["change_mtpa"])
+            else:
+                assert entry["change_mtpa"] == entry["capacity_agreement"] == UNKNOWN
         if entry["source_url"] == UNKNOWN:
             assert entry["date_read"] == UNKNOWN
             assert entry["capacity_agreement"] == UNKNOWN

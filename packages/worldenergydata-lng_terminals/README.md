@@ -47,6 +47,13 @@ describe conditions at publication. Excerpts, uncertain identities and regional 
 cannot verify fields or trigger edits. Source licences are **not established**.
 Only factual observations, references and original notes are recorded.
 
+On 21 December we rechecked all 34 capacity edits against their citations.
+Six replace earlier ratings and 28 fill blanks. For 29 rows we read the
+source pages directly. For five we checked indexed copies of the cited pages
+or tables. These cover Ningbo III, Jaigarh, Jafrabad (ministry table III.9,
+row 11), FGEN Batangas and Filipinas LNG Gateway. The review's `access`
+and `date_read` describe the original readings.
+
 - Match names by facility identity, including translated names. Read
   `source_name` as the facility in the reference. A related site may appear
   even when the identity comparison is unresolved.
