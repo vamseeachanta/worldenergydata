@@ -310,7 +310,9 @@ def test_pr_title_has_only_read_access_to_pull_requests():
     )
 
 
-@pytest.mark.parametrize("name", ["pr-validation.yml", "brand-guard.yml", "docs.yml"])
+@pytest.mark.parametrize(
+    "name", ["pr-validation.yml", "brand-guard.yml", "docs.yml", "wheel-ownership.yml"]
+)
 def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
     concurrency = load_workflow(name)["concurrency"]
     for event in ("pull_request", "push", "workflow_dispatch"):
@@ -324,7 +326,8 @@ def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
         }
         context["github.run_id"] = 101
         key = 17 if event == "pull_request" else "refs/heads/main"
-        if name == "brand-guard.yml" and event != "pull_request":
+        independent = {"brand-guard.yml", "wheel-ownership.yml"}
+        if name in independent and event != "pull_request":
             key = 101
         assert _render(concurrency["group"], context) == f"Check-{key}"
         cancel = (
@@ -448,9 +451,7 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     # tests that re-launch sys.executable never point at a `uv run --with`
     # overlay environment in the runner's shared uv cache, which other jobs
     # can remove mid-run. The heavy extras stay out of the PR gate.
-    assert caller["with"]["install-cmd"] == (
-        "uv sync --frozen --extra dev --extra test"
-    )
+    assert caller["with"]["install-cmd"] == "uv sync --frozen --extra test"
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
         " --timeout=60 --durations=20 -p no:dash -p no:faker"
@@ -673,6 +674,26 @@ def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
             for key in ("restore-cache", "save-cache"):
                 expression = options[key].removeprefix("${{").removesuffix("}}")
                 assert _evaluate_expression(expression, context) is expected
+
+
+def test_pr_cache_keeps_wheels_and_matches_only_the_nightly_warmer() -> None:
+    def setup(filename, job):
+        steps = load_workflow(filename)["jobs"][job]["steps"]
+        return next(
+            step["with"]
+            for step in steps
+            if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        )
+
+    domain = setup("domain-matrix.yml", "test-domain")
+    warm = setup(NIGHTLY, "warm-pr-cache")
+    lint = setup("ci.yml", "lint")
+    for options in (domain, warm, lint):
+        assert options["python-version"] == "3.12"
+        assert options["cache-dependency-glob"] == "uv.lock"
+        assert options["prune-cache"] is False
+    assert domain["cache-suffix"] == warm["cache-suffix"] == "test"
+    assert lint["cache-suffix"] == "lint"
 
 
 def test_nightly_caches_only_the_small_pr_install() -> None:

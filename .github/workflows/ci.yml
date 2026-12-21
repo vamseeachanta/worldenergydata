@@ -158,10 +158,9 @@ jobs:
       (github.event.changes.title != null || github.event.changes.body != null))
     uses: ./.github/workflows/domain-matrix.yml
     with:
-      # dev + test extras only: the llm/safety/cad extras pull several GB
-      # (torch, CUDA wheels) and their tests skip when absent. The nightly
-      # full run installs every extra.
-      install-cmd: uv sync --frozen --extra dev --extra test
+      # The test extra supplies the pytest plugins and flake8. The default dev
+      # group supplies mypy and numpy-financial. Lint runs its own formatters.
+      install-cmd: uv sync --frozen --extra test
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
       # --timeout=60: a test that hangs (often on a network call) fails in a
       # minute instead of holding the job; the nightly run allows 300 s.
@@ -269,7 +268,10 @@ jobs:
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
           restore-cache: ${{ runner.environment != 'self-hosted' }}
           save-cache: ${{ runner.environment != 'self-hosted' }}
+          python-version: "3.12"
           cache-dependency-glob: "uv.lock"
+          cache-suffix: lint
+          prune-cache: false
 
       - name: Check typed common modules
         env:
