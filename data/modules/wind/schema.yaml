@@ -56,7 +56,7 @@ datasets:
   - name: pile_or_foundation_mass_t
     type: float
     description: Monopile mass, or jacket, gravity base or floater mass (see notes)
-    unit: t
+    unit: tonnes
   - name: soil_summary
     type: string
     description: Short description of seabed soils
