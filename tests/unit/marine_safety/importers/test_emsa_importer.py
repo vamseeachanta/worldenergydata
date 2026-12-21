@@ -313,6 +313,8 @@ def test_emsa_clear_caches(emsa_csv_path, mock_session):
 def test_emcip_taxonomy_does_not_assign_an_unverified_imo_edition():
     info = EMSAImporter.get_emcip_info()
     assert info["imo_alignment"] == "not established"
-    assert info["taxonomy_source"] == "https://portal.emsa.europa.eu/web/emcip/background"
+    assert (
+        info["taxonomy_source"] == "https://portal.emsa.europa.eu/web/emcip/background"
+    )
     assert "CASMET" in info["taxonomy"]
     assert "CREAM" in info["taxonomy"]
