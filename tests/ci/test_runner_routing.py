@@ -37,7 +37,7 @@ WORKFLOWS = [
     ("brand-guard.yml", 1),
     ("wheel-ownership.yml", 1),
     ("pr-validation.yml", 4),
-    ("domain-matrix.yml", 4),
+    ("domain-matrix.yml", 3),
 ]
 X64_ONLY = {
     "full-suite",
@@ -46,7 +46,7 @@ X64_ONLY = {
     "dependency-audit",
     "performance-benchmark",
 }
-DOMAIN_X64_ONLY = {"test-domain", "early", "aggregate"}
+DOMAIN_X64_ONLY = {"test-domain", "early"}
 LIGHTWEIGHT_PR_JOBS = [
     ("pr-validation.yml", "pr-title"),
     ("pr-validation.yml", "file-size"),
@@ -74,12 +74,12 @@ def _required_labels(selector):
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
 def test_linux_runner_routing(filename, job_count):
-    """Hand count: 6 + 1 + 1 + 1 + 4 + 4 = 17 local jobs.
+    """Hand count: 6 + 1 + 1 + 1 + 4 + 3 = 16 local jobs.
 
     Compatible jobs request Linux; frozen all-extras jobs retain Linux x64.
     The same-repository predicate sends fork PRs to ubuntu-latest; PR-path
     workflows also need WED_PR_RUNNER == 'self-hosted' for same-repo PRs.
-    The local reusable domain workflow owns four of these selectors.
+    The local reusable domain workflow owns three of these selectors.
     """
     jobs = _local_jobs(filename)
     assert len(jobs) == job_count
@@ -103,8 +103,8 @@ def test_lightweight_pr_jobs_allow_both_architectures(filename, job_id):
 
 
 @pytest.mark.parametrize("job_id", sorted(DOMAIN_X64_ONLY))
-def test_domain_tests_and_summary_stay_x64(job_id):
-    """CAD-dependent tests and their summary retain the existing x64 policy."""
+def test_domain_tests_stay_x64(job_id):
+    """CAD-dependent tests retain the existing x64 policy."""
     selector = _local_jobs("domain-matrix.yml")[job_id]["runs-on"]
     assert " ".join(selector.split()) == (
         SWITCH_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX

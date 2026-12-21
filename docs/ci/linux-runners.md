@@ -1,7 +1,7 @@
 # Linux runner routing and ARM64 dependency limits
 
-Trusted jobs run on self-hosted Linux runners, except the two package-index
-publishing jobs described below. Both runner pools carry `self-hosted` and
+Trusted jobs run on self-hosted Linux runners except for the nightly workflow
+and the two package-index publishing jobs. Both runner pools carry `self-hosted` and
 `Linux` labels: `[self-hosted, Linux]` admits either x64 or ARM64, while adding
 `x64` restricts a job to that architecture. Label matching is case-insensitive.
 
@@ -26,7 +26,7 @@ on the self-hosted runners' disk, uv cache or network health.
 | `self-hosted` | self-hosted Linux labels shown in Table 1 | `ubuntu-latest` |
 
 The switch is read by every job in the PR-triggered workflows: `ci.yml`,
-`domain-matrix.yml` (called by `ci.yml` on pull requests only),
+`domain-matrix.yml` (called by `ci.yml` for pull requests and pushes),
 `pr-validation.yml`, `brand-guard.yml` and `wheel-ownership.yml`. Push and
 dispatch runs of those workflows keep their self-hosted routing. Trusted-only
 workflows (`main-full-run.yml`, `docs.yml`, `pages.yml`, `release.yml`) do not
@@ -51,9 +51,7 @@ A PR receives self-hosted labels only when its head repository's full name
 matches the current repository and, in PR-triggered workflows,
 `vars.WED_PR_RUNNER == 'self-hosted'` (see above). Fork PRs and PRs with missing head-repository
 data fall back to `ubuntu-latest`; the old `.fork` Boolean is not used.
-Push, dispatch and schedule events select self-hosted Linux runners, subject to
-the publishing exception. This policy does not add triggers: currently no
-workflow declares a GitHub schedule. Workflows restricted to trusted events
+The nightly workflow runs on GitHub-hosted runners. Workflows restricted to trusted events
 may use literal self-hosted label lists.
 
 | Workflow | Either Linux architecture | x64 only | Always GitHub-hosted |
@@ -62,21 +60,23 @@ may use literal self-hosted label lists.
 | `ci.yml` | 6 | 0 | 0 |
 | `docs.yml` | 1 | 0 | 0 |
 | `domain-matrix.yml` | 1 | 2 | 0 |
-| `main-full-run.yml` | 5 | 5 | 0 |
+| `main-full-run.yml` | 0 | 0 | 12 |
 | `pages.yml` | 0 | 2 | 0 |
 | `pr-validation.yml` | 4 | 0 | 0 |
 | `release.yml` | 0 | 4 | 2 |
 | `wheel-ownership.yml` | 1 | 0 | 0 |
 
-Table 1. All 34 local job selectors: 19 architecture-independent + 13 x64 +
-2 hosted publishing exceptions. Of the 32 self-hosted selectors, 22 use the
-full-name guard and 10 in `main-full-run.yml` use literal label lists.
+Table 1. Runner selectors by workflow. All 22 jobs that can use self-hosted
+runners check the full repository name on pull requests.
 
 Both `{self-hosted, Linux, X64}` and `{self-hosted, Linux, ARM64}` contain the
 labels requested by compatible jobs. GitHub matches all requested labels; see
 [runner routing][routing]. This label check does not establish workflow execution.
-The CI `domain-tests` job calls the local reusable `domain-matrix.yml` workflow;
-its three selectors are included above. The caller has no `runs-on` selector.
+The CI `domain-tests` job calls `domain-matrix.yml` for discovery and tests.
+It has no `runs-on` selector. The single summary job, `Test (PR gate)` in
+`ci.yml`, checks discovery, domain results and the matrix size on either
+architecture. On PRs it also checks that both early workers selected the
+same domains as discovery.
 
 ### Lightweight PR-gate tool audit
 
@@ -96,13 +96,13 @@ Table 2. Static tool audit for the five lightweight PR-gate jobs.
 The checkout and Python setup actions use Node 24 JavaScript runtimes. No
 workflow step in these jobs selects an x64-only binary, CAD dependency or
 licensed solver. Discovery retains its existing runner Python requirement;
-reusable callers remain responsible for their supplied selector. Domain
-`test-domain` and `aggregate` jobs retain x64 routing. This audit establishes
+reusable callers remain responsible for their supplied selector. The
+`early` and `test-domain` jobs retain x64 routing. This audit establishes
 no successful ARM64 workflow execution or live runner-tool availability.
 
 ### Publishing exception
 
-Only `release.yml` jobs `publish-testpypi` and `publish-pypi` use
+The `release.yml` jobs `publish-testpypi` and `publish-pypi` use
 `ubuntu-latest` on trusted events. These package-index uploads stay on ephemeral
 GitHub-hosted runners to keep publishing tokens and OIDC uploads off persistent
 self-hosted runners. The current upload steps use tokens. The release workflow
@@ -139,7 +139,7 @@ uv run --offline --no-project --with pytest --with pyyaml python -m pytest \
   -q -p no:cacheprovider
 ```
 
-The regressions cover all 34 local selectors, full-name routing with fork and
+The regressions cover the local selectors, full-name routing with fork and
 missing-head fallbacks, the exact two-job publishing exception on trusted
 events, and the absence of release concurrency. Architecture label matching and
 frozen all-extras x64 retention are also checked. These are static and local

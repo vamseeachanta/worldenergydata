@@ -6,7 +6,7 @@ The timeout ceilings below are chosen operational budgets, not measured runtime
 limits or service guarantees. They bound how long a stalled job can occupy a
 worker; they are not derived from a benchmark or an external timing standard.
 
-* Discovery and aggregation: 10 minutes each. These select targets and combine
+* Discovery: 10 minutes. Test (PR gate): 15 minutes. These select targets and combine
   results without installing application dependencies or running domain tests.
 * Domain tests: 60 minutes. This includes Python provisioning, dependency
   installation and the selected domain suite, so it receives the largest budget.
@@ -394,7 +394,7 @@ def test_package_verification_uses_an_isolated_tool_environment():
         ("domain-matrix.yml", "discover", 10),
         ("domain-matrix.yml", "test-domain", 60),
         ("domain-matrix.yml", "early", 60),
-        ("domain-matrix.yml", "aggregate", 10),
+        ("ci.yml", "pr-gate", 15),
         ("ci.yml", "lint", 30),
         ("ci.yml", "security", 30),
         ("release.yml", "publish-testpypi", 15),
@@ -442,7 +442,7 @@ def test_release_tools_ignore_reused_workspace(
         assert command[-3:] == ["python", "-c", "import worldenergydata"]
 
 
-def test_domain_gate_keeps_all_four_jobs_and_read_only_permissions() -> None:
+def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     """Changing the runner route must retain the matrix and aggregate gate."""
     assert load_workflow("ci.yml")["jobs"]["domain-tests"]["uses"] == (
         "./.github/workflows/domain-matrix.yml"
@@ -468,13 +468,31 @@ def test_domain_gate_keeps_all_four_jobs_and_read_only_permissions() -> None:
     )
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"discover", "early", "test-domain", "aggregate"}
+    assert set(jobs) == {"discover", "early", "test-domain"}
     assert jobs["test-domain"]["strategy"]["fail-fast"] is False
     assert jobs["test-domain"]["strategy"]["matrix"] == (
         "${{ fromJSON(needs.discover.outputs.matrix) }}"
     )
-    assert jobs["aggregate"]["if"] == "always()"
-    assert jobs["aggregate"]["needs"] == ["discover", "early", "test-domain"]
+    assert jobs["test-domain"]["needs"] == "discover"
+    call = workflow[True]["workflow_call"]
+    assert call["inputs"]["enforce-contract"]["default"] is False
+    gate = load_workflow("ci.yml")["jobs"]["pr-gate"]
+    assert gate["needs"] == ["mode", "domain-tests"]
+    full = gate["steps"][-1]
+    for key, source in {
+        "discover-result": "jobs.discover.result",
+        "test-domain-result": "jobs.test-domain.result",
+        "early-result": "jobs.early.result",
+        "plan": "jobs.discover.outputs.plan",
+        "plan0": "jobs.early.outputs.plan0",
+        "plan1": "jobs.early.outputs.plan1",
+        "remaining": "jobs.discover.outputs.remaining",
+        "matrix-size": "jobs.discover.outputs.matrix-size",
+        "enforce-contract": "inputs.enforce-contract",
+    }.items():
+        assert call["outputs"][key]["value"] == "${{ " + source + " }}"
+        variable = key.upper().replace("-", "_")
+        assert full["env"][variable] == "${{ needs.domain-tests.outputs." + key + " }}"
     for job in jobs.values():
         for step in job.get("steps", []):
             if "checkout@" in step.get("uses", ""):

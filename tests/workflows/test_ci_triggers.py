@@ -237,6 +237,48 @@ def test_base_change_runs_full_gate() -> None:
         )
 
 
+# A successful two-shard run. Vary one input at a time below.
+DOMAIN_RESULTS = {
+    "DISCOVER_RESULT": "success",
+    "TEST_DOMAIN_RESULT": "success",
+    "MATRIX_SIZE": "2",
+    "ENFORCE_CONTRACT": "false",
+}
+
+
+@pytest.mark.parametrize("field", ["DISCOVER_RESULT", "TEST_DOMAIN_RESULT"])
+@pytest.mark.parametrize("result", ["failure", "skipped", "cancelled", ""])
+def test_domain_failure_blocks_even_a_successful_workflow(field, result):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={**DOMAIN_RESULTS, "FULL_RESULT": "success", field: result},
+        capture_output=True,
+    )
+    assert completed.returncode == 1
+
+
+@pytest.mark.parametrize("enforce", ["false", "true"])
+@pytest.mark.parametrize("size", ["2", "0", "-1", "", "invalid"])
+def test_domain_matrix_contract(size, enforce):
+    full = _load_workflow()["jobs"]["pr-gate"]["steps"][-1]
+    completed = subprocess.run(
+        ["bash", "-e", "-c", full["run"]],
+        env={
+            **DOMAIN_RESULTS,
+            "FULL_RESULT": "success",
+            "MATRIX_SIZE": size,
+            "ENFORCE_CONTRACT": enforce,
+        },
+        capture_output=True,
+        text=True,
+    )
+    # The original parser rejected non-integers even in advisory mode.
+    advisory = size in ("0", "-1", "") and enforce == "false"
+    assert completed.returncode == (0 if size == "2" or advisory else 1)
+    assert ("::warning::" in completed.stdout) is advisory
+
+
 def test_required_names_have_single_result_job() -> None:
     """Each required check has one cancellable job that gates full or replay."""
     jobs = _load_workflow()["jobs"]
@@ -286,7 +328,7 @@ def test_required_names_have_single_result_job() -> None:
         ]:
             completed = subprocess.run(
                 ["bash", "-e", "-c", full["run"]],
-                env={**os.environ, "FULL_RESULT": result},
+                env={**os.environ, **DOMAIN_RESULTS, "FULL_RESULT": result},
                 capture_output=True,
             )
             assert completed.returncode == expected
@@ -363,6 +405,42 @@ def test_full_jobs_honor_cancellation() -> None:
     artifact = jobs["mode"]["steps"][-1]
     assert artifact["with"]["retention-days"] == 14
     assert artifact["with"]["name"].startswith("gate-tip-")
+
+
+def test_gitleaks_requires_checkout_and_config(tmp_path: Path) -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    guard = next(s for s in steps if s.get("name") == "Verify secret scan target")
+    assert "if" not in guard
+    assert not guard.get("continue-on-error")
+    command = ["bash", "-e", "-c", guard["run"]]
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    config = checkout / ".gitleaks.toml"
+    shutil.copy(WORKFLOWS.parents[1] / config.name, config)
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _git(checkout, "init")
+    assert subprocess.run(command, cwd=checkout).returncode != 0
+    _commit(checkout, "sample.py", "value = 1\n")
+    link = tmp_path / "linked-checkout"
+    link.symlink_to(checkout, target_is_directory=True)
+    subprocess.run(command, cwd=link, check=True)
+    config.unlink()
+    assert subprocess.run(command, cwd=link).returncode != 0
+
+
+def test_gitleaks_uploads_from_workspace_even_outside_runner_home() -> None:
+    steps = _load_workflow()["jobs"]["security"]["steps"]
+    scan = next(s for s in steps if s.get("uses", "").startswith("gitleaks/"))
+    assert not scan.get("continue-on-error")
+    assert steps[0]["with"]["fetch-depth"] == 0
+    assert steps[steps.index(scan) - 1]["name"] == "Verify secret scan target"
+    assert scan["env"]["GITLEAKS_ENABLE_UPLOAD_ARTIFACT"] == "false"
+    upload = steps[steps.index(scan) + 1]
+    assert upload["uses"].startswith("actions/upload-artifact@")
+    assert upload["with"]["path"] == "results.sarif"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["if"] == "${{ !cancelled() && steps.gitleaks.outcome != 'skipped' }}"
+    assert scan["id"] == "gitleaks"
 
 
 def _checkout_steps() -> list:

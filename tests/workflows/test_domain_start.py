@@ -61,7 +61,10 @@ def test_normal_matrix_is_unchanged(tmp_path):
 
 def test_early_workers_share_selector_and_test_steps():
     early, normal = JOBS["early"], JOBS["test-domain"]
-    caller = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]["domain-tests"]
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
+    caller = jobs["domain-tests"]
+    gate = jobs["pr-gate"]["steps"][-1]
+    assert gate["env"]["EARLY"] == caller["with"]["early-domains"]
     assert (
         caller["with"]["early-domains"] == "${{ github.event_name == 'pull_request' }}"
     )
@@ -80,6 +83,15 @@ def test_early_workers_share_selector_and_test_steps():
     "changes,passes",
     [
         ({}, True),
+        ({"MATRIX_SIZE": "1"}, True),
+        ({"FULL_RESULT": "failure"}, False),
+        ({"PLAN": "", "PLAN0": "", "PLAN1": ""}, False),
+        ({"REMAINING": "true", "MATRIX_SIZE": "4"}, False),
+        ({"REMAINING": "true", "TEST_DOMAIN_RESULT": "success"}, False),
+        (
+            {"MATRIX_SIZE": "4", "REMAINING": "true", "TEST_DOMAIN_RESULT": "failure"},
+            False,
+        ),
         (
             {"REMAINING": "true", "MATRIX_SIZE": "4", "TEST_DOMAIN_RESULT": "success"},
             True,
@@ -108,11 +120,11 @@ def test_early_workers_share_selector_and_test_steps():
         ({"EARLY": "false", "EARLY_RESULT": "skipped"}, False),
     ],
 )
-def test_aggregate_fails_closed(tmp_path, changes, passes):
-    step = JOBS["aggregate"]["steps"][-1]
+def test_pr_gate_fails_closed(changes, passes):
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
+    step = jobs["pr-gate"]["steps"][-1]
     env = dict(
-        os.environ,
-        RUNNER_TEMP=str(tmp_path),
+        FULL_RESULT="success",
         EARLY="true",
         EARLY_RESULT="success",
         DISCOVER_RESULT="success",
@@ -123,7 +135,6 @@ def test_aggregate_fails_closed(tmp_path, changes, passes):
         REMAINING="false",
         MATRIX_SIZE="2",
         ENFORCE_CONTRACT="true",
-        SCOPE="modules",
     )
     result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env | changes)
     assert (result.returncode == 0) == passes
