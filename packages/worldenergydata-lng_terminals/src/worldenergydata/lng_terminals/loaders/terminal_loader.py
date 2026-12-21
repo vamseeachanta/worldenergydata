@@ -22,6 +22,7 @@ from ..constants import (
 from ..models.data_quality import SourceCitation
 from ..models.design import MarineInfrastructure, StorageSpec
 from ..models.terminal import LNGTerminal
+from ..processors.normalizer import Normalizer
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,7 @@ class TerminalLoader:
         terminal = LNGTerminal(
             terminal_id=self._get_optional_str(row, "terminal_id") or "",
             terminal_name=self._get_required_str(row, "terminal_name"),
-            country=self._get_required_str(row, "country"),
+            country=Normalizer.normalize_country(self._get_required_str(row, "country")),
             latitude=self._get_optional_float(row, "latitude"),
             longitude=self._get_optional_float(row, "longitude"),
             terminal_type=self._parse_terminal_type(
