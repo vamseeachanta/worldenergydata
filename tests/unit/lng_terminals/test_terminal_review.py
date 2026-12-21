@@ -143,3 +143,42 @@ def test_operator_expansions_and_dapeng_scale(review):
     assert review["yung_an_lng_twn"]["source_capacity"] == "12"
     # CNOOC lists 680 units of 10,000 t/year against a 7 MTPA seed.
     assert review["dapeng_lng_chn"]["change_mtpa"] == "-0.2"
+
+
+def test_additional_terminal_ratings_and_scope(review):
+    # TEDA reports annual unloading of 1,080 ten-thousand tonnes.
+    tianjin = review["tianjin_lng_sinopec_china"]
+    assert Decimal(tianjin["new_capacity_mtpa"]) == Decimal("10.8")
+    assert tianjin["change_mtpa"] == UNKNOWN
+    # Indian Petroleum and Natural Gas Statistics 2024-25, III.9, rows 10-11.
+    for name, rating in [("jaigarh", "4"), ("jafrabad", "5")]:
+        row = review[f"{name}_fsru_india"]
+        assert row["new_capacity_mtpa"] == rating
+        assert row["source_status"] != "operational"
+    # JERA and Toho Gas list separate facilities in the Yokkaichi district.
+    for site in ("yokkaichi_works_lng_japan", "yokkaichi_lng_center_japan"):
+        row = review[site]
+        assert row["source_status"] == "operational"
+        assert row["new_capacity_mtpa"] == UNKNOWN
+
+
+def test_unresolved_rows_are_explicit_and_claim_no_fields(review):
+    for row in rows("terminals_seed.csv"):
+        if row["verification_status"] == "unverified":
+            assert UNKNOWN in row["source_note"].lower(), row["terminal_id"]
+            assert not row["verified_fields"]
+            assert review[row["terminal_id"]]["capacity_agreement"] == UNKNOWN
+
+
+def test_changes_in_service(review):
+    # Saibu Gas plant closure, ANP withdrawal and PNGRB section 4.2.
+    for tid, status in [
+        ("fukuoka_lng_japan", "decommissioned"),
+        ("pecem_fsru_brazil", "decommissioned"),
+        ("jafrabad_fsru_india", "under_construction"),
+    ]:
+        row = review[tid]
+        assert row["old_status"] == "operational"
+        assert row["new_status"] == status
+        assert row["status_agreement"] == "disagrees"
+        assert row["date_read"] == "2026-12-20"

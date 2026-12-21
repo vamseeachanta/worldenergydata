@@ -42,7 +42,7 @@ rates the whole project at 10 MTPA. It does not establish a separate
 10 MTPA Train 2. Vopak identifies Altamira TLA as the only import terminal on Mexico’s
 east coast. It does not confirm a floating unit. Both rows remain unverified.
 
-Across the list, 188 records have page readings. Another 37 have only
+Across the list, 221 records have page readings. Another four have only
 indexed excerpts. Two lack a qualifying source (Ace Gas and Shenzhen
 Yingde). The date is when the
 page or indicated excerpt was read. Older reports describe conditions at
@@ -70,6 +70,63 @@ Only factual observations, references and original notes are recorded.
 - Avoid adding possible duplicates at Ras Laffan, Kribi and Singapore.
   IDs are preserved to keep joins stable.
 
+### Follow-up on the 57 unverified rows
+
+The review now supports the identity and at least one of status or
+capacity for 43 more rows. The remaining 14 are marked **not established**
+in the notes and have empty `verified_fields`. A seed value outside
+`verified_fields` remains a legacy input. Use the review for the source's
+actual unit, scope and observation. The retrieval date for every link below
+and in the follow-up notes is **2026-12-20**.
+
+These 16 annual ratings were blank in the seed. They include project
+designs and historical ratings, so their sum would overstate operating
+capacity. No previously populated numeric seed field changed.
+
+| Facility | Added MTPA | Basis and source |
+| --- | ---: | --- |
+| Tianjin (originally CNOOC) | 12 | [NEA, total supply after phase II](https://www.nea.gov.cn/2024-09/13/c_1310786104.htm) |
+| Hainan Yangpu | 3 | [PipeChina, existing capacity before phase II](https://www.pipechina.com.cn/front/news/3002218.html) |
+| Zhangzhou | 3 | [PipeChina, receiving capacity at start-up](https://www.pipechina.com.cn/front/news/2001824.html) |
+| Qingdao | 11 | [Weihai development commission, unloading after tank start-up](https://fgw.weihai.gov.cn/art/2024/1/23/art_66923_4296727.html) |
+| Beihai | 3 | [NEA, 2019 design, row 6](https://nfj.nea.gov.cn/file_upload/20200622/64721592808769291_7c49ed9a-3933-4706-b039-2b799956615c.pdf#page=16) |
+| Tianjin (Sinopec) | 10.8 | [TEDA, annual unloading](https://www.teda.gov.cn/contents/13/92516.html) |
+| Wenzhou | 3 | [Zhejiang Tax Service, phase I design](https://zhejiang.chinatax.gov.cn/art/2025/2/21/art_25757_632783.html) |
+| Longkou Nanshan | 5 | [PipeChina, phase I unloading](https://www.pipechina.com.cn/front/news/4926.html) |
+| Yantai | 5.9 | [Municipality, design turnover](https://www.yantai.gov.cn/col/col11748/art/2026/art_1b6efb6925604981aafb8ad960ef24f3.html) |
+| Ningbo III | 6 | [Municipal port office, expansion design](https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3443/site/attach/0/fb7c66b2725241baaa5d54b8662b7425.pdf#page=6) |
+| Jaigarh | 4 | [Indian ministry inventory, III.9, row 10](https://www.mopng.gov.in/files/TableManagements/2026-02-25-141451-b06fw-IPNG_Statistics-Report_2024-25.pdf#page=80) |
+| Jafrabad | 5 | [PNGRB, section 4.2](https://www.pngrb.gov.in/pdf/press-note/20250407_NG_Projections2030_40.pdf#page=22) |
+| FGEN Batangas | 5.26 | [Philippine DOE, table 6, permitted design](https://legacy.doe.gov.ph/sites/default/files/pdf/pep/PEP%202023-2050%20Vol.%20II.pdf#page=25) |
+| Nusantara Regas Satu | 3 | [Indonesian ministry, maximum receipt](https://www.migas.esdm.go.id/post/read/FSRU-Jawa-Barat-Resmi-Beroperasi) |
+| Lampung | 3 | [Indonesian ministry, FSRU at start-up](https://www.esdm.go.id/assets/media/content/content-pemodelan-dan-prakiraan-penyediaan-dan-pemanfaatan-migas-batubara-ebt-listrik.pdf#page=39) |
+| Arun | 3 | [Indonesian ministry, regasification at start-up](https://www.esdm.go.id/assets/media/content/content-pemodelan-dan-prakiraan-penyediaan-dan-pemanfaatan-migas-batubara-ebt-listrik.pdf#page=39) |
+
+Jaigarh uses the ministry's dated inventory at 31 March 2025.
+[H-Energy](https://henergy.com/project-jaigarh) describes a commissioned 6 MTPA phase I unit.
+The difference and current commercial service are **not established**.
+
+| Facility | Status change | Evidence |
+| --- | --- | --- |
+| Kribi | Operational → decommissioned | [Golar, Hilli left Cameroon](https://www.sec.gov/Archives/edgar/data/1207179/000117184326007544/exh_991.htm). The vessel survives. This status applies to the deployment. |
+| Beihai | Under construction → operational | [NEA, operating record](https://www.nea.gov.cn/20250314/6513b2d161ce4776b43b962aa38abcb4/c.html) |
+| Fukuoka | Operational → decommissioned | [Saibu Gas, closure of Fukuhoku Works](https://hd.saibugas.co.jp/ir/stock/meeting/pdf/kabu123_soukai_shoushu.pdf#page=10) |
+| Jafrabad | Operational → under construction | [PNGRB, section 4.2](https://www.pngrb.gov.in/pdf/press-note/20250407_NG_Projections2030_40.pdf#page=22) |
+| Pecém | Operational → decommissioned | [ANP, operating authorization revoked in July 2024](https://www.gov.br/anp/pt-br/centrais-de-conteudo/publicacoes/boletins-anp/bai/2024/boletim-infraestrutura-2024.pdf) |
+| Sepetiba Bay | Planned → operational | [ANP, Karmol Asia supplying four plants](https://www.gov.br/anp/pt-br/assuntos/movimentacao-estocagem-e-comercializacao-de-gas-natural/terminais-de-gas-natural-liquefeito-1/terminais-de-gas-natural-liquefeito) |
+
+| Facility | Operator change | Evidence |
+| --- | --- | --- |
+| Tianjin (CNOOC), Hainan Yangpu, Zhangzhou | CNOOC → PipeChina | [PipeChina, list of operating terminals](https://www.pipechina.com.cn/front/news/3002218.html) |
+| Beihai | Sinopec → PipeChina | [PipeChina, operating portfolio](https://www.pipechina.com.cn/front/news/3002218.html) |
+| Wenzhou | ENN Energy → Zheneng | [Zhejiang Tax Service, Xiaomen Island](https://zhejiang.chinatax.gov.cn/art/2025/2/21/art_25757_632783.html) |
+| Chita Midorihama | Chubu Electric → Toho Gas | [Toho Gas, city gas plant](https://chita-cool-salmon.tohogas.co.jp/about/) |
+| Yokkaichi LNG Center | Cosmo Energy → JERA | [JERA, Yokkaichi sites](https://www.jera.co.jp/static/files/corporate/business/optimization/lng/pdf/20230401lng-yotukaichi.pdf#page=3) |
+| Yokkaichi Works | Chubu Electric → Toho Gas | [Toho Gas, facility list](https://www.tohogas.co.jp/corporate/company/institution/lng/pdf/yokkaiti-1.pdf#page=3) |
+| Sepetiba Bay | Petrobras → Karpowership Brasil Energia | [ANP, Sepetiba note](https://www.gov.br/anp/pt-br/assuntos/movimentacao-estocagem-e-comercializacao-de-gas-natural/terminais-de-gas-natural-liquefeito-1/terminais-de-gas-natural-liquefeito) |
+| Terminal Gás Sul | Petrobras → NFE Power Latam | [ANP, row 5](https://www.gov.br/anp/pt-br/assuntos/movimentacao-estocagem-e-comercializacao-de-gas-natural/terminais-de-gas-natural-liquefeito-1/terminais-de-gas-natural-liquefeito). No FSRU listed. |
+| Old Harbour | New Fortress Energy → Excelerate Energy | [Acquisition of the Jamaican operations](https://www.sec.gov/Archives/edgar/data/1888447/000119312525119845/d90474dex991.htm) |
+
 ## Comparisons with the cost module
 
 The [comparison](src/worldenergydata/lng_terminals/_data/curated/terminal_cost_comparison.csv)
@@ -94,8 +151,9 @@ compare with projects. Different vintages, precision and design versus
 operating ratings can explain differences. For example, the Costa Azul
 project is export phase 1 and the seed is bidirectional.
 
-The comparison treats operating and operational as equivalent. Seven
-status labels differ after the edits. Plaquemines is under construction
+The comparison treats operating and operational as equivalent. Eight
+status labels differ after the edits. The Kribi deployment ended after
+the operating inventory's reporting date. Plaquemines is under construction
 in the seed and operating in the plant inventory. Golden Pass and Arctic
 LNG 2 are under construction in the seed and partially operating in the
 project table. GTA phase 1 is operational versus partially operating.
