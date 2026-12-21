@@ -394,9 +394,19 @@ def run_extreme_value_analysis(
 # ============================================================================
 
 
-# Structure and seeding do not depend on the sample count; the interval-ordering
-# test keeps the full 100.
-N_BOOTSTRAP_FAST = 20
+@pytest.fixture(
+    params=[
+        pytest.param(2, id="small"),
+        pytest.param(20, id="original", marks=pytest.mark.nightly_only),
+    ]
+)
+def bootstrap_samples(request):
+    """Exercise structure and seeding with two draws, and all 20 nightly.
+
+    Two draws exercise the fallback interval. The interval-ordering test
+    always uses the full 100 draws to exercise percentile bounds.
+    """
+    return request.param
 
 
 class TestExtremeValueAnalysis:
@@ -461,12 +471,12 @@ class TestExtremeValueAnalysis:
             assert return_levels[i] > return_levels[i - 1]
 
     @pytest.mark.slow
-    def test_return_periods_table_structure(self):
+    def test_return_periods_table_structure(self, bootstrap_samples):
         """Test return periods table has correct structure."""
         df = generate_synthetic_wave_data(n_years=10, seed=42)
         annual_max = extract_annual_maxima(df)
         results = calculate_return_periods_table(
-            annual_max, [1, 10, 100], N_BOOTSTRAP_FAST
+            annual_max, [1, 10, 100], bootstrap_samples
         )
 
         assert len(results) == 3
@@ -503,14 +513,14 @@ class TestExtremeValueAnalysis:
         assert assessment["qq_r_squared"] > 0.9
 
     @pytest.mark.slow
-    def test_full_analysis_workflow(self):
+    def test_full_analysis_workflow(self, bootstrap_samples):
         """Test complete analysis workflow runs without error."""
         results_df, data_summary, fit_assessment = run_extreme_value_analysis(
             n_years=5,
             return_periods=[1, 10, 100],
             seed=42,
             verbose=False,
-            n_bootstrap=N_BOOTSTRAP_FAST,
+            n_bootstrap=bootstrap_samples,
         )
 
         assert len(results_df) == 3
@@ -518,41 +528,41 @@ class TestExtremeValueAnalysis:
         assert "shape_parameter" in fit_assessment
 
     @pytest.mark.slow
-    def test_reproducibility_with_seed(self):
+    def test_reproducibility_with_seed(self, bootstrap_samples):
         """Test that results are reproducible with same seed."""
         results1, _, _ = run_extreme_value_analysis(
             n_years=5,
             return_periods=[10, 100],
             seed=123,
             verbose=False,
-            n_bootstrap=N_BOOTSTRAP_FAST,
+            n_bootstrap=bootstrap_samples,
         )
         results2, _, _ = run_extreme_value_analysis(
             n_years=5,
             return_periods=[10, 100],
             seed=123,
             verbose=False,
-            n_bootstrap=N_BOOTSTRAP_FAST,
+            n_bootstrap=bootstrap_samples,
         )
 
         pd.testing.assert_frame_equal(results1, results2)
 
     @pytest.mark.slow
-    def test_different_seeds_produce_different_results(self):
+    def test_different_seeds_produce_different_results(self, bootstrap_samples):
         """Test that different seeds produce different results."""
         results1, _, _ = run_extreme_value_analysis(
             n_years=5,
             return_periods=[10, 100],
             seed=123,
             verbose=False,
-            n_bootstrap=N_BOOTSTRAP_FAST,
+            n_bootstrap=bootstrap_samples,
         )
         results2, _, _ = run_extreme_value_analysis(
             n_years=5,
             return_periods=[10, 100],
             seed=456,
             verbose=False,
-            n_bootstrap=N_BOOTSTRAP_FAST,
+            n_bootstrap=bootstrap_samples,
         )
 
         # Results should differ
