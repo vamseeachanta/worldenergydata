@@ -1,7 +1,8 @@
 # Linux runner routing and ARM64 dependency limits
 
-Trusted jobs run on self-hosted Linux runners except for the nightly workflow
-and the two package-index publishing jobs. Both runner pools carry `self-hosted` and
+Trusted jobs run on self-hosted Linux runners except for domain tests on pushes
+to `main`, the nightly workflow and the two package-index publishing jobs.
+Both self-hosted runner pools carry `self-hosted` and
 `Linux` labels: `[self-hosted, Linux]` admits either x64 or ARM64, while adding
 `x64` restricts a job to that architecture. Label matching is case-insensitive.
 
@@ -13,6 +14,20 @@ and the two package-index publishing jobs. Both runner pools carry `self-hosted`
 | 2 | 2026-11-12 | Document the full-name guard, all local selectors and the package-index publishing exception. |
 | 3 | 2026-11-13 | Admit either Linux architecture for four lightweight PR-validation jobs and domain discovery; retain x64 for domain tests and aggregation. |
 | 4 | 2026-11-22 | Route same-repository pull requests to GitHub-hosted runners by default, behind the `WED_PR_RUNNER` repository variable. |
+| 5 | 2026-12-21 | Isolate domain tests on pushes to `main` from concurrent work on shared disks. |
+
+## Domain tests after a merge
+
+On a push to `main`, each `test-domain` job uses a separate GitHub-hosted
+`ubuntu-latest` x64 runner. Discovery and the final gate stay on the Linux
+pool. The same domain tests on `develop` pushes stay on self-hosted x64.
+
+On 21 December, post-merge jobs reached the 60-second timeout while
+[importing plotting and scientific libraries](https://github.com/vamseeachanta/worldenergydata/actions/runs/50729595432/job/156540496581)
+and [reading Python files for the selector](https://github.com/vamseeachanta/worldenergydata/actions/runs/50744442848/job/156587102294).
+All five tests passed in under two seconds each in the
+[nightly run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50745005245).
+They stay in the fast gate with the same timeout.
 
 ## Pull request runner switch (`WED_PR_RUNNER`)
 
@@ -27,8 +42,8 @@ on the self-hosted runners' disk, uv cache or network health.
 
 The switch is read by every job in the PR-triggered workflows: `ci.yml`,
 `domain-matrix.yml` (called by `ci.yml` for pull requests and pushes),
-`pr-validation.yml`, `brand-guard.yml` and `wheel-ownership.yml`. Push and
-dispatch runs of those workflows keep their self-hosted routing. Trusted-only
+`pr-validation.yml`, `brand-guard.yml` and `wheel-ownership.yml`. The switch
+has no effect on pushes or manual runs. Trusted-only
 workflows (`main-full-run.yml`, `docs.yml`, `pages.yml`, `release.yml`) do not
 read it and keep the routing below; nightly, licensed and Windows work never runs
 on pull requests (architecture decision A4).
