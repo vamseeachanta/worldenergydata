@@ -356,6 +356,9 @@ jobs:
         if: matrix.name != '' || steps.partition.outputs.entry != ''
         env:
           UV_PYTHON: "3.12"
+          # uv also uses this pool to start Python bytecode workers. Match
+          # xdist's per-job cap so concurrent jobs share the runner.
+          UV_CONCURRENT_INSTALLS: "4"
         run: ${{ inputs.install-cmd }}
 
       - &precompile
