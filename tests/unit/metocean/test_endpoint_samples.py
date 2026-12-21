@@ -73,10 +73,10 @@ def test_recorded_example_accepts_crlf_fixtures(
     tmp_path, filename, monkeypatch, capsys
 ):
     _replay_copied_fixture(tmp_path, filename, monkeypatch)
-    result = capsys.readouterr()
-    assert result.stdout.splitlines()[0].startswith("source,station,date,")
-    assert len(result.stdout.splitlines()) == 3
-    rows = list(csv.DictReader(io.StringIO(result.stdout)))
+    output = capsys.readouterr().out
+    assert output.splitlines()[0].startswith("source,station,date,")
+    assert len(output.splitlines()) == 3
+    rows = list(csv.DictReader(io.StringIO(output)))
     # Fixture rows: 144 - 75 missing = 69; 24 * 60 / 6 = 240 water levels.
     assert [(row["rows"], row["nonmissing"]) for row in rows] == [
         ("144", "69"),
