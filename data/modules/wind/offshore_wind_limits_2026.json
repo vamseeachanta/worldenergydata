@@ -1,7 +1,7 @@
 {
   "dataset": "offshore_wind_limits_2026",
   "file": "offshore_wind_limits_2026.csv",
-  "row_count": 8,
+  "row_count": 10,
   "columns": [
     "limit",
     "role",
@@ -14,13 +14,13 @@
     "comparable_with_part_1d",
     "note"
   ],
-  "retrieved": "2026-12-19",
+  "retrieved": "2026-12-20",
   "sources": [
     {
       "url": "https://windeurope.org/news/europe-needs-faster-permits-and-stronger-grids-to-be-competitive/",
-      "retrieved": "2026-12-19",
+      "retrieved": "2026-12-20",
       "licence_or_terms": "not stated",
-      "sha256": "30c6a14c27d3849a8c1383c3588746efd81072170b3470905a05f9fa44d0e0df",
+      "sha256": "60009a416ab280c3c3edb561c01d0a14a017935e2e9cf95dc97a8ef61c758819",
       "title": "WindEurope, 30 June 2026"
     },
     {
@@ -46,7 +46,7 @@
     },
     {
       "url": "https://files.gao.gov/reports/GAO-26-107769/index.html",
-      "retrieved": "2026-12-19",
+      "retrieved": "2026-12-20",
       "licence_or_terms": "GAO: work of the US government, not subject to copyright protection in the United States",
       "sha256": "03ff934a37e9f70d8e6b0141532a8093c44a6a378c507d7772688346cf608af5",
       "title": "GAO-26-107769, 26 March 2026"
@@ -71,12 +71,32 @@
       "licence_or_terms": "not stated (terms of use link not read)",
       "sha256": "887e36845d7cec4a734ccaefd2ca0c19ea0219ff43f51d0e86de0ddd789c36ca",
       "title": "Siemens Energy press release, 11 November 2026"
+    },
+    {
+      "url": "https://www.woodmac.com/blogs/the-edge/speed-to-power-solutions-us-data-centres-challenges/",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "f7a51d43e069bd73f25b82614645f62972de5c900db4c5d4a3bead95166cb014",
+      "title": "Wood Mackenzie, Speed to power, 30 October 2026"
+    },
+    {
+      "url": "https://tethys.pnnl.gov/wind-project-sites/vineyard-wind-1",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "6689f882bc76295dfca6b0f356359710f6137f6f0baad79da1d901561188a9c2",
+      "title": "Pacific Northwest National Laboratory, Tethys, Vineyard Wind 1 project timeline, updated 29 July 2026"
+    },
+    {
+      "url": "https://assets.siemens-energy.com/dam/51f29849-97c1-4490-8c14-b4fe01556b26/Press-Release-English-pdf_Original%20file.pdf",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "Siemens Energy press release, reuse licence not established",
+      "sha256": "ebf73885db2510c4442c05dbaa0937638e9e073586f794af946a11296f6ee433",
+      "title": "Siemens Energy, 11 November 2026, full year business area table, Siemens Gamesa row"
     }
   ],
   "notes": [
-    "Cut-off: a source counts as recent only if dated after 19 December 2025. All rows in this file are dated after it.",
-    "Pages were read as downloaded HTML (SHA-256 of the file as received). Press and trade pages are secondary where marked.",
-    "Sources that refused automated access and were not used: none of the rows above. Cybernews returned HTTP 403 and was not used.",
-    "Not found: a US port investment figure dated after 19 December 2025."
+    "The five latest rows cover Part 1D. Ports are an additional Appendix B measure. For the 20 December 2026 review, recent means after 20 December 2025. The legacy flag retains its original cutoff.",
+    "Publication date is the source publication or stated update date. The earlier observation dates appear in the rows. Partial means the unit, population or coverage changed.",
+    "The 2026 financial table in the PDF supplements the original press page."
   ]
 }
