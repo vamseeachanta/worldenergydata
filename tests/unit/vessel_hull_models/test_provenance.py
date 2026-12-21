@@ -122,8 +122,18 @@ def test_vendor_source_links_do_not_infer_redistribution_permission():
     # 62 validation paths + 82 diffraction + 24 renewables = 168.
     rows = [r for r in build_rows(DATA) if r["licence"] == VENDOR_LICENCE]
     assert len(rows) == 168
-    assert sum("https://www.orcina.com/news/orcawave-validation/" in r["source_evidence"]
-               for r in rows) == 62
-    assert sum("https://www.orcina.com/resources/examples/" in r["source_evidence"]
-               for r in rows) == 106
+    assert (
+        sum(
+            "https://www.orcina.com/news/orcawave-validation/" in r["source_evidence"]
+            for r in rows
+        )
+        == 62
+    )
+    assert (
+        sum(
+            "https://www.orcina.com/resources/examples/" in r["source_evidence"]
+            for r in rows
+        )
+        == 106
+    )
     assert VENDOR_LICENCE.startswith("not found")
