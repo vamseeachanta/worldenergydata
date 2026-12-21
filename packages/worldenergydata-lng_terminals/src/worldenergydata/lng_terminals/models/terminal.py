@@ -26,7 +26,7 @@ from .design import (
 
 logger = logging.getLogger(__name__)
 
-_MAX_FLAT_PIPELINES = 8
+_MIN_FLAT_PIPELINES = 8
 
 
 class LNGTerminal(BaseModel):
@@ -289,8 +289,9 @@ class LNGTerminal(BaseModel):
         # Hull design
         flat.update(self._flatten_sub_model(self.hull_design, "hull", HullDesign))
 
-        # Pipelines (indexed columns up to _MAX_FLAT_PIPELINES)
-        for idx in range(_MAX_FLAT_PIPELINES):
+        # Pipelines: at least _MIN_FLAT_PIPELINES indexed column groups, and
+        # more when the terminal has more pipelines, so none is dropped.
+        for idx in range(max(_MIN_FLAT_PIPELINES, len(self.pipelines))):
             prefix = f"pipeline_{idx + 1}"
             if idx < len(self.pipelines):
                 flat.update(

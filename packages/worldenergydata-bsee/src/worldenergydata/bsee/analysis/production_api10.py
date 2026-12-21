@@ -120,6 +120,12 @@ class ProductionAPI10Analysis:
             "PRODUCTION_DATETIME"
         ].copy()
         field_production_df[df_column_label] = df_temp["MON_O_PROD_VOL"].copy()
+        # Two wellbores can report under one completion name in the same month.
+        # Sum them per month: dropping duplicate (month, volume) rows lost one
+        # of two equal volumes.
+        field_production_df = field_production_df.groupby(
+            "PRODUCTION_DATETIME", as_index=False, sort=True
+        )[df_column_label].sum(min_count=1)
         self.output_data_field_production_df = pd.merge(
             left=self.output_data_field_production_df,
             right=field_production_df,
@@ -130,4 +136,3 @@ class ProductionAPI10Analysis:
         self.output_data_field_production_df.sort_values(
             by=["PRODUCTION_DATETIME"], inplace=True
         )
-        self.output_data_field_production_df.drop_duplicates(inplace=True)

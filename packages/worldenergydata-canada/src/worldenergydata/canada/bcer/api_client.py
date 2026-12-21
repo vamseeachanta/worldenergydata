@@ -509,18 +509,25 @@ class BCERClient:
             # Check cache
             cache_key = self._generate_cache_key(
                 service_path,
-                {"where": where, "bbox": str(bbox), "offset": offset},
+                {
+                    "where": where,
+                    "bbox": str(bbox),
+                    "offset": offset,
+                    "count": records_per_request,
+                    "fields": out_fields,
+                    "geometry": return_geometry,
+                },
             )
 
             if use_cache and self.cache_enabled:
-                cached_data = self.cache.get(cache_key)
-                if cached_data is not None:
-                    features = cached_data
+                cached_page = self.cache.get(cache_key)
+                if cached_page is not None:
+                    features = cached_page["features"]
                     all_features.extend(features)
-                    if len(features) < records_per_request:
-                        break
                     offset += len(features)
-                    if max_records and len(all_features) >= max_records:
+                    if not cached_page["more"] or (
+                        max_records and len(all_features) >= max_records
+                    ):
                         break
                     continue
 
@@ -547,22 +554,22 @@ class BCERClient:
                     )
 
                 features = data.get("features", [])
+                # The server may return fewer rows than asked and say so.
+                more = bool(features) and (
+                    len(features) >= records_per_request
+                    or bool(data.get("exceededTransferLimit"))
+                )
 
                 # Cache results
                 if use_cache and self.cache_enabled:
-                    self.cache.set(cache_key, features, self.cache_ttl)
+                    self.cache.set(
+                        cache_key, {"features": features, "more": more}, self.cache_ttl
+                    )
 
                 all_features.extend(features)
-
-                # Check if we've received all records
-                if len(features) < records_per_request:
-                    break
-
                 offset += len(features)
 
-                # Check max records limit
-                if max_records and len(all_features) >= max_records:
-                    all_features = all_features[:max_records]
+                if not more or (max_records and len(all_features) >= max_records):
                     break
 
             except (CanadaAPIError, CanadaBCERError):
@@ -570,6 +577,8 @@ class BCERClient:
             except Exception as e:
                 raise CanadaBCERError.arcgis_error(service_path, str(e))
 
+        if max_records:
+            all_features = all_features[:max_records]
         logger.info(f"Retrieved {len(all_features)} features from {service_path}")
         return all_features
 

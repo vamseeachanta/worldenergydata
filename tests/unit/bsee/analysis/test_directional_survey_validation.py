@@ -112,6 +112,43 @@ def test_public_record_reproducible_and_revision_bound():
     assert first == saved
 
 
+def test_survey_well_dates_come_from_the_rebuilt_borehole_row():
+    """The record's well dates belong to the surveyed well (#2392).
+
+    The retained public survey ends at the borehole's total depth and surface
+    position, so the borehole row is the same well; its dates must be the ones
+    the record publishes, with the borehole file named as their source.
+    """
+    import json
+
+    inputs = ROOT / "data/modules/bsee/directional_survey_validation"
+    source = json.loads((inputs / "source.json").read_text(encoding="utf-8"))
+    wells = ROOT / "data/modules/bsee/current/wells"
+    manifest = json.loads((wells / "well_data.manifest.json").read_text())
+    catalog = pd.read_csv(wells / "well_data.csv", dtype=str)
+    row = catalog.loc[catalog.API_WELL_NUMBER.eq(source["api12"])]
+    assert len(row) == 1
+    row = row.iloc[0]
+
+    stations = pd.read_csv(inputs / "stations.csv", header=None, dtype=str)
+    last = stations.iloc[-1].str.strip()
+    assert float(last[3]) == float(row.BH_TOTAL_MD)
+    assert float(last[8]) == float(row.WELL_BORE_TVD)
+    first = stations.iloc[0].str.strip()
+    assert abs(float(first[12]) - float(row.SURF_LATITUDE)) < 1e-5
+    assert abs(float(first[11]) - float(row.SURF_LONGITUDE)) < 1e-5
+
+    assert source["well_dates"] == {
+        "TOTAL_DEPTH_DATE": row.TOTAL_DEPTH_DATE,
+        "WELL_SPUD_DATE": row.WELL_SPUD_DATE,
+    }
+    dates_source = source["well_dates_source"]
+    assert dates_source["url"] == manifest["source_url"]
+    assert dates_source["member"] == manifest["source_member"]
+    assert dates_source["retrieved_at"] == manifest["retrieved_utc"]
+    assert dates_source["source_zip_sha256"] == manifest["source_zip_sha256"]
+
+
 def test_tampered_public_data_rejected(tmp_path):
     import hashlib
     import json
@@ -238,27 +275,20 @@ def test_digest_inputs_keep_checkout_bytes():
 @pytest.fixture
 def extraction_fixture(tmp_path):
     """Artificial archive made from retained rows; no engineering qualification."""
-    import csv
     import hashlib
-    import itertools
     import json
     import zipfile
 
     inputs = ROOT / "data/modules/bsee/directional_survey_validation"
     source = json.loads((inputs / "source.json").read_text(encoding="utf-8"))
-    with (ROOT / source["held_catalog"]).open(encoding="utf-8", newline="") as stream:
-        catalog_rows = list(itertools.islice(csv.DictReader(stream), 2))
+    # Two wells by number, not by position: the held catalog is rebuilt from BSEE
+    # and its row order changes (#2399). The trailing ".0" is the pinned format.
+    earlier_api = "608074031400"
     catalog = tmp_path / "catalog.csv"
     catalog.write_text(
-        "API_WELL_NUMBER\n"
-        + catalog_rows[1]["API_WELL_NUMBER"]
-        + "\n"
-        + catalog_rows[0]["API_WELL_NUMBER"]
-        + "\n",
-        encoding="utf-8",
+        f"API_WELL_NUMBER\n{earlier_api}.0\n{source['api12']}.0\n", encoding="utf-8"
     )
     rows = (inputs / "stations.csv").read_bytes().splitlines(keepends=True)[:2]
-    earlier_api = str(int(float(catalog_rows[1]["API_WELL_NUMBER"])))
     incomplete = rows[0].replace(source["api12"].encode(), earlier_api.encode())
     archive = tmp_path / "survey.zip"
     with zipfile.ZipFile(archive, "w") as zipped:

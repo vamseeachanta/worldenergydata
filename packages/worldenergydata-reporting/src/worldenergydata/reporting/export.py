@@ -14,6 +14,8 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.common.result_display import NOT_EVALUATED, is_missing
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_FORMATS = ["xlsx", "parquet"]
@@ -41,6 +43,11 @@ class ExportManifest:
 # ---------------------------------------------------------------------------
 
 
+def _shown(value: Any) -> Any:
+    """A missing summary value reads "not evaluated", not blank/nan/None (PRO-123)."""
+    return NOT_EVALUATED if is_missing(value) else value
+
+
 def _write_xlsx(df: pd.DataFrame, summary: dict, dest: Path) -> str:
     """Write DataFrame + summary sheet to an xlsx file."""
     try:
@@ -50,7 +57,11 @@ def _write_xlsx(df: pd.DataFrame, summary: dict, dest: Path) -> str:
 
     with pd.ExcelWriter(dest, engine="openpyxl") as writer:
         df.to_excel(writer, sheet_name="data", index=False)
-        summary_df = pd.DataFrame(list(summary.items()), columns=["key", "value"])
+        summary_df = pd.DataFrame(
+            [(key, _shown(value)) for key, value in summary.items()],
+            columns=["key", "value"],
+            dtype=object,
+        )
         summary_df.to_excel(writer, sheet_name="summary", index=False)
 
     return str(dest)
@@ -95,10 +106,14 @@ def _write_html_report(df: pd.DataFrame, summary: dict, dest: Path) -> str:
     Attempts weasyprint/pdfkit first; falls back to plain HTML gracefully.
     The manifest key is always 'html_report' for this format.
     """
-    rows_html = df.head(200).to_html(classes="data-table", border=1, index=False)
+    # A missing cell reads "not evaluated", not NaN/None (PRO-123).
+    rows_html = df.head(200).to_html(
+        classes="data-table", border=1, index=False, na_rep=NOT_EVALUATED
+    )
 
     summary_rows = "".join(
-        f"<tr><td><b>{k}</b></td><td>{v}</td></tr>" for k, v in summary.items()
+        f"<tr><td><b>{k}</b></td><td>{_shown(v)}</td></tr>"
+        for k, v in summary.items()
     )
 
     html = f"""<!DOCTYPE html>

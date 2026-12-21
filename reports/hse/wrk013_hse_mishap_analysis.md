@@ -154,9 +154,9 @@ The `IncidentClassifier` applies matching strategies in priority order:
 
 | Operator | INCs |
 |----------|------|
-| Chevron | 9,490 |
-| Shell | 5,755 |
-| Apache | 4,607 |
+| A | 9,490 |
+| B | 5,755 |
+| C | 4,607 |
 
 The overwhelming concentration in the Gulf of Mexico (93.9%) reflects both the density of offshore operations and the maturity of the BSEE inspection regime in that region.
 
@@ -424,9 +424,9 @@ The BSEE accident investigation dataset spans 2009-2024. Key observations:
 
 | Rank | Operator | INCs | Interpretation |
 |------|----------|------|----------------|
-| 1 | Chevron | 9,490 | Largest Gulf operator by platform count |
-| 2 | Shell | 5,755 | Major deepwater and shelf operator |
-| 3 | Apache | 4,607 | Significant shelf production portfolio |
+| 1 | A | 9,490 | Largest Gulf operator by platform count |
+| 2 | B | 5,755 | Major deepwater and shelf operator |
+| 3 | C | 4,607 | Significant shelf production portfolio |
 
 Note: Higher INC counts correlate with larger operating portfolios and do not necessarily indicate poorer safety performance. A normalized rate (INCs per platform-year or per production-barrel) is needed for meaningful operator comparison. This normalization is deferred to WRK-014.
 

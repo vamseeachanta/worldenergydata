@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+import pytest
 
 # Add src to path
 src_path = os.path.join(os.path.dirname(__file__), "src")
@@ -16,6 +17,7 @@ sys.path.insert(0, src_path)
 from worldenergydata.modules.bsee.analysis.well_api12 import WellAPI12
 
 
+@pytest.mark.slow
 def test_actual_3d_plotting(tmp_path):
     """Generate actual 3D plots to verify visualization works"""
 

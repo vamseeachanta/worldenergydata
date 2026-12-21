@@ -133,13 +133,34 @@ def test_pending_has_branch_and_evidence(catalog):
     pending = [row for row in catalog.values() if row["availability"] == "pending"]
     assert all(row["revision"] and row["status"] == "draft" for row in pending)
     assert {(r["branch"], r["name"], r["row_count"]) for r in pending} == {
-        ("desk/mpds1", "megaprojects_lng_export_terminals", 38),
-        ("desk/mpds1", "megaprojects_lng_export_terminals_sources", 93),
-        ("desk/mpds1", "megaprojects_data_center_campuses", 29),
-        ("desk/mpds1", "megaprojects_data_center_campuses_sources", 55),
         ("desk/geo1", "offshore_wind_farm_foundations", 150),
         ("desk/geo1", "sources", 263),
     }
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["megaprojects_lng_export_terminals", "megaprojects_data_center_campuses"],
+)
+def test_landed_project_tables_and_sources(catalog, name):
+    for suffix in ("", "_sources"):
+        row = catalog[f"data/modules/cost/curated/{name}{suffix}.csv"]
+        assert row["availability"] == "tracked"
+        assert "branch" not in row and "revision" not in row
+        assert row["row_count"] > 0
+        assert row["last_refreshed"]
+        assert (ROOT / row["path"]).is_file()
+
+
+def test_survey_pointer_is_not_counted_as_observations(catalog):
+    path = "data/modules/bsee/current/wells/well_directional_surveys.csv"
+    for file in ("catalog.yaml", "catalog/data-catalog.yml"):
+        module = yaml.safe_load((DATA / file).read_text())["modules"]["bsee"]
+        entry = next(item for item in module["datasets"] if item["path"] == path)
+        assert entry["is_lfs_stub"] and entry["data_status"] == "lfs_stub"
+        assert entry["row_count"] is None and not entry["columns"]
+    assert catalog[path]["availability"] == "lfs_stub"
+    assert catalog[path]["row_count"] is None
 
 
 def test_freshness_window():

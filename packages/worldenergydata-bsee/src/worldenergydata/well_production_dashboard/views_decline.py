@@ -119,26 +119,32 @@ class DeclineCurveAnalyzer:
         economic_limit: float = 100,
         decline_type: str = "exponential",
     ) -> float:
-        """Calculate Estimated Ultimate Recovery."""
-        qi = params["initial_production"]
-        D = params["decline_rate"] / 365  # Convert to daily
+        """Calculate Estimated Ultimate Recovery.
 
-        if decline_type == "exponential":
-            # EUR = qi/D * (1 - exp(-D*t))
-            # For infinite time: EUR = qi/D
-            if economic_limit > 0:
-                time_to_limit = -np.log(economic_limit / qi) / D
-                eur = qi / D * (1 - np.exp(-D * time_to_limit))
-            else:
-                eur = qi / D
-        else:  # hyperbolic
-            b = params.get("b_factor", 0.5)
-            if b == 0:
-                eur = qi / D
-            else:
-                eur = qi / ((1 - b) * D)
-
-        return eur * 365  # Convert to annual
+        ``initial_production`` and ``economic_limit`` are monthly volumes and
+        ``decline_rate`` is per year, as in ``calculate_fitted_values``; the EUR
+        is the Arps rate integral from qi down to the limit, in the same volume
+        unit. Before PRO-97 a per-day rate was mixed with monthly time and
+        multiplied by 365 (EUR 365**2/12 times too large), and a qi below the
+        limit or b >= 1 gave a negative EUR.
+        """
+        qi = float(params["initial_production"])
+        D = float(params["decline_rate"]) / 12  # per month
+        q_lim = float(economic_limit)
+        if not (D > 0) or q_lim < 0:
+            raise ValueError("decline_rate must be positive and economic_limit nonnegative")
+        if qi <= q_lim:
+            return 0.0
+        b = 0.0 if decline_type == "exponential" else float(params.get("b_factor", 0.5))
+        if b == 0:
+            return (qi - q_lim) / D
+        if b == 1:
+            if q_lim == 0:
+                raise ValueError("harmonic decline has no finite EUR without an economic limit")
+            return qi / D * np.log(qi / q_lim)
+        if b > 1 and q_lim == 0:
+            raise ValueError("b > 1 has no finite EUR without an economic limit")
+        return qi**b / ((1 - b) * D) * (qi ** (1 - b) - q_lim ** (1 - b))
 
     def create_decline_curve_chart(
         self, production: np.ndarray, dates: np.ndarray, well_name: str

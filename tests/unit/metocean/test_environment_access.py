@@ -82,7 +82,10 @@ def test_sdk_errors_do_not_echo_credentials(monkeypatch):
 
 
 def test_optional_extra_declares_current_sdks():
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib
 
     root = Path(__file__).resolve().parents[3]
     manifest = tomllib.loads(

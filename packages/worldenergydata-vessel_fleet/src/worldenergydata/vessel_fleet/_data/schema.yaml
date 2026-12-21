@@ -68,7 +68,7 @@ datasets:
   - name: GROSS_TONNAGE
     type: float
     description: ''
-    unit: tonnes
+    unit: GT
   - name: DP_CLASS
     type: integer
     description: ''
@@ -80,7 +80,7 @@ datasets:
   - name: QUARTERS_CAPACITY
     type: integer
     description: ''
-    unit: tonnes
+    unit: ''
   - name: HELIDECK
     type: boolean
     description: ''
@@ -120,7 +120,7 @@ datasets:
   - name: WATER_DEPTH_RATING_M
     type: float
     description: ''
-    unit: feet
+    unit: m
   - name: HEAVY_LIFT_CAPACITY_T
     type: float
     description: ''
@@ -136,7 +136,7 @@ datasets:
   - name: TURBINE_CAPACITY_MW
     type: float
     description: ''
-    unit: tonnes
+    unit: MW
   - name: FOUNDATION_TYPE
     type: string
     description: ''
@@ -215,7 +215,7 @@ datasets:
   - name: GROSS_TONNAGE
     type: float
     description: ''
-    unit: tonnes
+    unit: GT
   - name: DP_CLASS
     type: integer
     description: ''
@@ -227,7 +227,7 @@ datasets:
   - name: QUARTERS_CAPACITY
     type: integer
     description: ''
-    unit: tonnes
+    unit: ''
   - name: HELIDECK
     type: boolean
     description: ''
@@ -267,7 +267,7 @@ datasets:
   - name: WATER_DEPTH_RATING_M
     type: float
     description: ''
-    unit: feet
+    unit: m
   - name: HEAVY_LIFT_CAPACITY_T
     type: float
     description: ''
@@ -283,7 +283,7 @@ datasets:
   - name: TURBINE_CAPACITY_MW
     type: float
     description: ''
-    unit: tonnes
+    unit: MW
   - name: FOUNDATION_TYPE
     type: string
     description: ''
@@ -295,6 +295,88 @@ datasets:
   row_count: 17
   size_bytes: 23402
   last_modified: '2026-03-03T22:30:40.765052+00:00'
+- name: rig_hulls.csv
+  path: data/modules/vessel_fleet/curated/rig_hulls.csv
+  format: csv
+  columns:
+  - name: HULL_NAME
+    type: string
+    description: Name of the hull today, or its last name
+    unit: ''
+  - name: RIG_TYPE
+    type: string
+    description: Rig type according to the owner
+    unit: ''
+  - name: IMO_NUMBER
+    type: string
+    description: IMO number; blank when none was found
+    unit: ''
+  - name: IMO_SOURCE_URL
+    type: string
+    description: Register the IMO number came from
+    unit: ''
+  - name: OWNER
+    type: string
+    description: Owner, or last sourced owner when the rig has left the fleet
+    unit: ''
+  - name: RIG_STATUS
+    type: string
+    description: Status in the cited source on STATUS_DATE
+    unit: ''
+  - name: STATUS_DATE
+    type: string
+    description: Date of the status (YYYY-MM-DD)
+    unit: ''
+  - name: OWNER_BASIS
+    type: string
+    description: How the owner is known
+    unit: ''
+  - name: SOURCE_URL
+    type: string
+    description: Source of the row
+    unit: ''
+  - name: SOURCE_LOCATOR
+    type: string
+    description: Where in the source
+    unit: ''
+  - name: ACCESS_DATE
+    type: string
+    description: Date the source was read (YYYY-MM-DD)
+    unit: ''
+  - name: NOTES
+    type: string
+    description: Caveats
+    unit: ''
+  row_count: 196
+- name: rig_name_links.csv
+  path: data/modules/vessel_fleet/curated/rig_name_links.csv
+  format: csv
+  columns:
+  - name: RIG_NAME
+    type: string
+    description: Name in drilling_rigs
+    unit: ''
+  - name: HULL_NAME
+    type: string
+    description: Name of the hull today, or its last name
+    unit: ''
+  - name: LINK_BASIS
+    type: string
+    description: Why the name belongs to the hull
+    unit: ''
+  - name: SOURCE_URL
+    type: string
+    description: Source of the row
+    unit: ''
+  - name: ACCESS_DATE
+    type: string
+    description: Date the source was read (YYYY-MM-DD)
+    unit: ''
+  - name: REASON_UNRESOLVED
+    type: string
+    description: Why the name has no hull
+    unit: ''
+  row_count: 271
 - name: drilling_rigs.csv
   path: data/modules/vessel_fleet/curated/drilling_rigs.csv
   format: csv
@@ -444,27 +526,27 @@ datasets:
   - name: OD_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: ID_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: WALL_THICKNESS_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: LENGTH_FT
     type: float
     description: ''
-    unit: ''
+    unit: feet
   - name: WEIGHT_AIR_KIPS
     type: float
     description: ''
-    unit: kg
+    unit: kips
   - name: WEIGHT_WATER_KIPS
     type: float
     description: ''
-    unit: kg
+    unit: kips
   - name: GRADE
     type: string
     description: ''
@@ -476,15 +558,15 @@ datasets:
   - name: BUOYANCY_COVERAGE_PCT
     type: integer
     description: ''
-    unit: ''
+    unit: '%'
   - name: BUOYANCY_OD_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: PRESSURE_RATING_PSI
     type: float
     description: ''
-    unit: ''
+    unit: psi
   - name: BOP_TYPE
     type: string
     description: ''
@@ -492,11 +574,11 @@ datasets:
   - name: BORE_SIZE_IN
     type: float
     description: ''
-    unit: ''
+    unit: inches
   - name: HEIGHT_FT
     type: float
     description: ''
-    unit: ''
+    unit: feet
   - name: ANNULAR_COUNT
     type: boolean
     description: ''
@@ -528,15 +610,15 @@ datasets:
   - name: STROKE_FT
     type: string
     description: ''
-    unit: ''
+    unit: feet
   - name: OUTER_BARREL_LENGTH_FT
     type: string
     description: ''
-    unit: ''
+    unit: feet
   - name: INNER_BARREL_LENGTH_FT
     type: string
     description: ''
-    unit: ''
+    unit: feet
   - name: CONNECTOR_TYPE
     type: string
     description: ''

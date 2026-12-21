@@ -13,7 +13,7 @@
 
 ```bash
 # Execute complete analysis suite
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 ./scripts/run_all_analyses.sh
 ```
 

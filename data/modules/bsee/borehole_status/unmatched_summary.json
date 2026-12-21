@@ -1,9 +1,9 @@
 {
   "borehole_counts": {
-    "lease_not_in_registry": 55304
+    "lease_not_in_registry": 55328
   },
   "distinct_lease_counts": {
-    "lease_not_in_registry": 8298
+    "lease_not_in_registry": 8302
   },
   "sample": [
     {
@@ -62,13 +62,13 @@
       "reason": "lease_not_in_registry"
     },
     {
-      "borehole_count": 164,
-      "bottom_lease": "00016",
+      "borehole_count": 165,
+      "bottom_lease": "G02115",
       "reason": "lease_not_in_registry"
     },
     {
       "borehole_count": 164,
-      "bottom_lease": "G02115",
+      "bottom_lease": "00016",
       "reason": "lease_not_in_registry"
     },
     {
@@ -98,12 +98,12 @@
     },
     {
       "borehole_count": 144,
-      "bottom_lease": "G02137",
+      "bottom_lease": "G01316",
       "reason": "lease_not_in_registry"
     },
     {
-      "borehole_count": 143,
-      "bottom_lease": "G01316",
+      "borehole_count": 144,
+      "bottom_lease": "G02137",
       "reason": "lease_not_in_registry"
     }
   ],

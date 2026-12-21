@@ -16,6 +16,7 @@ Examples:
     worldenergydata sodir status --verbose
 """
 
+import math
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -26,6 +27,8 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
+
+from worldenergydata.cli.verdicts import completion_line
 
 # Initialize console
 console = Console()
@@ -66,6 +69,74 @@ class OutputFormat(str, Enum):
     parquet = "parquet"
     csv = "csv"
     excel = "excel"
+
+
+def _finite_number(value: object) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def portfolio_summary_rows(portfolio: dict) -> list[tuple[str, str]]:
+    """Format the portfolio summary; missing totals never read as zero or 'nan'."""
+    total = portfolio.get("total_fields")
+    rows = [("Total Fields", str(total) if total is not None else "Not established")]
+    specs = (
+        (
+            "Total Recoverable Oil",
+            "total_recoverable_oil",
+            "recoverable_oil_field_count",
+            "{:,.1f} MMbbl",
+            "total",
+        ),
+        (
+            "Total Recoverable Gas",
+            "total_recoverable_gas",
+            "recoverable_gas_field_count",
+            "{:,.1f} BCF",
+            "total",
+        ),
+        (
+            "Avg Recovery Factor",
+            "average_recovery_factor",
+            "recovery_factor_field_count",
+            "{:.1%}",
+            "mean",
+        ),
+    )
+    for label, key, count_key, pattern, kind in specs:
+        value = _finite_number(portfolio.get(key))
+        covered = portfolio.get(count_key)
+        if value is None or covered == 0:
+            rows.append(
+                (label, "[yellow]Not established (no field value available)[/yellow]")
+            )
+            continue
+        text = pattern.format(value)
+        if isinstance(covered, int) and isinstance(total, int) and covered < total:
+            text += f" ({kind} over {covered} of {total} fields; {total - covered} without data)"
+        rows.append((label, text))
+    return rows
+
+
+def analysis_closing_line(results: dict, field: str | None) -> str:
+    """Close the analyze command without a success verdict on missing results."""
+    if field and "field" not in results:
+        return (
+            f"\n[yellow]Analysis incomplete: field {field!r} was not analysed[/yellow]"
+        )
+    if not results:
+        return "\n[yellow]Analysis produced no results[/yellow]"
+    return "\n[green]Analysis completed successfully[/green]"
+
+
+def collection_closing_line(data_types: list[str], collected: list[str]) -> str:
+    """Close the collect command; pending data types are counted, not hidden."""
+    return completion_line("Data collection", data_types, collected)
 
 
 @app.command()
@@ -223,7 +294,7 @@ def collect(
                         results_table.add_row(dt, "[yellow]Pending[/yellow]", "-")
 
                 console.print(results_table)
-                console.print("\n[green]Data collection completed successfully[/green]")
+                console.print(collection_closing_line(data_types, collected))
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:
@@ -414,7 +485,7 @@ def analyze(
                 if verbose:
                     console.print(f"\n[dim]Results: {serializable_results}[/dim]")
 
-                console.print("\n[green]Analysis completed successfully[/green]")
+                console.print(analysis_closing_line(results, field))
                 console.print(f"[dim]Results saved to: {results_file}[/dim]")
 
                 # Display summary
@@ -427,22 +498,8 @@ def analyze(
                     summary_table.add_column("Metric")
                     summary_table.add_column("Value", justify="right")
 
-                    portfolio = results["portfolio"]
-                    summary_table.add_row(
-                        "Total Fields", str(portfolio.get("total_fields", "N/A"))
-                    )
-                    summary_table.add_row(
-                        "Total Recoverable Oil",
-                        f"{portfolio.get('total_recoverable_oil', 0):,.1f} MMbbl",
-                    )
-                    summary_table.add_row(
-                        "Total Recoverable Gas",
-                        f"{portfolio.get('total_recoverable_gas', 0):,.1f} BCF",
-                    )
-                    summary_table.add_row(
-                        "Avg Recovery Factor",
-                        f"{portfolio.get('average_recovery_factor', 0):.1%}",
-                    )
+                    for label, value in portfolio_summary_rows(results["portfolio"]):
+                        summary_table.add_row(label, value)
 
                     console.print(summary_table)
 
@@ -634,11 +691,11 @@ def status(
             api_table.add_column("Description")
             api_table.add_column("Status")
 
-            api_table.add_row("/1001", "Blocks", "[green]Available[/green]")
-            api_table.add_row("/5000", "Wellbores", "[green]Available[/green]")
-            api_table.add_row("/7100", "Fields", "[green]Available[/green]")
-            api_table.add_row("/7000", "Discoveries", "[green]Available[/green]")
-            api_table.add_row("/4000", "Surveys", "[green]Available[/green]")
+            api_table.add_row("/1001", "Blocks", "[yellow]Not checked[/yellow]")
+            api_table.add_row("/5000", "Wellbores", "[yellow]Not checked[/yellow]")
+            api_table.add_row("/7100", "Fields", "[yellow]Not checked[/yellow]")
+            api_table.add_row("/7000", "Discoveries", "[yellow]Not checked[/yellow]")
+            api_table.add_row("/4000", "Surveys", "[yellow]Not checked[/yellow]")
 
             console.print(api_table)
 

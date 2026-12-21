@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-16
+# Dataset catalog, 2026-12-21
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields including historical entries.
@@ -14,29 +14,22 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `bsee/atlas/2023/2023sands.csv` | 13,434 | draft / external | current 2026-10-11 |
 | `bsee/atlas/2023/2023xref_oper-comp.csv` | unknown | draft / external | current 2026-10-11 |
 | `bsee/atlas/2023/field_attribution.json` | unknown | draft / withheld | unknown |
+| `bsee/atlas/2024/2024chronozones.csv` | 50 | draft | current 2026-12-18 |
+| `bsee/atlas/2024/2024plays.csv` | 119 | draft | current 2026-12-18 |
 | `bsee/borehole/20261113.csv` | 57,354 | draft / external | current 2026-11-14 |
-| `bsee/borehole_status/5010delimit.zip` | 55,570 | draft / external | current 2026-10-11 |
-| `bsee/borehole_status/attributed.json` | 266 | draft | current 2026-10-11 |
-| `bsee/borehole_status/summary.json` | 11 | draft | current 2026-10-11 |
-| `bsee/borehole_status/unmatched.csv` | 55,304 | draft / external | current 2026-10-11 |
-| `bsee/borehole_status/unmatched_by_lease.json` | 8,298 | draft / external | current 2026-10-11 |
-| `bsee/borehole_status/unmatched_summary.json` | 20 | draft | current 2026-10-11 |
-| `bsee/current/completions/completion_perforations.csv` | 100 | draft | unknown |
-| `bsee/current/completions/completion_properties.csv` | 100 | draft | unknown |
-| `bsee/current/completions/completion_summary.csv` | 100 | draft | unknown |
-| `bsee/current/geology/geology_markers.csv` | 100 | draft | unknown |
-| `bsee/current/geology/hydrocarbon_bearing_interval.csv` | 100 | draft | unknown |
+| `bsee/borehole_status/5010delimit.zip` | 55,596 | draft / external | current 2026-12-18 |
+| `bsee/borehole_status/attributed.json` | 268 | draft | current 2026-12-18 |
+| `bsee/borehole_status/lease_depths.json` | 20 | draft | unknown |
+| `bsee/borehole_status/summary.json` | 11 | draft | current 2026-12-18 |
+| `bsee/borehole_status/unmatched.csv` | 55,328 | draft / external | current 2026-12-18 |
+| `bsee/borehole_status/unmatched_by_lease.json` | 8,302 | draft / external | current 2026-12-18 |
+| `bsee/borehole_status/unmatched_summary.json` | 20 | draft | current 2026-12-18 |
 | `bsee/current/infrastructure/all_bsee_blocks.csv` | 100 | draft | unknown |
 | `bsee/current/operations/ST_BP_and_tree_height.csv` | 100 | draft | unknown |
-| `bsee/current/operations/cut_casings.csv` | 100 | draft | unknown |
 | `bsee/current/operations/well_activity_bop_tests.csv` | 100 | draft | unknown |
-| `bsee/current/operations/well_activity_open_hole.csv` | 100 | draft | unknown |
-| `bsee/current/operations/well_activity_remarks.csv` | 100 | draft | unknown |
 | `bsee/current/operations/well_activity_summary.csv` | 100 | draft | unknown |
-| `bsee/current/production/production.csv` | 100 | draft | unknown |
-| `bsee/current/wells/well_data.csv` | 57,281 | draft | unknown |
+| `bsee/current/wells/well_data.csv` | 57,533 | draft | current 2026-12-19 |
 | `bsee/current/wells/well_directional_surveys.csv` | unknown | draft / lfs_stub | unknown |
-| `bsee/current/wells/well_tubulars.csv` | 100 | draft | unknown |
 | `bsee/directional_survey/20261113_directdelimit.csv` | 4,924,967 | draft / external | current 2026-11-14 |
 | `bsee/directional_survey/20261113_dsptsdelimit.csv` | 4,925,141 | draft / external | current 2026-11-14 |
 | `bsee/directional_survey_validation/stations.csv` | 108 | draft | static 2026-10-14 |
@@ -45,16 +38,16 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `bsee/fieldreserves/appendbdelimit.zip` | unknown | draft / external | current 2026-10-12 |
 | `bsee/fieldreserves/mastproddelimit.zip` | 4,044 | draft / external | current 2026-10-12 |
 | `bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz` | 38,492 | draft | on_demand 2026-10-29 |
-| `bsee/leases/compalldelimit.zip` | 5,549 | draft / external | current 2026-10-11 |
-| `bsee/leases/leases.json` | 20 | draft | current 2026-10-11 |
-| `bsee/leases/lseownddelimit.zip` | 256,358 | draft / external | current 2026-10-11 |
-| `bsee/leases/lseowndelimit.zip` | 240,440 | draft / external | current 2026-10-11 |
-| `bsee/leases/lsetapefixed.zip` | 31,721 | draft / external | current 2026-10-11 |
-| `bsee/leases/missing.json` | 0 | draft | current 2026-10-11 |
-| `bsee/leases/operators.json` | 727 | draft | current 2026-10-11 |
-| `bsee/leases/owners.json` | 729 | draft | current 2026-10-11 |
-| `bsee/leases/panel_values.json` | 20 | draft | current 2026-10-11 |
-| `bsee/leases/registry.json` | 20 | draft | current 2026-10-11 |
+| `bsee/leases/compalldelimit.zip` | 5,555 | draft / external | current 2026-12-18 |
+| `bsee/leases/leases.json` | 20 | draft | current 2026-12-18 |
+| `bsee/leases/lseownddelimit.zip` | 256,619 | draft / external | current 2026-12-18 |
+| `bsee/leases/lseowndelimit.zip` | 240,678 | draft / external | current 2026-12-18 |
+| `bsee/leases/lsetapefixed.zip` | 31,721 | draft / external | current 2026-12-18 |
+| `bsee/leases/missing.json` | 0 | draft | current 2026-12-18 |
+| `bsee/leases/operators.json` | 727 | draft | current 2026-12-18 |
+| `bsee/leases/owners.json` | 729 | draft | current 2026-12-18 |
+| `bsee/leases/panel_values.json` | 20 | draft | current 2026-12-18 |
+| `bsee/leases/registry.json` | 20 | draft | current 2026-12-18 |
 | `bsee/operator-aggregation-denylist.yaml` | 47 | draft | unknown |
 | `bsee/paleowells/Lower Tertiary Wells.txt` | 6,362 | draft | unknown |
 | `bsee/paleowells/Paleowells.csv` | 6,362 | draft | unknown |
@@ -74,6 +67,15 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `bsee/war/20261113_mv_war_tubular_summaries.csv` | 389,840 | draft / external | current 2026-11-14 |
 | `bsee/war/20261113_mv_war_tubular_summaries_prop.csv` | 389,840 | draft / external | current 2026-11-14 |
 | `cost/curated/abex_observations.csv` | 2,200 | draft | current 2026-12-14 |
+| `cost/curated/ai_campus_economics_inputs.csv` | 25 | draft | current 2026-12-17 |
+| `cost/curated/ai_campus_economics_sources.csv` | 9 | draft | current 2026-12-17 |
+| `cost/curated/ai_campus_operator_cases.csv` | 14 | draft | unknown |
+| `cost/curated/ai_compute_contracts.csv` | 6 | draft | current 2026-12-19 |
+| `cost/curated/ai_compute_contracts_sources.csv` | 4 | draft | current 2026-12-19 |
+| `cost/curated/ai_data_center_lead_times.csv` | 8 | draft | current 2026-12-19 |
+| `cost/curated/ai_data_center_lead_times_sources.csv` | 4 | draft | current 2026-12-19 |
+| `cost/curated/ai_it_equipment_prices.csv` | 6 | draft | current 2026-12-19 |
+| `cost/curated/ai_it_equipment_prices_sources.csv` | 2 | draft | current 2026-12-19 |
 | `cost/curated/award_asset_links.csv` | 2 | draft | unknown |
 | `cost/curated/contract_awards.csv` | 110 | draft | stale 2026-07-15 |
 | `cost/curated/cost_award_identity.csv` | 2 | draft | unknown |
@@ -84,19 +86,29 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `cost/curated/cost_revision_trail_qualifiers.csv` | 16 | draft | unknown |
 | `cost/curated/cost_revision_trails.csv` | 49 | draft | current 2026-11-12 |
 | `cost/curated/fdas_project_cost_crosswalk.csv` | 23 | draft | unknown |
-| `cost/curated/megaprojects_data_center_campuses.csv` | 29 | draft / pending desk/mpds1 | current 2026-12-15 |
-| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 55 | draft / pending desk/mpds1 | current 2026-12-15 |
-| `cost/curated/megaprojects_lng_export_terminals.csv` | 38 | draft / pending desk/mpds1 | current 2026-12-16 |
-| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 93 | draft / pending desk/mpds1 | current 2026-12-16 |
+| `cost/curated/field_opex_observations.csv` | 8 | draft | unknown |
+| `cost/curated/lng_operating_plants.csv` | 54 | draft | current 2026-12-17 |
+| `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
+| `cost/curated/lng_trade_observations.csv` | 126 | draft | current 2026-12-17 |
+| `cost/curated/lng_trade_sources.csv` | 22 | draft | current 2026-12-17 |
+| `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-19 |
+| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 345 | draft | current 2026-12-19 |
+| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-17 |
+| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 230 | draft | current 2026-12-17 |
+| `cost/curated/megaprojects_lng_sites.csv` | 66 | draft | current 2026-12-17 |
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
-| `cost/curated/project_field_crosswalk.csv` | 227 | draft | unknown |
+| `cost/curated/project_field_crosswalk.csv` | 268 | draft | unknown |
 | `cost/curated/sanctioned_project_cost_years.csv` | 10 | draft | unknown |
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
+| `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
+| `cost/staging/africa-middle-east-2016-2026.csv` | 41 | draft | current 2026-11-12 |
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
 | `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
+| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | current 2026-12-19 |
+| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | current 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | unknown | draft / withheld | unknown |
 | `facility_specs/curated/fpso_riser_info.csv` | unknown | draft / withheld | unknown |
 | `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
@@ -105,13 +117,15 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `facility_specs/curated/spar_basic_info.csv` | unknown | draft / withheld | unknown |
 | `facility_specs/curated/spar_riser_info.csv` | unknown | draft / withheld | unknown |
 | `facility_specs/curated/tlp_basic_info.csv` | unknown | draft / withheld | unknown |
-| `fdas/enhanced/wells/well_data_enhanced.csv` | 57,281 | draft | unknown |
 | `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
+| `hse/equipment_failures/offshore_equipment_failures.csv` | 1,069 | draft | current 2026-12-19 |
+| `hse/incident_statistics/annual_counts.csv` | 200 | draft | current 2026-12-18 |
 | `hse/offshore/candidate_links.json` | 50 | draft | unknown |
 | `hse/offshore/pilot.json` | 1 | draft | stale 2026-10-17 |
 | `hse/offshore/sample.json` | 6 | draft | stale 2026-10-17 |
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
+| `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
 | `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | unknown | draft / external | unknown |
@@ -121,9 +135,8 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `hse/source_inventory.yml#osha` | unknown | draft / external | on_demand 2026-02-16 |
 | `hse/source_inventory.yml#uscg_boating_accidents` | 63,340 | draft / external | on_demand 2025-10-05 |
 | `hse/source_inventory.yml#uscg_cgmix` | 15 | draft / external | unknown |
-| `marine_safety/input/fatality_incidents.csv` | 20 | draft | unknown |
-| `marine_safety/input/foundering_incidents.csv` | 15 | draft | unknown |
-| `marine_safety/input/hatch_incidents.csv` | 30 | draft | unknown |
+| `marine_safety/mcp/marine_incident_snapshot.csv` | 9,042 | draft | current 2026-12-19 |
+| `marine_safety/mcp/marine_incident_snapshot.json` | unknown | draft | current 2026-12-19 |
 | `marine_safety/raw/bsee_offshore/bsee_data_dataset.json` | unknown | draft | unknown |
 | `marine_safety/raw/bsee_offshore/bsee_data_package_search_q=incidents.json` | unknown | draft | unknown |
 | `marine_safety/raw/data_gov_maritime_search.json` | 4 | draft | unknown |
@@ -136,6 +149,9 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `marine_safety/raw/osha_maritime/OSHA_Maritime_Inspections.json` | unknown | draft | unknown |
 | `marine_safety/raw/uscg/test_scrape_2024.json` | 0 | draft | unknown |
 | `marine_safety/raw/uscg_misle/acquisition_manifest.json` | 3 | draft | unknown |
+| `marine_safety/synthetic/synthetic_fatality_incidents.csv` | 20 | draft | unknown |
+| `marine_safety/synthetic/synthetic_foundering_incidents.csv` | 15 | draft | unknown |
+| `marine_safety/synthetic/synthetic_hatch_incidents.csv` | 30 | draft | unknown |
 | `metocean/first_set.json` | 4 | draft | unknown |
 | `metocean/first_set_percentiles.csv` | 56 | draft | current 2026-10-14 |
 | `metocean/first_set_unique_timestamp_percentiles.csv` | 56 | draft | current 2026-10-14 |
@@ -155,14 +171,26 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `offshore_assets/curated/fields.csv` | unknown | draft / withheld | unknown |
 | `offshore_assets/curated/host_facilities.csv` | unknown | draft / withheld | unknown |
 | `offshore_assets/curated/jackups.csv` | unknown | draft / withheld | unknown |
-| `offshore_assets/curated/lt_reserves_discovery.csv` | 11 | draft | current 2026-07-06 |
-| `offshore_assets/curated/lt_reserves_discrepancies.csv` | 1 | draft | current 2026-07-06 |
+| `offshore_assets/curated/lt_reserves_discovery.csv` | 11 | draft | current 2026-12-18 |
+| `offshore_assets/curated/lt_reserves_discrepancies.csv` | 3 | draft | current 2026-12-18 |
 | `offshore_assets/curated/production_facilities.csv` | unknown | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_bsee_block_crosswalk.csv` | unknown | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_hosts.csv` | unknown | draft / withheld | unknown |
 | `offshore_assets/curated/support_fleet.csv` | 30 | curated | current 2026-12-16 |
+| `offshore_value_chain/curated/company_financials.csv` | 159 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/company_metrics.csv` | 23 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/company_reported_production.csv` | 110 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/fpso_fleet.csv` | 77 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/fpso_fleet_counts.csv` | 14 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/offshore_production_by_operator.csv` | 323 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/sbm_offshore_fleet.csv` | 22 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/support_fleet_counts.csv` | 15 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/support_vessels.csv` | 539 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/world_offshore_production.csv` | 4 | draft | current 2026-12-18 |
+| `offshore_value_chain/curated/world_offshore_search_log.csv` | 11 | draft | current 2026-12-18 |
 | `oil_price/F000000__3a.xls` | 125 | draft | unknown |
 | `oil_price/F000000__3m.xls` | 613 | draft | unknown |
+| `oil_price/us_crude_oil_first_purchase_price.csv` | 800 | draft | current 2026-12-18 |
 | `pipeline/api_5l_pipe_schedule.csv` | 0 | draft | unknown |
 | `pipeline/raw/kaggle_pipe_thickness_loss/market_pipe_thickness_loss_dataset.csv` | 1,000 | draft | static 2026-05-05 |
 | `pipeline/screening/defaults.yaml` | 21 | draft | unknown |
@@ -173,18 +201,32 @@ Pending data lands when the named branch PR merges. Historical counts come from 
 | `pipeline_safety/raw/kaggle_usdot_pipeline/database.csv` | 2,795 | draft | current 2026-05-05 |
 | `subsea/curated/manifold_suppliers.csv` | 10 | draft | current 2026-06-21 |
 | `subsea/curated/manifold_suppliers.parquet` | 10 | draft | current 2026-06-21 |
-| `subsea/curated/mooring_components.csv` | 14 | draft | unknown |
-| `subsea/curated/rigid_jumper_specs.csv` | 14 | draft | unknown |
+| `subsea/curated/mooring_components.csv` | 360 | draft | unknown |
+| `subsea/curated/rigid_jumper_specs.csv` | 0 | draft | unknown |
 | `vessel_hull_models/csv/rig_hulls/sample_rigs.csv` | 5 | draft | unknown |
 | `vessel_hull_models/hulls/converted_gdf` | 168 | draft | unknown |
 | `vessel_hull_models/hulls/sea_cypress.obj` | 1 | draft | unknown |
 | `vessel_hull_models/marine_components` | 5 | draft | unknown |
+| `vessel_hull_models/provenance.csv` | 190 | draft | unknown |
+| `wind/irena_offshore_installed_cost_2010_2024.csv` | 15 | draft | unknown |
+| `wind/irena_offshore_installed_cost_2010_2025_usd2025.csv` | 16 | draft | current 2026-12-19 |
+| `wind/irena_offshore_installed_cost_2010_2025_usd2025.json` | unknown | draft | current 2026-12-19 |
 | `wind/offshore_foundations/offshore_wind_farm_foundations.csv` | 150 | draft / pending desk/geo1 | current 2026-12-16 |
 | `wind/offshore_foundations/sources.csv` | 263 | draft / pending desk/geo1 | current 2026-12-16 |
-| `wind/uswtdbCSV.zip` | 65,548 | draft | unknown |
-| `wind/uswtdbGeoJSON.zip` | 65,548 | draft | unknown |
-| `wind/uswtdbSHP.zip` | 65,548 | draft | unknown |
-| `wind/uswtdb_v3_2_20201014_codebook.xlsx` | 25 | draft | unknown |
+| `wind/offshore_wind_cost_basis_2024usd.csv` | 18 | draft | current 2026-12-19 |
+| `wind/offshore_wind_cost_basis_2024usd.json` | unknown | draft | current 2026-12-19 |
+| `wind/offshore_wind_cost_basis_inputs.json` | unknown | draft | current 2026-12-19 |
+| `wind/offshore_wind_limits_2026.csv` | 8 | draft | current 2026-12-19 |
+| `wind/offshore_wind_limits_2026.json` | unknown | draft | current 2026-12-19 |
+| `wind/offshore_wind_policy_events.csv` | 33 | draft | unknown |
+| `wind/us_wind_capacity_eia_vs_doe_2000_2026.csv` | 27 | draft | current 2026-12-19 |
+| `wind/us_wind_capacity_eia_vs_doe_2000_2026.json` | unknown | draft | current 2026-12-19 |
+| `wind/us_wind_capacity_gap_by_year.csv` | 7 | draft | current 2026-12-19 |
+| `wind/us_wind_capacity_gap_by_year.json` | unknown | draft | current 2026-12-19 |
+| `wind/us_wind_capacity_gap_projects.csv` | 40 | draft | current 2026-12-19 |
+| `wind/us_wind_capacity_gap_projects.json` | unknown | draft | current 2026-12-19 |
+| `wind/uswtdbCSV.zip` | 77,839 | draft | current 2026-12-18 |
+| `wind/uswtdb_source.json` | unknown | draft | current 2026-12-18 |
 
 <details><summary>Historical inventories only</summary>
 

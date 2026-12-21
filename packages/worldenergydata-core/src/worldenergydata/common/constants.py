@@ -65,6 +65,28 @@ class EnergyUnits(str, Enum):
     POUND = "LB"  # Pound
 
 
+#: Gross heat content of dry natural gas, Btu per cubic foot. Every gas-to-energy and
+#: gas-to-BOE factor in ``common`` follows from this value.
+#: US EIA, Monthly Energy Review, September 2026, Table A4 (p. 231): 1,036 for 2025
+#: (preliminary), the same value for dry production and for total consumption. EIA
+#: revises the table each year.
+#: https://www.eia.gov/totalenergy/data/monthly/pdf/mer_A_FULL.pdf
+#: Same value and name as ``assetutilities.units.registry`` (assetutilities#277); a
+#: test compares the two when the installed assetutilities carries the constant.
+GAS_HEAT_CONTENT_BTU_PER_CF = 1036.0
+
+#: Barrel of oil equivalent, Btu: 26 U.S.C. 45K(d)(5), a Btu content of 5.8 million.
+#: https://www.law.cornell.edu/uscode/text/26/45K
+BOE_BTU = 5.8e6
+
+#: Gigajoules per million Btu (International Table Btu, 1055.056 J): NIST SP 811, B.8.
+_GJ_PER_MMBTU = 1.055056
+
+_MCF_TO_MMBTU = GAS_HEAT_CONTENT_BTU_PER_CF / 1000.0
+
+#: BOE per thousand cubic feet of gas, 0.17862 (1 BOE is 5.598 MCF).
+MCF_TO_BOE = GAS_HEAT_CONTENT_BTU_PER_CF * 1000.0 / BOE_BTU
+
 # Conversion factors to base units
 # Energy: conversions TO BTU
 # Volume: conversions are between same-type units
@@ -74,7 +96,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 1.0,
         EnergyUnits.MMBTU: 1e-6,
         EnergyUnits.THERM: 1e-5,
-        EnergyUnits.GJ: 1.0545e-6,
+        EnergyUnits.GJ: _GJ_PER_MMBTU / 1e6,
         EnergyUnits.MWH: 2.931e-7,
         EnergyUnits.KWH: 2.931e-4,
     },
@@ -82,7 +104,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 1e6,
         EnergyUnits.MMBTU: 1.0,
         EnergyUnits.THERM: 10.0,
-        EnergyUnits.GJ: 1.0545,
+        EnergyUnits.GJ: _GJ_PER_MMBTU,
         EnergyUnits.MWH: 0.2931,
         EnergyUnits.KWH: 293.1,
     },
@@ -101,8 +123,8 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.GJ: 0.0036,
     },
     EnergyUnits.GJ: {
-        EnergyUnits.BTU: 947817.0,
-        EnergyUnits.MMBTU: 0.9478,
+        EnergyUnits.BTU: 1e6 / _GJ_PER_MMBTU,
+        EnergyUnits.MMBTU: 1.0 / _GJ_PER_MMBTU,
         EnergyUnits.GJ: 1.0,
         EnergyUnits.MWH: 0.2778,
         EnergyUnits.KWH: 277.78,
@@ -120,7 +142,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 5.8e6,  # ~5.8 MMBTU per barrel of oil
         EnergyUnits.MMBTU: 5.8,
         EnergyUnits.BOE: 1.0,
-        EnergyUnits.GJ: 6.12,
+        EnergyUnits.GJ: BOE_BTU / 1e6 * _GJ_PER_MMBTU,
     },
     EnergyUnits.GALLON: {
         EnergyUnits.GALLON: 1.0,
@@ -147,16 +169,16 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.MMCF: 0.001,
         EnergyUnits.BCF: 1e-6,
         EnergyUnits.TCF: 1e-9,
-        EnergyUnits.BTU: 1.028e6,  # ~1.028 MMBTU per MCF
-        EnergyUnits.MMBTU: 1.028,
-        EnergyUnits.BOE: 0.177,  # ~5.64 MCF per BOE
-        EnergyUnits.GJ: 1.084,
+        EnergyUnits.BTU: GAS_HEAT_CONTENT_BTU_PER_CF * 1000.0,
+        EnergyUnits.MMBTU: _MCF_TO_MMBTU,
+        EnergyUnits.BOE: MCF_TO_BOE,
+        EnergyUnits.GJ: _MCF_TO_MMBTU * _GJ_PER_MMBTU,
     },
     EnergyUnits.SCF: {
         EnergyUnits.SCF: 1.0,
         EnergyUnits.MCF: 0.001,
         EnergyUnits.MMCF: 1e-6,
-        EnergyUnits.BTU: 1028.0,
+        EnergyUnits.BTU: GAS_HEAT_CONTENT_BTU_PER_CF,
     },
     EnergyUnits.MMCF: {
         EnergyUnits.MMCF: 1.0,
@@ -164,8 +186,8 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.SCF: 1e6,
         EnergyUnits.BCF: 0.001,
         EnergyUnits.TCF: 1e-6,
-        EnergyUnits.MMBTU: 1028.0,
-        EnergyUnits.BOE: 177.0,
+        EnergyUnits.MMBTU: _MCF_TO_MMBTU * 1000.0,
+        EnergyUnits.BOE: MCF_TO_BOE * 1000.0,
     },
     EnergyUnits.BCF: {
         EnergyUnits.BCF: 1.0,
@@ -173,7 +195,7 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.MCF: 1e6,
         EnergyUnits.SCF: 1e9,
         EnergyUnits.TCF: 0.001,
-        EnergyUnits.BOE: 177000.0,
+        EnergyUnits.BOE: MCF_TO_BOE * 1e6,
     },
     EnergyUnits.TCF: {
         EnergyUnits.TCF: 1.0,
@@ -181,16 +203,16 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.MMCF: 1e6,
         EnergyUnits.MCF: 1e9,
         EnergyUnits.SCF: 1e12,
-        EnergyUnits.BOE: 1.77e8,
+        EnergyUnits.BOE: MCF_TO_BOE * 1e9,
     },
     # BOE (Barrel of Oil Equivalent) conversions
     EnergyUnits.BOE: {
         EnergyUnits.BOE: 1.0,
         EnergyUnits.BARREL_OIL: 1.0,
-        EnergyUnits.MCF: 5.64,  # ~5.64 MCF = 1 BOE
+        EnergyUnits.MCF: 1.0 / MCF_TO_BOE,
         EnergyUnits.MMBTU: 5.8,
         EnergyUnits.BTU: 5.8e6,
-        EnergyUnits.GJ: 6.12,
+        EnergyUnits.GJ: BOE_BTU / 1e6 * _GJ_PER_MMBTU,
     },
     # TOE (Tonne of Oil Equivalent) conversions
     EnergyUnits.TOE: {
@@ -357,12 +379,12 @@ def bbl_to_boe(barrels: float) -> float:
 
 
 def mcf_to_boe(mcf: float) -> float:
-    """Convert MCF of gas to BOE (~5.64 MCF = 1 BOE)."""
+    """Convert MCF of gas to BOE (5.598 MCF = 1 BOE)."""
     return convert_units(mcf, EnergyUnits.MCF, EnergyUnits.BOE)
 
 
 def boe_to_mcf(boe: float) -> float:
-    """Convert BOE to MCF of gas (~1 BOE = 5.64 MCF)."""
+    """Convert BOE to MCF of gas (1 BOE = 5.598 MCF)."""
     return convert_units(boe, EnergyUnits.BOE, EnergyUnits.MCF)
 
 

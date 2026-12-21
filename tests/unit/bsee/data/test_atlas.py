@@ -218,16 +218,20 @@ def test_xref_confirms_independent_lease_block_and_pins_source(tmp_path):
     assert codes == {}
 
 
-def test_committed_lookup_exports_match_manifest_and_schema():
+@pytest.mark.parametrize("edition", [2023, 2024])
+def test_committed_lookup_exports_match_manifest_and_schema(edition):
     import hashlib
     import json
 
-    directory = SCHEMA.parent
+    directory = SCHEMA.parent.parent / str(edition)
     manifest = json.loads((directory / "manifest.json").read_text())
     records = {record["file"]: record for record in manifest["files"]}
-    for table in ("2023plays", "2023chronozones"):
+    for table in (f"{edition}plays", f"{edition}chronozones"):
         path = directory / f"{table}.csv"
         record = records[path.name]
         assert path.stat().st_size == record["size_bytes"]
         assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
-        assert len(load_table(path, table, SCHEMA)) == manifest["row_counts"][table]
+        assert (
+            len(load_table(path, table, directory / "schema.json"))
+            == manifest["row_counts"][table]
+        )

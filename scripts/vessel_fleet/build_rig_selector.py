@@ -80,7 +80,7 @@ def build(out_dir: Path) -> Path:
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "index.html"
-    out_path.write_text(html)
+    out_path.write_text(html, encoding="utf-8", newline="\n")
     print(f"Wrote {out_path} ({len(records)} rigs)")
     return out_path
 
@@ -179,6 +179,7 @@ Borr Drilling, Shelf Drilling), retrieved 2026-07-12/13 — sha256-manifested un
 <code>_data/raw/spec_pdfs/</code> (YAML manifests and extracted parameters).
 Original PDFs resolve from <code>WORLDENERGYDATA_SPEC_PDF_ROOT</code>.
 Blank cells: value not stated on the vendor sheet.
+Contractor is the owner after deals closed by 18 December 2026; each rig's spec sheet may carry the earlier name.
 worldenergydata #998.</footer>
 </main>
 <div id="tip"></div>

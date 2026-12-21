@@ -130,12 +130,23 @@ class HatchReportGenerator:
         consequence_stats = self.statistics.get_consequence_statistics(hatch_incidents)
         risk_assessment = self.statistics.generate_risk_assessment(hatch_incidents)
 
+        # Casualty totals are None when no incident reports a count; the
+        # coverage fields state how many incidents each total leaves out.
         return {
             "total_incidents": len(hatch_incidents),
-            "total_fatalities": consequence_stats.get("total_fatalities", 0),
-            "total_injuries": consequence_stats.get("total_injuries", 0),
-            "average_risk_score": risk_assessment.get("average_risk_score", 0),
-            "high_risk_count": risk_assessment.get("high_risk_incidents", 0),
+            "total_fatalities": consequence_stats.get("total_fatalities"),
+            "total_injuries": consequence_stats.get("total_injuries"),
+            **{
+                key: consequence_stats[key]
+                for key in (
+                    "fatalities_reported_incidents",
+                    "fatalities_not_reported_incidents",
+                    "injuries_reported_incidents",
+                    "injuries_not_reported_incidents",
+                )
+            },
+            "average_risk_score": risk_assessment.get("average_risk_score"),
+            "high_risk_count": risk_assessment.get("high_risk_incidents"),
             "trend": self.statistics.calculate_trends(hatch_incidents),
         }
 

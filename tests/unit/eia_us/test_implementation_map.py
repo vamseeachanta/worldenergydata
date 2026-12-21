@@ -1,10 +1,11 @@
-"""Contracts for the EIA US enrollment proposal and synthetic boundary."""
+"""Contracts for the EIA US implementation map and synthetic boundary."""
 
 import ast
 import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -19,19 +20,33 @@ def definitions(content):
     """Resolve qualified symbols without importing the enrolled implementation."""
     tree = ast.parse(content)
     found = {}
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef):
-            found[node.name] = node
-        elif isinstance(node, ast.ClassDef):
-            for child in node.body:
-                if isinstance(child, ast.FunctionDef):
-                    found[f"{node.name}.{child.name}"] = child
+
+    class Visitor(ast.NodeVisitor):
+        prefix = ""
+
+        def visit_ClassDef(self, node):
+            parent = self.prefix
+            self.prefix += node.name + "."
+            self.generic_visit(node)
+            self.prefix = parent
+
+        def visit_FunctionDef(self, node):
+            found[self.prefix + node.name] = node
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+    Visitor().visit(tree)
     return found
 
 
-def test_enrollment_covers_every_method_and_preserves_pin():
+def test_enrollment_covers_every_method():
+    """A new or removed method must be reviewed in the map.
+
+    Line numbers and file digests in the map describe its recorded revision, so
+    they are not compared with the current files.
+    """
     inventory = json.loads(MAP.read_text())
-    assert inventory["status"] == "pending_review"
+    assert inventory["status"] == "reviewed"
     assert re.fullmatch(r"[0-9a-f]{40}", inventory["revision"])
     assert {f["id"] for f in inventory["families"]} == {
         "retrieval-cache",
@@ -49,50 +64,108 @@ def test_enrollment_covers_every_method_and_preserves_pin():
     assert {(row["path"], row["symbol"]) for row in entries} == expected
     assert len(entries) == len(expected)
     for family in inventory["families"]:
-        assert family["counted"] is False
         assert family["qualification"] == "NOT_EVALUATED"
     for row in entries + inventory["overlaps"]:
-        content = (ROOT / row["path"]).read_bytes()
-        node = definitions(content)[row["symbol"]]
-        assert row["line"] == node.lineno
-        assert row["end_line"] == node.end_lineno
-        assert hashlib.sha256(content).hexdigest() == row["file_sha256"]
+        assert row["symbol"] in definitions((ROOT / row["path"]).read_bytes())
         assert row["relation"] in {"independent", "delegates", "helper"}
+        assert 0 < row["line"] <= row["end_line"]
+        assert re.fullmatch(r"[0-9a-f]{64}", row["file_sha256"])
         assert row["basis"]
         assert row["targets"] or row["relation"] != "delegates"
 
 
-@pytest.mark.artifact_currency
-def test_discovery_evidence_matches_tracked_sources():
-    """Compare pinned hit sets with maintained sources, also in shallow CI.
+def test_counted_families_and_search_evidence():
+    inventory = json.loads(MAP.read_text())
+    families = inventory["families"]
+    # A8 counts the first three by package membership, preserving file-order ties.
+    ranked = sorted(families, key=lambda f: -len(f["implementations"]))
+    assert [f["id"] for f in ranked[:3]] == [
+        "normalisation-aggregation",
+        "retrieval-cache",
+        "decline",
+    ]
+    for family in families:
+        assert family["counted"] == (family in ranked[:3])
+        search = family["search"]
+        assert search["results"]
+        for hit in search["results"]:
+            assert hit["classification"] in {
+                "in_package",
+                "test_consumer",
+                "caller",
+                "reference",
+                "reviewed_overlap",
+            }
+            if hit["classification"] == "reviewed_overlap":
+                assert any(
+                    r["family"] == family["id"] and r["path"] == hit["path"]
+                    for r in inventory["overlaps"]
+                )
+        assert search["package_hits"]
+        for hit in search["package_hits"]:
+            assert hit["path"].startswith(f"{PACKAGE}/")
+            assert hit["classification"] and hit["lines"]
 
-    The new contract test is excluded because it consumes all family names.
-    Historical replay uses search.command separately; Git objects at the source
-    pin need not be available in a shallow checkout of the resulting change.
+
+def test_review_distinguishes_delegation_from_local_arithmetic():
+    inventory = json.loads(MAP.read_text())
+    rows = [
+        row for family in inventory["families"] for row in family["implementations"]
+    ]
+    local = {row["symbol"]: row for row in rows}
+    assert local["DrillingProductivityReport.load_all_basins"]["targets"] == [
+        "BasinProductionLoader.load"
+    ]
+    for name in (
+        "BasinRecord.net_change_bopd",
+        "DrillingProductivityReport.net_change_summary",
+    ):
+        assert local[name]["relation"] == "independent"
+    for name in (
+        "ArpsDeclineCurve._rate_fn",
+        "ProductionForecaster.hyperbolic_decline",
+    ):
+        [row] = [r for r in inventory["overlaps"] if r["symbol"] == name]
+        assert row["relation"] == "delegates"
+        assert "hyperbolic_rate" in row["targets"]
+
+
+@pytest.mark.slow
+def test_map_replays_at_its_source_revision():
+    """Check the historical snapshot when available, including Git search results.
+
+    A shallow checkout can still check live membership and the evidence format.
     """
     inventory = json.loads(MAP.read_text())
-    for family in inventory["families"]:
-        search = family["search"]
-        result = subprocess.run(
-            [
-                "git",
-                "grep",
-                "-l",
-                "-E",
-                search["pattern"],
-                "--",
-                "*.py",
-                ":(exclude)tests/unit/eia_us/test_implementation_map.py",
-            ],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
+    revision = inventory["revision"]
+    if subprocess.run(
+        ["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=ROOT
+    ).returncode:
+        assert (
+            subprocess.check_output(
+                ["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, text=True
+            ).strip()
+            == "true"
         )
-        assert result.returncode in (0, 1)
-        paths = set(result.stdout.splitlines())
-        assert paths == {row["path"] for row in search["results"]}
-        assert all(row["classification"] for row in search["results"])
+        return
+    rows = [row for f in inventory["families"] for row in f["implementations"]]
+    evidence = {}
+    for row in rows + inventory["overlaps"]:
+        path = row["path"]
+        if path not in evidence:
+            content = subprocess.check_output(
+                ["git", "show", f"{revision}:{path}"], cwd=ROOT
+            )
+            evidence[path] = definitions(content), hashlib.sha256(content).hexdigest()
+        symbols, digest = evidence[path]
+        node = symbols[row["symbol"]]
+        assert (row["line"], row["end_line"]) == (node.lineno, node.end_lineno)
+        assert row["file_sha256"] == digest
+    subprocess.run(
+        [sys.executable, "scripts/eia/generate_implementation_map.py", "--check"],
+        cwd=ROOT,
+        check=True,
+    )
 
 
 def test_dpr_independent_arithmetic_and_delegation(monkeypatch):
@@ -174,6 +247,7 @@ def test_adapter_provenance_without_loader_calls(monkeypatch):
             end="2024-02",
         )
     )
+    assert df.attrs["synthetic"] is True
     assert df["source"].tolist() == ["eia_us_mock"]
     assert df["region"].tolist() == ["eia_us"]
     assert df["field_name"].tolist() == ["synthetic-region"]

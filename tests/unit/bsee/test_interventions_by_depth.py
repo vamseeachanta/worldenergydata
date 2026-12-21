@@ -507,6 +507,24 @@ def publish(data, out):
 
 
 @pytest.mark.parametrize("war", ["omitted", "failed"])
+def test_unverified_war_removes_stale_table(tmp_path, war):
+    """Check the stale output directly, without publishing two chart sets."""
+    import count_interventions
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    out = tmp_path / "output"
+    out.mkdir()
+    stale = out / "war_duration_crosscheck.csv"
+    stale.write_text("stale\n", encoding="utf-8")
+    data = fixture.build(tmp_path / "2026-11-14", war=war)
+    count_interventions.run(data, out)
+    assert not stale.exists()
+    assert "war_rows" not in summary_of(out)
+
+
+@pytest.mark.nightly_only
+@pytest.mark.parametrize("war", ["omitted", "failed"])
 def test_reused_output_folder_drops_stale_war_statistics(tmp_path, war):
     import verify_outputs
 

@@ -204,8 +204,8 @@ def _records_from_zip(zip_path: Path, loader: Callable) -> Iterable:
                 if not shapefiles:
                     raise GisSourceError(f"{zip_path.name}: missing .shp member")
                 for shp_path in shapefiles:
-                    reader = shapefile.Reader(str(shp_path))
-                    yield from loader(reader, zip_path.name)
+                    with shapefile.Reader(str(shp_path)) as reader:
+                        yield from loader(reader, zip_path.name)
     except BadZipFile as exc:
         raise GisSourceError(f"{zip_path.name}: invalid ZIP archive") from exc
     except GisSourceError:

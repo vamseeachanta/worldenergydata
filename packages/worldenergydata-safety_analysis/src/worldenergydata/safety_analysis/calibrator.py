@@ -1,6 +1,6 @@
 """
-ABOUTME: Data-driven ENIGMA risk score calibrator using real BSEE HSE incident data.
-ABOUTME: EnigmaCalibrator.fit(hse_df) -> calibrated risk matrix from incident frequencies.
+ABOUTME: Data-driven Safety Analysis risk score calibrator using real BSEE HSE incident data.
+ABOUTME: SafetyCalibrator.fit(hse_df) -> calibrated risk matrix from incident frequencies.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from worldenergydata.safety_analysis.skill import (
 # Mapping: (incident_type, sub_key) -> [(asset_type, scenario), ...]
 # ---------------------------------------------------------------------------
 
-HSE_TO_ENIGMA_MAP: dict[tuple[str, str], list[tuple[str, str]]] = {
+HSE_TO_SAFETY_MAP: dict[tuple[str, str], list[tuple[str, str]]] = {
     # equipment_failure rows keyed on lowercase equipment_type
     ("equipment_failure", "bop"): [
         ("wellhead", "overpressure"),
@@ -128,14 +128,14 @@ class CalibrationReport:
 # ---------------------------------------------------------------------------
 
 
-class EnigmaCalibrator:
+class SafetyCalibrator:
     """
-    Calibrates ENIGMA risk scores from real BSEE HSE incident data.
+    Calibrates Safety Analysis risk scores from real BSEE HSE incident data.
 
     Usage::
 
-        df = EnigmaCalibrator.synthetic_hse_dataframe()
-        calibrator = EnigmaCalibrator()
+        df = SafetyCalibrator.synthetic_hse_dataframe()
+        calibrator = SafetyCalibrator()
         calibrator.fit(df)
         report = calibrator.calibration_report()
         result = calibrator.assess("riser", "corrosion")
@@ -150,7 +150,7 @@ class EnigmaCalibrator:
     # Public API
     # ------------------------------------------------------------------
 
-    def fit(self, hse_df: pd.DataFrame) -> "EnigmaCalibrator":
+    def fit(self, hse_df: pd.DataFrame) -> "SafetyCalibrator":
         """Fit calibration from HSE incident DataFrame."""
         if hse_df.empty:
             self._fitted = True
@@ -172,7 +172,7 @@ class EnigmaCalibrator:
         total_mapped = 0
 
         for _, row in hse_df.iterrows():
-            combos = self._map_row_to_enigma(row)
+            combos = self._map_row_to_safety_analysis(row)
             if not combos:
                 continue
             severity = str(row.get("severity", "recordable")).lower()
@@ -218,7 +218,7 @@ class EnigmaCalibrator:
         """Return calibration report. Raises RuntimeError if fit() not called."""
         if not self._fitted:
             raise RuntimeError(
-                "EnigmaCalibrator.fit() must be called before calibration_report()."
+                "SafetyCalibrator.fit() must be called before calibration_report()."
             )
         return self._report  # type: ignore[return-value]
 
@@ -234,7 +234,7 @@ class EnigmaCalibrator:
 
     def assess(self, asset_type: str, scenario: str) -> dict:
         """
-        Return assessment dict compatible with EnigmaResult fields.
+        Return assessment dict compatible with SafetyResult fields.
         Keys: asset_type, scenario, risk_score, risk_level, data_driven, confidence.
         """
         score, is_data_driven = self.risk_score(asset_type, scenario)
@@ -357,28 +357,28 @@ class EnigmaCalibrator:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _map_row_to_enigma(self, row: pd.Series) -> list[tuple[str, str]]:
-        """Map a single HSE incident row to ENIGMA (asset_type, scenario) pairs."""
+    def _map_row_to_safety_analysis(self, row: pd.Series) -> list[tuple[str, str]]:
+        """Map a single HSE incident row to Safety Analysis (asset_type, scenario) pairs."""
         incident_type = str(row.get("incident_type", "")).lower()
         combos: list[tuple[str, str]] = []
 
         if incident_type == "equipment_failure":
             equip = str(row.get("equipment_type", "") or "").lower()
             key = ("equipment_failure", equip)
-            combos = list(HSE_TO_ENIGMA_MAP.get(key, []))
+            combos = list(HSE_TO_SAFETY_MAP.get(key, []))
 
         elif incident_type == "spill":
             location = str(row.get("spill_location", "") or "").lower()
             for loc_key in ("pipeline", "platform"):
                 if loc_key in location:
-                    combos = list(HSE_TO_ENIGMA_MAP.get(("spill", loc_key), []))
+                    combos = list(HSE_TO_SAFETY_MAP.get(("spill", loc_key), []))
                     break
 
         elif incident_type == "injury":
             inj_type = str(row.get("injury_type", "") or "").lower()
             for inj_key in ("fire", "structural", "dropped_object"):
                 if inj_key in inj_type:
-                    combos = list(HSE_TO_ENIGMA_MAP.get(("injury", inj_key), []))
+                    combos = list(HSE_TO_SAFETY_MAP.get(("injury", inj_key), []))
                     break
 
         return combos
@@ -449,7 +449,7 @@ class EnigmaCalibrator:
 
     @staticmethod
     def _rule_based_score(asset_type: str, scenario: str) -> float:
-        """Compute rule-based score from ENIGMA static matrices."""
+        """Compute rule-based score from Safety Analysis static matrices."""
         base = _SCENARIO_BASE.get(scenario, 0.5)
         modifier = _ASSET_MODIFIER.get(asset_type, 1.0)
         return float(np.clip(base * modifier, 0.0, 1.0))

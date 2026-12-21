@@ -23,7 +23,9 @@ def _run_pytest(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]
         source_paths.append(env["PYTHONPATH"])
     env["PYTHONPATH"] = os.pathsep.join(source_paths)
     return subprocess.run(
-        [sys.executable, "-m", "pytest", *args],
+        # The parent owns coverage. Even the no-tests child would otherwise
+        # generate every project report and write to the parent's database.
+        [sys.executable, "-m", "pytest", "--no-cov", "-p", "no:cacheprovider", *args],
         cwd=repo_root,
         env=env,
         capture_output=True,

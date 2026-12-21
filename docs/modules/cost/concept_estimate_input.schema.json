@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "concept_estimate_input.schema.json",
+  "title": "Concept estimate input (worldenergydata cost-estimate)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["water_depth_m", "host_type"],
+  "properties": {
+    "water_depth_m": {"type": "number", "minimum": 0},
+    "host_type": {"type": "string", "minLength": 1, "description": "Host label exactly as in the benchmark table."},
+    "region": {"type": "string", "minLength": 1, "description": "Region label exactly as in the benchmark table."},
+    "development_type": {"type": "string", "minLength": 1, "description": "Development-type label exactly as in the benchmark table."},
+    "wells": {"type": "integer", "minimum": 0},
+    "subsea_trees": {"type": "integer", "minimum": 0},
+    "surf_km": {"type": "number", "minimum": 0},
+    "peak_boepd": {"type": "number", "minimum": 0},
+    "recoverable_resource_boe": {"type": "number", "minimum": 0},
+    "field_life_years": {"type": "integer", "minimum": 1},
+    "invented": {"type": "boolean"},
+    "money_year": {"type": "integer", "minimum": 1970, "maximum": 2040, "default": 2026},
+    "held_out_projects": {"type": "array", "items": {"type": "string"}, "description": "Benchmark ids whose groups are removed, for back-tests."}
+  }
+}

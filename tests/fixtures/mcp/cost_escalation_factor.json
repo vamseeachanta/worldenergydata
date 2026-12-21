@@ -1,0 +1,145 @@
+{
+  "expected_output": {
+    "amount_unit": "USD of 2020",
+    "amount_usd": 1026467.5002024046,
+    "coverage": {
+      "first_year": 1998,
+      "last_year": 2026
+    },
+    "escalation_method": "contiguous_ucci_endpoint_ppi_v1",
+    "extrapolated": false,
+    "factor": 1.0264675002024046,
+    "factor_unit": "dimensionless",
+    "function": "worldenergydata.cost.escalation.CostEscalator.factor",
+    "index_path": "(0.5*index_ppi_machinery[2010:2026]+0.5*index_ppi_drilling[2010:2026]) / (0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026])",
+    "index_points": [
+      {
+        "anchor_years": [
+          2010
+        ],
+        "component": "index_ppi_drilling",
+        "method": "held_print_mean",
+        "value": 325.9333,
+        "year": 2010
+      },
+      {
+        "anchor_years": [
+          2020
+        ],
+        "component": "index_ppi_drilling",
+        "method": "held_print_mean",
+        "value": 313.95,
+        "year": 2020
+      },
+      {
+        "anchor_years": [
+          2026
+        ],
+        "component": "index_ppi_drilling",
+        "method": "held_print_mean",
+        "value": 400.1825,
+        "year": 2026
+      },
+      {
+        "anchor_years": [
+          2010
+        ],
+        "component": "index_ppi_machinery",
+        "method": "held_print_mean",
+        "value": 247.05,
+        "year": 2010
+      },
+      {
+        "anchor_years": [
+          2020
+        ],
+        "component": "index_ppi_machinery",
+        "method": "held_print_mean",
+        "value": 269.5417,
+        "year": 2020
+      },
+      {
+        "anchor_years": [
+          2026
+        ],
+        "component": "index_ppi_machinery",
+        "method": "held_print_mean",
+        "value": 336.447,
+        "year": 2026
+      }
+    ],
+    "index_series": [
+      {
+        "component": "index_ppi_machinery",
+        "series_id": "PCU333132333132",
+        "unit": "index_dec_1980_eq_100"
+      },
+      {
+        "component": "index_ppi_drilling",
+        "series_id": "PCU213111213111",
+        "unit": "index_dec_1985_eq_100"
+      }
+    ],
+    "input": {
+      "amount_usd": 1000000.0,
+      "base_year": 2010,
+      "target_year": 2020
+    },
+    "interpolated": false,
+    "notes": [
+      "Assumed 50:50 endpoint-ratio blend of the two BLS PPIs; weights are a method assumption, not measured cost shares.",
+      "Both money years are anchored on reference year 2026: factor = F(base_year,2026) / F(target_year,2026).",
+      "US producer prices; no FX conversion and no project-specific escalation.",
+      "Provisional partial-year index means used for [2026]; re-pull on next refresh."
+    ],
+    "provisional_years": [
+      2026
+    ],
+    "public_only": true,
+    "reference_year": 2026,
+    "source": {
+      "dataset": "data/modules/cost/curated/cost_component_timeseries.csv",
+      "dataset_rows": "public BLS PPI rows only: index_ppi_machinery, index_ppi_drilling",
+      "licence": "US Government work, public domain",
+      "public_rows_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+      "publisher": "U.S. Bureau of Labor Statistics via FRED",
+      "series": [
+        {
+          "component": "index_ppi_machinery",
+          "publisher": "U.S. Bureau of Labor Statistics via FRED",
+          "retrieval_dates": [
+            "2026-12-18"
+          ],
+          "series_id": "PCU333132333132",
+          "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+          "unit": "index_dec_1980_eq_100",
+          "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+        },
+        {
+          "component": "index_ppi_drilling",
+          "publisher": "U.S. Bureau of Labor Statistics via FRED",
+          "retrieval_dates": [
+            "2026-12-18"
+          ],
+          "series_id": "PCU213111213111",
+          "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+          "unit": "index_dec_1985_eq_100",
+          "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+        }
+      ]
+    },
+    "tool": "cost_escalation_factor",
+    "tool_version": "1.0.0",
+    "years_used": [
+      2010,
+      2020,
+      2026
+    ]
+  },
+  "input": {
+    "amount_usd": 1000000.0,
+    "base_year": 2010,
+    "target_year": 2020
+  },
+  "tool": "cost_escalation_factor"
+}

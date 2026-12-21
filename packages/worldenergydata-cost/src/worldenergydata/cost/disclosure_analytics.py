@@ -136,7 +136,7 @@ class DisclosureBenchmarkResult:
     disclosed_capex_usd_mm: float
     predicted_capex_usd_mm: float
     absolute_delta_usd_mm: float
-    pct_delta: float
+    pct_delta: Optional[float]
     comparability_status: str
 
 
@@ -266,10 +266,24 @@ def _copy_provenance(src: Mapping[str, Any]) -> dict:
     return deepcopy(dict(src))
 
 
+def _single_year_amounts(rows: Iterable[DisclosureRecord]) -> dict[int, float]:
+    """Map fiscal year to amount, leaving out years that hold several rows."""
+    by_year: dict[int, list[float]] = {}
+    for row in rows:
+        by_year.setdefault(row.fiscal_year, []).append(row.reported_capex_usd_mm)
+    return {year: values[0] for year, values in by_year.items() if len(values) == 1}
+
+
 def _yoy(
-    current: float, prior: Optional[float]
+    amounts: Mapping[int, float], fiscal_year: int
 ) -> tuple[Optional[float], Optional[float]]:
-    if prior is None:
+    """Change from the fiscal year immediately before, or None if undefined.
+
+    A gap year or a year with several rows has no single one-year change.
+    """
+    current = amounts.get(fiscal_year)
+    prior = amounts.get(fiscal_year - 1)
+    if current is None or prior is None:
         return None, None
     delta = current - prior
     pct = delta / prior if prior != 0 else None
@@ -282,8 +296,8 @@ def load_project_cost_revision_view(
     """Build the project annual cost revision view.
 
     Groups by ``(operator, project_name)``, sorts by ``fiscal_year``, and emits
-    a derived row per current-effective row with YoY delta and YoY percent when a prior-year
-    row exists in the same group.
+    a derived row per current-effective row with YoY delta and YoY percent when the same
+    group has exactly one row for the fiscal year immediately before.
 
     Operator-scope rows and rows missing ``project_name`` are excluded before
     revision validation. Eligible project rows require complete lineages.
@@ -298,9 +312,9 @@ def load_project_cost_revision_view(
     result: list[ProjectRevisionRow] = []
     for rows in groups.values():
         rows_sorted = sorted(rows, key=lambda x: x.fiscal_year)
-        prior_capex: Optional[float] = None
+        amounts = _single_year_amounts(rows_sorted)
         for r in rows_sorted:
-            delta, pct = _yoy(r.reported_capex_usd_mm, prior_capex)
+            delta, pct = _yoy(amounts, r.fiscal_year)
             row_type = (
                 VersionedProjectRevisionRow
                 if r.revision is not None
@@ -319,7 +333,6 @@ def load_project_cost_revision_view(
                     **({"revision": r.revision} if r.revision is not None else {}),
                 )
             )
-            prior_capex = r.reported_capex_usd_mm
     return result
 
 
@@ -346,9 +359,9 @@ def load_operator_annual_capex_view(
     result: list[OperatorCapexRow] = []
     for rows in groups.values():
         rows_sorted = sorted(rows, key=lambda x: x.fiscal_year)
-        prior_capex: Optional[float] = None
+        amounts = _single_year_amounts(rows_sorted)
         for r in rows_sorted:
-            delta, pct = _yoy(r.reported_capex_usd_mm, prior_capex)
+            delta, pct = _yoy(amounts, r.fiscal_year)
             row_type = (
                 VersionedOperatorCapexRow
                 if r.revision is not None
@@ -366,7 +379,6 @@ def load_operator_annual_capex_view(
                     **({"revision": r.revision} if r.revision is not None else {}),
                 )
             )
-            prior_capex = r.reported_capex_usd_mm
     return result
 
 
@@ -400,6 +412,12 @@ def build_cost_disclosure_benchmark(
         ``None`` if no row matches the scope *or* no matching row has been
         flagged :data:`COMPARABILITY_COMPARABLE` under #336's outputs. Refusing
         rather than inferring keeps comparability policy owned by #336.
+        ``pct_delta`` is ``None`` when the disclosed amount is zero.
+
+    Raises
+    ------
+    ValueError
+        If several comparable rows share the fiscal year to compare against.
     """
     candidates = [
         r
@@ -414,11 +432,16 @@ def build_cost_disclosure_benchmark(
         return None
 
     latest = max(candidates, key=lambda r: r.fiscal_year)
+    if sum(r.fiscal_year == latest.fiscal_year for r in candidates) > 1:
+        raise ValueError(
+            f"Several comparable disclosures for fiscal year {latest.fiscal_year}; "
+            "resolve the source before comparing"
+        )
     abs_delta = predictor_cost_usd_mm - latest.reported_capex_usd_mm
     pct_delta = (
         abs_delta / latest.reported_capex_usd_mm
         if latest.reported_capex_usd_mm
-        else 0.0
+        else None
     )
     return DisclosureBenchmarkResult(
         operator=operator,

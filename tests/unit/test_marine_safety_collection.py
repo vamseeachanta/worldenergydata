@@ -8,6 +8,9 @@ from pathlib import Path
 
 import pytest
 
+# The shared fixture runs a 21 s pytest subprocess; these run nightly.
+pytestmark = pytest.mark.nightly_only
+
 
 @pytest.fixture(scope="module")
 def marine_collection(tmp_path_factory):
@@ -107,7 +110,7 @@ def test_every_marine_safety_file_is_collected(marine_collection):
 
 
 def test_baseline_markers_are_exact_and_strict(marine_collection):
-    """Drafts define the node set; established causes define exception classes.
+    """Filed issues define the node set; established causes define exception classes.
 
     Gate C3 in the compatibility pack (2026) permits no omitted files, including
     known failures. Every listed failure must still collect and must retain a
@@ -123,18 +126,18 @@ def test_baseline_markers_are_exact_and_strict(marine_collection):
     items = {item["nodeid"]: item for item in data["items"]}
     expected = {entry["nodeid"] for entry in failures}
     assert len(expected) == len(failures), "Duplicate baseline node"
+    issues = tuple({f"#{entry['issue']}: " for entry in failures})
     actual = {
         node
         for node, item in items.items()
-        if item["reason"]
-        and "Canonical marine-safety docs/ISSUES_DRAFT.md" in item["reason"]
+        if item["reason"] and item["reason"].startswith(issues)
     }
     assert actual == expected
     for entry in failures:
         item = items[entry["nodeid"]]
         assert item["strict"] is True
         assert item["raises"] == entry["exception"]
-        assert "draft " + entry["draft"] + " (#1351)" in item["reason"]
+        assert item["reason"].startswith(f"#{entry['issue']}: ")
 
 
 def test_unavailable_classifier_dependencies_skip_collected_nodes(marine_collection):
@@ -155,8 +158,15 @@ def test_unavailable_classifier_dependencies_skip_collected_nodes(marine_collect
         )
     ]
     assert items
+    # Only the real-model class needs the libraries; the other classifier tests
+    # use a stand-in model and must stay runnable without them (#2451).
+    real = [i for i in items if "::TestRealModel::" in i["nodeid"]]
+    stand_in = [i for i in items if "::TestRealModel::" not in i["nodeid"]]
+    assert real and stand_in
+    for item in stand_in:
+        assert item["skip_reason"] is None
     if missing:
-        for item in items:
+        for item in real:
             assert item["skip_reason"] == (
                 "Optional classifier dependencies unavailable: " + ", ".join(missing)
             )

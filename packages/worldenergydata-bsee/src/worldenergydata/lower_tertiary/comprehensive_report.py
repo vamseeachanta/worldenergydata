@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 import yaml
 
+from worldenergydata.bsee.reports._verdicts import fmt_money
 from worldenergydata.lower_tertiary.portfolio import (
     LT_FIELDS_2026,
     fields_config_dir,
@@ -126,15 +127,18 @@ def _validate_report(result: ComprehensiveReportResult) -> None:
         raise ValueError("Report roster differs from the field inputs")
     if result.revision_record["revision"] != result.revision_record["history"][-1]["revision"]:
         raise ValueError("Report revision differs from the newest history row")
+    # One validation reads and parses each cited source file once; the files
+    # do not change during a call, and fields cite the same few sources.
+    parsed: Dict[Path, object] = {}
     for econ in result.economics_run.results:
         _validate_citation_metadata(econ.citations, econ.field_id)
         config_locator = str(econ.citations.iloc[0]["code_id"])
-        if not _citation_resolves(config_locator):
+        if not _citation_resolves(config_locator, parsed):
             raise ValueError(f"Unresolved citation: {econ.field_id}")
         panel = _report_citations(result, econ)
         _validate_citation_metadata(panel, econ.field_id)
         for item in panel["code_id"]:
-            if not _citation_resolves(item):
+            if not _citation_resolves(item, parsed):
                 raise ValueError(f"Unresolved citation: {econ.field_id}")
 
 
@@ -292,6 +296,15 @@ def _format_number(value) -> str:
     return "Not established" if value is None or pd.isna(value) else f"{value:,.1f}"
 
 
+def _format_payback(value, unit: str) -> str:
+    """Payback with its unit, or a word when it is missing or never reached."""
+    if value is None or pd.isna(value):
+        return "Not established"
+    if value == float("inf"):
+        return "Not reached"
+    return f"{value:,.1f} {unit}"
+
+
 def _report_summary_frame(result: ComprehensiveReportResult) -> pd.DataFrame:
     frame = result.economics_run.to_summary_frame()
     for name in ("irr_annual", "mirr_annual"):
@@ -304,7 +317,20 @@ def _report_summary_frame(result: ComprehensiveReportResult) -> pd.DataFrame:
     return frame
 
 
-def _citation_resolves(locator: str) -> bool:
+def _parsed_source(source: Path, parsed: Optional[Dict[Path, object]]):
+    """Parse a cited YAML or Python file, reusing ``parsed`` when given."""
+    if parsed is not None and source in parsed:
+        return parsed[source]
+    text = source.read_text(encoding="utf-8")
+    value = yaml.safe_load(text) if source.suffix == ".yml" else ast.parse(text)
+    if parsed is not None:
+        parsed[source] = value
+    return value
+
+
+def _citation_resolves(
+    locator: str, parsed: Optional[Dict[Path, object]] = None
+) -> bool:
     relative, _, fragment = locator.partition("#")
     path = Path(relative)
     if path.is_absolute() or ".." in path.parts:
@@ -315,14 +341,14 @@ def _citation_resolves(locator: str) -> bool:
     if not fragment:
         return True
     if source.suffix == ".yml":
-        value = yaml.safe_load(source.read_text(encoding="utf-8"))
+        value = _parsed_source(source, parsed)
         for key in fragment.split("."):
             if not isinstance(value, dict) or key not in value:
                 return False
             value = value[key]
         return True
     if source.suffix == ".py":
-        tree = ast.parse(source.read_text(encoding="utf-8"))
+        tree = _parsed_source(source, parsed)
         name, _, parameter = fragment.partition(".")
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
@@ -405,11 +431,20 @@ def _compute_executive_summary(
 
     # Strongest field by NPV.
     best = max(economics_run.results, key=lambda r: r.npv_mm_usd)
-    bullets.append(
-        f"Strongest economics: **{best.display_name}** "
-        f"(NPV ${best.npv_mm_usd:,.1f} M @ {economics_run.discount_rate:.1%}, "
-        f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl)"
-    )
+    if best.npv_mm_usd > 0:
+        bullets.append(
+            f"Strongest economics: **{best.display_name}** "
+            f"(NPV ${best.npv_mm_usd:,.1f} M @ {economics_run.discount_rate:.1%}, "
+            f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl)"
+        )
+    else:
+        # PRO-123: the highest NPV is not "strong" when it is not positive.
+        bullets.append(
+            f"Highest NPV: **{best.display_name}** "
+            f"(NPV {fmt_money(best.npv_mm_usd, 1, suffix=' M')} @ {economics_run.discount_rate:.1%}, "
+            f"breakeven ${_format_number(best.breakeven_oil_usd_per_bbl)}/bbl); "
+            f"no field has a positive NPV at ${economics_run.oil_price_usd_per_bbl:.1f}/bbl"
+        )
 
     # Marginal / negative NPV fields.
     negatives = [r for r in economics_run.results if r.npv_mm_usd < 0]
@@ -599,7 +634,7 @@ def render_markdown(result: ComprehensiveReportResult, path: Path | str) -> Path
         parts.append(f"- **Capex:** ${econ.capex_mm_usd:,.0f} M total")
         parts.append(f"- **Plateau:** {econ.plateau_mbopd:,.0f} thousand bbl/day")
         parts.append(f"- **NPV @ {result.economics_run.discount_rate:.1%}:** ${econ.npv_mm_usd:,.1f} M")
-        parts.append(f"- **Payback:** {_format_number(econ.payback_years)} years")
+        parts.append(f"- **Payback:** {_format_payback(econ.payback_years, 'years')}")
         parts.append(
             f"- **Breakeven oil price:** " f"${_format_number(econ.breakeven_oil_usd_per_bbl)}/bbl"
         )
@@ -754,7 +789,7 @@ def render_html(result: ComprehensiveReportResult, path: Path | str) -> Path:
             f"Capex: <b>${econ.capex_mm_usd:,.0f} M</b> &middot; "
             f"Plateau: <b>{econ.plateau_mbopd:,.0f} thousand bbl/day</b><br>"
             f"NPV at {result.economics_run.discount_rate:.1%}: <b>${econ.npv_mm_usd:,.1f} M</b> &middot; "
-            f"Payback: <b>{_format_number(econ.payback_years)} yr</b> &middot; "
+            f"Payback: <b>{_format_payback(econ.payback_years, 'yr')}</b> &middot; "
             f"Breakeven: <b>${_format_number(econ.breakeven_oil_usd_per_bbl)}/bbl</b> &middot; "
             f"Cashflow basis: <code>{html.escape(econ.cashflow_basis)}</code></div>"
         )

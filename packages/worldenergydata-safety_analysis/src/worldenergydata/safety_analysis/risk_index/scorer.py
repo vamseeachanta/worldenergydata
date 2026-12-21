@@ -164,6 +164,7 @@ class RiskScorer:
             raw_metrics=raw_metrics,
             score=round(weighted, 4),
             subscores=subscores,
+            imputed=_imputed(raw_metrics, {"total_incidents": "frequency"}),
         )
 
     def _compute_chronic(
@@ -189,6 +190,7 @@ class RiskScorer:
             raw_metrics=raw_metrics,
             score=round(score, 4),
             subscores=subscores,
+            imputed=_imputed(raw_metrics),
         )
 
     def _compute_compliance(
@@ -214,6 +216,7 @@ class RiskScorer:
             raw_metrics=raw_metrics,
             score=round(score, 4),
             subscores=subscores,
+            imputed=_imputed(raw_metrics),
         )
 
     def _compute_composite(
@@ -286,12 +289,25 @@ class RiskScorer:
         }
 
 
-def _safe_float(value: Any) -> float:
-    """Convert a value to float, returning 0.0 for non-numeric values."""
+def _safe_float(value: Any) -> float | None:
+    """Convert a value to float; None when there is no numeric value.
+
+    A missing raw metric is reported as None, not 0.0, which read as a measured
+    zero (PRO-142). Its subscore is the configured default and is listed in
+    ``DimensionScore.imputed``.
+    """
     if value is None:
-        return 0.0
+        return None
     try:
         f = float(value)
-        return 0.0 if np.isnan(f) else f
     except (TypeError, ValueError):
-        return 0.0
+        return None
+    return None if np.isnan(f) else f
+
+
+def _imputed(
+    raw_metrics: dict[str, float | None], renamed: dict[str, str] | None = None
+) -> list[str]:
+    """Name the metrics whose raw value is missing (scored at the default)."""
+    renamed = renamed or {}
+    return [renamed.get(k, k) for k, v in raw_metrics.items() if v is None]

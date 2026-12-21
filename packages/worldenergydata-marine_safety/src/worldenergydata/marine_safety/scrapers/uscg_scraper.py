@@ -17,6 +17,7 @@ Author: WorldEnergyData Project
 License: MIT
 """
 
+import hashlib
 import json
 import re
 import time
@@ -30,12 +31,6 @@ import pdfplumber
 import requests
 from bs4 import BeautifulSoup
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from tenacity import (
-    retry,
-    retry_if_exception_type,
-    stop_after_attempt,
-    wait_exponential,
-)
 
 from worldenergydata.common import get_logger
 
@@ -189,15 +184,21 @@ class BaseScraper(ABC):
             time.sleep(sleep_time)
         self.last_request_time = time.time()
 
-    @retry(
-        retry=retry_if_exception_type((requests.RequestException, requests.Timeout)),
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=30),
-        reraise=True,
-    )
+    @staticmethod
+    def _is_transient(error: requests.RequestException) -> bool:
+        """A connection error, a timeout or a server (5xx) error may pass on retry."""
+        if isinstance(error, requests.HTTPError):
+            status = getattr(error.response, "status_code", None)
+            return status is None or status >= 500
+        return isinstance(error, (requests.ConnectionError, requests.Timeout))
+
     def _fetch_url(self, url: str, **kwargs) -> requests.Response:
         """
         Fetch URL with retry logic and rate limiting.
+
+        A transient failure (connection error, timeout, HTTP 5xx) is tried again
+        up to ``max_retries`` times, with exponential backoff between 2 s and 30 s.
+        A client error (HTTP 4xx) is raised at once.
 
         Args:
             url: URL to fetch
@@ -209,15 +210,24 @@ class BaseScraper(ABC):
         Raises:
             requests.RequestException: On request failure after retries
         """
-        self._rate_limit()
-
-        logger.debug(f"Fetching: {url}")
-
         kwargs.setdefault("timeout", self.timeout)
-        response = self.session.get(url, **kwargs)
-        response.raise_for_status()
-
-        return response
+        attempt = 0
+        while True:
+            self._rate_limit()
+            logger.debug(f"Fetching: {url}")
+            try:
+                response = self.session.get(url, **kwargs)
+                response.raise_for_status()
+                return response
+            except requests.RequestException as error:
+                if attempt >= self.max_retries or not self._is_transient(error):
+                    raise
+                wait = min(30.0, max(2.0, 2.0**attempt))
+                attempt += 1
+                logger.warning(
+                    f"Retry {attempt}/{self.max_retries} for {url} in {wait:.0f}s: {error}"
+                )
+                time.sleep(wait)
 
     def _save_checkpoint(self, checkpoint_name: str, data: Dict[str, Any]) -> None:
         """
@@ -381,6 +391,14 @@ class USCGMarineCasualtyScraper(BaseScraper):
 
                 try:
                     incident = self._process_report(report_id, report_url)
+                    if incident and not (
+                        self.start_year <= incident.incident_date.year <= self.end_year
+                    ):
+                        logger.info(
+                            f"Skipping {report_id}: {incident.incident_date.year} "
+                            f"is outside {self.start_year}-{self.end_year}"
+                        )
+                        incident = None
                     if incident:
                         self.incidents.append(incident)
                         self._processed_report_ids.add(report_id)
@@ -481,8 +499,11 @@ class USCGMarineCasualtyScraper(BaseScraper):
         if match:
             return f"USCG-{match.group(1)}"
 
-        # Generate from URL hash as fallback
-        return f"USCG-{abs(hash(url)) % 1000000:06d}"
+        # Fall back to a digest of the URL. It must be the same in every run, so
+        # that a resumed scrape recognises reports it has already processed;
+        # the built-in hash() of a string changes from one process to the next.
+        digest = int(hashlib.sha256(url.encode("utf-8")).hexdigest(), 16)
+        return f"USCG-{digest % 1000000:06d}"
 
     def _process_report(
         self, report_id: str, report_url: str
@@ -621,8 +642,10 @@ class USCGMarineCasualtyScraper(BaseScraper):
         Returns:
             Dictionary of extracted data
         """
+        # No date is filled in when the page gives none: the incident then fails
+        # validation and is left out, rather than being dated to the scrape day.
         data = {
-            "incident_date": datetime.now(),  # Placeholder
+            "incident_date": None,
             "incident_type": "Unknown",
             "description": "",
         }
@@ -672,8 +695,9 @@ class USCGMarineCasualtyScraper(BaseScraper):
         Returns:
             Dictionary of extracted data
         """
+        # No date is filled in when the text gives none (see _extract_html_data).
         data = {
-            "incident_date": datetime.now(),  # Placeholder
+            "incident_date": None,
             "incident_type": "Unknown",
             "description": "",
             "vessel": None,
@@ -686,12 +710,13 @@ class USCGMarineCasualtyScraper(BaseScraper):
             r"(?:date|occurred|incident).*?(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})",
             r"(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})",  # noqa: E501
         ]
-        for pattern in date_patterns:
+        date_formats = ["%m/%d/%Y", "%d %B %Y"]
+        for pattern, date_format in zip(date_patterns, date_formats):
             match = re.search(pattern, text, re.IGNORECASE)
             if match:
                 try:
                     date_str = match.group(1).replace("-", "/")
-                    data["incident_date"] = datetime.strptime(date_str, "%m/%d/%Y")
+                    data["incident_date"] = datetime.strptime(date_str, date_format)
                     break
                 except ValueError:
                     continue
@@ -703,8 +728,10 @@ class USCGMarineCasualtyScraper(BaseScraper):
                 break
 
         # Extract vessel name
+        # The label is matched in any case ("Vessel:", "VESSEL NAME:"); the name
+        # itself must start with a capital letter.
         vessel_match = re.search(
-            r"(?:vessel|ship)\s+(?:name)?:?\s*([A-Z][A-Za-z\s]+?)(?:\s+(?:IMO|Official)|\n|$)",
+            r"\b(?i:vessel|ship)(?:\s+(?i:name))?\s*:?\s*([A-Z][A-Za-z\s]+?)(?:\s+(?:IMO|Official)|\n|$)",  # noqa: E501
             text,
         )
         if vessel_match:

@@ -25,6 +25,7 @@ from worldenergydata.marine_safety.cross_database import (
     _normalize_region_maib,
     _normalize_region_tsb,
     _normalize_vessel_type,
+    _normalize_vessel_type_maib,
 )
 
 # ---------------------------------------------------------------------------
@@ -178,7 +179,7 @@ class TestLiveMAIBImporter:
             importer_config={"maib": {"occurrences_file": maib_fixture}}
         )
         result = analyzer.query(CrossDatabaseQuery(sources=["maib"]))
-        actual = set(result.data["severity"].unique())
+        actual = set(result.data["severity"].dropna().unique())
         assert actual.issubset(
             valid_severities
         ), f"Unexpected severity values: {actual - valid_severities}"
@@ -430,8 +431,9 @@ class TestNormalizeIncidentType:
     def test_capsizing_maps_to_capsizing(self):
         assert _normalize_incident_type("capsizing") == "capsizing"
 
-    def test_personnel_injury_maps_to_man_overboard(self):
-        assert _normalize_incident_type("personnel_injury") == "man_overboard"
+    def test_personnel_injury_is_not_counted_as_man_overboard(self):
+        assert _normalize_incident_type("personnel_injury") == "personnel_injury"
+        assert _normalize_incident_type("fatality") == "personnel_injury"
 
     def test_equipment_failure_maps_to_machinery_failure(self):
         assert _normalize_incident_type("equipment_failure") == "machinery_failure"
@@ -466,6 +468,29 @@ class TestNormalizeVesselType:
         assert _normalize_vessel_type("hovercraft") == "other"
 
 
+class TestNormalizeVesselTypeMAIB:
+    @pytest.mark.parametrize(
+        "levels, expected",
+        [
+            (("Cargo ship", "Liquid Cargo", "Oil tanker"), "tanker"),
+            (("Cargo ship", "Solid Cargo", "Bulk Carrier"), "bulk_carrier"),
+            (("Cargo ship", "Solid Cargo", "Container Ship"), "container"),
+            (("Cargo ship", "Solid Cargo", "Ro-Ro Cargo"), "general_cargo"),
+            (("Service ship", "Tug (Towing/Pushing)", ""), "tug"),
+            (("Service ship", "Offshore supply ship", ""), "offshore"),
+            (("Service ship", "Dredger", ""), "other"),
+            (("Fishing vessel", "Dredger", ""), "fishing"),
+            (("Passenger ship", "Only passenger", "International"), "passenger"),
+            (("Inland waterway vessel", "Passenger", ""), "passenger"),
+            (("Recreational craft", "Motorboat", ""), "other"),
+            (("", "", ""), "other"),
+        ],
+    )
+    def test_uses_the_lower_levels(self, levels, expected):
+        vessel = dict(zip(("ship_type_l1", "ship_type_l2", "ship_type_l3"), levels))
+        assert _normalize_vessel_type_maib(vessel) == expected
+
+
 class TestNormalizeRegionMAIB:
     def test_united_kingdom_maps_to_north_sea(self):
         assert _normalize_region_maib("United Kingdom") == "north_sea"
@@ -473,8 +498,11 @@ class TestNormalizeRegionMAIB:
     def test_north_sea_string_maps_to_north_sea(self):
         assert _normalize_region_maib("North Sea") == "north_sea"
 
-    def test_empty_defaults_to_north_sea(self):
-        assert _normalize_region_maib("") == "north_sea"
+    @pytest.mark.parametrize(
+        "state", ["", "AUSTRALIA", "None/Register withdrawn", "UKRAINE"]
+    )
+    def test_unlisted_place_is_not_the_north_sea(self, state):
+        assert _normalize_region_maib(state) == "other"
 
     def test_ireland_maps_to_atlantic(self):
         assert _normalize_region_maib("Ireland") == "atlantic"
@@ -507,5 +535,6 @@ class TestCalcSeverity:
     def test_zero_casualties_returns_moderate(self):
         assert _calc_severity(0, 0) == "moderate"
 
-    def test_none_casualties_returns_moderate(self):
-        assert _calc_severity(None, None) == "moderate"
+    def test_none_casualties_returns_no_severity(self):
+        # Unknown counts do not establish a severity (#2450).
+        assert _calc_severity(None, None) is None

@@ -64,8 +64,10 @@ used for current held project values.
 
 Independent held-data checks:
 
-- 2010 factor = `(229/207) * 0.5*(332.822/263.7667 + 396.3942/433.7167)`.
-- 2013 factor = `0.5*(332.822/263.7667 + 396.3942/433.7167)`.
+- 2010 factor = `(229/207) * 0.5*(336.447/263.7667 + 400.1825/433.7167)` = 1.215929.
+- 2013 factor = `0.5*(336.447/263.7667 + 400.1825/433.7167)` = 1.099115.
+- The 2026 means are those of the snapshot retrieved on 2026-12-18; they change with
+  each monthly refresh (before that refresh, 332.822 and 396.3942 gave 1.203496 and 1.087876).
 - 2009 UCCI annual anchor = `(210+202)/2 = 206`.
 - A 2026 nominal amount has factor 1 and is unchanged.
 
@@ -163,9 +165,9 @@ The 2006 observation covers six months ending October; 2008 is a Q3 peak print;
 measure different baskets and geographies. Different selected paths across rows
 limit comparability. There is no qualified uncertainty interval for these proxies.
 
-As retrieved on 2026-11-12, the two PPI 2026 means contain **nine monthly
-observations** (January to September) and the CPI 2026 mean contains ten
-(January to October), not twelve. CPI 2025 contains eleven. The month counts
+As retrieved on 2026-12-18, the two PPI 2026 means contain **eleven monthly
+observations** (January to November) and the CPI 2026 mean also contains eleven
+(January to November), not twelve. CPI 2025 contains eleven. The month counts
 change with each monthly refresh; the `NOTES` of each held row and
 `reference_series.manifest.json` state the current ones. Results therefore
 represent provisional part-year 2026 price levels, not established full-calendar-2026 USD. Partial-year source notes
@@ -223,3 +225,59 @@ For future staging tables, pass `--projects`, `--indices` and optionally
 Omitting a sidecar for a custom table uses its explicit year columns or labeled
 FID fallback. Run the command after refreshing held indices; the derived view
 is not refreshed by a live fetch during calculation.
+
+## MCP tool `cost_escalation_factor`
+
+[Issue 2378](https://github.com/vamseeachanta/worldenergydata/issues/2378).
+`worldenergydata.cost.escalation_mcp.mcp_tool(payload)` restates a USD amount
+between two money years, JSON in and JSON out, with no network access.
+`MCP_INPUT_SCHEMA` (JSON Schema 2020-12) describes the inputs:
+
+| Field | Type and unit | Allowed range |
+|---|---|---|
+| `amount_usd` | number, nominal USD of `base_year` | 0 to 1e12 USD inclusive |
+| `base_year` | integer calendar year (money year) | held PPI coverage, 1998–2026 |
+| `target_year` | integer calendar year (money year) | held PPI coverage, 1998–2026 |
+
+Invalid input raises `McpInputError` (a `ValueError`) naming the field. A year
+outside coverage is refused with the covered range in the message. Inputs are
+not clipped, and the tool does not extrapolate. Unknown fields are refused.
+
+The tool calls `CostEscalator.factor(..., public_only=True)` on the two public
+BLS PPI series only (`index_ppi_machinery`, PCU333132333132, and
+`index_ppi_drilling`, PCU213111213111). It removes UCCI and every other
+component before building the calculator. `CostEscalator.factor(a, b)` averages
+two endpoint growth ratios, so `factor(a, b) * factor(b, a)` is greater than 1
+when the two PPIs grow at different rates. Both money years are therefore
+anchored on the 2026 reference year:
+`factor = F(base_year, 2026) / F(target_year, 2026)`. This equals the module
+factor when `target_year` is 2026, is exactly 1 for equal years and is
+reciprocal.
+
+The output gives these fields:
+
+- `factor` (dimensionless) and the restated `amount_usd`.
+- `index_path`, `index_series`, `index_points` (values and methods) and `years_used`.
+- The `extrapolated`, `interpolated` and `provisional_years` flags.
+  The 2026 means are partial-year values.
+- `coverage`, `tool_version` and `escalation_method`.
+- `source`: the publisher (U.S. Bureau of Labor Statistics via FRED), the held
+  series URLs and retrieval dates from `ACCESSED_DATE`, the dataset path, a
+  SHA-256 of the public rows and the licence "US Government work, public domain".
+  A missing retrieval date is reported as "not recorded in held data".
+
+To write the bundled snapshot, run this command:
+
+```bash
+uv run python scripts/mcp/build_cost_escalation_snapshot.py --output-dir <dir> \
+  [--fixture tests/fixtures/mcp/cost_escalation_factor.json]
+```
+
+The command writes `cost_escalation_ppi_snapshot.csv`, which holds only the
+public PPI rows with every column unchanged and no UCCI rows. It also writes
+`cost_escalation_ppi_snapshot.json`, which records the CSV SHA-256, row count,
+coverage, source addresses, retrieval dates and licence. The output is
+deterministic and has no timestamp. `mcp_tool(payload, data_path=<snapshot csv>)`
+gives the same result as the curated CSV. The parity fixture
+`tests/fixtures/mcp/cost_escalation_factor.json` is generated from the real tool.
+Regenerate it after each index refresh.

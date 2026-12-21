@@ -1,0 +1,70 @@
+{
+  "target": {
+    "currency": "USD",
+    "price_year": 2024,
+    "scope": "Construction capex before the lease price, construction financing and the decommissioning provision"
+  },
+  "retrieved": "2026-12-19",
+  "price_indices": {
+    "USD": {
+      "name": "US CPI-U, all items, annual average, 1982-84=100",
+      "values": {"2023": 304.702, "2024": 313.689},
+      "source": "US Bureau of Labor Statistics, series CUUR0000SA0, public API, https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0"
+    }
+  },
+  "exchange_rates": {
+    "GBP": {
+      "year": 2024,
+      "units_per_usd": 0.783,
+      "source": "US Internal Revenue Service, Yearly average currency exchange rates, United Kingdom pound, 2024, https://www.irs.gov/individuals/international-taxpayers/yearly-average-currency-exchange-rates"
+    }
+  },
+  "figures": [
+    {
+      "id": "NREL_fixed_bottom",
+      "label": "NREL fixed-bottom reference farm, total CapEx",
+      "value": 5411,
+      "unit": "USD/kW",
+      "currency": "USD",
+      "price_year": 2023,
+      "source": "NREL Cost of Wind Energy Review 2024 Edition (NREL/PR-5000-91775), slide 37 and slide 7, 2023 USD, https://www.osti.gov/servlets/purl/2479271",
+      "note": "600 MW of 12 MW turbines, 34 m water, 50 km export cable",
+      "scope_steps": [
+        {"item": "Lease price", "action": "remove", "value": 167, "source": "NREL slide 37, Lease price (2023 USD/kW)"},
+        {"item": "Construction financing", "action": "remove", "value": 240, "source": "NREL slide 37, Construction financing (2023 USD/kW)"},
+        {"item": "Decommissioning", "action": "remove", "value": 145, "source": "NREL slide 37, Decommissioning (2023 USD/kW)"}
+      ]
+    },
+    {
+      "id": "BVG_UK_reference",
+      "label": "BVG UK reference farm, total CAPEX",
+      "value": 3470000,
+      "unit": "GBP/MW",
+      "currency": "GBP",
+      "price_year": 2024,
+      "source": "BVG Associates, Guide to an offshore wind farm, Wind farm costs, 2024 GBP, https://guidetoanoffshorewindfarm.com/wind-farm-costs/",
+      "note": "1,000 MW of 15 MW turbines, 50 m water, 75 km to shore, FID 2027",
+      "scope_steps": [
+        {"item": "Lease price", "action": "unsourced", "source": "BVG Associates, same page", "note": "No lease or seabed rights line in the BVG cost table, and the page does not say whether one is inside Development and project management. Left unadjusted."},
+        {"item": "Construction financing", "action": "none", "source": "BVG Associates, same page", "note": "BVG lists the cost of finance for the CAPEX as a separate cost element, so it is not in the CAPEX total. No step needed."},
+        {"item": "Decommissioning", "action": "none", "source": "BVG Associates, same page", "note": "BVG shows decommissioning (GBP 426,000 per MW) as a separate line outside the CAPEX total. No step needed."}
+      ]
+    },
+    {
+      "id": "IRENA_global_2024",
+      "label": "IRENA global weighted-average total installed cost, offshore wind, 2024",
+      "value": 2852,
+      "unit": "USD/kW",
+      "currency": "USD",
+      "price_year": 2024,
+      "source": "IRENA, Renewable Power Generation Costs in 2024 (July 2025), Table S1, 2024 USD, https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2025/Jul/IRENA_TEC_RPGC_in_2024_2025.pdf",
+      "note": "Global average of projects commissioned in 2024, not one reference farm",
+      "scope_steps": [
+        {"item": "Lease price", "action": "unsourced", "source": "IRENA, Renewable Power Generation Costs in 2025, Figure 4.5", "note": "IRENA gives no lease line. Figure 4.5 shows only turbine, foundations, electrical interconnection, installation, contingency and other, and development. Left unadjusted."},
+        {"item": "Construction financing", "action": "unsourced", "source": "IRENA, Renewable Power Generation Costs in 2025, Figure 4.5", "note": "IRENA gives no financing line for offshore wind total installed cost. Left unadjusted."},
+        {"item": "Decommissioning", "action": "unsourced", "source": "IRENA, Renewable Power Generation Costs in 2025, Figure 4.5", "note": "IRENA gives no decommissioning line. Left unadjusted."},
+        {"item": "Transmission assets", "action": "unsourced", "source": "IRENA, Renewable Power Generation Costs in 2025, section 4.3", "note": "IRENA says the share of transmission assets inside total installed cost depends on the country, with no values. Left unadjusted."}
+      ]
+    }
+  ]
+}

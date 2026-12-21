@@ -3,10 +3,11 @@
 The attribution is documented in data/modules/metocean/README.md at revision
 6737bc76d365a4945993bfae96649676b29e855f. That document names workbook-derived
 API RP 2MET material but supplies neither an edition nor publication locators.
-No numerical engineering examples or values are used in these metadata tests.
+Four records cite the ISO 19901-1 table that the source workbook matches.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,15 @@ TABLES = (
     "metocean_regional_extremes.csv",
     "metocean_temperature_ranges.csv",
 )
+# Publication tables, transcribed from the comparison of 19 December 2026, and
+# the workbook rows compared: 3 depth bands; 7 areas with 5 return-period rows
+# plus 4 sites with 11; 8 and 9 wave height bands; 7 areas.
+LOCATED = {
+    "marine_growth_terminal_thickness.csv": (["C.1"], 3, 3),
+    "metocean_regional_extremes.csv": (["C.5", "C.11", "C.13", "C.16"], 79, 79),
+    "metocean_hs_tp_occurrence.csv": (["C.18", "C.19"], 17, 17),
+    "metocean_temperature_ranges.csv": (["C.12"], 7, 6),
+}
 
 
 def test_source_inventory_covers_the_issue_and_external_tables():
@@ -44,7 +54,27 @@ def test_source_inventory_covers_the_issue_and_external_tables():
     }
 
 
-@pytest.mark.parametrize("name", TABLES)
+@pytest.mark.parametrize("name", LOCATED)
+def test_located_source_cites_document_edition_and_table(name):
+    """A matched table is cited, and still waits for a maintainer."""
+    record = json.loads((DATA / SIDECAR).read_text())["tables"][name]
+    tables, compared, matched = LOCATED[name]
+    assert record["source_document"].startswith("ISO 19901-1, ")
+    assert "ISO/FDIS 19901-1:2005(E)" in record["edition"]
+    assert re.findall(r"C\.\d+", record["table_or_clause"]) == tables
+    assert record["attribution_status"] == "publication_citation"
+    assert record["verification_status"] == "NOT_EVALUATED"
+    assert record["decision_status"] == "maintainer_decision_required"
+    comparison = record["comparison"]
+    assert (comparison["rows_compared"], comparison["rows_matched"]) == (
+        compared,
+        matched,
+    )
+    assert len(comparison["differences"]) == compared - matched
+    assert re.search(r"\b[0-9a-f]{64}\b", comparison["workbook_sha256"])
+
+
+@pytest.mark.parametrize("name", sorted(set(TABLES) - set(LOCATED)))
 def test_unverified_source_is_explicit_without_inventing_a_locator(name):
     """Repository attribution alone cannot establish an edition or table."""
     record = json.loads((DATA / SIDECAR).read_text())["tables"][name]
@@ -55,6 +85,7 @@ def test_unverified_source_is_explicit_without_inventing_a_locator(name):
     assert record["edition"] is None
     assert record["table_or_clause"] is None
     assert record["verification_status"] == "NOT_EVALUATED"
+    assert "values were not compared" in record["candidate_location"]["basis"]
     assert record["reason"].strip()
     assert record["required_evidence"].strip()
     assert record["decision_status"] == "maintainer_decision_required"

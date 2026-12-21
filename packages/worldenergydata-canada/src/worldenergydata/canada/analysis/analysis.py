@@ -105,12 +105,16 @@ class CanadaAnalysis:
         """
         summary = {
             "provinces_included": [],
+            "provinces_failed": {},
             "data_types": [],
             "record_counts": {},
         }
 
         for province, province_data in data.items():
-            if isinstance(province_data, dict) and "error" not in province_data:
+            if isinstance(province_data, dict) and "error" in province_data:
+                # Failed provinces are listed, not silently left out of the summary.
+                summary["provinces_failed"][province] = str(province_data["error"])
+            elif isinstance(province_data, dict):
                 summary["provinces_included"].append(province)
                 for data_type, records in province_data.items():
                     if data_type not in summary["data_types"]:
@@ -226,13 +230,17 @@ class CanadaAnalysis:
         """
         logger.info(f"Comparing {metric} production - {period}")
 
-        # Placeholder for actual implementation
+        # Not implemented: totals are not computed, so they are None rather than
+        # a production total of 0 (PRO-123); record counts show what was supplied.
         return {
             "metric": metric,
             "period": period,
-            "aer_total": 0,
-            "bcer_total": 0,
-            "combined_total": 0,
+            "status": "not_evaluated",
+            "aer_total": None,
+            "bcer_total": None,
+            "combined_total": None,
+            "aer_record_count": len(aer_data),
+            "bcer_record_count": len(bcer_data),
         }
 
     def get_top_producers(

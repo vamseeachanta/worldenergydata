@@ -1,10 +1,11 @@
 """Static registry of BSEE dataset download URLs and expected bin files.
 
 Maps each bin subdirectory to its ZIP download URL and the .bin files
-that should exist after extraction.  OGOR-A yearly files (1996-2024 +
-current) are generated programmatically.
+that should exist after extraction.  OGOR-A yearly files (1996 to
+``OGOR_A_LAST_FINALIZED_YEAR``, plus the unsuffixed in-progress file) are
+generated programmatically.
 
-Total expected bins across all specs: 139.
+Total expected bins across all specs: 140.
 """
 
 from __future__ import annotations
@@ -94,7 +95,7 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
     DatasetSpec(
         "fmp",
         _url("Production/Files/FMPRawData.zip"),
-        ["mv_fmplist.bin", "mv_fmp_meas_locations.bin"],
+        ["mv_fmplist_all.bin", "mv_fmp_meas_locations_all.bin"],
     ),
     DatasetSpec(
         "incinv", _url("Other/Files/IncInvRawData.zip"), ["mv_acc_investigations.bin"]
@@ -261,11 +262,12 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
     # sheet, named <stem-slug>__<sheet-slug>.bin.
     DatasetSpec(
         "fieldreserves_tables",
-        f"{BOEM_BASE_URL}/FieldReserves/Files/2023%20Tables%20xlsx%20Public.zip",
+        f"{BOEM_BASE_URL}/FieldReserves/Files/2024%20Tables%20xlsx%20Public.zip",
         [
-            "2023_tables_xlsx_public__2023_table_4_final.bin",
-            "2023_tables_xlsx_public__2023_table_5_final.bin",
-            "2023_tables_xlsx_public__hist_2023.bin",
+            "2024_tables_xlsx_public__2024_table_4_all.bin",
+            # The sheet name is misspelled at the source.
+            "2024_tables_xlsx_public__2024_table_5_top_50_remaing.bin",
+            "2024_tables_xlsx_public__hist_2024.bin",
         ],
     ),
     # Field Name Master List (headerless delimited: area, block,
@@ -275,11 +277,14 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
         f"{BOEM_BASE_URL}/FieldReserves/Files/mastdatadelimit.zip",
         ["mastdatadelimit.bin"],
     ),
-    # Names and workbook member verified from the live 2023 listing.
+    # Names and workbook member verified from the live 2024 listing.
     DatasetSpec(
         "fieldreserves_history",
-        f"{BOEM_BASE_URL}/FieldReserves/Files/2023%20Hist.zip",
-        ["2023_offldhist__2023_offldhist.bin"],
+        f"{BOEM_BASE_URL}/FieldReserves/Files/2024%20Hist.zip",
+        [
+            "2024_reserve_history_for_fields_goa_ocs_region_december_31_2024"
+            "__2024_offldhist.bin"
+        ],
     ),
     DatasetSpec(
         "fieldreserves_production_master",
@@ -291,11 +296,29 @@ _REGULAR_SPECS: tuple[DatasetSpec, ...] = (
 
 # ── OGOR-A yearly specs (generated) ────────────────────────────────
 
+#: First year BSEE publishes as a finalized ``ogora<YEAR>delimit.zip``.
+OGOR_A_FIRST_YEAR = 1996
+
+#: Last year BSEE publishes as a finalized ``ogora<YEAR>delimit.zip``.
+#:
+#: Evidence: ``ogora2025delimit.zip`` was retrieved for snapshot
+#: 2026-11-25-production-lease (BSEE ``Last-Modified`` 01 Nov 2026,
+#: ``examples/bsee/production_by_depth/source_pins.json``), and
+#: ``ogora2026delimit.zip`` did not exist in mid-2026
+#: (``scripts/refresh_bsee_ogor_recent.py`` module docstring).
+#:
+#: The unsuffixed ``ogoradelimit.zip`` holds the year in progress (2026 on
+#: these dates). When BSEE finalizes that year, it publishes
+#: ``ogora<YEAR>delimit.zip`` and the unsuffixed file rolls forward. Raise
+#: this constant only after the new finalized ZIP has been retrieved and
+#: pinned; the date on which BSEE finalizes a year is not established here.
+OGOR_A_LAST_FINALIZED_YEAR = 2025
+
 
 def _build_ogor_a_specs() -> tuple[DatasetSpec, ...]:
     specs: list[DatasetSpec] = []
     bin_dir = "historical_production_yearly"
-    for year in range(1996, 2025):
+    for year in range(OGOR_A_FIRST_YEAR, OGOR_A_LAST_FINALIZED_YEAR + 1):
         specs.append(
             DatasetSpec(
                 bin_dir=bin_dir,

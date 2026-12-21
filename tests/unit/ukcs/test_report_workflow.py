@@ -45,6 +45,7 @@ def cfg(tmp_path):
                 "source": "NSTA",
             },
             "oil_price_usd_bbl": 75.0,
+            "drilling_timeline": {"drilling_monthly": {"2024-01": 2}},
         },
     }
 
@@ -100,6 +101,13 @@ def test_unavailable_field_is_not_reported_as_zero_production(cfg):
     assert not Path(cfg["Analysis"]["result_folder"]).exists()
 
 
+def test_missing_drilling_timeline_fails_before_outputs(cfg):
+    del cfg["report"]["drilling_timeline"]
+    with pytest.raises(ValueError, match="drilling_timeline"):
+        route(cfg)
+    assert not Path(cfg["Analysis"]["result_folder"]).exists()
+
+
 @pytest.mark.parametrize("price", [-1, float("nan"), float("inf"), True, "invalid"])
 def test_invalid_price_is_rejected(cfg, price):
     cfg["report"]["oil_price_usd_bbl"] = price
@@ -139,6 +147,8 @@ def test_live_cache_proves_timestamp_and_records_download_controls(cfg, monkeypa
         "row_count": 4,
         "first_period": "2023-01",
         "last_period": "2024-02",
+        # PRO-123: 14 calendar months in span, 4 observed, 10 absent.
+        "months_absent_in_span": 10,
     }
     assert facts["source"]["refreshed_at"]
     assert len(facts["source"]["raw_sha256"]) == 2
@@ -269,14 +279,14 @@ def test_live_cache_file_cannot_escape_root_via_symlink(cfg, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "depth, system, rate, host, months, first_period",
+    "depth, system, rate, host, drilling, months, first_period",
     [
-        (128.0, "dry", 8.0, 0.0, 2, "2024-01"),
-        (None, "subsea15", 12.0, 300.0, 25, "2022-02"),
+        (128.0, "dry", 8.0, 0.0, 1_200_000, 2, "2024-01"),
+        (None, "subsea15", 12.0, 300.0, 1_600_000, 25, "2022-02"),
     ],
 )
 def test_cashflow_defaults_and_window_are_reconcilable(
-    cfg, depth, system, rate, host, months, first_period
+    cfg, depth, system, rate, host, drilling, months, first_period
 ):
     from bs4 import BeautifulSoup
 
@@ -302,13 +312,19 @@ def test_cashflow_defaults_and_window_are_reconcilable(
     assert facts["pre_tax_metrics"]["months"] == months
     assert basis["host_capex_assumption_mm_usd"] == host
     costs = basis["applied_costs_usd"]
-    assert costs["host_capex"] == host  # Existing chain's scale defect is disclosed.
+    assert (
+        costs["host_capex"] == host * 1_000_000
+    )  # million USD deck, USD cost (PRO-97)
     assert costs["variable_opex"] == pytest.approx(
         sum(row["oil_bbl"] for row in facts["production_history"]) * rate
     )
-    assert (
-        costs["fixed_opex"] == costs["drilling_capex"] == costs["facilities_capex"] == 0
-    )
+    # Two days at the FDAS dry or subsea15 rate of 0.6 or 0.8 million USD/day.
+    assert costs["drilling_capex"] == pytest.approx(drilling)
+    # PRO-106: fixed OPEX (dry 10, subsea15 25 million USD/year) runs over the
+    # two producing months; SURF is omitted without a well count and noted.
+    annual = {"dry": 10.0, "subsea15": 25.0}[system]
+    assert costs["fixed_opex"] == pytest.approx(2 * annual * 1.0e6 / 12.0)
+    assert costs["facilities_capex"] == 0
     assert facts["pre_tax_metrics"]["net_cashflow_usd"] == pytest.approx(
         facts["pre_tax_metrics"]["gross_revenue_usd"]
         - facts["pre_tax_metrics"]["royalty_usd"]
@@ -329,8 +345,8 @@ def test_cashflow_defaults_and_window_are_reconcilable(
         assert expected in visible
     if host:
         assert "fallback: water depth unknown" in visible
-        assert "300.0" in visible
-        assert "HOST_CAPEX_MM" in visible and "scale defect" in visible
+        assert "300000000.0" in visible
+        assert "HOST_CAPEX_MM" in visible and "converted from million USD" in visible
         assert "default host capital is applied" in visible
 
 

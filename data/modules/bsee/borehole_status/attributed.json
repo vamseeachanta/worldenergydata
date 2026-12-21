@@ -154,9 +154,9 @@
     "bottom_lease": "G30876",
     "field_id": "north_platte",
     "reason": null,
-    "status_code": "DRL",
-    "status_date": "20260801",
-    "status_meaning": "Drilling active",
+    "status_code": "DSI",
+    "status_date": "20260905",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G30876"
   },
   {
@@ -624,9 +624,9 @@
     "bottom_lease": "G25792",
     "field_id": "kaskida",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260730",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DSI",
+    "status_date": "20260924",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G25792"
   },
   {
@@ -634,9 +634,9 @@
     "bottom_lease": "G25792",
     "field_id": "kaskida",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260731",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DSI",
+    "status_date": "20261003",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G25792"
   },
   {
@@ -654,9 +654,9 @@
     "bottom_lease": "G25792",
     "field_id": "kaskida",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260803",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DSI",
+    "status_date": "20261022",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G25792"
   },
   {
@@ -664,9 +664,9 @@
     "bottom_lease": "G25792",
     "field_id": "kaskida",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260803",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DSI",
+    "status_date": "20261030",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G25792"
   },
   {
@@ -674,9 +674,9 @@
     "bottom_lease": "G25792",
     "field_id": "kaskida",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260803",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DRL",
+    "status_date": "20261106",
+    "status_meaning": "Drilling active",
     "surface_lease": "G25792"
   },
   {
@@ -684,9 +684,9 @@
     "bottom_lease": "G25806",
     "field_id": "buckskin",
     "reason": null,
-    "status_code": "APD",
-    "status_date": "20260910",
-    "status_meaning": "Application for permit to drill",
+    "status_code": "DSI",
+    "status_date": "20260915",
+    "status_meaning": "Drilling suspended",
     "surface_lease": "G25806"
   },
   {
@@ -830,6 +830,16 @@
     "surface_lease": "G31752"
   },
   {
+    "api12": "608114076901",
+    "bottom_lease": "G31752",
+    "field_id": "anchor",
+    "reason": null,
+    "status_code": "AST",
+    "status_date": "20261210",
+    "status_meaning": "Approved sidetrack",
+    "surface_lease": "G31752"
+  },
+  {
     "api12": "608114077400",
     "bottom_lease": "G31751",
     "field_id": "anchor",
@@ -864,9 +874,9 @@
     "bottom_lease": "G31752",
     "field_id": "anchor",
     "reason": null,
-    "status_code": "AST",
-    "status_date": "20260629",
-    "status_meaning": "Approved sidetrack",
+    "status_code": "COM",
+    "status_date": "20260912",
+    "status_meaning": "Borehole completed",
     "surface_lease": "G31752"
   },
   {
@@ -1497,6 +1507,16 @@
     "status_code": "COM",
     "status_date": "20181116",
     "status_meaning": "Borehole completed",
+    "surface_lease": "G16942"
+  },
+  {
+    "api12": "608124006201",
+    "bottom_lease": "G16942",
+    "field_id": "big_foot",
+    "reason": null,
+    "status_code": "DRL",
+    "status_date": "20261110",
+    "status_meaning": "Drilling active",
     "surface_lease": "G16942"
   },
   {
@@ -2654,9 +2674,9 @@
     "bottom_lease": "G18753",
     "field_id": "jack_st_malo",
     "reason": null,
-    "status_code": "TA",
-    "status_date": "20260524",
-    "status_meaning": "Temporarily abandoned",
+    "status_code": "COM",
+    "status_date": "20260915",
+    "status_meaning": "Borehole completed",
     "surface_lease": "G21245"
   }
 ]

@@ -1,0 +1,28 @@
+year,eia_onshore_mw,eia_offshore_mw,eia_total_mw,doe_total_mw,difference_mw,difference_pct,above_1_pct,explanation,explanation_basis
+2000,2403.6,0.0,2403.6,2502.0,-98.4,-3.93,true,"Not established. EIA's 2001 file holds 2,447.3 MW in service by 2000, 43.7 MW more than the current file; the other 54.7 MW has no source.",not established
+2001,3920.3,0.0,3920.3,4195.0,-274.7,-6.55,true,"Partly explained. Three projects (Desert Sky, Montfort, Klondike; 215.0 MW) are dated 2002 by EIA. Left: 59.7 MW. The missing pre-2002 retirements do not explain this year: EIA's own 2001 file gives 3,918.3 MW.",project list in us_wind_capacity_gap_projects.csv
+2002,4588.8,0.0,4588.8,4603.0,-14.2,-0.31,false,,
+2003,6242.2,0.0,6242.2,6268.0,-25.8,-0.41,false,,
+2004,6611.7,0.0,6611.7,6665.0,-53.3,-0.8,false,,
+2005,8756.1,0.0,8756.1,9046.0,-289.9,-3.2,true,"Partly explained. Buffalo Gap, Wolverine Creek and Jersey-Atlantic (192.6 MW) were planned for December 2005 and entered commercial operation in February to April 2006. Left: 97.3 MW.",project list in us_wind_capacity_gap_projects.csv
+2006,11416.5,0.0,11416.5,11512.0,-95.5,-0.83,false,,
+2007,16729.0,0.0,16729.0,16765.0,-36.0,-0.21,false,,
+2008,25158.9,0.0,25158.9,25135.0,23.9,0.1,false,,
+2009,35200.3,0.0,35200.3,35130.0,70.3,0.2,false,,
+2010,40061.7,0.0,40061.7,40346.0,-284.3,-0.7,false,,
+2011,46703.1,0.0,46703.1,46779.0,-75.9,-0.16,false,,
+2012,60204.0,0.0,60204.0,60067.0,137.0,0.23,false,,
+2013,61057.0,0.0,61057.0,61137.0,-80.0,-0.13,false,,
+2014,66008.2,0.0,66008.2,65874.0,134.2,0.2,false,,
+2015,73847.9,0.0,73847.9,73891.0,-43.1,-0.06,false,,
+2016,82563.0,30.0,82593.0,82037.0,556.0,0.68,false,,
+2017,89108.8,30.0,89138.8,88964.0,174.8,0.2,false,,
+2018,96185.8,30.0,96215.8,96383.0,-167.2,-0.17,false,,
+2019,104533.8,30.0,104563.8,105591.0,-1027.2,-0.97,false,,
+2020,119186.1,30.0,119216.1,122464.0,-3247.9,-2.65,true,"EIA dates 13 projects (3,064.2 MW) later than 2020; the US Wind Turbine Database dates them 2020 or earlier. Left: 183.7 MW (0.15 %).",project list in us_wind_capacity_gap_projects.csv
+2021,132719.2,42.0,132761.2,135886.0,-3124.8,-2.3,true,"EIA dates 8 projects (2,384.4 MW) later than 2021; the US Wind Turbine Database dates them 2021 or earlier. Left: 740.4 MW (0.54 %).",project list in us_wind_capacity_gap_projects.csv
+2022,141890.1,42.0,141932.1,144173.0,-2240.9,-1.55,true,"EIA dates 5 projects (1,454.2 MW) later than 2022; the US Wind Turbine Database dates them 2022 or earlier. Left: 786.7 MW (0.55 %).",project list in us_wind_capacity_gap_projects.csv
+2023,148365.9,42.0,148407.9,150492.0,-2084.1,-1.38,true,"EIA dates 8 projects (1,526.3 MW) later than 2023; the US Wind Turbine Database dates them 2023 or earlier. Left: 557.8 MW (0.37 %).",project list in us_wind_capacity_gap_projects.csv
+2024,153323.7,172.0,153495.7,154410.6,-914.9,-0.59,false,,
+2025,159574.0,172.0,159746.0,161055.0,-1309.0,-0.81,false,,
+2026,166333.5,1687.0,168020.5,,,,,DOE reports end-of-year totals; the 2026 edition covers 2025. EIA 2026 is year to October.,no DOE value

@@ -150,6 +150,12 @@ def _production_record(record: dict[str, Any]) -> dict[str, Any]:
         or not record.get("prfInformationCarrier")
     ):
         raise ValueError("processor adapter requires monthly field production")
+    if record["prfYear"] < 1:
+        raise ValueError(f"prfYear must be a calendar year, got {record['prfYear']}")
+    water = record.get("prfPrdProducedWaterInFieldMillS")
+    if water is not None and water < 0:
+        # Produced water in the field is a gross volume, not a net figure.
+        raise ValueError(f"produced water must not be negative, got {water}")
     raw = dict(record)
     raw["fldName"] = record["prfInformationCarrier"]
     raw["prfPrdProducedWaterInFieldMillSm3"] = record.get(

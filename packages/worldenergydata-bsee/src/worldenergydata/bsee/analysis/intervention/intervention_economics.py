@@ -27,6 +27,7 @@ Bands/scopes are reused from #583/#586 — this module DOES NOT redefine them.
 
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
@@ -209,6 +210,10 @@ def _effective_duration(
     base: dict[str, int], mob: dict[str, int]
 ) -> "OrderedDict[str, int]":
     """Scope BASE on-station days + per-band mobilization adder, per low/med/high."""
+    for name, table in (("duration", base), ("mobilization", mob)):
+        for k, v in table.items():
+            if v is not None and not (math.isfinite(v) and v >= 0):
+                raise ValueError(f"{name} {k} days must be finite and nonnegative, got {v}")
     return OrderedDict(
         (k, int(base[k]) + int(mob.get(k, 0))) for k in ("low", "median", "high")
     )
@@ -244,6 +249,18 @@ def intervention_cost(
         raise KeyError(f"no duration for scope {scope!r}; have {list(durations)}")
     if not eligible_asset_classes:
         raise ValueError("eligible_asset_classes must be non-empty")
+    # A negative or missing day-rate in any band reversed or hid a cost.
+    for asset, entry in dayrate_bands.items():
+        for key, value in (entry or {}).items():
+            if (
+                key.endswith("_usd_per_day")
+                and value is not None
+                and not (math.isfinite(value) and value >= 0)
+            ):
+                raise ValueError(
+                    f"dayrate_bands.{asset}.{key} must be finite and nonnegative, "
+                    f"got {value}"
+                )
 
     base = durations[scope]
     mob = mob_table.get(band, {}) if band else {}

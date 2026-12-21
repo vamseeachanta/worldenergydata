@@ -19,3 +19,7 @@ report:
     water_depth_m: 128.0
     source: synthetic fixture metadata
   oil_price_usd_bbl: 75.0
+  drilling_timeline:
+    # Synthetic scenario with ten active drilling days before first oil.
+    drilling_monthly:
+      "2023-12": 10

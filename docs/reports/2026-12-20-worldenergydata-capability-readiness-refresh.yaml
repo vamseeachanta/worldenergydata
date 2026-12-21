@@ -1,0 +1,911 @@
+issue: 349
+date: '2026-12-20'
+schema: readiness-refresh/1
+evidence:
+  main_commit: be564d89117db70d6047790ff39785406731118f
+  inventory_tool: scripts/audit/check_capability_inventory.py
+  inventory_inputs_sha256:
+    MODULE_INDEX.md: c6a04163820d6f3eed262e95cf1a637037471f35dfbfec3ea5981a64d397a22b
+    README.md: 9b9e1bb9c9b496a83cf9789d4f97c25f653de6ee285e7bc0604db7ded89e62aa
+    config/scheduler/scheduler_config.yml: 613fd3e94f0cb43906f833111763e67d571d48ae59525956e883d54a8c3413d5
+    data/catalog.yaml: e3f4887bcf4d734c0df39158196f44d34809ca8787bc0a4292ffe217c4ce7a0b
+    module-manifest.yaml: 1c53b8abdae827e8452446ca14ce6da91ce172862e67ef4dfcb4a45e6793c624
+  collection: uv sync --frozen --all-extras --python 3.12; pytest --collect-only -q tests
+  tests_collected_total: 39350
+  test_match_rule: a test file counts for a module when its path contains the module name as a path or name segment (the inventory
+    tool's rule); counts are upper bounds for short names
+lanes:
+  implementation-ready: 22
+  planning-needed: 5
+  data-missing: 2
+  docs-stale: 36
+  blocked/test-infra-risk: 0
+modules:
+- module: analysis
+  source_paths:
+  - src/worldenergydata/analysis
+  in_module_index: true
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 283
+  tests_collected: 4309
+  docs_files_matched: 75
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: australia
+  source_paths:
+  - packages/worldenergydata-australia/src/worldenergydata/australia
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 8
+  tests_collected: 172
+  docs_files_matched: 1
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: baker_hughes
+  source_paths:
+  - packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 9
+  tests_collected: 385
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: boem_lease
+  source_paths: []
+  in_module_index: true
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 5
+  tests_collected: 63
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: scheduler job boem_lease_refresh; code in packages/worldenergydata-bsee
+    (worldenergydata.bsee.boem_lease_fetch)'
+- module: brazil_anp
+  source_paths:
+  - packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs:
+  - job: brazil_anp_refresh
+    enabled: true
+  test_files_matched: 14
+  tests_collected: 291
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: bsee
+  source_paths:
+  - packages/worldenergydata-bsee/src/worldenergydata/bsee
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families:
+  - bsee
+  scheduler_jobs:
+  - job: bsee_refresh
+    enabled: true
+  - job: boem_lease_refresh
+    enabled: true
+  test_files_matched: 416
+  tests_collected: 6567
+  docs_files_matched: 205
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: canada
+  source_paths:
+  - packages/worldenergydata-canada/src/worldenergydata/canada
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - canada
+  scheduler_jobs: []
+  test_files_matched: 22
+  tests_collected: 673
+  docs_files_matched: 1
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: citations
+  source_paths:
+  - packages/worldenergydata-core/src/worldenergydata/citations
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 4
+  tests_collected: 145
+  docs_files_matched: 1
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: cli
+  source_paths:
+  - src/worldenergydata/cli
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 45
+  tests_collected: 426
+  docs_files_matched: 9
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: common
+  source_paths:
+  - packages/worldenergydata-core/src/worldenergydata/common
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 37
+  tests_collected: 980
+  docs_files_matched: 5
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: cost
+  source_paths:
+  - packages/worldenergydata-cost/src/worldenergydata/cost
+  in_module_index: false
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - cost-check
+  - cost-crosscheck
+  - cost-estimate
+  scheduler_jobs:
+  - job: cost_reference_refresh
+    enabled: true
+  test_files_matched: 79
+  tests_collected: 2233
+  docs_files_matched: 40
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md
+- module: cost_reference
+  source_paths: []
+  in_module_index: true
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 1
+  tests_collected: 4
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: scheduler job cost_reference_refresh; code in packages/worldenergydata-cost
+    (worldenergydata.cost.monthly_refresh)'
+- module: dashboard
+  source_paths:
+  - packages/worldenergydata-dashboard/src/worldenergydata/dashboard
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families:
+  - dashboard
+  scheduler_jobs: []
+  test_files_matched: 26
+  tests_collected: 469
+  docs_files_matched: 3
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: decommissioning
+  source_paths:
+  - packages/worldenergydata-decommissioning/src/worldenergydata/decommissioning
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 6
+  tests_collected: 223
+  docs_files_matched: 1
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: drilling
+  source_paths:
+  - packages/worldenergydata-drilling/src/worldenergydata/drilling
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 56
+  tests_collected: 1853
+  docs_files_matched: 13
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: drilling_pressure_management
+  source_paths:
+  - packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 3
+  tests_collected: 88
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: economics
+  source_paths:
+  - packages/worldenergydata-economics/src/worldenergydata/economics
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 19
+  tests_collected: 319
+  docs_files_matched: 11
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: eia
+  source_paths:
+  - packages/worldenergydata-eia/src/worldenergydata/eia
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families:
+  - eia
+  scheduler_jobs: []
+  test_files_matched: 26
+  tests_collected: 603
+  docs_files_matched: 2
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: eia_us
+  source_paths:
+  - packages/worldenergydata-eia_us/src/worldenergydata/eia_us
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs:
+  - job: eia_us_refresh
+    enabled: true
+  test_files_matched: 16
+  tests_collected: 414
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: energy_mix
+  source_paths:
+  - src/worldenergydata/energy_mix
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 5
+  tests_collected: 116
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: esg_carbon
+  source_paths:
+  - src/worldenergydata/esg_carbon
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 1
+  tests_collected: 24
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: fdas
+  source_paths:
+  - packages/worldenergydata-fdas/src/worldenergydata/fdas
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families:
+  - fdas
+  scheduler_jobs: []
+  test_files_matched: 43
+  tests_collected: 1047
+  docs_files_matched: 17
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: federal_acreage
+  source_paths:
+  - src/worldenergydata/federal_acreage
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 7
+  tests_collected: 57
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: field_development
+  source_paths:
+  - src/worldenergydata/field_development
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 79
+  tests_collected: 1638
+  docs_files_matched: 1
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: frontier_basins
+  source_paths: []
+  in_module_index: false
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 0
+  tests_collected: 0
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: manifest row; code is the subpackage worldenergydata.canada.emerging_basins'
+- module: hse
+  source_paths:
+  - packages/worldenergydata-bsee/src/worldenergydata/hse
+  in_module_index: true
+  in_manifest: true
+  catalog_status: empty
+  cli_families:
+  - hse
+  scheduler_jobs:
+  - job: hse_refresh
+    enabled: true
+  - job: hse_sources_refresh
+    enabled: true
+  test_files_matched: 64
+  tests_collected: 2119
+  docs_files_matched: 28
+  lane: data-missing
+  lane_reason: data/catalog.yaml lists the module with no datasets
+- module: hse_sources
+  source_paths: []
+  in_module_index: true
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 1
+  tests_collected: 4
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: scheduler job hse_sources_refresh; code in the hse package (worldenergydata.hse.monthly_refresh)'
+- module: international_sources
+  source_paths:
+  - src/worldenergydata/international_sources
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 5
+  tests_collected: 139
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: kansas_kgs
+  source_paths:
+  - packages/worldenergydata-kansas_kgs/src/worldenergydata/kansas_kgs
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families:
+  - kansas-kgs
+  scheduler_jobs: []
+  test_files_matched: 7
+  tests_collected: 109
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: landman
+  source_paths:
+  - packages/worldenergydata-landman/src/worldenergydata/landman
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - landman
+  scheduler_jobs: []
+  test_files_matched: 21
+  tests_collected: 635
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: lng_terminals
+  source_paths:
+  - packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families:
+  - lng-terminals
+  scheduler_jobs:
+  - job: lng_terminals_refresh
+    enabled: false
+  test_files_matched: 30
+  tests_collected: 489
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: lower_tertiary
+  source_paths:
+  - packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - lower-tertiary
+  scheduler_jobs: []
+  test_files_matched: 59
+  tests_collected: 1311
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: marine
+  source_paths:
+  - packages/worldenergydata-marine/src/worldenergydata/marine
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 67
+  tests_collected: 2405
+  docs_files_matched: 17
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: marine_safety
+  source_paths:
+  - packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families:
+  - marine-safety
+  scheduler_jobs: []
+  test_files_matched: 65
+  tests_collected: 2382
+  docs_files_matched: 14
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: metocean
+  source_paths:
+  - packages/worldenergydata-metocean/src/worldenergydata/metocean
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - metocean
+  - ndbc
+  scheduler_jobs:
+  - job: metocean_refresh
+    enabled: true
+  test_files_matched: 65
+  tests_collected: 1452
+  docs_files_matched: 6
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: mexico_cnh
+  source_paths:
+  - packages/worldenergydata-mexico_cnh/src/worldenergydata/mexico_cnh
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - mexico-cnh
+  scheduler_jobs: []
+  test_files_matched: 10
+  tests_collected: 258
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: modules
+  source_paths:
+  - src/worldenergydata/modules
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 212
+  tests_collected: 2067
+  docs_files_matched: 182
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: offshore_value_chain
+  source_paths:
+  - src/worldenergydata/offshore_value_chain
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 5
+  tests_collected: 52
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: oil_price
+  source_paths: []
+  in_module_index: false
+  in_manifest: false
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 1
+  tests_collected: 8
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: data/catalog.yaml entry only; refreshed by scripts/eia/refresh_prices.py'
+- module: pipeline
+  source_paths: []
+  in_module_index: false
+  in_manifest: false
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 45
+  tests_collected: 1062
+  docs_files_matched: 5
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: data/catalog.yaml entry only (caller-input template and thickness-loss
+    data)'
+- module: pipeline_safety
+  source_paths:
+  - packages/worldenergydata-pipeline_safety/src/worldenergydata/pipeline_safety
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 9
+  tests_collected: 466
+  docs_files_matched: 0
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
+- module: production
+  source_paths:
+  - packages/worldenergydata-production/src/worldenergydata/production
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - forecast
+  scheduler_jobs: []
+  test_files_matched: 88
+  tests_collected: 1745
+  docs_files_matched: 22
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: reporting
+  source_paths:
+  - packages/worldenergydata-reporting/src/worldenergydata/reporting
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 13
+  tests_collected: 383
+  docs_files_matched: 1
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: reservoir
+  source_paths:
+  - packages/worldenergydata-reservoir/src/worldenergydata/reservoir
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 6
+  tests_collected: 113
+  docs_files_matched: 1
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: safety_analysis
+  source_paths:
+  - packages/worldenergydata-safety_analysis/src/worldenergydata/safety_analysis
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - safety-analysis
+  scheduler_jobs: []
+  test_files_matched: 46
+  tests_collected: 1134
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: safety_analysis_infra
+  source_paths: []
+  in_module_index: false
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 0
+  tests_collected: 0
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: manifest row for the package worldenergydata.analysis (listed in the
+    index as analysis)'
+- module: scheduler
+  source_paths:
+  - packages/worldenergydata-scheduler/src/worldenergydata/scheduler
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 31
+  tests_collected: 522
+  docs_files_matched: 16
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: semiconductor
+  source_paths:
+  - src/worldenergydata/semiconductor
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 3
+  tests_collected: 72
+  docs_files_matched: 3
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: sodir
+  source_paths:
+  - packages/worldenergydata-sodir/src/worldenergydata/sodir
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - sodir
+  scheduler_jobs:
+  - job: sodir_refresh
+    enabled: true
+  test_files_matched: 43
+  tests_collected: 1400
+  docs_files_matched: 9
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: spain
+  source_paths:
+  - packages/worldenergydata-spain/src/worldenergydata/spain
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs:
+  - job: spain_cores_refresh
+    enabled: true
+  test_files_matched: 12
+  tests_collected: 184
+  docs_files_matched: 4
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: spain_cores
+  source_paths: []
+  in_module_index: true
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 2
+  tests_collected: 24
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: 'name is listed but is not a package: scheduler job spain_cores_refresh; code in packages/worldenergydata-spain
+    (worldenergydata.spain.production)'
+- module: subsea
+  source_paths:
+  - packages/worldenergydata-subsea/src/worldenergydata/subsea
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 7
+  tests_collected: 178
+  docs_files_matched: 0
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
+- module: testing
+  source_paths:
+  - src/worldenergydata/testing
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 0
+  tests_collected: 0
+  docs_files_matched: 2
+  lane: implementation-ready
+  lane_reason: shared test helpers with no tests of their own; tests/conftest.py imports worldenergydata.testing.performance
+    and the whole suite collects without error
+- module: texas_rrc
+  source_paths:
+  - packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families:
+  - texas-rrc
+  scheduler_jobs: []
+  test_files_matched: 70
+  tests_collected: 983
+  docs_files_matched: 0
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: ukcs
+  source_paths:
+  - packages/worldenergydata-ukcs/src/worldenergydata/ukcs
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs:
+  - job: ukcs_refresh
+    enabled: true
+  test_files_matched: 15
+  tests_collected: 320
+  docs_files_matched: 5
+  lane: implementation-ready
+  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+- module: underwriting
+  source_paths:
+  - src/worldenergydata/underwriting
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 2
+  tests_collected: 117
+  docs_files_matched: 2
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: validation
+  source_paths:
+  - src/worldenergydata/validation
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 30
+  tests_collected: 1057
+  docs_files_matched: 7
+  lane: implementation-ready
+  lane_reason: shared infrastructure with collected tests
+- module: vessel_fleet
+  source_paths:
+  - packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 70
+  tests_collected: 2384
+  docs_files_matched: 0
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
+- module: vessel_hull_models
+  source_paths:
+  - packages/worldenergydata-vessel_hull_models/src/worldenergydata/vessel_hull_models
+  in_module_index: true
+  in_manifest: true
+  catalog_status: nonempty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 10
+  tests_collected: 184
+  docs_files_matched: 0
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
+- module: well_bore_design
+  source_paths:
+  - packages/worldenergydata-well_bore_design/src/worldenergydata/well_bore_design
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 3
+  tests_collected: 151
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: well_planning
+  source_paths:
+  - packages/worldenergydata-well_planning/src/worldenergydata/well_planning
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 4
+  tests_collected: 139
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: well_production_dashboard
+  source_paths:
+  - packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard
+  in_module_index: true
+  in_manifest: true
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 16
+  tests_collected: 320
+  docs_files_matched: 0
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
+- module: west_africa
+  source_paths:
+  - packages/worldenergydata-west_africa/src/worldenergydata/west_africa
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 10
+  tests_collected: 241
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
+- module: wind
+  source_paths:
+  - src/worldenergydata/wind
+  in_module_index: false
+  in_manifest: false
+  catalog_status: empty
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 6
+  tests_collected: 158
+  docs_files_matched: 3
+  lane: data-missing
+  lane_reason: data/catalog.yaml lists the module with no datasets
+- module: workflow_api
+  source_paths:
+  - src/worldenergydata/workflow_api
+  in_module_index: false
+  in_manifest: false
+  catalog_status: absent
+  cli_families: []
+  scheduler_jobs: []
+  test_files_matched: 6
+  tests_collected: 59
+  docs_files_matched: 0
+  lane: docs-stale
+  lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml

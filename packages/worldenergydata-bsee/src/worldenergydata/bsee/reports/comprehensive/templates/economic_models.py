@@ -11,6 +11,9 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy_financial as npf
 
+from worldenergydata.common.finance import internal_rate_of_return
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 if TYPE_CHECKING:
     from ..hierarchical_aggregator import CostStructure, PriceDeck
     from ..models import ProductionMetrics
@@ -68,7 +71,7 @@ class RevenueBreakdown:
         self, oil_bbls: float, gas_mcf: float, ngl_bbls: float = 0.0
     ):
         """Set production volumes to calculate per-BOE metrics"""
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
         if total_boe > 0:
             self._revenue_per_boe = self.total_revenue / total_boe
         else:
@@ -145,7 +148,7 @@ class CostAnalysis:
         self, oil_bbls: float, gas_mcf: float, ngl_bbls: float = 0.0
     ):
         """Set production volumes to calculate per-BOE metrics"""
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
         if total_boe > 0:
             self._cost_per_boe = self.total_costs / total_boe
         else:
@@ -163,7 +166,7 @@ class CostAnalysis:
         oil_bbls = production_data.get("oil_bbls", 0)
         gas_mcf = production_data.get("gas_mcf", 0)
         ngl_bbls = production_data.get("ngl_bbls", 0)
-        total_boe = oil_bbls + (gas_mcf / 6) + ngl_bbls
+        total_boe = oil_bbls + (gas_mcf / MCF_PER_BOE_REPORTING) + ngl_bbls
 
         # Calculate costs
         operating_costs = total_boe * cost_structure.operating_cost_per_bbl
@@ -260,13 +263,13 @@ class NPVAnalysis:
         return abs(npf.npv(self.discount_rate, negative_flows))
 
     def calculate_irr(self) -> float:
-        """Calculate Internal Rate of Return"""
+        """Calculate Internal Rate of Return; NaN when there is none or no unique one"""
         if not self.cash_flows or len(self.cash_flows) < 2:
             return 0.0
         try:
-            return npf.irr(self.cash_flows)
-        except Exception:
-            return 0.0  # IRR calculation failed
+            return internal_rate_of_return(self.cash_flows)
+        except ValueError:
+            return float("nan")
 
     def sensitivity_analysis(self, discount_rates: List[float]) -> Dict[float, float]:
         """Perform NPV sensitivity analysis across different discount rates"""

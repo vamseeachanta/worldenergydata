@@ -7,13 +7,19 @@ depreciation rules.
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-import numpy as np
-import numpy_financial as npf
 import pandas as pd
+
+from worldenergydata.common.finance import (
+    PAYBACK_NOT_APPLICABLE,
+    internal_rate_of_return,
+    payback_point,
+)
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 logger = logging.getLogger(__name__)
 
@@ -98,18 +104,25 @@ class CashFlowResult:
     cash_flows: pd.DataFrame  # Detailed cash flows by year
     tax_payments: pd.DataFrame  # Tax payment schedule
     metrics: Dict[str, float]  # Additional metrics
+    # reached, not_reached (payback_period is inf) or not_applicable (None:
+    # no investment to recover); the note states it in words (PRO-160).
+    payback_status: Optional[str] = None
+    payback_note: Optional[str] = None
 
     def summary(self) -> Dict[str, Any]:
         """Get summary of results"""
         return {
-            "npv_mmusd": self.npv,
-            "irr_pct": self.irr * 100 if self.irr else None,
+            "npv_mmusd": self.npv / 1e6,  # npv is in USD
+            # An IRR of exactly 0 exists; only a missing IRR is None.
+            "irr_pct": self.irr * 100 if self.irr is not None else None,
             "payback_years": self.payback_period,
+            "payback_status": self.payback_status,
+            "payback_note": self.payback_note,
             "total_revenue": self.cash_flows["revenue"].sum(),
             "total_opex": self.cash_flows["opex"].sum(),
             "total_capex": self.cash_flows["capex"].sum(),
             "total_tax": self.tax_payments["total_tax"].sum(),
-            "profit_to_investment_ratio": self.metrics.get("pi_ratio", 0),
+            "profit_to_investment_ratio": self.metrics.get("pi_ratio"),
         }
 
 
@@ -219,16 +232,14 @@ class NorwayNPVCalculator:
             has_positive = any(cf > 0 for cf in irr_cashflows)
 
             if has_negative and has_positive and len(irr_cashflows) > 1:
-                irr = npf.irr(irr_cashflows)
-                if np.isnan(irr) or np.isinf(irr):
-                    irr = None
+                irr = internal_rate_of_return(irr_cashflows)
             else:
                 irr = None
         except Exception:
             irr = None
 
         # Calculate payback period
-        payback = self._calculate_payback(fcf)
+        payback, payback_status, payback_note = self._payback(fcf)
 
         # Calculate additional metrics
         metrics = {
@@ -252,6 +263,8 @@ class NorwayNPVCalculator:
             cash_flows=cash_flows,
             tax_payments=tax_df,
             metrics=metrics,
+            payback_status=payback_status,
+            payback_note=payback_note,
         )
 
     def calculate_revenue(self, production_profile: pd.DataFrame) -> pd.DataFrame:
@@ -314,7 +327,9 @@ class NorwayNPVCalculator:
         if "oil_production_mmbbl" in production_profile:
             boe += production_profile["oil_production_mmbbl"]
         if "gas_production_bcf" in production_profile:
-            boe += production_profile["gas_production_bcf"] / 6  # Gas to BOE conversion
+            boe += (
+                production_profile["gas_production_bcf"] / MCF_PER_BOE_REPORTING
+            )  # Gas to BOE conversion
 
         # Calculate OPEX
         opex["production_opex"] = boe * self.params.opex_per_boe * 1e6
@@ -347,15 +362,19 @@ class NorwayNPVCalculator:
         # Corporate tax (22%)
         taxes["corporate_tax"] = taxable_income * self.params.corporate_tax_rate
 
-        # Special petroleum tax (56% after corporate tax deduction)
-        # The special tax is calculated on income after corporate tax
-        special_tax_base = taxable_income * (1 - self.params.corporate_tax_rate)
+        # Special petroleum tax. PRO-106: the source recorded in this
+        # repository (fdas/fiscal/decks/norway.yml, norskpetroleum.no
+        # petroleum-tax page, deck effective 2026-07-03) gives a 78 % marginal
+        # regime of 22 % CIT + 56 % special tax. Applying 56 % to income after
+        # CIT gave 65.68 %, so the 56 % now applies to the same base. The tax
+        # act itself was not consulted.
+        special_tax_base = taxable_income
         taxes["petroleum_tax"] = special_tax_base * self.params.special_tax_rate
 
         # Total tax
         taxes["total_tax"] = taxes["corporate_tax"] + taxes["petroleum_tax"]
 
-        # Effective tax rate (should be ~78%)
+        # Effective tax rate (78 % at the default rates)
         taxes["effective_rate"] = (
             taxes["total_tax"] / taxable_income if taxable_income > 0 else 0
         )
@@ -542,8 +561,11 @@ class NorwayNPVCalculator:
         """Build capex dataframe from schedule"""
         capex_df = pd.DataFrame({"capex": [0.0] * num_years})
 
+        # The schedule is in million USD (CalculationParameters.capex_schedule);
+        # revenue and opex are in USD, so convert here (PRO-97: CAPEX of 1,700
+        # million USD changed NPV by only 874 USD before this conversion).
         for i, capex in enumerate(capex_schedule[:num_years]):
-            capex_df.iloc[i, 0] = capex
+            capex_df.iloc[i, 0] = capex * 1e6
 
         return capex_df
 
@@ -557,38 +579,78 @@ class NorwayNPVCalculator:
         return npv
 
     def _calculate_payback(self, cash_flows: pd.Series) -> Optional[float]:
-        """Calculate payback period"""
-        cumulative = cash_flows.cumsum()
-        positive_periods = cumulative[cumulative > 0]
+        """Payback year: the first year at which the cumulative cash flow, having
+        been below zero, is back at zero or above (the rule of PRO-142, #2523).
 
-        if len(positive_periods) > 0:
-            return positive_periods.index[0]
-        return None
+        Returns ``None`` when the cumulative is never below zero: there is no
+        investment to recover, so the payback is not applicable (main returned
+        year 0). Returns ``math.inf`` when it is never reached (main returned
+        None, which read as missing). :meth:`_payback_note` says which applies
+        and whether the cumulative falls below zero again (PRO-160).
+        """
+        return self._payback(cash_flows)[0]
+
+    @staticmethod
+    def _payback(cash_flows: pd.Series) -> tuple[Optional[float], str, str]:
+        """(payback year, status, note); status is reached, not_reached or not_applicable."""
+        labels = list(cash_flows.index)
+        status, position, again = payback_point(cash_flows.to_numpy(dtype=float))
+        if status == PAYBACK_NOT_APPLICABLE:
+            return (
+                None,
+                status,
+                "not applicable: the cumulative cash flow is never below zero "
+                "(no investment to recover)",
+            )
+        if position is None:
+            return math.inf, status, f"not reached within {len(labels)} years"
+        year = labels[position]
+        if again is not None:
+            return (
+                year,
+                status,
+                f"first payback in year {year}; the cumulative cash flow falls "
+                f"below zero again in year {labels[again]}",
+            )
+        return year, status, f"payback in year {year}"
 
     def _calculate_profitability_index(
         self, cash_flows: pd.Series, total_capex: float
-    ) -> float:
-        """Calculate profitability index (PI)"""
-        if total_capex == 0:
-            return 0
+    ) -> float | None:
+        """Calculate profitability index (PI); None without capital expenditure.
 
+        PI = PV(benefits) / CAPEX is undefined at zero CAPEX; main returned 0,
+        which read as no value per dollar invested (PRO-142).
+        """
+        if total_capex == 0:
+            return None
+
+        # Keep each positive flow in its own year: selecting the positive flows
+        # alone re-indexed them from year 0 (PRO-97: PI 21 % high for two
+        # leading capital years at 10 %).
         pv_benefits = self._calculate_npv_from_cashflows(
-            cash_flows[cash_flows > 0], self.params.discount_rate
+            cash_flows.where(cash_flows > 0, 0.0), self.params.discount_rate
         )
 
         return pv_benefits / total_capex
 
     def _calculate_breakeven_price(
         self, production_profile: pd.DataFrame, cash_flows: pd.DataFrame
-    ) -> float:
-        """Calculate breakeven oil price (simplified)"""
+    ) -> float | None:
+        """Calculate breakeven oil price (simplified); None without oil.
+
+        Cost per barrel is undefined with no oil volume (or no oil column);
+        main returned 0 USD/bbl, which read as profitable at any price (PRO-142).
+        """
         # This is a simplified calculation
         # A more sophisticated approach would use iteration
 
-        total_oil = production_profile.get("oil_production_mmbbl", pd.Series([0])).sum()
+        if "oil_production_mmbbl" not in production_profile:
+            return None
+        total_oil = production_profile["oil_production_mmbbl"].sum()
 
         if total_oil == 0:
-            return 0
+            return None
 
         # Calculate total costs (OPEX + CAPEX + taxes at current price)
         total_costs = (

@@ -60,6 +60,12 @@ class OutputFormat(str, Enum):
     csv = "csv"
 
 
+_PROVIDER_STATUS_TEXT = {
+    "implemented": "[green]Implemented[/green]",
+    "not_implemented": "[yellow]Not implemented[/yellow]",
+}
+
+
 @app.command()
 def search(
     state: str = typer.Option(
@@ -84,7 +90,7 @@ def search(
         RecordType.all, "--type", help="Type of records to search"
     ),
     provider: str = typer.Option(
-        "auto", "--provider", "-p", help="Data provider to use (auto, county_records)"
+        "auto", "--provider", "-p", help="Data provider to use"
     ),
     output_format: OutputFormat = typer.Option(
         OutputFormat.table, "--format", "-f", help="Output format"
@@ -98,6 +104,9 @@ def search(
 ) -> None:
     """
     Search for mineral/lease records by location.
+
+    No record provider is implemented yet, so this command reports that and
+    fails. Use county-info to find the county clerk's own search.
 
     Searches county records for mineral ownership, leases, and title documents
     based on location criteria (state, county, section-township-range).
@@ -524,7 +533,7 @@ def providers(
                 progress.update(task, advance=40, description="[cyan]Processing...")
 
                 # Get provider information
-                valid_providers = landman.get_valid_providers()
+                provider_status = landman.get_provider_status()
                 valid_data_types = landman.get_valid_data_types()
                 supported_states = county_ref.get_supported_states()
 
@@ -538,7 +547,8 @@ def providers(
                         state=state, online_only=online_only
                     )
                     result = {
-                        "providers": valid_providers,
+                        "providers": list(provider_status),
+                        "provider_status": provider_status,
                         "data_types": valid_data_types,
                         "supported_states": supported_states,
                         "counties": [c.to_dict() for c in counties],
@@ -547,7 +557,7 @@ def providers(
                 else:
                     # Display providers table
                     providers_table = Table(
-                        title="Available Providers",
+                        title="Record Search Providers",
                         show_header=True,
                         header_style="bold cyan",
                     )
@@ -563,22 +573,20 @@ def providers(
                         "auto": "Auto-select best available",
                     }
 
-                    for prov in valid_providers:
+                    for prov, state_name in provider_status.items():
                         desc = provider_descriptions.get(prov, "Data provider")
-                        if prov in ["county_records", "auto"]:
-                            status = "[green]Available[/green]"
-                        else:
-                            status = "[yellow]Subscription Required[/yellow]"
-                        providers_table.add_row(prov, desc, status)
+                        providers_table.add_row(
+                            prov, desc, _PROVIDER_STATUS_TEXT[state_name]
+                        )
 
                     console.print(providers_table)
 
                     # Display supported states
-                    console.print("\n[bold]Supported States:[/bold]")
+                    console.print("\n[bold]States with County Clerk Details:[/bold]")
                     console.print(f"[dim]{', '.join(supported_states)}[/dim]")
 
                     # Display data types
-                    console.print("\n[bold]Available Data Types:[/bold]")
+                    console.print("\n[bold]Accepted Data Types:[/bold]")
                     console.print(f"[dim]{', '.join(valid_data_types)}[/dim]")
 
                     # Display counties with reference data
@@ -673,7 +681,7 @@ def status(
 
             status_data = {
                 "module_loaded": False,
-                "providers_available": [],
+                "provider_status": {},
                 "supported_states": [],
                 "data_files": 0,
                 "data_size_mb": 0,
@@ -696,7 +704,7 @@ def status(
                 county_ref = CountyReferenceProvider()
 
                 status_data["module_loaded"] = True
-                status_data["providers_available"] = landman.get_valid_providers()
+                status_data["provider_status"] = landman.get_provider_status()
                 status_data["supported_states"] = county_ref.get_supported_states()
                 status_data["data_types"] = landman.get_valid_data_types()
 
@@ -756,15 +764,12 @@ def status(
             )
 
         # Provider status
-        providers_count = len(status_data.get("providers_available", []))
+        provider_status = status_data["provider_status"]
+        ready = sum(state == "implemented" for state in provider_status.values())
         table.add_row(
-            "Providers",
-            (
-                "[green]Available[/green]"
-                if providers_count > 0
-                else "[yellow]None[/yellow]"
-            ),
-            f"{providers_count} providers",
+            "Record Search",
+            _PROVIDER_STATUS_TEXT["implemented" if ready else "not_implemented"],
+            f"{ready} of {len(provider_status)} provider names work",
         )
 
         # Supported states
@@ -809,22 +814,18 @@ def status(
         console.print(table)
 
         # Show detailed provider info if verbose
-        if verbose and status_data.get("providers_available"):
+        if verbose and provider_status:
             console.print("\n")
             providers_table = Table(
-                title="Available Providers", show_header=True, header_style="bold cyan"
+                title="Record Search Providers",
+                show_header=True,
+                header_style="bold cyan",
             )
             providers_table.add_column("Provider")
-            providers_table.add_column("Type")
             providers_table.add_column("Status")
 
-            for prov in status_data["providers_available"]:
-                if prov in ["county_records", "auto"]:
-                    providers_table.add_row(prov, "Free", "[green]Ready[/green]")
-                else:
-                    providers_table.add_row(
-                        prov, "Subscription", "[yellow]Requires API Key[/yellow]"
-                    )
+            for prov, state_name in provider_status.items():
+                providers_table.add_row(prov, _PROVIDER_STATUS_TEXT[state_name])
 
             console.print(providers_table)
 
@@ -839,10 +840,8 @@ def status(
             console.print(f"[dim]{', '.join(status_data['data_types'])}[/dim]")
 
         console.print(
-            "\n[dim]Use 'worldenergydata landman search' to search records[/dim]"
-        )
-        console.print(
-            "[dim]Use 'worldenergydata landman county-info' to get county details[/dim]"
+            "\n[dim]Use 'worldenergydata landman county-info' to get county details"
+            "[/dim]"
         )
 
     except Exception as e:

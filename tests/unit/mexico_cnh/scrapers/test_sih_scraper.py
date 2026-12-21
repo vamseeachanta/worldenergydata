@@ -84,3 +84,26 @@ class TestSIHScraperConstants:
     def test_rate_limiting(self):
         assert SIHScraper.MIN_ACTION_DELAY > 0
         assert SIHScraper.PAGE_LOAD_DELAY > 0
+
+
+def test_chrome_prefs_keep_language_and_downloads(monkeypatch, tmp_path):
+    """Selenium keeps only the last "prefs" value, so both must be in one (#1282)."""
+    from worldenergydata.mexico_cnh.scrapers import sih_scraper
+
+    class RecordingOptions:
+        def __init__(self):
+            self.experimental = {}
+
+        def add_argument(self, argument):
+            pass
+
+        def add_experimental_option(self, name, value):
+            self.experimental[name] = value
+
+    monkeypatch.setattr(sih_scraper, "Options", RecordingOptions, raising=False)
+    scraper = object.__new__(SIHScraper)
+    scraper.headless = True
+    scraper.download_dir = tmp_path
+    prefs = scraper._create_chrome_options().experimental["prefs"]
+    assert prefs["intl.accept_languages"] == "es-MX,es,en"
+    assert prefs["download.default_directory"] == str(tmp_path.absolute())

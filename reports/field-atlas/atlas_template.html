@@ -447,39 +447,39 @@ function renderField(x, f){
     `<p class="xnote">Well-level timelines cover the benchmark's producing wells;
      this field is pre-production, so it has none yet (rollout
      <a href="https://github.com/vamseeachanta/worldenergydata/issues/948">#948</a>).</p>`;
-  // Underwriting-lens chips + panel (#949): HPHT and facility decommissioning,
-  // honesty-gated. Well-plugging P&A is NOT attributed per field (documented).
+  // Underwriting signals (#949, #960). Facility removal and well plugging
+  // have independent sources and can be available separately.
   const risk = f.risk || {};
+  const pa = risk.well_plugging;
   const sevColor = {"over-rating":"#e5484d","at-rating":"#f5a524"};
   const chip = (label, color, dashed) =>
     `<span class="badge" style="color:${color};border:1px ${dashed?"dashed":"solid"} ${color};background:transparent">${esc(label)}</span>`;
   const riskChips =
     (risk.hpht ? chip(risk.hpht.label, sevColor[risk.hpht.severity]||"var(--muted)", false) : "") +
+    (pa ? chip(pa.label, "var(--teal)", false) : "") +
     (risk.decommissioning ? chip(risk.decommissioning.label, "var(--teal)", risk.decommissioning.confidence==="low") : "");
   let uw = "";
-  if (risk.hpht || risk.decommissioning) {
+  if (risk.hpht || pa || risk.decommissioning) {
     const lines = [];
     if (risk.hpht) lines.push(`<tr><td>HPHT</td><td>${esc(risk.hpht.label)} · <a href="${rb("pressure-atlas/")}">pressure atlas →</a></td></tr>`);
-    if (risk.decommissioning) lines.push(`<tr><td>Decommission</td><td>${esc(risk.decommissioning.label)} <small>(facility removal, ${esc(risk.decommissioning.confidence)}-confidence)</small> · <a href="${rb("decommissioning/pa-liability-wave.html")}">P&amp;A wave →</a></td></tr>`);
+    if (pa) {
+      lines.push(`<tr><td>TA</td><td>${esc(pa.ta_count)} temporarily abandoned</td></tr>`,
+        `<tr><td>COM</td><td>${esc(pa.com_count)} completed</td></tr>`,
+        `<tr><td>DSI</td><td>${esc(pa.dsi_count)} · not plugged, not priced</td></tr>`,
+        `<tr><td>DRL</td><td>${esc(pa.drl_count)} · not plugged, not priced</td></tr>`,
+        `<tr><td>Well P&amp;A</td><td>$${esc(pa.cost_musd)}M screening</td></tr>`,
+        `<tr><td>BSEE P50 · installed wells</td><td>${pa.bsee_p50_musd == null ? "No entry" : `$${esc(pa.bsee_p50_musd)}M · ${esc(pa.bsee_well_count)} installed wells`}</td></tr>`);
+    }
+    if (risk.decommissioning) lines.push(`<tr><td>Decommission</td><td>${esc(risk.decommissioning.label)} <small>(facility removal, ${esc(risk.decommissioning.confidence)}-confidence)</small></td></tr>`);
     uw = `<div class="xcardlet"><div class="xh">Underwriting signals</div><table>${lines.join("")}</table>
-      <p style="font-size:11.5px;color:var(--muted);margin-top:6px">Well-plugging P&amp;A is not attributed per field (BSEE well data lacks a lease join for these fields).</p></div>`;
+      ${pa ? `<p class="xnote">${esc(pa.basis)} <a href="${rb("decommissioning/pa-liability-wave.html")}">GoM P&amp;A wave →</a></p><p class="xnote">${esc(pa.bsee_basis)}</p>` : ""}</div>`;
   }
-  // Lease & landman card (#951): real lease id/depth/dev-system + placeholders
-  // linking the BSEE lease ingest issue.
-  let landman = "";
-  if (f.landman && f.landman.leases && f.landman.leases.length) {
-    const L = f.landman;
-    const iss = `https://github.com/vamseeachanta/worldenergydata/issues/${L.ingest_issue}`;
-    const ph = `<a href="${iss}" style="color:var(--muted)">— pending</a>`;
-    const rows = L.leases.map(r =>
-      `<tr><td>${esc(r.lease_num)}</td><td>${r.water_depth_ft?esc(r.water_depth_ft.toLocaleString())+" ft":ph}</td>`
-      + `<td>${r.dev_system?esc(r.dev_system):ph}</td><td>${ph}</td><td>${ph}</td></tr>`).join("");
-    const wi = (L.working_interest||[]).map(w=>`${esc(w.name)} ${w.wi}%${w.operator?" (op)":""}`).join(" · ");
-    landman = `<div class="xcardlet"><div class="xh">Lease &amp; landman</div>
-      <p style="font-size:12px;color:var(--muted);margin:0 0 6px">Operator <b>${esc(L.operator||"—")}</b>${wi?" · WI "+wi:""} · Blocks ${esc(L.blocks.join(", "))}</p>
-      <table class="xwells"><thead><tr><th>Lease</th><th>Depth</th><th>Dev</th><th>Status</th><th>Dates</th></tr></thead><tbody>${rows}</tbody></table>
-      <p style="font-size:11.5px;color:var(--muted);margin-top:6px">Status, dates, per-lease block &amp; WI pending the <a href="${iss}">BSEE lease ingest (#${L.ingest_issue})</a> — contributions welcome.</p></div>`;
-  }
+  // The embedded view and the downloadable lease evidence share one build.
+  /* LEASE_PANEL_RENDERER */
+  const landman = f.landman?.leases.length
+    ? `<div class="xcardlet" style="grid-column:1/-1;min-width:0"><div class="xh">Lease &amp; landman</div>
+       ${renderLeasePanel(f.landman, rb("_leases.json"))}</div>`
+    : "";
   // Concept & development card (#759): real concept/play/milestone for every
   // field + FDP link when a portfolio page exists, else a placeholder linking
   // the FDP-authoring issue.

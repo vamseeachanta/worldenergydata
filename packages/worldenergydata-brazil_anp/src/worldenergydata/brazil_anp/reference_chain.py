@@ -53,10 +53,11 @@ def run_brazil_reference_chain(
     if dev_system == "unknown":
         dev_system = "subsea15"
 
-    cashflows = CashflowEngine(
+    engine = CashflowEngine(
         AssumptionsManager(),
         dev_system=dev_system,
-    ).generate_monthly_cashflow(
+    )
+    cashflows = engine.generate_monthly_cashflow(
         fdas_production,
         {"drilling_monthly": {}},
         price_deck,
@@ -70,6 +71,8 @@ def run_brazil_reference_chain(
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
+        # PRO-106: cost lines the engine could not compute.
+        "cost_notes": list(engine.cost_notes),
         "pre_tax_metrics": _pre_tax_metrics(cashflows, fdas_production),
     }
 

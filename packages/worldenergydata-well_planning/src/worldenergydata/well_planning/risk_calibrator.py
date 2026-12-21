@@ -33,7 +33,7 @@ HSE_TO_RISK_MAP: dict[tuple[str, str], list[str]] = {
     ("regulatory", "compliance"): ["ST-002"],  # permit / compliance
 }
 
-MIN_INCIDENTS_FOR_CALIBRATION = 5  # lower than ENIGMA since well events are rarer
+MIN_INCIDENTS_FOR_CALIBRATION = 5  # lower than safety_analysis; well events are rarer
 
 _SEVERITY_WEIGHTS: dict[str, float] = {
     "fatality": 2.0,
@@ -48,6 +48,15 @@ _SEVERITY_WEIGHTS: dict[str, float] = {
 NORMALIZATION_FACTOR: float = 5.0
 
 _INCIDENT_TYPES = list(HSE_TO_RISK_MAP.keys())
+
+
+def _is_plain_number(value: object) -> bool:
+    """True for a number, or a bare four-digit year, where a date is expected."""
+    if isinstance(value, (int, float, np.number)):
+        return not pd.isna(value)
+    return (
+        isinstance(value, str) and len(value.strip()) == 4 and value.strip().isdigit()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +333,14 @@ class RiskCalibrator:
         random_days = rng.integers(0, date_range_days, size=n_incidents)
         incident_dates = [start_ts + pd.Timedelta(days=int(d)) for d in random_days]
 
-        operators = ["Shell", "BP", "Chevron", "ExxonMobil", "ConocoPhillips"]
+        # Synthetic rows must not be attributed to real companies (#1240).
+        operators = [
+            "OPERATOR-A",
+            "OPERATOR-B",
+            "OPERATOR-C",
+            "OPERATOR-D",
+            "OPERATOR-E",
+        ]
 
         return pd.DataFrame(
             {
@@ -351,15 +367,26 @@ class RiskCalibrator:
         return list(HSE_TO_RISK_MAP.get(key, []))
 
     def _parse_years_covered(self, hse_df: pd.DataFrame) -> float:
-        """Derive years covered from a date or year column; fallback to 1.0."""
+        """Derive years covered from a date or year column; fallback to 1.0.
+
+        Raises:
+            ValueError: If a date column holds plain numbers. pandas would read
+                them as nanoseconds after 1970, so 2020 and 2021 would count as
+                the same instant and the exposure would silently become 1.0.
+        """
         if hse_df.empty:
             return 1.0
 
         for col in ("date", "year", "incident_date"):
             if col not in hse_df.columns:
                 continue
+            series = hse_df[col]
+            if col != "year" and series.map(_is_plain_number).any():
+                raise ValueError(
+                    f"Column {col!r} holds plain numbers, not dates; "
+                    "put calendar years in a 'year' column"
+                )
             try:
-                series = hse_df[col]
                 if col == "year":
                     numeric = pd.to_numeric(series, errors="coerce").dropna()
                     if numeric.empty:

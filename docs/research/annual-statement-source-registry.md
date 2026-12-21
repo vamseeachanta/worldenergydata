@@ -63,10 +63,11 @@ channels require source review and do not imply year coverage.
 
 Each operator-year stores one of:
 
-- `verified`: at least one qualifying primary PDF was retrieved and its identity
-  checked. Each evidence entry records its actual URL, listing URL, operator,
-  fiscal year, document channel, identity quotation/locator, HTTP 200, PDF content
-  type, positive byte count, SHA-256, retrieval timestamp and terms provenance.
+- `verified`: at least one qualifying primary document was retrieved and its
+  identity checked. Each evidence entry records its actual URL, listing URL,
+  operator, fiscal year, document channel, identity quotation/locator, HTTP 200,
+  content type (see the media rule below), positive byte count, SHA-256,
+  retrieval timestamp and terms provenance.
 - `missing`: no qualifying document was fetched; a note explains the gap.
 - `access_refused`: source access was refused for the recorded scope; the year
   requires a refusal URL, scope, note and matching retained HTTP 403/429 response
@@ -78,10 +79,23 @@ Each operator-year stores one of:
   explicit absence or nonpublication finding. A refusal cannot justify this
   status; an ordinary HTTP 200 without a finding proves neither status.
 
-Current document validation admits PDF annual statements only. HTML-native SEC
-filings need a later contract extension and explicit content/identity checks;
-this seed does not claim SEC coverage. Validation checks metadata consistency,
-not the truth of a curator's identity quotation or ownership declaration.
+Media rule (#343): `application/pdf` and `application/x-pdf` are admitted for
+every channel. `text/html` is admitted only for `sec_10k` and `sec_20f`,
+because SEC EDGAR serves those filings' primary documents as HTML. An HTML
+annual or sustainability report is rejected, as is any other media type,
+including parameterised values such as `text/html; charset=utf-8`; record the
+bare type. HTML evidence needs everything PDF evidence needs: a declared SEC
+channel, a listing URL with a successful observation, dated terms provenance,
+a SHA-256 of the retrieved bytes and an `identity_quote` with an
+`identity_locator` naming where in the HTML the quotation sits (for example,
+the cover-page form heading). The SEC host must be listed in the operator's
+`primary_domains` for its URLs to pass the primary-source check.
+
+Validation checks metadata consistency, not the HTML or PDF body itself, nor
+the truth of a curator's identity quotation or ownership declaration. The seed
+still declares only `annual_report` for every operator and claims no SEC
+coverage; declaring SEC channels and backfilling filings are later, sourced
+steps.
 
 `derive_coverage(row)` computes `earliest_covered_year`,
 `latest_verified_year`, year statuses and verified years per declared channel.

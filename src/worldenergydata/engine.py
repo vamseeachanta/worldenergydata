@@ -42,6 +42,68 @@ def _configure_argv_inputfile(inputfile):
         sys.argv = original_argv
 
 
+def _csv_source(cfg):
+    data = cfg.get("data")
+    return isinstance(data, dict) and data.get("source") == "csv"
+
+
+def _check_top_level_keys(cfg, basename):
+    """Refuse an unknown key of a registry workflow file (#2506).
+
+    Checked on the file as read, before configuration and command-line
+    options are merged, so ``Cashflow`` or ``cash-flow`` is refused as well.
+    The top level, ``meta``, ``file_management`` and ``default`` are checked
+    here; each router checks the sections it reads. Routers with a declared
+    key set: fdas, production_forecast, cost, pipeline_safety, marine_safety,
+    federal_acreage, ukcs and the offline (csv) bsee, sodir and texas_rrc
+    workflows.
+    """
+    from worldenergydata.common.config_keys import (
+        META_KEYS,
+        refuse_unknown_common_keys,
+        refuse_unknown_keys,
+    )
+
+    meta_keys = META_KEYS
+    if basename == "fdas":
+        from worldenergydata.fdas.fdas import TOP_LEVEL_KEYS as keys
+    elif basename == "production_forecast":
+        from worldenergydata.production.forecast.router import TOP_LEVEL_KEYS as keys
+    elif basename == "cost":
+        from worldenergydata.cost.workflow import TOP_LEVEL_KEYS as keys
+    elif basename == "sodir" and _csv_source(cfg):
+        from worldenergydata.sodir.offline import TOP_LEVEL_KEYS as keys
+    elif basename == "pipeline_safety":
+        from worldenergydata.pipeline_safety.pipeline_safety import (
+            TOP_LEVEL_KEYS as keys,
+        )
+    elif basename == "marine_safety":
+        from worldenergydata.marine_safety.marine_safety import TOP_LEVEL_KEYS as keys
+    elif basename == "federal_acreage":
+        from worldenergydata.federal_acreage.federal_acreage import (
+            TOP_LEVEL_KEYS as keys,
+        )
+    elif basename == "ukcs":
+        from worldenergydata.ukcs.ukcs import TOP_LEVEL_KEYS as keys
+    elif basename == "bsee" and _csv_source(cfg):
+        from worldenergydata.bsee.bsee import CSV_META_KEYS as meta_keys
+        from worldenergydata.bsee.bsee import TOP_LEVEL_KEYS as keys
+    elif basename == "texas_rrc" and _csv_source(cfg):
+        from worldenergydata.texas_rrc.workflow_keys import TOP_LEVEL_KEYS as keys
+    else:
+        return
+    refuse_unknown_keys(cfg, keys, basename)
+    refuse_unknown_common_keys(cfg, basename, meta_keys)
+
+
+def _file_management(cfg_base):
+    """Apply ``file_management`` after refusing ``flag: true`` (#2506)."""
+    from worldenergydata.common.config_keys import refuse_file_management_flag
+
+    refuse_file_management_flag(cfg_base)
+    return FileManagement().router(cfg_base)
+
+
 def engine(
     inputfile: str = None,
     cfg: dict = None,
@@ -81,6 +143,8 @@ def engine(
     else:
         raise ValueError("basename not found in cfg")
 
+    _check_top_level_keys(cfg, basename)
+
     if embed:
         # NEW embed path — honors the caller cfg, routes every write under
         # root_folder. Per-call instance (re-entrant); canonical signature with
@@ -91,13 +155,11 @@ def engine(
             raise ValueError("engine(embed=True) requires root_folder")
         if basename == "ukcs":
             cfg = deepcopy(cfg)
-        fm = FileManagement()
         cfg_base = ConfigureApplicationInputs().configure_embed(
             cfg, basename, root_folder, log_to_file=log_to_file
         )
-        cfg_base = fm.router(cfg_base)
+        cfg_base = _file_management(cfg_base)
     elif config_flag:
-        fm = FileManagement()
         if inputfile is None:
             cfg_base = app_manager.configure(cfg, library_name, basename, cfg_argv_dict)
         else:
@@ -105,7 +167,7 @@ def engine(
                 cfg_base = app_manager.configure(
                     cfg, library_name, basename, cfg_argv_dict, inputfile=inputfile
                 )
-        cfg_base = fm.router(cfg_base)
+        cfg_base = _file_management(cfg_base)
         result_folder_dict, cfg_base = app_manager.configure_result_folder(
             None, cfg_base
         )
@@ -133,7 +195,9 @@ def engine(
 
     elif basename in ["texas_rrc"]:
         from worldenergydata.texas_rrc.texas_rrc import TexasRRC
+        from worldenergydata.texas_rrc.workflow_keys import check_csv_section_keys
 
+        check_csv_section_keys(cfg_base)
         texas_app = TexasRRC()
         cfg_base = texas_app.router(cfg_base)
 

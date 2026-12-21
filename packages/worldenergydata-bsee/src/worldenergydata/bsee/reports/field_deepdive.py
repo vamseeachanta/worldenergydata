@@ -147,26 +147,50 @@ def build_field_timeline(
     if df.empty:
         return _empty_timeline()
 
-    for col in ("MON_O_PROD_VOL", "MON_G_PROD_VOL", "MON_WTR_PROD_VOL"):
+    # A blank or unparseable volume is not a zero volume: OGOR-A gives no value
+    # for that row. A year total that needs it is not evaluated (NaN) and the
+    # rows are named in ``attrs["not_evaluated"]`` (PRO-142; main used 0.0).
+    volumes = {
+        "OIL_MMBBL": "MON_O_PROD_VOL",
+        "GAS_BCF": "MON_G_PROD_VOL",
+        "WATER_MMBBL": "MON_WTR_PROD_VOL",
+    }
+    for col in volumes.values():
         df[col] = pd.to_numeric(
             df[col].astype(str).str.replace('"', "", regex=False).str.strip(),
             errors="coerce",
-        ).fillna(0.0)
+        )
     df["API_WELL_NUMBER"] = df["API_WELL_NUMBER"].astype(str).str.strip()
 
     grouped = df.groupby("YEAR")
-    out = pd.DataFrame(
-        {
-            "YEAR": [int(y) for y in grouped.groups.keys()],
-            "OIL_MMBBL": grouped["MON_O_PROD_VOL"].sum().to_numpy() / 1e6,
-            "GAS_BCF": grouped["MON_G_PROD_VOL"].sum().to_numpy() / 1e6,
-            "WATER_MMBBL": grouped["MON_WTR_PROD_VOL"].sum().to_numpy() / 1e6,
-            "WELLS": grouped["API_WELL_NUMBER"].nunique().to_numpy(),
-        }
-    )
+    years = [int(y) for y in grouped.groups.keys()]
+    columns = {"YEAR": years}
+    not_evaluated: dict[int, list[str]] = {}
+    for name, col in volumes.items():
+        totals = grouped[col].sum()
+        for year, rows in grouped:
+            blank = rows[rows[col].isna()]
+            if blank.empty:
+                continue
+            totals.loc[year] = float("nan")
+            periods = ", ".join(
+                str(int(p))
+                for p in pd.to_numeric(blank["PRODUCTION_DATE"], errors="coerce")
+            )
+            not_evaluated.setdefault(int(year), []).append(
+                f"{name} not evaluated: {len(blank)} of {len(rows)} rows without "
+                f"a volume ({periods})"
+            )
+        columns[name] = totals.to_numpy() / 1e6
+    columns["WELLS"] = grouped["API_WELL_NUMBER"].nunique().to_numpy()
+    out = pd.DataFrame(columns)
     out["YEAR"] = out["YEAR"].astype(int)
     out["WELLS"] = out["WELLS"].astype(int)
-    return out.sort_values("YEAR").reset_index(drop=True)[_TIMELINE_COLUMNS]
+    out = out.sort_values("YEAR").reset_index(drop=True)[_TIMELINE_COLUMNS]
+    out.attrs["not_evaluated"] = {
+        year: "; ".join(notes) for year, notes in sorted(not_evaluated.items())
+    }
+    return out
 
 
 def _empty_timeline() -> pd.DataFrame:
@@ -250,6 +274,22 @@ def _timeline_figure_html(field_name: str, timeline: pd.DataFrame) -> str:
     import plotly.graph_objects as go
 
     title = f"{field_name} - Annual Production Timeline"
+    # Years without OGOR-A rows, or with a volume that is not evaluated, are
+    # drawn as gaps, not joined across (PRO-142).
+    not_evaluated = timeline.attrs.get("not_evaluated", {})
+    if not timeline.empty:
+        span = range(int(timeline["YEAR"].min()), int(timeline["YEAR"].max()) + 1)
+        absent = sorted(set(span) - set(timeline["YEAR"].astype(int)))
+        timeline = timeline.set_index("YEAR").reindex(list(span)).reset_index()
+        notes = []
+        if absent:
+            notes.append("no OGOR-A rows in " + ", ".join(map(str, absent)))
+        if not_evaluated:
+            notes.append(
+                "volumes not evaluated in " + ", ".join(map(str, not_evaluated))
+            )
+        if notes:
+            title += "<br><sub>Gaps: " + "; ".join(notes) + "</sub>"
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(

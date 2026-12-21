@@ -27,6 +27,8 @@ from typing import Any, ByteString, Dict, Tuple
 import pandas as pd
 from loguru import logger
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
+
 # Try to import optional dependencies
 try:
     from tqdm import tqdm
@@ -254,7 +256,12 @@ class OptimizedProcessor:
 
         # Calculate total BOE if needed
         if "GAS_VOLUME" in chunk.columns and "OIL_VOLUME" in chunk.columns:
-            chunk["BOE_TOTAL"] = chunk["OIL_VOLUME"] + (chunk["GAS_VOLUME"] / 6000)
+            # PRO-106: GAS_VOLUME is Mcf (OGOR; docs/modules/fdas/USER-GUIDE.md),
+            # so the former ÷ 6000 understated gas boe by a factor of 1,000.
+            chunk["BOE_TOTAL"] = chunk["OIL_VOLUME"] + (
+                chunk["GAS_VOLUME"] / MCF_PER_BOE_REPORTING
+            )
+            chunk.attrs["boe_basis"] = BOE_BASIS_REPORTING
 
         return chunk
 

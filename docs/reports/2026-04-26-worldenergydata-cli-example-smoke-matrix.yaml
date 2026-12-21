@@ -380,6 +380,7 @@ records:
     status: fixture-only-run-feasible
     command_run: not attempted
     exit_code: null
+    # Correction 2026-12-19 (#2344): the notebook now reads data/modules/marine_safety/synthetic/synthetic_*_incidents.csv (invented sample rows).
     evidence_summary: Reads data/modules/marine_safety/input/{fatality,foundering,hatch}_incidents.csv; all three fixtures confirmed present.
     related_issue: null
     recommended_next_action: include in smoke-harness.

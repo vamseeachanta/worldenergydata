@@ -21,7 +21,7 @@ from worldenergydata.production.unified.query import STANDARD_COLUMNS, Productio
 
 
 class CanadaAdapter(AbstractProductionAdapter):
-    """Canadian offshore Newfoundland (C-NLOER) production adapter."""
+    """Use a synthetic Canadian fixture by default or an injected loader."""
 
     region: str = "canada"
 
@@ -32,6 +32,8 @@ class CanadaAdapter(AbstractProductionAdapter):
         df = self._loader_to_standard_columns(self._load_from_loader(query))
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
+        if not df.empty and df["source"].eq("cnloer_fixture_synthetic").all():
+            df.attrs["synthetic"] = True
         return df.reset_index(drop=True)
 
     def available_fields(self) -> List[str]:
@@ -80,8 +82,8 @@ class CanadaAdapter(AbstractProductionAdapter):
         out["region"] = self.region
         out["year"] = loader_df["year"].astype(int)
         out["month"] = loader_df["month"].astype(int)
-        out["oil_bbl"] = _numeric_or_default(loader_df, "oil_bbl", default=0.0)
-        out["gas_mcf"] = _numeric_or_default(loader_df, "gas_mcf", default=0.0)
+        out["oil_bbl"] = _numeric_or_default(loader_df, "oil_bbl", default=np.nan)
+        out["gas_mcf"] = _numeric_or_default(loader_df, "gas_mcf", default=np.nan)
         out["water_bbl"] = _numeric_or_default(loader_df, "water_bbl", default=np.nan)
         out["condensate_bbl"] = _numeric_or_default(
             loader_df, "condensate_bbl", default=np.nan

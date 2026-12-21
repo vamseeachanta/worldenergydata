@@ -11,7 +11,7 @@ The Hatch Maloperation Analysis module provides specialized analysis capabilitie
 - **Zero-Shot Learning**: Detects incidents without explicit pattern programming
 - **Confidence Scoring**: Provides 0-1 confidence score for each classification
 - **Reasoning**: Explains why an incident was classified as hatch-related
-- **Hybrid Mode**: Combines LLM and regex for maximum accuracy (95-98%)
+- **Hybrid Mode**: Uses the model first and regex when the model is unsure
 - **Multiple Model Support**: BART, DeBERTa, DistilBERT, or custom models
 - **Multilingual**: Supports incidents in 100+ languages (with appropriate model)
 
@@ -406,18 +406,21 @@ WorldEnergyData Development Team
 
 ## LLM vs Regex Performance Comparison
 
-Based on analysis of 5,000 marine incidents:
+No accuracy figures are published. Earlier versions of this page gave precision
+and recall "based on 5,000 incidents"; no such evaluation is in the repository,
+and the detector it described missed most clear hatch cases.
 
-| Metric | LLM Detection | Regex Detection | Hybrid (LLM+Regex) |
-|--------|---------------|-----------------|---------------------|
-| **Precision** | 93.1% | 81.3% | 94.5% |
-| **Recall** | 95.6% | 81.1% | 96.2% |
-| **F1 Score** | 94.3% | 81.2% | 95.3% |
-| **Accuracy** | 98.9% | 96.4% | 99.1% |
-| **Speed** | ~100/sec | ~500/sec | ~100/sec |
-| **Memory** | ~2GB | ~50MB | ~2GB |
+What is tested: `facebook/bart-large-mnli` sorts all 23 hatch sentences and 20
+other sentences in `tests/unit/marine_safety/analysis/test_llm_classifier.py`
+correctly. The sentences were written for the test and are short, so this does
+not predict performance on real narratives. Check a sample of your own data.
 
-**Recommendation**: Use hybrid mode for best results (default configuration).
+### How the decision is made
+
+The model answers two questions about each text: is it about a hatch, door,
+cover or opening, and was that hatch, door or cover not closed or secured? Both
+answers must score at least 0.5. `confidence` is the confidence in the decision,
+so a clear non-hatch incident also scores high.
 
 For complete LLM integration guide, see: [LLM_INTEGRATION_GUIDE.md](./LLM_INTEGRATION_GUIDE.md)
 
@@ -435,7 +438,6 @@ For complete LLM integration guide, see: [LLM_INTEGRATION_GUIDE.md](./LLM_INTEGR
 - ✨ **NEW**: Batch processing optimization for large datasets
 - 📚 **NEW**: Comprehensive LLM integration guide
 - 🐛 Maintained backward compatibility with regex-only mode
-- 📈 Improved detection accuracy from 81% to 95%+
 - All existing tests passing with LLM features
 
 ### Version 1.0.0 (2024-10-22)

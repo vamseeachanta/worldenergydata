@@ -32,8 +32,8 @@ class LLMIncidentClassifier:
         ...     "Hatch cover not properly secured",
         ...     ["hatch maloperation", "other"]
         ... )
-        >>> print(result['label'], result['confidence'])
-        hatch maloperation 0.92
+        >>> sorted(result)
+        ['all_scores', 'confidence', 'label']
 
         >>> hatch_result = classifier.detect_hatch_maloperation(
         ...     "Engine room access hatch left open"
@@ -42,16 +42,19 @@ class LLMIncidentClassifier:
         True
     """
 
-    # Default hatch-related candidate labels
-    HATCH_LABELS = [
-        "hatch maloperation",
-        "hatch not properly closed",
-        "opening not secured",
-        "engine room access failure",
-        "watertight door malfunction",
-        "cover improperly fastened",
-        "other incident",
-    ]
+    # Hatch detection asks the model two separate yes/no questions about a text.
+    # Competing labels do not work here: near-synonyms such as "hatch not closed"
+    # and "opening not secured" split the score of a clear hatch case, so no
+    # single label is decisive.
+    HATCH_HYPOTHESES = {
+        "topic": "This text is about a hatch, door, cover or opening.",
+        "condition": (
+            "This incident involved a hatch, door or cover that was not "
+            "closed or secured."
+        ),
+    }
+    # Both answers must be at least as likely true as false.
+    HATCH_DECISION_SCORE = 0.5
 
     # Keywords for phrase extraction
     INCIDENT_KEYWORDS = [
@@ -89,7 +92,9 @@ class LLMIncidentClassifier:
             model_name: HuggingFace model name for zero-shot classification
                        Default: 'facebook/bart-large-mnli'
             use_gpu: Whether to use GPU acceleration (requires CUDA)
-            confidence_threshold: Minimum confidence score for predictions (0-1)
+            confidence_threshold: Minimum score for ``classify_incident`` and
+                ``classify_batch`` to return a label (0-1). Hatch detection
+                uses ``HATCH_DECISION_SCORE`` instead.
 
         Raises:
             RuntimeError: If model loading fails
@@ -189,7 +194,7 @@ class LLMIncidentClassifier:
     def classify_batch(
         self,
         texts: List[str],
-        candidate_labels: List[str],
+        candidate_labels: Optional[List[str]] = None,
         confidence_threshold: Optional[float] = None,
         multi_label: bool = False,
     ) -> List[Dict[str, Any]]:
@@ -198,7 +203,9 @@ class LLMIncidentClassifier:
 
         Args:
             texts: List of incident description texts
-            candidate_labels: List of possible classification labels
+            candidate_labels: List of possible classification labels. When
+                omitted, each text gets the result of ``classify`` (hatch
+                maloperation or other) and the next two arguments are unused.
             confidence_threshold: Override default confidence threshold
             multi_label: Whether to allow multiple labels per text
 
@@ -221,6 +228,12 @@ class LLMIncidentClassifier:
         """
         if not texts:
             return []
+
+        if candidate_labels is None:
+            return [
+                self._basic_result(result)
+                for result in self.detect_hatch_maloperation_batch(texts)
+            ]
 
         threshold = (
             confidence_threshold
@@ -278,10 +291,10 @@ class LLMIncidentClassifier:
         Returns:
             Dictionary containing:
             - is_hatch_incident: Boolean indicating if this is a hatch incident
-            - confidence: Confidence score (0-1)
+            - confidence: Confidence in that decision (0-1)
             - matched_phrases: List of relevant phrases found in text
             - reasoning: Explanation of the classification
-            - classification: Full classification result
+            - classification: The "topic" and "condition" scores
 
         Examples:
             >>> classifier = LLMIncidentClassifier()
@@ -293,53 +306,96 @@ class LLMIncidentClassifier:
             >>> 'hatch' in result['matched_phrases'][0].lower()
             True
         """
-        if not text or not isinstance(text, str) or not text.strip():
-            return {
-                "is_hatch_incident": False,
-                "confidence": 0.0,
-                "matched_phrases": [],
-                "reasoning": "Invalid or empty input text",
-                "classification": {},
+        return self.detect_hatch_maloperation_batch([text])[0]
+
+    def detect_hatch_maloperation_batch(
+        self, texts: List[Optional[str]]
+    ) -> List[Dict[str, Any]]:
+        """Detect hatch maloperation in several texts with one model call.
+
+        Each text is scored against ``HATCH_HYPOTHESES`` independently. The
+        hatch score is the lower of the two answers, and a text is a hatch
+        incident when that score reaches ``HATCH_DECISION_SCORE``.
+        ``confidence`` is the confidence in the decision made: the hatch score
+        for an incident, one minus the hatch score otherwise.
+
+        Returns:
+            One ``detect_hatch_maloperation`` result per text, in order. Empty
+            or non-text input and model errors give a negative result with
+            zero confidence.
+        """
+        valid = [
+            index
+            for index, text in enumerate(texts)
+            if isinstance(text, str) and text.strip()
+        ]
+        results = [
+            self._undecided_hatch_result("Invalid or empty input text") for _ in texts
+        ]
+        if not valid:
+            return results
+
+        hypotheses = list(self.HATCH_HYPOTHESES.values())
+        try:
+            outputs = self.classifier(
+                [texts[index] for index in valid],
+                candidate_labels=hypotheses,
+                hypothesis_template="{}",
+                multi_label=True,
+            )
+        except Exception as e:
+            logger.error(f"Hatch detection error: {str(e)}")
+            for index in valid:
+                results[index] = self._undecided_hatch_result(
+                    f"Classification error: {e}"
+                )
+                results[index]["classification"] = {"error": str(e)}
+            return results
+
+        for index, output in zip(valid, outputs):
+            by_hypothesis = dict(zip(output["labels"], output["scores"]))
+            scores = {
+                name: float(by_hypothesis[hypothesis])
+                for name, hypothesis in self.HATCH_HYPOTHESES.items()
             }
+            results[index] = self._hatch_result(texts[index], scores)
+        return results
 
-        # Classify with hatch-specific labels
-        classification = self.classify_incident(text, self.HATCH_LABELS)
+    @staticmethod
+    def _undecided_hatch_result(reasoning: str) -> Dict[str, Any]:
+        return {
+            "is_hatch_incident": False,
+            "confidence": 0.0,
+            "matched_phrases": [],
+            "reasoning": reasoning,
+            "classification": {},
+        }
 
-        # Extract relevant phrases
+    def _hatch_result(self, text: str, scores: Dict[str, float]) -> Dict[str, Any]:
+        """Turn the two answers for one text into a decision with its reason."""
+        hatch_score = min(scores.values())
+        is_hatch_incident = hatch_score >= self.HATCH_DECISION_SCORE
         matched_phrases = self.extract_incident_phrases(text)
-
-        # Determine if it's a hatch incident
-        top_label = classification.get("label", "")
-        confidence = classification.get("confidence", 0.0)
-
-        # Consider it a hatch incident if:
-        # 1. Classification is not 'other incident' AND confidence >= threshold
-        # 2. OR matched phrases contain hatch-related terms with moderate confidence
-        is_hatch_incident = (
-            top_label
-            and top_label != "other incident"
-            and confidence >= self.confidence_threshold
+        detail = (
+            f"about a hatch, door, cover or opening: {scores['topic']:.1%}; "
+            f"not closed or secured: {scores['condition']:.1%}"
         )
-
-        # Generate reasoning
         if is_hatch_incident:
             reasoning = (
-                f"Classified as '{top_label}' with {confidence:.1%} confidence. "
-                f"Found {len(matched_phrases)} relevant phrases in the incident description."
+                f"Hatch incident ({detail}). Found {len(matched_phrases)} "
+                "relevant phrases in the incident description."
             )
         else:
             reasoning = (
-                f"Not identified as hatch incident. "
-                f"Top classification: '{top_label or 'none'}' "
-                f"with {confidence:.1%} confidence (threshold: {self.confidence_threshold:.1%})."
+                f"Not identified as hatch incident ({detail}; both must reach "
+                f"{self.HATCH_DECISION_SCORE:.0%})."
             )
-
         return {
             "is_hatch_incident": is_hatch_incident,
-            "confidence": confidence,
+            "confidence": hatch_score if is_hatch_incident else 1.0 - hatch_score,
             "matched_phrases": matched_phrases,
             "reasoning": reasoning,
-            "classification": classification,
+            "classification": scores,
         }
 
     def extract_incident_phrases(self, text: str) -> List[str]:
@@ -393,14 +449,11 @@ class LLMIncidentClassifier:
         Returns:
             Dictionary with 'label' and 'confidence' keys
         """
-        result = self.detect_hatch_maloperation(text)
+        return self._basic_result(self.detect_hatch_maloperation(text))
 
-        # Map to expected format
-        if result["is_hatch_incident"]:
-            label = "hatch_maloperation"  # or 'positive' or True
-        else:
-            label = "other"  # or 'negative' or False
-
+    @staticmethod
+    def _basic_result(result: Dict[str, Any]) -> Dict[str, Any]:
+        label = "hatch_maloperation" if result["is_hatch_incident"] else "other"
         return {"label": label, "confidence": result["confidence"]}
 
 

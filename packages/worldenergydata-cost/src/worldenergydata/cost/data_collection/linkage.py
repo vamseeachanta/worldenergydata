@@ -16,6 +16,12 @@ rows participate in linkage, and *operator-scope* rows never do) is a
 **caller responsibility**.  The resolver deliberately has no scope knowledge;
 callers must pre-filter inputs via ``disclosure_row_is_linkable()``.
 
+Revised disclosures (issue #344) do not change linkage.  Every version of one
+project disclosure must carry the same operator and project name, so the
+original and its amendments resolve to the same outcome.  Pass current rows
+from ``load_current_effective_disclosure_rows`` when counting links or joining
+amounts; passing history counts one disclosure several times.
+
 No fuzzy matching, aliasing, trimming, or case normalization is performed.
 If a consumer needs stronger keys than exact `(operator, project_name)`, a
 later identifier/uniqueness issue will be required.

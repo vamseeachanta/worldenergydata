@@ -4,7 +4,7 @@
   "last_refresh": null,
   "record_count": null,
   "file_count": 20,
-  "total_size_bytes": 49468,
+  "total_size_bytes": 49874,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -38,8 +38,8 @@
     {
       "name": "LT_RESERVES_DISCOVERY.md",
       "path": "curated/LT_RESERVES_DISCOVERY.md",
-      "size_bytes": 3276,
-      "modified": "2026-07-06"
+      "size_bytes": 3589,
+      "modified": "2026-12-18"
     },
     {
       "name": "SUBSEAIQ_HOSTS.md",
@@ -93,13 +93,13 @@
       "name": "lt_reserves_discovery.csv",
       "path": "curated/lt_reserves_discovery.csv",
       "size_bytes": 3167,
-      "modified": "2026-07-06"
+      "modified": "2026-12-18"
     },
     {
       "name": "lt_reserves_discrepancies.csv",
       "path": "curated/lt_reserves_discrepancies.csv",
-      "size_bytes": 138,
-      "modified": "2026-07-06"
+      "size_bytes": 231,
+      "modified": "2026-12-18"
     },
     {
       "name": "production_facilities.csv.md",

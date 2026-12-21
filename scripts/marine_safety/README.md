@@ -1,5 +1,12 @@
 # Marine Safety Incident Analysis - Usage Guide
 
+> **Synthetic sample data (issue #2344).** The three sample incident files are
+> invented, not real events. They are kept in `data/modules/marine_safety/synthetic/`
+> as `synthetic_*_incidents.csv`, every row carries `data_status = synthetic`, and
+> the report loader and `marine-safety db seed` refuse them. Any count below that
+> comes from them (20, 15 and 30 rows, 65 in all) describes made-up rows, not
+> incidents; do not quote it.
+
 ## Quick Start
 
 Run the marine safety incident analysis with a single bash command:
@@ -191,7 +198,7 @@ INFO: Generating reports...
 Reports generated in: reports/marine_safety/20251022_200205
 
 View the executive summary:
-  file:///mnt/github/workspace-hub/worldenergydata/reports/marine_safety/20251022_200205/executive_summary.html
+  file:///path/to/worldenergydata/reports/marine_safety/20251022_200205/executive_summary.html
 ```
 
 ## For Developers

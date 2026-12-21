@@ -8,9 +8,10 @@ Two public record layouts are supported:
 * BSEE incident investigations (``mv_acc_investigations.txt``): the
   ``ACCIDENT_TYPE`` field is an event type. It gives equipment class and failure
   mode. It gives **no cause**, so the mechanism is always ``not_stated``.
-* PHMSA pipeline accident reports (hazardous liquid): the agency codes a cause
-  category and subcategory. The mechanism is mapped from that coded cause and
-  the source text is kept beside it.
+* PHMSA pipeline incident reports (hazardous liquid, gas transmission and
+  gathering, gas distribution, LNG): the agency codes a cause category and
+  subcategory. The mechanism is mapped from that coded cause and the source text
+  is kept beside it. The item involved is recorded where the report codes it.
 
 Every rule is a regular expression over a named source field, so a reader can
 trace each row of the table to the source text that produced it. A record can
@@ -22,11 +23,13 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import asdict, dataclass
+from functools import partial
 from typing import Iterable, Mapping, Optional
 
 from worldenergydata.safety_analysis.equipment.taxonomy import (
     BASIS_NONE,
     BASIS_SOURCE_CODED,
+    ITEM_OTHER,
     NOT_STATED,
     UNKNOWN,
 )
@@ -49,6 +52,9 @@ COLUMNS = (
     "classification_rule",
     "source_url",
     "retrieved",
+    "item_involved",
+    "item_source_text",
+    "report_url",
 )
 
 
@@ -73,6 +79,9 @@ class EquipmentFailureRow:
     classification_rule: str = ""
     source_url: str = ""
     retrieved: str = ""
+    item_involved: str = NOT_STATED
+    item_source_text: str = ""
+    report_url: str = ""  # BSEE investigation report(s), from the report index
 
     def as_record(self) -> dict:
         return asdict(self)
@@ -176,7 +185,15 @@ def _clean(text: Optional[str]) -> str:
 
 def iso_date(text: str) -> str:
     text = (text or "").strip()
-    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%Y %I:%M %p", "%m/%d/%Y %H:%M"):
+    for fmt in (
+        "%m/%d/%Y",
+        "%Y-%m-%d",
+        "%m/%d/%Y %I:%M %p",
+        "%m/%d/%Y %H:%M",
+        "%m/%d/%Y %H:%M:%S",
+        "%m/%d/%Y %I:%M:%S %p",
+        "%Y-%m-%d %H:%M:%S",
+    ):
         try:
             return dt.datetime.strptime(text, fmt).date().isoformat()
         except ValueError:
@@ -237,21 +254,59 @@ def classify_bsee(
     return rows
 
 
-# --- PHMSA hazardous-liquid accident reports ----------------------------------
-# Column names: the agency flagged file first, then the curated export held in
-# data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/.
+# --- PHMSA pipeline incident reports -------------------------------------------
+# Column names: the agency files first (2010 to present; LNG from 2011), then the
+# curated hazardous liquid export held in
+# data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/. The state column has a
+# different name in each system. Gas distribution and LNG files have no
+# ON_OFF_SHORE column, so their rows carry no onshore or offshore subclass.
 _PHMSA_FIELDS = {
     "id": ("REPORT_NUMBER", "Report Number"),
     "date": ("LOCAL_DATETIME", "Accident Date/Time"),
     "on_off": ("ON_OFF_SHORE", "Pipeline Location"),
-    "state": ("ONSHORE_STATE_ABBREVIATION", "Accident State"),
+    "state": (
+        "ONSHORE_STATE_ABBREVIATION",
+        "LOCATION_STATE_ABBREVIATION",
+        "FACILITY_STATE",
+        "Accident State",
+    ),
     "cause": ("CAUSE", "Cause Category"),
     "cause_detail": ("CAUSE_DETAILS", "Cause Subcategory"),
     "ignite": ("IGNITE_IND", "Liquid Ignition"),
     "explode": ("EXPLODE_IND", "Liquid Explosion"),
     "fatal": ("FATAL", "All Fatalities"),
     "injure": ("INJURE", "All Injuries"),
+    "system_part": ("SYSTEM_PART_INVOLVED",),
+    "item": ("ITEM_INVOLVED",),
+    "offshore_area": ("OFF_AREA_ACCIDENT_TYPE",),
+    "released": ("UNINTENTIONAL_RELEASE",),
 }
+
+# source id -> (event text, True when every report of the system is a release).
+# A gas or LNG incident can be reportable without a release (for example an
+# emergency shutdown), so a release is recorded only from the reported volume.
+_PHMSA_EVENTS = {
+    "phmsa_hazardous_liquid": ("Hazardous liquid pipeline accident report", True),
+    "phmsa_gas_transmission_gathering": (
+        "Gas transmission, gathering or storage incident report",
+        False,
+    ),
+    "phmsa_gas_distribution": ("Gas distribution incident report", False),
+    "phmsa_lng": ("LNG facility incident report", False),
+}
+
+# Words of the agency's cause categories. A category with none of them is kept as
+# "other" and listed in the summary, so a new agency term cannot pass unseen.
+_PHMSA_KNOWN_CAUSE = _rx(
+    r"CORROSION|MATERIAL|WELD|EQUIP|INCORRECT OPERATION|NATURAL FORCE"
+    r"|EXCAVATION|OUTSIDE FORCE|OTHER|UNKNOWN"
+)
+_RISER = _rx(r"\brisers?\b")
+_ITEM_RULES: tuple[tuple[str, re.Pattern], ...] = (
+    ("weld", _rx(r"\bweld")),
+    ("valve", _rx(r"\bvalve")),
+    ("pipe", _rx(r"^pipe\b")),
+)
 
 
 def phmsa_field(record: Mapping[str, str], name: str) -> str:
@@ -292,27 +347,67 @@ def phmsa_mechanism(cause: str, detail: str) -> str:
     return NOT_STATED
 
 
+def phmsa_cause_is_known(cause: str) -> bool:
+    """False for a coded cause category the mechanism map does not name."""
+    return not cause or bool(_PHMSA_KNOWN_CAUSE.search(cause))
+
+
+def phmsa_item(record: Mapping[str, str], source_id: str) -> tuple[str, str]:
+    """Item involved and the source text it comes from.
+
+    A riser is recorded from the item, or from the offshore area of the incident
+    (for example the splash zone of a riser). The system part is kept in the
+    text but never makes a riser, because the agency's offshore pipeline category
+    covers line pipe and risers together. Gas distribution reports code a system
+    part only; a service riser there is not an offshore pipeline riser.
+    """
+    part, item, area = (
+        phmsa_field(record, name) for name in ("system_part", "item", "offshore_area")
+    )
+    text = " / ".join(x for x in (part, item, area) if x)
+    if source_id == "phmsa_gas_distribution":
+        if not part:
+            return NOT_STATED, text
+        return ("service_riser" if _RISER.search(part) else ITEM_OTHER), text
+    if _RISER.search(item) or _RISER.search(area):
+        return "riser", text
+    if not item:
+        return NOT_STATED, text
+    return next((key for key, rx in _ITEM_RULES if rx.search(item)), ITEM_OTHER), text
+
+
 def _truthy(value: str) -> bool:
     return value.strip().upper() in {"YES", "Y", "TRUE", "1"}
 
 
 def _positive(value: str) -> bool:
     try:
-        return float(value) > 0
+        return float(value.replace(",", "")) > 0
     except ValueError:
         return False
 
 
 def classify_phmsa(
-    record: Mapping[str, str], *, source_url: str = "", retrieved: str = ""
+    record: Mapping[str, str],
+    *,
+    source_url: str = "",
+    retrieved: str = "",
+    source_id: str = "phmsa_hazardous_liquid",
 ) -> list[EquipmentFailureRow]:
-    """Row for one PHMSA hazardous-liquid accident report (always pipeline)."""
+    """Row for one PHMSA incident report of any system (always pipeline).
+
+    ``pollution`` marks a hazardous liquid release. The gas files have no
+    pollution field, so their rows leave it false.
+    """
+    event_text, always_release = _PHMSA_EVENTS[source_id]
     rid = phmsa_field(record, "id")
     if not rid:
         return []
     cause, detail = phmsa_field(record, "cause"), phmsa_field(record, "cause_detail")
     mechanism = phmsa_mechanism(cause, detail)
-    modes = {"loss_of_containment"}  # every accident report is a release
+    modes = set()
+    if always_release or _positive(phmsa_field(record, "released")):
+        modes.add("loss_of_containment")
     if _truthy(phmsa_field(record, "ignite")):
         modes.add("fire")
     if _truthy(phmsa_field(record, "explode")):
@@ -320,16 +415,17 @@ def classify_phmsa(
     on_off = phmsa_field(record, "on_off").upper()
     sub = on_off.lower() if on_off in {"ONSHORE", "OFFSHORE"} else NOT_STATED
     coded = " / ".join(x for x in (cause, detail) if x)
+    item, item_text = phmsa_item(record, source_id)
     return [
         EquipmentFailureRow(
             equipment_class="pipeline",
             equipment_subclass=sub,
-            source_id="phmsa_hazardous_liquid",
+            source_id=source_id,
             source_record_id=rid,
             date=iso_date(phmsa_field(record, "date")),
             location="offshore" if sub == "offshore" else phmsa_field(record, "state"),
-            event_text="Hazardous liquid pipeline accident report",
-            failure_modes=";".join(sorted(modes)),
+            event_text=event_text,
+            failure_modes=";".join(sorted(modes)) or "not_classified",
             mechanism=mechanism,
             mechanism_basis=(
                 BASIS_SOURCE_CODED if mechanism != NOT_STATED else BASIS_NONE
@@ -337,17 +433,19 @@ def classify_phmsa(
             mechanism_source_text=coded,
             fatality=_positive(phmsa_field(record, "fatal")),
             injury=_positive(phmsa_field(record, "injure")),
-            pollution=True,
+            pollution=always_release,
             classification_rule="PHMSA accident report; cause from coded field",
             source_url=source_url,
             retrieved=retrieved,
+            item_involved=item,
+            item_source_text=item_text,
         )
     ]
 
 
 CLASSIFIERS = {
     "bsee_incident_investigations": classify_bsee,
-    "phmsa_hazardous_liquid": classify_phmsa,
+    **{key: partial(classify_phmsa, source_id=key) for key in _PHMSA_EVENTS},
 }
 
 

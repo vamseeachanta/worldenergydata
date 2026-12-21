@@ -128,3 +128,622 @@ cases:
     consequences:
       - statement: No injury or pollution was recorded; the cost was 5.75 million US dollars
         page: 4
+  - id: riser-2025-vk915-scr-vessel-contact
+    equipment_class: riser
+    equipment_subclass: scr
+    date: "2025-05-04"
+    location: Viosca Knoll block 915, US Gulf of Mexico
+    area_block: VK 915
+    facility_type: Tension-leg platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of America Region
+    title: Accident Investigation Report, Viosca Knoll block 915, 4 May 2025
+    report_ref: district investigation, approved 22 September 2025
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 70e5910a870946e141e6041c8bddd6b18bad3071ec3632b6e4169f2367a53312
+    what_failed:
+      statement: A supply boat struck the platform and damaged an 8-inch steel catenary riser and its internal gas lift tubing, a second steel catenary riser and a section of firewater piping
+      page: 4
+    failure_modes: [collision]
+    mechanism: outside_force
+    cause_statements:
+      - statement: The vessel hit the platform because its captain was preparing paperwork for a drift test and was not paying attention to navigation
+        page: 3
+      - statement: Bridge procedures were not followed; the second captain was allowed to leave the bridge while the vessel was under way
+        page: 4
+    lessons:
+      - statement: The district recommended a safety alert that reaches the crews of vessels serving the facilities, not only the facility operators
+        page: 4
+    consequences:
+      - statement: No injury and no pollution were reported
+        page: 2
+      - statement: Property damage was estimated at 10 million US dollars
+        page: 4
+  - id: riser-2019-gc243-adapter-compression
+    equipment_class: riser
+    equipment_subclass: drilling_riser
+    date: "2019-01-14"
+    location: Green Canyon block 243, US Gulf of Mexico
+    area_block: GC 243
+    facility_type: Floating drilling rig
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Accident Investigation Report, Green Canyon block 243, 14 January 2019
+    report_ref: district investigation, approved 30 May 2019
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 3f624189799ca0db1896fb3e6028b67737f1563536f592ec2df7943416286f4f
+    what_failed:
+      statement: The riser adapter ruptured when the wellhead connector was opened and the blowout preventer stack tilted; about 17 hours later it parted and the stack fell to the seafloor
+      page: 2
+    failure_modes: [structural_damage, dropped_object]
+    mechanism: overload
+    cause_statements:
+      - statement: Riser tension was reduced so far that the riser went into compression, which put high stress on the adapter when the connector opened
+        page: 3
+      - statement: Contributing cause, the procedure gave no specific set-down weight and no safe operating limits had been set
+        page: 3
+    ruled_out:
+      - statement: Earlier degradation of the riser adapter, of which inspection found none
+        page: 3
+    lessons:
+      - statement: The district recommended a safety alert to raise awareness of proper rig procedures when disconnecting
+        page: 4
+    consequences:
+      - statement: The well had been plugged beforehand and no pollution was attributed to the event
+        page: 2
+      - statement: Damage was estimated at 13 million US dollars
+        page: 3
+  - id: riser-2017-gc680-buoyancy-can-corrosion
+    equipment_class: riser
+    equipment_subclass: production_riser
+    date: "2017-12-27"
+    location: Green Canyon block 680, US Gulf of Mexico
+    area_block: GC 680
+    facility_type: Spar
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Accident Investigation Report, Green Canyon block 680, 27 December 2017
+    report_ref: district investigation, approved 17 May 2018
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 7217b31cd6c3429ab40ff5d8f29608975b22ee4663516487c264b9c44bacee15
+    what_failed:
+      statement: Two chambers of the buoyancy can that tensions a production riser lost their gas and flooded; the riser and its dry tree dropped, first by three to four feet and four days later by 28 feet
+      page: 2
+    failure_modes: [structural_damage]
+    mechanism: corrosion
+    cause_statements:
+      - statement: The most likely cause was severe corrosion of the lines that fill the buoyancy can with gas
+        page: 2
+      - statement: The violation record cites inadequate inspection and monitoring of the lines
+        page: 3
+      - statement: The same record cites too little protective coating on the field welds of the lines
+        page: 4
+    consequences:
+      - statement: Wellheads, deck grating and beams were damaged, at an estimated cost of 4.7 million US dollars
+        page: 3
+  - id: riser-2017-mc209-jumper-internal-corrosion
+    equipment_class: riser
+    equipment_subclass: flowline_jumper
+    date: "2017-10-11"
+    location: Mississippi Canyon block 209, US Gulf of Mexico
+    area_block: MC 209
+    facility_type: Subsea well tied back to a semi-submersible production facility
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE)
+    title: Panel Report 2019-002, flowline jumper failure, Mississippi Canyon block 209, 11 October 2017
+    report_ref: panel report dated 30 December 2019
+    url: https://www.bsee.gov/panel-investigation/investigation-of-october-11-2017-flowline-jumper-failure-lease-ocs-g-24055
+    retrieved: "2026-12-19"
+    sha256: 4274c8fdfef9e5da61dfccef24ffa56e570cdb6799540fdcd129518002720182
+    what_failed:
+      statement: The subsea jumper joining the wellhead to the pipeline end termination fractured immediately downstream of the flange of a multiphase flow meter
+      page: 10
+    failure_modes: [loss_of_containment]
+    mechanism: corrosion_internal
+    cause_statements:
+      - statement: The failure resulted from internal corrosion in the jumper together with mechanical stress from movement of the pipeline and its end termination
+        page: 17
+      - statement: Analysis of the recovered jumper concluded that carbonic acid corrosion was the main cause of the metal loss
+        page: 13
+      - statement: Contributing factor, the end termination moved out of its design location and put excess stress on the jumper; the operator attributed the movement to thermal walking of the pipeline
+        page: 10
+    lessons:
+      - statement: Operators should check that flowline components tolerate the added load from thermal expansion or other movement
+        page: 18
+      - statement: Operators should confirm that flowline component materials have adequate resistance to corrosion
+        page: 18
+      - statement: Control room operators should be trained to give more weight to a possible loss of flowline integrity during start-up
+        page: 19
+    consequences:
+      - statement: An estimated 16,000 barrels of oil were released
+        page: 17
+  - id: riser-2021-mc809-hurricane-parting
+    equipment_class: riser
+    equipment_subclass: drilling_riser
+    date: "2021-08-29"
+    location: Mississippi Canyon block 809, US Gulf of Mexico
+    area_block: MC 809
+    facility_type: Drillship
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Accident Investigation Report, Mississippi Canyon block 809, 29 August 2021
+    report_ref: district investigation, approved 8 December 2021
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 74265e90918f672f3f1c26d3404144efb8904c1280e5ff39642336f026310b7b
+    what_failed:
+      statement: A marine riser hanging from a drillship in a hurricane broke just below the rotary; about 11 riser joints and the lower marine riser package fell to the seafloor
+      page: 7
+    failure_modes: [structural_damage, dropped_object]
+    mechanism: natural_force
+    cause_statements:
+      - statement: The drillship manoeuvred through hurricane winds and high seas with 12 riser joints and the lower marine riser package still hanging below it
+        page: 7
+      - statement: Contributing cause, planning was inadequate, so the crew could not pull the riser in time to avoid the storm
+        page: 7
+      - statement: Contributing cause, torque wrench breakdowns and stuck riser bolts delayed the recovery of the riser
+        page: 7
+    lessons:
+      - statement: The district recommended that the regulator and the coast guard draft a safety alert
+        page: 8
+    consequences:
+      - statement: About 3,700 gallons of miscellaneous oil were spilled and one lost-time injury was reported
+        page: 7
+  - id: riser-2021-ac815-power-loss-disconnect
+    equipment_class: riser
+    equipment_subclass: drilling_riser
+    date: "2021-07-17"
+    location: Alaminos Canyon block 815, US Gulf of Mexico
+    area_block: AC 815
+    facility_type: Dynamically positioned drillship
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Accident Investigation Report, Alaminos Canyon block 815, 17 July 2021
+    report_ref: district investigation, approved 12 January 2022
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 2102de410c2f4b726c1ae674db95ac2f061b0ef4b8e5e330390d221e9a06075e
+    what_failed:
+      statement: The drillship lost all power and drifted; the lower marine riser package was disconnected in an emergency, then dragged along the seafloor for about 320 feet while suspended on the riser
+      page: 2
+    failure_modes: [unplanned_disconnect, loss_of_station]
+    mechanism: material_weld_or_equipment_failure
+    cause_statements:
+      - statement: The power loss followed the failure of a transformer, which sent high voltage to ground and tripped the low-voltage breaker open
+        page: 3
+      - statement: Contributing cause, the power distribution system did not monitor the breaker position, so the crew had to find the open breaker by eye
+        page: 3
+    lessons:
+      - statement: The drilling contractor will improve the power distribution system so that it monitors whether the low-voltage breakers are open or closed
+        page: 3
+    consequences:
+      - statement: There was no injury or pollution
+        page: 2
+      - statement: Transformers and riser package connectors were damaged, at an estimated cost of 2.15 million US dollars
+        page: 3
+  - id: riser-2022-mc778-touchdown-connector-leak
+    equipment_class: riser
+    equipment_subclass: production_riser
+    date: "2022-06-08"
+    location: Mississippi Canyon block 778, US Gulf of Mexico
+    area_block: MC 778
+    facility_type: Production platform (type not stated)
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Accident Investigation Report, Mississippi Canyon block 778, 8 June 2022
+    report_ref: district investigation, approved 11 February 2023
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: 4ec3724a0486cb00aba5d1cf68e792a8a23c412647134af280b00bdd01513993
+    what_failed:
+      statement: The connector that joins a riser to its pipeline end termination at the touchdown point leaked oil on the seafloor
+      page: 2
+    failure_modes: [loss_of_containment]
+    mechanism: material_weld_or_equipment_failure
+    cause_statements:
+      - statement: The probable cause recorded is an equipment failure related to the design and the wear of the sealing equipment
+        page: 3
+      - statement: A design flaw, improper installation or manufacturing defects could have caused the connector to fail; the root cause was still open
+        page: 3
+    consequences:
+      - statement: The release was estimated at 12.8 to 128.1 gallons of oil
+        page: 2
+      - statement: The subsea leak detection system was active but could not detect a release this small
+        page: 3
+  - id: riser-2016-gc248-jumper-overload
+    equipment_class: riser
+    equipment_subclass: flowline_jumper
+    date: "2016-05-11"
+    location: Green Canyon block 248, US Gulf of Mexico
+    area_block: GC 248
+    facility_type: Subsea well tied back to a tension-leg platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE)
+    title: Panel Report 2018-001, subsea jumper leak, Green Canyon block 248, 11 May 2016
+    report_ref: panel report dated 9 March 2018
+    url: https://www.bsee.gov/panel-investigation/investigation-of-the-may-11-2016-subsea-jumper-leak-on-a-platform-operated-by
+    retrieved: "2026-12-19"
+    sha256: d53c4b55ec0145d5a7921a24f6b0383308cd9f3b8a2eda4afbbc343c2bcaeb2d
+    what_failed:
+      statement: The load limiting joint of a subsea well jumper fractured and leaked
+      page: 5
+    failure_modes: [loss_of_containment]
+    mechanism: overload
+    cause_statements:
+      - statement: The joint failed by ductile tensile overload, caused by burial of the jumper and the sled it connects to, a load the jumper design did not include
+        page: 5
+      - statement: Thermal expansion when the well was returned to service most likely triggered the failure
+        page: 6
+      - statement: The operator's burial risk assessment missed the load limiting joint because the drawings used did not show it
+        page: 6
+    ruled_out:
+      - statement: Manufacturing defects or anomalies in the jumper line and joint, of which testing found none
+        page: 15
+    consequences:
+      - statement: The estimated release was 1,926 barrels of oil
+        page: 5
+  - id: riser-2020-gc40-jumper-stud-embrittlement
+    equipment_class: riser
+    equipment_subclass: flowline_jumper
+    date: "2020-07-25"
+    location: Green Canyon block 40, US Gulf of Mexico
+    area_block: GC 40
+    facility_type: Subsea well tied back to a host platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE)
+    title: Panel Report 2023-001, flowline jumper failure, Green Canyon block 40, 25 July 2020
+    report_ref: panel report dated 15 February 2023
+    url: https://www.bsee.gov/panel-investigation/bsee-panel-investigation-final-report-gc40
+    retrieved: "2026-12-19"
+    sha256: 195e2e1d458b4165f9205eb55b8089858a01ae7c4f421a99e913fa5e15dd1419
+    what_failed:
+      statement: A flanged connection on a subsea well jumper leaked after four of its eight studs fractured, less than 40 days into service
+      page: 7
+    failure_modes: [loss_of_containment]
+    mechanism: hydrogen_embrittlement
+    cause_statements:
+      - statement: The nickel alloy studs fractured by hydrogen embrittlement; their heat treatment left them susceptible when used subsea under cathodic protection
+        page: 49
+      - statement: The procurement documents did not call for studs that met the industry standard for age-hardened nickel alloys
+        page: 8
+    lessons:
+      - statement: A metallurgist with industry knowledge should confirm that subsea fasteners are fit for service and not prone to environmental cracking
+        page: 8
+      - statement: Significant subsea pressure drops should be investigated as possible leaks even while the pressure is above that of the surrounding sea
+        page: 8
+    consequences:
+      - statement: About 479 barrels of oil were released
+        page: 7
+  - id: pipeline-2021-san-pedro-bay-anchor-strike
+    equipment_class: pipeline
+    equipment_subclass: offshore
+    date: "2021-10-01"
+    location: San Pedro Bay, offshore California
+    facility_type: Offshore crude oil pipeline
+    authority: US National Transportation Safety Board (NTSB)
+    title: Marine investigation report, anchor strike of an underwater pipeline and crude oil release, 1 October 2021
+    report_ref: MIR-24-01, 2 January 2024
+    url: https://www.ntsb.gov/investigations/AccidentReports/Reports/MIR2401.pdf
+    retrieved: "2026-12-19"
+    sha256: d5eb25a4447cdf21c7171a1e429e10562160e9a5ecb53804358cad6e45579841
+    what_failed:
+      statement: The pipeline cracked along its top in a section that dragging ship anchors had displaced months earlier
+      page: 9
+    failure_modes: [loss_of_containment]
+    mechanism: outside_force
+    cause_statements:
+      - statement: Two containerships dragged anchor in high winds and seas and struck the pipeline, because anchorage positions had been set close to it
+        page: 99
+      - statement: Contributing cause, the damage was not detected, so fatigue cracks started and grew until the pipeline leaked
+        page: 99
+      - statement: Contributing to the volume released, the pipeline controllers were not trained well enough to respond correctly to the leak alarms
+        page: 99
+    ruled_out:
+      - statement: The as-manufactured condition of the pipeline material and overpressure of the pipeline
+        page: 97
+    lessons:
+      - statement: Vessel traffic services should notify pipeline operators after a possible incursion on a submerged pipeline
+        page: 100
+      - statement: Anchorages in the bay should be rearranged to increase the margin between anchored ships and pipelines
+        page: 100
+    consequences:
+      - statement: An estimated 588 barrels of oil leaked, and damage including clean-up was estimated at 160 million US dollars
+        page: 9
+  - id: pipeline-2007-mp288-corrosion-holes
+    equipment_class: pipeline
+    equipment_subclass: offshore
+    date: "2007-06-23"
+    location: Main Pass block 288, US Gulf of Mexico
+    area_block: MP 288
+    facility_type: Offshore oil pipeline between two fixed platforms
+    authority: US Minerals Management Service (now BSEE), Gulf of Mexico Region
+    title: Investigation of Pipeline Leak, Main Pass block 288, 23 June 2007
+    report_ref: OCS Report MMS 2008-056, November 2008
+    url: https://www.bsee.gov/sites/bsee.gov/files/reports/pipelines/2008-056-pdf.pdf
+    retrieved: "2026-12-19"
+    sha256: edb018e1d88c2994b50eddf87a39f5e859bc8d41567b5f60e47649484d1f6232
+    what_failed:
+      statement: A 4.5-inch oil pipeline had four corrosion holes within a length of 100 feet
+      page: 13
+    failure_modes: [loss_of_containment]
+    mechanism: corrosion
+    cause_statements:
+      - statement: Cathodic protection had stayed below the minimum needed to protect the pipeline for at least six months, and its failure led to the corrosion
+        page: 13
+      - statement: The operator did not act in time on measurements that showed the protection was too low
+        page: 13
+    lessons:
+      - statement: The panel recommended that the regulator review how it tracks and follows up late annual cathodic protection measurements
+        page: 14
+    consequences:
+      - statement: An estimated 187 barrels of crude oil were released
+        page: 13
+  - id: pipeline-2006-west-cote-blanche-spud-strike
+    equipment_class: pipeline
+    date: "2006-10-12"
+    location: West Cote Blanche Bay, Louisiana
+    facility_type: Buried high-pressure natural gas pipeline in an inland bay
+    authority: US National Transportation Safety Board (NTSB)
+    title: Marine accident report, fire aboard a construction barge after a pipeline rupture, 12 October 2006
+    report_ref: NTSB/MAR-07/01, adopted 14 June 2007
+    url: https://www.ntsb.gov/investigations/AccidentReports/Reports/MAR0701.pdf
+    retrieved: "2026-12-19"
+    sha256: f5a4683ba4c37443d063ffe8896154667eefc61da01797f7781dce01316ee297
+    what_failed:
+      statement: A buried gas pipeline ruptured when a 5-ton steel mooring spud dropped from a barge under way and struck it
+      page: 8
+    failure_modes: [loss_of_containment, fire]
+    mechanism: outside_force
+    cause_statements:
+      - statement: The construction company did not require its crews to pin the spuds on its barges, so a spud released suddenly and ruptured the pipeline
+        page: 50
+      - statement: Contributing cause, neither the boat rental firm nor the master of the towing vessel made sure that the spuds were pinned before getting under way
+        page: 50
+    ruled_out:
+      - statement: Weather, drug or alcohol use, and fatigue
+        page: 50
+    lessons:
+      - statement: Barge crews should be trained, at the start and at intervals, to fit the securing pins before a barge moves between sites
+        page: 51
+    consequences:
+      - statement: The gas ignited; the towing vessel's master and four barge workers were killed and one barge worker is listed as missing
+        page: 8
+  - id: jackup-2011-bay-of-campeche-leg-failure
+    equipment_class: jack_up
+    date: "2011-09-08"
+    location: Bay of Campeche, Gulf of Mexico
+    facility_type: Liftboat, elevated on location
+    authority: US National Transportation Safety Board (NTSB)
+    title: Marine accident report, abandonment of a weather-damaged liftboat, 8 September 2011
+    report_ref: NTSB/MAR-13/01, adopted 9 April 2013
+    url: https://www.ntsb.gov/investigations/AccidentReports/Reports/MAR1301.pdf
+    retrieved: "2026-12-19"
+    sha256: 28f9afedad3be2c0b21692097ded10e51e0bf8399ac8c7215150e9e225d194f8
+    what_failed:
+      statement: The stern jacking leg failed in hurricane-force conditions while the liftboat was elevated, and the vessel listed
+      page: 7
+    failure_modes: [structural_damage]
+    mechanism: overload
+    cause_statements:
+      - statement: The leg likely failed because wave forces on the hull and the weight of water on deck together exceeded its strength
+        page: 45
+      - statement: The owner and the charterer did not plan adequately for a rapidly developing low-pressure weather system
+        page: 45
+    ruled_out:
+      - statement: Any mechanical fault in the vessel before the storm arrived
+        page: 45
+    lessons:
+      - statement: Weather plans should cover surface low-pressure systems, nontropical storms and the operating limits of the vessel
+        page: 47
+    consequences:
+      - statement: Four of the ten people on board died and six were seriously injured
+        page: 7
+      - statement: Damage to the vessel was estimated at 1.5 million US dollars
+        page: 7
+  - id: jackup-2021-port-fourchon-capsize
+    equipment_class: jack_up
+    date: "2021-04-13"
+    location: About 7 miles off Port Fourchon, Louisiana
+    facility_type: Liftboat, afloat and under way
+    authority: US National Transportation Safety Board (NTSB)
+    title: Marine investigation report, capsizing of a liftboat, 13 April 2021
+    report_ref: MIR-22/26, adopted 18 October 2022
+    url: https://www.ntsb.gov/investigations/AccidentReports/Reports/MIR2226.pdf
+    retrieved: "2026-12-19"
+    sha256: 2bac4c9ef5c39aa8ff53f5a8dd64a8e2567e85b08edb77d0a35cc336c99e66a2
+    what_failed:
+      statement: The liftboat lost stability and capsized in a severe thunderstorm
+      page: 11
+    failure_modes: [structural_damage]
+    mechanism: natural_force
+    cause_statements:
+      - statement: Thunderstorm winds above the operating wind limit of the vessel struck it and caused a loss of stability
+        page: 114
+      - statement: Trim by the stern, a turn to port, a cargo shift and movement of the legs may have contributed
+        page: 113
+    lessons:
+      - statement: The regulator should require greater stability for newly built restricted-service liftboats
+        page: 115
+      - statement: Operators should stop afloat operations of restricted-service liftboats when a special marine warning covers the planned route
+        page: 115
+    consequences:
+      - statement: Six people died, seven were never found and are presumed dead, and the vessel was a total constructive loss
+        page: 11
+  - id: lifting-2011-hi-a557-boom-hoist-rope
+    equipment_class: lifting_rigging
+    date: "2011-08-16"
+    location: High Island block A-557, US Gulf of Mexico
+    area_block: HI A557
+    facility_type: Fixed production platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Gulf of Mexico Region
+    title: Boom hoist wire rope failure, High Island block A-557, 16 August 2011
+    report_ref: OCS Report BSEE 2013-01, January 2013
+    url: https://www.bsee.gov/panel-investigation/boom-hoist-wire-rope-line-failure-results-in-fatality-high-island-area-block
+    retrieved: "2026-12-19"
+    sha256: a31ba6242a7c78b0cdf913cd3f6f3e1f2e776003542d655e62af6584c0a5ae80
+    what_failed:
+      statement: The boom hoist wire rope of the platform crane parted during a lift of about 118 percent of rated capacity; the load dropped and the boom fell and broke into three sections
+      page: 63
+    failure_modes: [lifting_event, dropped_object, structural_damage]
+    mechanism: corrosion
+    cause_statements:
+      - statement: Internal and external corrosion had weakened the wire rope, which was over four years old
+        page: 63
+      - statement: Other equipment near the lift caused the rigger to stand in the path of the falling boom
+        page: 64
+      - statement: Probable contributing cause, the rope lacked internal lubrication
+        page: 64
+    lessons:
+      - statement: Operators should check third-party crane inspections and remove heavy grease so that the rope can be examined inside and out
+        page: 66
+      - statement: Operators should consider moving obstructing equipment before a lift
+        page: 66
+    consequences:
+      - statement: One rigger was killed
+        page: 9
+  - id: lifting-2009-mp30-modified-lift-connection
+    equipment_class: lifting_rigging
+    date: "2009-03-07"
+    location: Main Pass block 30, US Gulf of Mexico
+    area_block: MP 30
+    facility_type: Jack-up drilling rig
+    authority: US Minerals Management Service (now BSEE), Gulf of Mexico Region
+    title: Investigation of Fatality from Falling Load, Main Pass block 30, 7 March 2009
+    report_ref: OCS Report MMS 2009-042, July 2009
+    url: https://www.bsee.gov/panel-investigation/investigation-of-fatality-from-falling-load-main-pass-block-30-well-no-a-14
+    retrieved: "2026-12-19"
+    sha256: d10324074a861ca0d1f3420def367185bb8dd98cecb93a10fc00f541c14db0ee
+    what_failed:
+      statement: A lift connection made from a modified hammer union broke just above the weld of its bale, and the hose assembly being hoisted fell
+      page: 30
+    failure_modes: [lifting_event, dropped_object]
+    mechanism: material_weld_or_equipment_failure
+    cause_statements:
+      - statement: The cause was the use of a modified hammer union as a lift connection, which the contractor's own policy did not allow
+        page: 30
+      - statement: Contributing cause, the contractor's equipment inspection programme was not properly carried out or monitored
+        page: 31
+    lessons:
+      - statement: Lifting equipment that is homemade or not certified should be taken out of service at once and reported to management
+        page: 35
+    consequences:
+      - statement: One worker was killed and another was injured
+        page: 30
+  - id: wellhead-2008-pl10-ring-gasket
+    equipment_class: wellhead_conductor
+    date: "2008-02-14"
+    location: South Pelto block 10, US Gulf of Mexico
+    area_block: PL 10
+    facility_type: Fixed platform well under wireline work
+    authority: US Minerals Management Service (now BSEE), Gulf of Mexico Region
+    title: Investigation of Loss of Well Control, South Pelto block 10, 14 February 2008
+    report_ref: OCS Report MMS 2008-054, November 2008
+    url: https://www.bsee.gov/sites/bsee.gov/files/reports/air-quality/2008-054-pdf.pdf
+    retrieved: "2026-12-19"
+    sha256: 49b05c3d7488d4f801b9b074f8ee8c13983a87de95f447072a73a40585c01096
+    what_failed:
+      statement: The ring gasket between the tree's master valve and its adapter failed and released gas
+      page: 14
+    failure_modes: [loss_of_well_control, loss_of_containment]
+    mechanism: corrosion
+    cause_statements:
+      - statement: Corrosion of the ring gasket led to its loss of mechanical integrity
+        page: 14
+      - statement: Contributing factor, an acid job done to reduce scale likely sped up the failure of the gasket
+        page: 14
+      - statement: Contributing factor to the duration, the subsurface safety valve leaked and could not close properly
+        page: 14
+    ruled_out:
+      - statement: Sustained pressure on the production casing
+        page: 15
+    lessons:
+      - statement: Operators should review their policy on acid operations, especially where the subsurface safety valve does not work properly
+        page: 16
+      - statement: Operators should trace the history of ring gaskets or establish their condition before further operations
+        page: 16
+    consequences:
+      - statement: The platform was evacuated without injury, and the well was secured on 17 February 2008
+        page: 5
+  - id: conductor-2026-mu85-conductor-drop
+    equipment_class: wellhead_conductor
+    date: "2026-05-17"
+    location: Mustang Island block 85, US Gulf of Mexico
+    area_block: MU 85
+    facility_type: Fixed platform under decommissioning
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE)
+    title: Accident Investigation Report, Mustang Island block 85, 17 May 2026
+    report_ref: district investigation, form issued 24 July 2026 (approval date blank)
+    url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+    retrieved: "2026-12-19"
+    sha256: e383242814dc4be7fc1bc4cf73a990339682a614fb66be822d622aeff6cf25da
+    what_failed:
+      statement: A 30-inch conductor being pulled slipped through the stationary slips that held it and fell about 100 feet to the seafloor
+      page: 3
+    failure_modes: [dropped_object, lifting_event]
+    mechanism: corrosion
+    cause_statements:
+      - statement: Corrosion had weakened the top of the conductor, which could not sustain the force of the slips
+        page: 4
+      - statement: Wall loss, mostly on one quarter of the section near the top, let the pipe deflect out of shape so that the slips lost their grip
+        page: 4
+    lessons:
+      - statement: Well and slot casings should be checked for corrosion before they are pulled, with extra securing methods or removal in sections
+        page: 4
+    consequences:
+      - statement: The crane's auxiliary line parted and its headache ball fell into the work basket close to three workers; there was no injury or pollution
+        page: 2
+  - id: topsides-2012-sm6524-sour-gas-reducer
+    equipment_class: fpso_topsides
+    date: "2012-02-23"
+    location: Santa Maria Basin block 6524, offshore California
+    area_block: SM 6524
+    facility_type: Fixed production platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE), Pacific Region
+    title: Investigation of H2S Gas Release, Santa Maria Basin block 6524, 23 February 2012
+    report_ref: OCS Report BSEE 2012-104
+    url: https://www.bsee.gov/sites/bsee.gov/files/reports/incident-and-investigations/investigation-of-h2s-gas-release-bsee-2012-104.pdf
+    retrieved: "2026-12-19"
+    sha256: 41ab92899817d1b7707a18f639eae8c311c9ec0745dbcbedcca64b2228b10d64
+    what_failed:
+      statement: The blowdown line of a gas scrubber failed near a weld, on the 8-inch side of a reducer, and released sour gas
+      page: 3
+    failure_modes: [loss_of_containment]
+    mechanism: corrosion_internal
+    cause_statements:
+      - statement: Elemental sulfur in contact with the steel, where deposits could build up, accelerated the corrosion
+        page: 7
+      - statement: Oxygen contamination of the wet sour gas stream formed the sulfur
+        page: 7
+      - statement: Contributing factor, the shape of the reducer gave low flow in the area that failed
+        page: 8
+    lessons:
+      - statement: Piping that may hold still, wet sulfur inside should be examined by radiography every five years
+        page: 8
+      - statement: Flanges and reducers are hard to examine by ordinary ultrasonic methods because of the pipe shape and the welds
+        page: 8
+    consequences:
+      - statement: Detectors shut the platform down and no one was injured
+        page: 3
+  - id: topsides-2016-gi115-heater-treater-fire
+    equipment_class: fpso_topsides
+    date: "2016-11-12"
+    location: Grand Isle block 115, US Gulf of Mexico
+    area_block: GI 115
+    facility_type: Fixed production platform
+    authority: US Bureau of Safety and Environmental Enforcement (BSEE)
+    title: Panel Report 2018-002, fire with multiple injuries, Grand Isle block 115, 12 November 2016
+    report_ref: panel report dated 29 August 2018
+    url: https://www.bsee.gov/panel-investigation/investigation-of-november-12-2016-fire-with-multiple-injuries-lease-ocs-30206
+    retrieved: "2026-12-19"
+    sha256: 1f2e6bcfb133f1ffca07cc793db6856cccdc3490c893e114f501fa5c554ec817
+    what_failed:
+      statement: Flammable gas released from an open oil tank hatch reached the fire tube of a heater treater and ignited
+      page: 52
+    failure_modes: [fire, loss_of_containment]
+    mechanism: incorrect_operation
+    cause_statements:
+      - statement: Indirect cause, personnel did not do enough to control the hazards; turning off the burners first would likely have removed the source of ignition
+        page: 53
+      - statement: Indirect cause, engineering controls were lacking; a closed path into the oil tanks would have avoided opening the hatch
+        page: 53
+      - statement: Indirect cause, the gap in the flange between the flame arrestor and the heater treater was likely the result of improper installation or assembly
+        page: 53
+      - statement: The flame probably spread through a gap in the flange between the flame arrestor housing and the heater treater
+        page: 52
+    consequences:
+      - statement: Three operators suffered first and second degree burns
+        page: 7

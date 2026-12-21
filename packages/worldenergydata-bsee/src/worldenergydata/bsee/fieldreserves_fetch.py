@@ -15,7 +15,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 BASE = "https://www.data.boem.gov"
-VINTAGE_LISTING = f"{BASE}/Main/HtmlPage.aspx?page=estimated2023"
+# Archive and member names change between vintages: check the new listing first.
+VINTAGE = 2024
+VINTAGE_LISTING = f"{BASE}/Main/HtmlPage.aspx?page=estimated{VINTAGE}"
 FAMILY_LISTING = f"{BASE}/Main/FieldReserves.aspx"
 TERMS_URL = f"{BASE}/Main/HtmlPage.aspx?page=Disclaimer"
 MASTER_DEFINITION = f"{BASE}/Main/HtmlPage.aspx?page=fieldNames2"
@@ -24,8 +26,8 @@ USER_AGENT = (
     "WorldEnergyData FieldReserves (https://github.com/vamseeachanta/worldenergydata)"
 )
 FILES = (
-    "2023 FldMoPro.zip",
-    "2023 Hist.zip",
+    f"{VINTAGE} FldMoProd.zip",
+    f"{VINTAGE} Hist.zip",
     "mastproddelimit.zip",
     "appendbdelimit.zip",
 )
@@ -109,6 +111,11 @@ def retrieval_input(
         "payload_size_bytes": len(payload),
     }
     if http_status is not None:
+        # RFC 9110 section 15: status codes are three-digit integers 100 to 599.
+        if isinstance(http_status, bool) or not isinstance(http_status, int) or not (
+            100 <= http_status <= 599
+        ):
+            raise ValueError(f"http_status must be 100 to 599, got {http_status}")
         item["http_status"] = http_status
     return item
 
@@ -179,11 +186,15 @@ def _write_provenance(cache_root: Path, inputs: list[dict]) -> Path:
         "terms": DISCLAIMER,
     }
     (cache_root / "recorded_inputs.json").write_text(
-        json.dumps(recorded, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(recorded, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     manifest = cache_root / "manifest.json"
     manifest.write_text(
-        manifest_from_inputs(inputs, terms=DISCLAIMER), encoding="utf-8"
+        manifest_from_inputs(inputs, terms=DISCLAIMER),
+        encoding="utf-8",
+        newline="\n",
     )
     return manifest
 

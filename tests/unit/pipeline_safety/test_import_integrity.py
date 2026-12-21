@@ -66,19 +66,23 @@ def test_persistence_preserves_unknown_counts():
     Base.metadata.create_all(engine)
     with Session(engine) as db_session:
         importer = imp.PHMSAImporter(db_session, ".")
-        importer._persist(
-            {
-                "report_number": "SYNTHETIC",
-                "report_type": "gas_transmission",
-                "operator_name": "synthetic",
-                "incident_date": datetime(2020, 1, 1),
-            }
+        importer._persist_batch(
+            [
+                {
+                    "report_number": "SYNTHETIC",
+                    "report_type": "gas_transmission",
+                    "operator_name": "synthetic",
+                    "incident_date": datetime(2020, 1, 1),
+                }
+            ]
         )
         db_session.commit()
         row = db_session.query(PipelineIncident).one()
         assert row.fatalities is None
         assert row.injuries is None
-        assert importer._is_duplicate("SYNTHETIC")
+        assert importer._existing_report_numbers({"SYNTHETIC", "OTHER"}) == {
+            "SYNTHETIC"
+        }
 
 
 def test_import_loop_counts_parse_error_and_reports_schema(monkeypatch, tmp_path):
@@ -97,7 +101,7 @@ def test_import_loop_counts_parse_error_and_reports_schema(monkeypatch, tmp_path
     )
     monkeypatch.setattr(pd, "read_excel", lambda *args, **kwargs: frame)
     db_session = MagicMock()
-    db_session.query.return_value.filter.return_value.first.return_value = None
+    db_session.query.return_value.filter.return_value = []
     stats = imp.PHMSAImporter(db_session, str(tmp_path)).import_data()
     assert stats["total_records"] == 2
     assert stats["error_count"] == 1

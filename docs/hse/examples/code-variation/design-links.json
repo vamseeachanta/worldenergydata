@@ -1,0 +1,9 @@
+{
+  "pipeline-2021-san-pedro-bay-anchor-strike#1": "Not applicable: the report compares strength, stability and corrosion rules. It has no check for anchor strike or vessel traffic",
+  "pipeline-2021-san-pedro-bay-anchor-strike#2": "Not applicable: anchorage layout is outside the 25 checks. A project should cover it in its route and third-party risk study",
+  "pipeline-2007-mp288-corrosion-holes#1": "Table 3.1, cathodic protection row, compares anode mass at design only. Monitoring of the protection in service is outside the report",
+  "pipeline-2006-west-cote-blanche-spud-strike#1": "Not applicable: crew practice on construction barges is outside the 25 checks",
+  "lifting-2011-hi-a557-boom-hoist-rope#1": "Table 3.1, sling loads row, compares factors for new slings. Rope inspection and wear in service are outside the report",
+  "lifting-2011-hi-a557-boom-hoist-rope#2": "Not applicable: deck layout and the position of people during a lift are outside the 25 checks",
+  "lifting-2009-mp30-modified-lift-connection#1": "Section 6.4: the padeye codes compared there assume designed lifting points. A modified or uncertified fitting is outside all of them"
+}

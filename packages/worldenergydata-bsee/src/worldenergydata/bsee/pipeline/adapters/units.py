@@ -13,6 +13,8 @@ source-native units before populating AdapterResult DataFrames.
 
 from __future__ import annotations
 
+from worldenergydata.common.constants import MCF_TO_BOE
+
 # ---------------------------------------------------------------------------
 # Length
 # ---------------------------------------------------------------------------
@@ -125,8 +127,7 @@ def lb_per_ft_to_kg_per_m(lpf: float) -> float:
 # BOE (Barrel of Oil Equivalent)
 # ---------------------------------------------------------------------------
 
-# Standard conversion: 1 BOE = 5.8 MMBTU ≈ 6 MCF gas
-MCF_TO_BOE = 1.0 / 5.8  # ~0.1724
+# MCF_TO_BOE is the shared constant in ``common.constants`` (1 BOE = 5.8 MMBTU = 5.598 MCF).
 
 
 def gas_mcf_to_boe(mcf: float) -> float:

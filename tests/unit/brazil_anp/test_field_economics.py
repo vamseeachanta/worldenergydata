@@ -136,7 +136,11 @@ class TestConcessionRegime:
             production_rate_bpd=20_000.0,
         )
         gov_take_pct = result.total_government_take / 100_000_000.0
-        assert 0.30 < gov_take_pct < 0.80
+        # PRO-106: marginal bands give 7.5 % royalty at 20,000 bpd,
+        # (5,000 x 5 + 10,000 x 7.5 + 5,000 x 10) / 20,000; the former
+        # whole-revenue band rate was 10 %.
+        assert result.royalties == pytest.approx(7_500_000.0)
+        assert 0.25 < gov_take_pct < 0.80
 
 
 class TestPSAGovernmentTake:
@@ -289,19 +293,17 @@ def test_royalty_band_values_and_boundaries_regression_pin():
         (50_000, 0.125),
         (float("inf"), 0.15),
     ]
+    # PRO-106: marginal bands; blended rate = sum(slice x band rate) / rate.
     for rate_bpd, royalty_rate in (
         (0, 0.05),
         (5_000, 0.05),
-        (5_001, 0.075),
-        (15_000, 0.075),
-        (15_001, 0.10),
-        (30_000, 0.10),
-        (30_001, 0.125),
-        (50_000, 0.125),
-        (50_001, 0.15),
-        (100_000, 0.15),
+        (5_001, (5_000 * 0.05 + 1 * 0.075) / 5_001),
+        (15_000, (250 + 750) / 15_000),
+        (30_000, (250 + 750 + 1_500) / 30_000),
+        (50_000, (250 + 750 + 1_500 + 2_500) / 50_000),
+        (100_000, (5_000 + 50_000 * 0.15) / 100_000),
     ):
-        assert calculate_royalties_concession(1_000_000, rate_bpd) == (
-            1_000_000 * royalty_rate
+        assert calculate_royalties_concession(1_000_000, rate_bpd) == pytest.approx(
+            1_000_000 * royalty_rate, rel=1e-12
         )
         assert calculate_royalties_concession(0, rate_bpd) == 0

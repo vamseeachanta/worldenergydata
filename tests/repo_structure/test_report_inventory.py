@@ -96,6 +96,25 @@ def test_publication_gate(tmp_path):
     )
 
 
+def test_field_well_tables_follow_the_wells_gate(tmp_path):
+    """build_lower_tertiary copies *_wells.html beside *_well.html (#2372)."""
+    module = inventory_module()
+    base = "reports/lower_tertiary/lifecycle"
+    put(tmp_path, f"{base}/index.html")
+    put(tmp_path, f"{base}/wells/anchor_wells.html")
+
+    def classification():
+        rows = module.classify_tree(tmp_path, BUILDER)
+        return {r["path"]: r["classification"] for r in rows}[
+            f"{base}/wells/anchor_wells.html"
+        ]
+
+    assert classification() == "undetermined"
+    put(tmp_path, f"{base}/wells/index.html")
+    assert classification() == "current"
+
+
+@pytest.mark.slow
 def test_builder_agreement(tmp_path, monkeypatch):
     module = inventory_module()
     from scripts import build_pages as builder
@@ -148,6 +167,14 @@ def test_deterministic_output(tmp_path):
     second = module.inventory_bytes(tmp_path, BUILDER)
     assert first == second
     assert b"\r" not in first
+
+
+def test_generated_coverage_html_is_not_a_report(tmp_path):
+    module = inventory_module()
+    put(tmp_path, "reports/a.html")
+    put(tmp_path, "reports/coverage/htmlcov/index.html")
+    rows = module.classify_tree(tmp_path, BUILDER)
+    assert [row["path"] for row in rows] == ["reports/a.html"]
 
 
 def test_check_rejects_stale_csv(tmp_path, monkeypatch):
@@ -366,17 +393,36 @@ def hostile_inventory(tmp_path):
 
     caller, decoy = tmp_path / "caller repo", tmp_path / "decoy repo"
     path = "docs/modules/report-inventory.csv"
-    for repo in (caller, decoy):
-        git(
-            "clone",
-            "--quiet",
-            "--shared",
-            "--no-checkout",
-            "--template=",
-            str(ROOT),
-            str(repo),
-        )
-        git("checkout", "HEAD", "--", path, ".gitattributes", cwd=repo)
+    git(
+        "clone",
+        "--quiet",
+        "--shared",
+        "--no-checkout",
+        "--template=",
+        str(ROOT),
+        str(caller),
+    )
+    git("checkout", "HEAD", "--", path, ".gitattributes", cwd=caller)
+
+    # Distinct bytes expose misdirected reads. Without the LF rule this
+    # repository also provides a control for Git's autocrlf conversion.
+    git("init", "--quiet", "--template=", str(decoy), cwd=tmp_path)
+    (decoy / ".gitattributes").touch()
+    (decoy / path).parent.mkdir(parents=True)
+    (decoy / path).write_bytes(b"decoy\n")
+    git("add", ".gitattributes", path, cwd=decoy)
+    git(
+        "-c",
+        "user.name=Inventory Test",
+        "-c",
+        "user.email=inventory@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "Inventory without an LF rule",
+        cwd=decoy,
+    )
+
     script = tmp_path / "filter script.py"
     script.write_text(
         "import sys\n"
@@ -395,17 +441,29 @@ def hostile_inventory(tmp_path):
     return caller, decoy, config, attributes, path
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("autocrlf", ["false", "true"])
+@pytest.mark.parametrize("source", ["global", "system", "injected"])
 def test_inventory_checkout_rejects_external_filter(
-    tmp_path, monkeypatch, hostile_inventory, autocrlf
+    tmp_path, monkeypatch, hostile_inventory, autocrlf, source
 ):
     caller, _, config, _, path = hostile_inventory
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
-    environment = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"}
-    }
+    settings = {
+        "global": {"GIT_CONFIG_GLOBAL": str(config)},
+        "system": {"GIT_CONFIG_NOSYSTEM": "0", "GIT_CONFIG_SYSTEM": str(config)},
+        "injected": {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "include.path",
+            "GIT_CONFIG_VALUE_0": config.as_posix(),
+        },
+    }[source]
+    for key, value in settings.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("GIT_OBJECT_DIRECTORY", str(tmp_path / "missing objects"))
+
+    # Enable only the fixture's filter in the control, even when pytest
+    # itself was launched with repository bindings or injected settings.
+    environment = _inventory_git_environment(dict(os.environ)) | settings
     control = subprocess.check_output(
         [
             "git",
@@ -418,11 +476,27 @@ def test_inventory_checkout_rejects_external_filter(
         cwd=caller,
         env=environment,
     )
+    blob, checkout = _inventory_checkout_bytes(caller, tmp_path / "checkout", autocrlf)
     assert b"\r\n" in control, "The external filter must be active"
-    monkeypatch.setitem(globals(), "ROOT", caller)
-    test_inventory_checkout_is_lf(autocrlf, False, tmp_path, monkeypatch)
+    assert control == blob.replace(b"\n", b"\r\n")
+    assert b"\r" not in blob
+    assert checkout == blob
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("autocrlf", "expected"), [("false", b"decoy\n"), ("true", b"decoy\r\n")]
+)
+def test_inventory_checkout_without_lf_rule(
+    tmp_path, hostile_inventory, autocrlf, expected
+):
+    _, decoy, _, _, _ = hostile_inventory
+    blob, checkout = _inventory_checkout_bytes(decoy, tmp_path / "checkout", autocrlf)
+    assert blob == b"decoy\n"
+    assert checkout == expected
+
+
+@pytest.mark.slow
 def test_inventory_checkout_git_boundary(tmp_path, monkeypatch, hostile_inventory):
     caller, _, _, _, _ = hostile_inventory
     original, calls = subprocess.check_output, []
@@ -439,6 +513,8 @@ def test_inventory_checkout_git_boundary(tmp_path, monkeypatch, hostile_inventor
                 context.setenv("HOME", str(tmp_path / "unchanged home"))
             else:
                 context.delenv("HOME", raising=False)
+            context.setenv("GIT_ATTR_NOSYSTEM", "0")
+            context.setenv("GIT_CONFIG_NOSYSTEM", "0")
             context.setenv("GIT_CONFIG_COUNT", "1")
             context.setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
             context.setenv("GIT_CONFIG_VALUE_0", "true")
@@ -486,8 +562,10 @@ def test_inventory_checkout_git_boundary(tmp_path, monkeypatch, hostile_inventor
         _inventory_checkout_bytes(caller / "docs", tmp_path / "nested", "false")
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize("autocrlf", ["false", "true"])
 def test_inventory_checkout_preserves_caller_state(
-    tmp_path, monkeypatch, hostile_inventory
+    tmp_path, monkeypatch, hostile_inventory, autocrlf
 ):
     caller, decoy, config, attributes, path = hostile_inventory
 
@@ -535,8 +613,8 @@ def test_inventory_checkout_preserves_caller_state(
         assert during == before
         hostile_parent = dict(os.environ)
         target = tmp_path / "checkout"
-        blob, checkout = _inventory_checkout_bytes(caller, target, "true")
-        assert checkout == blob
+        blob, checkout = _inventory_checkout_bytes(caller, target, autocrlf)
+        assert checkout == blob == (caller / path).read_bytes()
         assert dict(os.environ) == hostile_parent
         assert {repo: snapshot(repo) for repo in before} == during
         assert {p: p.read_bytes() for p in external} == external

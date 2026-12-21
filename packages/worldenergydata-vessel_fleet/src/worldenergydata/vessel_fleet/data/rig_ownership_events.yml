@@ -1,0 +1,113 @@
+# Drilling-contractor ownership changes, applied on top of the spec sheets.
+#
+# Spec sheets keep the owner printed on them. These events say who owns the rig
+# today. `rigs` lists every rig that moved; `all_rigs: true` means the whole
+# fleet under `from_owner` moved. `not_transferred` lists rigs that were sold or
+# retired before the deal closed, so they must not move with it.
+#
+# Rules: one https source per event, closed deals only, and no guessed rigs.
+schema_version: 1
+as_of: '2026-12-18'
+
+# One spelling per owner, so a contractor is not counted twice.
+owner_labels:
+  Transocean Ltd: Transocean Ltd.
+  # Vantage sold Topaz Driller and Soehanah to ADES and still manages them:
+  # https://www.oedigital.com/news/518676-vantage-drilling-concludes-sale-of-two-jack-ups-to-ades
+  ADES (Vantage-managed): ADES Holding
+
+events:
+  - id: ades-shelf-drilling
+    closed: '2025-11-25'
+    closed_precision: month
+    from_owner: [Shelf Drilling Ltd]
+    to_owner: ADES Holding
+    all_rigs: true
+    source_url: https://www.oedigital.com/news/532890-ades-completes-acquisition-of-shelf-drilling
+    note: Press reports count 33 jackups joining ADES; the spec table holds 31 of them.
+
+  - id: transocean-valaris
+    closed: '2026-12-01'
+    closed_precision: day
+    from_owner: [Valaris Limited]
+    to_owner: Transocean Ltd.
+    rigs:
+      - VALARIS DS-4
+      - VALARIS DS-7
+      - VALARIS DS-8
+      - VALARIS DS-9
+      - VALARIS DS-10
+      - VALARIS DS-11
+      - VALARIS DS-12
+      - VALARIS DS-13
+      - VALARIS DS-14
+      - VALARIS DS-15
+      - VALARIS DS-16
+      - VALARIS DS-17
+      - VALARIS DS-18
+      - VALARIS NORWAY
+      - VALARIS STAVANGER
+      - VALARIS VIKING
+      - VALARIS 72
+      - VALARIS 76
+      - VALARIS 92
+      - VALARIS 106
+      - VALARIS 107
+      - VALARIS 108
+      - VALARIS 110
+      - VALARIS 115
+      - VALARIS 116
+      - VALARIS 117
+      - VALARIS 118
+      - VALARIS 120
+      - VALARIS 121
+      - VALARIS 122
+      - VALARIS 123
+      - VALARIS 140
+      - VALARIS 141
+      - VALARIS 143
+      - VALARIS 144
+      - VALARIS 146
+      - VALARIS 147
+      - VALARIS 148
+      - VALARIS 248
+      - VALARIS 249
+      - VALARIS 250
+    not_transferred:
+      VALARIS 104: sold June or July 2026
+      VALARIS 109: sold June or July 2026
+      VALARIS 111: sold September 2026
+      VALARIS MS-1: sold for recycling, third quarter 2026
+      VALARIS DPS-5: retired February 2025
+      VALARIS 100: sold and retired by October 2021 (Valaris fleet status report, 27 October 2021)
+    source_url: https://www.sec.gov/Archives/edgar/data/0001451505/000110465926133435/tm2630816d3_ex99-1.htm
+    roster_source_url: https://s23.q4cdn.com/956522167/files/doc_financials/2026/q2/08052026-Fleet-Status-Report_FINAL.pdf
+    note: >-
+      Transocean reported 68 units after closing: 33 ultra-deepwater drillships,
+      7 harsh-environment semisubmersibles and 28 jackups. The closing release
+      does not list rigs; the list here is the August 2026 Valaris fleet status
+      report less the rigs sold after it. Seven of the jackups are leased to ARO.
+
+  - id: noble-resolve
+    closed: '2026-10-09'
+    closed_precision: day
+    from_owner: [Noble Corporation plc]
+    to_owner: Ocean Oilfield Drilling
+    rigs: [NOBLE RESOLVE]
+    source_url: https://finviz.com/news/408164/noble-corporation-plc-announces-third-quarter-2026-results
+    buyer_source_url: https://offshore-mag.com/rigs/news/55337073/noble-noble-sells-jackups-rigs-to-borr-drilling-and-ocean-oilfield-drilling
+    note: Noble third-quarter 2026 results release. Trade press reports the new name Ocean MVM.
+
+# Checked and deliberately left alone.
+no_owner_change:
+  - subject: Vantage Drilling International
+    reason: >-
+      Eldorado Drilling bought the company on 26 June 2026, and it still trades
+      as Vantage Drilling International.
+    source_url: https://www.offshore-mag.com/rigs/news/55387878/eldorado-completes-acquisition-of-vantage-drilling
+  - subject: Noble Globetrotter II
+    reason: Sale agreed for 38 million USD, expected to close in the fourth quarter of 2026; no source found on 18 December 2026 says it has closed.
+    source_url: https://finviz.com/news/408164/noble-corporation-plc-announces-third-quarter-2026-results
+  - subject: Five Noble jackups sold to Borr Drilling on 28 January 2026
+    reason: The tables already carry them under Borr as Bestla, Forseti, Freyja, Joro and Sif.
+    source_url: https://www.sec.gov/Archives/edgar/data/1715497/000114036126002719/ef20064209_ex99-1.htm

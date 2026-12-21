@@ -29,7 +29,18 @@ from worldenergydata.bsee.reports.comprehensive.aggregators.field_aggregator_enh
     FieldAggregator as BSEEAggregator,
 )
 from worldenergydata.bsee.reports.comprehensive.models import Field, Lease, Well
-from worldenergydata.common.finance import net_present_value
+from worldenergydata.common.finance import (
+    PAYBACK_NOT_APPLICABLE,
+    internal_rate_of_return,
+    net_present_value,
+    payback_point,
+)
+from worldenergydata.common.result_display import coverage_note, is_missing
+from worldenergydata.well_production_dashboard.views_financial import (
+    DEFAULT_ANNUAL_DISCOUNT_RATE,
+    discount_basis,
+    monthly_rate,
+)
 
 # Import visualization components
 try:
@@ -235,21 +246,28 @@ class FieldAggregationDashboard:
         total_oil = 0
         total_gas = 0
         total_water = 0
+        reporting = 0
 
         for well in wells:
             if "production_data" in well:
                 prod_df = well["production_data"]
                 if isinstance(prod_df, pd.DataFrame):
+                    reporting += 1
                     total_oil += prod_df.get("oil_bbls", pd.Series()).sum()
                     total_gas += prod_df.get("gas_mcf", pd.Series()).sum()
                     total_water += prod_df.get("water_bbls", pd.Series()).sum()
 
+        # The totals cover the wells with production data only; the per-well
+        # figures divide by those wells and the coverage says how many are
+        # left out, so a well without data is not read as a zero (PRO-123).
         rollup["production_summary"] = {
             "total_oil_bbls": total_oil,
             "total_gas_mcf": total_gas,
             "total_water_bbls": total_water,
-            "oil_per_well": total_oil / len(wells) if wells else 0,
-            "gas_per_well": total_gas / len(wells) if wells else 0,
+            "oil_per_well": total_oil / reporting if reporting else None,
+            "gas_per_well": total_gas / reporting if reporting else None,
+            "wells_with_data": reporting,
+            "coverage": coverage_note(reporting, len(wells)),
         }
 
         # Calculate economic summary
@@ -271,13 +289,18 @@ class FieldAggregationDashboard:
         total_revenue = 0
         total_opex = 0
         total_capex = 0
+        with_revenue = 0
 
         for well in wells:
             econ = well.get("economic_data", {})
+            if not is_missing(econ.get("revenue")):
+                with_revenue += 1
             total_revenue += econ.get("revenue", 0)
             total_opex += econ.get("opex", 0)
             total_capex += econ.get("capex", 0)
 
+        # Without revenue the NPV and margin are not evaluated: the former 0
+        # read as a break-even field (PRO-123).
         return {
             "total_revenue": total_revenue,
             "total_opex": total_opex,
@@ -289,11 +312,15 @@ class FieldAggregationDashboard:
                     total_capex,
                 )
                 if total_revenue > 0
-                else 0
+                else None
             ),
             "profit_margin": (
-                (total_revenue - total_opex) / total_revenue if total_revenue > 0 else 0
+                (total_revenue - total_opex) / total_revenue
+                if total_revenue > 0
+                else None
             ),
+            "wells_with_revenue": with_revenue,
+            "coverage": coverage_note(with_revenue, len(wells)),
         }
 
     def _calculate_well_statistics(self, wells: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -357,16 +384,15 @@ class FieldAggregationDashboard:
             total_production / len(wells) if wells else 0
         )
 
-        # Calculate field decline rate
-        all_production = []
-        for well in wells:
-            if "production_data" in well:
-                prod_df = well["production_data"]
-                if isinstance(prod_df, pd.DataFrame) and "oil_bbls" in prod_df:
-                    all_production.extend(prod_df["oil_bbls"].tolist())
-
-        if all_production:
-            metrics["field_decline_rate"] = self._calculate_decline_rate(all_production)
+        # Calculate field decline rate from the field total of each period
+        field_oil = self._field_oil_by_period(wells)
+        if field_oil:
+            # One missing period makes the rate unknown, wherever it falls.
+            metrics["field_decline_rate"] = (
+                np.nan
+                if pd.isna(field_oil).any()
+                else self._calculate_decline_rate(field_oil)
+            )
 
         # Calculate water cut
         total_fluids = sum(
@@ -402,6 +428,30 @@ class FieldAggregationDashboard:
         metrics["field_efficiency"] = active_wells / len(wells) if wells else 0
 
         return metrics
+
+    def _field_oil_by_period(self, wells: List[Dict[str, Any]]) -> List[float]:
+        """Sum oil over the wells for each period, in time order.
+
+        Rows are matched by ``date`` when every well has that column, otherwise
+        by row position. A period with a missing volume stays missing.
+        """
+        frames = [well.get("production_data") for well in wells]
+        frames = [
+            frame
+            for frame in frames
+            if isinstance(frame, pd.DataFrame) and "oil_bbls" in frame
+        ]
+        if not frames:
+            return []
+        dated = all("date" in frame for frame in frames)
+        series = [
+            (frame.set_index("date") if dated else frame.reset_index(drop=True))[
+                "oil_bbls"
+            ]
+            for frame in frames
+        ]
+        totals = pd.concat(series).groupby(level=0).agg(lambda v: v.sum(skipna=False))
+        return totals.tolist()
 
     def _calculate_decline_rate(self, production: List[float]) -> float:
         """Calculate production decline rate."""
@@ -617,7 +667,8 @@ class FieldComparator:
 
         for field_name, data in fields_data.items():
             econ = data.get("economics", {})
-            npv_values[field_name] = econ.get("npv", 0)
+            npv = econ.get("npv")
+            npv_values[field_name] = float("nan") if is_missing(npv) else npv
 
             revenue = econ.get("revenue", 0)
             costs = econ.get("costs", 0)
@@ -627,11 +678,14 @@ class FieldComparator:
 
             roi_values[field_name] = econ.get("roi", 0)
 
-        # Rank by NPV
-        npv_ranked = sorted(npv_values.items(), key=lambda x: x[1], reverse=True)
+        # Rank by NPV. A field without an NPV is listed as not evaluated, not
+        # ranked as a zero NPV above every loss-making field (PRO-123).
+        evaluated = {f: v for f, v in npv_values.items() if not is_missing(v)}
+        npv_ranked = sorted(evaluated.items(), key=lambda x: x[1], reverse=True)
         comparison["npv_ranking"] = {
             field: rank + 1 for rank, (field, _) in enumerate(npv_ranked)
         }
+        comparison["npv_not_evaluated"] = [f for f in npv_values if f not in evaluated]
 
         comparison["profit_margins"] = profit_margins
         comparison["roi_comparison"] = roi_values
@@ -710,7 +764,12 @@ class FieldComparator:
                 "oil_production": data.get("production", {}).get("oil_total", 0),
                 "gas_production": data.get("production", {}).get("gas_total", 0),
                 "revenue": data.get("economics", {}).get("revenue", 0),
-                "npv": data.get("economics", {}).get("npv", 0),
+                # Missing NPV stays NaN (unranked), not a zero NPV (PRO-123).
+                "npv": (
+                    float("nan")
+                    if is_missing(data.get("economics", {}).get("npv"))
+                    else data.get("economics", {}).get("npv")
+                ),
                 "efficiency_score": data.get("efficiency", {}).get("score", 0),
                 "well_count": data.get("well_count", 0),
             }
@@ -766,7 +825,8 @@ class FieldEconomicSummary:
             revenue: Revenue series
             opex: Operating expense series
             capex: Capital expenditure
-            discount_rate: Discount rate for NPV
+            discount_rate: Discount rate per row; for monthly rows pass the
+                monthly equivalent of the yearly rate (PRO-142)
 
         Returns:
             Field NPV
@@ -788,57 +848,69 @@ class FieldEconomicSummary:
             cash_flows: Cash flow series
 
         Returns:
-            IRR as decimal
+            IRR as decimal; NaN ("does not exist"), with a logged warning, when
+            there is no unique one. The former 0.0 read as a 0 % IRR (PRO-123).
         """
-        # Simple IRR approximation using numpy
         try:
-            # Convert to numpy array
-            cf_array = cash_flows.values
-
-            # Use Newton's method to find IRR
-            irr = 0.1  # Initial guess
-            for _ in range(100):  # Max iterations
-                npv = net_present_value(cf_array, irr)
-                npv_prime = sum(
-                    -i * cf / (1 + irr) ** (i + 1) for i, cf in enumerate(cf_array)
-                )
-
-                if abs(npv) < 0.01:  # Convergence threshold
-                    break
-
-                if npv_prime != 0:
-                    irr = irr - npv / npv_prime
-
-            return irr
-        except Exception as e:
+            return internal_rate_of_return(cash_flows.values)
+        except ValueError as e:
             logger.warning(f"IRR calculation failed: {e}")
-            return 0.0
+            return float("nan")
 
     def calculate_payback_period(
         self, revenue: pd.Series, opex: pd.Series, capex: float
-    ) -> float:
+    ) -> float | None:
         """
         Calculate payback period in months.
 
         Args:
             revenue: Revenue series
             opex: Operating expense series
-            capex: Capital expenditure
+            capex: Capital expenditure, spent in the first month
 
         Returns:
-            Payback period in months
+            Months (1-indexed) until the cumulative cash flow, having been below
+            zero, is back at zero or above; ``inf`` when never reached. ``None``
+            when the cumulative is never below zero: there is no investment to
+            recover, so the payback is not applicable (main returned 1 month).
+            :meth:`payback_status` gives the status and note (PRO-160).
         """
-        # Calculate cumulative cash flow
-        net_cash_flow = revenue - opex
-        cumulative_cf = net_cash_flow.cumsum()
-
-        # Find when cumulative exceeds capex
-        payback_idx = cumulative_cf[cumulative_cf >= capex].index
-
-        if len(payback_idx) > 0:
-            return payback_idx[0] + 1  # Months (1-indexed)
-        else:
+        status, position, _again = payback_point(
+            self._payback_flows(revenue, opex, capex)
+        )
+        if status == PAYBACK_NOT_APPLICABLE:
+            return None
+        if position is None:
             return float("inf")  # Never pays back
+        return position + 1  # Months (1-indexed)
+
+    @staticmethod
+    def _payback_flows(revenue: pd.Series, opex: pd.Series, capex: float) -> np.ndarray:
+        flows = (revenue - opex).to_numpy(dtype=float).copy()
+        if flows.size:
+            flows[0] -= capex
+        return flows
+
+    def payback_status(
+        self, revenue: pd.Series, opex: pd.Series, capex: float
+    ) -> tuple[str, str]:
+        """(status, note) of the payback: reached, not_reached or not_applicable."""
+        flows = self._payback_flows(revenue, opex, capex)
+        status, position, again = payback_point(flows)
+        if status == PAYBACK_NOT_APPLICABLE:
+            return status, (
+                "not applicable: the cumulative cash flow is never below zero "
+                "(no investment to recover)"
+            )
+        if position is None:
+            return status, f"not reached within {len(flows)} months"
+        note = f"payback in month {position + 1}"
+        if again is not None:
+            note = (
+                f"first payback in month {position + 1}; the cumulative cash flow "
+                f"falls below zero again in month {again + 1}"
+            )
+        return status, note
 
     def generate_summary(self, economic_data: Dict[str, Any]) -> Dict[str, float]:
         """
@@ -857,8 +929,12 @@ class FieldEconomicSummary:
         opex = economic_data.get("opex", pd.Series([0]))
         capex = economic_data.get("capex", 0)
 
-        # Calculate NPV
-        summary["npv"] = self.calculate_field_npv(revenue, opex, capex)
+        # Calculate NPV. Rows are months (payback is counted in months): the
+        # yearly rate is applied as its monthly equivalent (PRO-142).
+        summary["npv"] = self.calculate_field_npv(
+            revenue, opex, capex, monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE)
+        )
+        summary["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE)
 
         # Calculate IRR
         cash_flows = revenue - opex
@@ -868,6 +944,9 @@ class FieldEconomicSummary:
 
         # Calculate payback period
         summary["payback_period"] = self.calculate_payback_period(revenue, opex, capex)
+        summary["payback_status"], summary["payback_note"] = self.payback_status(
+            revenue, opex, capex
+        )
 
         # Calculate profit margin
         total_revenue = revenue.sum()

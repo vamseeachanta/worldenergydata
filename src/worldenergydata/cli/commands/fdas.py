@@ -14,9 +14,10 @@ Examples:
 """
 
 import json
+import math
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import typer
 from rich.console import Console
@@ -59,6 +60,106 @@ def parse_cashflows(cashflows_str: str) -> List[float]:
         return [float(x) for x in cashflows]
     except json.JSONDecodeError:
         raise typer.BadParameter("Invalid JSON format for cashflows")
+
+
+# The analyze command loads assumptions only; no production, NPV, IRR or payback
+# is computed, so its status must not read as a completed or green result.
+ANALYZE_STATUS_TEXT = (
+    "[yellow]Not evaluated: assumptions loaded; no production data, "
+    "NPV, IRR or payback computed[/yellow]"
+)
+ANALYZE_CLOSING_TEXT = (
+    "Assumptions displayed; field economics not evaluated (no production data loaded)."
+)
+
+
+def _not_established(reason: object) -> str:
+    detail = f" ({reason})" if reason else ""
+    return f"[yellow]Not established{detail}[/yellow]"
+
+
+def _finite(value: object) -> bool:
+    try:
+        return value is not None and math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def summary_metric_rows(results: dict) -> List[Tuple[str, str]]:
+    """Format calculate_all_metrics output; missing metrics are named, never hidden.
+
+    A payback that is never reached reads "Never"; a payback without any
+    negative cashflow is not applicable rather than "0.0 years"; an IRR that
+    does not exist reads "Not established" with the calculation's reason.
+    """
+    rows: List[Tuple[str, str]] = []
+    npv = results.get("npv")
+    rows.append(
+        (
+            "NPV",
+            (
+                f"${npv:,.2f}"
+                if _finite(npv)
+                else _not_established(results.get("npv_error"))
+            ),
+        )
+    )
+    mirr = results.get("mirr_annual")
+    rows.append(
+        (
+            "Annual MIRR",
+            (
+                f"{mirr:.2%}"
+                if _finite(mirr)
+                else _not_established(
+                    results.get("mirr_error") or "MIRR not defined for these cashflows"
+                )
+            ),
+        )
+    )
+    irr = results.get("irr_annual")
+    if _finite(irr):
+        others = [
+            rate for rate in results.get("irr_other_annual") or [] if _finite(rate)
+        ]
+        text = f"{irr:.2%}"
+        if others:
+            text += (
+                " (other roots: " + ", ".join(f"{rate:.2%}" for rate in others) + ")"
+            )
+        rows.append(("Annual IRR", text))
+    else:
+        rows.append(("Annual IRR", _not_established(results.get("irr_error"))))
+    payback = results.get("payback_years")
+    validation = results.get("validation") or {}
+    if validation.get("has_negative") is False:
+        rows.append(("Payback Period", "Not applicable (no negative cashflow)"))
+    elif results.get("payback_status") == "not_applicable":
+        rows.append(
+            (
+                "Payback Period",
+                "Not applicable (cumulative cash flow never below zero)",
+            )
+        )
+    elif payback is None or (isinstance(payback, float) and math.isnan(payback)):
+        rows.append(("Payback Period", _not_established(results.get("payback_error"))))
+    elif payback == float("inf"):
+        rows.append(("Payback Period", "[red]Never[/red]"))
+    elif results.get("payback_falls_below_zero_again_at") is not None:
+        # The first payback is reported; the later dip is stated (PRO-142).
+        rows.append(
+            (
+                "Payback Period",
+                (
+                    f"{payback:.1f} years; the cumulative cash flow falls below "
+                    f"zero again at period "
+                    f"{results['payback_falls_below_zero_again_at']}"
+                ),
+            )
+        )
+    else:
+        rows.append(("Payback Period", f"{payback:.1f} years"))
+    return rows
 
 
 @app.command("calculate-npv")
@@ -207,7 +308,7 @@ def calculate_mirr(
                     "Reinvestment Rate",
                     (
                         f"{reinvestment_rate:.2%}"
-                        if reinvestment_rate
+                        if reinvestment_rate is not None
                         else "Same as discount"
                     ),
                 )
@@ -360,32 +461,8 @@ def calculate_all(
                 results_table.add_row("Period", period.value)
                 results_table.add_row("", "")  # Spacer
 
-                if results.get("npv") is not None:
-                    results_table.add_row("NPV", f"${results['npv']:,.2f}")
-                else:
-                    results_table.add_row("NPV", "[red]Error[/red]")
-
-                if results.get("mirr_annual") is not None and not np.isnan(
-                    results["mirr_annual"]
-                ):
-                    results_table.add_row(
-                        "Annual MIRR", f"{results['mirr_annual']:.2%}"
-                    )
-                else:
-                    results_table.add_row("Annual MIRR", "[yellow]N/A[/yellow]")
-
-                if results.get("irr_annual") is not None:
-                    results_table.add_row("Annual IRR", f"{results['irr_annual']:.2%}")
-                else:
-                    results_table.add_row("Annual IRR", "[yellow]N/A[/yellow]")
-
-                if results.get("payback_years") is not None:
-                    if results["payback_years"] == float("inf"):
-                        results_table.add_row("Payback Period", "[red]Never[/red]")
-                    else:
-                        results_table.add_row(
-                            "Payback Period", f"{results['payback_years']:.1f} years"
-                        )
+                for label, value in summary_metric_rows(results):
+                    results_table.add_row(label, value)
 
                 console.print(results_table)
 
@@ -422,8 +499,11 @@ def analyze(
     ),
     oil_price: float = typer.Option(75.00, "--oil-price", help="Oil price per barrel"),
     gas_price: float = typer.Option(3.50, "--gas-price", help="Gas price per MCF"),
-    royalty_rate: float = typer.Option(
-        0.188, "--royalty-rate", help="Royalty rate (e.g., 0.188 for 18.8%)"
+    royalty_rate: Optional[float] = typer.Option(
+        None,
+        "--royalty-rate",
+        help="Royalty rate (e.g., 0.188 for 18.8%); defaults to the development "
+        "system's assumption",
     ),
     output: Optional[Path] = typer.Option(
         None, "--output", "-o", help="Output file path for analysis results"
@@ -456,7 +536,8 @@ def analyze(
                 f"Discount Rate: {discount_rate:.2%}\n"
                 f"Oil Price: ${oil_price:.2f}/bbl\n"
                 f"Gas Price: ${gas_price:.2f}/MCF\n"
-                f"Royalty Rate: {royalty_rate:.2%}",
+                f"Royalty Rate: "
+                f"{f'{royalty_rate:.2%}' if royalty_rate is not None else 'from assumptions'}",
                 border_style="cyan",
             )
         )
@@ -510,8 +591,17 @@ def analyze(
                         "royalty_rate": royalty_rate,
                     },
                     "assumptions": {
-                        "royalty_rate": assumptions_mgr.get(
-                            dev_system, "ROYALTY_RATE", royalty_rate
+                        # A given rate wins, 0 included; the assumption was
+                        # used whatever was given (PRO-160).
+                        "royalty_rate": (
+                            royalty_rate
+                            if royalty_rate is not None
+                            else assumptions_mgr.get(dev_system, "ROYALTY_RATE", 0.188)
+                        ),
+                        "royalty_rate_source": (
+                            "--royalty-rate"
+                            if royalty_rate is not None
+                            else f"{dev_system} assumptions"
                         ),
                         "variable_opex_per_bbl": assumptions_mgr.get(
                             dev_system, "VARIABLE_OPEX_$/BBL", 12.0
@@ -522,6 +612,7 @@ def analyze(
                     },
                     "status": "analysis_ready",
                     "notes": "Cashflow engine initialized. Use with production data for full analysis.",  # noqa: E501
+                    "economics": "not_evaluated",
                 }
 
                 progress.update(
@@ -540,7 +631,8 @@ def analyze(
                 results_table.add_row("Development System", dev_system)
                 results_table.add_row(
                     "Royalty Rate",
-                    f"{analysis_results['assumptions']['royalty_rate']:.2%}",
+                    f"{analysis_results['assumptions']['royalty_rate']:.2%} "
+                    f"({analysis_results['assumptions']['royalty_rate_source']})",
                 )
                 results_table.add_row(
                     "Variable OPEX",
@@ -551,7 +643,7 @@ def analyze(
                     f"${analysis_results['assumptions']['fixed_opex_mm_per_year']:.1f}M/year",
                 )
                 results_table.add_row("", "")
-                results_table.add_row("Status", "[green]Analysis Ready[/green]")
+                results_table.add_row("Status", ANALYZE_STATUS_TEXT)
 
                 console.print(results_table)
 
@@ -574,7 +666,7 @@ def analyze(
 
                     console.print(f"[dim]{traceback.format_exc()}[/dim]")
 
-        console.print("\n[green]Analysis completed[/green]")
+        console.print(f"\n[yellow]{ANALYZE_CLOSING_TEXT}[/yellow]")
 
     except typer.Exit:
         raise

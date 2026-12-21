@@ -13,6 +13,12 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+#: Status carried in ``attrs["boe_status"]`` by ``create_production_dataset``.
+BOE_NOT_EVALUATED = (
+    "not evaluated: oil_production and gas_production declare no unit, so no "
+    "gas-to-BOE factor applies (PRO-116)"
+)
+
 
 def _origin_map(value: Any) -> Dict[str, Any]:
     """Copy structured evidence; absent evidence establishes no origin."""
@@ -305,11 +311,24 @@ class DatasetGenerator:
             # Merge production with field data
             df = _enrich_fields(production_data, field_data)
 
-            # Convert date columns
+            # Convert date columns.  PRO-140: an unreadable (non-blank) date
+            # became NaT without a message; it is counted beside the result.
             date_cols = ["production_date", "production_start", "discovery_date"]
+            unparsed = {}
             for col in date_cols:
                 if col in df.columns:
-                    df[col] = pd.to_datetime(df[col], errors="coerce")
+                    raw = df[col]
+                    df[col] = pd.to_datetime(raw, errors="coerce")
+                    blank = raw.isna() | raw.astype(str).str.strip().eq("")
+                    bad = int((df[col].isna() & ~blank).sum())
+                    if bad:
+                        unparsed[col] = bad
+            df.attrs["unparsed_values"] = unparsed
+            if unparsed:
+                logger.warning(
+                    "Unreadable dates set to NaT (rows leave date group-bys): %s",
+                    unparsed,
+                )
 
             # Add time-based features
             if "production_date" in df.columns:
@@ -330,10 +349,17 @@ class DatasetGenerator:
 
             # Add production metrics
             if "oil_production" in df.columns and "gas_production" in df.columns:
-                # Convert to barrel of oil equivalent (BOE)
-                df["boe_production"] = df["oil_production"] + (
-                    df["gas_production"] / 6000
-                )
+                # PRO-116 (#2506): main gave oil + gas / 6000. Neither column
+                # declares a unit, and no repository source names the unit the
+                # 6000 assumes, so BOE is not evaluated (NaN) and says why.
+                # PRO-127 (#2515): no code fills these columns from the Sodir
+                # columns prfPrdOilNetMillSm3 / prfPrdGasNetBillSm3 (the monthly
+                # loader and feature service read those into other names);
+                # callers supply them without a unit, so the Sodir rule
+                # (1,000 Sm3 gas = 1 Sm3 o.e.) cannot be applied and the
+                # refusal stays.
+                df["boe_production"] = float("nan")
+                df.attrs["boe_status"] = BOE_NOT_EVALUATED
 
                 # Calculate cumulative production
                 df["cumulative_oil"] = df.groupby("field_id")["oil_production"].cumsum()
@@ -503,12 +529,24 @@ class DatasetGenerator:
                     else:
                         agg_funcs[col] = ["count", "nunique"]
 
-            # Calculate grouped statistics
+            # Calculate grouped statistics.  PRO-140: rows with a missing group
+            # key are dropped by the group-by; they are counted beside it.
+            missing_key = df[group_cols].isna().any(axis=1)
             summary = df.groupby(group_cols).agg(agg_funcs)
 
             # Flatten column names
             summary.columns = ["_".join(col).strip() for col in summary.columns.values]
             summary.reset_index(inplace=True)
+            summary.attrs["dropped_rows"] = {
+                "rows": int(missing_key.sum()),
+                "reason": f"missing group key in {group_cols}",
+            }
+            if missing_key.any():
+                logger.warning(
+                    "Summary statistics left out %d row(s) with a missing key in %s",
+                    int(missing_key.sum()),
+                    group_cols,
+                )
 
             logger.info(f"Created summary statistics with {len(summary)} groups")
             return summary

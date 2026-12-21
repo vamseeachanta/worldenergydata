@@ -10,6 +10,7 @@ totals against NUPRC PDF-sourced totals.
 """
 
 import logging
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
@@ -31,6 +32,8 @@ class PaymentRecord:
     amount_usd: float
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.amount_usd):
+            raise ValueError(f"amount_usd must be finite, got {self.amount_usd}")
         if self.amount_usd < 0:
             raise ValueError(f"amount_usd cannot be negative, got {self.amount_usd}")
 
@@ -95,12 +98,20 @@ def cross_validate_nuprc_eiti(
 
     Returns:
         Dict with keys: nuprc_bbl, eiti_bbl, discrepancy_bbl,
-        discrepancy_pct, year, note.
+        discrepancy_pct, year, note. discrepancy_pct is None when the EITI
+        total is zero, because no percentage can be calculated.
     """
+    # A negative production total reversed the discrepancy; NaN hid it.
+    for name, value in (
+        ("nuprc_total_kbd", nuprc_total_kbd),
+        ("eiti_total_bbl", eiti_total_bbl),
+    ):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
     nuprc_bbl = nuprc_total_kbd * 1000 * DAYS_PER_YEAR
     discrepancy_bbl = nuprc_bbl - eiti_total_bbl
     discrepancy_pct = (
-        (discrepancy_bbl / eiti_total_bbl * 100) if eiti_total_bbl else 0.0
+        round(discrepancy_bbl / eiti_total_bbl * 100, 2) if eiti_total_bbl else None
     )
 
     return {
@@ -108,7 +119,7 @@ def cross_validate_nuprc_eiti(
         "nuprc_bbl": nuprc_bbl,
         "eiti_bbl": eiti_total_bbl,
         "discrepancy_bbl": discrepancy_bbl,
-        "discrepancy_pct": round(discrepancy_pct, 2),
+        "discrepancy_pct": discrepancy_pct,
         "note": (
             "EITI data lags NUPRC by 18-24 months; " "minor discrepancies are expected"
         ),
@@ -123,10 +134,10 @@ def _parse_payment_record(raw: Dict[str, Any]) -> Optional[PaymentRecord]:
             year=int(raw["year"]),
             company=str(raw.get("company", "Unknown")),
             payment_type=str(raw.get("payment_type", "unspecified")),
-            amount_usd=float(raw.get("amount_usd", 0.0)),
+            amount_usd=float(raw["amount_usd"]),
         )
     except (KeyError, ValueError, TypeError) as exc:
-        logger.debug("Skipping malformed payment record %s: %s", raw, exc)
+        logger.warning("Skipping malformed payment record %s: %r", raw, exc)
         return None
 
 

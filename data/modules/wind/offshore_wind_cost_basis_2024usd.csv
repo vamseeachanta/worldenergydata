@@ -1,0 +1,19 @@
+figure_id,step,kind,item,input_value,factor,value_after,unit_after,source,note
+NREL_fixed_bottom,0,source,"NREL fixed-bottom reference farm, total CapEx",5411.0,,5411.0,USD/kW,"NREL Cost of Wind Energy Review 2024 Edition (NREL/PR-5000-91775), slide 37 and slide 7, 2023 USD, https://www.osti.gov/servlets/purl/2479271","600 MW of 12 MW turbines, 34 m water, 50 km export cable"
+NREL_fixed_bottom,1,scope_remove,Lease price,167,,5244.0,USD/kW,"NREL slide 37, Lease price (2023 USD/kW)",
+NREL_fixed_bottom,2,scope_remove,Construction financing,240,,5004.0,USD/kW,"NREL slide 37, Construction financing (2023 USD/kW)",
+NREL_fixed_bottom,3,scope_remove,Decommissioning,145,,4859.0,USD/kW,"NREL slide 37, Decommissioning (2023 USD/kW)",
+NREL_fixed_bottom,4,price_index,"US CPI-U, all items, annual average, 1982-84=100",304.702 to 313.689,1.02949,5002.3,USD/kW,"US Bureau of Labor Statistics, series CUUR0000SA0, public API, https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",2023 to 2024
+BVG_UK_reference,0,source,"BVG UK reference farm, total CAPEX",3470000.0,,3470000.0,GBP/MW,"BVG Associates, Guide to an offshore wind farm, Wind farm costs, 2024 GBP, https://guidetoanoffshorewindfarm.com/wind-farm-costs/","1,000 MW of 15 MW turbines, 50 m water, 75 km to shore, FID 2027"
+BVG_UK_reference,1,scope_unsourced,Lease price,,,3470000.0,GBP/MW,"BVG Associates, same page","No lease or seabed rights line in the BVG cost table, and the page does not say whether one is inside Development and project management. Left unadjusted."
+BVG_UK_reference,2,scope_none,Construction financing,,,3470000.0,GBP/MW,"BVG Associates, same page","BVG lists the cost of finance for the CAPEX as a separate cost element, so it is not in the CAPEX total. No step needed."
+BVG_UK_reference,3,scope_none,Decommissioning,,,3470000.0,GBP/MW,"BVG Associates, same page","BVG shows decommissioning (GBP 426,000 per MW) as a separate line outside the CAPEX total. No step needed."
+BVG_UK_reference,4,unit,per MW to per kW,,0.001,3470.0,GBP/kW,arithmetic,divide by 1000
+BVG_UK_reference,5,price_index,same price year,,1,3470.0,GBP/kW,,figure is already in 2024 prices
+BVG_UK_reference,6,exchange_rate,"GBP per USD, 2024 average",0.783,1.27714,4431.7,USD/kW,"US Internal Revenue Service, Yearly average currency exchange rates, United Kingdom pound, 2024, https://www.irs.gov/individuals/international-taxpayers/yearly-average-currency-exchange-rates",divide by units of currency per USD
+IRENA_global_2024,0,source,"IRENA global weighted-average total installed cost, offshore wind, 2024",2852.0,,2852.0,USD/kW,"IRENA, Renewable Power Generation Costs in 2024 (July 2025), Table S1, 2024 USD, https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2025/Jul/IRENA_TEC_RPGC_in_2024_2025.pdf","Global average of projects commissioned in 2024, not one reference farm"
+IRENA_global_2024,1,scope_unsourced,Lease price,,,2852.0,USD/kW,"IRENA, Renewable Power Generation Costs in 2025, Figure 4.5","IRENA gives no lease line. Figure 4.5 shows only turbine, foundations, electrical interconnection, installation, contingency and other, and development. Left unadjusted."
+IRENA_global_2024,2,scope_unsourced,Construction financing,,,2852.0,USD/kW,"IRENA, Renewable Power Generation Costs in 2025, Figure 4.5",IRENA gives no financing line for offshore wind total installed cost. Left unadjusted.
+IRENA_global_2024,3,scope_unsourced,Decommissioning,,,2852.0,USD/kW,"IRENA, Renewable Power Generation Costs in 2025, Figure 4.5",IRENA gives no decommissioning line. Left unadjusted.
+IRENA_global_2024,4,scope_unsourced,Transmission assets,,,2852.0,USD/kW,"IRENA, Renewable Power Generation Costs in 2025, section 4.3","IRENA says the share of transmission assets inside total installed cost depends on the country, with no values. Left unadjusted."
+IRENA_global_2024,5,price_index,same price year,,1,2852.0,USD/kW,,figure is already in 2024 prices

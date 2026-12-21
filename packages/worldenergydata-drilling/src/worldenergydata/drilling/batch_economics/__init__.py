@@ -6,7 +6,10 @@
 from worldenergydata.drilling.batch_economics.bsee_batch_detector import (
     BSEEBatchDetector,
 )
-from worldenergydata.drilling.batch_economics.economics import BatchDrillingEconomics
+from worldenergydata.drilling.batch_economics.economics import (
+    BatchDrillingEconomics,
+    NoBreakEvenError,
+)
 from worldenergydata.drilling.batch_economics.models import DrillCampaign, DrillingSite
 
 __all__ = [
@@ -14,4 +17,5 @@ __all__ = [
     "BSEEBatchDetector",
     "DrillCampaign",
     "DrillingSite",
+    "NoBreakEvenError",
 ]

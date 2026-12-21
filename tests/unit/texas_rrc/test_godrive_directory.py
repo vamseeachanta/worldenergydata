@@ -267,3 +267,57 @@ def test_url_transport_allows_missing_content_disposition_for_expected_filename(
         {"content-type": "application/zip"},
         expected_filename="well001.zip",
     )
+
+
+DATED_PATTERN = r"Report_(\d{4}-\d{2}-\d{2})\.csv"
+
+
+def _dated_page(names: list[str], row_count: int | None = None) -> str:
+    links = "".join(
+        f'<a id="fileTable:{row}:j_id_2f" href="#">{name}</a>'
+        for row, name in enumerate(names)
+    )
+    return (
+        '<input name="javax.faces.ViewState" value="state-1" />'
+        f"{links}<script>rowCount:{row_count or len(names)}</script>"
+    )
+
+
+def test_url_transport_takes_the_newest_dated_file_not_the_undated_one(tmp_path):
+    from worldenergydata.texas_rrc.raw_transport import UrlLibTransport
+
+    page = _dated_page(
+        ["Report.csv", "Report_2026-12-02.csv", "Report_2021-01-05.csv", "Notes.txt"]
+    )
+    opener = RecordingOpener(
+        [
+            FakeResponse(page.encode()),
+            FakeResponse(b"1,2", headers={"Content-Type": "text/csv"}),
+        ]
+    )
+    artifact = UrlLibTransport(lambda: opener).download_godrive_file_to(
+        "https://mft.rrc.texas.gov/link/synthetic",
+        tmp_path / "Report.csv",
+        "Report.csv",
+        dated_pattern=DATED_PATTERN,
+    )
+
+    assert artifact.remote_filename == "Report_2026-12-02.csv"
+    assert b"fileTable%3A1%3Aj_id_2f" in opener.requests[1].data
+    assert (tmp_path / "Report.csv").read_bytes() == b"1,2"
+
+
+@pytest.mark.parametrize(
+    "names,row_count,message",
+    [
+        (["Report_2021-01-05.csv"], 300, "shows 1 of 300"),
+        (["Report.csv"], None, "did not list a dated file"),
+    ],
+)
+def test_latest_dated_filename_refuses_a_listing_it_cannot_trust(
+    names, row_count, message
+):
+    from worldenergydata.texas_rrc.godrive import latest_dated_filename
+
+    with pytest.raises(ValueError, match=message):
+        latest_dated_filename(_dated_page(names, row_count), DATED_PATTERN)

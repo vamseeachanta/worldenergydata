@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from ..production._inputs import parse_label, parse_quantity
+
 logger = logging.getLogger(__name__)
 
 
@@ -88,18 +90,26 @@ class CountryProductionLoader:
 
         Returns:
             DataFrame with columns: country, year, production_kbd.
-            Empty DataFrame (same columns) if records is empty.
+            Empty DataFrame (same columns) if records is empty. A production
+            figure that is absent or null stays unknown (NaN), not zero.
+
+        Raises:
+            ValueError: A country or year is missing, or the production is
+                negative, infinite or not a number.
         """
         if not records:
             return pd.DataFrame(columns=self._REQUIRED_COLS)
 
         rows = []
         for rec in records:
+            year = rec.get("year")
+            if year is None:
+                raise ValueError("Invalid year None: expected a calendar year")
             rows.append(
                 {
-                    "country": rec.get("country", ""),
-                    "year": int(rec.get("year", 0)),
-                    "production_kbd": float(rec.get("production_kbd", 0.0)),
+                    "country": parse_label(rec, "country"),
+                    "year": int(year),
+                    "production_kbd": parse_quantity(rec, "production_kbd"),
                 }
             )
 

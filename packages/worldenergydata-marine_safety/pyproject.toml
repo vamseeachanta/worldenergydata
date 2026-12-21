@@ -64,7 +64,15 @@ dependencies = [
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["worldenergydata.marine_safety*"]
+# docs/ holds assessment documents (knowledge pack, baseline results, issue
+# drafts) for maintainers working in the repository. No code reads them from an
+# installed package, so the wheel leaves them out (#2446). README.md stays.
+# scripts/ci/check_wheel_excludes.py checks the built wheel against this.
+exclude = ["worldenergydata.marine_safety.docs*"]
 namespaces = true
 
 [tool.setuptools.package-data]
 "worldenergydata.marine_safety" = ["*.md", "*.json", "**/*.yml", "**/*.yaml", "**/*.json", "**/*.csv", "**/*.md", "**/*.sql", "**/*.html"]
+
+[tool.setuptools.exclude-package-data]
+"worldenergydata.marine_safety" = ["docs/*"]

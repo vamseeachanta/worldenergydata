@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from worldenergydata.common.units import BOE_BASIS_REPORTING, MCF_PER_BOE_REPORTING
 from worldenergydata.production.unified.query import ProductionResult
 
 # Fiscal parameters per region: (royalty_rate, tax_rate, govt_take_frac)
@@ -160,8 +161,12 @@ def compare_cumulative_eur(result: ProductionResult) -> pd.DataFrame:
         .reset_index()
     )
     # 6 Mcf ≈ 1 BOE (SPE rule of thumb)
-    agg["eur_boe"] = agg["cumulative_oil_bbl"] + agg["cumulative_gas_mcf"] / 6.0
-    return agg.sort_values("eur_boe", ascending=False).reset_index(drop=True)
+    agg["eur_boe"] = (
+        agg["cumulative_oil_bbl"] + agg["cumulative_gas_mcf"] / MCF_PER_BOE_REPORTING
+    )
+    ranked = agg.sort_values("eur_boe", ascending=False).reset_index(drop=True)
+    ranked.attrs["boe_basis"] = BOE_BASIS_REPORTING
+    return ranked
 
 
 def fiscal_sensitivity(
@@ -177,7 +182,8 @@ def fiscal_sensitivity(
         Tax         = Pre-tax CF * tax_rate
         Post-tax CF = Pre-tax CF - Tax
         Govt take   = Royalty + Tax  (as fraction of Revenue)
-        NPV         = sum(Post-tax CF / (1 + r)^t) with monthly discounting
+        NPV         = sum(Post-tax CF / (1 + m)^t), m = (1 + r)^(1/12) - 1
+                      the monthly equivalent of the yearly rate r
 
     Args:
         result: ProductionResult from UnifiedProductionClient.query().
@@ -198,11 +204,15 @@ def fiscal_sensitivity(
                 "govt_take_usd",
                 "operator_npv_usd",
                 "effective_govt_take_pct",
+                "oil_months",
+                "oil_months_missing",
             ]
         )
 
     records = []
-    monthly_rate = _DISCOUNT_RATE / 12.0
+    # Monthly equivalent of the yearly rate; the nominal r / 12 compounds to
+    # 10.47 % a year, not the 10 % reported (PRO-142).
+    monthly_rate = (1.0 + _DISCOUNT_RATE) ** (1.0 / 12.0) - 1.0
 
     for (region, field), group in df.groupby(["region", "field_name"]):
         regime = _FISCAL_REGIMES.get(region, _GENERIC_DEFAULT_REGIME)
@@ -231,10 +241,16 @@ def fiscal_sensitivity(
                 "total_revenue_usd": round(total_revenue, 0),
                 "govt_take_usd": round(total_govt, 0),
                 "operator_npv_usd": round(npv, 0),
-                "effective_govt_take_pct": round(
-                    100.0 * total_govt / total_revenue if total_revenue > 0 else 0.0,
-                    2,
+                # Without revenue the take is not evaluated; 0.0 read as a
+                # field with no government take (PRO-123).
+                "effective_govt_take_pct": (
+                    round(100.0 * total_govt / total_revenue, 2)
+                    if total_revenue > 0
+                    else float("nan")
                 ),
+                # The sums skip months without an oil figure; say how many.
+                "oil_months": int(len(group)),
+                "oil_months_missing": int(group["oil_bbl"].isna().sum()),
             }
         )
 

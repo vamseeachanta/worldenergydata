@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "repository": "worldenergydata",
+  "revision": "b1164d4c5f5a4a505681ca200d24642906396912",
+  "status": "pending_review",
+  "scope": "Package-local enrollment of the three compatibility method families of agent-pack.md section 3 (#2454), following the drilling and eia_us precedent. All rows are delegating helpers, not incident calculations; no family is counted.",
+  "external_map": {
+    "repository": "digitalmodel",
+    "path": "docs/registry/implementation-map.yaml",
+    "artifact_commit": "fec38ad44de6287333ccb3fc18b59d52050fd8f5",
+    "read_at": "4094414a8634288620185c959360fd20be7fbbcd",
+    "revision": "52ebadcaa8eec498fc66ccaa3e861131a263b416",
+    "file_sha256": "0c73649a63f0ad96359c8976e183e1a0021e3a19596478045fa3a4f7a9a631e0",
+    "in_package_rows": 0,
+    "counted_families": 0,
+    "observed_at": "2026-12-20",
+    "evidence": "The file names 'repository: digitalmodel', and its check_map (scripts/generate_implementation_map.py) refuses a row whose path is not a file of the digitalmodel checkout, so worldenergydata rows cannot be entered there without a schema change. No row names worldenergydata or marine_safety."
+  },
+  "families": [
+    {
+      "id": "legacy-import-dispatch",
+      "title": "Legacy import dispatch",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "src/worldenergydata/_compat.py",
+          "symbol": "_ModulesRedirectFinder.find_spec",
+          "line": 99,
+          "end_line": 143,
+          "kind": "method",
+          "file_sha256": "757102441ccf6b18b1aa4226fb3e854d41a0da590373c442a49a74a3e9083171",
+          "relation": "delegates",
+          "basis": "Rewrites worldenergydata.modules.marine_safety[.suffix] to worldenergydata.marine_safety[.suffix] and hands it to _RedirectLoader; declines only when part of the target path is missing (#2453). Shared by all 17 moved names; no incident calculation.",
+          "targets": [
+            "_is_part_of",
+            "_RedirectLoader.exec_module"
+          ]
+        },
+        {
+          "path": "src/worldenergydata/_compat.py",
+          "symbol": "_RedirectLoader.exec_module",
+          "line": 67,
+          "end_line": 80,
+          "kind": "method",
+          "file_sha256": "757102441ccf6b18b1aa4226fb3e854d41a0da590373c442a49a74a3e9083171",
+          "relation": "delegates",
+          "basis": "Warns once per old name, imports the canonical module and registers it under the old name, so both names give one module object. No incident calculation.",
+          "targets": [
+            "worldenergydata.marine_safety"
+          ]
+        },
+        {
+          "path": "src/worldenergydata/_compat.py",
+          "symbol": "_is_part_of",
+          "line": 83,
+          "end_line": 85,
+          "kind": "function",
+          "file_sha256": "757102441ccf6b18b1aa4226fb3e854d41a0da590373c442a49a74a3e9083171",
+          "relation": "helper",
+          "basis": "Decides whether a missing module is part of the redirect target; string comparison only.",
+          "targets": []
+        },
+        {
+          "path": "src/worldenergydata/_compat.py",
+          "symbol": "install_redirect",
+          "line": 146,
+          "end_line": 152,
+          "kind": "function",
+          "file_sha256": "757102441ccf6b18b1aa4226fb3e854d41a0da590373c442a49a74a3e9083171",
+          "relation": "helper",
+          "basis": "Puts the finder first on sys.meta_path once; called by src/worldenergydata/__init__.py.",
+          "targets": []
+        },
+        {
+          "path": "src/worldenergydata/modules/__init__.py",
+          "symbol": "__getattr__",
+          "line": 21,
+          "end_line": 33,
+          "kind": "function",
+          "file_sha256": "d7bca5556eaa6a802c983599d234111a23574234a2b1e66bdba84982257be8fc",
+          "relation": "delegates",
+          "basis": "Serves 'from worldenergydata.modules import marine_safety' by importing the canonical package, with one deprecation warning per name. No incident calculation.",
+          "targets": [
+            "worldenergydata.marine_safety"
+          ]
+        }
+      ],
+      "tests": [
+        "tests/unit/test_modules_compat.py::test_marine_safety_redirect_identity_and_warning"
+      ]
+    },
+    {
+      "id": "wildcard-export",
+      "title": "Wildcard export",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "src/worldenergydata/modules/marine_safety/__init__.py",
+          "symbol": null,
+          "line": 1,
+          "end_line": 1,
+          "kind": "module",
+          "file_sha256": "666a1d2719e5c1b813b71a1a59a62075423c6493d6b97b41b4f79356b9e7ab5c",
+          "relation": "delegates",
+          "basis": "Star import of the canonical package; the canonical __all__ sets the names. Not executed while the redirect is installed: the finder serves the canonical module under this name.",
+          "targets": [
+            "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/__init__.py"
+          ]
+        }
+      ],
+      "tests": [
+        "tests/unit/test_modules_compat.py"
+      ]
+    },
+    {
+      "id": "explicit-export",
+      "title": "Explicit export",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "src/worldenergydata/modules/marine_safety/analysis/__init__.py",
+          "symbol": null,
+          "line": 1,
+          "end_line": 38,
+          "kind": "module",
+          "file_sha256": "f343239fa014ecd12ca60d3fd399a56e055d224395f625d22258f0be7c602ae7",
+          "relation": "delegates",
+          "basis": "Binds eight canonical analysis classes and lists them in __all__. Not executed while the redirect is installed: the finder serves the canonical module under this name.",
+          "targets": [
+            "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py"
+          ],
+          "exports": [
+            "CauseAnalysisReport",
+            "CauseStatistics",
+            "CrossTabulation",
+            "FrequencyDistribution",
+            "HatchMaloperationAnalyzer",
+            "ReportFilters",
+            "StatisticalSummary",
+            "TemporalTrend"
+          ]
+        },
+        {
+          "path": "src/worldenergydata/modules/marine_safety/analysis/incidents/__init__.py",
+          "symbol": null,
+          "line": 1,
+          "end_line": 14,
+          "kind": "module",
+          "file_sha256": "ba93dbd108f3dbb811f9b8ca2bd9e59416b1c36b98b13692b997614417063949",
+          "relation": "delegates",
+          "basis": "Binds the canonical HatchMaloperationAnalyzer and lists it in __all__. Not executed while the redirect is installed: the finder serves the canonical module under this name.",
+          "targets": [
+            "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/__init__.py"
+          ],
+          "exports": [
+            "HatchMaloperationAnalyzer"
+          ]
+        },
+        {
+          "path": "src/worldenergydata/modules/marine_safety/importers/__init__.py",
+          "symbol": null,
+          "line": 1,
+          "end_line": 13,
+          "kind": "module",
+          "file_sha256": "105ec8a5db703f1b953c7eaf1d41afc01a72f85675b4a0643ee3b7694782619d",
+          "relation": "delegates",
+          "basis": "Binds two canonical importer classes and lists them in __all__. Not executed while the redirect is installed: the finder serves the canonical module under this name.",
+          "targets": [
+            "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/__init__.py"
+          ],
+          "exports": [
+            "BaseImporter",
+            "MISLEImporter"
+          ]
+        },
+        {
+          "path": "src/worldenergydata/modules/marine_safety/processors/__init__.py",
+          "symbol": null,
+          "line": 1,
+          "end_line": 20,
+          "kind": "module",
+          "file_sha256": "0fcc7eb79ab34bcaba7bc14f440f7ae2c2d1f4d719b37c1bfb78f322db04805c",
+          "relation": "delegates",
+          "basis": "Binds three canonical processor classes and lists them in __all__. Not executed while the redirect is installed: the finder serves the canonical module under this name.",
+          "targets": [
+            "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/processors/__init__.py"
+          ],
+          "exports": [
+            "BaseProcessor",
+            "DataCleaner",
+            "DataNormalizer"
+          ]
+        }
+      ],
+      "tests": [
+        "tests/unit/test_modules_compat.py"
+      ]
+    }
+  ],
+  "limits": [
+    "Enrollment in the digitalmodel registry needs a schema that accepts rows from another repository; not asserted here.",
+    "Every row delegates to, or helps dispatch to, the canonical package; none is a second incident algorithm, so the A8 counted-family grep is NOT_APPLICABLE.",
+    "line, end_line and file_sha256 describe the recorded revision, not the current files."
+  ]
+}

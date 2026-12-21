@@ -37,7 +37,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Optional
 
-from worldenergydata.hse.grounding import FAILURE_MODES, ground
+from worldenergydata.hse.grounding import FAILURE_MODES, UNAVAILABLE_COUNT, ground
 
 # Need >= 4 matched incidents to fill 2-latest + 2-highest-severity.
 MIN_COVERAGE = 4
@@ -109,11 +109,19 @@ def ground_and_log(
     g = ground(failure_mode, bsee_path=bsee_path)
     n = _matched_count(g)
     covered = n >= MIN_COVERAGE
+    unavailable = any(v == UNAVAILABLE_COUNT for v in g.source_counts.values())
+    if covered:
+        reason = ""
+    elif unavailable:
+        # The corpus was not read; zero matches are not a thin corpus.
+        reason = "corpus_unavailable"
+    else:
+        reason = "thin_corpus"
     record_demand(
         failure_mode,
         covered=covered,
         n_incidents=n,
-        reason="" if covered else "thin_corpus",
+        reason=reason,
         when=when,
         log_path=log_path,
     )
@@ -145,7 +153,11 @@ def rollup(records: list[dict[str, Any]]) -> dict[str, Any]:
     for r in records:
         a = agg[r["failure_mode"]]
         a["requests"] += 1
-        a["max_incidents"] = max(a["max_incidents"], int(r.get("n_incidents", 0)))
+        n_incidents = int(r.get("n_incidents", 0))
+        if n_incidents < 0:
+            # A negative count is not a corpus size; it read as a thin corpus.
+            raise ValueError(f"n_incidents must not be negative, got {n_incidents}")
+        a["max_incidents"] = max(a["max_incidents"], n_incidents)
         if r.get("reason"):
             a["reasons"].add(r["reason"])
 
@@ -153,11 +165,22 @@ def rollup(records: list[dict[str, Any]]) -> dict[str, Any]:
     for mode, a in agg.items():
         known = mode in FAILURE_MODES
         is_gap = (not known) or a["max_incidents"] < MIN_COVERAGE
+        # Every request found the corpus missing: the count was never observed.
+        unread = known and is_gap and a["reasons"] == {"corpus_unavailable"}
+        status = (
+            "unknown"
+            if not known
+            else "corpus unavailable"
+            if unread
+            else "thin"
+            if is_gap
+            else "covered"
+        )
         entry = {
             "failure_mode": mode,
             "requests": a["requests"],
-            "max_incidents": a["max_incidents"],
-            "status": ("unknown" if not known else "thin" if is_gap else "covered"),
+            "max_incidents": None if unread else a["max_incidents"],
+            "status": status,
             "reasons": sorted(a["reasons"]),
         }
         (gaps if is_gap else covered).append(entry)
@@ -191,7 +214,7 @@ def render_rollup_md(roll: dict[str, Any]) -> str:
         for e in roll["gaps"]:
             L.append(
                 f"| `{e['failure_mode']}` | {e['requests']} | {e['status']} "
-                f"| {e['max_incidents']} |"
+                f"| {'not available' if e['max_incidents'] is None else e['max_incidents']} |"
             )
         L.append("")
     if roll["covered"]:

@@ -23,6 +23,8 @@ from typing import Optional, Sequence
 
 import pandas as pd
 
+from worldenergydata.vessel_fleet.ownership import apply_ownership
+
 _DATA_DIR = Path(__file__).resolve().parent / "_data"
 
 #: numeric criteria -> (column, comparison) applied by :func:`filter_rigs`
@@ -43,6 +45,7 @@ _MIN_CRITERIA = {
 _DISPLAY_COLUMNS = [
     "VESSEL_NAME",
     "OWNER",
+    "SPEC_SHEET_OWNER",
     "RIG_TYPE",
     "RIG_DESIGN",
     "YEAR_BUILT",
@@ -75,13 +78,20 @@ _DISPLAY_COLUMNS = [
 
 
 def load_spec_fleet(data_dir: Optional[Path] = None) -> pd.DataFrame:
-    """Load every contractor's vendor-spec records into one DataFrame."""
+    """Load every contractor's vendor-spec records into one DataFrame.
+
+    ``OWNER`` is the owner today, after the sourced deals in
+    ``data/rig_ownership_events.yml``. ``SPEC_SHEET_OWNER`` is the contractor
+    whose spec sheet supplied the row.
+    """
     base = Path(data_dir) if data_dir else _DATA_DIR
     spec_dir = base / "raw/spec_pdf_dimensions"
     frames = [pd.read_parquet(p) for p in sorted(spec_dir.glob("*.parquet"))]
     if not frames:
         raise FileNotFoundError(f"No spec parquets under {spec_dir}")
     fleet = pd.concat(frames, ignore_index=True)
+    fleet["SPEC_SHEET_OWNER"] = fleet["OWNER"]
+    fleet = apply_ownership(fleet)
     columns = [c for c in _DISPLAY_COLUMNS if c in fleet.columns]
     extras = [c for c in fleet.columns if c not in columns]
     return fleet[columns + extras]

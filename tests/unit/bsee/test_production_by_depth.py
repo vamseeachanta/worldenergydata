@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -303,7 +304,17 @@ def test_readme_matches_source_pins():
     assert sorted(documented) == sorted(expected)
 
 
-def test_wrong_zip_fails_with_expected_and_actual_digests(tmp_path):
+@pytest.mark.parametrize(
+    "runner",
+    [
+        pytest.param([sys.executable], id="project"),
+        pytest.param(
+            ["uv", "run"], marks=pytest.mark.network, id="script-dependencies"
+        ),
+    ],
+)
+def test_wrong_zip_fails_with_expected_and_actual_digests(tmp_path, runner):
+    """Only the nightly invocation resolves the example's pinned dependencies."""
     pin = load_pins()[0]
     archive = tmp_path / pin["name"]
     content = b"synthetic archive with the wrong digest\n"
@@ -314,8 +325,7 @@ def test_wrong_zip_fails_with_expected_and_actual_digests(tmp_path):
     previous.write_bytes(b"previous build\n")
     result = subprocess.run(
         [
-            "uv",
-            "run",
+            *runner,
             str(EXAMPLE / "derive.py"),
             "--data-dir",
             str(tmp_path),
@@ -355,6 +365,7 @@ def test_regeneration_is_byte_identical(tmp_path, monkeypatch):
         assert (output / name).read_bytes() == (OUTPUT / name).read_bytes(), name
 
 
+@pytest.mark.slow
 def test_figures_render_committed_csvs(tmp_path, monkeypatch):
     from xml.etree import ElementTree
 

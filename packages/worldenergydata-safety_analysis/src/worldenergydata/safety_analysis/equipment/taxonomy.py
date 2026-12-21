@@ -81,6 +81,21 @@ RISER_SUBCLASSES = (
     NOT_STATED,
 )
 
+# Item involved, for sources that code it (the PHMSA pipeline reports).
+ITEM_OTHER = "other"
+ITEMS_INVOLVED: dict[str, Term] = {
+    t.key: t
+    for t in (
+        Term("pipe", "Pipe (line pipe)"),
+        Term("weld", "Weld, including the heat-affected zone"),
+        Term("valve", "Valve"),
+        Term("riser", "Offshore pipeline riser"),
+        Term("service_riser", "Gas distribution service riser"),
+        Term(ITEM_OTHER, "Other item, as coded by the source"),
+        Term(NOT_STATED, "Item not stated in the source"),
+    )
+}
+
 FAILURE_MODES: dict[str, Term] = {
     t.key: t
     for t in (

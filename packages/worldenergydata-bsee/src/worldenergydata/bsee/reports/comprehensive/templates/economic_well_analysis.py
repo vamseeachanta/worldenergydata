@@ -3,9 +3,12 @@ Well-level economic analysis utilities
 Contains NPV, ROI, EUR, and investment grade calculations for individual wells
 """
 
+import math
 from typing import Any, Dict, List
 
 import numpy_financial as npf
+
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 
 def determine_well_investment_grade(
@@ -51,14 +54,16 @@ def analyze_individual_well_economics(
     npv_12 = npf.npv(0.12, cash_flows)
     npv_15 = npf.npv(0.15, cash_flows)
 
+    # No IRR (no sign change or no root) is NaN, never 0 % (PRO-123).
     try:
-        irr = npf.irr(cash_flows)
+        irr = float(npf.irr(cash_flows))
     except Exception:
-        irr = 0.0
+        irr = math.nan
 
-    # Calculate payback period
+    # Calculate payback period; +inf when cumulative cash never turns
+    # non-negative within the well life (ROIMetrics convention, PRO-123).
     cumulative_cash = -initial_well_cost
-    payback_years = well_life_years
+    payback_years = math.inf
     for year, cash_flow in enumerate(cash_flows[1:], 1):
         cumulative_cash += cash_flow
         if cumulative_cash >= 0:
@@ -87,7 +92,7 @@ def analyze_individual_well_economics(
             for year in range(1, well_life_years + 1)
         ]
     )
-    eur_boe = eur_oil + (eur_gas / 6)
+    eur_boe = eur_oil + (eur_gas / MCF_PER_BOE_REPORTING)
 
     # Well-level efficiency metrics
     finding_cost_per_boe = initial_well_cost / eur_boe if eur_boe > 0 else 0
@@ -183,12 +188,16 @@ def compare_wells_economic_performance(
     irrs = [w["irr"] for w in well_comparisons if w["irr"] > 0]
     paybacks = [w["payback_years"] for w in well_comparisons if w["payback_years"] < 20]
 
+    # A statistic over no wells is not evaluated (None), not 0; the counts say
+    # how many wells each average or median covers (PRO-123).
     portfolio_stats = {
         "total_wells": len(well_comparisons),
-        "average_npv": sum(npvs) / len(npvs) if npvs else 0,
-        "median_npv": sorted(npvs)[len(npvs) // 2] if npvs else 0,
-        "average_irr": sum(irrs) / len(irrs) if irrs else 0,
-        "median_payback": sorted(paybacks)[len(paybacks) // 2] if paybacks else 0,
+        "average_npv": sum(npvs) / len(npvs) if npvs else None,
+        "median_npv": sorted(npvs)[len(npvs) // 2] if npvs else None,
+        "average_irr": sum(irrs) / len(irrs) if irrs else None,
+        "wells_with_irr": len(irrs),
+        "median_payback": sorted(paybacks)[len(paybacks) // 2] if paybacks else None,
+        "wells_with_payback": len(paybacks),
         "profitable_wells_12_percent": sum(1 for npv in npvs if npv > 0),
         "excellent_grade_wells": sum(
             1 for w in well_comparisons if w["investment_grade"] == "Excellent"
@@ -226,12 +235,16 @@ def generate_well_investment_recommendations(
             "Portfolio has low profitability rate - review drilling strategy"
         )
 
-    if portfolio_stats["average_npv"] < 1000000:
+    if portfolio_stats["average_npv"] is not None and portfolio_stats["average_npv"] < 1000000:
         recommendations.append(
             "Average well NPV is below $1M - consider higher-return prospects"
         )
 
-    if portfolio_stats["average_irr"] < 0.15:
+    if portfolio_stats["average_irr"] is None:
+        recommendations.append(
+            "No well has a positive IRR - average IRR is not established"
+        )
+    elif portfolio_stats["average_irr"] < 0.15:
         recommendations.append(
             "Average IRR below 15% - evaluate cost reduction opportunities"
         )
@@ -248,7 +261,10 @@ def generate_well_investment_recommendations(
     if poor_wells:
         recommendations.append(f"Investigate {len(poor_wells)} poor-performing wells")
 
-    if portfolio_stats["median_npv"] > portfolio_stats["average_npv"]:
+    if (
+        portfolio_stats["median_npv"] is not None
+        and portfolio_stats["median_npv"] > portfolio_stats["average_npv"]
+    ):
         recommendations.append(
             "Consider high-grading portfolio - eliminate bottom performers"
         )

@@ -1,0 +1,39 @@
+{
+  "module": "eia",
+  "tool": "eia_weekly_series",
+  "source_authority": "U.S. Energy Information Administration",
+  "licence": "US Government public domain. EIA asks that it be named as the source with the publication date.",
+  "licence_url": "https://www.eia.gov/about/copyrights_reuse.php",
+  "transformation": "Selected series, one column each; values unchanged. A blank cell means that EIA lists no value for that week.",
+  "feeds": {
+    "petroleum_weekly": {
+      "csv": "petroleum_weekly.csv",
+      "csv_sha256": "5c1ea731e9698f3fc79984d513e00b5334b5dd3e4be9005ceaa68d1bf7b0eec7",
+      "rows": 2307,
+      "series": 23,
+      "values": 46197,
+      "first_week_ending": "1982-08-20",
+      "last_week_ending": "2026-12-11",
+      "source_url": "https://www.eia.gov/opendata/bulk/PET.zip",
+      "source_sha256": "0a24daeb90b1952aa25ece6cd07b4ba9311865aa50a7086a15cb4ba71cb2bf73",
+      "source_size_bytes": 56233973,
+      "released_at": "2026-12-16T20:04:45-05:00",
+      "retrieved_at_utc": "2026-12-19T12:46:49+00:00"
+    },
+    "gas_storage_weekly": {
+      "csv": "gas_storage_weekly.csv",
+      "csv_sha256": "fea559cc4eddad0f89c2d1467048fb52bbded3a454885863c75143b1d2436a62",
+      "rows": 885,
+      "series": 8,
+      "values": 7080,
+      "first_week_ending": "2010-01-01",
+      "last_week_ending": "2026-12-11",
+      "source_url": "https://www.eia.gov/opendata/bulk/NG.zip",
+      "source_sha256": "31a88a192cd83dbd75ad53982b3a783629738ccc678f2a226c6e1829cbe26bd7",
+      "source_size_bytes": 4580307,
+      "released_at": "2026-12-17T16:11:49-05:00",
+      "retrieved_at_utc": "2026-12-19T12:46:50+00:00"
+    }
+  },
+  "refresh_command": "python scripts/eia/build_weekly_snapshot.py --raw-dir DIR"
+}

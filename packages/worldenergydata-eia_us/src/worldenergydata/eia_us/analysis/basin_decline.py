@@ -71,7 +71,17 @@ def arps_hyperbolic(t: float, qi: float, di: float, b: float) -> float:
 
     Returns:
         Production rate q(t) >= 0.
+
+    Raises:
+        ValueError: If a time, qi, di or b is missing or negative. A negative
+            time or decline raised the rate above qi; a negative qi gave a
+            negative rate.
     """
+    for name, value in (("qi", qi), ("di", di), ("b", b)):
+        if not (np.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+    if not np.all(np.asarray(t, dtype=float) >= 0):
+        raise ValueError(f"t must be nonnegative, got {t}")
     if b == 0.0:
         # Limiting case: exponential
         return qi * np.exp(-di * t)

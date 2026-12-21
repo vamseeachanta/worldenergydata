@@ -1,7 +1,28 @@
 # Vessel Hull Models - Asset Inventory
 
-> Last Updated: 2026-01-19
-> Source: Authoritative collection — hull geometry acquired from CAD exports (Rhino), OrcaWave diffraction analysis, and 3D model repositories
+> Last Updated: 2026-12-20
+> Source and licence of every file: [`provenance.csv`](provenance.csv) (issue #2346). No file has a recorded licence.
+
+## Provenance and licence
+
+`provenance.csv` lists each of the 190 data files with its SHA-256, source set and the evidence for it, licence status, units, date and copy group. It is rebuilt with `python -m worldenergydata.vessel_hull_models.provenance build`, and `check` (run by the unit tests) fails when a file is added, removed or changed without the register. Nothing has been deleted.
+
+| Source set | Files | Evidence | Licence |
+|---|---:|---|---|
+| OrcaWave validation against WAMIT, cases 2.1 to 3.3 (`docs/modules/orcawave/L00_validation_wamit/`) | 62 | folder names give the vendor's validation case numbers and program versions (OrcaWave v11.0, WAMIT v7.3 and v6.4S); OBJ headers carry the GDF titles, for example `TEST01.GDF -- circular cylinder` | not found |
+| OrcaWave examples L01 to L06 (`orcaflex_examples/L_diffraction/`, `orcawave/examples/`) | 82 | folder names; OBJ headers `Rhino->WAMIT file export (mesh)` and `OrcaWave auto-generated control surface mesh` | not found |
+| OrcaFlex examples K02 and K03 (`orcaflex_examples/K_renewables/`) | 24 | folder names; OBJ headers include `gdf created by manipulating UMaineSemi.gdf` | not found |
+| Previews (`hulls/converted_gdf/previews/`) | 15 | images named after the converted shapes; renderer not recorded | not found; follow their source shapes |
+| `hulls/sea_cypress.obj` | 1 | header `# Rhino` and material library `Sea Cypress_0.25 Mesh_Binary.mtl` (not in the repository); originator, operator and IMO number not recorded | not found |
+| `marine_components/` | 5 | hand-made placeholder shapes; author not recorded | not found |
+| `csv/rig_hulls/sample_rigs.csv` | 1 | citations name fleet pages and class records without an address or retrieval date | not found |
+
+Table 1. Source sets. The vendor of the example and validation sets is Orcina (OrcaFlex, OrcaWave), as the folder names show. Its terms for redistributing these files have not been read: the vendor site was refused by the network of the session that built the register.
+
+- **Units.** The GDF converter writes coordinates as they are in the GDF and drops the GDF length unit (ULEN), so no converted shape records its unit.
+- **Dates.** `_metadata.json` gives 19 Jan 2026 as the modified date of the converted files. All files entered the current Git history on 23 Nov 2026; earlier history is archived outside the repository.
+- **Copies.** Of 174 shapes (OBJ and MSH), 81 are distinct. The other 93 are exact copies and take 16 526 965 bytes. Each copy names the file to keep: a path without `%20` first, then the first path in sorted order. 40 files sit in folders whose names contain `%20` in place of spaces; each is an exact copy of a file in a folder named with spaces. The L05 column, keystone and pontoon meshes (MSH) are byte-identical to the L04 ones, although their OBJ files differ in the header line only. No code reads a particular file. The package's `list` command and `hulls_path` setting search the folder, so a deletion would change only what they list.
+- **Owner decision (open).** Whether the vendor files may stay in this public repository, and which copies to delete, is for the owner (#2346).
 
 ## Available Hull Models
 
@@ -44,7 +65,6 @@ Small-scale components for mooring and subsea visualization:
 ## Related Engineering Tools
 
 The following tools in the workspace can consume hull geometry from this collection.
-See `workspace-hub/docs/DATA_RESIDENCE_POLICY.md` for the cross-repo data handoff contract.
 
 ### MarineTraffic API
 Vessel specification lookup by IMO/MMSI number. Provides dimensions (LOA, beam, draft), vessel type, and flag data to enrich hull model metadata.

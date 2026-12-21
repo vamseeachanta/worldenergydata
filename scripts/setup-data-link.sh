@@ -133,5 +133,5 @@ if [ "$CHECK_ONLY" = "1" ]; then
     echo "Check complete. (use without --check to apply changes)"
 else
     echo "Done. $created created, $repaired repaired, $verified already-correct."
-    echo "Verify: uv run pytest tests/integration/test_data_symlink.py -v"
+    echo "Verify: $0 --check"
 fi

@@ -17,6 +17,7 @@ _PROJECT_ROOT = _SCRIPT_DIR.parent.parent
 sys.path.insert(0, str(_PROJECT_ROOT / "src"))
 
 from worldenergydata.vessel_fleet.dedup.deduplicator import deduplicate_fleet
+from worldenergydata.vessel_fleet.ownership import apply_ownership
 from worldenergydata.vessel_fleet.quality.validator import validate_fleet
 from worldenergydata.vessel_fleet.quality.completeness import fleet_completeness_report
 from worldenergydata.vessel_fleet.storage.parquet import ParquetStore
@@ -81,6 +82,7 @@ def main() -> int:
         drilling_df = pd.DataFrame(drilling)
         drilling_df = populate_hull_forms(drilling_df)
         drilling_df = populate_estimated_dimensions(drilling_df)
+        drilling_df = apply_ownership(drilling_df)
         drilling = drilling_df.to_dict("records")
         hull_filled = drilling_df["HULL_FORM_TYPE"].notna().sum()
         logger.info("Hull form populated: %d/%d", hull_filled, len(drilling))

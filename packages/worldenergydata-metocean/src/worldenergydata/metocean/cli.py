@@ -163,6 +163,8 @@ def unified(
             --start 2023-06-01 --end 2023-06-30
             --dashboard /tmp/north_sea.html
     """
+    import pandas as pd
+
     from worldenergydata.metocean.unified.dashboard import MetoceanDashboard
     from worldenergydata.metocean.unified.unified_query import (
         MetoceanQuery,
@@ -234,19 +236,24 @@ def unified(
     if not result.data.empty:
         # Build summary stats table
         table = Table(title="Summary Statistics", show_header=True)
-        for col in ["source", "parameter", "count", "mean", "min", "max"]:
+        for col in ["source", "parameter", "count", "missing", "mean", "min", "max"]:
             table.add_column(col)
+
+        def stat(value) -> str:
+            # A statistic without values is NOT_EVALUATED, never 0.000 or 'nan'.
+            return "NOT_EVALUATED" if value is None or pd.isna(value) else f"{value:.3f}"
 
         dash = MetoceanDashboard()
         stats = dash.build_summary_stats(result)
         for _, row in stats.iterrows():
             table.add_row(
-                str(row.get("source", "")),
-                str(row.get("parameter", "")),
-                str(int(row.get("count", 0))),
-                f"{row.get('mean', 0):.3f}",
-                f"{row.get('min', 0):.3f}",
-                f"{row.get('max', 0):.3f}",
+                str(row["source"]),
+                str(row["parameter"]),
+                str(int(row["count"])),
+                str(int(row["missing"])),
+                stat(row["mean"]),
+                stat(row["min"]),
+                stat(row["max"]),
             )
         console.print(table)
 

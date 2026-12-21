@@ -2,8 +2,8 @@
 version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
 total_modules: 11
-total_datasets: 247
-total_size_bytes: 8545441341
+total_datasets: 235
+total_size_bytes: 8547591281
 modules:
   bsee:
     name: bsee
@@ -31,107 +31,6 @@ modules:
       update_frequency: quarterly
       source_url: https://www.data.bsee.gov
       last_modified: '2026-02-09'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: completion_perforations
-      path: data/modules/bsee/current/completions/completion_perforations.csv
-      format: csv
-      domain: completions
-      size_bytes: 3997
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - PERF_TOP_MD
-      - PERF_BOTM_TVD
-      - PERF_TOP_TVD
-      - PERF_BASE_MD
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: completion_properties
-      path: data/modules/bsee/current/completions/completion_properties.csv
-      format: csv
-      domain: completions
-      size_bytes: 5825
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - COMP_LATITUDE
-      - COMP_LONGITUDE
-      - COMP_RSVR_NAME
-      - COMP_INTERVAL_NAME
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: completion_summary
-      path: data/modules/bsee/current/completions/completion_summary.csv
-      format: csv
-      domain: completions
-      size_bytes: 4048
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - INTERVAL
-      - COMP_AREA_CODE
-      - COMP_BLOCK_NUMBER
-      - COMP_STATUS_CD
-      - VALUE
-      - VALUE_DESC
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: geology_markers
-      path: data/modules/bsee/current/geology/geology_markers.csv
-      format: csv
-      domain: geology
-      size_bytes: 3335
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - GEO_MARKER_NAME
-      - TOP_MD
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: hydrocarbon_bearing_interval
-      path: data/modules/bsee/current/geology/hydrocarbon_bearing_interval.csv
-      format: csv
-      domain: geology
-      size_bytes: 5477
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - SN_HC_BEARING_INTVL
-      - SN_EOR_FK
-      - INTERVAL_NAME
-      - TOP_MD
-      - BOTTOM_MD
-      - HYDROCARBON_TYPE_CD
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
       description: null
       last_refreshed: null
       is_lfs_stub: false
@@ -170,27 +69,6 @@ modules:
       last_refreshed: null
       is_lfs_stub: false
       data_status: real
-    - name: cut_casings
-      path: data/modules/bsee/current/operations/cut_casings.csv
-      format: csv
-      domain: operations
-      size_bytes: 4497
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - CASING_SIZE
-      - CASING_CUT_DATE
-      - CASING_CUT_METHOD_CD
-      - CASING_CUT_DEPTH
-      - CASING_CUT_MDL_IND
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
     - name: well_activity_bop_tests
       path: data/modules/bsee/current/operations/well_activity_bop_tests.csv
       format: csv
@@ -206,47 +84,6 @@ modules:
       update_frequency: quarterly
       source_url: https://www.data.bsee.gov
       last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: well_activity_open_hole
-      path: data/modules/bsee/current/operations/well_activity_open_hole.csv
-      format: csv
-      domain: operations
-      size_bytes: 6583
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - BUS_ASC_NAME
-      - OPERATIONS_COMPLETED_DATE
-      - TOOL_LOGGING_METHOD_NAME
-      - LOG_INTV_TOP_MD
-      - LOG_INTV_BOTM_MD
-      - LOG_TOOL_TYPE_CODE
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
-    - name: well_activity_remarks
-      path: data/modules/bsee/current/operations/well_activity_remarks.csv
-      format: csv
-      domain: operations
-      size_bytes: 68237
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - WAR_START_DT
-      - SN_WAR
-      - TEXT_REMARK
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2026-01-26'
       description: null
       last_refreshed: null
       is_lfs_stub: false
@@ -273,50 +110,41 @@ modules:
       last_refreshed: null
       is_lfs_stub: false
       data_status: real
-    - name: production
-      path: data/modules/bsee/current/production/production.csv
-      format: csv
-      domain: production
-      size_bytes: 2361
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - PRODUCTION_DATE
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov/Production/Files/ProductionRawData.zip
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
     - name: well_data
       path: data/modules/bsee/current/wells/well_data.csv
       format: csv
       domain: drilling
-      size_bytes: 4135645
-      row_count: 57281
+      size_bytes: 10983370
+      row_count: 57533
       columns:
       - API_WELL_NUMBER
       - WELL_NAME
-      - WATER_DEPTH
-      - SURF_LATITUDE
       - WELL_NAME_SUFFIX
+      - BOTM_LEASE_NUMBER
+      - BOTM_AREA_CODE
+      - BOTM_BLOCK_NUMBER
       - COMPANY_NAME
-      - BOTM_FLD_NAME_CD
       - WELL_SPUD_DATE
-      - TOTAL_DEPTH_DATE
       - BH_TOTAL_MD
       - WELL_BORE_TVD
+      - WELL_TD_SS
+      - RKB_ELEVATION
       - WELL_BP_ST_KICKOFF_MD
+      - TOTAL_DEPTH_DATE
       - BOREHOLE_STAT_DT
+      - WELL_TYPE_CODE
       - BOREHOLE_STAT_CD
       - CASING_CUT_CODE
+      - WATER_DEPTH
       - UNDWTR_COMP_STUB
+      - SURF_LEASE_NUMBER
+      - SURF_LATITUDE
       - SURF_LONGITUDE
       - BOTM_LATITUDE
       - BOTM_LONGITUDE
+      - REGION_CODE
       update_frequency: quarterly
-      source_url: https://www.data.bsee.gov/Well/Files/APDRawData.zip
+      source_url: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
       last_modified: '2025-07-31'
       description: null
       last_refreshed: null
@@ -336,35 +164,6 @@ modules:
       last_refreshed: null
       is_lfs_stub: true
       data_status: lfs_stub
-    - name: well_tubulars
-      path: data/modules/bsee/current/wells/well_tubulars.csv
-      format: csv
-      domain: drilling
-      size_bytes: 12155
-      row_count: 100
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - WAR_START_DT
-      - WAR_END_DT
-      - CSNG_INTV_TYPE_CD
-      - CSNG_HOLE_SIZE
-      - CASING_SIZE
-      - CASING_WEIGHT
-      - CASING_GRADE
-      - CSNG_LINER_TEST_PRSS
-      - CSNG_SHOE_TEST_PRSS
-      - CSNG_CEMENT_VOL
-      - SN_WAR_CSNG_INTV
-      - CSNG_SETTING_BOTM_MD
-      - CSNG_SETTING_TOP_MD
-      update_frequency: quarterly
-      source_url: https://www.data.bsee.gov
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
     - name: Paleowells
       path: data/modules/bsee/paleowells/Paleowells.csv
       format: csv
@@ -2320,41 +2119,7 @@ modules:
     path: data/modules/fdas
     domains:
     - drilling
-    datasets:
-    - name: well_data_enhanced
-      path: data/modules/fdas/enhanced/wells/well_data_enhanced.csv
-      format: csv
-      domain: drilling
-      size_bytes: 4593879
-      row_count: 57281
-      columns:
-      - API_WELL_NUMBER
-      - WELL_NAME
-      - WATER_DEPTH
-      - SURF_LATITUDE
-      - WELL_NAME_SUFFIX
-      - COMPANY_NAME
-      - BOTM_FLD_NAME_CD
-      - WELL_SPUD_DATE
-      - TOTAL_DEPTH_DATE
-      - BH_TOTAL_MD
-      - WELL_BORE_TVD
-      - WELL_BP_ST_KICKOFF_MD
-      - BOREHOLE_STAT_DT
-      - BOREHOLE_STAT_CD
-      - CASING_CUT_CODE
-      - UNDWTR_COMP_STUB
-      - SURF_LONGITUDE
-      - BOTM_LATITUDE
-      - BOTM_LONGITUDE
-      - DEV_SYSTEM
-      update_frequency: null
-      source_url: null
-      last_modified: '2025-10-04'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
+    datasets: []
     binary_stores: []
     documentation: {}
   lng_terminals:
@@ -5087,13 +4852,14 @@ modules:
     domains:
     - general
     datasets:
-    - name: fatality_incidents
-      path: data/modules/marine_safety/input/fatality_incidents.csv
+    - name: synthetic_fatality_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv
       format: csv
       domain: general
       size_bytes: 3324
       row_count: 20
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5104,17 +4870,18 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
-    - name: foundering_incidents
-      path: data/modules/marine_safety/input/foundering_incidents.csv
+      data_status: synthetic
+    - name: synthetic_foundering_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv
       format: csv
       domain: general
       size_bytes: 2464
       row_count: 15
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5124,17 +4891,18 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
-    - name: hatch_incidents
-      path: data/modules/marine_safety/input/hatch_incidents.csv
+      data_status: synthetic
+    - name: synthetic_hatch_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv
       format: csv
       domain: general
       size_bytes: 4577
       row_count: 30
       columns:
+      - data_status
       - incident_id
       - date
       - vessel_name
@@ -5144,10 +4912,10 @@ modules:
       update_frequency: quarterly
       source_url: null
       last_modified: '2025-10-23'
-      description: null
+      description: 'SYNTHETIC: invented sample incidents, not records (#2344)'
       last_refreshed: null
       is_lfs_stub: false
-      data_status: real
+      data_status: synthetic
     binary_stores: []
     documentation: {}
   offshore_assets:
@@ -5692,20 +5460,6 @@ modules:
     path: data/modules/wind
     domains:
     - renewable
-    datasets:
-    - name: uswtdb_v3_2_20201014_codebook
-      path: data/modules/wind/uswtdb_v3_2_20201014_codebook.xlsx
-      format: xlsx
-      domain: renewable
-      size_bytes: 15779
-      row_count: null
-      columns: null
-      update_frequency: annual
-      source_url: null
-      last_modified: '2025-07-31'
-      description: null
-      last_refreshed: null
-      is_lfs_stub: false
-      data_status: real
+    datasets: []
     binary_stores: []
     documentation: {}

@@ -237,3 +237,59 @@ retirements:
     dataset_path: worldenergydata/reports/capabilities/pdf
     digest_list: SHA256SUMS.txt
   follow_up: https://github.com/vamseeachanta/worldenergydata/issues/1199
+- path: reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic.html
+  sha256: 920517cc227803ec059b72d363821db29242642e96fbcf609360f2fb2dddd371
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic.html
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_dark.png
+  sha256: 4e9c4fe86ad3e9ba093a36952be7097b75874ba70f7de46b46dfd6967846f809
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_dark.png
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_markup_white.html
+  sha256: 64fa96ffcb38c2f3fee434dfc24df66db0c7c03ae5fbfcd258e47386fb8aab7b
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_markup_white.html
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_markup_white.png
+  sha256: 494d408f971b97ca7c4e8e4a9c32207bb8b4a93591508cc5d5d56055bbbf18ba
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_client_markup_white.png
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_stats.json
+  sha256: 68173434d1cb2da027f206b2ca4f264c3d723f4be023987a6b546c660c8a6712
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/hurricane_mooring_risk_avoidance_infographic_stats.json
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/reference_hurricane_mooring_safety_infographic_prior_draft.html
+  sha256: 1e9028cebb1c4d2241cbbb36bc357bbaba555cd8178bbb920c4ef6e5ce67f57e
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/reference_hurricane_mooring_safety_infographic_prior_draft.html
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344
+- path: reports/modules/marketing/reference_hurricane_mooring_safety_infographic_prior_draft_stats.json
+  sha256: b1565f196aefc6c2e7f46c453da0ae157106cc00443dd2102790b2e38ae5b18d
+  date: '2026-12-19'
+  reason: Withdrawn. Built from invented sample incidents (65 rows, 60 deaths) that never happened; no real-incident rebuild exists.
+  disposition:
+    kind: reproducible
+    command: git show 41d7108:reports/modules/marketing/reference_hurricane_mooring_safety_infographic_prior_draft_stats.json
+  follow_up: https://github.com/vamseeachanta/worldenergydata/issues/2344

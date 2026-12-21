@@ -160,6 +160,20 @@ class TestFDASCalculateMIRR:
         )
         assert result.exit_code == 0
 
+    def test_fdas_calculate_mirr_zero_reinvestment_rate_is_shown(self):
+        """A 0 % reinvestment rate is computed and displayed as 0 % (#2411)."""
+        args = ["fdas", "calculate-mirr", "--cashflows", "[-1000,100,200,300,400,500]"]
+        result = runner.invoke(app, [*args, "--reinvestment-rate", "0"])
+        assert result.exit_code == 0
+        assert "0.00%" in result.output
+        assert "Same as discount" not in result.output
+        # No growth on the inflows: (1500 / 1000) ** (1 / 5) - 1 per month
+        assert "8.4472%" in result.output
+
+        default = runner.invoke(app, args)
+        assert default.exit_code == 0
+        assert "Same as discount" in default.output
+
     def test_fdas_calculate_mirr_help(self):
         """Test that calculate-mirr --help shows command help."""
         result = runner.invoke(app, ["fdas", "calculate-mirr", "--help"])

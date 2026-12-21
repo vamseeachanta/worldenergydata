@@ -8,6 +8,8 @@ and verification summary formatting.
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from worldenergydata.common.result_display import format_rate
+
 
 class VerificationStatusBadge:
     """Creates verification status badges."""
@@ -40,7 +42,11 @@ class VerificationStatusBadge:
                 if isinstance(timestamp, datetime)
                 else str(timestamp)
             ),
-            "tooltip": f"{config['text']} - Quality: {quality_score:.2%}",
+            # A missing score reads "not evaluated", not 0.00% or nan% (PRO-123).
+            "tooltip": (
+                f"{config['text']} - Quality: "
+                f"{format_rate(quality_score, decimals=2)}"
+            ),
         }
 
         if details:

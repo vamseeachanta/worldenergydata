@@ -8,6 +8,11 @@ from typing import Any, Dict, List
 import pandas as pd
 
 from worldenergydata.common.logging import get_logger
+from worldenergydata.hse.importers._csv_fields import (
+    read_records,
+    to_float,
+    without_missing,
+)
 from worldenergydata.hse.importers.base_importer import BaseImporter
 
 logger = get_logger(__name__)
@@ -72,13 +77,7 @@ class BSEEIncidentsImporter(BaseImporter):
             raise FileNotFoundError(f"CSV file not found: {self.csv_file_path}")
 
         try:
-            # Read CSV file with pandas
-            df = pd.read_csv(csv_path)
-
-            # Convert DataFrame to list of dictionaries
-            records = df.to_dict("records")
-
-            return records
+            return read_records(csv_path)
 
         except pd.errors.EmptyDataError:
             # Empty CSV file (only headers or completely empty)
@@ -113,6 +112,7 @@ class BSEEIncidentsImporter(BaseImporter):
         Returns:
             Normalized dictionary matching HSEIncident schema
         """
+        raw_data = without_missing(raw_data)
         normalized = {}
 
         # Required field: bsee_incident_id
@@ -177,29 +177,9 @@ class BSEEIncidentsImporter(BaseImporter):
         else:
             normalized["field_name"] = None
 
-        # Optional field: latitude (convert string to float)
-        if "lat" in raw_data and raw_data["lat"] is not None:
-            try:
-                if isinstance(raw_data["lat"], str):
-                    normalized["latitude"] = float(raw_data["lat"])
-                else:
-                    normalized["latitude"] = raw_data["lat"]
-            except (ValueError, TypeError):
-                normalized["latitude"] = None
-        else:
-            normalized["latitude"] = None
-
-        # Optional field: longitude (convert string to float)
-        if "lon" in raw_data and raw_data["lon"] is not None:
-            try:
-                if isinstance(raw_data["lon"], str):
-                    normalized["longitude"] = float(raw_data["lon"])
-                else:
-                    normalized["longitude"] = raw_data["lon"]
-            except (ValueError, TypeError):
-                normalized["longitude"] = None
-        else:
-            normalized["longitude"] = None
+        # Optional fields: latitude and longitude (convert string to float)
+        normalized["latitude"] = to_float("lat", raw_data.get("lat"))
+        normalized["longitude"] = to_float("lon", raw_data.get("lon"))
 
         # Optional field: description
         if "description" in raw_data:

@@ -31,10 +31,11 @@ Example:
     >>> distribution.to_csv('cause_distribution.csv')
 """
 
+import sys
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 import numpy as np
 import pandas as pd
@@ -218,7 +219,7 @@ class StatisticalSummary:
 
     Methods:
         to_dict: Convert summary to dictionary format
-        print_report: Print formatted text report
+        print_report: Print formatted text report (standard output by default)
     """
 
     total_incidents: int
@@ -247,33 +248,42 @@ class StatisticalSummary:
             "metadata": self.metadata,
         }
 
-    def print_report(self) -> None:
-        """Print formatted text report of statistical summary."""
-        logger.info("\n" + "=" * 60)
-        logger.info("MARINE SAFETY INCIDENT CAUSE STATISTICAL SUMMARY")
-        logger.info("=" * 60)
-        logger.info(f"\nTotal Incidents: {self.total_incidents}")
-        logger.info(f"Total Cause Records: {self.total_causes}")
-        logger.info(f"Date Range: {self.date_range[0]} to {self.date_range[1]}")
-        logger.info(
+    def print_report(self, file: Optional[TextIO] = None) -> None:
+        """Print the formatted text report to ``file`` (standard output by default).
+
+        The report used to go to the module logger at INFO level, which a script
+        without logging set up never shows, so ``print_report()`` printed nothing.
+        """
+        out = sys.stdout if file is None else file
+
+        def line(text: str = "") -> None:
+            print(text, file=out)
+
+        line("\n" + "=" * 60)
+        line("MARINE SAFETY INCIDENT CAUSE STATISTICAL SUMMARY")
+        line("=" * 60)
+        line(f"\nTotal Incidents: {self.total_incidents}")
+        line(f"Total Cause Records: {self.total_causes}")
+        line(f"Date Range: {self.date_range[0]} to {self.date_range[1]}")
+        line(
             f"\nMost Common Cause: {self.most_common_cause} ({self.cause_distribution[self.most_common_cause]} occurrences)"  # noqa: E501
         )
-        logger.info(
+        line(
             f"Least Common Cause: {self.least_common_cause} ({self.cause_distribution[self.least_common_cause]} occurrences)"  # noqa: E501
         )
 
-        logger.info("\n--- Cause Category Distribution ---")
+        line("\n--- Cause Category Distribution ---")
         for cause, count in sorted(
             self.cause_distribution.items(), key=lambda x: x[1], reverse=True
         ):
             pct = (count / self.total_causes) * 100
-            logger.info(f"  {cause}: {count} ({pct:.1f}%)")
+            line(f"  {cause}: {count} ({pct:.1f}%)")
 
-        logger.info("\n--- Severity Level Distribution ---")
+        line("\n--- Severity Level Distribution ---")
         for severity, count in sorted(self.severity_distribution.items()):
             pct = (count / self.total_incidents) * 100
-            logger.info(f"  Level {severity}: {count} ({pct:.1f}%)")
-        logger.info("=" * 60 + "\n")
+            line(f"  Level {severity}: {count} ({pct:.1f}%)")
+        line("=" * 60 + "\n")
 
 
 class CauseStatistics:

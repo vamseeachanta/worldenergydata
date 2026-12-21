@@ -14,24 +14,29 @@ Usage::
     python scripts/demo/generate_mooring_grounded_card.py \
         [--out reports/hse/mooring-fatigue-grounded-card.html]
 
-The grounding numbers are 100% real public BSEE records; the engineering panel
-is labelled as illustrative from the mooring_fatigue workflow until wired to a
-live run.
+The grounding numbers are 100% real public BSEE records; the engineering panel is a
+live digitalmodel run. If that run fails, or no incident record is found, the script
+exits with an error and the existing card is left as it is. ``--illustrative`` writes
+a placeholder panel, and only to another ``--out``.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import sys
 from pathlib import Path
 
+from _card_output import REPO, failure_text, is_published, write_card
 from _mooring_live import build_live_analysis
 
 from worldenergydata.hse.grounding_card import AnalysisSummary, render_html
 from worldenergydata.hse.grounding_demand import ground_and_log
 
-# Fallback mooring_fatigue result (illustrative; from the workflow pilot). Used only if
-# the live digitalmodel subprocess is unavailable (--illustrative, or dm venv missing).
+PUBLISHED = "reports/hse/mooring-fatigue-grounded-card.html"
+
+# Placeholder mooring_fatigue panel (illustrative; from the workflow pilot). Used only
+# with --illustrative, never after a failed live run.
 ANALYSIS = AnalysisSummary(
     title="Mooring Fatigue — Deepwater Semi, 8-line Chain-Polyester",
     headline="Minimum fatigue life 18.4 yr at the fairlead chain — below the 25-yr design basis.",
@@ -49,17 +54,21 @@ ANALYSIS = AnalysisSummary(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", default="reports/hse/mooring-fatigue-grounded-card.html")
+    ap.add_argument("--out", type=Path, default=REPO / PUBLISHED)
     ap.add_argument(
         "--illustrative",
         action="store_true",
-        help="Use the illustrative panel instead of a live digitalmodel run.",
+        help=(
+            "Use the placeholder panel instead of a live digitalmodel run. "
+            "Needs --out; refused for the published card."
+        ),
     )
     a = ap.parse_args(argv)
+    if a.illustrative and is_published(a.out, PUBLISHED):
+        ap.error("--illustrative cannot replace the published card; give another --out")
 
-    # Engineering panel: a LIVE digitalmodel mooring_fatigue run (#768), falling back to
-    # the illustrative summary only if forced or if digitalmodel is unavailable — so the
-    # card never labels an illustrative result as live.
+    # Engineering panel: a LIVE digitalmodel mooring_fatigue run (#768), or the
+    # placeholder when it is asked for. A failed live run writes nothing.
     if a.illustrative:
         analysis = ANALYSIS
         print("  engineering  : illustrative (--illustrative)")
@@ -67,19 +76,28 @@ def main(argv: list[str] | None = None) -> int:
         try:
             analysis = build_live_analysis()
             print("  engineering  : LIVE digitalmodel mooring_fatigue run")
-        except Exception as exc:  # noqa: BLE001 — degrade gracefully, never fake "live"
-            analysis = ANALYSIS
-            print(f"  engineering  : live run unavailable ({exc}); using illustrative")
+        except Exception as exc:  # noqa: BLE001 — any failure must leave the card as it is
+            print(
+                f"error: live run failed ({failure_text(exc)}); {a.out} not written",
+                file=sys.stderr,
+            )
+            return 1
 
     # ground_and_log: produce the grounding AND record the request in the demand
     # signal (#491), so this live demo path feeds the coverage-gap rollup.
     g = ground_and_log("mooring_fatigue")
+    if not (g.latest or g.most_severe):
+        print(
+            "error: no BSEE incident records found; set WED_HSE_DATA_ROOT. "
+            f"{a.out} not written",
+            file=sys.stderr,
+        )
+        return 1
     generated_on = dt.date.today().isoformat()
     html_doc = render_html(g.to_dict(), analysis, generated_on)
 
-    out = Path(a.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html_doc, encoding="utf-8")
+    out = a.out
+    write_card(out, html_doc)
 
     counts = g.source_counts
     print(f"wrote {out} ({len(html_doc):,} bytes)")

@@ -2,6 +2,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.data.production_duplicates import (
+    DUPLICATE_ROWS_DROPPED,
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
 
 # Backward-compatible module-level handle used by legacy tests and callers that
@@ -10,7 +15,6 @@ production_from_zip = GetProdDataFromZip()
 
 
 class ProductionDataFromSources:
-
     def __init__(self):
         pass
 
@@ -20,11 +24,9 @@ class ProductionDataFromSources:
         return production_from_zip
 
     def router(self, cfg):
-
         pass
 
     def get_data(self, cfg):
-
         if cfg["data"].get("source") == "csv":
             return cfg, self.get_production_from_csv(cfg)
 
@@ -46,7 +48,13 @@ class ProductionDataFromSources:
         return cfg, production_data_groups
 
     def get_production_from_csv(self, cfg):
-        """Load grouped API12 production frames from local workflow CSV files."""
+        """Load grouped API12 production frames from local workflow CSV files.
+
+        After the files of a group are concatenated, an exact copy of a row is
+        dropped and counted (``attrs["duplicate_rows_dropped"]`` on each
+        well's frame, plus a log warning); the same OGOR-A record key with
+        different values raises ``DuplicateProductionError``.
+        """
         production_data_groups = []
         analysis_root = Path(cfg["Analysis"]["analysis_root_folder"])
 
@@ -60,8 +68,16 @@ class ProductionDataFromSources:
                 df = pd.read_csv(file_path, dtype={"API_WELL_NUMBER": str})
                 frames.append(self._normalize_production_csv(df))
 
+            dropped_api12 = pd.Series(dtype=object)
             if frames:
-                group_df = pd.concat(frames, ignore_index=True)
+                combined = pd.concat(frames, ignore_index=True)
+                group_df = check_production_duplicates(
+                    combined,
+                    OGOR_RECORD_KEY,
+                    source=f"production CSV group {group.get('label', '')!r}",
+                )
+                dropped_index = combined.index.difference(group_df.index)
+                dropped_api12 = combined.loc[dropped_index, "API_WELL_NUMBER"]
             else:
                 group_df = pd.DataFrame()
 
@@ -73,6 +89,9 @@ class ProductionDataFromSources:
                     api12_dataframes[api12] = group_df[
                         group_df["API_WELL_NUMBER"].astype(str) == api12
                     ].copy()
+                api12_dataframes[api12].attrs[DUPLICATE_ROWS_DROPPED] = int(
+                    (dropped_api12.astype(str) == api12).sum()
+                )
             production_data_groups.append(api12_dataframes)
 
         return production_data_groups
@@ -85,6 +104,12 @@ class ProductionDataFromSources:
             "WATER_PRODUCTION": "MON_WTR_PROD_VOL",
         }
         normalized = df.rename(columns=rename_map).copy()
+        if "MON_O_PROD_VOL" not in normalized.columns:
+            # A defaulted zero oil column would report zero production.
+            raise ValueError(
+                "production CSV has no oil volume column (MON_O_PROD_VOL or "
+                f"OIL_PRODUCTION); columns: {list(df.columns)}"
+            )
 
         defaults = {
             "LEASE_NUMBER": "",
@@ -121,8 +146,18 @@ class ProductionDataFromSources:
             "MON_WTR_PROD_VOL",
             "INJECTION_VOLUME",
         ]:
-            normalized[column] = pd.to_numeric(normalized[column], errors="coerce")
-            normalized[column] = normalized[column].fillna(0)
+            raw = normalized[column]
+            text = raw.map(lambda v: v.strip() if isinstance(v, str) else v)
+            blank = text.isna() | text.eq("")
+            values = pd.to_numeric(text.mask(blank), errors="coerce")
+            unparsed = values.isna() & ~blank
+            if unparsed.any():
+                examples = ", ".join(repr(v) for v in raw[unparsed].head(3))
+                raise ValueError(
+                    f"{column} has {int(unparsed.sum())} unparseable value(s) "
+                    f"({examples}); totals would omit them"
+                )
+            normalized[column] = values.fillna(0)
 
         return normalized
 
@@ -138,7 +173,6 @@ class ProductionDataFromSources:
         return int(timestamp.strftime("%Y%m"))
 
     def get_production_from_zip(self, cfg, api12):
-
         self._production_from_zip.get_production_data_by_wellapi12(cfg, api12)
         return cfg
 

@@ -283,8 +283,9 @@ def generate_report(modules: Dict[str, Dict], output_file: Path = None):
     return report_text
 
 if __name__ == '__main__':
-    xml_file = Path('/mnt/github/workspace-hub/worldenergydata/coverage.xml')
-    output_file = Path('/mnt/github/workspace-hub/worldenergydata/COVERAGE_ANALYSIS.txt')
+    repo_root = Path(__file__).resolve().parents[2]
+    xml_file = repo_root / 'coverage.xml'
+    output_file = repo_root / 'COVERAGE_ANALYSIS.txt'
 
     print(f"📖 Parsing coverage.xml...", file=sys.stderr)
     modules = parse_coverage_xml(xml_file)

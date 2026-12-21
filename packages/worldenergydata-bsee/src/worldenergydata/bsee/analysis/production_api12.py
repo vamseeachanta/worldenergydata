@@ -28,9 +28,15 @@ from worldenergydata.lower_tertiary.wti_prices import load_extended_wti_prices
 save_data = SaveData()
 
 
+_UNREPORTED = "not reported"
+
+
 def _currency_to_float(value) -> float:
-    """Parse currency-like values used by legacy API12 revenue tables."""
-    if pd.isna(value) or value == "":
+    """Parse currency-like values used by legacy API12 revenue tables.
+
+    An unreported month keeps the calculation's existing zero contribution.
+    """
+    if pd.isna(value) or value == "" or value == _UNREPORTED:
         return 0.0
     if isinstance(value, (int, float)):
         return float(value)
@@ -642,9 +648,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0][
-            "file_name"
-        ] = prod_cumulative_mmbbl_groups_by_block
+        plot_yml["data"]["groups"][0]["file_name"] = (
+            prod_cumulative_mmbbl_groups_by_block
+        )
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -676,9 +682,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0][
-            "file_name"
-        ] = prod_cumulative_mmbbl_groups_by_field
+        plot_yml["data"]["groups"][0]["file_name"] = (
+            prod_cumulative_mmbbl_groups_by_field
+        )
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -724,9 +730,21 @@ class ProductionAPI12Analysis:
         )
         price_by_month = prices_df.set_index("Month_Timestamp")["WTI_USD"].to_dict()
 
-        production_df["Monthly Oil Production"] = pd.to_numeric(
-            production_df["MON_O_PROD_VOL"], errors="coerce"
-        ).fillna(0.0)
+        raw_volume = production_df["MON_O_PROD_VOL"]
+        volume_text = raw_volume.map(lambda v: v.strip() if isinstance(v, str) else v)
+        blank = volume_text.isna() | volume_text.eq("")
+        volume = pd.to_numeric(volume_text.mask(blank), errors="coerce")
+        unparsed = volume.isna() & ~blank
+        if unparsed.any():
+            examples = ", ".join(repr(v) for v in raw_volume[unparsed].head(3))
+            raise ValueError(
+                f"MON_O_PROD_VOL has {int(unparsed.sum())} unparseable value(s) "
+                f"({examples}); revenue would omit them"
+            )
+        unreported = blank
+        # The revenue calculation keeps its existing convention (an unreported
+        # month contributes zero); the table labels such months as unreported.
+        production_df["Monthly Oil Production"] = volume.fillna(0.0).astype(float)
         production_df["Avg Price (USD/bbl)"] = production_df["Month_Timestamp"].map(
             price_by_month
         )
@@ -747,24 +765,39 @@ class ProductionAPI12Analysis:
         df = pd.DataFrame(
             {
                 "Month": production_df["PRODUCTION_DATE"].tolist(),
-                "Monthly Oil Production": production_df[
-                    "Monthly Oil Production"
-                ].tolist(),
+                "Monthly Oil Production": [
+                    _UNREPORTED if missing else volume
+                    for volume, missing in zip(
+                        production_df["Monthly Oil Production"].tolist(),
+                        unreported.tolist(),
+                    )
+                ],
                 "Avg Price (USD/bbl)": [
                     f"${price:,.2f}"
                     for price in production_df["Avg Price (USD/bbl)"].tolist()
                 ],
                 "Revenue (USD)": [
-                    f"${revenue:,.2f}"
-                    for revenue in production_df["Revenue (USD)"].tolist()
+                    _UNREPORTED if missing else f"${revenue:,.2f}"
+                    for revenue, missing in zip(
+                        production_df["Revenue (USD)"].tolist(),
+                        unreported.tolist(),
+                    )
                 ],
             }
         )
 
+        n_months = len(production_df)
+        n_unreported = int(unreported.sum())
+        coverage = (
+            f"total over {n_months - n_unreported} of {n_months} months; "
+            f"{n_unreported} without reported volume"
+            if n_unreported
+            else ""
+        )
         total_row = {
             "Month": "",
             "Monthly Oil Production": "",
-            "Avg Price (USD/bbl)": "",
+            "Avg Price (USD/bbl)": coverage,
             "Revenue (USD)": f"${production_df['Revenue (USD)'].sum():,.2f}",
         }
         df = pd.concat([df, pd.DataFrame([total_row])], ignore_index=True)

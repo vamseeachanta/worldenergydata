@@ -113,7 +113,7 @@ class TermsCheck:
             raise ValueError("Bulk permission must be an explicit Boolean")
 
     def permits(self, url: str) -> bool:
-        checked = datetime.fromisoformat(self.checked_at)
+        checked = datetime.fromisoformat(self.checked_at.replace("Z", "+00:00"))
         offset = checked.utcoffset()
         if offset is None or offset.total_seconds() != 0:
             raise ValueError("Terms check time must be UTC")
@@ -150,6 +150,10 @@ def header_delay(
     semantics. Use the configured window and the smaller possible remaining
     balance. This is a conservative assumption, not measured capacity.
     """
+    # A missing or negative spacing shortened the wait between requests.
+    for name, value in (("fallback", fallback), ("window", window)):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
     h = {key.lower(): value for key, value in headers.items()}
     candidates = [fallback]
     remaining = _number(h.get("ratelimit-remaining"))
@@ -204,6 +208,11 @@ def _vendor_delay(headers: Mapping[str, str], window: float) -> float:
     return horizon / max(available / cost, 1)
 
 
+def _without_query(url: str) -> str:
+    """Keep the host and file for the audit log; a query can carry a key."""
+    return url.partition("?")[0]
+
+
 def choose_route(
     bulk_urls: list[str], crawl_url: str, *, use_crawl: bool = False
 ) -> str:
@@ -213,6 +222,8 @@ def choose_route(
     if bulk_urls and not use_crawl:
         return bulk_urls[0]
     logging.getLogger(__name__).warning(
-        "crawl selected: %s; available official bulk routes: %s", crawl_url, bulk_urls
+        "crawl selected: %s; available official bulk routes: %s",
+        _without_query(crawl_url),
+        [_without_query(url) for url in bulk_urls],
     )
     return crawl_url

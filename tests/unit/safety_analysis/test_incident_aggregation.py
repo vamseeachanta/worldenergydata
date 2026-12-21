@@ -75,3 +75,41 @@ class TestAggregation:
         assert "actual_hurt_index" in result.columns
         assert "potential_hurt_index" in result.columns
         assert len(result) == 3  # 3 unique dates
+
+
+# --- missing severity is counted, not scored as "No Hurt" (#1873) -------------
+def test_hurt_index_states_missing_and_unknown_severity():
+    incidents = pd.DataFrame(
+        {
+            "group": ["a", "a", "a", "a", "b"],
+            "actual_severity": pd.array(
+                ["fatality", pd.NA, "not a level", "minor", "no_hurt"],
+                dtype="string",
+            ),
+        }
+    )
+    result = compute_hurt_index(incidents, "group").set_index("group")
+    # Hand calculation: a = fatality 4 + minor 1 = 5, with 2 rows unscored.
+    assert result.loc["a", "hurt_index"] == 5
+    assert result.loc["a", "severity_missing"] == 2
+    assert result.loc["b", "hurt_index"] == 0
+    assert result.loc["b", "severity_missing"] == 0
+
+
+def test_time_series_hurt_index_states_missing_per_period():
+    from worldenergydata.safety_analysis.analysis.incident_aggregation import (
+        compute_time_series_hurt_index,
+    )
+
+    incidents = pd.DataFrame(
+        {
+            "occurred_at": ["2026-01-01", "2026-01-01", "2026-01-02"],
+            "actual_severity": ["severe", None, "minor"],
+            "potential_severity": [None, None, "fatality"],
+        }
+    )
+    result = compute_time_series_hurt_index(incidents, freq="D")
+    assert result["actual_hurt_index"].tolist() == [3, 1]
+    assert result["actual_severity_missing"].tolist() == [1, 0]
+    assert result["potential_hurt_index"].tolist() == [0, 4]
+    assert result["potential_severity_missing"].tolist() == [2, 0]

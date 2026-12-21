@@ -29,6 +29,8 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.cli.verdicts import completion_line
+
 # Initialize console
 console = Console()
 
@@ -243,7 +245,16 @@ def collect(
                             )
 
                 console.print(results_table)
-                console.print("\n[green]Data collection completed successfully[/green]")
+                requested = [
+                    f"{p}_{dt}" for p in province_list for dt in types_to_collect
+                ]
+                done = [
+                    f"{p}_{dt}"
+                    for p in province_list
+                    for dt in types_to_collect
+                    if f"{p}_{dt}" in collected or dt in collected
+                ]
+                console.print(completion_line("Data collection", requested, done))
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:

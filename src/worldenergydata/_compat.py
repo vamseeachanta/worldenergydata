@@ -10,6 +10,13 @@ After the module flatten (WRK-096), all modules previously at
 This finder ensures old import paths continue to work while emitting a
 DeprecationWarning so callers can migrate at their own pace.
 
+Maturity: deprecated. Every redirect emits a DeprecationWarning. The layer is
+kept so that existing callers keep working; it takes no new names.
+
+Errors: an old path whose new target does not exist raises
+``ModuleNotFoundError`` for the old name. A module that the target itself
+imports and that is missing raises its own ``ModuleNotFoundError`` unchanged.
+
 Usage:
     from worldenergydata._compat import install_redirect
     install_redirect()  # called once in worldenergydata/__init__.py
@@ -73,6 +80,11 @@ class _RedirectLoader(importlib.abc.Loader):
         sys.modules[self.old_name] = real_mod
 
 
+def _is_part_of(missing: str | None, target: str) -> bool:
+    """True when ``missing`` is ``target`` or one of its parent packages."""
+    return bool(missing) and (missing == target or target.startswith(missing + "."))
+
+
 class _ModulesRedirectFinder(importlib.abc.MetaPathFinder):
     """Redirect worldenergydata.modules.X imports to worldenergydata.X.
 
@@ -103,11 +115,19 @@ class _ModulesRedirectFinder(importlib.abc.MetaPathFinder):
         # Build new import path: worldenergydata.<suffix>
         new_fullname = f"worldenergydata.{suffix}"
 
-        # Check that the new path actually exists
+        # Check that the new path actually exists. A missing part of the new path
+        # means there is nothing to redirect: Python then raises
+        # ModuleNotFoundError for the old name. Any other missing module is a
+        # dependency failing inside the target; its error is raised unchanged so
+        # the caller sees the real cause (#2453).
         _finding.add(fullname)
         try:
             spec = importlib.util.find_spec(new_fullname)
-        except (ModuleNotFoundError, ValueError):
+        except ModuleNotFoundError as error:
+            if not _is_part_of(error.name, new_fullname):
+                raise
+            spec = None
+        except ValueError:
             spec = None
         finally:
             _finding.discard(fullname)

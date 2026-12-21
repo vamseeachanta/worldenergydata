@@ -452,3 +452,72 @@ class TestLoadPublicDatasetUnchanged:
         assert len(records) >= 20
         for rec in records:
             assert isinstance(rec, CostDataPoint)
+
+
+# ---------------------------------------------------------------------------
+# Revised disclosures (issue #344)
+# ---------------------------------------------------------------------------
+
+
+def _disclosure_version(version_id, amount, *, parent=None, project="Example field"):
+    from worldenergydata.cost.data_collection import DisclosureRevisionMetadata
+    from worldenergydata.cost.disclosure_analytics import DisclosureRecord
+
+    return DisclosureRecord(
+        operator="Example operator",
+        fiscal_year=2023,
+        reported_capex_usd_mm=amount,
+        scope="project",
+        project_name=project,
+        revision=DisclosureRevisionMetadata(
+            logical_disclosure_key="example-field-2023",
+            version_id=version_id,
+            revision_classification="restated" if parent else "original",
+            supersedes_version_id=parent,
+            publication_date="2024-03-01" if parent else None,
+        ),
+    )
+
+
+def test_revised_disclosure_keeps_its_link_and_counts_once():
+    from worldenergydata.cost.data_collection.linkage import (
+        LinkageStatus,
+        resolve_cost_datapoint_link,
+    )
+    from worldenergydata.cost.disclosure_analytics import (
+        load_current_effective_disclosure_rows,
+        load_disclosure_revision_history,
+    )
+
+    sanctioned = [
+        _make_cost_point(operator="Example operator", project_name="Example field")
+    ]
+    versions = [
+        _disclosure_version("v1", 100.0),
+        _disclosure_version("v2", 130.0, parent="v1"),
+    ]
+
+    def link(row):
+        return resolve_cost_datapoint_link(row.operator, row.project_name, sanctioned)
+
+    history = [link(row) for row in load_disclosure_revision_history(versions)]
+    assert [result.status for result in history] == [LinkageStatus.LINKED] * 2
+    assert history[0] == history[1]
+
+    (current,) = load_current_effective_disclosure_rows(versions)
+    assert current.reported_capex_usd_mm == 130.0
+    assert link(current) == history[0]
+
+
+def test_revision_cannot_move_a_disclosure_to_another_project():
+    from worldenergydata.cost.disclosure_analytics import (
+        load_current_effective_disclosure_rows,
+    )
+
+    with pytest.raises(ValueError, match="cannot span annual scope groups"):
+        load_current_effective_disclosure_rows(
+            [
+                _disclosure_version("v1", 100.0),
+                _disclosure_version("v2", 130.0, parent="v1", project="Other field"),
+            ]
+        )

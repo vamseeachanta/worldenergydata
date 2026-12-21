@@ -131,6 +131,33 @@ COMMAND_FAMILIES: dict[str, CommandFamily] = {
         info_desc="Comparable-based scope cost checks",
         key_commands="SCOPE_FILE [--benchmarks FILE]",
     ),
+    "cost-estimate": CommandFamily(
+        module="worldenergydata.cli.commands.cost_estimate",
+        attr="cost_estimate",
+        help="Return CAPEX, OPEX and ABEX for one concept in a money year as JSON.",
+        info_desc="Concept CAPEX/OPEX/ABEX estimate",
+        key_commands="SCOPE_FILE [--benchmarks FILE] [--indices FILE]",
+    ),
+    "cost-crosscheck": CommandFamily(
+        module="worldenergydata.cli.commands.cost_crosscheck",
+        attr="cost_crosscheck",
+        help="Compare scope quantities and quotes with held industry ranges as JSON.",
+        info_desc="Scope cross-check against unit-rate and register ranges",
+        key_commands="SCOPE_FILE [--root DIR]",
+    ),
+    "vessel-hull-models": CommandFamily(
+        module="worldenergydata.vessel_hull_models.cli",
+        help="Vessel hull geometry: validate, visualize, list, stats, compare",
+        info_desc="Vessel hull geometry (OBJ/GDF)",
+        key_commands="validate, visualize, list, stats, compare",
+    ),
+    "well-dashboard": CommandFamily(
+        module="worldenergydata.cli.commands.well_production_dashboard",
+        attr="well_production_dashboard",
+        help="GoM well production dashboard: run, analyze, export, field",
+        info_desc="GoM well production dashboard",
+        key_commands="run, analyze, export, field",
+    ),
 }
 
 INFO_ROW_ORDER: tuple[str, ...] = (
@@ -153,4 +180,8 @@ INFO_ROW_ORDER: tuple[str, ...] = (
     "lng-terminals",
     "safety-analysis",
     "cost-check",
+    "cost-estimate",
+    "cost-crosscheck",
+    "vessel-hull-models",
+    "well-dashboard",
 )

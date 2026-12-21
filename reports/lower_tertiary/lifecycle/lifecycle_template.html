@@ -53,6 +53,11 @@
   /* ---- Header band ---- */
   .head { padding: clamp(18px,2.4vw,30px); border-bottom: 1px solid var(--line);
     display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; }
+  .badges { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  @media (max-width: 600px) {
+    .head { grid-template-columns: minmax(0,1fr); }
+    .badges { flex-flow: row wrap; align-items: center; }
+  }
   .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
   .title { font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -.02em;
@@ -77,7 +82,8 @@
   .devtype[data-tree="wet"] { --dc: var(--good); }        /* wet = teal/green */
   .devtype[data-tree="wet"]::before { border-radius: 50%; }
   .devtype:hover { background: color-mix(in srgb, var(--dc, var(--muted)) 20%, transparent); }
-  /* Underwriting risk chips (#949): HPHT + facility decommissioning. */
+  /* Underwriting risk chips (#949, #960). */
+  .riskchip[hidden] { display: none; }
   .riskchip { display: inline-flex; align-items: center; gap: 7px; font: 600 12px/1 var(--mono, ui-monospace,monospace);
     text-transform: uppercase; letter-spacing: .04em; text-decoration: none; padding: 6px 11px; border-radius: 999px;
     color: var(--rc, var(--muted)); background: color-mix(in srgb, var(--rc, var(--muted)) 12%, transparent);
@@ -97,7 +103,8 @@
   .metric .v small { font-size: 12px; color: var(--muted); font-weight: 500; }
 
   /* ---- Section scaffolding ---- */
-  .body { padding: clamp(18px,2.4vw,30px); display: grid; gap: 30px; }
+  /* Keep wide timeline tracks inside their scrollers so the cards fit on phones. */
+  .body { padding: clamp(18px,2.4vw,30px); display: grid; grid-template-columns: minmax(0,1fr); gap: 30px; }
   .lane-label { font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
@@ -270,10 +277,11 @@
         <h1 class="title" id="f-title">—</h1>
         <p class="sub" id="f-sub">—</p>
       </div>
-      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+      <div class="badges">
         <span class="status"><span class="dot"></span><span id="f-status">—</span></span>
         <a class="devtype" id="f-devtype" data-tree="" href="../region-devtype-comparison.html" hidden></a>
         <a class="riskchip" id="f-risk-hpht" href="../pressure-atlas/" hidden></a>
+        <a class="riskchip" id="f-risk-pa" href="#f-pa-card" hidden></a>
         <a class="riskchip" id="f-risk-decom" href="../decommissioning/pa-liability-wave.html" hidden></a>
         <span class="draft">Draft tracer · #738</span>
       </div>
@@ -325,6 +333,19 @@
           <div class="card" id="f-reservoir-card" hidden>
             <h3>Reservoir &amp; HPHT</h3>
             <dl class="kv" id="f-reservoir"></dl>
+          </div>
+          <div class="card" id="f-pa-card" hidden>
+            <h3>Underwriting signals · well plugging</h3>
+            <dl class="kv">
+              <dt>Temporarily abandoned (TA)</dt><dd id="f-pa-ta"></dd>
+              <dt>Completed (COM)</dt><dd id="f-pa-com"></dd>
+              <dt>Drilling suspended (DSI)</dt><dd id="f-pa-dsi"></dd>
+              <dt>Active drilling (DRL)</dt><dd id="f-pa-drl"></dd>
+              <dt>Modeled exposure</dt><dd id="f-pa-cost"></dd>
+              <dt>BSEE P50 · installed wells</dt><dd id="f-pa-bsee"></dd>
+            </dl>
+            <small class="mut" id="f-pa-basis"></small>
+            <p><small class="mut" id="f-pa-bsee-basis"></small></p>
           </div>
           <div class="card" id="f-performance-card" hidden>
             <h3>Field performance · BSEE life-to-date</h3>
@@ -419,6 +440,20 @@ if (RISK.hpht) {
   c.setAttribute("data-sev", RISK.hpht.severity);
   c.hidden = false;
 }
+if (RISK.well_plugging) {
+  const pa = RISK.well_plugging;
+  $("f-risk-pa").textContent = pa.label;
+  $("f-risk-pa").hidden = false;
+  $("f-pa-ta").textContent = pa.ta_count;
+  $("f-pa-com").textContent = pa.com_count;
+  $("f-pa-dsi").textContent = `${pa.dsi_count} · not plugged, not priced`;
+  $("f-pa-drl").textContent = `${pa.drl_count} · not plugged, not priced`;
+  $("f-pa-cost").textContent = `$${pa.cost_musd}M screening`;
+  $("f-pa-bsee").textContent = pa.bsee_p50_musd == null ? "No entry" : `$${pa.bsee_p50_musd}M · ${pa.bsee_well_count} installed wells`;
+  $("f-pa-basis").textContent = pa.basis;
+  $("f-pa-bsee-basis").textContent = pa.bsee_basis;
+  $("f-pa-card").hidden = false;
+}
 if (RISK.decommissioning) {
   const c = $("f-risk-decom");
   c.textContent = RISK.decommissioning.label;
@@ -477,28 +512,13 @@ if (FIELD.architecture) {
     `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">${body}</section>`;
 }
 
-// Lease & landman panel (#951). Real: lease id, water depth, dev system, blocks,
-// operator, partner WI. Placeholders (status/dates/per-lease block/WI) LINK the
-// BSEE lease ingest issue — grabbable work, never a blank cell.
-if (FIELD.landman) {
-  const L = FIELD.landman;
-  const iss = `https://github.com/vamseeachanta/worldenergydata/issues/${L.ingest_issue}`;
-  const ph = `<a href="${iss}" style="color:var(--muted)">— pending</a>`;
-  const rows = L.leases.map(r =>
-    `<tr><td>${r.lease_num}</td><td>${r.water_depth_ft ? r.water_depth_ft.toLocaleString()+" ft" : ph}</td>`
-    + `<td>${r.dev_system || ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td></tr>`).join("");
-  const wi = (L.working_interest || []).map(w =>
-    `${w.name} ${w.wi}%${w.operator ? " (op)" : ""}`).join(" · ");
+// Lease & landman panel (#950).
+/* LEASE_PANEL_RENDERER */
+if (FIELD.landman?.leases.length) {
   $("f-landman").innerHTML =
-    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">`
-    + `<h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>`
-    + `<p style="margin:0 0 4px;font-size:13px;color:var(--muted)">Operator <b>${L.operator||"—"}</b>`
-    + `${wi ? " · WI " + wi : ""} · Blocks ${L.blocks.join(", ")}${L.block_note ? " ("+L.block_note+")" : ""}</p>`
-    + `<p style="margin:0 0 10px;font-size:12px;color:var(--muted)">Lease status, dates, per-lease block &amp; working interest pending the `
-    + `<a href="${iss}">BSEE lease-data ingest (#${L.ingest_issue})</a> — contributions welcome.</p>`
-    + `<div class="scrollx"><table style="width:100%;border-collapse:collapse;font-size:12.5px">`
-    + `<thead><tr style="text-align:left;color:var(--muted)"><th>Lease</th><th>Water depth</th><th>Dev system</th>`
-    + `<th>Status</th><th>Effective</th><th>Expiration</th><th>WI</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line);font-size:13px">
+      <h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>
+      ${renderLeasePanel(FIELD.landman, "_leases.json")}</section>`;
 }
 
 $("f-metrics").innerHTML = FIELD.metrics.map(m =>

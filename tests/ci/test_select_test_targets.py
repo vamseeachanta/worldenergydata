@@ -21,6 +21,8 @@ from select_test_targets import (  # noqa: E402
     to_matrix,
 )
 
+from tests.ci.test_package_closure import member  # noqa: E402
+
 
 def _unit_modules() -> list[str]:
     base = REPO_ROOT / "tests" / "unit"
@@ -123,7 +125,11 @@ def test_core_member_change_still_runs_full_tree():
 
 
 def test_noncode_only_change_skips_full_tree():
-    for path in ("reports/hse/x.html", "notebooks/demo.ipynb", "README.md"):
+    assert (
+        "tests/repo_structure/test_report_inventory.py"
+        in select(["reports/hse/x.html"], REPO_ROOT)["xdist"]
+    )
+    for path in ("notebooks/demo.ipynb", "README.md"):
         r = select([path], REPO_ROOT)
         assert r["scope"] == "skip", path
         # skip still runs the cheap always-on set, never module/full dirs
@@ -422,6 +428,7 @@ def test_report_eval_paths_select_their_suite(paths):
     [
         "data/modules/bsee/boem_lease_history_layout.json",
         "tests/fixtures/bsee/boem_raw/LABRawData/mv_lease_area_block.txt",
+        "tests/fixtures/bsee/boem_raw_holders/LABRawData/mv_lease_area_block.txt",
     ],
 )
 def test_boem_layout_paths_select_bsee(path):
@@ -433,7 +440,21 @@ def test_boem_layout_paths_select_bsee(path):
         matrix = to_matrix([path], REPO_ROOT, fast=fast)
         targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
         assert matrix["scope"] == "modules"
-        assert targets.count("tests/unit/bsee") == 1
+        if not fast:
+            assert targets.count("tests/unit/bsee") == 1
+            continue
+        # For the split job the same contract holds at file granularity.
+        # Use the repository's pytest patterns independently of the selector.
+        import tomllib
+
+        project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+        patterns = project["tool"]["pytest"]["ini_options"]["python_files"]
+        suite = REPO_ROOT / "tests/unit/bsee"
+        files = {file for pattern in patterns for file in suite.rglob(pattern)}
+        assert files
+        roots = [REPO_ROOT / target for target in targets]
+        for file in files:
+            assert sum(file.is_relative_to(root) for root in roots) == 1, file
 
 
 @pytest.mark.parametrize("selector", [select, select_fast])
@@ -441,3 +462,73 @@ def test_browser_shard_script_runs_site_contracts(selector):
     result = selector(["scripts/hf_export/browser_shards.py"], REPO_ROOT)
     assert result["scope"] == "modules"
     assert "tests/unit/site" in result["xdist"]
+
+
+@pytest.mark.parametrize("layout", ["member", "legacy"])
+def test_source_change_adds_transitive_dependent_homes(tmp_path, layout):
+    member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
+    member(tmp_path, "beta", "import worldenergydata.gamma.api\n")
+    changed = member(tmp_path, "gamma", "")
+    member(tmp_path, "alpha", "", "../extra/api.py")
+    homes = [
+        "tests/unit/alpha",
+        "tests/unit/beta",
+        "tests/unit/gamma",
+        "tests/unit/extra",
+        "packages/worldenergydata-alpha/tests",
+    ]
+    for home in homes:
+        (tmp_path / home).mkdir(parents=True)
+    if layout == "legacy":
+        changed = "src/worldenergydata/gamma/deleted.py"
+    result = select([changed, changed], tmp_path)
+    assert result["scope"] == "modules"
+    assert set(result["xdist"]) == set(homes)
+    assert len(result["xdist"]) == len(homes)
+    assert select_fast([changed], tmp_path) == {
+        "scope": "modules",
+        "xdist": ["tests/unit/gamma"],
+        "seq": [],
+    }
+
+
+def test_shared_graph_gives_the_same_selection_without_rescanning(
+    tmp_path, monkeypatch
+):
+    import package_closure
+    from select_test_targets import dependency_graph
+
+    member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
+    changed = member(tmp_path, "beta", "")
+    for home in ("tests/unit/alpha", "tests/unit/beta"):
+        (tmp_path / home).mkdir(parents=True)
+    expected = select([changed], tmp_path)
+    assert "tests/unit/alpha" in expected["xdist"]
+    graph = dependency_graph(tmp_path)
+
+    def rescan(root):
+        raise AssertionError("scanned again")
+
+    monkeypatch.setattr(package_closure, "scan", rescan)
+    assert select([changed], tmp_path, graph=graph) == expected
+    assert dependency_graph(tmp_path) is None
+
+
+@pytest.mark.parametrize("failure", ["parse", "io", "unexpected"])
+def test_dependency_scan_failure_runs_full_tree(tmp_path, monkeypatch, failure):
+    import package_closure
+
+    changed = member(tmp_path, "gamma", "def broken(\n" if failure == "parse" else "")
+    (tmp_path / "tests/unit/gamma").mkdir(parents=True)
+    if failure != "parse":
+
+        def fail(root):
+            raise OSError() if failure == "io" else RuntimeError()
+
+        monkeypatch.setattr(package_closure, "scan", fail)
+    assert select([changed], tmp_path) == {
+        "scope": "full",
+        "xdist": ["tests/unit"],
+        "seq": ["tests/integration", "tests/performance"],
+    }
+    assert select_fast([changed], tmp_path)["scope"] == "modules"

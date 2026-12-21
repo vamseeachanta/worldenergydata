@@ -96,6 +96,13 @@ def optimize_layout(
     Returns:
         A :class:`LayoutSolution`.
     """
+    # A NaN or negative count was clamped to one manifold or no iterations.
+    for name, value in (
+        ("n_manifolds", n_manifolds),
+        ("max_iterations", max_iterations),
+    ):
+        if not (value == value and value >= 1):
+            raise ValueError(f"{name} must be at least 1, got {value}")
     if not wells:
         return LayoutSolution(host=host or (0.0, 0.0), n_manifolds=0)
     k = max(1, min(n_manifolds, len(wells)))

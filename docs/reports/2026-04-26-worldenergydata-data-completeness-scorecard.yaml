@@ -198,6 +198,8 @@ records:
       - data/modules/marine_safety/raw/
       - data/modules/marine_safety/input/
     catalog_datasets: 1 (catalog block present, datasets enumerated under raw/*)
+    # Correction 2026-12-19 (#2344): these three inputs are invented sample rows,
+    # now data/modules/marine_safety/synthetic/synthetic_*_incidents.csv; not real incidents.
     row_count_inputs:
       fatality_incidents: 20
       foundering_incidents: 15
