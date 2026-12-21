@@ -189,10 +189,10 @@ class DataCatalogGenerator:
         """Return path relative to project root, or absolute if outside."""
         try:
             if path.is_relative_to(self.project_root):
-                return str(path.relative_to(self.project_root))
+                return path.relative_to(self.project_root).as_posix()
         except (ValueError, TypeError):
             pass
-        return str(path)
+        return path.as_posix()
 
     def scan_csv_file(self, path: Path) -> DatasetEntry:
         """Scan a CSV file for metadata without loading the entire file.
@@ -298,7 +298,7 @@ class DataCatalogGenerator:
         return DatasetEntry(
             name=path.stem,
             path=(
-                str(path.relative_to(self.project_root))
+                path.relative_to(self.project_root).as_posix()
                 if path.is_relative_to(self.project_root)
                 else str(path)
             ),
@@ -348,7 +348,7 @@ class DataCatalogGenerator:
         return DatasetEntry(
             name=dir_path.name,
             path=(
-                str(dir_path.relative_to(self.project_root))
+                dir_path.relative_to(self.project_root).as_posix()
                 if dir_path.is_relative_to(self.project_root)
                 else str(dir_path)
             ),
@@ -512,7 +512,7 @@ class DataCatalogGenerator:
                 entry = DatasetEntry(
                     name=file_path.stem,
                     path=(
-                        str(file_path.relative_to(self.project_root))
+                        file_path.relative_to(self.project_root).as_posix()
                         if file_path.is_relative_to(self.project_root)
                         else str(file_path)
                     ),
@@ -555,8 +555,8 @@ class DataCatalogGenerator:
         for doc_name in ("README.md", "DATA_DICTIONARY.md"):
             doc_path = module_path / doc_name
             if doc_path.exists():
-                documentation[doc_name.lower().replace(".md", "")] = str(
-                    doc_path.relative_to(self.project_root)
+                documentation[doc_name.lower().replace(".md", "")] = (
+                    doc_path.relative_to(self.project_root).as_posix()
                 )
 
         # Determine if this is an HSE module with OSHA data

@@ -182,15 +182,15 @@ class TestNewWellCreate:
             os.chdir(original_dir)
 
     def test_create_dot_in_name_replaced(self, tmp_path):
-        """Test that dots in well names are replaced with *."""
+        """Test that dots in well names are replaced with a portable underscore."""
         original_dir = os.getcwd()
         os.chdir(tmp_path)
         try:
             self._setup_wellnames_db(tmp_path)
             nw = NewWell("Well.1", 0, 0, 0)
             nw.create()
-            # The DB filename uses tryname which has * instead of .
-            db_path = tmp_path / "Well*1.db"
+            # The DB filename must be valid on both Windows and POSIX.
+            db_path = tmp_path / "Well_1.db"
             assert db_path.exists()
         finally:
             os.chdir(original_dir)

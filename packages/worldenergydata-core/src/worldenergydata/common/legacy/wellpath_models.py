@@ -92,7 +92,7 @@ class NewWell:
         tryname: str = self.newname.replace("'", "")
 
         if "." in tryname:
-            tryname = tryname.replace(".", "*")
+            tryname = tryname.replace(".", "_")
 
         if tryname in wellnames_given:
             self.newname = self.newname + "2"

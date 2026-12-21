@@ -101,11 +101,11 @@ NUMERIC_OR_NULL = (
 
 
 def _load_perf():
-    return json.loads(PERF_PATH.read_text())["fields"]
+    return json.loads(PERF_PATH.read_text(encoding="utf-8"))["fields"]
 
 
 def _facts_ids():
-    return {rec["id"] for rec in json.loads(FACTS_PATH.read_text())}
+    return {rec["id"] for rec in json.loads(FACTS_PATH.read_text(encoding="utf-8"))}
 
 
 def _load_emitter():
@@ -256,10 +256,10 @@ def test_emitter_is_deterministic():
     mod = _load_emitter()
     assert mod.build_contract() == mod.build_contract()
     # And byte-identical to what is committed on disk.
-    assert mod.build_contract() == PERF_PATH.read_text()
+    assert mod.build_contract() == PERF_PATH.read_text(encoding="utf-8")
 
 
 @unit
 def test_emitter_leaves_markdown_byte_identical():
     mod = _load_emitter()
-    assert mod.build() == MD_PATH.read_text()
+    assert mod.build() == MD_PATH.read_text(encoding="utf-8")

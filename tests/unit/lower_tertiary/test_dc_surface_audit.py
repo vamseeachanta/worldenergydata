@@ -47,7 +47,9 @@ def snapshots(tmp_path):
         "<script>\nconst DATA = " + json.dumps(payload) + ";\n</script>\n",
         encoding="utf-8",
     )
-    with (tmp_path / surfaces.LOCAL_SURFACES["vintage"]).open("w") as stream:
+    with (tmp_path / surfaces.LOCAL_SURFACES["vintage"]).open(
+        "w", encoding="utf-8", newline=""
+    ) as stream:
         writer = csv.DictWriter(
             stream, fieldnames=["api12", "dev", "drill_wed", "compl_wed"]
         )
@@ -88,7 +90,7 @@ def test_matching_local_counts_do_not_certify_external_publication(snapshots):
 def test_stale_bore_and_development_counts_are_reported(snapshots, surface, old, new):
     root, bores = snapshots
     path = root / surfaces.LOCAL_SURFACES[surface]
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert old in text
     path.write_text(text.replace(old, new))
     result = surfaces.audit_surfaces(root, bores)
@@ -102,7 +104,7 @@ def test_stale_bore_and_development_counts_are_reported(snapshots, surface, old,
 def test_population_or_malformed_snapshot_cannot_match(snapshots, problem):
     root, bores = snapshots
     path = root / surfaces.LOCAL_SURFACES["vintage"]
-    content = path.read_text()
+    content = path.read_text(encoding="utf-8")
     row = "100000000001,synthetic,6,10\n"
     if problem == "missing":
         content = content.replace(row, "")
@@ -159,7 +161,7 @@ def test_duplicate_normalized_markdown_headers_cannot_match(
 ):
     root, bores = snapshots
     path = root / surfaces.LOCAL_SURFACES[surface]
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     start = next(
         i for i, line in enumerate(lines) if line.startswith(f"| {identity} |")
     )
@@ -190,7 +192,7 @@ def test_duplicate_csv_headers_cannot_match(snapshots, duplicate):
     position = columns.index(duplicate)
     columns.insert(position, duplicate)
     path = root / surfaces.LOCAL_SURFACES["vintage"]
-    with path.open("w", newline="") as stream:
+    with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(columns)
         for bore in bores:
@@ -220,7 +222,7 @@ def test_csv_row_width_must_match_header(snapshots, problem):
     else:
         rows[0].append("unexpected cell")
     path = root / surfaces.LOCAL_SURFACES["vintage"]
-    with path.open("w", newline="") as stream:
+    with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(columns)
         writer.writerows(rows)
@@ -232,7 +234,7 @@ def test_csv_row_width_must_match_header(snapshots, problem):
 def test_csv_allows_unique_additional_columns_with_complete_rows(snapshots):
     root, bores = snapshots
     path = root / surfaces.LOCAL_SURFACES["vintage"]
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     path.write_text(lines[0] + ",note\n" + "\n".join(line + "," for line in lines[1:]))
     assert surfaces.audit_surfaces(root, bores)["surfaces"][3]["status"] == "MATCH"
 
@@ -241,7 +243,9 @@ def test_csv_allows_unique_additional_columns_with_complete_rows(snapshots):
 def test_malformed_numeric_grouping_cannot_match(snapshots, malformed):
     root, bores = snapshots
     path = root / surfaces.LOCAL_SURFACES["validation"]
-    path.write_text(path.read_text().replace("**16**", f"**{malformed}**"))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("**16**", f"**{malformed}**")
+    )
     result = surfaces.audit_surfaces(root, bores)
     assert result["surfaces"][0]["status"] == "INVALID"
     assert result["local_status"] == "MISMATCH"

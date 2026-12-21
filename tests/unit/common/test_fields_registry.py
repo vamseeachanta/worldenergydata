@@ -465,3 +465,14 @@ def test_text_loader_rejects_collisions(global_registry_fields, collision):
 def test_text_loader_rejects_invalid_yaml():
     with pytest.raises(yaml.YAMLError):
         load_fields_text("fields: [")
+
+
+def test_load_fields_preserves_utf8_names(tmp_path):
+    """Registry names are UTF-8 regardless of the host's default code page."""
+    path = tmp_path / "fields.yml"
+    path.write_text(
+        'fields:\n  - canonical_id: sample\n    display_name: "François — 北"\n',
+        encoding="utf-8",
+    )
+    registry = load_fields(path)
+    assert registry.by_id("sample").display_name == "François — 北"

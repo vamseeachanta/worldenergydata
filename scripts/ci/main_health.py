@@ -2,14 +2,17 @@
 """Report main and its latest nightly run as JSON. 20 Dec 2026.
 
 Usage: python3.12 scripts/ci/main_health.py [--dry-run]
-Both modes read only. The UTC log goes to stdout. Exit 0 only for verified green.
+Both modes only read remote state; a local temporary file coordinates runs.
+The UTC log goes to stdout. Exit 0 only for verified green.
 """
 
-import fcntl
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -53,15 +56,31 @@ def inspect_run(run, problems, tests):
         tests.update(a or b.strip() for a, b in FAILED.findall(clean))
 
 
+def lock_report(stream):
+    """Acquire a nonblocking process lock; closing the stream releases it."""
+    if os.name == "nt":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 def main():
     now = datetime.now(UTC)
     report = {"time": now.isoformat(), "commit": None, "nightly_commit": None}
     problems, tests = [], set()
-    with open(__file__) as lock:
+    # A separate lock file keeps Windows byte locks from blocking script reads.
+    identity = hashlib.sha256(str(Path(__file__).resolve()).encode("utf-8")).hexdigest()
+    lock_path = Path(tempfile.gettempdir()) / f"worldenergydata-health-{identity}.lock"
+    with lock_path.open("a+b") as lock:
         try:
             if sys.argv[1:] not in ([], ["--dry-run"]):
                 raise ValueError
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_report(lock)
             head = api("commits/main", "--jq", ".sha").strip()
             if not re.fullmatch("[0-9a-f]{40}", head):
                 raise ValueError
