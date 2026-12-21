@@ -4,6 +4,7 @@ import copy
 import os
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/main-full-ru
 TARGETS = "${{ steps.test-targets.outputs.targets }}"
 
 
+@cache
 def _workflow():
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 

@@ -3,6 +3,7 @@
 import re
 from copy import deepcopy
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,21 @@ def report():
     return builder.assemble_comprehensive_report()
 
 
+@pytest.fixture(scope="module")
+def report_text(report, tmp_path_factory):
+    """Share immutable text per worker. File and mutation checks render afresh."""
+    directory = tmp_path_factory.mktemp("report-text")
+
+    @cache
+    def read(render):
+        suffix = "md" if render is builder.render_markdown else "html"
+        return render(report, directory / f"report.{suffix}").read_text()
+
+    return read
+
+
 def test_revision_history_follows_summary_and_matches_declared_revision(
-    report, tmp_path
+    report, report_text
 ):
     record = yaml.safe_load(builder.revision_record_path().read_text())
     latest = record["history"][-1]
@@ -27,7 +41,7 @@ def test_revision_history_follows_summary_and_matches_declared_revision(
         (builder.render_markdown, "md"),
         (builder.render_html, "html"),
     ):
-        text = render(report, tmp_path / f"report.{suffix}").read_text()
+        text = report_text(render)
         assert f"Revision: {latest['revision']}" in text
         if suffix == "md":
             headings = [
@@ -63,8 +77,8 @@ def test_separate_assemblies_have_identical_text_outputs(tmp_path):
 
 
 @pytest.mark.parametrize("render", [builder.render_markdown, builder.render_html])
-def test_every_field_states_basis_and_missing_history(report, tmp_path, render):
-    text = render(report, tmp_path / "report").read_text()
+def test_every_field_states_basis_and_missing_history(report, report_text, render):
+    text = report_text(render)
     assert text.count("Production history: not established") == len(
         report.economics_run.results
     )
@@ -308,19 +322,14 @@ def test_validation_parses_each_cited_source_once(report, monkeypatch):
     assert len(parsed) == len(cited) + 1
 
 
-def test_report_comparisons_use_one_decimal_place(report, tmp_path):
-    import re
-
-    for render, suffix in (
-        (builder.render_markdown, "md"),
-        (builder.render_html, "html"),
-    ):
-        text = render(report, tmp_path / f"report.{suffix}").read_text()
+def test_report_comparisons_use_one_decimal_place(report_text):
+    for render in (builder.render_markdown, builder.render_html):
+        text = report_text(render)
         assert not re.findall(r"(?<![a-zA-Z0-9])\d+\.\d{2,}(?![a-zA-Z0-9])", text)
 
 
-def test_html_summary_has_no_raw_markdown_emphasis(report, tmp_path):
-    text = builder.render_html(report, tmp_path / "report.html").read_text()
+def test_html_summary_has_no_raw_markdown_emphasis(report_text):
+    text = report_text(builder.render_html)
     assert "**" not in text
     assert "<strong>" in text
 
@@ -365,8 +374,10 @@ def test_annual_mirr_requires_consistent_cashflow_periods(report, tmp_path):
 
 
 @pytest.mark.parametrize("render", [builder.render_markdown, builder.render_html])
-def test_public_sources_are_printed_with_retrieval_evidence(report, tmp_path, render):
-    text = render(report, tmp_path / "sources").read_text()
+def test_public_sources_are_printed_with_retrieval_evidence(
+    report, report_text, render
+):
+    text = report_text(render)
     for fid in ("cascade_chinook", "jack_st_malo", "julia"):
         sources = report.field_payloads[fid].get("sources", {})
         assert sources, fid
@@ -418,7 +429,7 @@ def test_only_generic_defaults_claim_previous_experience(report):
 
 @pytest.mark.parametrize("render", [builder.render_markdown, builder.render_html])
 def test_disputed_interests_are_excluded_and_concentration_recomputed(
-    report, tmp_path, render
+    report, report_text, render
 ):
     from worldenergydata.lower_tertiary.portfolio_analytics import (
         analyze_operator_concentration,
@@ -466,7 +477,7 @@ def test_disputed_interests_are_excluded_and_concentration_recomputed(
         for b in report.executive_summary
         if b.startswith("Portfolio totals:")
     )
-    text = render(report, tmp_path / "concentration").read_text()
+    text = report_text(render)
     assert text.count(basis + share) == 2
     excluded_names = [
         str(payload.get("display_name") or fid)
@@ -516,7 +527,7 @@ def test_no_eligible_interests_withholds_summary_share(report, monkeypatch):
 
 @pytest.mark.parametrize("render", [builder.render_markdown, builder.render_html])
 def test_operator_citations_postdate_configured_operator_event(
-    report, tmp_path, render
+    report, report_text, render
 ):
     payload = report.field_payloads["cascade_chinook"]
     event = next(
@@ -537,7 +548,7 @@ def test_operator_citations_postdate_configured_operator_event(
         dates = re.findall(r"\d{4}-\d{2}-\d{2}", row["title"])
         assert dates, "Retrieved operator evidence needs a publication date"
         assert date.fromisoformat(dates[-1]) >= event_date
-    text = render(report, tmp_path / "operator-citations").read_text()
+    text = report_text(render)
     for row in rows.to_dict("records"):
         assert row["title"] in text
         assert row["retrieved"] in text
@@ -546,8 +557,8 @@ def test_operator_citations_postdate_configured_operator_event(
 @pytest.mark.parametrize(
     "render,suffix", [(builder.render_markdown, "md"), (builder.render_html, "html")]
 )
-def test_saved_report_matches_current_concentration(report, tmp_path, render, suffix):
-    generated = render(report, tmp_path / f"report.{suffix}").read_text()
+def test_saved_report_matches_current_concentration(report_text, render, suffix):
+    generated = report_text(render)
     saved = (
         Path(__file__).resolve().parents[3]
         / "reports/lower_tertiary"
