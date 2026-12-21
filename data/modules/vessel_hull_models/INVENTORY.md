@@ -1,7 +1,7 @@
 # Vessel Hull Models - Asset Inventory
 
 > Last Updated: 2026-12-20
-> Source and licence of every file: [`provenance.csv`](provenance.csv) (issue #2346). No file has a recorded licence.
+> Source and licence of every file: [`provenance.csv`](provenance.csv) (issue #2346). No file has a recorded licence; Orcina's pages were read on 21 Dec 2026 (#2496) and state no right to redistribute.
 
 ## Provenance and licence
 
@@ -17,7 +17,7 @@
 | `marine_components/` | 5 | hand-made placeholder shapes; author not recorded | not found |
 | `csv/rig_hulls/sample_rigs.csv` | 1 | citations name fleet pages and class records without an address or retrieval date | not found |
 
-Table 1. Source sets. The vendor of the example and validation sets is Orcina (OrcaFlex, OrcaWave), as the folder names show. Its terms for redistributing these files have not been read: the vendor site was refused by the network of the session that built the register.
+Table 1. Source sets. The vendor of the example and validation sets is Orcina (OrcaFlex, OrcaWave), as the folder names show. Its pages (examples, validation, privacy policy) carry no licence or copyright text for these files, and WAMIT's licence page covers software only; `provenance.csv` columns `licence_checked` and `decision` record this. Decision: all 190 files are REMOVE candidates (none KEEP, none LINK); the owner decides, and nothing is deleted here.
 
 - **Units.** The GDF converter writes coordinates as they are in the GDF and drops the GDF length unit (ULEN), so no converted shape records its unit.
 - **Dates.** `_metadata.json` gives 19 Jan 2026 as the modified date of the converted files. All files entered the current Git history on 23 Nov 2026; earlier history is archived outside the repository.

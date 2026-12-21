@@ -116,3 +116,19 @@ def test_to_csv_is_stable() -> None:
 )
 def test_descriptions_are_not_listed_as_data(name: str) -> None:
     assert name not in {r["path"] for r in build_rows(DATA)}
+
+
+def test_decision_per_file_follows_the_terms_found() -> None:
+    # Hand count (#2496): Orcina sets 62 + 82 + 24 = 168, plus 15 previews
+    # derived from them = 183; plus sea_cypress 1, marine_components 5,
+    # sample_rigs 1 = 7 others; 183 + 7 = 190. Orcina's pages (checked
+    # 21 Dec 2026) state no redistribution right, so none is KEEP or LINK.
+    rows = build_rows(DATA)
+    s = summary(rows)
+    assert s["decision_keep"] == 0
+    assert s["decision_link"] == 0
+    assert s["decision_remove"] == 190
+    assert s["vendor_derived"] == 183
+    assert all(r["decision"] in {"KEEP", "LINK", "REMOVE"} for r in rows)
+    assert all(r["licence_checked"].startswith("2026-12-21") for r in rows)
+    assert all("orcina.com" in r["licence_checked"] or "no source address" in r["licence_checked"] for r in rows)

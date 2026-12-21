@@ -42,7 +42,7 @@ NOT_DATA = ("INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER, "hulls/co
 GEOMETRY = (".obj", ".msh")
 COLUMNS = (
     "path", "bytes", "sha256", "kind", "source_set", "source_evidence", "licence",
-    "units", "date", "copy_group", "copy_status",
+    "licence_checked", "decision", "units", "date", "copy_group", "copy_status",
 )
 
 VENDOR_LICENCE = (
@@ -51,6 +51,15 @@ VENDOR_LICENCE = (
     "session network, 20 Dec 2026)"
 )
 NO_LICENCE = "not found: no licence recorded"
+#: Where the vendor's terms were looked for (21 Dec 2026, #2496). None states a redistribution right.
+VENDOR_CHECKED = (
+    "2026-12-21: https://www.orcina.com/resources/examples/ and "
+    "https://www.orcina.com/resources/validation/ (download pages, no licence or copyright text); "
+    "https://www.orcina.com/privacy-policy/ (privacy notice only); "
+    "https://www.wamit.com/license.htm (software licences only, no input files). "
+    "Redistribution: not stated, so no right is assumed"
+)
+OTHER_CHECKED = "2026-12-21: no source address recorded, so no terms page could be checked (repository search finds none)"
 GEOMETRY_UNITS = (
     "not recorded: the GDF converter drops the GDF length unit (ULEN); coordinates are the GDF's"
 )
@@ -140,6 +149,7 @@ def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
         data = path.read_bytes()
         src = classify(rel, data[:400].decode("latin-1"))
         date = dates.get(rel)
+        vendor = src.licence.startswith(VENDOR_LICENCE)
         rows.append({
             "path": rel,
             "bytes": str(len(data)),
@@ -148,6 +158,10 @@ def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
             "source_set": src.source_set,
             "source_evidence": src.evidence,
             "licence": src.licence,
+            "licence_checked": VENDOR_CHECKED if vendor else OTHER_CHECKED,
+            # KEEP needs a stated right to redistribute; LINK needs one for the pointer
+            # and a public fetch address. Neither is found, so every file is a REMOVE candidate.
+            "decision": "REMOVE",
             "units": src.units,
             "date": (f"modified {date} per _metadata.json; " if date else "")
                     + "entered current history 2026-11-23 (earlier history archived outside the repository)",
@@ -188,6 +202,9 @@ def summary(rows: list[dict[str, str]]) -> dict[str, int]:
         "geometry_copy_bytes": sum(int(r["bytes"]) for r in copies),
         "files_under_pct20_folders": sum("%20" in r["path"] for r in rows),
         "vendor_derived": sum(r["licence"].startswith(VENDOR_LICENCE) for r in rows),
+        "decision_keep": sum(r["decision"] == "KEEP" for r in rows),
+        "decision_link": sum(r["decision"] == "LINK" for r in rows),
+        "decision_remove": sum(r["decision"] == "REMOVE" for r in rows),
         "licence_not_found": sum(r["licence"].startswith("not found") for r in rows),
     }
 
