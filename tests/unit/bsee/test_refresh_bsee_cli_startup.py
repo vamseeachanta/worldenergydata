@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import builtins
 import importlib.util
+import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "refresh_bsee_all.py"
@@ -142,6 +145,10 @@ def test_edited_make_data_chain_uses_shared_bootstrap():
         ), script.name
 
 
+@pytest.mark.skipif(
+    shutil.which("make") is None,
+    reason="GNU make is required to execute the POSIX data recipes",
+)
 def test_make_data_recipes_can_import_registry_without_installed_workspace():
     """Exercise the failing import with only the source roots from make."""
     import os

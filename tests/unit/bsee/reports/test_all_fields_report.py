@@ -58,7 +58,7 @@ class TestAllFieldsReportHtmlEnrichment:
 
         out = tmp_path_factory.mktemp("all-fields") / "dash.html"
         AllFieldsReport(_make_result_df()).generate_html(out)
-        return out.read_text()
+        return out.read_text(encoding="utf-8")
 
     def test_html_has_new_section_titles(self, content):
         # Headline access/concentration scatter

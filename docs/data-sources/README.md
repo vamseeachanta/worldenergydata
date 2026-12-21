@@ -6,6 +6,11 @@ Documentation for all energy data sources integrated into WorldEnergyData
 
 ## Contents
 
+### International fields
+
+- [Field inventory, regulator sources and access terms](international-fields-sources.md)
+- [KG-D6 production and gas migration case](kg-d6.md)
+
 ### BSEE Data
 
 **_Legacy:**

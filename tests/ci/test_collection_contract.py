@@ -21,7 +21,7 @@ def test_single_configuration(pytestconfig):
 
 
 @pytest.mark.slow
-def test_duplicate_basenames_collect(pytester):
+def test_duplicate_basenames_collect(pytester, monkeypatch):
     """Two independent test files must both execute, per pytest importlib docs.
 
     Source: pytest, 'pytest import mechanisms and sys.path/PYTHONPATH',
@@ -38,7 +38,12 @@ def test_duplicate_basenames_collect(pytester):
         (target / "test_end_to_end.py").write_text(
             "def test_independent():\n    assert True\n", encoding="utf-8"
         )
-    result = pytester.runpytest_subprocess("-q", "-p", "no:cacheprovider")
+    # Keep the real import mode and both test modules. Only pytest-cov is
+    # needed to parse the project's options in this disposable checkout.
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    result = pytester.runpytest_subprocess(
+        "-q", "-p", "no:cacheprovider", "-p", "pytest_cov.plugin", "--no-cov"
+    )
     result.assert_outcomes(passed=2)
 
 

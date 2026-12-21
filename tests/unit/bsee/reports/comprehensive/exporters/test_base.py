@@ -96,7 +96,7 @@ class TestExportResult:
         )
         summary = r.get_summary()
         assert "successful" in summary.lower()
-        assert "/tmp/report.xlsx" in summary
+        assert str(r.file_path) in summary
         assert "2,048 bytes" in summary
         assert "1.50s" in summary
 

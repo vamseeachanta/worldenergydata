@@ -1,7 +1,5 @@
 """Tests for BSEE financial report generator formatters and helpers."""
 
-import math
-
 import pandas as pd
 import pytest
 
@@ -149,8 +147,8 @@ class TestReportGenerator:
         gen = ReportGenerator()
         dev_data = {"Dev B": {"metrics": {}}}
         result = gen._format_executive_summary_data(dev_data)
-        assert result[0]["TOTAL OIL BBL"] == 0
-        assert result[0]["DnC Total USD"] == 0
+        assert result[0]["TOTAL OIL BBL"] == "not established"
+        assert result[0]["DnC Total USD"] == "not established"
 
     def test_format_project_summary_data_subsea(self):
         gen = ReportGenerator()
@@ -207,3 +205,33 @@ class TestReportGenerator:
         row = result[0]
         assert row["Injector Wells"] == 0  # 3 < 7
         assert row["Pumps Count (8/prod)"] == 0  # 3 < 8
+
+
+@pytest.mark.parametrize("sheet", ["executive", "project"])
+@pytest.mark.parametrize("missing", [None, float("nan"), pd.NA])
+def test_summaries_require_both_costs(sheet, missing):
+    gen = ReportGenerator()
+    data = {
+        "incomplete": {
+            "metrics": {"total_capex_drill": 20, "total_capex_comp": missing}
+        },
+        "reported": {"metrics": {"total_capex_drill": 20, "total_capex_comp": 0}},
+    }
+    rows = getattr(gen, f"_format_{sheet}_summary_data")(data)
+    assert rows[0]["DnC Total USD"] == "not established"
+    assert rows[0]["DnC Comp Total USD"] == "not established"
+    assert rows[0]["TOTAL OIL BBL"] == "not established"
+    assert rows[1]["DnC Total USD"] == 20
+    assert rows[1]["DnC Comp Total USD"] == 0
+
+
+def test_qc_missing_difference_does_not_imply_agreement():
+    from openpyxl import Workbook
+
+    gen = ReportGenerator()
+    gen.workbook = Workbook()
+    gen.create_qc_sheets({"F": {"dnc_data": {"W": {"drill_days_diff": 0}}}})
+    headers, values = gen.workbook.worksheets[-1].values
+    row = dict(zip(headers, values))
+    assert row["Comp Days — Diff"] == "not established"
+    assert row["Drill Days — Diff"] == 0

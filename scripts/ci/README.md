@@ -138,3 +138,34 @@ Local wall times used the same four CPUs, Python 3.12.16, warm frozen dev/test e
 The [50 slowest tests and fixtures](../../docs/ci/pr-profile.csv) use JUnit elapsed times and cumulative `pytest_fixture_setup` times per module and fixture. These overlap. Eight ocean replays fell from 21.495 to 0.170 worker seconds. Joint model setups fell from four to one and calibration fits from twelve to one.
 
 BSEE uses a spare job within the existing cap. Parallel execution costs more total runner time. All 5,980 BSEE results matched. Only the full incident archive and BSEE calibration exports moved to nightly. Both already skipped locally for missing inputs.
+
+### PR checks after #2534, #2535 and #2536
+
+**Hosted median 143 s**, above the 120 s target. The [30 completed checks](../../docs/ci/pr-gate-2026-12-21.csv) include 24 passes and 6 failures. The latest 30 events included 8 skips. The 22 checks that ran also had a median of 143 s. We sampled `ci.yml` with `event=pull_request` on 21 December 2026 at 05:20 UTC. Event rank counts skips. Elapsed time runs from creation to update, including queues. Every job that ran used `ubuntu-latest`.
+
+Three checks completed after #2536 merged, with a median of 114 s. [The 112 s run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50727766021) tested `13f9cb9d` against `d47397c6` with all three changes. [The 132 s run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50731041034) tested `c27cc18c` against `e0019283` without them. The checkout logs show that #2538 changed base while its head stayed at `96b1173c`. [The 114 s run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50734107466) included all three merges and #2539’s separate change to aggregation. Of those three, the two runs containing the merges had a median of 113 s. The hosted median for this draft is **not established**.
+
+`Test (PR gate)` finished last in all 30. The shared tests finished last among domains 18 times. Median time through discovery was 28 s. For the last domain, median wait after discovery was 7 s, installation 29 s and tests 33.5 s. The job logs show a median 15.21 s of installation spent compiling bytecode. Another 20 s elapsed after the last domain finished, including aggregation and the required result. These medians are independent. The CSV records the checkout commit, compiled file count and compilation time from the last domain’s job log. The run and job timestamps come from the GitHub Actions API.
+
+[The #2536 run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50721373761) took 123 s. Its checkout `36f49b38` has the same Git tree as `d47397c6`. The [CI tooling job](https://github.com/vamseeachanta/worldenergydata/actions/runs/50721373761/job/156514301453) spent 30 s on installation, including 15.10 s compiling bytecode, and 31 s on tests. The full selector audit took 9.47 s and duplicate-name collection took 4.05 s.
+
+In the 112 s run, the [shared job](https://github.com/vamseeachanta/worldenergydata/actions/runs/50727766021/job/156534524749) finished last. It spent 26 s on installation, including 13.43 s compiling bytecode, and 23 s on tests. The deep-history merge fixture took 10.71 s.
+
+#### Local replay
+
+We replayed the last domain of each of these two runs twice with the original code and twice with the draft. The second pair reversed the order. Each pair used the same four CPUs, Python 3.12.16, uv 0.14.0, 267 frozen packages from a warm offline cache, fresh environments and separate empty bytecode caches. Jobs ran one at a time with the PR targets and flags, four workers, work stealing and JUnit output. Setup includes the explicit compilation step. Local wall times exclude checkout, queues, lint, secret scanning, result upload and aggregation.
+
+| Last domain | Pair | Setup (s) | Pytest (s) | Total (s) |
+|---|---|---:|---:|---:|
+| CI tooling (`36f49b38`) | 1 | 138.34 → 5.13 | 62.52 → 72.57 | 200.86 → 77.70 |
+| CI tooling (`36f49b38`) | 2 | 26.28 → 1.61 | 66.97 → 45.45 | 93.25 → 47.07 |
+| Shared (`13f9cb9d`) | 1 | 30.80 → 1.82 | 70.37 → 32.73 | 101.17 → 34.55 |
+| Shared (`13f9cb9d`) | 2 | 38.94 → 1.60 | 29.45 → 40.63 | 68.38 → 42.23 |
+
+Median setup plus test time fell from 147.06 to 62.38 s for CI tooling and from 84.78 to 38.39 s for shared tests. Totals use unrounded times.
+
+LNG terminals, the other domain on `13f9cb9d`, ran after the shared tests and passed all 499 cases (8.65 → 8.99 s and 7.65 → 8.26 s). Local disk contention varied. Compiling the same 30,352 files took 125 s and 30.27 s in the first two baselines. Some imports now take longer during pytest. The size of the hosted saving is not established.
+
+PRs precompile 45 files in `metocean_stats` and `virocon`, where invalid escapes can fail collection under Python 3.12. Other imports compile on demand. Push and nightly compilation, warning filters, the frozen test extra and the four-worker limit stay unchanged. Duplicate-name collection still executes both files in the project's import mode. Isolating its subprocess from unrelated plugins and coverage cut that case to a fraction of a second (3.67 → 0.34 s and 4.05 → 0.54 s).
+
+CI tooling went from 829 passes and no skips to 828 passes and one skip. Shared went from 1,273 passes and 23 skips to 1,272 passes and 25 skips. JUnit comparison found one new workflow test and three checks moved to nightly. The full selector audit and both Git merges with 55 extra commits per side passed under `WED_NIGHTLY=1`. PRs keep the small routing and allowlist checks and both merge scripts with depth-one clones.

@@ -1,9 +1,9 @@
-# Standard library imports
-
-# # # Third party imports
 import pandas as pd
 
 from worldenergydata.bsee.data.bsee_data import BSEEData
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
 from worldenergydata.common.legacy.data import DateTimeUtility
 
 
@@ -28,37 +28,44 @@ class ProductionAPI10Analysis:
         if "COMPLETION_NAME" not in api12_production_data.columns:
             raise ValueError("api12_production_data missing COMPLETION_NAME column")
 
-        # Iterate over completions in the provided production data and build
-        # per-completion field-production summaries. Mirrors the legacy
-        # ong_fd_components.prepare_production_data loop: for each completion
-        # name, slice the DataFrame and feed it to the per-field aggregators.
-        completion_name_list = api12_production_data.COMPLETION_NAME.unique()
-        for completion_name in completion_name_list:
-            df_temp = api12_production_data[
-                api12_production_data.COMPLETION_NAME == completion_name
-            ].copy()
-            self.prepare_field_production_rate(df_temp, completion_name)
-            self.prepare_field_production(df_temp, completion_name)
+        # Start a fresh pair of tables once per input, not once per completion.
+        self.output_data_field_production_rate_df = pd.DataFrame()
+        self.output_data_field_production_df = pd.DataFrame()
+        data = api12_production_data
+        api = next(
+            (name for name in ("API_WELL_NUMBER", "API12") if name in data), None
+        )
+        if api:
+            data = data.copy()
+            data[api] = normalize_api_well_number(data[api])
+            if data[api].isna().any() or data[api].eq("").any():
+                raise ValueError(f"missing {api}: well identity not established")
+            groups = data.groupby([api, "COMPLETION_NAME"], sort=False, dropna=False)
+        else:
+            groups = data.groupby("COMPLETION_NAME", sort=False, dropna=False)
+        for key, rows in groups:
+            label = f"{key[0]} / {key[1]}" if api else key
+            self.prepare_field_production_rate(rows, label)
+            self.prepare_field_production(rows, label)
 
     def add_production_from_all_wells(self):
-        # Third party imports
-        import pandas as pd
-
         columns = self.output_data_field_production_rate_df.columns.tolist()
         columns.remove("PRODUCTION_DATETIME")
         self.output_data_field_production_rate_df[
             "TOTAL_DAILY_PRODUCTION_rate_BOPD"
-        ] = self.output_data_field_production_rate_df[columns].sum(axis=1)
+        ] = self.output_data_field_production_rate_df[columns].sum(axis=1, skipna=False)
 
         columns = self.output_data_field_production_df.columns.tolist()
         columns.remove("PRODUCTION_DATETIME")
         self.output_data_field_production_df["Total_MONTLY_PRODUCTION_MMbbl"] = (
-            self.output_data_field_production_df[columns].sum(axis=1) / 1000 / 1000
+            self.output_data_field_production_df[columns].sum(axis=1, skipna=False)
+            / 1000
+            / 1000
         )
         self.output_data_field_production_df["CUMULATIVE_MONTLY_PRODUCTION_MMbbl"] = (
             self.output_data_field_production_df[
                 "Total_MONTLY_PRODUCTION_MMbbl"
-            ].cumsum()
+            ].cumsum(skipna=False)
         )
 
         self.field_summary["Cummulative Production, MMbbls"] = {
@@ -89,50 +96,32 @@ class ProductionAPI10Analysis:
             self.output_data_field_production_df["CUMULATIVE_MONTLY_PRODUCTION_MMbbl"]
         )
 
-    def prepare_field_production_rate(self, df_temp, df_column_label):
-        self.output_data_field_production_rate_df = pd.DataFrame(
-            columns=["PRODUCTION_DATETIME"]
+    @staticmethod
+    def _add_monthly_column(table, rows, source, label):
+        """Collapse intervals before joining to prevent a many-to-many month join."""
+        date = "PRODUCTION_DATETIME"
+        monthly = rows.groupby(date, sort=True, dropna=False)[source].agg(
+            lambda values: values.sum(skipna=False)
+        )
+        column = monthly.rename(label).reset_index()
+        if table is None or table.empty:
+            return column
+        return table.merge(
+            column, on=date, how="outer", sort=True, validate="one_to_one"
         )
 
-        field_production_rate_df = pd.DataFrame()
-        field_production_rate_df["PRODUCTION_DATETIME"] = df_temp[
-            "PRODUCTION_DATETIME"
-        ].copy()
-        field_production_rate_df[df_column_label] = df_temp["O_PROD_RATE_BOPD"].copy()
-        self.output_data_field_production_rate_df = pd.merge(
-            left=self.output_data_field_production_rate_df,
-            right=field_production_rate_df,
-            how="outer",
-            left_on="PRODUCTION_DATETIME",
-            right_on="PRODUCTION_DATETIME",
-        )
-        self.output_data_field_production_rate_df.sort_values(
-            by=["PRODUCTION_DATETIME"], inplace=True
+    def prepare_field_production_rate(self, df_temp, df_column_label):
+        self.output_data_field_production_rate_df = self._add_monthly_column(
+            getattr(self, "output_data_field_production_rate_df", None),
+            df_temp,
+            "O_PROD_RATE_BOPD",
+            df_column_label,
         )
 
     def prepare_field_production(self, df_temp, df_column_label):
-        self.output_data_field_production_df = pd.DataFrame(
-            columns=["PRODUCTION_DATETIME"]
-        )
-
-        field_production_df = pd.DataFrame()
-        field_production_df["PRODUCTION_DATETIME"] = df_temp[
-            "PRODUCTION_DATETIME"
-        ].copy()
-        field_production_df[df_column_label] = df_temp["MON_O_PROD_VOL"].copy()
-        # Two wellbores can report under one completion name in the same month.
-        # Sum them per month: dropping duplicate (month, volume) rows lost one
-        # of two equal volumes.
-        field_production_df = field_production_df.groupby(
-            "PRODUCTION_DATETIME", as_index=False, sort=True
-        )[df_column_label].sum(min_count=1)
-        self.output_data_field_production_df = pd.merge(
-            left=self.output_data_field_production_df,
-            right=field_production_df,
-            how="outer",
-            left_on="PRODUCTION_DATETIME",
-            right_on="PRODUCTION_DATETIME",
-        )
-        self.output_data_field_production_df.sort_values(
-            by=["PRODUCTION_DATETIME"], inplace=True
+        self.output_data_field_production_df = self._add_monthly_column(
+            getattr(self, "output_data_field_production_df", None),
+            df_temp,
+            "MON_O_PROD_VOL",
+            df_column_label,
         )

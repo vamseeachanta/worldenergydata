@@ -201,7 +201,7 @@ def test_published_conservation_checks_reject_misaligned_masks(
     derive, _ = derivation
     stages = {
         line.removeprefix("PASS  Record conservation | ").split(" — ")[0]
-        for line in (OUTPUT / "checks.txt").read_text().splitlines()
+        for line in (OUTPUT / "checks.txt").read_text(encoding="utf-8").splitlines()
         if line.startswith("PASS  Record conservation | ")
     }
     # Reproduce the longest published horizon. Then lose a single eligible
@@ -1208,7 +1208,7 @@ def check_readme_prose_numbers(article):
     from calendar import monthrange
     from datetime import date
 
-    checks = (OUTPUT / "checks.txt").read_text()
+    checks = (OUTPUT / "checks.txt").read_text(encoding="utf-8")
     tables = {p.stem: read_rows(p) for p in OUTPUT.glob("*.csv")}
 
     def row(table, **filters):
@@ -1243,7 +1243,7 @@ def check_readme_prose_numbers(article):
         "interventions", band="All", measure="Intervention approval", age_year=5
     )
     oil_rate = "OGOR well-months / exact oil rate"
-    units = json.loads((OUTPUT / "numbers.json").read_text())["units"]
+    units = json.loads((OUTPUT / "numbers.json").read_text(encoding="utf-8"))["units"]
     (gas_unit,) = quantity_tokens(units["gas_mcf"])
     unresolved = row(
         "record_counts",
@@ -1268,7 +1268,7 @@ def check_readme_prose_numbers(article):
     )
     well_pin, prod_pin = map(date.fromisoformat, manifests)
     digest_bits = re.search(r"^PASS  Manifest SHA-(\d+) ", checks, re.M)[1]
-    measurement = (EXAMPLE / "measure-finding3.md").read_text()
+    measurement = (EXAMPLE / "measure-finding3.md").read_text(encoding="utf-8")
     api_width = len(re.search(r"^\| A \| (\d+),", measurement, re.M)[1])
     original_suffix = re.search(r"ST00BP(\d+)` original bore", measurement)[1]
     earlier_starts = re.search(
