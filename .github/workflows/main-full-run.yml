@@ -8,9 +8,9 @@ name: Main full run
 # maps), slow tests marked nightly_only, type check, docs, package build,
 # bandit, dependency audit and benchmarks.
 #
-# It runs on a GitHub schedule on GitHub-hosted runners. Dispatching it on a
-# branch (gh workflow run main-full-run.yml --ref <branch>) gives a PR the
-# full tree on demand.
+# The scheduled suite and manual runs on main use the Linux pool.
+# Manual runs on other branches stay on GitHub-hosted runners. Dispatch on a
+# branch with gh workflow run main-full-run.yml --ref <branch>.
 #
 # The last job keeps one issue up to date (scripts/ci/nightly_health_issue.sh):
 # on failure it opens or updates "main health: nightly full run failed",
@@ -46,7 +46,10 @@ env:
 jobs:
   full-suite:
     name: Full suite (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: &bulk-x64 >-
+      ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     # A healthy run takes well under an hour; this leaves room for slow days.
     timeout-minutes: 150
     strategy:
@@ -171,18 +174,6 @@ jobs:
             reports/coverage/test-results*.xml
             coverage.xml
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        if: matrix.python-version == '3.12'
-        with:
-          files: coverage.xml
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
-          verbose: true
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
       - name: Measure uv cache and virtual environment overlap
         if: always()
         continue-on-error: true
@@ -203,10 +194,37 @@ jobs:
         if: always()
         run: rm -rf -- "${RUNNER_TEMP:?}"/pytest-of-*
 
+  # Keep the upload token off persistent workers. Use the same coverage file.
+  coverage:
+    name: Upload coverage
+    needs: full-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-results-3.12
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          files: coverage.xml
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+          verbose: true
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
   lockfile:
     timeout-minutes: 30
     name: Lockfile currency
-    runs-on: ubuntu-latest
+    runs-on: &bulk-linux >-
+      ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -246,7 +264,7 @@ jobs:
     name: F821 inventory
     # Repeated undefined-name inventories (docs/ci/f821-scans.md). Five runs
     # with a 300 s budget each are too slow for the PR lint gate.
-    runs-on: ubuntu-latest
+    runs-on: *bulk-x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -283,7 +301,7 @@ jobs:
   type-check:
     timeout-minutes: 45
     name: Type Check
-    runs-on: ubuntu-latest
+    runs-on: *bulk-x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -314,7 +332,7 @@ jobs:
   docs:
     timeout-minutes: 30
     name: Documentation
-    runs-on: ubuntu-latest
+    runs-on: *bulk-linux
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -346,7 +364,7 @@ jobs:
   build:
     timeout-minutes: 30
     name: Build Package
-    runs-on: ubuntu-latest
+    runs-on: *bulk-linux
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -377,7 +395,7 @@ jobs:
   security-deep:
     timeout-minutes: 30
     name: Security Scan (deep)
-    runs-on: ubuntu-latest
+    runs-on: *bulk-linux
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -400,7 +418,7 @@ jobs:
   dependency-audit:
     timeout-minutes: 45
     name: Dependency Audit
-    runs-on: ubuntu-latest
+    runs-on: *bulk-x64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -430,7 +448,7 @@ jobs:
   performance-benchmark:
     timeout-minutes: 90
     name: Performance Benchmark
-    runs-on: ubuntu-latest
+    runs-on: *bulk-x64
     needs: [full-suite]
     if: ${{ !cancelled() }}
     steps:
@@ -572,7 +590,7 @@ jobs:
   report:
     timeout-minutes: 10
     name: Update main health issue
-    needs: [full-suite, lockfile, f821-inventory, type-check, docs, build, security-deep, dependency-audit]
+    needs: [full-suite, coverage, lockfile, f821-inventory, type-check, docs, build, security-deep, dependency-audit]
     if: ${{ always() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
