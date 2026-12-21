@@ -52,9 +52,7 @@ def _local_jobs(filename):
 def _required_labels(selector):
     if isinstance(selector, str):
         selector = " ".join(selector.split())
-        prefix = next(
-            p for p in (BULK_PREFIX, DOMAIN_PREFIX) if selector.startswith(p)
-        )
+        prefix = next(p for p in (BULK_PREFIX, DOMAIN_PREFIX) if selector.startswith(p))
         assert selector.endswith(FORK_SUFFIX)
         selector = json.loads(selector.removeprefix(prefix).removesuffix(FORK_SUFFIX))
     return {label.casefold() for label in selector}
