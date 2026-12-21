@@ -5,11 +5,13 @@ import functools
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_SESSION_SCAN = pytest.StashKey[Callable[[Path], dict]]()
 
 
 def checkout_graph(scan, directory):
@@ -39,6 +41,12 @@ def shared_selector_scan(pytestconfig, tmp_path_factory):
     does not change during a session. Synthetic trees are still scanned every
     time, and a test that patches ``scan`` itself sees only its own patch.
     """
+    # Both CI and workflow conftests register this fixture. Wrapping the
+    # first scan again would acquire its worker lock twice on a cold cache.
+    if _SESSION_SCAN in pytestconfig.stash:
+        yield pytestconfig.stash[_SESSION_SCAN]
+        return
+
     folder = str(REPO_ROOT / "scripts" / "ci")
     if folder not in sys.path:
         sys.path.append(folder)
@@ -58,4 +66,8 @@ def shared_selector_scan(pytestconfig, tmp_path_factory):
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(package_closure, "scan", scan)
-        yield scan
+        pytestconfig.stash[_SESSION_SCAN] = scan
+        try:
+            yield scan
+        finally:
+            del pytestconfig.stash[_SESSION_SCAN]
