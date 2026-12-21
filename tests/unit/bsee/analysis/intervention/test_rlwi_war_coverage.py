@@ -275,6 +275,7 @@ def test_build_coverage_writes_yaml(tmp_path):
 
 
 # --- real-data smoke test ---------------------------------------------------
+@pytest.mark.nightly_only
 @pytest.mark.skipif(
     not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )

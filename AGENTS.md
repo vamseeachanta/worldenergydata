@@ -58,4 +58,7 @@ Tests must not need it: use the small fixtures under `tests/`.
 - This repo is public. Keep client names, hostnames and private paths out of code, data and docs.
   `.legal-deny-list.yaml` and the gitleaks config enforce part of this; do not weaken them.
 - Record the source address, licence and retrieval date of every dataset you add.
+- Definitions: use the definition the source publishes first, with its address and retrieval date; then add our
+  interpretation, marked as inference. Keep each definition in one place that the code imports. Mark each value
+  published, inferred or unknown, and footnote every inferred or unknown value wherever it is published.
 - New top-level paths must be listed in `config/repo_structure.yml` (checked by `scripts/maintenance/verify_repo_structure.py`).
