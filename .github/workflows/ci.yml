@@ -7,10 +7,10 @@ name: CI
 # A shared-code change also runs the tests of the modules that import it
 # (scripts/ci/select_test_targets.py). Main retests the merged changes. The full suite on all extras, coverage, type check, docs,
 # package build, lockfile and other currency checks run in "Main full run"
-# (.github/workflows/main-full-run.yml) every night on GitHub-hosted runners.
+# (.github/workflows/main-full-run.yml) every night on the Linux pool.
 # Required checks: Lint, Security Scan, Test (PR gate).
-# Runners: pull request jobs use ubuntu-latest unless the repository variable
-# WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md); push stays self-hosted.
+# Pull requests always use GitHub-hosted runners, including the reusable
+# domain matrix. Only pushes and dispatches can select the Linux pool.
 on:
   push:
     branches: [main, develop]
@@ -49,10 +49,8 @@ jobs:
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) }}
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     permissions:
       contents: read
       actions: read
@@ -177,10 +175,8 @@ jobs:
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Lint (full)
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     needs: [mode]
     if: &full-check >-
@@ -311,10 +307,8 @@ jobs:
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Security Scan (full)
     # PR/push: secret scan only. Bandit runs in the daily Main full run.
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     needs: [mode]
     if: *full-check
@@ -424,10 +418,8 @@ jobs:
     needs: [mode, lint]
     if: &result-check ${{ !cancelled() && needs.mode.result != 'skipped' }}
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - name: Copy selected check conclusion
@@ -456,10 +448,8 @@ jobs:
     needs: [mode, security]
     if: *result-check
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - name: Copy selected check conclusion
@@ -488,10 +478,8 @@ jobs:
     needs: [mode, domain-tests]
     if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' }}
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - name: Copy selected check conclusion

@@ -29,11 +29,7 @@ jobs:
     permissions:
       pull-requests: read
     name: Validate PR Title
-    runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
 
     steps:
       - name: Check PR title format
@@ -76,11 +72,7 @@ jobs:
     if: &code-event >-
       ${{ !(github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) }}
-    runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -113,11 +105,7 @@ jobs:
       ${{ github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null) && 'Not run for a metadata edit - ' || '' }}Check Sensitive Files
     if: *code-event
-    runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -182,11 +170,7 @@ jobs:
       ${{ github.event.action == 'edited' && github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null) && 'Not run for a metadata edit - ' || '' }}Lint Changed Knowledge Packs
     if: *code-event
-    runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
 

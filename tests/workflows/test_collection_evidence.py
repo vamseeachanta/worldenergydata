@@ -259,7 +259,7 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
 
 def test_daily_run_bounds_test_duration():
     job = _workflow()["jobs"]["full-suite"]
-    assert job["runs-on"] == "ubuntu-latest"
+    assert '["self-hosted","Linux","X64"]' in job["runs-on"]
     steps = {step["name"]: step for step in job["steps"]}
     parallel = steps["Run tests with coverage"]
     sequential = steps["Run sequential tests (integration / performance)"]

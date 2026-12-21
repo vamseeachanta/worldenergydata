@@ -51,9 +51,8 @@ jobs:
   build:
     timeout-minutes: 15
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository) &&
-          fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -123,9 +122,8 @@ jobs:
       id-token: write
     needs: build
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository) &&
-          fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
