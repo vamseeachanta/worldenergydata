@@ -43,6 +43,7 @@ OUTPUT_COLUMNS = [
     "recommended_followup",
     "cumulative_boe",
     "production_per_well_boe",
+    "boe_basis",
     "remaining_activity_score",
     "active_well_count",
     "well_count",
@@ -61,12 +62,35 @@ OUTPUT_COLUMNS = [
 ]
 
 
+BOE_BASIS_NOT_RECORDED = (
+    "not recorded: the field-atlas summary has no boe_basis, so the gas "
+    "conversion of its BOE values is unknown"
+)
+
+
+def _boe_basis(frame: pd.DataFrame) -> list[str]:
+    if "boe_basis" not in frame.columns:
+        return [BOE_BASIS_NOT_RECORDED] * len(frame)
+    return [
+        (
+            str(value)
+            if value is not None and str(value).strip()
+            else BOE_BASIS_NOT_RECORDED
+        )
+        for value in frame["boe_basis"]
+    ]
+
+
 def build_field_opportunity_rankings(inputs: FieldOpportunityInputs) -> pd.DataFrame:
     """Build deterministic field-opportunity rankings."""
     if inputs.field_atlas_summary.empty:
         return pd.DataFrame(columns=OUTPUT_COLUMNS)
     frame = inputs.field_atlas_summary.copy().reset_index(drop=True)
     frame = frame.where(pd.notna(frame), None)
+    # PRO-127 (#2515): the BOE basis is the one the field-atlas summary
+    # records; a summary built before the basis was recorded is marked, not
+    # assumed to use 6 Mcf/boe.
+    frame["boe_basis"] = _boe_basis(frame)
     frame["production_scale_component_score"] = _rank_score(frame["cumulative_boe"])
     frame["remaining_activity_component_score"] = _clipped_number(
         frame.get("remaining_activity_score")

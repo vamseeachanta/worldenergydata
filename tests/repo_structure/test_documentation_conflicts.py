@@ -1,4 +1,4 @@
-"""Keep the repaired reporting standards and specification guide conflict-free."""
+"""Keep the repaired reporting standards conflict-free."""
 
 import re
 from pathlib import Path
@@ -13,7 +13,6 @@ MARKER_LINE = re.compile(rb"(?:<{7}|={7}|>{7})(?:[ \t].*)?")
     "relative_path",
     [
         "docs/HTML_REPORTING_STANDARDS.md",
-        "docs/modules/agent-os/enhanced-create-specs-user-guide.md",
     ],
 )
 def test_documentation_has_no_unresolved_conflict_lines(relative_path):

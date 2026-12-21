@@ -8,6 +8,8 @@ current numeric regression evidence, supplementing section 12's numeric
 contract for F1–F6 and F11–F12. Section 11 retains the date completeness
 contract. Section 15 adds count-token and integer-allocation resource budgets
 for #1859 and retains row diagnostics when integer string conversion is refused.
+Section 16 defines calendar-date and text-label rules and the limits of summary
+row identity for #1863.
 Sections 1–10 remain historical evidence at the code revision below;
 source qualification remains unestablished.
 
@@ -22,14 +24,15 @@ source qualification remains unestablished.
 | 7 | 2026-11-04 | Define workbook schemas and expose missing metadata and unmatched filters so incomplete ingestion cannot imply complete reporting. |
 | 8 | 2026-11-13 | Bound count parsing and integer allocation while preserving exact in-budget counts; record synthetic resource-budget detection. |
 | 9 | 2026-11-15 | Retained count and row diagnostics when integer string conversion is refused; added regressions for both signs and refreshed loader evidence. |
+| 10 | 2026-12-18 | Defined calendar dates, text labels and retained summary rows so a date format or label type is never inferred (#1863). |
 
 | Header | Value |
 | --- | --- |
 | Module | baker_hughes |
 | Repository | worldenergydata |
 | Path | packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes |
-| Pack revision | 9 |
-| Pack date | 2026-11-15 |
+| Pack revision | 10 |
+| Pack date | 2026-12-18 |
 | Code revision (historical sections 1–10) | b1394197a66f95d78615425b4e1ad4ff78bd9de2 |
 | Analysis family | EC; data pipeline; AQG r0 Python calculations gate set |
 | Quality role | Calculations quality manager; deputy: to be appointed |
@@ -48,7 +51,7 @@ The distribution declares Alpha maturity; this is metadata rather than evidence 
 | --- | --- | --- | --- |
 | Pivot path; sheet_name | Excel file; required mapped columns | Sheet `Pivot Table` | `pd.read_excel`; column mapping. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L20-L41] [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L56-L64] |
 | country; basin | Exact string comparison; optional | None; no filtering | No normalization is performed. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L66-L69] |
-| Summary path; sheet_name | Excel file; first column identifies state; other headers parse as dates | Sheet `Rigs by State` | No explicit header schema validation. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L106] |
+| Summary path; sheet_name | Excel file; historical: first column identifies state, other headers parse as dates; now the `State`/`state` column in any position (sections 13 and 16) | Sheet `Rigs by State` | No explicit header schema validation. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L106] |
 | Report df; source | DataFrame; arbitrary source label | Both required | Report source is copied verbatim. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/report.py:L11-L25] |
 
 | Output | Unit and convention | Behavior and evidence |
@@ -65,7 +68,7 @@ No spatial frame, origin or phase transformation is implemented in the loaders; 
 | Method | Implementation | Reference and limitation |
 | --- | --- | --- |
 | Pivot ingestion | Read Excel, rename columns, parse dates, coerce counts/depths, filter, reset index | Implementation-defined transformation; no governing standard is cited by the function. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L36-L72] |
-| Summary ingestion | Treat first column as identifier; melt all remaining columns; parse dates; coerce counts; reset index | Implementation-defined transformation; no independent reference is cited by the function. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L110] |
+| Summary ingestion | Historical: treat first column as identifier (now the `State`/`state` column, section 13); melt all remaining columns; parse dates; coerce counts; reset index | Implementation-defined transformation; no independent reference is cited by the function. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L110] |
 | Ingestion report | len(df), min/max date, sorted unique dimensions | No engineering equation or standards-derived coefficient appears in the function. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/report.py:L11-L42] |
 
 UNVERIFIED: Source workbook units, source revision and independent expected values have not been qualified; section 10 tracks this limitation as #1336.
@@ -539,3 +542,21 @@ Revision-9 diagnostic evidence (SHA-256 of `loader.py`):
 The domain suite passes all 318 cases in `tests/test_baker_hughes_loader.py`
 and `tests/unit/baker_hughes/`, compared with 316 at the preceding revision.
 The two added cases fail before the diagnostic change and pass afterwards.
+
+## 16. Calendar dates, labels and row identity (issue #1863)
+
+The pivot loader, summary loader and report accept `YYYY-MM-DD`, month-first
+`M/D/YYYY`, and date or midnight datetime cells without a timezone. Each cell is
+read alone, so row order cannot change its meaning. Blank pivot dates stay missing.
+Day-first text, numbers, times, timezones, partial dates and other text raise
+`ValueError` with the field and row, also when a filter would remove that row.
+
+Dimension cells are text or blank and are kept as written, including `NA`. Other
+types raise `ValueError` before filtering or sorting; codes are not converted.
+
+A summary state is a supplied label, not a unique key. Repeated, blank and
+total-like labels stay in source order. Duplicates, totals and overlaps are not
+detected, and `complete` statuses do not imply uniqueness or independent counts.
+
+Detection tests are in `tests/unit/baker_hughes/test_interpretation_contract.py`;
+all workbooks there are synthetic. Source-workbook qualification stays open in #1336.

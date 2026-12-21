@@ -1,29 +1,12 @@
-# ABOUTME: Assemble a per-field landman lease panel from the canonical registry.
-# ABOUTME: Ships the leases we can source; missing attributes become grabbable placeholders (#951).
-"""
-worldenergydata.field_development.landman
-=========================================
-
-Build the per-field **Lease & landman** panel for the life-cycle posters and the
-Explorer field panel.
-
-What is real (committed data):
-  * lease numbers + blocks — ``config/fields.yml`` (the canonical registry, #755);
-  * per-lease water depth + development system — the FDAS V30 lease workbook;
-  * field-level operator + working-interest partners — ``_facts.json``.
-
-What is NOT in committed data (→ grabbable placeholders linking an ingest issue,
-per the owner's 2026-07-11 guidance): lease **status**, **effective/expiration
-dates**, **lease type**, **per-lease block**, **per-lease working interest**,
-**operator-of-record history**. ``config/fields.yml`` lists ``leases`` and
-``area_blocks`` as UNPAIRED parallel lists, so a block is NEVER placed next to an
-individual lease (that pairing is one of the deferred placeholders).
-"""
+"""Build lease panels without pairing the registry's independent block and lease lists."""
 
 from __future__ import annotations
 
-# Attributes the committed data cannot supply yet; each renders as a placeholder
-# cell linking the BSEE Lease & Lease-Owner ingest issue.
+import math
+
+from worldenergydata.common.fields_registry import normalize_lease
+
+# Registry-only callers have no verified per-lease attributes.
 PENDING_ATTRS = [
     "status",
     "effective_date",
@@ -35,6 +18,29 @@ PENDING_ATTRS = [
 ]
 
 
+def pending_attributes(rows: list[dict]) -> list[str]:
+    """Report any dimension missing on at least one registered lease."""
+
+    def present(row, attr):
+        if attr == "per_lease_working_interest":
+            owners = row.get("current_owners")
+            return (
+                isinstance(owners, list)
+                and owners
+                and all(
+                    isinstance(owner, dict) and owner.get("ASSIGNMENT_PCT") is not None
+                    for owner in owners
+                )
+            )
+        return row.get("area_block" if attr == "per_lease_block" else attr)
+
+    return [
+        attr
+        for attr in PENDING_ATTRS
+        if not rows or not all(present(row, attr) for row in rows)
+    ]
+
+
 def build_landman(
     field_facts: dict,
     leases: list[str],
@@ -42,25 +48,44 @@ def build_landman(
     lease_rows: dict,
     ingest_issue: int,
     block_note: str | None = None,
+    lease_panel: dict | None = None,
 ) -> dict:
-    """Return the landman panel dict for one field.
-
-    ``lease_rows`` maps a normalized lease number -> ``{water_depth_ft,
-    dev_system, lease_name}`` (from the V30 workbook). ``leases``/``blocks`` are
-    the canonical registry lists. Per-lease block is deliberately absent.
-    """
+    """Combine field facts with a verified BSEE panel and optional depth enrichment."""
+    numbers = [normalize_lease(lease) for lease in leases]
+    snapshot = {}
+    if lease_panel is not None:
+        snapshot = {row["lease_num"]: row for row in lease_panel["leases"]}
+        if len(snapshot) != len(lease_panel["leases"]) or sorted(snapshot) != sorted(
+            numbers
+        ):
+            raise ValueError("Panel leases do not match field registry")
     rows = []
-    for lease in leases:
-        v = lease_rows.get(_norm(lease), {})
+    for lease, key in zip(leases, numbers):
+        v = lease_rows.get(key, {})
         rows.append(
             {
                 "lease_num": lease,
+                **snapshot.get(key, {}),
                 "lease_name": v.get("lease_name"),
                 "water_depth_ft": v.get("water_depth_ft"),
                 "dev_system": v.get("dev_system"),
             }
         )
+    for row in rows:
+        depth = row["water_depth_ft"]
+        if depth is not None and not (math.isfinite(depth) and depth >= 0):
+            raise ValueError(
+                f"water_depth_ft for {row['lease_num']} must be finite and "
+                f"nonnegative, got {depth}"
+            )
     wi = field_facts.get("working_interest") or []
+    for partner in wi:
+        share = partner.get("wi")
+        # A negative or missing share passed into the partner split.
+        if share is not None and not (math.isfinite(share) and share >= 0):
+            raise ValueError(
+                f"working interest must be finite and nonnegative, got {share}"
+            )
     return {
         "leases": rows,
         "n_leases": len(rows),
@@ -68,14 +93,7 @@ def build_landman(
         "block_note": block_note,
         "operator": field_facts.get("operator"),
         "working_interest": wi,  # per-FIELD partner split (real)
-        "pending": list(PENDING_ATTRS),
+        "pending": pending_attributes(rows),
+        "provenance": lease_panel["provenance"] if lease_panel is not None else None,
         "ingest_issue": ingest_issue,
     }
-
-
-def _norm(lease: str) -> str:
-    """Normalize a lease number for joining: 'OCS-G 25806' -> 'G25806'.
-
-    Strips the 'OCS-' prefix (keeping the region letter) and all spaces, uppercase.
-    """
-    return lease.upper().replace("OCS-", "").replace(" ", "").strip()

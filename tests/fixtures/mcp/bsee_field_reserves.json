@@ -1,0 +1,183 @@
+{
+  "tool": "bsee_field_reserves",
+  "about": "Inputs and expected outputs for the website parity suite, on synthetic rows. Regenerate only when the tool version changes.",
+  "source": {
+    "dataset": "Synthetic reserve history rows (tests/fixtures/bsee/fieldreserves/synthetic_history.csv) in the BOEM workbook layout",
+    "address": "https://www.data.boem.gov/FieldReserves/Files/2024%20Hist.zip",
+    "retrieved_utc": "2026-10-11T00:00:00Z",
+    "licence": "Synthetic test rows; layout of a US Government work (BOEM)."
+  },
+  "cases": [
+    {
+      "name": "field_by_code",
+      "input": {
+        "field": "ZZ001"
+      },
+      "expected": {
+        "tool": "bsee_field_reserves",
+        "version": "1.0.0",
+        "query": {
+          "field": "ZZ001"
+        },
+        "field_code": "ZZ001",
+        "field_name": "ZZ001",
+        "discovery_year": 2020,
+        "field_class": "PDP",
+        "as_of_year": 2023,
+        "original_oil_mmbbl": 0.00012,
+        "original_gas_bcf": 0.00056,
+        "remaining_oil_mmbbl": 0.0001,
+        "remaining_gas_bcf": 0.000448,
+        "history": [
+          {
+            "year": 2022,
+            "field_class": "PDP",
+            "original_oil_bbl": 100,
+            "original_gas_mcf": 560,
+            "original_boe_bbl": 200,
+            "cumulative_oil_bbl": 10,
+            "cumulative_gas_mcf": 56,
+            "cumulative_boe_bbl": 20,
+            "remaining_oil_bbl": 90,
+            "remaining_gas_mcf": 504,
+            "remaining_boe_bbl": 180
+          },
+          {
+            "year": 2023,
+            "field_class": "PDP",
+            "original_oil_bbl": 120,
+            "original_gas_mcf": 560,
+            "original_boe_bbl": 220,
+            "cumulative_oil_bbl": 20,
+            "cumulative_gas_mcf": 112,
+            "cumulative_boe_bbl": 40,
+            "remaining_oil_bbl": 100,
+            "remaining_gas_mcf": 448,
+            "remaining_boe_bbl": 180
+          }
+        ],
+        "notes": [
+          "BOEM estimates as of December 31 of each year, for fields discovered before the 2024 vintage; as_of_year is the latest year listed for the field.",
+          "Source units: oil and BOE in bbl, gas in Mcf (from the workbook's formatted sheet). MMbbl and Bcf values are those divided by 1,000,000.",
+          "The reserve history gives no text field name or water depth; field_name is the BOEM field name code."
+        ],
+        "source": {
+          "dataset": "Synthetic reserve history rows (tests/fixtures/bsee/fieldreserves/synthetic_history.csv) in the BOEM workbook layout",
+          "address": "https://www.data.boem.gov/FieldReserves/Files/2024%20Hist.zip",
+          "retrieved_utc": "2026-10-11T00:00:00Z",
+          "licence": "Synthetic test rows; layout of a US Government work (BOEM)."
+        }
+      }
+    },
+    {
+      "name": "field_by_name_lowercase_spaced",
+      "input": {
+        "field": "zz 001"
+      },
+      "expected": {
+        "tool": "bsee_field_reserves",
+        "version": "1.0.0",
+        "query": {
+          "field": "zz 001"
+        },
+        "field_code": "ZZ001",
+        "field_name": "ZZ001",
+        "discovery_year": 2020,
+        "field_class": "PDP",
+        "as_of_year": 2023,
+        "original_oil_mmbbl": 0.00012,
+        "original_gas_bcf": 0.00056,
+        "remaining_oil_mmbbl": 0.0001,
+        "remaining_gas_bcf": 0.000448,
+        "history": [
+          {
+            "year": 2022,
+            "field_class": "PDP",
+            "original_oil_bbl": 100,
+            "original_gas_mcf": 560,
+            "original_boe_bbl": 200,
+            "cumulative_oil_bbl": 10,
+            "cumulative_gas_mcf": 56,
+            "cumulative_boe_bbl": 20,
+            "remaining_oil_bbl": 90,
+            "remaining_gas_mcf": 504,
+            "remaining_boe_bbl": 180
+          },
+          {
+            "year": 2023,
+            "field_class": "PDP",
+            "original_oil_bbl": 120,
+            "original_gas_mcf": 560,
+            "original_boe_bbl": 220,
+            "cumulative_oil_bbl": 20,
+            "cumulative_gas_mcf": 112,
+            "cumulative_boe_bbl": 40,
+            "remaining_oil_bbl": 100,
+            "remaining_gas_mcf": 448,
+            "remaining_boe_bbl": 180
+          }
+        ],
+        "notes": [
+          "BOEM estimates as of December 31 of each year, for fields discovered before the 2024 vintage; as_of_year is the latest year listed for the field.",
+          "Source units: oil and BOE in bbl, gas in Mcf (from the workbook's formatted sheet). MMbbl and Bcf values are those divided by 1,000,000.",
+          "The reserve history gives no text field name or water depth; field_name is the BOEM field name code."
+        ],
+        "source": {
+          "dataset": "Synthetic reserve history rows (tests/fixtures/bsee/fieldreserves/synthetic_history.csv) in the BOEM workbook layout",
+          "address": "https://www.data.boem.gov/FieldReserves/Files/2024%20Hist.zip",
+          "retrieved_utc": "2026-10-11T00:00:00Z",
+          "licence": "Synthetic test rows; layout of a US Government work (BOEM)."
+        }
+      }
+    },
+    {
+      "name": "ambiguous_name_lists_candidates",
+      "input": {
+        "field": "ZZ00"
+      },
+      "expected": {
+        "tool": "bsee_field_reserves",
+        "version": "1.0.0",
+        "error": {
+          "field": "field",
+          "message": "ZZ00 is not one field code; 2 fields match",
+          "candidates": [
+            "ZZ001",
+            "ZZ002"
+          ],
+          "candidate_count": 2
+        }
+      }
+    },
+    {
+      "name": "unknown_field_refused",
+      "input": {
+        "field": "QQ123"
+      },
+      "expected": {
+        "tool": "bsee_field_reserves",
+        "version": "1.0.0",
+        "error": {
+          "field": "field",
+          "message": "No field QQ123 in the BOEM reserve history",
+          "candidates": [],
+          "candidate_count": 0
+        }
+      }
+    },
+    {
+      "name": "malformed_field_refused",
+      "input": {
+        "field": "807"
+      },
+      "expected": {
+        "tool": "bsee_field_reserves",
+        "version": "1.0.0",
+        "error": {
+          "field": "field",
+          "message": "field '807' is not a BOEM field name code (e.g. MC807)"
+        }
+      }
+    }
+  ]
+}

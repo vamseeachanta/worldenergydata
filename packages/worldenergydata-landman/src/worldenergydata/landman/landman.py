@@ -70,7 +70,8 @@ class Landman:
         "all",
     ]
 
-    # Supported providers
+    # Provider names the configuration accepts. A name here is not a working
+    # provider: see IMPLEMENTED_PROVIDERS.
     VALID_PROVIDERS = [
         "county_records",  # Public county clerk records
         "drillinginfo",  # Enverus/DrillingInfo (subscription)
@@ -78,6 +79,10 @@ class Landman:
         "ogorgs",  # Oil & Gas OGS
         "auto",  # Auto-select best available
     ]
+
+    # Providers that can search ownership, lease and title records. There are
+    # none yet (#924). "auto" picks the first one listed here.
+    IMPLEMENTED_PROVIDERS: List[str] = []
 
     def __init__(self):
         """Initialize Landman module."""
@@ -135,18 +140,25 @@ class Landman:
 
             data = self._collect_data(cfg, provider)
 
-            # Store results
-            cfg[cfg["basename"]]["status"] = "completed"
-            cfg[cfg["basename"]]["data_collected"] = list(data.keys()) if data else []
+            # Store results. A failed data type leaves "<type>_error" text, which
+            # is not a record and must not look like a completed search.
+            collected = [key for key in data if not key.endswith("_error")]
+            if len(collected) == len(data):
+                status = "completed"
+            else:
+                status = "partial" if collected else "error"
+            cfg[cfg["basename"]]["status"] = status
+            cfg[cfg["basename"]]["data_collected"] = collected
             cfg[cfg["basename"]]["record_count"] = sum(
-                len(v) if isinstance(v, list) else 1 for v in data.values()
+                len(data[key]) if isinstance(data[key], list) else 1
+                for key in collected
             )
 
             # Add results to config
             if data:
                 cfg[cfg["basename"]]["results"] = data
 
-            logger.info("Landman module processing completed successfully")
+            logger.info("Landman module processing finished: %s", status)
             return cfg
 
         except LandmanError:
@@ -253,23 +265,12 @@ class Landman:
             provider_name = self._select_best_provider(cfg)
 
         if provider_name not in self._providers:
-            try:
-                if provider_name == "county_records":
-                    from .providers.county_records import CountyRecordsProvider
-
-                    self._providers[provider_name] = CountyRecordsProvider(cfg)
-                else:
-                    # Future providers will be added here
-                    raise LandmanProviderError.unavailable(
-                        provider_name,
-                        f"Provider '{provider_name}' is not yet implemented",
-                    )
-            except ImportError as e:
-                raise LandmanProviderError.unavailable(
-                    provider_name,
-                    f"Failed to import provider: {str(e)}",
-                    cause=e,
-                )
+            # An implemented provider is created here when one is added.
+            raise LandmanProviderError.unavailable(
+                provider_name,
+                "record search is not implemented yet. Use 'worldenergydata "
+                "landman county-info' to find the county clerk's own search",
+            )
 
         return self._providers[provider_name]
 
@@ -283,9 +284,7 @@ class Landman:
         Returns:
             Provider name to use
         """
-        # For now, default to county_records as it's the free option
-        # Future: Check for subscription credentials and select accordingly
-        return "county_records"
+        return self.IMPLEMENTED_PROVIDERS[0] if self.IMPLEMENTED_PROVIDERS else "auto"
 
     def _collect_data(self, cfg: Dict[str, Any], provider: Any) -> Dict[str, Any]:
         """
@@ -529,8 +528,18 @@ class Landman:
         return self.VALID_DATA_TYPES.copy()
 
     def get_valid_providers(self) -> List[str]:
-        """Return list of valid providers."""
+        """Return the provider names the configuration accepts."""
         return self.VALID_PROVIDERS.copy()
+
+    def get_provider_status(self) -> Dict[str, str]:
+        """Return 'implemented' or 'not_implemented' for each accepted name."""
+        ready = set(self.IMPLEMENTED_PROVIDERS)
+        if ready:
+            ready.add("auto")
+        return {
+            name: "implemented" if name in ready else "not_implemented"
+            for name in self.VALID_PROVIDERS
+        }
 
     def get_valid_states(self) -> Dict[str, str]:
         """Return dictionary of valid US state codes."""

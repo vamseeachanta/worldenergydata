@@ -1,9 +1,12 @@
 # Curated fleet merge readiness assessment
 
 The stored vendor-only inputs cannot replace the curated drilling fleet without
-losing named records. All stored raw sources retain the named baseline, but
-unnamed records prevent a complete coverage assessment. These are observations
-of the repository snapshot, without a website refresh or curated write.
+losing named records. At the baseline revision below, all stored raw sources
+retained the named baseline, but unnamed records prevented a complete coverage
+assessment. On main (checked 2026-12-20) they no longer do: 21 curated names
+have no raw source, so all-source name coverage is `BLOCKED` (see "Status on
+main"). These are observations of the repository snapshot, without a website
+refresh or curated write.
 
 ## Revision history
 
@@ -75,6 +78,26 @@ All-source name coverage is `NOT_EVALUATED` because unnamed rows remain; the
 selected field-presence check is `BLOCKED`. Missing fields across historical
 records are a completeness observation, not a newly imposed engineering limit.
 No physical identity, design suitability or estimate is established.
+
+## Status on main (2026-12-20)
+
+The curated CSV has changed since the baseline revision; the raw inputs have not.
+The command under "Reproduce" gives, on main:
+
+| Observation | At `648d6de` | On main |
+| --- | ---: | ---: |
+| Baseline rows | 2,268 | 2,329 |
+| Baseline distinct nonempty normalized names | 2,263 | 2,324 |
+| Vendor-only removed baseline names | 2,215 | 2,276 |
+| All-source retained baseline names | 2,263 | 2,303 |
+| All-source added names | 131 | 91 |
+| All-source removed baseline names | 0 | 21 |
+| All-source name coverage | `NOT_EVALUATED` | `BLOCKED` |
+
+The other rows of the table above (raw rows, candidate rows, unnamed rows and
+missing-field counts) are unchanged. The CSV change that added the 21 names
+without a raw source is older than the earliest commit in a shallow clone and
+was not traced to a pull request.
 
 ## Reproduce
 

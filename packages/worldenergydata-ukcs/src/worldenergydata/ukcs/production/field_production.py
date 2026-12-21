@@ -110,7 +110,9 @@ class UKCSFieldProductionLoader:
 
         if _RAW_WATER_COL in raw.columns:
             # Legacy fixture: thousand tonnes → bbl
-            result["water_bbl"] = _numeric(raw, _RAW_WATER_COL) * 1000.0 * TONNES_TO_BBL
+            result["water_bbl"] = (
+                _numeric(raw, _RAW_WATER_COL) * 1000.0 * WaterUnits.TONNE_TO_BBL
+            )
         else:
             # Current PPRS schema: m3 → bbl
             result["water_bbl"] = (
@@ -139,9 +141,32 @@ class UKCSFieldProductionLoader:
         -------
         pd.DataFrame
             Columns: field, year and the supplied production-component columns.
+
+        Raises
+        ------
+        ValueError
+            A row has no field name or year (the group-by would drop it), or
+            two rows share a field/year/month (the month would count twice).
         """
         if df.empty:
             return pd.DataFrame(columns=["field", "year", *_VOLUME_COLUMNS])
+
+        missing_key = df[["field", "year"]].isna().any(axis=1)
+        if missing_key.any():
+            raise ValueError(
+                f"{int(missing_key.sum())} UKCS production row(s) have no field "
+                "name or year; annual totals would omit them"
+            )
+        duplicated = (
+            df.duplicated(["field", "year", "month"])
+            if "month" in df
+            else pd.Series(False, index=df.index)
+        )
+        if duplicated.any():
+            raise ValueError(
+                f"{int(duplicated.sum())} duplicate UKCS field/year/month row(s); "
+                "annual totals would count those months twice"
+            )
 
         numeric = [name for name in _VOLUME_COLUMNS if name in df]
         grouped = df.groupby(["field", "year"])[numeric]

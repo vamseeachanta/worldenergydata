@@ -10,7 +10,62 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.config_keys import refuse_unknown_keys
+from worldenergydata.common.result_display import metric_status
 from worldenergydata.fdas.api import EconomicsQuery
+
+# Top-level keys of the workflow file; the engine checks them before it
+# merges configuration and command-line options (#2506).
+TOP_LEVEL_KEYS = {
+    "basename",
+    "meta",
+    "file_management",
+    "default",
+    "analysis",
+    "field",
+    "cashflow",
+    "sensitivity",
+    "fdas",
+}
+_ANALYSIS = {"type", "flag"}
+_FIELD = {"name", "development_system"}
+_CASHFLOW = {"source", "file", "period", "discount_rate"}
+_SENSITIVITY = {
+    "base_capex",
+    "oil_price",
+    "production_bbl_per_period",
+    "opex_per_period",
+    "periods",
+    "price_multipliers",
+    "rate_multipliers",
+}
+
+
+def _metric_statuses(metrics: dict[str, Any]) -> dict[str, str]:
+    """Say whether each headline metric was evaluated, and why not (PRO-123).
+
+    The CSV leaves an undefined number empty and the JSON writes null; the
+    status keeps "IRR does not exist" and "payback not reached" from reading
+    as a blank or a zero.
+    """
+    return {
+        "npv": metric_status("npv", metrics.get("npv"), metrics.get("npv_error")),
+        "irr": metric_status(
+            "irr", metrics.get("irr_annual"), metrics.get("irr_error")
+        ),
+        "mirr": metric_status(
+            "mirr",
+            metrics.get("mirr_annual"),
+            metrics.get("mirr_error") or "cash flows need both signs",
+        ),
+        "payback": (
+            "not applicable: no investment to recover"
+            if metrics.get("payback_status") == "not_applicable"
+            else metric_status(
+                "payback", metrics.get("payback_years"), metrics.get("payback_error")
+            )
+        ),
+    }
 
 
 class FDAS:
@@ -18,8 +73,22 @@ class FDAS:
 
     module_name = "fdas"
 
+    @staticmethod
+    def _check_keys(cfg: dict[str, Any]) -> None:
+        """Refuse a key the router does not read (#2506).
+
+        ``cashflow.discount_rat`` used to leave the NPV at the 0.10 default.
+        ``field`` is a label copied to the output; an unknown key in it is
+        refused as well. The engine checks ``meta`` and ``file_management``.
+        """
+        refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "fdas analysis")
+        refuse_unknown_keys(cfg.get("field"), _FIELD, "fdas field")
+        refuse_unknown_keys(cfg.get("cashflow"), _CASHFLOW, "fdas cashflow")
+        refuse_unknown_keys(cfg.get("sensitivity"), _SENSITIVITY, "fdas sensitivity")
+
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Run the configured FDAS analysis and attach output metadata."""
+        self._check_keys(cfg)
         analysis_type = cfg.get("analysis", {}).get("type", "field_npv")
         cfg.setdefault(self.module_name, {})
         cfg[self.module_name].update({"analysis": cfg.get("analysis", {}).copy()})
@@ -61,9 +130,11 @@ class FDAS:
                 "count": int(len(cashflows)),
             },
             "metrics": self._json_safe(metrics),
+            "metric_status": _metric_statuses(metrics),
         }
         summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
+        status = _metric_statuses(metrics)
         metrics_row = {
             "field_name": field.get("name", ""),
             "period": period,
@@ -73,6 +144,7 @@ class FDAS:
             "irr_annual": metrics["irr_annual"],
             "mirr_annual": metrics["mirr_annual"],
             "payback_years": metrics["payback_years"],
+            **{f"{name}_status": text for name, text in status.items()},
         }
         pd.DataFrame([metrics_row]).to_csv(metrics_path, index=False)
 
@@ -112,6 +184,7 @@ class FDAS:
                     discount_rate=discount_rate,
                     period=period,
                 )
+                status = _metric_statuses(metrics)
                 rows.append(
                     {
                         "price_multiplier": float(price_multiplier),
@@ -120,6 +193,8 @@ class FDAS:
                         "npv": metrics["npv"],
                         "irr_annual": metrics["irr_annual"],
                         "payback_years": metrics["payback_years"],
+                        "irr_status": status["irr"],
+                        "payback_status": status["payback"],
                     }
                 )
 

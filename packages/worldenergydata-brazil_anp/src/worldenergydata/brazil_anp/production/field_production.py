@@ -39,11 +39,14 @@ class FieldProductionAggregator:
         numeric_cols = [col for col in numeric_cols if col in well_df.columns]
         grouped = well_df.groupby(["field", "date"])
 
-        agg = grouped[numeric_cols].sum().reset_index()
+        # A month where no well reports a stream is unknown, not zero.
+        agg = grouped[numeric_cols].sum(min_count=1).reset_index()
         agg["well_count"] = grouped["well"].nunique().values
 
         total_liquid = agg["oil_bbl"] + agg["water_bbl"]
-        agg["water_cut"] = agg["water_bbl"] / total_liquid.where(total_liquid > 0, 1.0)
+        # No liquid gives a water cut of 0; an unknown or negative total gives none.
+        divisor = total_liquid.mask(total_liquid == 0, 1.0).where(total_liquid >= 0)
+        agg["water_cut"] = agg["water_bbl"] / divisor
 
         return agg
 
@@ -59,8 +62,14 @@ class FieldProductionAggregator:
         if field_data.empty:
             raise ValueError(f"No production records for field {field_name!r}")
 
+        oil = field_data["oil_bbl"]
+        reported = int(oil.notna().sum())
         return {
-            "total_oil_bbl": field_data["oil_bbl"].sum(),
+            # Unknown months are left out of the total and counted; with no
+            # reported month the total is NaN, not 0 (PRO-123).
+            "total_oil_bbl": oil.sum(min_count=1),
+            "oil_months_reported": reported,
+            "oil_months_missing": len(field_data) - reported,
             "avg_daily_rate": field_data["oil_bbl_per_day"].mean(),
             "max_water_cut": field_data["water_cut"].max(),
             "total_months": len(field_data),

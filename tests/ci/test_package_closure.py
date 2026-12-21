@@ -75,7 +75,9 @@ def test_parent_relative_imports_in_init_and_source(tmp_path):
 
 
 def test_selector_gap_diagnostic_has_hand_calculated_targets(tmp_path):
-    """Beta changes require alpha's home, while alpha changes have no reverse importer."""
+    """The deliberately direct-only fast selector omits alpha from beta changes."""
+    from types import SimpleNamespace
+
     member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
     changed = member(tmp_path, "beta", "")
     for name in ("alpha", "beta"):
@@ -84,7 +86,9 @@ def test_selector_gap_diagnostic_has_hand_calculated_targets(tmp_path):
         path.write_text("", encoding="utf-8", newline="\n")
     closure = load("package_closure")
     selector = load("audit_selector_reach").load_selector()
-    assert closure.selector_gaps(tmp_path, closure.scan(tmp_path), selector) == [
+    assert closure.selector_gaps(
+        tmp_path, closure.scan(tmp_path), SimpleNamespace(select=selector.select_fast)
+    ) == [
         {
             "path": changed,
             "missing_targets": ["tests/unit/alpha"],
@@ -110,11 +114,6 @@ def test_unknown_package_rejected(tmp_path):
         closure.dependents("missing", closure.scan(tmp_path)["imports"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="selector gap: gamma source selects gamma tests but omits importing beta and alpha tests",
-)
 def test_selector_includes_importing_packages(tmp_path):
     """By hand gamma <- beta <- alpha requires all three homes, or full scope."""
     member(tmp_path, "alpha", "import worldenergydata.beta.api\n")
@@ -135,25 +134,31 @@ def test_selector_includes_importing_packages(tmp_path):
     )
 
 
-def test_current_tree_dependency_inventory_has_no_parse_errors():
+@pytest.mark.slow
+def test_current_tree_dependency_inventory_has_no_parse_errors(shared_selector_scan):
     """Every real workspace member is parsed without silently dropping invalid source."""
-    assert load("package_closure").scan(REPO)["not_evaluated"] == []
+    assert shared_selector_scan(REPO)["not_evaluated"] == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="selector gap: current workspace source diffs omit reverse-import dependent test homes",
-)
-def test_current_selector_dependency_closure(tmp_path):
+@pytest.mark.slow
+def test_current_selector_dependency_closure(
+    tmp_path, monkeypatch, shared_selector_scan
+):
     """Every syntactic reverse importer needs a test home covered by the selected targets."""
     import json
 
     closure = load("package_closure")
     snapshot = tmp_path / "import-map.json"
-    snapshot.write_text(json.dumps(closure.scan(REPO)), encoding="utf-8", newline="\n")
+    snapshot.write_text(
+        json.dumps(shared_selector_scan(REPO)), encoding="utf-8", newline="\n"
+    )
     graph = json.loads(snapshot.read_text(encoding="utf-8"))
     selector = load("audit_selector_reach").load_selector()
+    # Reuse this immutable real-source snapshot for every source-only diff.
+    # Separate tests exercise scan failures and fresh scans of changed trees.
+    import package_closure
+
+    monkeypatch.setattr(package_closure, "scan", lambda root: graph)
     assert closure.selector_gaps(REPO, graph, selector) == []
 
 
@@ -169,3 +174,23 @@ def test_closure_cli(tmp_path, capsys):
     assert result["packages"]["worldenergydata-beta"]["transitive"] == [
         "worldenergydata-alpha"
     ]
+
+
+def test_checkout_graph_shared_between_workers_but_not_mutable(tmp_path):
+    """The second reader sees the first scan, before any caller's edits."""
+    import os
+
+    from tests.helpers.selector_graph import checkout_graph
+
+    def scan(root):
+        assert root == REPO
+        return {"imports": {"alpha": ["beta"]}}
+
+    def unexpected_scan(root):
+        pytest.fail("worker parsed the same checkout twice")
+
+    first = checkout_graph(scan, tmp_path)
+    first["imports"]["alpha"].clear()
+    # Other platforms use a fresh per-process scan without a file lock.
+    next_scan = unexpected_scan if os.name == "posix" else scan
+    assert checkout_graph(next_scan, tmp_path) == {"imports": {"alpha": ["beta"]}}

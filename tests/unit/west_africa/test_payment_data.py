@@ -141,6 +141,13 @@ class TestCrossValidateNuprcEiti:
         )
         assert abs(result["discrepancy_pct"]) < 1.0
 
+    def test_zero_eiti_total_has_no_percentage(self):
+        result = cross_validate_nuprc_eiti(
+            nuprc_total_kbd=1.0, eiti_total_bbl=0.0, year=2024
+        )
+        assert result["discrepancy_bbl"] == 365_000
+        assert result["discrepancy_pct"] is None
+
 
 class TestPaymentDataLoader:
     @patch("worldenergydata.west_africa.eiti.payment_data.EitiApiClient")
@@ -165,3 +172,17 @@ class TestPaymentDataLoader:
         loader = PaymentDataLoader()
         result = loader.load(country="Nigeria", year=2022)
         assert isinstance(result, list)
+
+    @patch("worldenergydata.west_africa.eiti.payment_data.EitiApiClient")
+    def test_load_skips_record_without_usable_amount(self, mock_cls, caplog):
+        base = {"country": "Nigeria", "year": 2022, "company": "Example"}
+        mock_cls.return_value.get_payment_data.return_value = [
+            base,
+            {**base, "amount_usd": None},
+            {**base, "amount_usd": "nan"},
+            {**base, "amount_usd": float("inf")},
+            {**base, "amount_usd": 0},
+        ]
+        result = PaymentDataLoader().load(country="Nigeria", year=2022)
+        assert [r.amount_usd for r in result] == [0.0]  # only the reported zero
+        assert caplog.text.count("Skipping malformed payment record") == 4

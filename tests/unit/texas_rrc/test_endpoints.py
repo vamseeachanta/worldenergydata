@@ -14,6 +14,7 @@ from worldenergydata.texas_rrc.endpoints import (
     get_district_info,
     get_pdq_endpoint,
 )
+from worldenergydata.texas_rrc.source_catalog import load_source_catalog
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -47,6 +48,32 @@ class TestConstants:
     def test_data_type_endpoints_mapping(self):
         assert DATA_TYPE_ENDPOINTS["production"] == "oil_gas_production"
         assert DATA_TYPE_ENDPOINTS["wells"] == "well_bore_database"
+
+
+class TestLinksMatchTheSourceCatalog:
+    """The refresher reads the catalog; these references must not drift from it."""
+
+    @pytest.mark.parametrize(
+        "endpoint,source_id",
+        [
+            ("oil_gas_production", "production_pdq"),
+            ("well_bore_database", "wellbore_query"),
+            ("drilling_permits", "drilling_permits"),
+            ("completions", "completion_data"),
+        ],
+    )
+    def test_bulk_links(self, endpoint, source_id):
+        catalog = load_source_catalog()
+        assert PDQ_ENDPOINTS[endpoint]["url"] == catalog[source_id]["download_url"]
+
+    def test_retired_hosts_and_paths_are_gone(self):
+        urls = [entry["url"] for entry in PDQ_ENDPOINTS.values()]
+        urls += [entry["url"] for entry in GIS_ENDPOINTS.values()]
+        urls += [entry["base_url"] for entry in WELL_QUERY_ENDPOINTS.values()]
+        for url in urls:
+            assert "/media/" not in url
+            assert "/arcgis/rest/" not in url
+            assert "//webapps.rrc" not in url
 
 
 # ---------------------------------------------------------------------------

@@ -34,6 +34,8 @@
 from __future__ import annotations
 
 
+import json
+
 import pandas as pd
 
 from worldenergydata.common.data_resolver import get_module_data
@@ -52,6 +54,10 @@ well_data_path = get_module_data("bsee") / "current" / "wells" / "well_data.csv"
 adapter = WellDataAdapter(str(well_data_path))
 wells = adapter.load()
 wells = adapter.add_dev_system_classification()
+# The rebuild manifest records when BSEE's borehole file was retrieved (#2386).
+well_manifest = json.loads(
+    well_data_path.with_name("well_data.manifest.json").read_text(encoding="utf-8")
+)
 print(f"Loaded {len(wells):,} BSEE wells from {well_data_path.name}")
 print("DEV_SYSTEM distribution:")
 print(wells["DEV_SYSTEM"].value_counts())
@@ -69,11 +75,13 @@ deepwater = wells[wells["WATER_DEPTH"] > 1500].sort_values(
 target = deepwater.iloc[0]
 
 print("Selected well:")
-print(f"  Field code:   {target['BOTM_FLD_NAME_CD']}")
+print(f"  Lease:        {target['BOTM_LEASE_NUMBER']}")
 print(f"  Operator:     {target['COMPANY_NAME']}")
 print(f"  Water depth:  {target['WATER_DEPTH']:.0f} ft")
 print(f"  Spud date:    {target['WELL_SPUD_DATE']}")
-print(f"  Total depth:  {target['BH_TOTAL_MD']:.0f} ft MD")
+# BSEE writes '*****' where a depth does not fit its field; read it as missing.
+total_md = pd.to_numeric(target["BH_TOTAL_MD"], errors="coerce")
+print(f"  Total depth:  {total_md:.0f} ft MD")
 print(f"  Dev system:   {target['DEV_SYSTEM']}")
 
 # %% [markdown]
@@ -170,7 +178,7 @@ citations = pd.DataFrame(
             "input": f"BSEE wells loaded ({len(wells):,})",
             "publisher": "BSEE",
             "code_id": "data.bsee.gov/Well/Files/BoreholeRawData.zip",
-            "revision": "2026-03-15",
+            "revision": well_manifest["retrieved_utc"][:10],
         },
         {
             "input": f"Royalty rate {royalty_rate:.1%}",
@@ -231,7 +239,7 @@ print(citations.to_string(index=False))
 #     project_revision_view=...,
 #     predictor_cost_usd_mm=abs(dev_capex_mm),
 #     operator=target["COMPANY_NAME"],
-#     project_name=target["BOTM_FLD_NAME_CD"],
+#     project_name=target["BOTM_LEASE_NUMBER"],
 # )
 # ```
 #

@@ -4,6 +4,12 @@ docs/modules/report-inventory.csv text eol=lf
 # Capability regeneration compares retained HTML bytes on every platform.
 reports/capabilities/pdf/*.html text eol=lf
 
+# The intervention study pins the SHA-256 of these files as published.
+examples/bsee/interventions_by_depth/** text=auto eol=lf
+tests/unit/bsee/test_interventions_by_depth.py text eol=lf
+tests/unit/bsee/test_interventions_report.py text eol=lf
+tests/unit/bsee/test_well_life_cycle.py text eol=lf
+
 # Guard rails — prevent large binary re-introduction (WRK-1341)
 # These file types were relocated to /mnt/ace/<repo>/
 # Mark as binary so git does not attempt diff/merge
@@ -33,6 +39,7 @@ reports/capabilities/pdf/*.html text eol=lf
 *.a binary
 
 # Screening digests and readback use these exact LF bytes on every platform.
+data/modules/marine_safety/mcp/* text eol=lf
 data/modules/pipeline/screening/*.yaml text eol=lf
 data/modules/pipeline/screening/*.json text eol=lf
 data/modules/pipeline/screening/*.csv text eol=lf
@@ -57,6 +64,7 @@ data/modules/bsee/leases/** -text
 
 # BOEM raw-file fixture cuts keep source bytes (cp1252, CRLF records, LF inside quoted fields) for their recorded digests.
 tests/fixtures/bsee/boem_raw/**/*.txt -text whitespace=cr-at-eol
+tests/fixtures/bsee/boem_raw_holders/**/*.txt -text whitespace=cr-at-eol
 
 # Preserve the benchmark source digest across platform checkout conventions.
 reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv text eol=lf
@@ -69,3 +77,6 @@ examples/workflows/cost-disclosure-benchmark/outputs/operator_cost_benchmarking_
 
 # Preserve the exact exported bytes referenced by the sample DCA manifest.
 docs/reports/bsee-dca-sample/** -text
+
+# Issue #916: the evidence bundle pins the SHA-256 of its extract bytes.
+examples/underwriting/evidence-bundle/** text eol=lf

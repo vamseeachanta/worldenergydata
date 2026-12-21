@@ -90,7 +90,7 @@ class DatasetEntry:
             fetched from its upstream source (distinct from file mtime).
         is_lfs_stub: True if the file is a Git LFS pointer, not real data.
         data_status: Summary status — one of real, lfs_stub, empty,
-            stale, or unknown.
+            stale, synthetic (invented sample data, not records) or unknown.
     """
 
     name: str

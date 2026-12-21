@@ -55,6 +55,7 @@ def chain():
 
     return run_ukcs_reference_chain(
         adapter=UkcsAdapter(loader=Loader()),
+        drilling_timeline={"drilling_monthly": {"2024-01": 2}},
         field_name="Forties",
         field_meta={"field_name": "FORTIES", "water_depth_m": 128.0, "source": "NSTA"},
     )
@@ -81,6 +82,7 @@ def test_facts_flatten_real_chain_in_month_order(chain):
         "row_count": 2,
         "first_period": "2024-01",
         "last_period": "2024-02",
+        "months_absent_in_span": 0,
     }
     assert [r["period"] for r in facts["production_history"]] == ["2024-01", "2024-02"]
     assert facts["production_history"][0]["oil_bbl"] == pytest.approx(7330.0)
@@ -147,6 +149,7 @@ def test_empty_coverage_does_not_fabricate_zero_production(chain):
         "row_count": 0,
         "first_period": None,
         "last_period": None,
+        "months_absent_in_span": None,
     }
     assert facts["production_history"] == []
     assert facts["provenance"] == "fixture"
@@ -164,7 +167,8 @@ def test_html_is_self_contained_and_labels_pre_tax(chain, provenance, badge):
     assert badge in soup.get_text()
     assert "chain_plumbing_pre_tax" in soup.get_text()
     assert "NOT a UK investment NPV" in soup.get_text()
-    assert "capital inputs are not supplied" in soup.get_text()
+    assert "supplied monthly drilling days" in soup.get_text()
+    assert "capital inputs are not supplied" not in soup.get_text()
     assert "After-tax UK fiscal treatment is deferred" in soup.get_text()
     assert soup.find(
         "a", href="https://github.com/vamseeachanta/worldenergydata/issues/736"

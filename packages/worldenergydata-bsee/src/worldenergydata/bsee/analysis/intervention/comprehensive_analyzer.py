@@ -40,8 +40,9 @@ class ComprehensiveActivityAnalyzer:
     def _analyze_drilling_efficiency(self) -> dict:
         empty = {
             "total_wells_with_duration": 0,
-            "mean_drilling_days": 0.0,
-            "median_drilling_days": 0.0,
+            # A mean over no well does not exist: None, not 0.0 days (PRO-142).
+            "mean_drilling_days": None,
+            "median_drilling_days": None,
             "by_rig_type": _empty_df(["RIG_TYPE"] + _DUR_COLS),
             "by_depth_class": _empty_df(["WATER_DEPTH_CLASS"] + _DUR_COLS),
             "by_year": _empty_df(["YEAR"] + _DUR_COLS),
@@ -77,8 +78,9 @@ class ComprehensiveActivityAnalyzer:
 
     def _analyze_well_depth(self) -> dict:
         empty = {
-            "mean_total_md": 0.0,
-            "max_total_md": 0.0,
+            # No BH_TOTAL_MD: None, not 0.0 ft (PRO-142).
+            "mean_total_md": None,
+            "max_total_md": None,
             "by_rig_type": _empty_df(["RIG_TYPE"] + _DEPTH_COLS),
             "by_area": _empty_df(["AREA_CODE"] + _DEPTH_COLS),
             "by_year": _empty_df(["YEAR"] + _DEPTH_COLS),
@@ -160,7 +162,7 @@ class ComprehensiveActivityAnalyzer:
         empty = {
             "drilling_count": 0,
             "intervention_count": 0,
-            "ratio": 0.0,
+            "ratio": None,
             "by_depth_class": _empty_df(["WATER_DEPTH_CLASS"] + _ratio_cols),
             "by_area": _empty_df(["AREA_CODE"] + _ratio_cols),
         }
@@ -170,11 +172,12 @@ class ComprehensiveActivityAnalyzer:
         cat_str = self._df[cat_col].astype(str)
         d_count = int((cat_str == "drilling").sum())
         i_count = int((cat_str == "intervention").sum())
-        ratio = d_count / i_count if i_count > 0 else 0.0
+        # x / 0 is undefined: None, not 0.0 (PRO-142).
+        ratio = float(d_count / i_count) if i_count > 0 else None
         return {
             "drilling_count": d_count,
             "intervention_count": i_count,
-            "ratio": float(ratio),
+            "ratio": ratio,
             "by_depth_class": self._cross_ratio(
                 self._df,
                 cat_col,
@@ -214,7 +217,9 @@ class ComprehensiveActivityAnalyzer:
                 table[c] = 0
         table["ratio"] = table.apply(
             lambda r: (
-                r["drilling"] / r["intervention"] if r["intervention"] > 0 else 0.0
+                r["drilling"] / r["intervention"]
+                if r["intervention"] > 0
+                else float("nan")
             ),
             axis=1,
         )
@@ -228,7 +233,7 @@ class ComprehensiveActivityAnalyzer:
             "by_depth_class": _empty_df(
                 ["WATER_DEPTH_CLASS", "WELL_STATUS", "count"],
             ),
-            "completion_rate": 0.0,
+            "completion_rate": None,
         }
         if "WELL_STATUS" not in self._df.columns:
             return empty
@@ -259,7 +264,7 @@ class ComprehensiveActivityAnalyzer:
         return {
             "status_distribution": counts,
             "by_depth_class": by_dc,
-            "completion_rate": float(com_count / total) if total else 0.0,
+            "completion_rate": float(com_count / total) if total else None,
         }
 
     # -- Module 6: Operator Portfolio -----------------------------------------

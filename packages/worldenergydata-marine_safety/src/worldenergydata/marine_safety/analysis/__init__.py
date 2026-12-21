@@ -32,6 +32,25 @@ try:
 except ImportError:
     _HAS_CORRELATION = False
 
+# The cause report imports plotly, so it loads on first use. Both names were
+# exported here before the module flatten and the old path
+# worldenergydata.modules.marine_safety.analysis still declares them (#2453).
+_LAZY_EXPORTS = {
+    "CauseAnalysisReport": ".cause_report",
+    "ReportFilters": ".cause_report",
+}
+
+
+def __getattr__(name):
+    if name in _LAZY_EXPORTS:
+        from importlib import import_module
+
+        value = getattr(import_module(_LAZY_EXPORTS[name], __name__), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
     # Cause Statistics
     "CauseStatistics",
@@ -39,6 +58,9 @@ __all__ = [
     "TemporalTrend",
     "CrossTabulation",
     "StatisticalSummary",
+    # Cause report
+    "CauseAnalysisReport",
+    "ReportFilters",
     # Incident Analysis
     "HatchMaloperationAnalyzer",
 ]

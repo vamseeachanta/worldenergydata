@@ -1,0 +1,25 @@
+{
+  "dataset": "irena_offshore_installed_cost_2025_edition",
+  "file": "irena_offshore_installed_cost_2010_2025_usd2025.csv",
+  "row_count": 16,
+  "columns": [
+    "year",
+    "usd_per_kw_2025"
+  ],
+  "retrieved": "2026-12-19",
+  "sources": [
+    {
+      "url": "https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2026/Jul/IRENA_TEC_RPGC_in_2025_2026.pdf",
+      "retrieved": "2026-12-19",
+      "licence_or_terms": "IRENA: material 'may be freely used, shared, copied, reproduced, printed and/or stored, provided that appropriate acknowledgement is given of IRENA as the source and copyright holder' (report imprint)",
+      "sha256": "38c8c70b848187c89d64b8817f0ebe831a9587c00257c1cc93195f22833a0eab",
+      "title": "IRENA (2026), Renewable power generation costs in 2025, ISBN 978-92-9260-749-4, 172 pages, PDF created 2 July 2026; Figure 4.3 (page 81)"
+    }
+  ],
+  "notes": [
+    "All values are in 2025 USD per kW, the price year of the 2025 edition. Do not mix this column with usd_per_kw_2024 in irena_offshore_installed_cost_2010_2024.csv: the 2025 edition restates every year.",
+    "Values are the printed labels of Figure 4.3, read from a rendering of page 81 (the labels are in the page text but not in table order). The 2025 value 2931 and the 48% fall from 2010 are also stated in the text of section 4.3.",
+    "The text of section 4.3 says the 2024 to 2025 change was a fall of 0.3%. The printed labels 2921 (2024) and 2931 (2025) give a rise of 0.34%. The report does not explain the difference; both are recorded as published.",
+    "IRENA HTML pages returned HTTP 403 to automated requests and were not used. The report PDF address returned the file (HTTP 200)."
+  ]
+}

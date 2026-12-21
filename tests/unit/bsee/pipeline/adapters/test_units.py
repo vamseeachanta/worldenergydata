@@ -31,6 +31,7 @@ from worldenergydata.bsee.pipeline.adapters.units import (
     pa_to_psi,
     psi_to_pa,
 )
+from worldenergydata.common import constants
 
 
 class TestLength:
@@ -98,7 +99,11 @@ class TestMass:
 
 class TestBOE:
     def test_gas_mcf_to_boe(self):
-        assert gas_mcf_to_boe(5.8) == pytest.approx(1.0)
+        # 1,000 MCF x 1.036 MMBTU/MCF / 5.8 MMBTU/BOE
+        assert gas_mcf_to_boe(1000.0) == pytest.approx(178.6207, rel=1e-6)
+
+    def test_gas_factor_is_the_shared_constant(self):
+        assert MCF_TO_BOE == constants.MCF_TO_BOE
 
 
 class TestConvertColumn:

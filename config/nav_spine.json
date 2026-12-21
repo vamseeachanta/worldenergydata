@@ -88,6 +88,19 @@
       "leaf": "Well {slot}"
     },
     {
+      "key": "field_wells",
+      "public": "lifecycle/wells/{field_id}_wells.html",
+      "anchor": "<h1",
+      "anchor_mode": "before",
+      "trail": [
+        {"label": "worldenergydata", "path": "index.html"},
+        {"label": "Capabilities", "path": "capabilities/index.html"},
+        {"label": "Life-cycle gallery", "path": "lifecycle/index.html"},
+        {"label": "{field_name}", "path": "lifecycle/{field_id}_lifecycle.html"}
+      ],
+      "leaf": "Wells"
+    },
+    {
       "key": "assets_stones",
       "public": "lifecycle/assets/stones_assets.html",
       "anchor": "<h1",

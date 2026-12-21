@@ -86,6 +86,46 @@ class TestExcelLikeMIRR:
         expected_annual = (1 + mirr_m) ** 12 - 1
         np.testing.assert_allclose(mirr_a, expected_annual, rtol=1e-10)
 
+    def test_mirr_annual_period_not_compounded_twice(self):
+        """#2373: annual cashflows give MIRR per year directly.
+
+        -1000 now and +1100 after one year: MIRR = 1100 / 1000 - 1 = 0.10.
+        """
+        mirr_p, mirr_a = excel_like_mirr(
+            np.array([-1000.0, 1100.0]), 0.10, period="annual"
+        )
+        assert mirr_p == pytest.approx(0.10, abs=1e-12)
+        assert mirr_a == pytest.approx(0.10, abs=1e-12)
+
+    def test_mirr_monthly_matches_excel_by_hand(self):
+        """Hand calculation of Excel MIRR({-1000,-500,800,900}, 0.01, 0.01).
+
+        The annual rate 1.01**12 - 1 gives a monthly rate of exactly 0.01.
+        Excel MIRR = (FV of positives at the reinvestment rate /
+        -PV of negatives at the finance rate) ** (1 / (n - 1)) - 1, n = 4:
+        FV = 800 * 1.01 + 900 = 1708; PV = -1000 - 500 / 1.01;
+        MIRR = (1708 / (1000 + 500 / 1.01)) ** (1 / 3) - 1 = 0.044396...
+        """
+        expected_m = (1708.0 / (1000.0 + 500.0 / 1.01)) ** (1.0 / 3.0) - 1.0
+        mirr_m, mirr_a = excel_like_mirr(
+            np.array([-1000.0, -500.0, 800.0, 900.0]),
+            1.01**12 - 1.0,
+            period="monthly",
+        )
+        assert mirr_m == pytest.approx(expected_m, rel=1e-12)
+        assert mirr_a == pytest.approx((1.0 + expected_m) ** 12 - 1.0, rel=1e-12)
+
+    def test_mirr_invalid_period(self):
+        with pytest.raises(FinancialCalculationError):
+            excel_like_mirr(np.array([-1000.0, 1100.0]), 0.10, period="weekly")
+
+    def test_all_metrics_annual_mirr(self):
+        """#2373 reproduction: calculate_all_metrics(period='annual')."""
+        metrics = calculate_all_metrics(np.array([-1000.0, 1100.0]), 0.10, "annual")
+        assert metrics["mirr_annual"] == pytest.approx(0.10, abs=1e-12)
+        assert metrics["mirr_monthly"] is None
+        assert metrics["irr_annual"] == pytest.approx(0.10, abs=1e-12)
+
     def test_mirr_with_custom_reinvestment_rate(self):
         """Test MIRR with different reinvestment rate"""
         cashflows = np.array([-1000, 100, 200, 300, 400])
@@ -377,3 +417,38 @@ class TestPerformance:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short"])
+
+
+class TestIrrWithAbandonment:
+    """A final abandonment payment adds a second, negative rate (#2419)."""
+
+    @staticmethod
+    def _field(abandonment):
+        return np.array(
+            [-5e8] + [2e7 * 0.99**month for month in range(240)] + [-abandonment]
+        )
+
+    @pytest.mark.parametrize("abandonment", [1e8, 3e8, 6e8])
+    def test_profitable_field_keeps_its_rate(self, abandonment):
+        flows = self._field(abandonment)
+        metrics = calculate_all_metrics(flows, 0.10, "monthly")
+        assert metrics["npv"] > 5e8
+        assert metrics["irr_annual"] == pytest.approx(0.426, abs=0.001)
+        assert len(metrics["irr_other_annual"]) == 1
+        assert metrics["irr_other_annual"][0] < 0
+        # NPV changes sign at the monthly rate, summed here without the module.
+        months = np.arange(flows.size)
+        rate = metrics["irr_period"]
+        assert np.sum(flows * (1 + rate - 1e-6) ** -months) > 0
+        assert np.sum(flows * (1 + rate + 1e-6) ** -months) < 0
+
+    def test_without_abandonment_there_is_one_rate(self):
+        metrics = calculate_all_metrics(self._field(0.0), 0.10, "monthly")
+        assert metrics["irr_other_annual"] == []
+
+    def test_several_rates_above_zero_give_no_irr(self):
+        metrics = calculate_all_metrics(
+            np.array([-100.0, 230.0, -132.0]), 0.1, "annual"
+        )
+        assert metrics["irr_annual"] is None
+        assert "0.1, 0.2" in metrics["irr_error"]

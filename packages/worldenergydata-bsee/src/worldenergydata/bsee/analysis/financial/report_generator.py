@@ -34,6 +34,43 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+_NOT_EVALUATED = "not evaluated"
+_MIRR_UNDEFINED = (
+    "MIRR not established: cash flow lacks an outflow or an inflow"
+)
+
+
+def _metric_or_label(metrics: Dict[str, Any], key: str, undefined: str) -> Any:
+    """Return the metric, or words for an absent (not evaluated) / NaN result.
+
+    An absent key or a NaN must not reach the sheet as 0 or as a blank cell
+    (PRO-123); a negative value is a result and stays signed.
+    """
+    if key not in metrics or metrics[key] is None:
+        return _NOT_EVALUATED
+    value = metrics[key]
+    try:
+        if pd.isna(value):
+            return undefined
+    except (TypeError, ValueError):
+        pass
+    return value
+
+
+def _price_model(dev_data: Dict[str, Any], metrics: Dict[str, Any]) -> str:
+    """Describe the oil price the cash flow used; never assume a default deck."""
+    if metrics.get("price_model"):
+        return str(metrics["price_model"])
+    cash_flow = dev_data.get("cash_flow")
+    if isinstance(cash_flow, pd.DataFrame) and "WTI_Price" in cash_flow:
+        prices = pd.to_numeric(cash_flow["WTI_Price"], errors="coerce").dropna()
+        if not prices.empty:
+            low, high = float(prices.min()), float(prices.max())
+            if low == high:
+                return f"Flat WTI ${low:,.2f}/bbl"
+            return f"Monthly WTI ${low:,.2f}-${high:,.2f}/bbl"
+    return "Price model not recorded"
+
 
 def format_currency(value: Union[int, float]) -> str:
     """Format value as currency string"""
@@ -420,9 +457,11 @@ class ReportGenerator:
                 "DnC Total PostFO USD": metrics.get("dnc_postfo_gross", 0),
                 "DnC Net PreFO USD": metrics.get("dnc_prefo_net", 0),
                 "DnC Net PostFO USD": metrics.get("dnc_postfo_net", 0),
-                "NPV10 afterTax": metrics.get("npv", 0),
-                "MIRR afterTax": metrics.get("mirr_annual", 0),
-                "Price Model Used": metrics.get("price_model", "Flat WTI $75/bbl"),
+                "NPV10 afterTax": _metric_or_label(metrics, "npv", _NOT_EVALUATED),
+                "MIRR afterTax": _metric_or_label(
+                    metrics, "mirr_annual", _MIRR_UNDEFINED
+                ),
+                "Price Model Used": _price_model(dev_data, metrics),
             }
             exec_rows.append(row)
 

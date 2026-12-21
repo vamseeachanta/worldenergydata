@@ -127,7 +127,13 @@ class NSTAClient:
             )
             response.raise_for_status()
             payload = response.json()
-            features = payload.get("features", [])
+            # ArcGIS reports a failed query inside an HTTP 200 reply.
+            if "error" in payload or not isinstance(payload.get("features"), list):
+                raise RuntimeError(
+                    f"NSTA query for {year} failed: "
+                    f"{payload.get('error', 'the reply has no feature list')}"
+                )
+            features = payload["features"]
             page_rows = [
                 feature["attributes"]
                 for feature in features
@@ -135,7 +141,7 @@ class NSTAClient:
                 and isinstance(feature.get("attributes"), dict)
             ]
             rows.extend(page_rows)
-            if not payload.get("exceededTransferLimit") or not page_rows:
+            if not payload.get("exceededTransferLimit") or not features:
                 break
             # ArcGIS REST API, Query (Feature Service/Layer), resultOffset and
             # resultRecordCount (online reference, accessed 2026-10-19):

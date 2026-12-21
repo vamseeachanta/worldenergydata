@@ -79,7 +79,7 @@ def test_absent_payload_preserves_registry_identity_and_region(registry, field_i
         assert record["missing_dimensions"]
         assert record["source_contract"]
     parts = result["underwriting"]["subpanels"]
-    assert set(parts) == {"hpht", "decommissioning"}
+    assert set(parts) == {"hpht", "decommissioning", "well_plugging"}
     for name, panel in parts.items():
         assert panel == {
             "status": "unavailable",
@@ -206,6 +206,22 @@ def test_legacy_decommissioning_without_status_retains_source_contract(registry)
     assert project(registry, value)["underwriting"]["status"] == "available"
 
 
+def test_well_plugging_is_independent_of_withheld_facility_removal(registry):
+    value = payload()
+    risk = value["risk"]
+    risk["hpht"] = None
+    badge = {"ta_count": 0, "com_count": 0, "cost_musd": 0, "basis": "GoM base"}
+    risk["well_plugging"] = badge
+    record = project(registry, value)["underwriting"]
+    assert record["status"] == "partial"
+    assert record["subpanels"]["well_plugging"]["status"] == "available"
+    assert record["subpanels"]["decommissioning"]["status"] == "withheld"
+    for incomplete in (None, dict(badge, com_count=False), dict(badge, cost_musd=None)):
+        risk["well_plugging"] = incomplete
+        parts = project(registry, value)["underwriting"]["subpanels"]
+        assert parts["well_plugging"]["status"] == "unavailable"
+
+
 @pytest.mark.parametrize("leases", [[], [{}], [{"lease_num": None}]])
 def test_no_lease_identifiers_is_unavailable(registry, leases):
     value = payload()
@@ -222,7 +238,7 @@ def test_whole_payload_withholding_precedes_stale_panels(registry, status):
     result = project(registry, value)
     assert all(r["status"] == "withheld" for r in result.values())
     parts = result["underwriting"]["subpanels"]
-    assert set(parts) == {"hpht", "decommissioning"}
+    assert set(parts) == {"hpht", "decommissioning", "well_plugging"}
     for name, panel in parts.items():
         assert panel == {
             "status": "withheld",

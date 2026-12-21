@@ -2,7 +2,7 @@
 AI TEST GENERATION REPORT
 ================================================================================
 
-Project Root: C:\Users\Sk Samdan\Desktop\github\worldenergydata
+Project Root: <repository>
 Modules Discovered: 67
 Tests Generated: 10
 

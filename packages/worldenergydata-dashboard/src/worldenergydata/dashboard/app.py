@@ -304,18 +304,33 @@ def update_production_charts(selected_field: str):
         df = df[df["FIELD_NAME"] == selected_field]
 
     df["PRODUCTION_DATE"] = pd.to_datetime(df["PRODUCTION_DATE"], errors="coerce")
-    monthly = (
-        df.groupby("PRODUCTION_DATE")[["OIL_BBL", "GAS_MCF", "WATER_BBL"]]
-        .sum()
-        .reset_index()
-        .sort_values("PRODUCTION_DATE")
+    n_rows = len(df)
+    undated = int(df["PRODUCTION_DATE"].isna().sum())
+    df = df.dropna(subset=["PRODUCTION_DATE"])
+    volumes = ["OIL_BBL", "GAS_MCF", "WATER_BBL"]
+    # A month whose rows report no volume stays missing (min_count=1), and a
+    # calendar month with no rows at all is added as missing, so the line
+    # shows a gap instead of a zero or a straight join (PRO-123).
+    monthly = df.groupby(df["PRODUCTION_DATE"].dt.to_period("M"))[volumes].sum(
+        min_count=1
+    )
+    if not monthly.empty:
+        monthly = monthly.reindex(
+            pd.period_range(monthly.index.min(), monthly.index.max(), freq="M")
+        )
+    monthly.index = monthly.index.to_timestamp()
+    monthly = monthly.rename_axis("PRODUCTION_DATE").reset_index()
+    note = (
+        f" ({undated} of {n_rows} rows without a readable date left out)"
+        if undated
+        else ""
     )
 
     oil_fig = px.line(
         monthly,
         x="PRODUCTION_DATE",
         y="OIL_BBL",
-        title="Monthly Oil Production (BBL)",
+        title="Monthly Oil Production (BBL)" + note,
         labels={"PRODUCTION_DATE": "Date", "OIL_BBL": "Oil (BBL)"},
         template="plotly_dark",
     )
@@ -325,7 +340,7 @@ def update_production_charts(selected_field: str):
         monthly,
         x="PRODUCTION_DATE",
         y=["GAS_MCF", "WATER_BBL"],
-        title="Monthly Gas & Water Production",
+        title="Monthly Gas & Water Production" + note,
         labels={"PRODUCTION_DATE": "Date", "value": "Volume"},
         template="plotly_dark",
     )
@@ -344,7 +359,16 @@ def update_production_charts(selected_field: str):
 )
 def update_platform_map(colour_by: str):
     """Redraw the GOM scatter-mapbox with the selected colour encoding."""
+    n_wells = len(_platform_df)
     df = _platform_df.copy().dropna(subset=["LATITUDE", "LONGITUDE"])
+    left_out = n_wells - len(df)
+    # Wells without coordinates cannot be drawn; the title says how many.
+    title = "Gulf of Mexico Platform Locations"
+    if left_out:
+        title += (
+            f" ({len(df)} of {n_wells} wells plotted; "
+            f"{left_out} without coordinates)"
+        )
 
     hover = ["WELL_NAME", "OPERATOR_NAME", "FIELD_NAME", "WELL_STATUS", "WATER_DEPTH"]
     hover_cols = [c for c in hover if c in df.columns]
@@ -355,7 +379,7 @@ def update_platform_map(colour_by: str):
         lon="LONGITUDE",
         color=colour_by,
         hover_data=hover_cols,
-        title="Gulf of Mexico Platform Locations",
+        title=title,
         mapbox_style="open-street-map",
         zoom=4,
         center={"lat": 27.5, "lon": -90.0},

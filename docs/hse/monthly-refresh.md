@@ -97,7 +97,16 @@ record validity. Other formats receive a light signature or syntax check.
 
 A failure of any URL fails that source. Required `manual_pending` and `no_links`
 also fail the run. Disabled sources and dry runs do not count as required failures.
-Manual presence records received files; it does not validate their contents or freshness.
+Manual presence records received files; it does not validate their contents.
+
+Freshness is reported separately. `refresh-summary.json` lists
+`stale_manual_sources`: each enabled manual source whose newest dropped file is
+older than `stale_after_days` (35) at run time, or that has no file. Each entry
+holds `source_id`, `newest_file_utc` and `age_days`; the command prints one
+`stale manual source` line per entry. Dry runs list none. The sources that stay
+manual browser downloads are `phmsa_pipeline_incidents`, `uscg_misle`,
+`uscg_nrc` and `tsb_canada_marsis`. The TSB Canada licence is not confirmed:
+its source page returned HTTP 403 to a command-line client on 2026-12-19.
 
 ## What is kept
 

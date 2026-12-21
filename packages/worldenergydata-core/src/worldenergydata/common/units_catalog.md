@@ -44,8 +44,45 @@ This document is the human-readable reference.
 | From  | To    | Factor  | Standard / Note                                     |
 |-------|-------|---------|-----------------------------------------------------|
 | `bbl` | `boe` | 1.0     | 1 barrel crude oil ≡ 1 BOE (definition)             |
-| `mcf` | `boe` | 0.178   | 6 MCF/BOE rule of thumb (SPE); ~1 BOE = 5.8 MMBTU  |
+| `mcf` | `boe` | 0.17862 | 1,036 Btu/cf (EIA, see below) / 5.8 MMBTU per BOE  |
 | `mwh` | `boe` | 0.5883  | 1 MWh ≈ 0.5883 BOE (derived from 5.8 MMBTU/BOE)    |
+
+**Gas heat content: 1,036 Btu per cubic foot.** It is set once, as
+`GAS_HEAT_CONTENT_BTU_PER_CF` in `constants.py`, and every gas-to-energy and gas-to-BOE
+factor in `common` follows from it. Source: US EIA,
+[Monthly Energy Review, September 2026, Table A4](https://www.eia.gov/totalenergy/data/monthly/pdf/mer_A_FULL.pdf)
+(p. 231), 2025 preliminary, dry production and total consumption.
+
+Release note, 19 Dec 2026 (#2414): `constants.py` used 1,028 Btu/cf, EIA's value for 2006.
+Gas converted to Btu or MMBTU rises by 0.78 %. The former BOE and GJ entries were rounded
+(0.177, 5.64 and 1.084), so MCF to BOE rises by 0.92 %, BOE to MCF falls by 0.74 % and
+MCF to GJ rises by 0.83 %. `mcf` to `boe` in `units.py` was 0.178 and rises by 0.35 %.
+The Texas RRC factor (0.1714) is a separate convention and is unchanged.
+
+Release note, 19 Dec 2026 (#2417): `gas_mcf_to_boe` in the BSEE adapters divided MCF by 5.8, which
+is MMBTU per BOE. It now uses the shared 0.17862, so its result rises by 3.6 %. The Btu-based GJ
+entries in `constants.py` follow from 1,055.056 J per Btu (NIST SP 811, B.8): Btu and MMBTU to GJ
+rise by 0.053 % (1.0545 to 1.055056 GJ per MMBTU), BOE and barrel of oil to GJ fall by 0.011 %
+(6.12 to 6.1193), and GJ to Btu and MMBTU change by less than 0.002 %.
+
+Release note, 20 Dec 2026 (PRO-116, #2506): two gas-to-BOE factors had no stated basis and are
+withdrawn; neither is replaced by one of the named bases above, because that choice is not recorded.
+
+- Texas RRC `ProductionProcessor` multiplied gas MCF by 0.1714. No source, comment, document or
+  test in the repository names the basis of 0.1714, and the texas_rrc agent-pack (section 3)
+  records it as UNVERIFIED. `boe_total` is now NaN (`None` in record dicts) wherever gas is
+  reported, with the reason in `boe_status` or `attrs["boe_status"]`; oil-only rows keep
+  1 bbl = 1 BOE. The production atlas reports `cumulative_boe`, `peak_boe`, `top_operator_boe`,
+  `top_operator_share` and the top operator as not evaluated (NaN, empty) for any group with
+  reported gas. Production months, activity and still-producing status use reported oil, gas
+  and condensate volumes, so they do not change.
+- SODIR `DatasetGenerator.create_production_dataset` gave `oil_production + gas_production / 6000`.
+  Neither column declares a unit, no SODIR loader in the package produces them, and no
+  repository source names the unit that 6000 assumes. `boe_production` is now NaN with the
+  reason in `attrs["boe_status"]`; volumes and cumulative sums are kept.
+
+Either conversion can return once a source for its basis (and, for SODIR, the column units) is
+recorded beside the factor. Regressions: `tests/unit/audit/test_gas_units_pro116.py`.
 
 ---
 

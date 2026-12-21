@@ -7,6 +7,7 @@ between safety observations and incidents, including peak summary
 charts and rolling correlation heatmaps.
 """
 
+import math
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -51,8 +52,11 @@ class CorrelationReport(BaseReport):
 
         report.add_summary_stat("Assets Analysed", str(len(results)))
 
-        if results:
-            best = max(results, key=lambda r: abs(r.peak_correlation))
+        # A NaN peak correlation is not evaluated: it cannot be the strongest
+        # result and it is shown as NOT_EVALUATED, never as 'nan'.
+        evaluated = [r for r in results if math.isfinite(r.peak_correlation)]
+        if evaluated:
+            best = max(evaluated, key=lambda r: abs(r.peak_correlation))
             report.add_summary_stat(
                 "Strongest Correlation",
                 f"{best.peak_correlation:.3f}",
@@ -62,14 +66,23 @@ class CorrelationReport(BaseReport):
                 f"{best.peak_lag}",
                 "periods",
             )
+        if len(evaluated) < len(results):
+            report.add_summary_stat(
+                "Assets Without Evaluated Correlation",
+                str(len(results) - len(evaluated)),
+            )
 
         for result in results:
+            if math.isfinite(result.peak_correlation):
+                description = (
+                    f"Peak r={result.peak_correlation:.3f} at lag={result.peak_lag}"
+                )
+            else:
+                description = "Peak r=NOT_EVALUATED (correlation undefined)"
             report.add_section(
                 title=f"Lag Correlation - {result.asset_id}",
                 figure=cls._lag_correlation_chart(result),
-                description=(
-                    f"Peak r={result.peak_correlation:.3f} " f"at lag={result.peak_lag}"
-                ),
+                description=description,
             )
 
         if heatmap_data:
@@ -107,12 +120,13 @@ class CorrelationReport(BaseReport):
                 )
             ]
         )
-        fig.add_vline(
-            x=result.peak_lag,
-            line_dash="dash",
-            line_color="#e53e3e",
-            annotation_text=f"Peak lag={result.peak_lag}",
-        )
+        if result.peak_lag is not None:
+            fig.add_vline(
+                x=result.peak_lag,
+                line_dash="dash",
+                line_color="#e53e3e",
+                annotation_text=f"Peak lag={result.peak_lag}",
+            )
         fig.update_layout(
             template="plotly_white",
             xaxis_title="Lag (periods)",

@@ -16,6 +16,7 @@ import typer
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from worldenergydata.common.cli_options import refuse_unused_options
 from worldenergydata.metocean.cli_utils import (
     SourceChoice,
     console,
@@ -90,6 +91,7 @@ def export_forecast_to_file(forecasts: list, output: Path) -> None:
 
 @fetch_app.command("ndbc")
 def fetch_ndbc(
+    ctx: typer.Context,
     station_id: str = typer.Argument(..., help="NDBC station ID (e.g., 41001)"),
     params: str = typer.Option(
         "wave,wind", "--params", "-p", help="Parameters: wave,wind,temp,all"
@@ -98,6 +100,11 @@ def fetch_ndbc(
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file"),
 ) -> None:
     """Fetch real-time data from NDBC buoy."""
+    refuse_unused_options(
+        ctx,
+        ("params",),
+        "the client fetches the full real-time record; it selects no parameters",
+    )
     with Progress(
         SpinnerColumn(),
         TextColumn(f"[cyan]Fetching NDBC data for {station_id}..."),
@@ -146,6 +153,7 @@ def fetch_ndbc(
 
 @fetch_app.command("coops")
 def fetch_coops(
+    ctx: typer.Context,
     station_id: str = typer.Argument(..., help="CO-OPS station ID (e.g., 8761724)"),
     params: str = typer.Option(
         "water_level",
@@ -158,6 +166,11 @@ def fetch_coops(
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file"),
 ) -> None:
     """Fetch tides/currents from NOAA CO-OPS."""
+    refuse_unused_options(
+        ctx,
+        ("params", "datum"),
+        "the client fetches its default real-time product and datum; it selects neither",
+    )
     with Progress(
         SpinnerColumn(),
         TextColumn(f"[cyan]Fetching CO-OPS data for {station_id}..."),
@@ -202,6 +215,7 @@ def fetch_coops(
 
 @fetch_app.command("open-meteo")
 def fetch_open_meteo(
+    ctx: typer.Context,
     coords: str = typer.Argument(..., help="Latitude,Longitude (e.g., 28.5,-88.5)"),
     days: int = typer.Option(7, "--days", "-d", help="Forecast days (1-16)"),
     params: str = typer.Option(
@@ -210,6 +224,11 @@ def fetch_open_meteo(
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file"),
 ) -> None:
     """Fetch marine forecast from Open-Meteo."""
+    refuse_unused_options(
+        ctx,
+        ("params",),
+        "the client fetches its fixed marine variable set; it selects no parameters",
+    )
     lat, lon = parse_coords(coords)
 
     with Progress(

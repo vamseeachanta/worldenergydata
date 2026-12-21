@@ -48,6 +48,11 @@ INPUT_ROUTES = [
         id="offshore-assets",
     ),
     pytest.param(
+        "data/modules/offshore_value_chain/curated/company_metrics.csv",
+        ("tests/unit/offshore_value_chain",),
+        id="offshore-value-chain",
+    ),
+    pytest.param(
         "data/modules/subsea/curated/rigid_jumper_specs.csv",
         ("tests/unit/subsea", "tests/unit/curated"),
         id="subsea",
@@ -65,6 +70,25 @@ INPUT_ROUTES = [
         id="package-vessel-fleet",
     ),
 ]
+
+
+# Reverse importers in the checked-in graph; full selection includes their homes.
+CLUSTER_IMPORTER_HOMES = (
+    "tests/unit/bsee",
+    "tests/unit/hse",
+    "tests/unit/lower_tertiary",
+    "tests/unit/scheduler",
+    "tests/unit/well_production_dashboard",
+)
+CANADA_IMPORTER_HOMES = CLUSTER_IMPORTER_HOMES + (
+    "tests/unit/australia",
+    "tests/unit/brazil_anp",
+    "tests/unit/mexico_cnh",
+    "tests/unit/production",
+    "tests/unit/sodir",
+    "tests/unit/spain",
+    "tests/unit/ukcs",
+)
 
 
 def _selection(changed, mode):
@@ -91,6 +115,13 @@ def _assert_targets(result, expected, scope="modules"):
     assert all((REPO_ROOT / target).exists() for target in targets)
 
 
+@pytest.mark.parametrize("mode", MODES)
+def test_hull_inventory_digest_reaches_the_vessel_evidence_check(mode):
+    path = "data/modules/vessel_hull_models/INVENTORY.md"
+    assert (REPO_ROOT / path).is_file()
+    _assert_targets(_selection([path], mode), ("tests/unit/vessel_fleet",))
+
+
 def test_input_routes_cover_tracked_curated_and_staging_directories():
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "data", "packages", "src"],
@@ -112,6 +143,10 @@ def test_input_routes_cover_tracked_curated_and_staging_directories():
 @pytest.mark.parametrize("input_path,expected", INPUT_ROUTES)
 def test_tracked_data_only_edit_selects_owning_tests(input_path, expected, mode):
     assert (REPO_ROOT / input_path).is_file()
+    if mode in ("select", "matrix") and input_path.startswith(
+        "packages/worldenergydata-vessel_fleet/"
+    ):
+        expected = (*expected, *CLUSTER_IMPORTER_HOMES)
     _assert_targets(_selection([input_path], mode), expected)
 
 
@@ -164,14 +199,29 @@ def test_data_contracts_preserve_source_and_test_owner(
 ):
     code_path = source_path if edit_kind == "source" else test_path
     assert (REPO_ROOT / code_path).is_file()
-    _assert_targets(_selection([code_path], mode), (owner,))
+    importers = (
+        CANADA_IMPORTER_HOMES
+        if owner == "tests/unit/canada"
+        and edit_kind == "source"
+        and mode in ("select", "matrix")
+        else ()
+    )
+    _assert_targets(_selection([code_path], mode), (owner, *importers))
     changed = [input_path, code_path] if data_first else [code_path, input_path]
-    _assert_targets(_selection(changed, mode), (owner, *contracts))
+    _assert_targets(_selection(changed, mode), (owner, *contracts, *importers))
 
 
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize(
-    "domain", ["cost", "facility_specs", "frontier_basins", "offshore_assets", "subsea"]
+    "domain",
+    [
+        "cost",
+        "facility_specs",
+        "frontier_basins",
+        "offshore_assets",
+        "offshore_value_chain",
+        "subsea",
+    ],
 )
 @pytest.mark.parametrize("suffix", [".csv", "_archive/curated/example.csv"])
 def test_data_prefix_routes_require_directory_boundary(domain, suffix, mode):
@@ -190,9 +240,11 @@ def test_combined_data_edits_select_union_without_duplicate_shards(mode):
             WITHHELD_CONTRACT,
             "tests/unit/canada",
             "tests/unit/field_development",
+            "tests/unit/offshore_value_chain",
             "tests/unit/subsea",
             "tests/unit/curated",
             "tests/unit/lng_terminals",
             "tests/unit/vessel_fleet",
+            *(CLUSTER_IMPORTER_HOMES if mode in ("select", "matrix") else ()),
         ),
     )

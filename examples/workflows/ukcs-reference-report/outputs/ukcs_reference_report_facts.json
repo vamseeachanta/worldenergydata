@@ -5,6 +5,8 @@
     "name": "Forties",
     "operator": null,
     "region": "uk",
+    "geological_era": null,
+    "play_group": null,
     "reservoir_depth_tvd_m": null,
     "reservoir_pressure_psi": null,
     "reservoir_temperature_f": null,
@@ -173,24 +175,24 @@
     "assumed_first_oil": "2024-01",
     "first_oil_basis": "first selected production observation",
     "cashflow_window": {
-      "first_period": "2024-01",
+      "first_period": "2023-12",
       "last_period": "2024-12",
-      "row_count": 12
+      "row_count": 13
     },
     "host_capex_assumption_mm_usd": 0.0,
     "applied_costs_usd": {
       "variable_opex": 897192.0,
       "fixed_opex": 0.0,
-      "drilling_capex": 0.0,
+      "drilling_capex": 6000000.0,
       "facilities_capex": 0.0,
       "host_capex": 0.0
     }
   },
   "pre_tax_metrics": {
-    "months": 12.0,
+    "months": 13.0,
     "gross_revenue_usd": 8411175.0,
     "royalty_usd": 0.0,
-    "net_cashflow_usd": 7513983.0
+    "net_cashflow_usd": 1513983.0
   },
   "provenance": "fixture",
   "source": {
@@ -209,7 +211,7 @@
     "water_bbl": "bbl",
     "pre_tax_metrics": "USD except months"
   },
-  "generated_at": "2026-11-14T03:05:38.935426+00:00",
+  "generated_at": "2026-12-15T20:02:29.393596+00:00",
   "input_echo": {
     "field_name": "Forties",
     "field_meta": {
@@ -217,6 +219,11 @@
       "water_depth_m": 128.0,
       "source": "synthetic fixture metadata"
     },
-    "oil_price_usd_bbl": 75.0
+    "oil_price_usd_bbl": 75.0,
+    "drilling_timeline": {
+      "drilling_monthly": {
+        "2023-12": 10
+      }
+    }
   }
 }

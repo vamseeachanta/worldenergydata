@@ -408,9 +408,10 @@ SPECS: list[dict] = [{'id': 'sec-economics',
  {'id': 'mooring',
   'kind': 'work',
   'title': 'Mooring fatigue life check',
-  'std': 'Bureau of Safety and Environmental Enforcement incident records; DNV-RP-C203 S-N curve '
-         'D, seawater with cathodic protection (edition not recorded in linked report); Vicinay '
-         'component catalogue · data as of: 2026-01-08 (latest recorded incident in the corpus)',
+  'std': 'Bureau of Safety and Environmental Enforcement incident records; DNVGL-OS-E301 '
+         '(2018-07) studless chain curve in seawater, Ch.2 Sec.2 Table 4; chain break load '
+         'calculated from IACS UR W22 Rev.6 Table 5 · data as of: 2026-01-08 (latest recorded '
+         'incident in the corpus)',
   'path': 'hse/mooring-fatigue-grounded-card.html',
   'blurb': 'Mooring fatigue screening compares calculated life with the design basis under an '
            'illustrative tension spectrum. The component catalogue contains no cyclic load '

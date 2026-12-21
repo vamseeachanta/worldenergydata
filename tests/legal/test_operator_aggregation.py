@@ -157,6 +157,7 @@ def test_routine_narratives_do_not_block(tmp_path, text, warning):
     assert ("WARN memo.md:1" in result.stdout) is warning
 
 
+@pytest.mark.slow
 def test_lowercase_short_aliases_do_not_match(tmp_path):
     for alias, _severity in EXPECTED_ALIASES:
         if " " not in alias:
@@ -205,6 +206,7 @@ def test_sensitive_literals_accept_uppercase_only_variant(
     assert result.returncode == status
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("letter_case", ["lower", "upper"])
 def test_full_operator_names_remain_case_insensitive(tmp_path, letter_case):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
@@ -365,6 +367,7 @@ def test_top_twenty_source_rows_are_present():
     assert all(entry["severity"] == "block" for entry in policy["operator_names"])
 
 
+@pytest.mark.slow
 def test_each_sourced_operator_is_detected(tmp_path):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
     for entry in policy["operator_names"]:
@@ -372,6 +375,7 @@ def test_each_sourced_operator_is_detected(tmp_path):
         assert result.returncode == 1, result.stderr
 
 
+@pytest.mark.slow
 def test_multiword_operator_names_and_aliases_accept_hard_wrapping(tmp_path):
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
     entries = [(entry["pattern"], "block") for entry in policy["operator_names"]]
@@ -658,6 +662,57 @@ def test_missing_external_policy_fails_closed(tmp_path):
         encoding="utf-8",
     )
     assert result.returncode == 2
+    assert str(tmp_path) not in result.stderr
+
+
+def run_with_policy(tmp_path, root, *extra):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "memo.md").write_text("Synthetic marker", encoding="utf-8")
+    return subprocess.run(
+        ["bash", str(CHECKER), "--reports", str(reports), *extra],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "WORKSPACE_DENYLIST": str(root / ".legal-deny-list.yaml")},
+    )
+
+
+def test_policy_defaults_to_parent_directory(tmp_path, monkeypatch, checker_module):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "memo.md").write_text("Synthetic marker", encoding="utf-8")
+    (tmp_path / ".legal-deny-list.yaml").write_text(
+        "patterns: [{pattern: Synthetic marker}]", encoding="utf-8"
+    )
+    monkeypatch.delenv("WORKSPACE_DENYLIST", raising=False)
+    monkeypatch.setattr(checker_module, "ROOT", tmp_path / "project")
+    monkeypatch.setattr(
+        checker_module.sys,
+        "argv",
+        ["checker", "--reports", str(reports), "--operator-denylist", str(POLICY)],
+    )
+    assert checker_module.main() == 1
+
+
+def test_shared_policy_default(tmp_path):
+    root = tmp_path / "policies"
+    root.mkdir()
+    (root / ".legal-deny-list.yaml").write_text(
+        yaml.safe_dump({"patterns": [{"pattern": "Synthetic marker"}]}),
+        encoding="utf-8",
+    )
+    result = run_with_policy(tmp_path, root)
+    assert result.returncode == 1, result.stderr
+    assert "BLOCK memo.md:1" in result.stdout
+
+
+@pytest.mark.parametrize("extra", [(), ("--workspace-denylist", "")])
+def test_missing_shared_policy_fails_closed(tmp_path, extra):
+    result = run_with_policy(tmp_path, tmp_path / "absent", *extra)
+    assert result.returncode == 2
+    assert "Scanned" not in result.stdout
     assert str(tmp_path) not in result.stderr
 
 

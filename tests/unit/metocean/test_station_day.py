@@ -179,11 +179,34 @@ def test_summary_rejects_empty_or_mixed_days():
         summarize_day(ndbc + coops)
 
 
-@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
-def test_documented_example_matches_committed_table(tmp_path, line_ending):
-    import csv
+@pytest.fixture(scope="module")
+def example_csv(tmp_path_factory):
+    """The two expected line endings use the same unmodified CLI output."""
     import subprocess
     import sys
+
+    root = Path(__file__).resolve().parents[3]
+    output = tmp_path_factory.mktemp("station-day") / "example.csv"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(root / "examples/metocean/endpoint_station_day.py"),
+            "--output",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert not result.stdout
+    return output
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_documented_example_matches_committed_table(tmp_path, line_ending, example_csv):
+    import csv
 
     root = Path(__file__).resolve().parents[3]
     expected = tmp_path / "expected.csv"
@@ -193,22 +216,9 @@ def test_documented_example_matches_committed_table(tmp_path, line_ending):
         .replace(b"\r\n", b"\n")
         .replace(b"\n", line_ending)
     )
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(root / "examples/metocean/endpoint_station_day.py"),
-            "--output",
-            str(tmp_path / "example.csv"),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
-    assert not result.stdout
-    assert b"\r" not in (tmp_path / "example.csv").read_bytes()
+    assert b"\r" not in example_csv.read_bytes()
     tables = []
-    for path in [tmp_path / "example.csv", expected]:
+    for path in [example_csv, expected]:
         with path.open(encoding="utf-8", newline="") as stream:
             reader = csv.DictReader(stream)
             assert reader.fieldnames == [

@@ -36,6 +36,27 @@ class TrajectoryResult:
     dogleg: float  # Dogleg angle in degrees
 
 
+def _finite(**values: float) -> None:
+    """Refuse a missing value; the acos clamp turned a NaN into a zero dogleg."""
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+
+
+def _nonnegative(**values: float) -> None:
+    _finite(**values)
+    for name, value in values.items():
+        if value < 0:
+            raise ValueError(f"{name} must not be negative, got {value}")
+
+
+def _inclination(**values: float) -> None:
+    _finite(**values)
+    for name, value in values.items():
+        if not 0 <= value <= 180:
+            raise ValueError(f"{name} must be within 0 to 180 degrees, got {value}")
+
+
 def calculate_dogleg(inc1: float, azi1: float, inc2: float, azi2: float) -> float:
     """Calculate the dogleg angle between two survey points.
 
@@ -51,6 +72,8 @@ def calculate_dogleg(inc1: float, azi1: float, inc2: float, azi2: float) -> floa
     Returns:
         Dogleg angle in degrees.
     """
+    _inclination(inc1=inc1, inc2=inc2)
+    _finite(azi1=azi1, azi2=azi2)
     cos_dogleg = (
         math.sin(math.radians(inc1))
         * math.sin(math.radians(inc2))
@@ -73,6 +96,7 @@ def calculate_dogleg_severity(dogleg: float, course_length: float) -> float:
     Returns:
         Dogleg severity in degrees per 30 meters.
     """
+    _nonnegative(dogleg=dogleg, course_length=course_length)
     if course_length == 0:
         return 0.0
     return round((dogleg * 30) / course_length, 3)
@@ -90,6 +114,7 @@ def calculate_ratio_factor(dogleg_severity: float) -> float:
     Returns:
         Ratio factor (dimensionless).
     """
+    _nonnegative(dogleg_severity=dogleg_severity)
     if dogleg_severity == 0:
         return 1.0
 
@@ -127,10 +152,20 @@ def calculate_minimum_curvature(
 
     Returns:
         TrajectoryResult containing calculated position and trajectory metrics.
-    """
-    course_length = depth2 - depth1
 
-    if course_length <= 0:
+    Raises:
+        ValueError: If a value is missing, a measured depth is negative, an
+            inclination is outside 0 to 180 degrees or depth2 is above depth1.
+    """
+    _nonnegative(depth1=depth1, depth2=depth2)
+    _inclination(inc1=inc1, inc2=inc2)
+    _finite(azi1=azi1, azi2=azi2, tvd1=tvd1, north1=north1, east1=east1)
+    course_length = depth2 - depth1
+    if course_length < 0:
+        # Stations out of order returned the first station unchanged.
+        raise ValueError(f"depth2 ({depth2}) must not be above depth1 ({depth1})")
+
+    if course_length == 0:
         return TrajectoryResult(
             tvd=tvd1, north=north1, east=east1, closure=0.0, dls=0.0, dogleg=0.0
         )
@@ -225,7 +260,22 @@ def interpolate_survey_point(
 
     Returns:
         Tuple of (inc, azi, tvd, north, east, depth_from_upper) at target depth.
+
+    Raises:
+        ValueError: If a value is missing, a depth is negative, an inclination
+            is outside 0 to 180 degrees.
     """
+    _nonnegative(
+        upper_depth=upper_depth, lower_depth=lower_depth, target_depth=target_depth
+    )
+    _inclination(upper_inc=upper_inc, lower_inc=lower_inc)
+    _finite(
+        upper_azi=upper_azi,
+        lower_azi=lower_azi,
+        upper_tvd=upper_tvd,
+        upper_north=upper_north,
+        upper_east=upper_east,
+    )
     delta_md = lower_depth - upper_depth
     depth_from_upper = target_depth - upper_depth
 

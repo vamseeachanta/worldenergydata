@@ -1,8 +1,10 @@
 # Marine safety compatibility issue drafts
 
-These two drafts concern the compatibility boundary. Canonical-package test defects remain tracked by the [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and section 10 C4–C10, including drafts 1, 3, 4, 5, 7 and 8 in the canonical [ISSUES_DRAFT.md](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/ISSUES_DRAFT.md). They must not be filed again from this list. Existing collection references remain #1239 and #327.
+These two drafts concern the compatibility boundary. Canonical-package test defects remain tracked by the [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and section 10 C4–C10, filed as #2445, #2447, #2448, #2449, #2451 and #2452 and listed in the canonical [ISSUES_DRAFT.md](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/ISSUES_DRAFT.md). They must not be filed again from this list. Existing collection references remain #1239 and #327.
 
 ## Draft 1: Reconcile compatibility exports and missing-target diagnostics
+
+Filed as #2453 on 2026-12-19, after a check against main.
 
 Responsible role: module maintainer.
 
@@ -22,9 +24,10 @@ Required resolution:
 - Reconcile declared and active exports and add a regression check covering all 14 declarations.
 - Define and test missing-target diagnostics, including errors raised inside a canonical dependency.
 - State compatibility maturity and reconcile wider documentation claims against the canonical assessment (U1 and U2).
-- The pack explicitly names this file as an unfiled placeholder. Replace the placeholder only after a maintainer files this draft.
 
 ## Draft 4: Register compatibility method families in the implementation map
+
+Filed as #2454 on 2026-12-19, after a check against main.
 
 Responsible role: registry maintainer.
 
@@ -35,4 +38,5 @@ Required resolution:
 - Register legacy import dispatch, wildcard export and explicit export, the three method families in section 3, with their compatibility paths and the shared dispatch helper.
 - Distinguish delegating compatibility helpers from independent incident-analysis implementations.
 - Recompute the inventory and counted-family selection from the first map revision containing in-package rows.
-- The pack explicitly names this file as an unfiled placeholder. Replace the placeholder only after a maintainer files this draft.
+
+Status on 2026-12-20: the three families are enrolled as delegating helpers in the package-local [implementation-map.json](implementation-map.json), and section 9 of the pack is recomputed from it. digitalmodel's registry accepts only paths of its own checkout, so entry there remains open.

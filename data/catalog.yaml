@@ -1,173 +1,14 @@
 version: 2.1.0
 generated_at: '2026-11-14T04:45:13.034870+00:00'
 total_modules: 12
-total_datasets: 64
-total_binary_stores: 37
-total_size_bytes: 2846443196
+total_datasets: 54
+total_binary_stores: 35
+total_size_bytes: 2836233830
 modules:
   bsee:
     module: bsee
     description: Bureau of Safety and Environmental Enforcement - GOM data [2.6 GB]
     datasets:
-    - name: completion_perforations.csv
-      path: data/modules/bsee/current/completions/completion_perforations.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: PERF_TOP_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: PERF_BOTM_TVD
-        type: integer
-        description: ''
-        unit: feet
-      - name: PERF_TOP_TVD
-        type: integer
-        description: ''
-        unit: feet
-      - name: PERF_BASE_MD
-        type: integer
-        description: ''
-        unit: feet
-      row_count: 100
-      size_bytes: 3997
-      last_modified: '2025-07-31T11:24:19.677972+00:00'
-    - name: completion_properties.csv
-      path: data/modules/bsee/current/completions/completion_properties.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: COMP_LATITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: COMP_LONGITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: COMP_RSVR_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: COMP_INTERVAL_NAME
-        type: string
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 5825
-      last_modified: '2025-07-31T11:24:19.678297+00:00'
-    - name: completion_summary.csv
-      path: data/modules/bsee/current/completions/completion_summary.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: INTERVAL
-        type: string
-        description: ''
-        unit: ''
-      - name: COMP_AREA_CODE
-        type: string
-        description: ''
-        unit: ''
-      - name: COMP_BLOCK_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: COMP_STATUS_CD
-        type: string
-        description: ''
-        unit: ''
-      - name: VALUE
-        type: string
-        description: ''
-        unit: ''
-      - name: VALUE_DESC
-        type: string
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 4048
-      last_modified: '2025-07-31T11:24:19.689104+00:00'
-    - name: geology_markers.csv
-      path: data/modules/bsee/current/geology/geology_markers.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: GEO_MARKER_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: TOP_MD
-        type: integer
-        description: ''
-        unit: feet
-      row_count: 100
-      size_bytes: 3335
-      last_modified: '2025-07-31T11:24:19.689923+00:00'
-    - name: hydrocarbon_bearing_interval.csv
-      path: data/modules/bsee/current/geology/hydrocarbon_bearing_interval.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: SN_HC_BEARING_INTVL
-        type: integer
-        description: ''
-        unit: ''
-      - name: SN_EOR_FK
-        type: integer
-        description: ''
-        unit: ''
-      - name: INTERVAL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: TOP_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: BOTTOM_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: HYDROCARBON_TYPE_CD
-        type: string
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 5477
-      last_modified: '2025-07-31T11:24:19.690355+00:00'
     - name: all_bsee_blocks.csv
       path: data/modules/bsee/current/infrastructure/all_bsee_blocks.csv
       format: csv
@@ -206,41 +47,6 @@ modules:
       row_count: 100
       size_bytes: 2706
       last_modified: '2025-07-31T11:24:19.677546+00:00'
-    - name: cut_casings.csv
-      path: data/modules/bsee/current/operations/cut_casings.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: CASING_SIZE
-        type: float
-        description: ''
-        unit: ''
-      - name: CASING_CUT_DATE
-        type: datetime
-        description: ''
-        unit: ''
-      - name: CASING_CUT_METHOD_CD
-        type: string
-        description: ''
-        unit: ''
-      - name: CASING_CUT_DEPTH
-        type: integer
-        description: ''
-        unit: feet
-      - name: CASING_CUT_MDL_IND
-        type: string
-        description: ''
-        unit: feet
-      row_count: 100
-      size_bytes: 4497
-      last_modified: '2025-07-31T11:24:19.689548+00:00'
     - name: well_activity_bop_tests.csv
       path: data/modules/bsee/current/operations/well_activity_bop_tests.csv
       format: csv
@@ -268,72 +74,6 @@ modules:
       row_count: 100
       size_bytes: 5180
       last_modified: '2025-07-31T11:24:19.690884+00:00'
-    - name: well_activity_open_hole.csv
-      path: data/modules/bsee/current/operations/well_activity_open_hole.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: BUS_ASC_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: OPERATIONS_COMPLETED_DATE
-        type: datetime
-        description: ''
-        unit: ''
-      - name: TOOL_LOGGING_METHOD_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: LOG_INTV_TOP_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: LOG_INTV_BOTM_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: LOG_TOOL_TYPE_CODE
-        type: string
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 6583
-      last_modified: '2025-07-31T11:24:19.691184+00:00'
-    - name: well_activity_remarks.csv
-      path: data/modules/bsee/current/operations/well_activity_remarks.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: WAR_START_DT
-        type: string
-        description: ''
-        unit: ''
-      - name: SN_WAR
-        type: integer
-        description: ''
-        unit: ''
-      - name: TEXT_REMARK
-        type: string
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 68237
-      last_modified: '2026-03-15T13:06:39.553589+00:00'
     - name: well_activity_summary.csv
       path: data/modules/bsee/current/operations/well_activity_summary.csv
       format: csv
@@ -373,21 +113,6 @@ modules:
       row_count: 100
       size_bytes: 9431
       last_modified: '2025-07-31T11:24:19.692925+00:00'
-    - name: production.csv
-      path: data/modules/bsee/current/production/production.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: PRODUCTION_DATE
-        type: datetime
-        description: ''
-        unit: ''
-      row_count: 100
-      size_bytes: 2361
-      last_modified: '2025-07-31T11:24:19.690582+00:00'
     - name: well_data.csv
       path: data/modules/bsee/current/wells/well_data.csv
       format: csv
@@ -427,7 +152,7 @@ modules:
       - name: TOTAL_DEPTH_DATE
         type: datetime
         description: ''
-        unit: feet
+        unit: ''
       - name: BH_TOTAL_MD
         type: float
         description: ''
@@ -475,80 +200,61 @@ modules:
       path: data/modules/bsee/current/wells/well_directional_surveys.csv
       format: csv
       columns:
-      - name: version https://git-lfs.github.com/spec/v1
-        type: string
-        description: ''
-        unit: ''
-      row_count: 2
-      size_bytes: 129
-      last_modified: '2025-07-31T11:24:19.783256+00:00'
-    - name: well_tubulars.csv
-      path: data/modules/bsee/current/wells/well_tubulars.csv
-      format: csv
-      columns:
       - name: API_WELL_NUMBER
         type: integer
         description: ''
         unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: WAR_START_DT
-        type: string
-        description: ''
-        unit: ''
-      - name: WAR_END_DT
-        type: string
-        description: ''
-        unit: ''
-      - name: CSNG_INTV_TYPE_CD
-        type: string
-        description: ''
-        unit: ''
-      - name: CSNG_HOLE_SIZE
-        type: float
-        description: ''
-        unit: ''
-      - name: CASING_SIZE
-        type: float
-        description: ''
-        unit: ''
-      - name: CASING_WEIGHT
-        type: float
-        description: ''
-        unit: kg
-      - name: CASING_GRADE
-        type: string
-        description: ''
-        unit: ''
-      - name: CSNG_LINER_TEST_PRSS
-        type: float
-        description: ''
-        unit: ''
-      - name: CSNG_SHOE_TEST_PRSS
-        type: float
-        description: ''
-        unit: ''
-      - name: CSNG_CEMENT_VOL
-        type: float
-        description: ''
-        unit: ''
-      - name: SN_WAR_CSNG_INTV
+      - name: INCL_ANG_DEG_VAL
         type: integer
         description: ''
-        unit: ''
-      - name: CSNG_SETTING_BOTM_MD
+        unit: degrees
+      - name: INCL_ANG_MIN_VAL
+        type: integer
+        description: ''
+        unit: arcminutes
+      - name: SURVEY_POINT_MD
         type: integer
         description: ''
         unit: feet
-      - name: CSNG_SETTING_TOP_MD
+      - name: WELL_N_S_CODE
+        type: string
+        description: ''
+        unit: ''
+      - name: DIR_DEG_VAL
+        type: integer
+        description: ''
+        unit: degrees
+      - name: DIR_MINS_VAL
+        type: integer
+        description: ''
+        unit: arcminutes
+      - name: WELL_E_W_CODE
+        type: string
+        description: ''
+        unit: ''
+      - name: SURVEY_POINT_TVD
         type: integer
         description: ''
         unit: feet
+      - name: DELTA_X
+        type: float
+        description: ''
+        unit: degrees
+      - name: DELTA_Y
+        type: float
+        description: ''
+        unit: degrees
+      - name: SURF_LONGITUDE
+        type: float
+        description: ''
+        unit: degrees
+      - name: SURF_LATITUDE
+        type: float
+        description: ''
+        unit: degrees
       row_count: 100
-      size_bytes: 12155
-      last_modified: '2025-07-31T11:24:19.783855+00:00'
+      size_bytes: 7931
+      last_modified: '2025-07-31T11:24:19.783256+00:00'
     - name: Paleowells.csv
       path: data/modules/bsee/paleowells/Paleowells.csv
       format: csv
@@ -635,11 +341,11 @@ modules:
       - name: BH_TOTAL_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: WELL_BORE_TVD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       row_count: 54714
       source_row_count: 54714
       duplicate_rows: 0
@@ -699,7 +405,7 @@ modules:
       - name: WATER_DEPTH
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: RKB_ELEVATION
         type: string
         description: ''
@@ -823,11 +529,11 @@ modules:
       - name: DRILLING_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: DRILLING_TVD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: DRILL_FLUID_WGT
         type: string
         description: ''
@@ -947,11 +653,11 @@ modules:
       - name: LOG_INTV_TOP_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: LOG_INTV_BOTM_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: SN_OPEN_HOLE
         type: string
         description: ''
@@ -1047,7 +753,7 @@ modules:
       - name: CASING_WEIGHT
         type: string
         description: ''
-        unit: ''
+        unit: lb/ft
       - name: CASING_GRADE
         type: string
         description: ''
@@ -1111,11 +817,11 @@ modules:
       - name: CSNG_SETTING_BOTM_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: CSNG_SETTING_TOP_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       row_count: 389840
       source_row_count: 389840
       duplicate_rows: 0
@@ -1227,31 +933,31 @@ modules:
       - name: WATER_DEPTH_RATING_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: DRILLING_DEPTH_RATING_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: MAX_WATER_DEPTH_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: LOA_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: BEAM_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: DISPLACEMENT_TONNES
         type: string
         description: ''
-        unit: ''
+        unit: tonnes
       - name: MOONPOOL_DIAMETER_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: DP_CLASS
         type: string
         description: ''
@@ -1411,7 +1117,7 @@ modules:
       - name: SURVEY_POINT_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: WELL_N_S_CODE
         type: string
         description: ''
@@ -1431,7 +1137,7 @@ modules:
       - name: SURVEY_POINT_TVD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: DELTA_X
         type: string
         description: ''
@@ -1443,11 +1149,11 @@ modules:
       - name: SURF_LONGITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       - name: SURF_LATITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       row_count: 4925141
       source_row_count: 4925141
       duplicate_rows: 0
@@ -1518,11 +1224,11 @@ modules:
       - name: BH_TOTAL_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: WELL_BORE_TVD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: WELL_TD_SS
         type: string
         description: ''
@@ -1534,7 +1240,7 @@ modules:
       - name: WELL_BP_ST_KICKOFF_MD
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: TOTAL_DEPTH_DATE
         type: string
         description: ''
@@ -1558,7 +1264,7 @@ modules:
       - name: WATER_DEPTH
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: UNDWTR_COMP_STUB
         type: string
         description: ''
@@ -1570,19 +1276,19 @@ modules:
       - name: SURF_LATITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       - name: SURF_LONGITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       - name: BOTM_LATITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       - name: BOTM_LONGITUDE
         type: string
         description: ''
-        unit: ''
+        unit: degrees
       - name: REGION_CODE
         type: string
         description: ''
@@ -1889,95 +1595,8 @@ modules:
       last_modified: '2026-01-18T13:52:22+00:00'
   fdas:
     module: fdas
-    description: Field Development Analysis System - enhanced well data [4.4 MB]
-    datasets:
-    - name: well_data_enhanced.csv
-      path: data/modules/fdas/enhanced/wells/well_data_enhanced.csv
-      format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: float
-        description: ''
-        unit: ''
-      - name: WELL_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: WATER_DEPTH
-        type: float
-        description: ''
-        unit: feet
-      - name: SURF_LATITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: WELL_NAME_SUFFIX
-        type: string
-        description: ''
-        unit: ''
-      - name: COMPANY_NAME
-        type: string
-        description: ''
-        unit: ''
-      - name: BOTM_FLD_NAME_CD
-        type: string
-        description: ''
-        unit: ''
-      - name: WELL_SPUD_DATE
-        type: datetime
-        description: ''
-        unit: ''
-      - name: TOTAL_DEPTH_DATE
-        type: datetime
-        description: ''
-        unit: feet
-      - name: BH_TOTAL_MD
-        type: float
-        description: ''
-        unit: feet
-      - name: WELL_BORE_TVD
-        type: integer
-        description: ''
-        unit: feet
-      - name: WELL_BP_ST_KICKOFF_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: BOREHOLE_STAT_DT
-        type: datetime
-        description: ''
-        unit: ''
-      - name: BOREHOLE_STAT_CD
-        type: string
-        description: ''
-        unit: ''
-      - name: CASING_CUT_CODE
-        type: string
-        description: ''
-        unit: ''
-      - name: UNDWTR_COMP_STUB
-        type: string
-        description: ''
-        unit: ''
-      - name: SURF_LONGITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: BOTM_LATITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: BOTM_LONGITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: DEV_SYSTEM
-        type: string
-        description: ''
-        unit: ''
-      row_count: 57281
-      size_bytes: 4593879
-      last_modified: '2025-10-04T04:09:56.944525+00:00'
+    description: Field Development Analysis System - no table held (well_data_enhanced.csv deleted, #2342)
+    datasets: []
     binary_stores: []
   hse:
     module: hse
@@ -2024,7 +1643,7 @@ modules:
       - name: capacity_mtpa
         type: float
         description: ''
-        unit: tonnes
+        unit: MTPA
       - name: year_commissioned
         type: integer
         description: ''
@@ -2040,7 +1659,7 @@ modules:
       - name: water_depth_m
         type: float
         description: ''
-        unit: feet
+        unit: m
       - name: storage_m3
         type: integer
         description: ''
@@ -2052,7 +1671,7 @@ modules:
       - name: capex_usd_million
         type: float
         description: ''
-        unit: USD
+        unit: USD million
       - name: source
         type: string
         description: ''
@@ -2073,10 +1692,14 @@ modules:
     module: marine_safety
     description: Maritime casualty and safety incident data [663.1 KB]
     datasets:
-    - name: fatality_incidents.csv
-      path: data/modules/marine_safety/input/fatality_incidents.csv
+    - name: synthetic_fatality_incidents.csv
+      path: data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv
       format: csv
       columns:
+      - name: data_status
+        type: string
+        description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+        unit: ''
       - name: incident_id
         type: string
         description: ''
@@ -2108,10 +1731,14 @@ modules:
       row_count: 20
       size_bytes: 3324
       last_modified: '2025-10-23T01:01:14.205854+00:00'
-    - name: foundering_incidents.csv
-      path: data/modules/marine_safety/input/foundering_incidents.csv
+    - name: synthetic_foundering_incidents.csv
+      path: data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv
       format: csv
       columns:
+      - name: data_status
+        type: string
+        description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+        unit: ''
       - name: incident_id
         type: string
         description: ''
@@ -2139,10 +1766,14 @@ modules:
       row_count: 15
       size_bytes: 2464
       last_modified: '2025-10-23T01:01:00.862546+00:00'
-    - name: hatch_incidents.csv
-      path: data/modules/marine_safety/input/hatch_incidents.csv
+    - name: synthetic_hatch_incidents.csv
+      path: data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv
       format: csv
       columns:
+      - name: data_status
+        type: string
+        description: Always 'synthetic'; these incidents are invented sample data, not records (#2344)
+        unit: ''
       - name: incident_id
         type: string
         description: ''
@@ -2403,9 +2034,28 @@ modules:
     binary_stores: []
   oil_price:
     module: oil_price
-    description: "Historical oil price data (no data files present \u2014 run 'make\
-      \ data' to populate)"
-    datasets: []
+    description: US average crude oil first purchase price, from the EIA open bulk file.
+      Refresh with scripts/eia/refresh_prices.py.
+    datasets:
+    - name: us_crude_oil_first_purchase_price.csv
+      path: data/modules/oil_price/us_crude_oil_first_purchase_price.csv
+      format: csv
+      columns:
+      - name: frequency
+        type: string
+        description: "Averaging period: annual or monthly"
+        unit: ''
+      - name: period
+        type: string
+        description: "YYYY for annual rows, YYYY-MM for monthly rows"
+        unit: ''
+      - name: usd_per_bbl
+        type: float
+        description: Domestic first purchase price, nominal
+        unit: USD/bbl
+      row_count: 800
+      size_bytes: 16793
+      last_modified: '2026-12-18T20:19:18+00:00'
     binary_stores: []
   pipeline:
     module: pipeline
@@ -2418,15 +2068,15 @@ modules:
       - name: nps_in
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: od_mm
         type: float
         description: ''
-        unit: ''
+        unit: mm
       - name: od_in
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: schedule
         type: string
         description: ''
@@ -2434,15 +2084,15 @@ modules:
       - name: wt_mm
         type: float
         description: ''
-        unit: ''
+        unit: mm
       - name: wt_in
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: weight_kgm
         type: float
         description: ''
-        unit: kg
+        unit: kg/m
       - name: grade_range
         type: string
         description: ''
@@ -2469,7 +2119,7 @@ modules:
       - name: Thickness_mm
         type: float
         description: ''
-        unit: ''
+        unit: mm
       - name: Material
         type: string
         description: ''
@@ -2481,7 +2131,7 @@ modules:
       - name: Max_Pressure_psi
         type: integer
         description: ''
-        unit: ''
+        unit: psi
       - name: Temperature_C
         type: float
         description: ''
@@ -2489,15 +2139,15 @@ modules:
       - name: Corrosion_Impact_Percent
         type: float
         description: ''
-        unit: ''
+        unit: '%'
       - name: Thickness_Loss_mm
         type: float
         description: ''
-        unit: ''
+        unit: mm
       - name: Material_Loss_Percent
         type: float
         description: ''
-        unit: ''
+        unit: '%'
       - name: Time_Years
         type: integer
         description: ''
@@ -2745,7 +2395,7 @@ modules:
       - name: WEIGHT_KG_PER_M
         type: float
         description: ''
-        unit: kg
+        unit: kg/m
       - name: MATERIAL
         type: string
         description: ''
@@ -2762,9 +2412,29 @@ modules:
         type: string
         description: ''
         unit: ''
-      row_count: 14
-      size_bytes: 1504
-      last_modified: '2026-03-26T04:20:02.844689+00:00'
+      - name: LINK_TYPE
+        type: string
+        description: ''
+        unit: ''
+      - name: PROOF_LOAD_KN
+        type: integer
+        description: ''
+        unit: kN
+      - name: MBL_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      - name: PROOF_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      - name: WEIGHT_FORMULA
+        type: string
+        description: ''
+        unit: ''
+      row_count: 360
+      size_bytes: 142642
+      last_modified: '2026-12-20T00:46:55.082741+00:00'
     - name: rigid_jumper_specs.csv
       path: data/modules/subsea/curated/rigid_jumper_specs.csv
       format: csv
@@ -2780,15 +2450,15 @@ modules:
       - name: OD_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: WALL_THICKNESS_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: LENGTH_FT
         type: float
         description: ''
-        unit: ''
+        unit: feet
       - name: MATERIAL_GRADE
         type: string
         description: ''
@@ -2796,11 +2466,11 @@ modules:
       - name: PRESSURE_RATING_PSI
         type: integer
         description: ''
-        unit: ''
+        unit: psi
       - name: WEIGHT_AIR_KIPS
         type: float
         description: ''
-        unit: kg
+        unit: kips
       - name: CONNECTION_TYPE
         type: string
         description: ''
@@ -2813,7 +2483,7 @@ modules:
         type: string
         description: ''
         unit: ''
-      row_count: 14
+      row_count: 0
       size_bytes: 1612
       last_modified: '2026-03-26T04:19:51.247253+00:00'
     binary_stores: []
@@ -2888,7 +2558,7 @@ modules:
       - name: GROSS_TONNAGE
         type: float
         description: ''
-        unit: tonnes
+        unit: GT
       - name: DP_CLASS
         type: integer
         description: ''
@@ -2900,7 +2570,7 @@ modules:
       - name: QUARTERS_CAPACITY
         type: integer
         description: ''
-        unit: tonnes
+        unit: ''
       - name: HELIDECK
         type: boolean
         description: ''
@@ -2940,7 +2610,7 @@ modules:
       - name: WATER_DEPTH_RATING_M
         type: float
         description: ''
-        unit: feet
+        unit: m
       - name: HEAVY_LIFT_CAPACITY_T
         type: float
         description: ''
@@ -2956,7 +2626,7 @@ modules:
       - name: TURBINE_CAPACITY_MW
         type: float
         description: ''
-        unit: tonnes
+        unit: MW
       - name: FOUNDATION_TYPE
         type: string
         description: ''
@@ -3035,7 +2705,7 @@ modules:
       - name: GROSS_TONNAGE
         type: float
         description: ''
-        unit: tonnes
+        unit: GT
       - name: DP_CLASS
         type: integer
         description: ''
@@ -3047,7 +2717,7 @@ modules:
       - name: QUARTERS_CAPACITY
         type: integer
         description: ''
-        unit: tonnes
+        unit: ''
       - name: HELIDECK
         type: boolean
         description: ''
@@ -3087,7 +2757,7 @@ modules:
       - name: WATER_DEPTH_RATING_M
         type: float
         description: ''
-        unit: feet
+        unit: m
       - name: HEAVY_LIFT_CAPACITY_T
         type: float
         description: ''
@@ -3103,7 +2773,7 @@ modules:
       - name: TURBINE_CAPACITY_MW
         type: float
         description: ''
-        unit: tonnes
+        unit: MW
       - name: FOUNDATION_TYPE
         type: string
         description: ''
@@ -3264,27 +2934,27 @@ modules:
       - name: OD_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: ID_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: WALL_THICKNESS_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: LENGTH_FT
         type: float
         description: ''
-        unit: ''
+        unit: feet
       - name: WEIGHT_AIR_KIPS
         type: float
         description: ''
-        unit: kg
+        unit: kips
       - name: WEIGHT_WATER_KIPS
         type: float
         description: ''
-        unit: kg
+        unit: kips
       - name: GRADE
         type: string
         description: ''
@@ -3296,15 +2966,15 @@ modules:
       - name: BUOYANCY_COVERAGE_PCT
         type: integer
         description: ''
-        unit: ''
+        unit: '%'
       - name: BUOYANCY_OD_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: PRESSURE_RATING_PSI
         type: float
         description: ''
-        unit: ''
+        unit: psi
       - name: BOP_TYPE
         type: string
         description: ''
@@ -3312,11 +2982,11 @@ modules:
       - name: BORE_SIZE_IN
         type: float
         description: ''
-        unit: ''
+        unit: inches
       - name: HEIGHT_FT
         type: float
         description: ''
-        unit: ''
+        unit: feet
       - name: ANNULAR_COUNT
         type: boolean
         description: ''
@@ -3348,15 +3018,15 @@ modules:
       - name: STROKE_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: OUTER_BARREL_LENGTH_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: INNER_BARREL_LENGTH_FT
         type: string
         description: ''
-        unit: ''
+        unit: feet
       - name: CONNECTOR_TYPE
         type: string
         description: ''
@@ -3652,23 +3322,23 @@ modules:
       - name: PONTOON_LENGTH_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: PONTOON_WIDTH_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: PONTOON_HEIGHT_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: COLUMN_DIAMETER_M
         type: string
         description: ''
-        unit: ''
+        unit: m
       - name: COLUMN_SPACING_M
         type: float
         description: ''
-        unit: ''
+        unit: m
       - name: COLUMN_COUNT
         type: integer
         description: ''
@@ -3687,7 +3357,7 @@ modules:
     binary_stores: []
   wind:
     module: wind
-    description: Wind energy resource and turbine data, plus offshore wind farm foundations [7.1 MB]
+    description: Wind energy resource and turbine data, plus offshore wind farm foundations [1.7 MB]
     datasets:
     - name: offshore_wind_farm_foundations.csv
       path: data/modules/wind/offshore_foundations/offshore_wind_farm_foundations.csv
@@ -3770,7 +3440,7 @@ modules:
         description: Semicolon separated field:source_id pairs for every filled field from commissioning_year to anchor_type
         unit: ''
       row_count: 150
-      size_bytes: 91346
+      size_bytes: 91445
       last_modified: '2026-12-16T12:53:32.469417+00:00'
     - name: sources.csv
       path: data/modules/wind/offshore_foundations/sources.csv
@@ -3803,33 +3473,10 @@ modules:
     - name: uswtdbCSV.zip
       path: data/modules/wind/uswtdbCSV.zip
       format: zip
-      size_bytes: 1458710
+      size_bytes: 1676073
       contents:
+      - uswtdb_V9_1_20260928.csv
+      - uswtdb_V9_1_20260928.xml
       - CHANGELOG.txt
-      - uswtdb_v3_2_20201014.csv
-      contents_count: 2
-      last_modified: '2025-07-31T11:24:57.639597+00:00'
-    - name: uswtdbGeoJSON.zip
-      path: data/modules/wind/uswtdbGeoJSON.zip
-      format: zip
-      size_bytes: 1430239
-      contents:
-      - CHANGELOG.txt
-      - uswtdb_v3_2_20201014.geojson
-      contents_count: 2
-      last_modified: '2025-07-31T11:24:57.674809+00:00'
-    - name: uswtdbSHP.zip
-      path: data/modules/wind/uswtdbSHP.zip
-      format: zip
-      size_bytes: 4451928
-      contents:
-      - CHANGELOG.txt
-      - uswtdb_v3_2_20201014.dbf
-      - uswtdb_v3_2_20201014.prj
-      - uswtdb_v3_2_20201014.sbn
-      - uswtdb_v3_2_20201014.sbx
-      - uswtdb_v3_2_20201014.shp
-      - uswtdb_v3_2_20201014.shx
-      - uswtdb_v3_2_20201014.xml
-      contents_count: 8
-      last_modified: '2025-07-31T11:24:57.775445+00:00'
+      contents_count: 3
+      last_modified: '2026-12-18T20:44:23+00:00'

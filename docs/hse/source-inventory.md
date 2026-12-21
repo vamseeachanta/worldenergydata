@@ -2,7 +2,7 @@
 
 ## Summary
 
-The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
+The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links; since #1934 (2026-12-19) they cover 7 in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
 
 ## Revision history
 
@@ -12,6 +12,7 @@ The inventory lists 38 health, safety and environment data sources. On 2026-11-1
 | [#1939](https://github.com/vamseeachanta/worldenergydata/issues/1939) | 2026-12-14 | Checked NOPSEMA and ATSB marine report listings, formats and licences in a browser. Both require manual collection because the runner timed out reading each site's `robots.txt`. |
 | Clarification | 2026-12-14 | Added the licence restriction to NOPSEMA's manual collection reason and limited the ATSB release date to the occurrence-sorted listing. The original browser method was not recorded; a curl recheck received no HTTP response, so the source claims remain unconfirmed by that recheck. |
 | Evidence recheck | 2026-12-14 | Retried the four cited publisher pages; each request failed before an HTTP response. The two licence summaries and three dates remain unconfirmed, so the change references #1939 without claiming closure. |
+| [#1934](https://github.com/vamseeachanta/worldenergydata/issues/1934) | 2026-12-19 | BSEE safety alerts are now held as an index of titles and links ([safety alert index](safety-alert-index.md)). |
 
 ## Record
 
@@ -50,9 +51,9 @@ a maintainer in a browser.
 |---|---|---|---|---|---|---|---|---|
 | [`bsee_incident_investigations`](https://www.data.bsee.gov/Other/Files/IncInvRawData.zip) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_bulk | yes | 1987 (u) | 2026-01-08 | monthly | 2026-11-12 | none |
 | [`bsee_incs`](https://www.data.bsee.gov/Company/Files/INCSRawData.zip) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_bulk | yes | 51872 (u) | not confirmed | monthly | 2026-11-12 | none |
-| [`bsee_incident_statistics`](https://www.bsee.gov/stats-facts/offshore-incident-statistics) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | partial | not confirmed | not confirmed | monthly | 2026-11-12 | none |
-| [`bsee_investigation_reports`](https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | links_only | 4 | 2023-06-19 | monthly | 2026-11-12 | none |
-| [`bsee_safety_alerts`](https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | no | - | - | monthly | 2026-11-12 | none |
+| [`bsee_incident_statistics`](https://www.bsee.gov/stats-facts/offshore-incident-statistics) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | yes | 200 | 2025-12-31 | monthly | 2026-12-18 | none |
+| [`bsee_investigation_reports`](https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | links_only | 20 | 2026-05-17 | monthly | 2026-11-12 | none |
+| [`bsee_safety_alerts`](https://www.bsee.gov/guidance-and-regulations/guidance/safety-alerts-program) | US Bureau of Safety and Environmental Enforcement (BSEE) | public_docs | links_only | 618 | 2026-12-07 | monthly | 2026-12-19 | none |
 | [`phmsa_pipeline_incidents`](https://www.phmsa.dot.gov/data-and-statistics/pipeline/distribution-transmission-gathering-lng-and-liquid-accident-and-incident-data) | US Pipeline and Hazardous Materials Safety Administration (PHMSA) | blocked | partial | 2795 | 2017-01-09 | manual | 2026-05-05 | none |
 | [`uscg_misle`](https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/Office-of-Investigations-Casualty-Analysis/Marine-Casualty-and-Pollution-Data-for-Researchers/) | US Coast Guard | blocked | no | - | - | manual | none | none |
 | [`uscg_cgmix`](https://cgmix.uscg.mil/IIR/IIRSearch.aspx) | US Coast Guard | public_docs | partial | 15 (u) | 2024-10-12 | none | not confirmed | none |

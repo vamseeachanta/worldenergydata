@@ -173,6 +173,7 @@ def test_each_required_input_is_mandatory(inputs, source_index):
     assert missing in str(error.value)
 
 
+@pytest.mark.nightly_only
 def test_retained_input_count_agreement():
     """Verify real retained inputs when the external archive is available."""
     assert_retained_input_count_agreement()
@@ -415,6 +416,7 @@ def test_fetch_manifest_uses_utf8_and_lf(inputs, monkeypatch, legacy_text_defaul
     assert b"\r\n" not in manifest_path.read_bytes()
 
 
+@pytest.mark.slow
 def test_cli_missing_input_nonzero(tmp_path):
     import os
     import subprocess

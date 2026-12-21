@@ -319,8 +319,10 @@ def test_simulate_preserves_finite_profile_near_cumulative_overflow():
     assert np.isfinite(result.forecast_df.to_numpy()).all()
     expected_rates = 5e307 / (1.0 + np.arange(1, 55))
     np.testing.assert_allclose(result.forecast_df["rate_bbl"], expected_rates)
+    # PRO-106: cumulative counts only months at or above the economic limit.
+    producing = np.where(expected_rates >= 2.5e307, expected_rates, 0.0)
     np.testing.assert_allclose(
-        result.forecast_df["cumulative_bbl"], np.cumsum(expected_rates)
+        result.forecast_df["cumulative_bbl"], np.cumsum(producing)
     )
 
 
@@ -344,18 +346,16 @@ def test_profile_preserves_rates_when_decline_times_month_overflows(model, b):
     # For b=2, q(t) = 1e154 / sqrt(2*t + 1e-308) at the same inputs.
     if b == 1:
         rates = [1.0, 0.5, 1 / 3]
-        cumulative = [1.0, 1.5, 11 / 6]
     else:
         rates = [1e154 / math.sqrt(2), 5e153, 1e154 / math.sqrt(6)]
-        cumulative = np.cumsum(rates)
     np.testing.assert_allclose(
         result.forecast_df["rate_bbl"], rates, rtol=1e-12, atol=0
     )
-    np.testing.assert_allclose(
-        result.forecast_df["cumulative_bbl"], cumulative, rtol=1e-12, atol=0
-    )
-    pd.testing.assert_frame_equal(
-        result.forecast_df, ArpsDeclineCurve().forecast(result, months=3)
+    # PRO-106: every rate is below the 1e307 limit, so nothing is produced.
+    np.testing.assert_array_equal(result.forecast_df["cumulative_bbl"], 0.0)
+    pd.testing.assert_series_equal(
+        result.forecast_df["rate_bbl"],
+        ArpsDeclineCurve().forecast(result, months=3)["rate_bbl"],
     )
 
 
@@ -368,9 +368,8 @@ def test_profile_preserves_subnormal_rates_after_scaling():
     np.testing.assert_allclose(
         result.forecast_df["rate_bbl"], [4e-308, 1e-308], rtol=1e-12, atol=0
     )
-    np.testing.assert_allclose(
-        result.forecast_df["cumulative_bbl"], [4e-308, 5e-308], rtol=1e-12, atol=0
-    )
+    # PRO-106: both rates are below the 1e307 limit, so nothing is produced.
+    np.testing.assert_array_equal(result.forecast_df["cumulative_bbl"], 0.0)
 
 
 @pytest.mark.filterwarnings("error::RuntimeWarning")
@@ -574,9 +573,9 @@ def test_exponential_profile_scales_before_decay_underflows():
     assert result.forecast_df["rate_bbl"].iloc[0] == pytest.approx(
         expected, rel=1e-12, abs=0
     )
-    assert result.forecast_df["cumulative_bbl"].iloc[0] == pytest.approx(
-        expected, rel=1e-12, abs=0
-    )
-    pd.testing.assert_frame_equal(
-        result.forecast_df, ArpsDeclineCurve().forecast(result, months=1)
+    # PRO-106: the rate is below the 1 bbl/month limit, so nothing is produced.
+    assert result.forecast_df["cumulative_bbl"].iloc[0] == 0.0
+    pd.testing.assert_series_equal(
+        result.forecast_df["rate_bbl"],
+        ArpsDeclineCurve().forecast(result, months=1)["rate_bbl"],
     )

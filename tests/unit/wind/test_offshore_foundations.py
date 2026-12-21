@@ -139,6 +139,21 @@ def test_schema_yaml_matches_columns():
     assert [c["name"] for c in tables[SOURCES.name]["columns"]] == list(SOURCE_FIELDS)
 
 
+def test_foundation_catalog_matches_files(raw, data):
+    catalog = yaml.safe_load((ROOT / "data/catalog.yaml").read_text(encoding="utf-8"))
+    schema = yaml.safe_load((DATA.parent / "schema.yaml").read_text(encoding="utf-8"))
+    for module in (catalog["modules"]["wind"], schema):
+        tables = {t["name"]: t for t in module["datasets"]}
+        for path, content, records in (
+            (FARMS, raw[0], data.farms),
+            (SOURCES, raw[1], data.sources),
+        ):
+            table = tables[path.name]
+            assert ROOT / table["path"] == path
+            assert table["row_count"] == len(records)
+            assert table["size_bytes"] == len(content.replace(b"\r\n", b"\n"))
+
+
 def test_summary_counts(data):
     summary = summarize_offshore_foundations(data)
     total = len(data.farms)

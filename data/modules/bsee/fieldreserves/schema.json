@@ -52,7 +52,7 @@
   },
   "units": {
     "appendix": "Identifiers only; no physical quantities",
-    "history": "Oil/gas units not stated in workbook headers; source values retained without conversion",
+    "history": "Oil/BOE: bbl; gas: Mcf (stated on the workbook's Sheet1); source values retained without conversion",
     "production_master": "Oil/condensate: STB; gas: MCF; water unit not stated by source"
   }
 }

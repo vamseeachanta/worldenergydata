@@ -121,10 +121,19 @@ class TerminalLoader:
         """
         # Build source citation
         sourced_fields = self._identify_sourced_fields(row)
+        access_date = date.today()
+        if "verification_status" in row.index:
+            # Seed rows carry field-level provenance (#2345): cite only the
+            # fields the source states, with the date it was opened.
+            verified = self._get_optional_str(row, "verified_fields") or ""
+            sourced_fields = [f for f in verified.split(";") if f]
+            accessed = self._get_optional_str(row, "source_accessed_date")
+            if accessed:
+                access_date = date.fromisoformat(accessed)
         source_citation = SourceCitation(
             source_name=row.get("source", self.source_name),
             source_url=self._get_optional_str(row, "source_url"),
-            access_date=date.today(),
+            access_date=access_date,
             fields_sourced=sourced_fields,
             reliability=self._parse_reliability(row.get("data_confidence", "medium")),
         )
@@ -147,6 +156,7 @@ class TerminalLoader:
 
         # Create LNGTerminal instance
         terminal = LNGTerminal(
+            terminal_id=self._get_optional_str(row, "terminal_id") or "",
             terminal_name=self._get_required_str(row, "terminal_name"),
             country=self._get_required_str(row, "country"),
             latitude=self._get_optional_float(row, "latitude"),

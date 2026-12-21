@@ -14,8 +14,11 @@ Provides validation for:
 """
 
 import logging
+import math
 import re
 from datetime import datetime
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -57,6 +60,22 @@ US_STATE_CODES = {
 
 # Major oil and gas producing states
 MAJOR_OG_STATES = {"TX", "OK", "LA", "NM", "CO", "ND", "WY", "PA", "WV", "OH", "KS"}
+
+
+def _finite(value: Any) -> float:
+    """Convert to float; NaN and infinity would pass or confuse range checks."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("expected a finite number")
+    return number
+
+
+def _whole_years(value: Any) -> int:
+    """Convert to int without dropping a fraction: 5.7 years is not 5 years."""
+    years = int(value)
+    if isinstance(value, (float, Decimal, Fraction)) and years != value:
+        raise ValueError("expected whole years")
+    return years
 
 
 class LandmanDataValidator:
@@ -233,8 +252,8 @@ class LandmanDataValidator:
             return False, "Mineral interest percentage is required"
 
         try:
-            value = float(interest_percentage)
-        except (ValueError, TypeError):
+            value = _finite(interest_percentage)
+        except (ValueError, TypeError, OverflowError):
             return (
                 False,
                 f"Invalid numeric value for mineral interest: {interest_percentage}",
@@ -268,8 +287,8 @@ class LandmanDataValidator:
             return False, "Royalty rate is required"
 
         try:
-            value = float(royalty_rate)
-        except (ValueError, TypeError):
+            value = _finite(royalty_rate)
+        except (ValueError, TypeError, OverflowError):
             return False, f"Invalid numeric value for royalty rate: {royalty_rate}"
 
         # Handle both decimal (0.125) and percentage (12.5) formats
@@ -379,8 +398,8 @@ class LandmanDataValidator:
             return True, None  # Optional
 
         try:
-            primary = int(primary_term_years)
-        except (ValueError, TypeError):
+            primary = _whole_years(primary_term_years)
+        except (ValueError, TypeError, OverflowError):
             return False, f"Invalid primary term value: {primary_term_years}"
 
         if primary < 1:
@@ -391,7 +410,7 @@ class LandmanDataValidator:
 
         if secondary_term_years is not None:
             try:
-                secondary = int(secondary_term_years)
+                secondary = _whole_years(secondary_term_years)
                 if secondary < 0:
                     return False, "Secondary term cannot be negative"
                 if secondary > 99:
@@ -399,7 +418,7 @@ class LandmanDataValidator:
                         False,
                         f"Secondary term {secondary} years seems unusually long",
                     )
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return False, f"Invalid secondary term value: {secondary_term_years}"
 
         return True, None
@@ -418,8 +437,8 @@ class LandmanDataValidator:
             return True, None  # Optional
 
         try:
-            value = float(acreage)
-        except (ValueError, TypeError):
+            value = _finite(acreage)
+        except (ValueError, TypeError, OverflowError):
             return False, f"Invalid acreage value: {acreage}"
 
         if value <= 0:

@@ -19,9 +19,25 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+import math
+
 import numpy as np
 
 from worldenergydata.common.finance import discounted_cash_flows
+
+
+def _require_finite_values(name: str, values) -> None:
+    """Refuse a missing (NaN) or infinite entry instead of dropping it."""
+    array = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(array)):
+        index = int(np.flatnonzero(~np.isfinite(array))[0])
+        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+
+
+def _require_nonnegative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -79,6 +95,13 @@ class CashFlowSchedule:
                 raise ValueError(
                     "emission_tco2_per_period must have the same length as years"
                 )
+            _require_finite_values(
+                "emission_tco2_per_period", self.emission_tco2_per_period
+            )
+        # A missing amount is not a zero: NPV would carry NaN, and MIRR would
+        # drop the period from both sums and report a finite rate.
+        for name in ("capex", "revenue", "opex", "carbon_cost"):
+            _require_finite_values(name, getattr(self, name))
 
 
 @dataclass
@@ -204,7 +227,7 @@ def calculate_mirr(
     Raises
     ------
     ValueError
-        If there are no negative net cash flows in the schedule.
+        If the schedule has fewer than two periods or no negative net cash flow.
     """
     capex = np.asarray(schedule.capex, dtype=float)
     revenue = np.asarray(schedule.revenue, dtype=float)
@@ -213,6 +236,8 @@ def calculate_mirr(
 
     net_cf = revenue - opex - capex - carbon
     n = len(net_cf) - 1  # number of periods (t=0..n)
+    if n < 1:
+        raise ValueError("MIRR requires at least two cash flows in the schedule.")
 
     neg_mask = net_cf < 0
     pos_mask = net_cf >= 0
@@ -289,8 +314,32 @@ def build_cash_flow_schedule(
     -------
     CashFlowSchedule
         With ``emission_tco2_per_period`` populated.
+
+    Raises
+    ------
+    ValueError
+        If an input is missing (NaN) or infinite, or if production, the opex
+        rate, the carbon price or an emission intensity is negative.
     """
     prod = np.asarray(production_boe_per_year, dtype=float)
+    _require_finite_values("production_boe_per_year", prod)
+    if np.any(prod < 0):
+        index = int(np.flatnonzero(prod < 0)[0])
+        raise ValueError(
+            f"production_boe_per_year[{index}] must be nonnegative, got {prod[index]}"
+        )
+    # A price can be negative (signed), but it cannot be missing.
+    if not math.isfinite(oil_price_usd_per_boe):
+        raise ValueError(
+            f"oil_price_usd_per_boe must be finite, got {oil_price_usd_per_boe}"
+        )
+    for name, value in (
+        ("opex_usd_per_boe", opex_usd_per_boe),
+        ("carbon_cost_usd_per_tonne", carbon_cost_usd_per_tonne),
+        ("scope1_tco2_per_boe", scope1_tco2_per_boe),
+        ("scope2_tco2_per_boe", scope2_tco2_per_boe),
+    ):
+        _require_nonnegative(name, value)
     emission_intensity = scope1_tco2_per_boe + scope2_tco2_per_boe
 
     revenue = prod * oil_price_usd_per_boe

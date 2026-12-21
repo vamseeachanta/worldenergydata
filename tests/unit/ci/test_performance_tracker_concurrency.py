@@ -20,6 +20,7 @@ def _child_environment():
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "PYTEST_ADDOPTS"):
         env.pop(key, None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(
         [str(REPO_ROOT / "src"), env.get("PYTHONPATH", "")]
     )
@@ -37,11 +38,15 @@ def _run_session(tmp_path, *args):
         encoding="utf-8",
     )
     run_temp = tmp_path / "run-temp"
+    # These disposable projects only need the repository hook and, for
+    # the multi-worker case, xdist. Keep the controller and workers alike.
+    plugins = ["-p", "xdist.plugin"] if "-n" in args else []
     result = subprocess.run(
         [
             sys.executable,
             "-m",
             "pytest",
+            *plugins,
             "-c",
             "pytest.ini",
             "-q",
@@ -66,6 +71,7 @@ def _record_count(path):
         return conn.execute("SELECT COUNT(*) FROM test_executions").fetchone()[0]
 
 
+@pytest.mark.slow
 def test_default_session_database_is_temporary(tmp_path):
     case, run_temp = _run_session(tmp_path)
     assert not list(case.glob(".test_performance.db*"))
@@ -74,6 +80,7 @@ def test_default_session_database_is_temporary(tmp_path):
     assert sum(_record_count(path) for path in databases) == 4
 
 
+@pytest.mark.slow
 def test_xdist_workers_use_separate_temporary_databases(tmp_path):
     pytest.importorskip("xdist", reason="Two-worker integration requires pytest-xdist")
     case, run_temp = _run_session(tmp_path, "-n", "2", "--dist=each")
@@ -84,6 +91,7 @@ def test_xdist_workers_use_separate_temporary_databases(tmp_path):
     assert sorted(_record_count(path) for path in databases) == [4, 4]
 
 
+@pytest.mark.slow
 def test_explicit_database_path_is_preserved(tmp_path):
     case, run_temp = _run_session(tmp_path, "--performance-db-path=chosen.db")
     assert _record_count(case / "chosen.db") == 4
@@ -162,3 +170,25 @@ def test_two_process_trackers_preserve_every_record(tmp_path):
         ).fetchall()
     assert {name for name, _ in name_counts} == expected_names
     assert all(count == 1 for _, count in name_counts)
+
+
+@pytest.mark.slow
+def test_passing_session_reports_before_temporary_database_cleanup(tmp_path):
+    """The default failed-only retention removes the whole base on success."""
+    case = tmp_path / "case"
+    case.mkdir()
+    shutil.copyfile(REPO_ROOT / "tests/conftest.py", case / "conftest.py")
+    (case / "requires_fdas_v30.txt").touch()
+    (case / "pytest.ini").write_text("[pytest]\ntmp_path_retention_policy = failed\n")
+    (case / "test_sample.py").write_text("def test_sample(): pass\n")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        cwd=case,
+        env={**_child_environment(), "TMPDIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Total Tests: 1" in result.stdout
+    assert not list(tmp_path.rglob(".test_performance.db"))

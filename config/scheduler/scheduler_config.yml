@@ -30,6 +30,17 @@ jobs:
     # Monthly pull of every public HSE source in config/hse/monthly_sources.yml
     # (raw files and manifests live on external storage, not in git).
 
+  - name: boem_lease_refresh
+    interval: monthly
+    day: 3
+    time: "03:45"
+    enabled: true
+    output_dir: data/modules/bsee/boem_lease_raw
+    # Monthly pull of the four BOEM raw lease archives behind
+    # worldenergydata.bsee.boem_lease_history.lease_history (#1927).
+    # Validated before writing; each run is a timestamped folder with a
+    # manifest. About 12 MB per run; raw files stay out of git.
+
   - name: sodir_refresh
     interval: daily
     time: "03:00"
@@ -42,8 +53,10 @@ jobs:
     time: "04:00"
     enabled: true
     output_dir: data/modules/eia
-    # EIA_API_KEY is required; see docs/ops/eia-authentication.md.
-    # A non-blank api_key setting overrides the environment variable.
+    # Without EIA_API_KEY the job reads the same feeds from EIA's open bulk
+    # files; see docs/ops/eia-authentication.md. A non-blank api_key setting
+    # overrides the environment variable.
+    bulk_without_key: true
 
   - name: metocean_refresh
     interval: daily
@@ -95,6 +108,9 @@ jobs:
     fixture_output_dir: packages/worldenergydata-spain/src/worldenergydata/spain/data/cores
     density_registry_path: packages/worldenergydata-spain/src/worldenergydata/spain/data/cores/crude_density_factors.json
     allow_default_density: false
+    # Store unknown barrels for the registry's source_gap_fields (Albatros);
+    # any other field without an accepted factor still stops the refresh.
+    unknown_for_source_gaps: true
 
 monitoring:
   log_dir: logs/scheduler/

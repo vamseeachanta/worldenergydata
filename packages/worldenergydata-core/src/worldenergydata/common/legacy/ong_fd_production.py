@@ -70,6 +70,12 @@ def prepare_field_production(
     field_production_df: pd.DataFrame = pd.DataFrame()
     field_production_df["PRODUCTION_DATETIME"] = df_temp["PRODUCTION_DATETIME"].copy()
     field_production_df[df_column_label] = df_temp["MON_O_PROD_VOL"].copy()
+    # One row per month on each side, so the outer merge cannot fan out.
+    # Rows sharing a month are summed; dropping duplicate (month, volume) rows
+    # lost one of two equal volumes and the fan-out repeated earlier columns.
+    field_production_df = field_production_df.groupby(
+        "PRODUCTION_DATETIME", as_index=False, sort=True
+    )[df_column_label].sum(min_count=1)
 
     output_data_field_production_df = pd.merge(
         left=output_data_field_production_df,
@@ -77,11 +83,11 @@ def prepare_field_production(
         how="outer",
         left_on="PRODUCTION_DATETIME",
         right_on="PRODUCTION_DATETIME",
+        validate="one_to_one",
     )
     output_data_field_production_df.sort_values(
         by=["PRODUCTION_DATETIME"], inplace=True
     )
-    output_data_field_production_df.drop_duplicates(inplace=True)
 
     return output_data_field_production_df
 

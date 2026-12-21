@@ -90,10 +90,18 @@ def read_datavic_evidence(raw: bytes, metadata: Mapping) -> DataVicEvidence:
         raise DataVicInputError("query_url must have a valid port") from exc
     retrieved_text = metadata["retrieved_at_utc"]
     # Check the written offset: fromisoformat can discard fractional offsets.
-    if not re.search(r"(?:Z|[+-]00(?::?00){0,2}(?:[.,]0+)?)$", retrieved_text):
+    offset = re.search(r"(?:Z|[+-]00(?::?00){0,2}(?:[.,]0+)?)\Z", retrieved_text)
+    if offset is None:
         raise DataVicInputError("retrieved_at_utc must be timezone-aware UTC")
+    # Python 3.10 requires a colon in the offset and 3 or 6 fractional
+    # digits. Normalize only for validation, retaining the original evidence.
+    local = re.sub(
+        r"[.,]([0-9]+)\Z",
+        lambda match: "." + match[1][:6].ljust(6, "0"),
+        retrieved_text[: offset.start()],
+    )
     try:
-        retrieved = datetime.fromisoformat(retrieved_text.replace("Z", "+00:00"))
+        retrieved = datetime.fromisoformat(local + "+00:00")
     except ValueError as exc:
         raise DataVicInputError("retrieved_at_utc must be timezone-aware UTC") from exc
     if retrieved.tzinfo is None or retrieved.utcoffset() != timedelta(0):

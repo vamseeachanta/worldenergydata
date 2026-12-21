@@ -54,16 +54,64 @@ def _scheduler_job_names() -> set[str]:
     return {j["name"] for j in jobs if isinstance(j, dict) and "name" in j}
 
 
-def _module_index_scheduler_wired() -> set[str]:
-    """Extract module IDs from the scheduler table rows in MODULE_INDEX.md."""
+def _index_section(title: str) -> str:
     text = _MODULE_INDEX.read_text()
     section = re.search(
-        r"## Scheduler Status.*?(?=^##|\Z)", text, re.DOTALL | re.MULTILINE
+        rf"^## {re.escape(title)}.*?(?=^## |\Z)", text, re.DOTALL | re.MULTILINE
     )
-    if not section:
-        return set()
-    # Match rows like: | `bsee` | ... |
-    return set(re.findall(r"\|\s+`(\w+)`\s+\|", section.group()))
+    return section.group() if section else ""
+
+
+def _table_rows(section: str) -> list[list[str]]:
+    """Return the cells of every Markdown table row whose header starts with Module."""
+    rows, in_table = [], False
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            in_table = False
+            continue
+        cells = [c.strip().strip("`") for c in stripped.strip("|").split("|")]
+        if cells and cells[0].lower() == "module":
+            in_table = True
+        elif in_table and not set(cells[0]) <= set("-: "):
+            rows.append(cells)
+    return rows
+
+
+def _module_index_scheduler_rows() -> dict[str, tuple[str, bool]]:
+    """Map each job in the MODULE_INDEX.md scheduler table to (owning module, enabled)."""
+    rows = {}
+    for cells in _table_rows(_index_section("Scheduler Status")):
+        module, job, enabled = cells[0], cells[1], cells[2].lower()
+        assert enabled in {"yes", "no"}, f"Enabled cell for {job} must be yes or no"
+        rows[job] = (module, enabled == "yes")
+    return rows
+
+
+def _module_index_modules() -> set[str]:
+    """Module names in the first column of every Module table in MODULE_INDEX.md."""
+    return {cells[0] for cells in _table_rows(_MODULE_INDEX.read_text())}
+
+
+def _source_packages() -> set[str]:
+    """Top-level worldenergydata subpackages that hold Python code."""
+    bases = [_REPO / "src" / "worldenergydata"]
+    bases += sorted((_REPO / "packages").glob("*/src/worldenergydata"))
+    names = set()
+    for base in bases:
+        for child in base.iterdir():
+            if (
+                child.is_dir()
+                and child.name.isidentifier()
+                and not child.name.startswith(("_", "."))
+                and any(child.rglob("*.py"))
+            ):
+                names.add(child.name)
+    return names
+
+
+# Manifest rows that name a data module under data/modules/ rather than a package.
+_DATASET_ONLY_MANIFEST_IDS = {"frontier_basins"}
 
 
 # ---------------------------------------------------------------------------
@@ -124,31 +172,70 @@ class TestManifestSchemaComplete:
 class TestSchedulerIndexMatchesConfig:
     """MODULE_INDEX.md scheduler table must match scheduler_config.yml."""
 
-    def test_scheduler_config_wired_modules_in_index(self):
-        scheduler_jobs = _scheduler_job_names()
-        # Map job name → module id prefix (e.g. bsee_refresh → bsee)
-        job_module_ids = {j.replace("_refresh", "") for j in scheduler_jobs}
-        index_wired = _module_index_scheduler_wired()
-        not_in_index = job_module_ids - index_wired
-        assert not not_in_index, (
-            f"Scheduler jobs present in scheduler_config.yml but module IDs "
-            f"not found in MODULE_INDEX.md scheduler table: {not_in_index}"
+    def test_index_lists_every_job_with_its_enabled_flag(self):
+        cfg_jobs = {
+            j["name"]: j.get("enabled") is True
+            for j in _load_scheduler_config().get("jobs", [])
+        }
+        index_rows = _module_index_scheduler_rows()
+        assert set(index_rows) == set(cfg_jobs), (
+            "MODULE_INDEX.md scheduler table and scheduler_config.yml list "
+            f"different jobs: {set(index_rows) ^ set(cfg_jobs)}"
         )
+        wrong = {
+            job: (index_rows[job][1], enabled)
+            for job, enabled in cfg_jobs.items()
+            if index_rows[job][1] != enabled
+        }
+        assert not wrong, f"Enabled flag differs (index, config): {wrong}"
+
+    def test_scheduler_owners_are_packages(self):
+        owners = {module for module, _ in _module_index_scheduler_rows().values()}
+        not_packages = owners - _source_packages()
+        assert (
+            not not_packages
+        ), f"Scheduler table names owners that are not packages: {not_packages}"
 
     def test_manifest_scheduler_matches_config(self):
-        scheduler_jobs = _scheduler_job_names()
-        job_module_ids = {j.replace("_refresh", "") for j in scheduler_jobs}
+        enabled_owners = {
+            module
+            for module, enabled in _module_index_scheduler_rows().values()
+            if enabled
+        }
         data = _load_manifest()
+        manifest_ids = {m["id"] for m in data.get("modules", [])}
         manifest_wired = {
             m["id"] for m in data.get("modules", []) if m.get("in_scheduler") is True
         }
-        # Every manifest-wired module should have a job in scheduler_config
-        stale_claims = manifest_wired - job_module_ids
-        # We allow manifest to claim 'wired' only for modules that have a job
-        assert not stale_claims, (
-            f"Manifest has in_scheduler: true for modules with no corresponding "
-            f"job in scheduler_config.yml: {stale_claims}"
+        expected = enabled_owners & manifest_ids
+        assert manifest_wired == expected, (
+            "module-manifest.yaml in_scheduler must be true exactly for modules that "
+            f"own an enabled job: claimed {sorted(manifest_wired - expected)}, "
+            f"missing {sorted(expected - manifest_wired)}"
         )
+
+
+class TestIndexCoversSourcePackages:
+    """Every source package is in MODULE_INDEX.md, and every indexed name is a package."""
+
+    def test_every_source_package_is_indexed(self):
+        missing = _source_packages() - _module_index_modules()
+        assert not missing, f"Source packages not in MODULE_INDEX.md: {sorted(missing)}"
+
+    def test_every_indexed_module_is_a_package(self):
+        not_packages = _module_index_modules() - _source_packages()
+        assert (
+            not not_packages
+        ), f"MODULE_INDEX.md lists names that are not packages: {sorted(not_packages)}"
+
+    def test_manifest_ids_are_indexed_packages(self):
+        ids = {m["id"] for m in _load_manifest().get("modules", [])}
+        stray = ids - _DATASET_ONLY_MANIFEST_IDS - _module_index_modules()
+        assert not stray, f"Manifest ids missing from MODULE_INDEX.md: {sorted(stray)}"
+        not_packages = ids - _DATASET_ONLY_MANIFEST_IDS - _source_packages()
+        assert (
+            not not_packages
+        ), f"Manifest ids that are not packages: {sorted(not_packages)}"
 
 
 class TestCliInfoListsAllRegisteredSubapps:

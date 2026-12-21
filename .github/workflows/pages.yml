@@ -41,28 +41,29 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Serialize publications, keeping pending deployments in order.
+  queue: max
 
 jobs:
   build:
+    timeout-minutes: 15
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           github.event.pull_request.head.repo.full_name == github.repository) &&
           fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           # Need the previous commit so we can diff which domains changed.
           fetch-depth: 2
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Decide build scope (per-domain vs. full rebuild)
         id: scope
@@ -81,7 +82,7 @@ jobs:
         # Scope is computed from BEFORE to the current revision, so only a tree
         # built at BEFORE is a valid seed. Never restore a prefix-matched cache.
         if: steps.scope.outputs.full != 'true'
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: public
           key: pages-public-v2-${{ github.event.before }}
@@ -106,16 +107,20 @@ jobs:
 
       - name: Save built tree to cache
         # Versioned keys exclude trees produced by the previous unsafe policy.
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: public
           key: pages-public-v2-${{ github.sha }}
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: public
 
   deploy:
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
@@ -125,5 +130,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v5
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         id: deployment

@@ -1,0 +1,9 @@
+{
+  "schema": "worldenergydata.underwriting.evidence-extract/1",
+  "records": [
+    {"record_id": "location-row", "subject": "sample-asset", "label": "Area", "value": "Synthetic area", "unit": "text", "observed_on": "2026-09-30"},
+    {"record_id": "well-row-a", "subject": "sample-well-a", "label": "Well identifier", "value": "sample-well-a", "unit": "identifier", "observed_on": "2026-09-30"},
+    {"record_id": "well-row-b", "subject": "sample-well-b", "label": "Well identifier", "value": "sample-well-b", "unit": "identifier", "observed_on": "2026-09-30"},
+    {"record_id": "production-row:2026-09", "subject": "sample-lease", "label": "Monthly oil volume", "value": 12, "unit": "bbl", "observed_on": "2026-09-30"}
+  ]
+}

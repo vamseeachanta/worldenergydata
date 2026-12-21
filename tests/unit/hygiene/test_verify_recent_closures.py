@@ -7,7 +7,10 @@ No test makes live ``gh`` calls. Symlink expectations follow issue #368's
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -15,14 +18,21 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "hygiene"))
 
 from verify_recent_closures import (  # noqa: E402
+    COMMENT_MARKER,
     DEFAULT_SINCE_DAYS,
     IssueRef,
     analyze_issue,
+    cli_words,
+    extract_cli_claims,
     extract_referenced_paths,
     fetch_recent_closed_issues,
     find_checked_acceptance_boxes,
     find_unchecked_acceptance_boxes,
+    finding_digest,
+    make_cli_checker,
     make_repo_path_checker,
+    post_drift_comments,
+    render_issue_comment,
     render_report,
 )
 
@@ -522,12 +532,274 @@ def test_render_report_clean_and_drifted():
 def test_fetch_recent_closed_issues_with_injected_runner():
     payload = (
         '[{"number": 10, "title": "t", "body": "- [ ] x", '
-        '"closedAt": "2026-06-01T00:00:00Z", "url": "http://x/10"}]'
+        '"closed_at": "2026-06-01T00:00:00Z", "html_url": "http://x/10"}]'
     )
-    issues = fetch_recent_closed_issues("o/r", 30, 40, runner=lambda cmd: payload)
+    calls = []
+
+    def runner(cmd):
+        calls.append(cmd)
+        return payload
+
+    issues = fetch_recent_closed_issues(
+        "o/r", 30, 40, runner=runner, now=datetime(2026, 6, 20, tzinfo=timezone.utc)
+    )
     assert len(issues) == 1
     assert issues[0].number == 10
     assert issues[0].body == "- [ ] x"
+    assert issues[0].url == "http://x/10"
+    # REST endpoint named in the issue, not the GraphQL-backed ``gh issue list``.
+    assert calls[0][:5] == ["gh", "api", "-X", "GET", "repos/o/r/issues"]
+    assert "state=closed" in calls[0]
+    assert "since=2026-05-21T00:00:00Z" in calls[0]
+
+
+def test_fetch_skips_pull_requests_and_issues_closed_before_window():
+    items = [
+        {
+            "number": 1,
+            "title": "pr",
+            "closed_at": "2026-06-10T00:00:00Z",
+            "pull_request": {"url": "x"},
+        },
+        {"number": 2, "title": "old", "closed_at": "2026-01-01T00:00:00Z"},
+        {"number": 3, "title": "new", "closed_at": "2026-06-10T00:00:00Z"},
+    ]
+    issues = fetch_recent_closed_issues(
+        "o/r",
+        30,
+        40,
+        runner=lambda cmd: json.dumps(items),
+        now=datetime(2026, 6, 20, tzinfo=timezone.utc),
+    )
+    assert [i.number for i in issues] == [3]
+
+
+def test_fetch_pages_until_short_page_and_stops_at_max():
+    def page(n, start):
+        return [
+            {"number": start + k, "title": "t", "closed_at": "2026-06-10T00:00:00Z"}
+            for k in range(n)
+        ]
+
+    pages = {1: page(100, 0), 2: page(5, 100)}
+    seen = []
+
+    def runner(cmd):
+        number = int(next(a for a in cmd if a.startswith("page=")).split("=")[1])
+        seen.append(number)
+        return json.dumps(pages.get(number, []))
+
+    now = datetime(2026, 6, 20, tzinfo=timezone.utc)
+    issues = fetch_recent_closed_issues("o/r", 30, 500, runner=runner, now=now)
+    assert len(issues) == 105 and seen == [1, 2]
+    seen.clear()
+    issues = fetch_recent_closed_issues("o/r", 30, 40, runner=runner, now=now)
+    assert len(issues) == 40 and seen == [1]
+
+
+def test_path_extraction_checks_file_of_node_ids_and_pinned_refs():
+    body = (
+        "`tests/unit/x/test_a.py::TestA::test_b[p-1]` and "
+        "`src/worldenergydata/cli@b1394197a66f` and "
+        "`tests/unit/x/test_a.py::test_c` and "
+        "`src/a/b.py:119-125` and `src/a/c.py:30` and `tests/pytest.ini\\`"
+    )
+    assert extract_referenced_paths(body) == [
+        "tests/unit/x/test_a.py",
+        "src/worldenergydata/cli",
+        "src/a/b.py",
+        "src/a/c.py",
+        "tests/pytest.ini",
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# CLI command claims (--cli)
+# --------------------------------------------------------------------------- #
+
+
+def test_cli_claims_only_from_checkboxes():
+    body = (
+        "Run `worldenergydata bsee refresh` in prose.\n"
+        "- [x] `worldenergydata bsee  production --lease 1` works\n"
+        "- [ ] `worldenergydata fdas npv` and `worldenergydata` respond\n"
+        "- [x] `worldenergydata bsee production` again\n"
+    )
+    assert extract_cli_claims(body) == [
+        "worldenergydata bsee production --lease 1",
+        "worldenergydata fdas npv",
+        "worldenergydata",
+        "worldenergydata bsee production",
+    ]
+
+
+@pytest.mark.parametrize(
+    "command,words",
+    [
+        ("worldenergydata", ()),
+        ("worldenergydata bsee production --lease 1", ("bsee", "production")),
+        ("worldenergydata fdas calculate-mirr", ("fdas", "calculate-mirr")),
+        # Positional arguments end the command path (docs/CLI.md examples).
+        ("worldenergydata fdas classify 5000", ("fdas", "classify")),
+        ("worldenergydata bsee lease-history MC 252", ("bsee", "lease-history")),
+        ("worldenergydata a b c d", ("a", "b", "c")),
+        # Shell metacharacters make the claim invalid; nothing is run.
+        ("worldenergydata bsee; rm -rf x", None),
+        ("worldenergydata $(id)", None),
+        ("worldenergydata bsee x|y", None),
+        ("other bsee", None),
+    ],
+)
+def test_cli_words_keeps_the_command_path_and_drops_arguments(command, words):
+    assert cli_words(command) == words
+
+
+def test_cli_claims_checked_with_injected_checker():
+    issue = IssueRef(
+        number=5,
+        title="cli",
+        body=(
+            "- [x] `worldenergydata good` works\n"
+            "- [x] `worldenergydata bad --flag` works\n"
+            "- [x] `worldenergydata x|y` works\n"
+        ),
+    )
+    calls = []
+
+    def checker(words):
+        calls.append(words)
+        return "ok" if words == ("good",) else "failed"
+
+    finding = analyze_issue(issue, lambda p: True, cli_checker=checker)
+    assert calls == [("good",), ("bad",)]
+    assert finding.cli_results == (
+        ("worldenergydata good", "ok"),
+        ("worldenergydata bad --flag", "failed"),
+        ("worldenergydata x|y", "invalid_claim"),
+    )
+    assert finding.has_drift
+    clean = analyze_issue(
+        IssueRef(1, "t", "- [x] `worldenergydata good` works"),
+        lambda p: True,
+        cli_checker=checker,
+    )
+    assert not clean.has_drift
+    # Without --cli the claim is not examined at all.
+    assert analyze_issue(issue, lambda p: True).cli_results == ()
+
+
+def test_make_cli_checker_runs_help_without_shell_and_caches():
+    calls = []
+
+    def runner(cmd):
+        calls.append(list(cmd))
+        return 0 if cmd[1] == "ok" else 2
+
+    check = make_cli_checker(executable="/bin/wed", runner=runner)
+    assert check(("ok",)) == "ok"
+    assert check(("ok",)) == "ok"
+    assert check(("nope", "sub")) == "failed"
+    assert calls == [
+        ["/bin/wed", "ok", "--help"],
+        ["/bin/wed", "nope", "sub", "--help"],
+    ]
+
+
+def test_make_cli_checker_timeout_fails_and_missing_executable_is_unverified(
+    monkeypatch,
+):
+    import verify_recent_closures as verifier
+
+    def slow(cmd):
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    assert make_cli_checker(executable="/bin/wed", runner=slow)(("x",)) == "failed"
+    monkeypatch.setattr(verifier.shutil, "which", lambda name: None)
+    assert make_cli_checker(runner=lambda cmd: 0)(("x",)) == "unverified"
+
+
+def test_cli_results_render_in_report():
+    from verify_recent_closures import IssueFinding
+
+    report = render_report(
+        [IssueFinding(3, "t", "", cli_results=(("worldenergydata x", "failed"),))],
+        owner_repo="o/r",
+        since_days=30,
+        scanned=1,
+        today="2026-12-19",
+    )
+    assert "CLI command claims" in report
+    assert "`worldenergydata x`: failed" in report
+
+
+# --------------------------------------------------------------------------- #
+# Drift comments (--comment)
+# --------------------------------------------------------------------------- #
+
+
+def _drifted(number=9):
+    from verify_recent_closures import IssueFinding
+
+    return IssueFinding(number, "t", "", missing_paths=("scripts/ghost.py",))
+
+
+def test_comment_posted_once_then_unchanged():
+    finding = _drifted()
+    posts = []
+    existing: list[dict] = [{"body": "unrelated"}]
+
+    def runner(cmd):
+        if "POST" in cmd:
+            body = next(a for a in cmd if a.startswith("body="))[5:]
+            posts.append((cmd[4], body))
+            existing.append({"body": body})
+            return "{}"
+        return json.dumps(existing)
+
+    clean = _drifted(10).__class__(10, "clean", "")
+    assert post_drift_comments([finding, clean], "o/r", runner=runner) == [
+        (9, "posted")
+    ]
+    assert posts[0][0] == "repos/o/r/issues/9/comments"
+    assert "scripts/ghost.py" in posts[0][1]
+    assert posts[0][1].startswith(
+        f"{COMMENT_MARKER} sha256={finding_digest(finding)} -->"
+    )
+    assert post_drift_comments([finding], "o/r", runner=runner) == [(9, "unchanged")]
+    assert len(posts) == 1
+
+
+def test_comment_reposted_when_findings_change():
+    from verify_recent_closures import IssueFinding
+
+    old = render_issue_comment(_drifted(), today="2026-12-01")
+    changed = IssueFinding(9, "t", "", missing_paths=("scripts/other.py",))
+    posts = []
+
+    def runner(cmd):
+        if "POST" in cmd:
+            posts.append(cmd)
+            return "{}"
+        return json.dumps([{"body": old}])
+
+    assert post_drift_comments([changed], "o/r", runner=runner) == [(9, "posted")]
+    assert all("reopen" not in " ".join(c[:5]) for c in posts)
+
+
+def test_main_without_comment_never_writes(monkeypatch, tmp_path: Path):
+    import verify_recent_closures as verifier
+
+    monkeypatch.setattr(
+        verifier,
+        "fetch_recent_closed_issues",
+        lambda *args: [IssueRef(1, "t", "- [ ] open box")],
+    )
+
+    def boom(*args, **kwargs):
+        raise AssertionError("comments must be opt-in")
+
+    monkeypatch.setattr(verifier, "post_drift_comments", boom)
+    assert verifier.main(["--repo-root", str(tmp_path), "--no-report"]) == 1
 
 
 def test_fetch_handles_empty_output():

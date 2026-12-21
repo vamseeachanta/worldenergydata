@@ -31,7 +31,6 @@ except ImportError:
 # Reference data (public domain)
 _AREA = "Keathley Canyon (KC), Ultra-deepwater Gulf of Mexico"
 _BLOCKS = "KC 785, KC 828, KC 829, KC 830, KC 871, KC 872"
-_WATER_DEPTH_FT = 6_800
 _FORMATION = "Lower Tertiary / Wilcox"
 _HOST_FACILITY = "Lucius Spar (LLOG operated)"
 
@@ -116,7 +115,7 @@ class BuckskinReport:
             self._head(),
             self._header(now),
             '<div class="content">',
-            self._executive_summary(inv, prod),
+            self._executive_summary(inv, prod, wells_df),
             self._boem_lease_section(boem_df),
             self._production_section(prod),
             self._production_chart_section(),
@@ -170,13 +169,17 @@ class BuckskinReport:
     # -- Executive Summary -------------------------------------------------
 
     @staticmethod
-    def _executive_summary(inv: dict[str, Any], prod: dict[str, Any]) -> str:
+    def _executive_summary(
+        inv: dict[str, Any], prod: dict[str, Any], wells: pd.DataFrame
+    ) -> str:
         return (
             '<div class="section"><h2>Executive Summary</h2>\n'
             '<div class="stats-grid">\n'
             + _card("Total Wells", f"{inv['total_wells']}", "")
-            + _card("Avg Water Depth", f"{_WATER_DEPTH_FT:,}", "ft")
-            + _card("Cumulative Oil", f"{prod['cumulative_oil_mmbbl']:,.2f}", "MMBBL")
+            + _water_depth_card(wells)
+            + _card_value(
+                "Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL"
+            )
             + _card("Producing Wells", f"{prod['producing_well_count']}", "")
             + "</div></div>"
         )
@@ -190,21 +193,25 @@ class BuckskinReport:
         for bn in sorted(per_block):
             b = per_block[bn]
             rows += (
-                f"<tr><td>KC {bn}</td><td>{b['oil_bbl']*1e-6:,.3f}</td>"
-                f"<td>{b['gas_mcf']*1e-6:,.3f}</td>"
-                f"<td>{b['water_bbl']*1e-6:,.3f}</td></tr>\n"
+                f"<tr><td>KC {bn}</td><td>{_fmt(b['oil_bbl'], ',.3f', 1e-6)}</td>"
+                f"<td>{_fmt(b['gas_mcf'], ',.3f', 1e-6)}</td>"
+                f"<td>{_fmt(b['water_bbl'], ',.3f', 1e-6)}</td></tr>\n"
             )
+        peak = prod["peak_oil_rate_bopd"]
+        peak_text = _NOT_REPORTED if peak is None else f"~{peak:,.0f} bopd"
         return (
             '<div class="section"><h2>Production Summary</h2>\n'
             '<div class="stats-grid">\n'
-            + _card("Cumulative Oil", f"{prod['cumulative_oil_mmbbl']:,.2f}", "MMBBL")
-            + _card("Cumulative Gas", f"{prod['cumulative_gas_bcf']:,.2f}", "BCF")
-            + _card(
-                "Cumulative Water", f"{prod['cumulative_water_mmbbl']:,.2f}", "MMBBL"
+            + _card_value(
+                "Cumulative Oil", prod["cumulative_oil_mmbbl"], ",.2f", "MMBBL"
+            )
+            + _card_value("Cumulative Gas", prod["cumulative_gas_bcf"], ",.2f", "BCF")
+            + _card_value(
+                "Cumulative Water", prod["cumulative_water_mmbbl"], ",.2f", "MMBBL"
             )
             + "</div>\n"
             + '<div class="data-note"><strong>Peak Annual Rate:</strong> '
-            + f"~{prod['peak_oil_rate_bopd']:,.0f} bopd</div>\n"
+            + f"{peak_text}</div>\n"
             + "<table><thead><tr><th>Block</th><th>Oil (MMBBL)</th>"
             + "<th>Gas (BCF)</th><th>Water (MMBBL)</th></tr></thead><tbody>\n"
             + rows
@@ -242,10 +249,11 @@ class BuckskinReport:
         if water_col:
             agg_spec["water"] = (water_col, "sum")
         annual = df.groupby(year_col).agg(**agg_spec).reset_index()
+        # An absent volume column is not reported (NaN), never zero volume.
         if "gas" not in annual.columns:
-            annual["gas"] = 0
+            annual["gas"] = float("nan")
         if "water" not in annual.columns:
-            annual["water"] = 0
+            annual["water"] = float("nan")
         years = annual[year_col].tolist()
 
         if _HAS_PLOTLY:
@@ -273,8 +281,8 @@ class BuckskinReport:
             nm = esc(str(r.get(nc, "N/A"))) if nc else "N/A"
             wt = esc(_type_label(r.get(tc, ""))) if tc else "N/A"
             blk = esc(f"KC {r.get(bc, '')}") if bc else "N/A"
-            d = r.get(dc, 0) if dc else 0
-            ds = f"{float(d):,.0f}" if pd.notna(d) else "N/A"
+            d = r.get(dc) if dc else None
+            ds = f"{float(d):,.0f}" if d is not None and pd.notna(d) else "N/A"
             sp = esc(_fmt_date(r.get(sc))) if sc else "N/A"
             rows += (
                 f"<tr><td>{api}</td><td>{nm}</td><td>{wt}</td>"
@@ -552,11 +560,44 @@ def _col(df: pd.DataFrame, candidates: list[str]) -> str | None:
     return None
 
 
+_NOT_REPORTED = "not reported"
+
+
+def _fmt(value: Any, spec: str, scale: float = 1.0) -> str:
+    """Format a volume; None/NaN (not reported) never reads as zero."""
+    if value is None or pd.isna(value):
+        return _NOT_REPORTED
+    return format(float(value) * scale, spec)
+
+
+def _water_depth_card(wells: pd.DataFrame) -> str:
+    """Mean WATER_DEPTH of the wellbore table, with the wells it covers (PRO-142).
+
+    The card was a constant 6,800 ft labelled "Avg", not derived from any data.
+    """
+    column = _col(wells, ["WATER_DEPTH"]) if not wells.empty else None
+    depths = (
+        pd.to_numeric(wells[column], errors="coerce").dropna()
+        if column
+        else pd.Series(dtype=float)
+    )
+    if depths.empty:
+        return _card("Avg Water Depth", _NOT_REPORTED, "")
+    title = f"Avg Water Depth ({len(depths)} of {len(wells)} wells)"
+    return _card(title, f"{depths.mean():,.0f}", "ft")
+
+
 def _card(title: str, value: str, unit: str) -> str:
     t = html_mod.escape(title)
     v = html_mod.escape(value)
     u = f'<span class="unit">{html_mod.escape(unit)}</span>' if unit else ""
     return f'<div class="stat-card"><h3>{t}</h3><div class="value">{v}{u}</div></div>\n'
+
+
+def _card_value(title: str, value: Any, spec: str, unit: str) -> str:
+    """Stat card whose unit is dropped when the value is not reported."""
+    text = _fmt(value, spec)
+    return _card(title, text, "" if text == _NOT_REPORTED else unit)
 
 
 def _type_label(code: str | None) -> str:
@@ -589,9 +630,14 @@ def _plotly_div(years: list[Any], annual: pd.DataFrame) -> str:
         }
 
     traces = [
-        _trace("oil", "Oil (BBL)", "#2ca02c"),
-        _trace("gas", "Gas (MCF)", "#d62728"),
-        _trace("water", "Water (BBL)", "#1f77b4"),
+        _trace(col, name, color)
+        for col, name, color in (
+            ("oil", "Oil (BBL)", "#2ca02c"),
+            ("gas", "Gas (MCF)", "#d62728"),
+            ("water", "Water (BBL)", "#1f77b4"),
+        )
+        # A stream with no reported volume is left out, not drawn as zero.
+        if annual[col].notna().any()
     ]
     layout = {
         "title": "Annual Production by Year",
@@ -611,9 +657,9 @@ def _plotly_div(years: list[Any], annual: pd.DataFrame) -> str:
 def _fallback_prod_table(years: list[Any], annual: pd.DataFrame) -> str:
     """Return a plain HTML table when Plotly is unavailable."""
     rows = "".join(
-        f"<tr><td>{yr}</td><td>{annual['oil'].iloc[i]:,.0f}</td>"
-        f"<td>{annual['gas'].iloc[i]:,.0f}</td>"
-        f"<td>{annual['water'].iloc[i]:,.0f}</td></tr>\n"
+        f"<tr><td>{yr}</td><td>{_fmt(annual['oil'].iloc[i], ',.0f')}</td>"
+        f"<td>{_fmt(annual['gas'].iloc[i], ',.0f')}</td>"
+        f"<td>{_fmt(annual['water'].iloc[i], ',.0f')}</td></tr>\n"
         for i, yr in enumerate(years)
     )
     return (

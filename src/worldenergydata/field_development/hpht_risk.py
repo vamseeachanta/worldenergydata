@@ -18,6 +18,8 @@ rendered as an exceedance (``pressure_basis == "subsea_system"``).
 
 from __future__ import annotations
 
+import math
+
 # Severity buckets, most-to-least severe.
 OVER_RATING = "over-rating"  # reservoir pressure exceeds equipment rating
 AT_RATING = "at-rating"  # reservoir pressure equals equipment rating
@@ -40,6 +42,10 @@ def classify_hpht(reservoir: dict | None) -> dict | None:
     equip = reservoir.get("equip_rating_psi")
     if hpht_class is None and pressure is None:
         return None
+    # A negative pressure or rating reversed the exceedance; NaN hid it.
+    for name, value in (("pressure_psi", pressure), ("equip_rating_psi", equip)):
+        if value is not None and not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
 
     basis = reservoir.get("pressure_basis") or "reservoir"
     exceedance = None

@@ -1,0 +1,3322 @@
+{
+  "fields": {
+    "anchor": {
+      "leases": [
+        {
+          "area_block": "GC806",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 62.86,
+              "LEASE_DESIG_DATE": "2013-12-02",
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 24.64,
+              "LEASE_DESIG_DATE": "2018-07-13",
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "01500",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TotalEnergies E&P USA, Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2014-10-28",
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "03312",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TEP Anchor, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "03312",
+              "MMS_START_DATE": "2014-07-15",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296732",
+              "owner_name": "TEP Anchor, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 24.64,
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "01500",
+              "MMS_START_DATE": "2003-08-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296731",
+              "owner_name": "TotalEnergies E&P USA, Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 62.86,
+              "LEASE_NUMBER": "G31751",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": "1977-04-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296730",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2008-03-01",
+          "expected_expiration_date": "2018-02-28",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G31751",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2008-07-08",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2013-12-02",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2014-10-28",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2018-07-13",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Cobalt International Energy, L.P.",
+              "operator_num": "02873"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS13",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "GC807",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 62.86,
+              "LEASE_DESIG_DATE": "2014-05-09",
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 24.64,
+              "LEASE_DESIG_DATE": "2018-07-13",
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "01500",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TotalEnergies E&P USA, Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2014-10-28",
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "03312",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TEP Anchor, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 62.86,
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": "1977-04-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296734",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "03312",
+              "MMS_START_DATE": "2014-07-15",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296735",
+              "owner_name": "TEP Anchor, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2020-01-27",
+              "ASGN_EFF_DATE": "2019-11-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 24.64,
+              "LEASE_NUMBER": "G31752",
+              "MMS_COMPANY_NUM": "01500",
+              "MMS_START_DATE": "2003-08-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296733",
+              "owner_name": "TotalEnergies E&P USA, Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2008-03-01",
+          "expected_expiration_date": "2018-02-28",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G31752",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2014-05-09",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2014-06-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2014-10-28",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2018-07-13",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS12",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "big_foot": {
+      "leases": [
+        {
+          "area_block": "WR029",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 60.0,
+              "LEASE_DESIG_DATE": "2011-12-30",
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 27.5,
+              "LEASE_DESIG_DATE": "2007-03-14",
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2026-07-28",
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "03842",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "ME Bigfoot, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 27.5,
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "312242",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "03842",
+              "MMS_START_DATE": "2026-06-26",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "312241",
+              "owner_name": "ME Bigfoot, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2026-07-28",
+              "ASGN_EFF_DATE": "2025-07-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 60.0,
+              "LEASE_NUMBER": "G16942",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": "1977-04-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "312240",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-09-01",
+          "expected_expiration_date": "2006-08-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G16942",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "1996-11-26",
+              "operator_name": "Texaco Exploration and Production Inc.",
+              "operator_num": "00771"
+            },
+            {
+              "designation_date": "2001-04-26",
+              "operator_name": "Texaco Exploration and Production Inc.",
+              "operator_num": "00771"
+            },
+            {
+              "designation_date": "2001-05-01",
+              "operator_name": "Texaco Exploration and Production Inc.",
+              "operator_num": "00771"
+            },
+            {
+              "designation_date": "2002-06-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2005-11-21",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2007-03-14",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2008-08-21",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2011-12-30",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2026-07-28",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Texaco Exploration and Production Inc.",
+              "operator_num": "00771"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "PROD",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "cascade_chinook": {
+      "leases": [
+        {
+          "area_block": "WR206",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2019-03-15",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_DESIG_DATE": "2019-03-15",
+              "LEASE_NUMBER": "G16965",
+              "MMS_COMPANY_NUM": "03575",
+              "OPERATOR_NUM": "02647",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2019-03-15",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_NUMBER": "G16965",
+              "MMS_COMPANY_NUM": "03575",
+              "MMS_START_DATE": "2018-11-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "294407",
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-08-01",
+          "expected_expiration_date": "2006-07-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G16965",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "1998-05-28",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2002-04-25",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2002-05-02",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2007-02-09",
+              "operator_name": "Petrobras America Inc.",
+              "operator_num": "01207"
+            },
+            {
+              "designation_date": "2008-05-06",
+              "operator_name": "Devon Energy Production Company, L.P.",
+              "operator_num": "02421"
+            },
+            {
+              "designation_date": "2010-07-12",
+              "operator_name": "Petrobras America Inc.",
+              "operator_num": "01207"
+            },
+            {
+              "designation_date": "2019-03-15",
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_num": "02647"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR469",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2019-12-03",
+              "ASGN_EFF_DATE": "2019-09-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 33.33,
+              "LEASE_DESIG_DATE": "2019-12-03",
+              "LEASE_NUMBER": "G16997",
+              "MMS_COMPANY_NUM": "02647",
+              "OPERATOR_NUM": "02647",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Murphy Exploration & Production Company - USA",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-12-03",
+              "ASGN_EFF_DATE": "2019-09-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 66.67,
+              "LEASE_DESIG_DATE": "2019-02-15",
+              "LEASE_NUMBER": "G16997",
+              "MMS_COMPANY_NUM": "03575",
+              "OPERATOR_NUM": "02647",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2019-12-03",
+              "ASGN_EFF_DATE": "2019-09-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 66.67,
+              "LEASE_NUMBER": "G16997",
+              "MMS_COMPANY_NUM": "03575",
+              "MMS_START_DATE": "2018-11-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296448",
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-12-03",
+              "ASGN_EFF_DATE": "2019-09-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 33.33,
+              "LEASE_NUMBER": "G16997",
+              "MMS_COMPANY_NUM": "02647",
+              "MMS_START_DATE": "2003-03-03",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "296447",
+              "owner_name": "Murphy Exploration & Production Company - USA",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-08-01",
+          "expected_expiration_date": "2006-07-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G16997",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "1998-05-28",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2001-03-21",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2003-05-12",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2003-06-09",
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            },
+            {
+              "designation_date": "2007-03-13",
+              "operator_name": "Petrobras America Inc.",
+              "operator_num": "01207"
+            },
+            {
+              "designation_date": "2019-02-15",
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_num": "02647"
+            },
+            {
+              "designation_date": "2019-12-03",
+              "operator_name": "Murphy Exploration & Production Company - USA",
+              "operator_num": "02647"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Woodside Energy (GOM) Inc.",
+              "operator_num": "02010"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "jack_st_malo": {
+      "leases": [
+        {
+          "area_block": "WR758",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_DESIG_DATE": "2009-02-23",
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2009-02-23",
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2010-03-05",
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "03058",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "03058",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247810",
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247809",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_NUMBER": "G17015",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247808",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-07-01",
+          "expected_expiration_date": "2006-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G17015",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "1996-11-26",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2004-09-01",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2009-02-23",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2010-03-05",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR759",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_DESIG_DATE": "2011-12-30",
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2005-08-09",
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2010-03-05",
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "03058",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "03058",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247845",
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247844",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_NUMBER": "G17016",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247843",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-07-01",
+          "expected_expiration_date": "2006-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G17016",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "1996-11-26",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2004-09-01",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2005-08-09",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2010-03-05",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2011-12-30",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR634",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_DESIG_DATE": "2011-12-15",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00003",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2003-11-07",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2003-11-12",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00276",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2006-09-25",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "02361",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_DESIG_DATE": "2005-08-22",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2019-02-12",
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "03575",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293921",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293920",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00003",
+              "MMS_START_DATE": "1955-06-13",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293922",
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "03575",
+              "MMS_START_DATE": "2018-11-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293925",
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "02361",
+              "MMS_START_DATE": "2003-10-10",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293924",
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G18745",
+              "MMS_COMPANY_NUM": "00276",
+              "MMS_START_DATE": "2000-03-09",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293923",
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1997-07-01",
+          "expected_expiration_date": "2007-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G18745",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2000-06-08",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-17",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-11-07",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-11-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-12-05",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2004-07-02",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2005-08-22",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2006-09-25",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2011-12-15",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2019-02-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR677",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_DESIG_DATE": "2011-12-15",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00003",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2003-11-07",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2003-11-12",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00276",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2006-09-25",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "02361",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_DESIG_DATE": "2005-08-22",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2019-02-12",
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "03575",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "02361",
+              "MMS_START_DATE": "2003-10-10",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293934",
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00003",
+              "MMS_START_DATE": "1955-06-13",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293932",
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293931",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293930",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "00276",
+              "MMS_START_DATE": "2000-03-09",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293933",
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G18753",
+              "MMS_COMPANY_NUM": "03575",
+              "MMS_START_DATE": "2018-11-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293935",
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1997-07-01",
+          "expected_expiration_date": "2007-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G18753",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2000-06-08",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-10",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-07-17",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2003-11-07",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-11-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-12-05",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2004-07-02",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2005-08-22",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2006-09-25",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2011-12-15",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2019-02-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR802",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_DESIG_DATE": "2011-12-30",
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2005-08-09",
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2010-03-05",
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "03058",
+              "OPERATOR_NUM": "00078",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "03058",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247793",
+              "owner_name": "TEP Jack, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247792",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2010-03-05",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G20394",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "247794",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1998-07-01",
+          "expected_expiration_date": "2008-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G20394",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2004-01-26",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2004-03-26",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2005-08-09",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2006-09-18",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2010-03-05",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2011-12-30",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": null,
+              "operator_name": null,
+              "operator_num": "01777"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR678",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_DESIG_DATE": "2011-12-15",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00003",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_DESIG_DATE": "2003-11-07",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00078",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2003-11-12",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00276",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_DESIG_DATE": "2006-09-26",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "02361",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_DESIG_DATE": "2005-08-22",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_DESIG_DATE": "2019-02-12",
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "03575",
+              "OPERATOR_NUM": "00003",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 12.5,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00078",
+              "MMS_START_DATE": "1977-04-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293942",
+              "owner_name": "Chevron U.S.A. Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 25.0,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "03575",
+              "MMS_START_DATE": "2018-11-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293946",
+              "owner_name": "MP Gulf of Mexico, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 21.5,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293943",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00276",
+              "MMS_START_DATE": "2000-03-09",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293944",
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 1.25,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "02361",
+              "MMS_START_DATE": "2003-10-10",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293945",
+              "owner_name": "Eni Petroleum US LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2019-02-12",
+              "ASGN_EFF_DATE": "2018-12-10",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 38.5,
+              "LEASE_NUMBER": "G21245",
+              "MMS_COMPANY_NUM": "00003",
+              "MMS_START_DATE": "1955-06-13",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293941",
+              "owner_name": "Union Oil Company of California",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1999-07-01",
+          "expected_expiration_date": "2009-06-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G21245",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2000-10-25",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-11-07",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-11-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2003-12-05",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2004-07-15",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2005-08-22",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2006-09-26",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2011-12-15",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": "2019-02-12",
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Union Oil Company of California",
+              "operator_num": "00003"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "julia": {
+      "leases": [
+        {
+          "area_block": "WR584",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2009-01-26",
+              "ASGN_EFF_DATE": "2008-02-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_DESIG_DATE": null,
+              "LEASE_NUMBER": "G20351",
+              "MMS_COMPANY_NUM": "00276",
+              "OPERATOR_NUM": "00276",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Exxon Mobil Corporation",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2009-01-26",
+              "ASGN_EFF_DATE": "2008-02-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_DESIG_DATE": "2008-01-04",
+              "LEASE_NUMBER": "G20351",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00276",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Exxon Mobil Corporation",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2009-01-26",
+              "ASGN_EFF_DATE": "2008-02-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_NUMBER": "G20351",
+              "MMS_COMPANY_NUM": "00276",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "231750",
+              "owner_name": "Exxon Mobil Corporation",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2009-01-26",
+              "ASGN_EFF_DATE": "2008-02-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 50.0,
+              "LEASE_NUMBER": "G20351",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "231749",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1998-06-01",
+          "expected_expiration_date": "2008-05-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G20351",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2008-01-04",
+              "operator_name": "Exxon Mobil Corporation",
+              "operator_num": "00276"
+            },
+            {
+              "designation_date": "2008-08-28",
+              "operator_name": "Exxon Mobil Corporation",
+              "operator_num": "00276"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Exxon Mobil Corporation",
+              "operator_num": "00276"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "MOBIL OIL EXPLORATION & PRODUCING SOUTHEAST INC.",
+              "operator_num": "00540"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "kaskida": {
+      "leases": [
+        {
+          "area_block": "KC336",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2011-07-26",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_DESIG_DATE": null,
+              "LEASE_NUMBER": "G19555",
+              "MMS_COMPANY_NUM": "02481",
+              "OPERATOR_NUM": "02481",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2011-07-26",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_NUMBER": "G19555",
+              "MMS_COMPANY_NUM": "02481",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "255337",
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1997-12-01",
+          "expected_expiration_date": "2007-11-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G19555",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2005-10-26",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2006-07-06",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Oil Inc.",
+              "operator_num": "01680"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "KC292",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2011-08-03",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_DESIG_DATE": null,
+              "LEASE_NUMBER": "G25792",
+              "MMS_COMPANY_NUM": "02481",
+              "OPERATOR_NUM": "02481",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2011-08-03",
+              "ASGN_EFF_DATE": "2010-01-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_NUMBER": "G25792",
+              "MMS_COMPANY_NUM": "02481",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "255511",
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2003-12-01",
+          "expected_expiration_date": "2014-11-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G25792",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2003-11-12",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2006-07-06",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS F",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "north_platte": {
+      "leases": [
+        {
+          "area_block": "GB959",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 51.0,
+              "LEASE_DESIG_DATE": "2022-07-20",
+              "LEASE_NUMBER": "G30876",
+              "MMS_COMPANY_NUM": "00689",
+              "OPERATOR_NUM": "00689",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Shell Offshore Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_DESIG_DATE": "2022-07-19",
+              "LEASE_NUMBER": "G30876",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00689",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Shell Offshore Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 51.0,
+              "LEASE_NUMBER": "G30876",
+              "MMS_COMPANY_NUM": "00689",
+              "MMS_START_DATE": "1981-12-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "304374",
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_NUMBER": "G30876",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "304373",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2006-12-01",
+          "expected_expiration_date": "2017-03-22",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G30876",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2018-04-13",
+              "operator_name": "TotalEnergies E&P USA, Inc.",
+              "operator_num": "01500"
+            },
+            {
+              "designation_date": "2022-03-21",
+              "operator_name": "Equinor US Offshore EP LLC",
+              "operator_num": "02748"
+            },
+            {
+              "designation_date": "2022-07-19",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": "2022-07-20",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Cobalt International Energy, L.P.",
+              "operator_num": "02873"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS3",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "GB958",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 51.0,
+              "LEASE_DESIG_DATE": "2022-07-20",
+              "LEASE_NUMBER": "G32460",
+              "MMS_COMPANY_NUM": "00689",
+              "OPERATOR_NUM": "00689",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Shell Offshore Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_DESIG_DATE": "2022-07-20",
+              "LEASE_NUMBER": "G32460",
+              "MMS_COMPANY_NUM": "02748",
+              "OPERATOR_NUM": "00689",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Shell Offshore Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 51.0,
+              "LEASE_NUMBER": "G32460",
+              "MMS_COMPANY_NUM": "00689",
+              "MMS_START_DATE": "1981-12-21",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "304377",
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2022-07-20",
+              "ASGN_EFF_DATE": "2022-05-08",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_NUMBER": "G32460",
+              "MMS_COMPANY_NUM": "02748",
+              "MMS_START_DATE": "2004-07-27",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "304376",
+              "owner_name": "Equinor US Offshore EP LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2008-06-01",
+          "expected_expiration_date": "2018-05-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G32460",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2018-04-13",
+              "operator_name": "TotalEnergies E&P USA, Inc.",
+              "operator_num": "01500"
+            },
+            {
+              "designation_date": "2022-03-21",
+              "operator_name": "Equinor US Offshore EP LLC",
+              "operator_num": "02748"
+            },
+            {
+              "designation_date": "2022-07-20",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Cobalt International Energy, L.P.",
+              "operator_num": "02873"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS18",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "shenandoah": {
+      "leases": [
+        {
+          "area_block": "WR052",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_DESIG_DATE": "2020-11-09",
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03562",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "ShenHai, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 20.05,
+              "LEASE_DESIG_DATE": "2020-11-09",
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03563",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Beacon Offshore Energy Development LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 20.0,
+              "LEASE_DESIG_DATE": "2020-12-09",
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03631",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "HEQ Blue Ridge, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 10.95,
+              "LEASE_DESIG_DATE": "2021-09-30",
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03669",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Beacon II Exploration LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 10.95,
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03669",
+              "MMS_START_DATE": "2021-06-22",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302335",
+              "owner_name": "Beacon II Exploration LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 20.0,
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03631",
+              "MMS_START_DATE": "2020-07-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302334",
+              "owner_name": "HEQ Blue Ridge, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03562",
+              "MMS_START_DATE": "2018-03-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302333",
+              "owner_name": "ShenHai, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-09-30",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 20.05,
+              "LEASE_NUMBER": "G25232",
+              "MMS_COMPANY_NUM": "03563",
+              "MMS_START_DATE": "2018-03-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302332",
+              "owner_name": "Beacon Offshore Energy Development LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2003-06-01",
+          "expected_expiration_date": "2014-05-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G25232",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2008-03-28",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2008-07-16",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2008-09-25",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2010-08-11",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2012-01-09",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2012-10-31",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2018-04-04",
+              "operator_name": "LLOG Exploration Offshore, L.L.C.",
+              "operator_num": "02058"
+            },
+            {
+              "designation_date": "2018-12-13",
+              "operator_name": "LLOG Exploration Offshore, L.L.C.",
+              "operator_num": "02058"
+            },
+            {
+              "designation_date": "2020-11-09",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": "2020-12-09",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": "2021-09-30",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS F",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        },
+        {
+          "area_block": "WR051",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_DESIG_DATE": "2020-11-06",
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03562",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "ShenHai, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 20.05,
+              "LEASE_DESIG_DATE": "2020-11-06",
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03563",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Beacon Offshore Energy Development LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 20.0,
+              "LEASE_DESIG_DATE": "2020-12-09",
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03631",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "HEQ Blue Ridge, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 10.95,
+              "LEASE_DESIG_DATE": "2021-10-01",
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03669",
+              "OPERATOR_NUM": "03572",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Beacon II Exploration LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 10.95,
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03669",
+              "MMS_START_DATE": "2021-06-22",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302344",
+              "owner_name": "Beacon II Exploration LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 20.0,
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03631",
+              "MMS_START_DATE": "2020-07-08",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302343",
+              "owner_name": "HEQ Blue Ridge, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 20.05,
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03563",
+              "MMS_START_DATE": "2018-03-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302341",
+              "owner_name": "Beacon Offshore Energy Development LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            },
+            {
+              "ASGN_APRV_DATE": "2021-10-01",
+              "ASGN_EFF_DATE": "2021-08-01",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 49.0,
+              "LEASE_NUMBER": "G31938",
+              "MMS_COMPANY_NUM": "03562",
+              "MMS_START_DATE": "2018-03-14",
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "302342",
+              "owner_name": "ShenHai, LLC",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2007-12-01",
+          "expected_expiration_date": "2017-11-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G31938",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2008-06-05",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2008-06-18",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2008-09-18",
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            },
+            {
+              "designation_date": "2010-08-11",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2012-03-27",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2012-11-06",
+              "operator_name": "Anadarko Petroleum Corporation",
+              "operator_num": "00981"
+            },
+            {
+              "designation_date": "2018-04-04",
+              "operator_name": "LLOG Exploration Offshore, L.L.C.",
+              "operator_num": "02058"
+            },
+            {
+              "designation_date": "2018-12-14",
+              "operator_name": "LLOG Exploration Offshore, L.L.C.",
+              "operator_num": "02058"
+            },
+            {
+              "designation_date": "2018-12-17",
+              "operator_name": "LLOG Exploration Offshore, L.L.C.",
+              "operator_num": "02058"
+            },
+            {
+              "designation_date": "2020-11-06",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": "2020-12-09",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": "2021-10-01",
+              "operator_name": "BOE Exploration & Production LLC",
+              "operator_num": "03572"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "Anadarko E&P Company LP",
+              "operator_num": "00148"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS12",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "stones": {
+      "leases": [
+        {
+          "area_block": "WR508",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2013-06-28",
+              "ASGN_EFF_DATE": "2013-01-28",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_DESIG_DATE": "2006-04-28",
+              "LEASE_NUMBER": "G17001",
+              "MMS_COMPANY_NUM": "00689",
+              "OPERATOR_NUM": "00689",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "Shell Offshore Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2013-06-28",
+              "ASGN_EFF_DATE": "2013-01-28",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_NUMBER": "G17001",
+              "MMS_COMPANY_NUM": "00689",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "269908",
+              "owner_name": "Shell Offshore Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "1996-06-01",
+          "expected_expiration_date": "2006-05-31",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G17001",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2005-04-13",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2005-11-16",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2006-04-28",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": "2008-03-31",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": "2008-05-05",
+              "operator_name": "Shell Offshore Inc.",
+              "operator_num": "00689"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Oil Inc.",
+              "operator_num": "01680"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS C",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    },
+    "tiber": {
+      "leases": [
+        {
+          "area_block": "KC102",
+          "area_block_source": "leases.json:area_block",
+          "current_operators": [
+            {
+              "ASGN_APRV_DATE": "2018-12-19",
+              "ASGN_EFF_DATE": "2018-11-30",
+              "ASGN_STATUS_CODE": "C",
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_DESIG_DATE": "2018-12-19",
+              "LEASE_NUMBER": "G25782",
+              "MMS_COMPANY_NUM": "02481",
+              "OPERATOR_NUM": "02481",
+              "OWNER_GROUP_CODE": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "operator_name_reason": null,
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "current_owners": [
+            {
+              "ASGN_APRV_DATE": "2018-12-19",
+              "ASGN_EFF_DATE": "2018-11-30",
+              "ASGN_STATUS_CODE": "C",
+              "ASGN_TERM_DATE": null,
+              "ASSIGNMENT_PCT": 100.0,
+              "LEASE_NUMBER": "G25782",
+              "MMS_COMPANY_NUM": "02481",
+              "MMS_START_DATE": null,
+              "OWNER_ALIQUOT_CD": "1",
+              "OWNER_GROUP_CODE": null,
+              "SN_LSE_OWNER": "293765",
+              "owner_name": "BP Exploration & Production Inc.",
+              "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+              "owner_name_reason": null
+            }
+          ],
+          "effective_date": "2003-12-01",
+          "expected_expiration_date": "2014-11-30",
+          "expiration_date": null,
+          "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+          "history_reason": null,
+          "lease_num": "G25782",
+          "lease_type": null,
+          "missing": {},
+          "operator_of_record_history": [
+            {
+              "designation_date": "2008-05-06",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2009-08-19",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": "2015-06-12",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2015-06-24",
+              "operator_name": "Chevron U.S.A. Inc.",
+              "operator_num": "00078"
+            },
+            {
+              "designation_date": "2018-12-19",
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            },
+            {
+              "designation_date": null,
+              "operator_name": "BP Exploration & Production Inc.",
+              "operator_num": "02481"
+            }
+          ],
+          "operator_reason": null,
+          "owner_reason": null,
+          "royalty_system": "RS E",
+          "status": "UNIT",
+          "surface_area": 5760.0,
+          "surface_area_unit_code": "A"
+        }
+      ],
+      "provenance": "BSEE Data Center \u00b7 Leasing and Company (All) \u00b7 retrieved 2026-12-18"
+    }
+  },
+  "metadata": {
+    "history_basis": "Distinct designated operators and approval dates (LEASE_DESIG_DATE). No tenure intervals inferred.",
+    "input_sha256": {
+      "extract_manifest.json": "8649df66306e481503a6f64de813f3727b2315a5acff8803ce12217b724b9385",
+      "leases.json": "4ee8b765721f3049b9b341bf224484e239fdd9bdfe36fa0ab9af58cb97ac5fbd",
+      "operators.json": "1d4f411b874fecc3d338ed2ae2f7746174bc471307be10a47aec264d28dd7c91",
+      "panel_values.json": "e9cf89299de35e8372a20ab7ae922b79d70558b32393908dc053b6ef7c1483d5",
+      "registry": "8e96bcf75fd07803e3773bffa8cff45caa2ad78baefc3e9b6d927dd8ce6e0510",
+      "registry.json": "88b58f29aa00930ba6fa7bffea5de652f7d1a3c8bd86d9a01c5054693beef039",
+      "source_manifest.json": "69ba7b514113d5790172d833a905ccc58cc58beeafe0c862f2114cbfc4a9aa29"
+    },
+    "limitations": "Public research snapshot; errors may exist. Not a legal document or for navigational use. Legal title and current interests are not established. Names are at retrieval, not reconstructed historically; no interests are aggregated.",
+    "source_date_reason": "Retrieval timestamps are observations, not source-update dates",
+    "source_references": [
+      {
+        "archive_links": {
+          "Anchors.zip": "https://www.data.bsee.gov/Other/Files/Anchors.zip",
+          "compactdelimit.zip": "https://www.data.bsee.gov/Company/Files/compactdelimit.zip",
+          "compactfixed.zip": "https://www.data.bsee.gov/Company/Files/compactfixed.zip",
+          "compalldelimit.zip": "https://www.data.bsee.gov/Company/Files/compalldelimit.zip",
+          "compallfixed.zip": "https://www.data.bsee.gov/Company/Files/compallfixed.zip",
+          "lseownddelimit.zip": "https://www.data.bsee.gov/Leasing/Files/lseownddelimit.zip",
+          "lseowndelimit.zip": "https://www.data.bsee.gov/Leasing/Files/lseowndelimit.zip",
+          "lseowndfixed.zip": "https://www.data.bsee.gov/Leasing/Files/lseowndfixed.zip",
+          "lseownfixed.zip": "https://www.data.bsee.gov/Leasing/Files/lseownfixed.zip",
+          "lsetapefixed.zip": "https://www.data.bsee.gov/Leasing/Files/lsetapefixed.zip",
+          "lstleasefixed.zip": "https://www.data.bsee.gov/Leasing/Files/lstleasefixed.zip"
+        },
+        "file": "leasing-page.html",
+        "retrieved_at_utc": "2026-12-18T20:00:26.557071Z",
+        "sha256": "2965acb5dc7fbb48f3c2285f763807c9d4fbd5d6be425eb8aca385ee3c0067e4",
+        "size_bytes": 55045,
+        "source_url": "https://www.data.bsee.gov/Main/Leasing.aspx",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "Disclaimer.html",
+        "retrieved_at_utc": "2026-12-18T20:00:29.015290Z",
+        "sha256": "64153767ca5b252488c65e4ddf6a882319cdf5350b012e3db2b86eb222bba803",
+        "size_bytes": 28180,
+        "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "lease-layout.html",
+        "retrieved_at_utc": "2026-12-18T20:00:31.553692Z",
+        "sha256": "4ab75960e2c3152dac65d91243245a3be7ce4686d7006e04e62adf112ff66dc2",
+        "size_bytes": 41683,
+        "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseData",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "lsetapefixed.zip",
+        "retrieved_at_utc": "2026-12-18T20:00:34.394506Z",
+        "sha256": "88691a34e973f4f5103c50b63704a80af4b63a2622f35002208ba7032dd09f4f",
+        "size_bytes": 1108595,
+        "source_url": "https://www.data.bsee.gov/Leasing/Files/lsetapefixed.zip",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "owner-layout.html",
+        "retrieved_at_utc": "2026-12-18T20:00:36.892209Z",
+        "sha256": "8462e1529a4b9b0f250eceb21ebf1dc6168cdd1bc5e03b45b34204990088acea",
+        "size_bytes": 30653,
+        "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseOwner",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "lseowndelimit.zip",
+        "retrieved_at_utc": "2026-12-18T20:00:39.818443Z",
+        "sha256": "1fa65d328e2f788520d08082eb67b0f8e62fdcf891c5f6136fedb14b137339ac",
+        "size_bytes": 2745156,
+        "source_url": "https://www.data.bsee.gov/Leasing/Files/lseowndelimit.zip",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "operator-layout.html",
+        "retrieved_at_utc": "2026-12-18T20:00:42.314148Z",
+        "sha256": "682b239013073505b09e2902ec1febc3f2c2a15320a8f7d6fa67296f49d1f91e",
+        "size_bytes": 30378,
+        "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseOwnerOper",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "lseownddelimit.zip",
+        "retrieved_at_utc": "2026-12-18T20:00:45.299525Z",
+        "sha256": "9c40e485ba4a75b423cd036319887ea310897a02ce8dde7428973f423971b6ed",
+        "size_bytes": 1846344,
+        "source_url": "https://www.data.bsee.gov/Leasing/Files/lseownddelimit.zip",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "company-layout.html",
+        "retrieved_at_utc": "2026-12-18T20:00:47.763694Z",
+        "sha256": "440a429a295a780a25d30387049d354df43fe082641cb7539ca7c0569050352c",
+        "size_bytes": 32585,
+        "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=companyAll",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      },
+      {
+        "file": "compalldelimit.zip",
+        "retrieved_at_utc": "2026-12-18T20:00:50.423578Z",
+        "sha256": "af3e720fa1696f4b44e106984bc7a1feb66c27b87407e1ba2d2859f31a4b958a",
+        "size_bytes": 211430,
+        "source_url": "https://www.data.bsee.gov/Company/Files/compalldelimit.zip",
+        "terms": {
+          "license": "No explicit license grant stated on the download page.",
+          "limitations": "Working database; errors may exist. Not a legal document; not for navigational use.",
+          "source_url": "https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer"
+        }
+      }
+    ],
+    "source_updated_at": null,
+    "working_interest_unit": "percent (0-100)"
+  },
+  "schema_version": 1
+}

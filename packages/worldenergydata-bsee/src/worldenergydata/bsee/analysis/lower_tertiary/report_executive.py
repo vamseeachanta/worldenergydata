@@ -9,7 +9,10 @@ from typing import Any
 
 import plotly.graph_objects as go
 
+from worldenergydata.bsee.reports._verdicts import is_missing
+
 from .analyzer import LTAnalyzer
+from .report_part2 import _billion
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +116,7 @@ class ExecutiveReport:
         )
         content += _card(
             "Mean Subsea NPV",
-            f"${econ['mean_subsea_npv_billion']}B",
+            _billion(econ.get("mean_subsea_npv_billion")),
             "@10%",
         )
         content += "</div>"
@@ -223,6 +226,8 @@ class ExecutiveReport:
     def _investment_implications(self) -> dict:
         m = self._a.aggregate_metrics
         econ = self._a.economics
+        npv_billion = econ.get("mean_subsea_npv_billion")
+        npv_value = None if is_missing(npv_billion) else float(npv_billion)
         fig = go.Figure()
         fig.add_trace(
             go.Bar(
@@ -230,13 +235,13 @@ class ExecutiveReport:
                 y=[
                     m["total_investment_billion"],
                     m["total_dc_cost_billion"],
-                    econ["mean_subsea_npv_billion"],
+                    npv_value,
                 ],
                 marker_color=["#3B82F6", "#60A5FA", _CLR_SUBSEA],
                 text=[
                     f"${m['total_investment_billion']}B",
                     f"${m['total_dc_cost_billion']}B",
-                    f"${econ['mean_subsea_npv_billion']}B",
+                    _billion(npv_billion),
                 ],
                 textposition="outside",
             )
@@ -246,13 +251,20 @@ class ExecutiveReport:
             yaxis_title="$ Billion",
             height=400,
         )
+        # The note follows the sign of the configured NPV (PRO-123).
+        if npv_value is None:
+            note = "Mean subsea NPV<br>not evaluated"
+        elif npv_value < 0:
+            note = "Negative NPV indicates<br>value destruction"
+        else:
+            note = "NPV is not negative<br>at the stated discount rate"
         fig.add_annotation(
             x="Mean Subsea NPV",
-            y=econ["mean_subsea_npv_billion"],
-            text="Negative NPV indicates<br>value destruction",
+            y=npv_value or 0,
+            text=note,
             showarrow=True,
             arrowhead=2,
-            yshift=-40,
+            yshift=-40 if (npv_value or 0) < 0 else 40,
         )
         chart = _fhtml(fig, self._fi)
         self._fi += 1

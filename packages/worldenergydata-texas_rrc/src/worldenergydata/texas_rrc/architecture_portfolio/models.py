@@ -9,6 +9,10 @@ from urllib.parse import urlparse
 
 import pandas as pd
 
+from worldenergydata.texas_rrc.processors.production_processor import (
+    strict_volume_values,
+)
+
 PORTFOLIO_LIMITATIONS = (
     "screening-only portfolio summary",
     "no reserves conclusions",
@@ -178,7 +182,7 @@ def summarize_architecture_classes(action_queue: pd.DataFrame) -> pd.DataFrame:
                 "median_opportunity_score": (
                     float(scores.median()) if not scores.empty else 0.0
                 ),
-                "total_cumulative_boe": _numeric(group, "cumulative_boe").sum(),
+                "total_cumulative_boe": _total_or_nan(group, "cumulative_boe"),
                 "total_active_well_count": int(
                     _numeric(group, "active_well_count").sum()
                 ),
@@ -319,10 +323,29 @@ def _first(frame: pd.DataFrame, column: str) -> str:
     return "" if pd.isna(value) else str(value)
 
 
+def _total_or_nan(frame: pd.DataFrame, column: str) -> float:
+    """Sum of a column, or NaN when any row has no value (PRO-116, review note on #2514).
+
+    BOE is not evaluated where gas has no recorded conversion basis; a sum that
+    skipped those rows would report an understated total.
+    """
+    if column not in frame:
+        return float("nan")
+    values = pd.to_numeric(frame[column], errors="coerce")
+    return (
+        float(values.sum()) if len(values) and not values.isna().any() else float("nan")
+    )
+
+
 def _numeric(frame: pd.DataFrame, column: str) -> pd.Series:
+    """Numeric values of a column; blanks are left out, unparseable text raises.
+
+    PRO-140: ``to_numeric(errors="coerce").dropna()`` dropped ``"1,234"``
+    from the well and permit totals without a message.
+    """
     if column not in frame:
         return pd.Series(dtype="float64")
-    return pd.to_numeric(frame[column], errors="coerce").dropna()
+    return strict_volume_values(frame[column], column).dropna()
 
 
 def _top_tokens(frame: pd.DataFrame, column: str, limit: int = 5) -> str:

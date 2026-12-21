@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -117,6 +118,7 @@ def history(tmp_path_factory):
     return source, base, {False: without_helper, True: with_helper}
 
 
+@cache
 def _workflow():
     return yaml.safe_load(
         (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
@@ -151,7 +153,7 @@ def _wrapper(job_id):
     job = workflow["jobs"][job_id]
     name = _render(job["name"], {"github.event.action": "synchronize"})
     assert name == REQUIRED[job_id]
-    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert job["permissions"] == {}
     mode = workflow["jobs"]["mode"]
     checkout = next(
         step for step in mode["steps"] if "checkout" in step.get("uses", "")
@@ -262,6 +264,24 @@ def _evidence(base, head, name, condition):
     return request
 
 
+@pytest.fixture(scope="module")
+def replay_checkout(tmp_path_factory, history):
+    """Each checkout is read-only. Events and helper modules stay per case."""
+
+    @cache
+    def checkout(job_id, has_helper, event_base_has_helper):
+        config, _ = _wrapper(job_id)
+        return _checkout(
+            tmp_path_factory.mktemp("replay"),
+            history,
+            has_helper,
+            event_base_has_helper,
+            config,
+        )
+
+    return checkout
+
+
 @pytest.mark.parametrize("job_id", REQUIRED)
 @pytest.mark.parametrize("has_helper", [False, True], ids=["old-head", "helper-head"])
 @pytest.mark.parametrize(
@@ -284,6 +304,7 @@ def test_metadata_replay_checkout(
     monkeypatch,
     capsys,
     history,
+    replay_checkout,
     job_id,
     has_helper,
     event_base_has_helper,
@@ -291,7 +312,7 @@ def test_metadata_replay_checkout(
 ):
     """Only exact, current evidence passes, regardless of the PR helper's presence."""
     config, name = _wrapper(job_id)
-    runner = _checkout(tmp_path, history, has_helper, event_base_has_helper, config)
+    runner = replay_checkout(job_id, has_helper, event_base_has_helper)
     _, base, heads = history
     assert _git(runner, "rev-parse", "HEAD") == base
     script = runner / HELPER

@@ -24,6 +24,22 @@ DEFAULT_SEVERITY_NUMERIC = {
 }
 
 
+def _incident_times(values: pd.Series, column: str) -> pd.Series:
+    """Parse incident times; a missing time raises instead of leaving the series.
+
+    ``resample`` silently drops rows whose time is NaT, so a blank time made
+    the period counts add up to fewer incidents than were supplied (#2511).
+    """
+    times = pd.to_datetime(values)
+    missing = int(times.isna().sum())
+    if missing:
+        raise ValueError(
+            f"{column}: {missing} of {len(values)} incidents have no time; "
+            "they cannot be placed in a period"
+        )
+    return times
+
+
 def aggregate_by_severity(
     incidents: pd.DataFrame,
     severity_column: str = "actual_severity",
@@ -34,7 +50,13 @@ def aggregate_by_severity(
 
     Returns DataFrame with severity and count columns.
     """
-    agg = incidents.groupby(severity_column).agg({count_column: "count"}).reset_index()
+    # dropna=False: an incident without a severity is a group of its own, not
+    # dropped from the counts (issue #2511).
+    agg = (
+        incidents.groupby(severity_column, dropna=False)
+        .agg({count_column: "size"})
+        .reset_index()
+    )
     agg.columns = [severity_column, "count"]
     return agg
 
@@ -58,7 +80,7 @@ def aggregate_by_time(
         DataFrame with datetime index and count column.
     """
     df = incidents.copy()
-    df[datetime_column] = pd.to_datetime(df[datetime_column])
+    df[datetime_column] = _incident_times(df[datetime_column], datetime_column)
     df["_count"] = 1
     result = (
         df.set_index(datetime_column)
@@ -86,7 +108,11 @@ def aggregate_by_group(
     Returns:
         DataFrame with group columns and count.
     """
-    agg = incidents.groupby(group_columns).agg({count_column: "count"}).reset_index()
+    agg = (
+        incidents.groupby(group_columns, dropna=False)
+        .agg({count_column: "size"})
+        .reset_index()
+    )
     agg.columns = group_columns + ["count"]
     return agg
 
@@ -110,7 +136,10 @@ def compute_hurt_index(
         severity_numeric_map: Custom mapping of severity labels to numeric values.
 
     Returns:
-        DataFrame with group_column and hurt_index columns.
+        DataFrame with group_column, hurt_index and severity_missing columns.
+        ``severity_missing`` counts incidents whose severity is missing or not
+        in the map; they add nothing to ``hurt_index`` and are stated here
+        rather than counted as "No Hurt" (issue #1873).
     """
     if severity_numeric_map is None:
         severity_numeric_map = {
@@ -118,10 +147,16 @@ def compute_hurt_index(
         }
 
     df = incidents.copy()
-    df["_severity_numeric"] = df[severity_column].map(severity_numeric_map).fillna(0)
+    numeric = df[severity_column].map(severity_numeric_map)
+    df["_severity_numeric"] = numeric.fillna(0)
+    df["_severity_missing"] = numeric.isna().astype(int)
 
-    result = df.groupby(group_column).agg({"_severity_numeric": "sum"}).reset_index()
-    result.columns = [group_column, "hurt_index"]
+    result = (
+        df.groupby(group_column, dropna=False)
+        .agg({"_severity_numeric": "sum", "_severity_missing": "sum"})
+        .reset_index()
+    )
+    result.columns = [group_column, "hurt_index", "severity_missing"]
     return result
 
 
@@ -136,8 +171,11 @@ def compute_time_series_hurt_index(
     """
     Compute daily/weekly/monthly hurt index time series.
 
-    Returns DataFrame with datetime, actual_hurt_index, and optionally
-    potential_hurt_index columns.
+    Returns DataFrame with datetime, actual_hurt_index and
+    actual_severity_missing columns, and optionally potential_hurt_index and
+    potential_severity_missing. A ``*_severity_missing`` column counts incidents
+    in the period whose severity is missing or not in the map; they add nothing
+    to the index and are stated rather than counted as "No Hurt" (issue #1873).
     """
     if severity_numeric_map is None:
         severity_numeric_map = {
@@ -145,27 +183,30 @@ def compute_time_series_hurt_index(
         }
 
     df = incidents.copy()
-    df[datetime_column] = pd.to_datetime(df[datetime_column])
-    df["_actual_numeric"] = df[severity_column].map(severity_numeric_map).fillna(0)
+    df[datetime_column] = _incident_times(df[datetime_column], datetime_column)
+    actual = df[severity_column].map(severity_numeric_map)
+    df["_actual_numeric"] = actual.fillna(0)
+    df["_actual_missing"] = actual.isna().astype(int)
 
     result = (
         df.set_index(datetime_column)
         .resample(freq)
-        .agg({"_actual_numeric": "sum"})
+        .agg({"_actual_numeric": "sum", "_actual_missing": "sum"})
         .reset_index()
     )
-    result.columns = [datetime_column, "actual_hurt_index"]
+    result.columns = [datetime_column, "actual_hurt_index", "actual_severity_missing"]
 
     if potential_severity_column and potential_severity_column in df.columns:
-        df["_potential_numeric"] = (
-            df[potential_severity_column].map(severity_numeric_map).fillna(0)
-        )
+        potential = df[potential_severity_column].map(severity_numeric_map)
+        df["_potential_numeric"] = potential.fillna(0)
+        df["_potential_missing"] = potential.isna().astype(int)
         pot_result = (
             df.set_index(datetime_column)
             .resample(freq)
-            .agg({"_potential_numeric": "sum"})
+            .agg({"_potential_numeric": "sum", "_potential_missing": "sum"})
             .reset_index()
         )
         result["potential_hurt_index"] = pot_result["_potential_numeric"]
+        result["potential_severity_missing"] = pot_result["_potential_missing"]
 
     return result

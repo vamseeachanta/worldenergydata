@@ -24,7 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import ENUM as PgEnum
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
 
 from worldenergydata.marine_safety import constants
 
@@ -391,11 +391,6 @@ class IncidentLink(Base, TimestampMixin):
 # ---------------------------------------------------------------------------
 
 
-# ---------------------------------------------------------------------------
-# Additional models added for backward compatibility (#2003)
-# ---------------------------------------------------------------------------
-
-
 class Personnel(Base, TimestampMixin):
     """Personnel involved in or responding to an incident."""
 
@@ -440,5 +435,10 @@ class Investigation(Base, TimestampMixin):
     findings: Mapped[Optional[str]] = mapped_column(Text)
     recommendations: Mapped[Optional[str]] = mapped_column(Text)
 
-    # Relationships
-    incident: Mapped["Incident"] = relationship("Incident", backref="investigations")
+    # Relationships. The foreign key is NOT NULL with ON DELETE CASCADE, so the
+    # ORM side cascades too: deleting an incident deletes its investigations
+    # instead of trying to set their incident_id to NULL (#2445).
+    incident: Mapped["Incident"] = relationship(
+        "Incident",
+        backref=backref("investigations", cascade="all, delete-orphan"),
+    )

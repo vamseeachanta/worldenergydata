@@ -39,6 +39,14 @@ def _fresh_modules(prefixes: tuple[str, ...]) -> Iterator[None]:
         if name == prefixes
         or any(name == prefix or name.startswith(f"{prefix}.") for prefix in prefixes)
     }
+    # Importing a submodule also rebinds it on its parent package. Restore both,
+    # or later tests can see one copy through the package and another through
+    # ``sys.modules``.
+    saved_attributes = [
+        (sys.modules[parent], child, vars(sys.modules[parent])[child])
+        for parent, _, child in (name.rpartition(".") for name in saved)
+        if parent in sys.modules and child in vars(sys.modules[parent])
+    ]
     for name in saved:
         sys.modules.pop(name, None)
     try:
@@ -50,6 +58,8 @@ def _fresh_modules(prefixes: tuple[str, ...]) -> Iterator[None]:
             ):
                 sys.modules.pop(name, None)
         sys.modules.update(saved)
+        for package, child, value in saved_attributes:
+            setattr(package, child, value)
 
 
 @contextmanager
@@ -67,6 +77,16 @@ def _forbid_imports(prefixes: tuple[str, ...]) -> Iterator[None]:
         yield
     finally:
         builtins.__import__ = original_import
+
+
+def test_fresh_modules_restores_the_package_attribute():
+    """Both routes to the CLI module must give the same object afterwards."""
+    name = SCHEDULER_CLI_MODULES[0]
+    original = importlib.import_module(name)
+    with _fresh_modules(SCHEDULER_CLI_MODULES):
+        assert importlib.import_module(name) is not original
+    assert sys.modules[name] is original
+    assert sys.modules["worldenergydata.scheduler"].cli is original
 
 
 def test_scheduler_cli_module_import_does_not_import_refresh_jobs():
@@ -89,3 +109,15 @@ def test_scheduler_cli_no_args_does_not_import_refresh_jobs():
             module.main([])
 
     assert exc_info.value.code == 0
+
+
+def test_fresh_import_leaves_no_second_copy_of_the_cli():
+    """A later test that patches the CLI must patch the module the code uses."""
+    before = importlib.import_module("worldenergydata.scheduler.cli")
+    with _fresh_modules(SCHEDULER_CLI_MODULES):
+        assert importlib.import_module("worldenergydata.scheduler.cli") is not before
+
+    import worldenergydata.scheduler.cli as cli
+
+    assert cli is before
+    assert sys.modules["worldenergydata.scheduler.cli"] is before

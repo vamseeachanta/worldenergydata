@@ -22,6 +22,22 @@ from worldenergydata.modules.bsee.data._from_zip.production_data import GetProdD
 from worldenergydata.private_data import fdas_v30_dir
 
 
+
+def unique_lease_info(leases_df: pd.DataFrame, columns: List[str]) -> pd.DataFrame:
+    """Lease metadata with one row per lease, so a join cannot repeat production.
+
+    A lease listed under two developments would put its whole volume in both.
+    There is no split in the lease table, so stop instead of guessing one.
+    """
+    info = leases_df[columns].drop_duplicates()
+    shared = sorted(info.loc[info["LEASE_NUM"].duplicated(), "LEASE_NUM"].astype(str).unique())
+    if shared:
+        raise ValueError(
+            "Leases listed with more than one development or name: "
+            f"{shared[:5]}; their production would be counted more than once"
+        )
+    return info
+
 class FDASProductionRetriever:
     """Retrieve production data for FDAS V30 leases"""
     
@@ -195,7 +211,7 @@ class FDASProductionRetriever:
         wells_by_lease['WELL_COUNT'] = wells_by_lease['API_WELLS'].apply(len)
         
         # Merge with lease metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         
         # Try matching with and without 'G' prefix
         wells_by_lease['LEASE_NUM_MATCH'] = wells_by_lease['LEASE_NUMBER'].apply(
@@ -276,7 +292,7 @@ class FDASProductionRetriever:
         lease_production['CUMULATIVE_GAS_BCF'] = lease_production['CUMULATIVE_GAS_MCF'] / 1_000_000
         
         # Add lease metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         
         # Match lease numbers
         lease_production['LEASE_NUM_MATCH'] = lease_production['LEASE_NUMBER'].apply(
@@ -355,7 +371,7 @@ class FDASProductionRetriever:
         production_df['CUMULATIVE_GAS_BCF'] = production_df['CUMULATIVE_GAS_MCF'] / 1_000_000
         
         # Add lease metadata
-        lease_info = self.leases_df[['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'LEASE_NAME', 'DEV_NAME', 'DEV_SYSTEM'])
         
         production_df['LEASE_NUM_MATCH'] = production_df['LEASE_NUMBER'].apply(
             lambda x: 'G' + str(x) if not str(x).startswith('G') else str(x)
@@ -399,7 +415,7 @@ class FDASProductionRetriever:
         logger.info("Generating production by field...")
         
         # Add lease metadata first
-        lease_info = self.leases_df[['LEASE_NUM', 'DEV_NAME', 'DEV_SYSTEM']].copy()
+        lease_info = unique_lease_info(self.leases_df, ['LEASE_NUM', 'DEV_NAME', 'DEV_SYSTEM'])
         
         production_with_dev = production_df.copy()
         production_with_dev['LEASE_NUM_MATCH'] = production_with_dev['LEASE_NUMBER'].apply(
@@ -415,7 +431,7 @@ class FDASProductionRetriever:
         )
         
         # Aggregate by development/field and date
-        field_production = production_with_dev.groupby(['DEV_NAME', 'DEV_SYSTEM', 'PRODUCTION_DATE']).agg({
+        field_production = production_with_dev.groupby(['DEV_NAME', 'DEV_SYSTEM', 'PRODUCTION_DATE'], dropna=False).agg({
             'MON_O_PROD_VOL': 'sum',
             'MON_G_PROD_VOL': 'sum',
             'MON_WTR_PROD_VOL': 'sum',

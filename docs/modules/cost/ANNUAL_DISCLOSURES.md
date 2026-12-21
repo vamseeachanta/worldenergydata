@@ -9,6 +9,7 @@ project records retain the original amount, currency, magnitude and wording.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-20 | Add the schema, seed, provenance and exact-linkage contract for recurring disclosures. |
+| Revised disclosures | 2026-12-18 | Say how revised disclosures are stored, selected and linked. The code is unchanged. |
 
 ## API and scope
 
@@ -88,6 +89,34 @@ ineligible regardless of apparent name matches. Linkage is computed on demand;
 there is no nullable sanction reference or persistent foreign key in the schema.
 Identity linkage alone never establishes amount or ownership comparability.
 
+## Revised disclosures
+
+A revised report never overwrites the original row. The ingest contract and the
+annual views accept optional `DisclosureRevisionMetadata`, which holds:
+
+- `logical_disclosure_key`, shared by every version of one disclosure;
+- `version_id`, unique to each version;
+- `revision_classification`: `original`, `amended` or `restated`;
+- `supersedes_version_id`, which points back to the version it replaces;
+- publication date, effective date and reason, where the filing gives them.
+
+An amendment or restatement needs a parent and a publication date. A missing
+date or reason stays empty.
+
+| Use | Rows to take | Effect of a revision |
+| --- | --- | --- |
+| Annual series and year-on-year change | `load_current_effective_disclosure_rows`, applied by the annual views | The current version replaces the earlier one, also when it is the prior year of a change |
+| Audit | `load_disclosure_revision_history` | Every version is kept, parents first |
+| Linkage to a sanction record | Current rows | None: every version has the same operator and project name |
+
+Table: Which rows to use when a disclosure has been revised.
+
+The annual views and both selectors reject versions of one disclosure that differ
+in operator, project, year or scope, so a revision cannot move a disclosure to
+another sanction record.
+A renamed project is a new identity and needs a curation decision. Linking the
+history instead of the current rows counts one disclosure several times.
+
 ## Worked example and verification
 
 The [runnable example](../../../examples/workflows/annual-cost-disclosures/README.md)
@@ -103,7 +132,8 @@ preservation and the example's literal output.
 
 ## Known limits and follow-up
 
-Restatements and versioning fields are outside this schema and seed. Unknown
+The seed and its `OperatorDisclosureRecord` schema hold original rows only and
+have no version fields; see Revised disclosures for the parts that do. Unknown
 fields are rejected. The schema can validate evidence structure, but identifying
 a restated source row remains a curation responsibility. High confidence reflects
 primary-source transcription, not a quantitative uncertainty or tolerance.

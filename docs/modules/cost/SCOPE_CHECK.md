@@ -6,6 +6,10 @@ sample counts, currency basis and the limits of the escalation evidence. This is
 a screening calculation; scope equivalence and a calibrated prediction interval
 are not established by matching these groups.
 
+For element unit costs (SURF per km, per tree, per tonne), project CAPEX per
+well from the sanctioned register, OPEX per boe and quantity ranges, each with
+its source rows, see [SCOPE_CROSSCHECK.md](SCOPE_CROSSCHECK.md).
+
 ## Revision history
 
 | Revision | Date | Change and reason |

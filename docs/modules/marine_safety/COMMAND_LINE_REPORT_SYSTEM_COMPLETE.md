@@ -1,5 +1,12 @@
 # Command Line Report System Complete - Marine Safety Module
 
+> **Synthetic sample data (issue #2344).** The three sample incident files are
+> invented, not real events. They are kept in `data/modules/marine_safety/synthetic/`
+> as `synthetic_*_incidents.csv`, every row carries `data_status = synthetic`, and
+> the report loader and `marine-safety db seed` refuse them. Any count below that
+> comes from them (20, 15 and 30 rows, 65 in all) describes made-up rows, not
+> incidents; do not quote it.
+
 > **Status**: ✅ Production Ready
 > **Date**: 2025-10-22
 > **Version**: 2.1.0 (Command Line + Reporting)
@@ -84,7 +91,7 @@ python3 scripts/marine_safety/generate_incident_report.py \
 
 **Created Three CSV Files**:
 
-#### `data/modules/marine_safety/input/hatch_incidents.csv`
+#### `data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv`
 - **30 total incidents** (20 actual hatch + 10 non-incidents for validation)
 - Realistic incident descriptions from 2024
 - Includes: incident_id, date, vessel_name, description, severity, location
@@ -95,7 +102,7 @@ python3 scripts/marine_safety/generate_incident_report.py \
 H001,2024-01-15,MV Atlantic Star,"Engine room hatch left open during rough seas, water ingress caused flooding in machinery spaces",Critical,"North Atlantic, 45°N 30°W"
 ```
 
-#### `data/modules/marine_safety/input/foundering_incidents.csv`
+#### `data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv`
 - **15 foundering events**
 - Includes fatality data (0-7 deaths per incident)
 - Covers: severe weather, collisions, grounding, structural failures
@@ -105,7 +112,7 @@ H001,2024-01-15,MV Atlantic Star,"Engine room hatch left open during rough seas,
 F001,2024-01-22,Cargo Ship Atlantis,"Vessel foundered in severe weather, hull breach from cargo shift, complete loss of vessel, all crew rescued",0,"North Atlantic, 42°N 28°W"
 ```
 
-#### `data/modules/marine_safety/input/fatality_incidents.csv`
+#### `data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv`
 - **20 fatal incidents**
 - Various causes: falls, electrocution, man overboard, chemical exposure, crush injuries
 - Realistic maritime industry fatality scenarios
@@ -217,30 +224,33 @@ Plotly.newPlot('plot-severity', {
 
 ### Sample Data Analysis Results
 
+Results on main for the synthetic CSVs (checked 2026-12-20; see
+`COMMAND_LINE_ANALYSIS.md`, "Analysis Statistics"):
+
 **Hatch Maloperation Detection (30 incidents)**:
 - Total analyzed: 30
-- Detected: 20 (100% of actual hatch incidents)
+- Detected: 9 of the 20 hatch incidents (regex)
 - False positives: 0
 - Precision: 100%
-- Recall: 100%
+- Recall: 45%
 
-**By Severity**:
-- Critical: 8 incidents (40%)
-- High: 7 incidents (35%)
-- Medium: 5 incidents (25%)
+**By Severity (detected incidents)**:
+- Critical: 3 incidents (33%)
+- High: 3 incidents (33%)
+- Medium: 3 incidents (33%)
 
 **Foundering Analysis (15 incidents)**:
 - Total events: 15
 - Total fatalities: 38
 - Average fatalities/incident: 2.5
-- Zero-fatality incidents: 3 (20%)
-- High-fatality incidents (6+): 3 (20%)
+- Zero-fatality incidents: 4 (27%)
+- High-fatality incidents (6+): 2 (13%)
 
 **Fatality Analysis (20 incidents)**:
 - Total fatal incidents: 20
-- Total deaths: 20
+- Total deaths: 22
 - Top cause: Struck by object (4 incidents)
-- Second: Man overboard (3 incidents)
+- Next: Fall from height, Man overboard, Chemical exposure and Caught between (2 incidents each)
 
 ### Report Generation Performance
 
@@ -422,9 +432,9 @@ reports/marine_safety/YYYYMMDD_HHMMSS/executive_summary.html
 2. `scripts/marine_safety/generate_incident_report.py` - Report generator (800+ lines)
 
 **Input Data**:
-3. `data/modules/marine_safety/input/hatch_incidents.csv` - 30 incidents
-4. `data/modules/marine_safety/input/foundering_incidents.csv` - 15 incidents
-5. `data/modules/marine_safety/input/fatality_incidents.csv` - 20 incidents
+3. `data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv` - 30 incidents
+4. `data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv` - 15 incidents
+5. `data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv` - 20 incidents
 
 **Documentation**:
 6. `scripts/marine_safety/README.md` - Usage guide (350 lines)

@@ -137,6 +137,12 @@ def calculate_royalty_deepwater(water_depth_m: int) -> float:
     Returns:
         Royalty rate as a fraction (e.g. 0.05 = 5%).
     """
+    # A missing or negative depth matched no band and read as the 0 %
+    # deepwater rate.
+    if not (math.isfinite(water_depth_m) and water_depth_m >= 0):
+        raise ValueError(
+            f"water_depth_m must be finite and nonnegative, got {water_depth_m}"
+        )
     for min_d, max_d, rate in DEEPWATER_ROYALTY_TABLE:
         if min_d <= water_depth_m < max_d:
             return rate
@@ -166,6 +172,18 @@ def calculate_cost_oil_recovery(
     Returns:
         Cost oil amount in USD (capped at ceiling).
     """
+    # min() drops a NaN in its second argument, and a negative cost or
+    # revenue gives a negative recovery.
+    for name, value in (
+        ("gross_revenue", gross_revenue),
+        ("opex", opex),
+        ("capex", capex),
+        ("cost_oil_ceiling", cost_oil_ceiling),
+    ):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+    if cost_oil_ceiling > 1.0:
+        raise ValueError(f"cost_oil_ceiling must be at most 1, got {cost_oil_ceiling}")
     actual_costs = opex + capex
     ceiling_amount = gross_revenue * cost_oil_ceiling
     return min(actual_costs, ceiling_amount)

@@ -71,10 +71,10 @@ class TestFieldAggregationDashboard(unittest.TestCase):
         wells = []
         for i in range(5):
             well_data = {
-                "api_number": f"42-001-{10000+i}",
-                "well_name": f"Well-{i+1}",
+                "api_number": f"42-001-{10000 + i}",
+                "well_name": f"Well-{i + 1}",
                 "field_name": "Test Field",
-                "lease_name": f"Lease-{i//2+1}",
+                "lease_name": f"Lease-{i // 2 + 1}",
                 "production_data": pd.DataFrame(
                     {
                         "date": pd.date_range("2023-01-01", periods=12, freq="ME"),
@@ -171,7 +171,7 @@ class TestFieldComparator(unittest.TestCase):
         """Create sample field data for comparison."""
         fields = {}
         for i in range(3):
-            fields[f"Field-{i+1}"] = {
+            fields[f"Field-{i + 1}"] = {
                 "production": {
                     "oil_total": np.random.uniform(100000, 500000),
                     "gas_total": np.random.uniform(50000, 250000),
@@ -264,6 +264,11 @@ class TestFieldEconomicSummary(unittest.TestCase):
         self.assertIsInstance(irr, float)
         self.assertGreaterEqual(irr, -1)
         self.assertLessEqual(irr, 10)
+
+    def test_irr_with_abandonment_cost(self):
+        """-100, +230, -120 has rates of 50 % and -20 %; 50 % is the IRR (#2419)."""
+        flows = pd.Series([-100.0, 230.0, -120.0])
+        self.assertAlmostEqual(self.summary_generator.calculate_irr(flows), 0.5, 9)
 
     def test_calculate_payback_period(self):
         """Test payback period calculation."""
@@ -413,7 +418,7 @@ class TestIntegration(unittest.TestCase):
         for i in range(10):
             wells.append(
                 {
-                    "api_number": f"42-001-{20000+i}",
+                    "api_number": f"42-001-{20000 + i}",
                     "production_data": pd.DataFrame({"oil_bbls": [1000] * 12}),
                 }
             )

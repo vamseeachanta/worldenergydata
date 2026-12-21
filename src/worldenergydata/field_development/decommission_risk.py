@@ -9,9 +9,8 @@ Surface the per-facility decommissioning liability already modeled in
 signal, by matching a curated facility name.
 
 HONESTY (per the #949 review):
-  * This is **facility removal** liability, NOT well-plugging (P&A). Per-field
-    well-plugging counts are not attributable (BSEE ``well_data.csv`` has no
-    lease column and only 23 shelf field codes, none Lower Tertiary).
+  * This badge covers **facility removal** only. The separate
+    ``well_plugging`` module prices boreholes on registered bottom leases.
   * The source CSV flags "FPSO base low-confidence": an FPSO/FPU facility
     carries a flat placeholder cost, so its estimate is ``confidence="low"``;
     a depth-differentiated host (e.g. Big Foot's Mini-TLP) is ``"modeled"``.

@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+
 logger = logging.getLogger(__name__)
 
 
@@ -77,9 +79,10 @@ class FieldAnalysisResult:
         return {
             "field_name": self.field_name,
             "key_metrics": {
-                "recovery_efficiency": self.metrics.get("recovery_efficiency", 0),
-                "production_maturity": self.metrics.get("production_maturity", 0),
-                "economic_viability": self.metrics.get("economic_viability", 0),
+                # Absent metrics were not evaluated; None keeps them from reading as 0.
+                "recovery_efficiency": self.metrics.get("recovery_efficiency"),
+                "production_maturity": self.metrics.get("production_maturity"),
+                "economic_viability": self.metrics.get("economic_viability"),
             },
             "reserves_status": self.reserves,
             "timestamp": self.timestamp.isoformat(),
@@ -262,6 +265,17 @@ class SodirAnalysis:
             "average_recovery_factor": fields_df["recovery_factor"].mean(),
             "average_water_depth": fields_df["water_depth_m"].mean(),
             "fields_by_status": fields_df.groupby("status").size().to_dict(),
+            # Fields that carry a value; sums and means skip the others, so
+            # writers state the coverage beside each total.
+            "recoverable_oil_field_count": int(
+                fields_df["recoverable_oil_mmbbl"].notna().sum()
+            ),
+            "recoverable_gas_field_count": int(
+                fields_df["recoverable_gas_bcf"].notna().sum()
+            ),
+            "recovery_factor_field_count": int(
+                fields_df["recovery_factor"].notna().sum()
+            ),
         }
 
         # Rank fields by various criteria
@@ -442,7 +456,7 @@ class SodirAnalysis:
             summary["portfolio_size"] = results["portfolio"]["total_fields"]
             summary["total_reserves_boe"] = (
                 results["portfolio"]["total_recoverable_oil"]
-                + results["portfolio"]["total_recoverable_gas"] / 6
+                + results["portfolio"]["total_recoverable_gas"] / MCF_PER_BOE_REPORTING
             )
 
         return summary
@@ -518,7 +532,7 @@ class PortfolioAnalyzer:
             "total_fields": len(fields_data),
             "average_field_size_mmboe": (
                 fields_data["recoverable_oil_mmbbl"]
-                + fields_data["recoverable_gas_bcf"] / 6
+                + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
             ).mean(),
             "portfolio_concentration": self._calculate_concentration(fields_data),
         }
@@ -527,7 +541,7 @@ class PortfolioAnalyzer:
         """Calculate portfolio concentration (Herfindahl index)"""
         total_boe = (
             fields_data["recoverable_oil_mmbbl"]
-            + fields_data["recoverable_gas_bcf"] / 6
+            + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
         ).sum()
 
         if total_boe == 0:
@@ -535,7 +549,7 @@ class PortfolioAnalyzer:
 
         market_shares = (
             fields_data["recoverable_oil_mmbbl"]
-            + fields_data["recoverable_gas_bcf"] / 6
+            + fields_data["recoverable_gas_bcf"] / MCF_PER_BOE_REPORTING
         ) / total_boe
 
         return (market_shares**2).sum()
@@ -730,7 +744,8 @@ class MetricsCalculator:
         metrics["total_oil_reserves_mmbbl"] = fields_data["recoverable_oil_mmbbl"].sum()
         metrics["total_gas_reserves_bcf"] = fields_data["recoverable_gas_bcf"].sum()
         metrics["total_boe_mmboe"] = (
-            metrics["total_oil_reserves_mmbbl"] + metrics["total_gas_reserves_bcf"] / 6
+            metrics["total_oil_reserves_mmbbl"]
+            + metrics["total_gas_reserves_bcf"] / MCF_PER_BOE_REPORTING
         )
 
         # Efficiency metrics

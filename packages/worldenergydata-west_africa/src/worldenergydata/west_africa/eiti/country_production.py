@@ -10,6 +10,7 @@ is limited and may be incomplete.
 """
 
 import logging
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -46,6 +47,8 @@ class ProductionRecord:
     commodity: str
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.volume_bbl):
+            raise ValueError(f"volume_bbl must be finite, got {self.volume_bbl}")
         if self.volume_bbl < 0:
             raise ValueError(f"volume_bbl cannot be negative, got {self.volume_bbl}")
         if self.year < MIN_VALID_YEAR:
@@ -87,11 +90,11 @@ def _parse_production_record(raw: Dict[str, Any]) -> Optional[ProductionRecord]:
             country=str(raw["country"]),
             year=int(raw["year"]),
             company=str(raw.get("company", "Unknown")),
-            volume_bbl=float(raw.get("volume_bbl", 0.0)),
+            volume_bbl=float(raw["volume_bbl"]),
             commodity=str(raw.get("commodity", "crude_oil")),
         )
     except (KeyError, ValueError, TypeError) as exc:
-        logger.debug("Skipping malformed production record %s: %s", raw, exc)
+        logger.warning("Skipping malformed production record %s: %r", raw, exc)
         return None
 
 

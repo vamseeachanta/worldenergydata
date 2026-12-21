@@ -73,6 +73,36 @@ class DataType(str, Enum):
     all = "all"
 
 
+def _record_count(data: object) -> int | None:
+    """Record count; None when the data were not found or have no length."""
+    if data is None or not hasattr(data, "__len__"):
+        return None
+    return len(data)
+
+
+def retrieval_status(data: object) -> tuple[str, str]:
+    """Return (records, status) cells; missing data never read as 0 or Available."""
+    count = _record_count(data)
+    if count is None:
+        return "Not established", "[yellow]Not found[/yellow]"
+    if count == 0:
+        return "0", "[yellow]Empty (0 records)[/yellow]"
+    return f"{count:,}", "[green]Available[/green]"
+
+
+def retrieval_closing_line(rows: list[tuple[str, str, str]] | None) -> str:
+    """Close the data command; not-found or empty data types are named."""
+    if not rows:
+        return "\n[yellow]Data retrieval produced no results[/yellow]"
+    short = [label for label, _count, status in rows if "Available" not in status]
+    if short:
+        return (
+            f"\n[yellow]Data retrieval incomplete: {len(short)} of {len(rows)} "
+            f"data types not found or empty ({', '.join(short)})[/yellow]"
+        )
+    return "\n[green]Data retrieval completed[/green]"
+
+
 @app.command()
 def analyze(
     block: Optional[str] = typer.Option(  # noqa: B008
@@ -227,7 +257,10 @@ def report(
         OutputFormat.excel, "--format", "-f", help="Output format"
     ),
     output: Path = typer.Option(  # noqa: B008
-        Path("./reports"), "--output", "-o", help="Output directory"  # noqa: B008
+        Path("./reports"),
+        "--output",
+        "-o",
+        help="Output directory",  # noqa: B008
     ),
     oil_price: float = typer.Option(  # noqa: B008
         75.00, "--oil-price", help="Oil price per barrel"
@@ -410,6 +443,7 @@ def data(
         worldenergydata bsee data --block 759 --type production
         worldenergydata bsee data --lease OCS-G-12345 --output data.json
     """
+    retrieval_rows = None
     try:
         if not any([api, block, lease]):
             console.print(
@@ -484,29 +518,12 @@ def data(
                 results_table.add_column("Records", justify="right")
                 results_table.add_column("Status")
 
-                if well_data is not None:
-                    count = len(well_data) if hasattr(well_data, "__len__") else 0
-                    results_table.add_row(
-                        "Well Data", str(count), "[green]Available[/green]"
-                    )
-                else:
-                    results_table.add_row(
-                        "Well Data", "0", "[yellow]Not found[/yellow]"
-                    )
-
-                if production_data is not None:
-                    count = (
-                        len(production_data)
-                        if hasattr(production_data, "__len__")
-                        else 0
-                    )
-                    results_table.add_row(
-                        "Production Data", str(count), "[green]Available[/green]"
-                    )
-                else:
-                    results_table.add_row(
-                        "Production Data", "0", "[yellow]Not found[/yellow]"
-                    )
+                retrieval_rows = [
+                    ("Well Data", *retrieval_status(well_data)),
+                    ("Production Data", *retrieval_status(production_data)),
+                ]
+                for label, count_text, status_text in retrieval_rows:
+                    results_table.add_row(label, count_text, status_text)
 
                 console.print(results_table)
 
@@ -521,12 +538,9 @@ def data(
                             "lease": lease,
                             "data_type": data_type.value,
                         },
-                        "well_data_count": (
-                            len(well_data) if well_data is not None else 0
-                        ),
-                        "production_data_count": (
-                            len(production_data) if production_data is not None else 0
-                        ),
+                        # None means not found; 0 means found and empty.
+                        "well_data_count": _record_count(well_data),
+                        "production_data_count": _record_count(production_data),
                         "retrieved_at": datetime.now().isoformat(),
                     }
                     with open(output, "w") as f:
@@ -539,7 +553,7 @@ def data(
                     f"[yellow]Warning:[/yellow] Could not import BSEE data module: {e}"
                 )
 
-        console.print("\n[green]Data retrieval completed[/green]")
+        console.print(retrieval_closing_line(retrieval_rows))
 
     except typer.Exit:
         raise
@@ -1073,9 +1087,7 @@ def refresh(
     try:
         console.print(
             Panel(
-                f"[bold]Data Refresh[/bold]\n"
-                f"Type: {data_type.value}\n"
-                f"Force: {force}",
+                f"[bold]Data Refresh[/bold]\nType: {data_type.value}\nForce: {force}",
                 border_style="cyan",
             )
         )
@@ -1209,7 +1221,6 @@ def stats(
             }
 
             try:
-
                 progress.update(
                     task, advance=30, description="[cyan]Checking data directories..."
                 )
@@ -1240,6 +1251,7 @@ def stats(
                     from worldenergydata.bsee.data.bsee_data import BSEEData
 
                     _bsee_data = BSEEData()  # noqa: F841
+                    stats_data["module_loaded"] = True
                     # Note: Would need to actually query data to get real counts
                     stats_data["data_files"] = total_files
                     stats_data["data_size_mb"] = total_size / (1024 * 1024)
@@ -1272,7 +1284,14 @@ def stats(
             table.add_row("Data Files", "[yellow]No data files found[/yellow]")
 
         table.add_row("", "")  # Spacer
-        table.add_row("[dim]Module Status[/dim]", "[green]Available[/green]")
+        table.add_row(
+            "[dim]Module Status[/dim]",
+            (
+                "[green]Available[/green]"
+                if stats_data.get("module_loaded")
+                else "[yellow]Not loaded[/yellow]"
+            ),
+        )
 
         if verbose:
             table.add_row("", "")
@@ -1305,3 +1324,77 @@ def callback() -> None:
     comprehensive reports for blocks, fields, leases, and individual wells.
     """
     pass
+
+
+@app.command("lease-history")
+def lease_history_command(
+    target: str = typer.Argument(  # noqa: B008
+        ..., help="Area code (e.g. MC) with BLOCK, or a lease number (e.g. G28148)"
+    ),
+    block: Optional[str] = typer.Argument(  # noqa: B008
+        None, help="Block number when TARGET is an area code"
+    ),
+    source: Optional[Path] = typer.Option(  # noqa: B008
+        None,
+        "--source",
+        "-s",
+        help=(
+            "Folder holding the four BOEM raw lease archives or extracted "
+            "members. Defaults to the latest run under "
+            "<data root>/modules/bsee/boem_lease_raw."
+        ),
+    ),
+    fetch: bool = typer.Option(  # noqa: B008
+        False, "--fetch", help="Download and validate the BOEM archives first"
+    ),
+    output: Optional[Path] = typer.Option(  # noqa: B008
+        None, "--output", "-o", help="Write the full timeline to .csv or .json"
+    ),
+) -> None:
+    """Ownership and assignment timeline of an offshore lease or block (BOEM).
+
+    Examples:
+        worldenergydata bsee lease-history MC 252
+        worldenergydata bsee lease-history G28148 -o g28148.csv
+    """
+    import pandas as pd
+
+    from worldenergydata.bsee.boem_lease_fetch import (
+        fetch_boem_lease_archives,
+        latest_run,
+    )
+    from worldenergydata.bsee.boem_lease_history import lease_history
+
+    raw_root = get_data_root() / "modules" / "bsee" / "boem_lease_raw"
+    try:
+        if fetch:
+            fetch_boem_lease_archives(raw_root)
+        folder = source or latest_run(raw_root)
+        history = lease_history(target, block, source=folder)
+    except (FileNotFoundError, LookupError, ValueError, PermissionError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if output.suffix.lower() == ".json":
+            history.to_json(output, orient="records", date_format="iso", indent=2)
+        else:
+            history.to_csv(output, index=False)
+        console.print(f"[green]Wrote {len(history)} rows:[/green] {output}")
+        return
+
+    table = Table(title=f"Lease history: {target} {block or ''}".strip())
+    for column in ("lease", "date", "event", "assignee", "share %", "source"):
+        table.add_column(column)
+    for row in history.itertuples(index=False):
+        share = "" if pd.isna(row.share_pct) else f"{row.share_pct:g}"
+        table.add_row(
+            row.lease_number,
+            str(row.event_date or ""),
+            row.event,
+            str(row.assignee or row.status or row.field_name_code or ""),
+            share,
+            f"{row.source_file.rsplit('/', 1)[-1]}:{row.source_record}",
+        )
+    console.print(table)

@@ -58,20 +58,20 @@
       "modified": "2025-10-06"
     },
     {
-      "name": "fatality_incidents.csv",
-      "path": "input/fatality_incidents.csv",
+      "name": "synthetic_fatality_incidents.csv",
+      "path": "synthetic/synthetic_fatality_incidents.csv",
       "size_bytes": 3324,
       "modified": "2025-10-23"
     },
     {
-      "name": "foundering_incidents.csv",
-      "path": "input/foundering_incidents.csv",
+      "name": "synthetic_foundering_incidents.csv",
+      "path": "synthetic/synthetic_foundering_incidents.csv",
       "size_bytes": 2464,
       "modified": "2025-10-23"
     },
     {
-      "name": "hatch_incidents.csv",
-      "path": "input/hatch_incidents.csv",
+      "name": "synthetic_hatch_incidents.csv",
+      "path": "synthetic/synthetic_hatch_incidents.csv",
       "size_bytes": 4577,
       "modified": "2025-10-23"
     },
@@ -198,13 +198,13 @@
     {
       "name": "download_datasets.py",
       "path": "raw/download_datasets.py",
-      "size_bytes": 6699,
+      "size_bytes": 6650,
       "modified": "2026-03-15"
     },
     {
       "name": "download_industrial_datasets.py",
       "path": "raw/download_industrial_datasets.py",
-      "size_bytes": 7511,
+      "size_bytes": 7462,
       "modified": "2026-03-15"
     },
     {
@@ -252,25 +252,25 @@
     {
       "name": "DOWNLOAD_STATUS.md",
       "path": "raw/imo_gisis/DOWNLOAD_STATUS.md",
-      "size_bytes": 6080,
+      "size_bytes": 6146,
       "modified": "2026-02-08"
     },
     {
       "name": "FINAL_INSTRUCTIONS.md",
       "path": "raw/imo_gisis/FINAL_INSTRUCTIONS.md",
-      "size_bytes": 3503,
+      "size_bytes": 3536,
       "modified": "2026-03-15"
     },
     {
       "name": "MANUAL_DOWNLOAD_INSTRUCTIONS.md",
       "path": "raw/imo_gisis/MANUAL_DOWNLOAD_INSTRUCTIONS.md",
-      "size_bytes": 4645,
+      "size_bytes": 4560,
       "modified": "2026-02-08"
     },
     {
       "name": "QUICK_MANUAL_DOWNLOAD.txt",
       "path": "raw/imo_gisis/QUICK_MANUAL_DOWNLOAD.txt",
-      "size_bytes": 2150,
+      "size_bytes": 2183,
       "modified": "2025-10-09"
     },
     {

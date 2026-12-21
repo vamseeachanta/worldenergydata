@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from tests.test_markers import unit
 
@@ -51,15 +52,15 @@ def _make_result_df():
 
 @unit
 class TestAllFieldsReportHtmlEnrichment:
-    def _report(self):
+    @pytest.fixture(scope="class")
+    def content(self, tmp_path_factory):
         from worldenergydata.bsee.reports.all_fields_report import AllFieldsReport
 
-        return AllFieldsReport(_make_result_df())
+        out = tmp_path_factory.mktemp("all-fields") / "dash.html"
+        AllFieldsReport(_make_result_df()).generate_html(out)
+        return out.read_text()
 
-    def test_html_has_new_section_titles(self, tmp_path):
-        out = tmp_path / "dash.html"
-        self._report().generate_html(out)
-        content = out.read_text()
+    def test_html_has_new_section_titles(self, content):
         # Headline access/concentration scatter
         assert "Recovery per Well vs Water Depth" in content
         # Recovery per well by era cohort
@@ -67,28 +68,19 @@ class TestAllFieldsReportHtmlEnrichment:
         # Water depth distribution
         assert "Water Depth" in content
 
-    def test_html_has_header_and_footnote(self, tmp_path):
-        out = tmp_path / "dash.html"
-        self._report().generate_html(out)
-        content = out.read_text()
+    def test_html_has_header_and_footnote(self, content):
         assert "BSEE OGOR-A" in content
         assert "1996" in content and "2025" in content
         # Honest caveat footnote
         assert "composite proxy" in content
         assert "subsea" in content.lower()
 
-    def test_html_keeps_existing_charts(self, tmp_path):
-        out = tmp_path / "dash.html"
-        self._report().generate_html(out)
-        content = out.read_text()
+    def test_html_keeps_existing_charts(self, content):
         assert "Top 15 Fields by Cumulative Oil Production" in content
         assert "Cumulative Oil Production by Geological Era" in content
         assert "Top 10 Operators by Cumulative Oil Production" in content
 
-    def test_html_well_formed(self, tmp_path):
-        out = tmp_path / "dash.html"
-        self._report().generate_html(out)
-        content = out.read_text()
+    def test_html_well_formed(self, content):
         assert "<html" in content.lower()
         assert "</html>" in content.lower()
 

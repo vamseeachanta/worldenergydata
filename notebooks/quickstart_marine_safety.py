@@ -1,14 +1,16 @@
 # %% [markdown]
 # # Marine Safety Incidents -- Quickstart
 #
-# Analyze marine safety incident data from CSV files included in the
-# repository.  The repo ships three small curated datasets covering
-# fatalities, foundering events, and hatch-related incidents.
+# Practise the analysis steps on three small CSV files in the repository.
+#
+# **These incidents are SYNTHETIC: invented sample data, not real events.**
+# The vessels, dates, places and deaths are made up (issue #2344). Use the
+# output only to learn the steps; never quote the counts or charts.
 #
 # ## Prerequisites
 # - Python 3.11+
 # - pandas, matplotlib
-# - Data files in `data/modules/marine_safety/input/` (included in the repo)
+# - Synthetic sample files in `data/modules/marine_safety/synthetic/`
 
 # %%
 from pathlib import Path
@@ -21,19 +23,20 @@ DATA_DIR = (
     / "data"
     / "modules"
     / "marine_safety"
-    / "input"
+    / "synthetic"
 )
 
 # %% [markdown]
 # ## 1. Load incident datasets
 #
-# Three CSV files are available without running any data pipelines.
+# Three synthetic CSV files (invented, not real incidents).
 
 # %%
-fatalities = pd.read_csv(DATA_DIR / "fatality_incidents.csv")
-foundering = pd.read_csv(DATA_DIR / "foundering_incidents.csv")
-hatch = pd.read_csv(DATA_DIR / "hatch_incidents.csv")
+fatalities = pd.read_csv(DATA_DIR / "synthetic_fatality_incidents.csv")
+foundering = pd.read_csv(DATA_DIR / "synthetic_foundering_incidents.csv")
+hatch = pd.read_csv(DATA_DIR / "synthetic_hatch_incidents.csv")
 
+print("SYNTHETIC SAMPLE DATA - invented incidents, not real events")
 print(f"Fatality incidents:   {len(fatalities)}")
 print(f"Foundering incidents: {len(foundering)}")
 print(f"Hatch incidents:      {len(hatch)}")
@@ -50,7 +53,7 @@ cause_counts = fatalities["cause_of_death"].value_counts()
 fig, ax = plt.subplots(figsize=(10, 5))
 cause_counts.plot.barh(ax=ax, color="indianred")
 ax.set_xlabel("Number of Incidents")
-ax.set_title("Marine Fatalities by Cause of Death")
+ax.set_title("Marine Fatalities by Cause of Death (SYNTHETIC sample data)")
 ax.invert_yaxis()
 plt.tight_layout()
 plt.show()
@@ -68,7 +71,7 @@ fig, ax = plt.subplots(figsize=(10, 4))
 monthly.plot(kind="bar", ax=ax, color="steelblue", edgecolor="white")
 ax.set_xlabel("Month")
 ax.set_ylabel("Fatalities")
-ax.set_title("Monthly Fatality Count")
+ax.set_title("Monthly Fatality Count (SYNTHETIC sample data)")
 ax.set_xticklabels([str(p) for p in monthly.index], rotation=45, ha="right")
 plt.tight_layout()
 plt.show()
@@ -100,7 +103,7 @@ bar_colors = [colors.get(s, "gray") for s in severity_counts.index]
 severity_counts.plot.bar(ax=ax, color=bar_colors, edgecolor="white")
 ax.set_xlabel("Severity")
 ax.set_ylabel("Number of Incidents")
-ax.set_title("Hatch Incidents by Severity")
+ax.set_title("Hatch Incidents by Severity (SYNTHETIC sample data)")
 ax.set_xticklabels(ax.get_xticklabels(), rotation=0)
 plt.tight_layout()
 plt.show()
@@ -132,7 +135,7 @@ combined["category"].value_counts().plot.bar(
     ax=ax, color=["indianred", "steelblue", "goldenrod"]
 )
 ax.set_ylabel("Number of Incidents")
-ax.set_title("Incidents by Category")
+ax.set_title("Incidents by Category (SYNTHETIC sample data)")
 ax.set_xticklabels(ax.get_xticklabels(), rotation=0)
 plt.tight_layout()
 plt.show()

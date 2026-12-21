@@ -57,12 +57,16 @@ REQUIRED_COLUMNS = [
 
 _VALID_REGIONS = ["gom", "north_sea", "brazil", "west_africa", "asia_pacific"]
 
+# Synthetic rows must not be attributed to real companies (#1240).
 _OPERATORS_BY_REGION: dict[str, list[str]] = {
-    "gom": ["Shell", "BP", "Chevron", "ExxonMobil", "Murphy", "LLOG", "Hess"],
-    "north_sea": ["Equinor", "BP", "Shell", "TotalEnergies", "Aker BP"],
-    "brazil": ["Petrobras", "TotalEnergies", "Shell", "BP"],
-    "west_africa": ["Shell", "TotalEnergies", "ExxonMobil", "Chevron", "BP"],
-    "asia_pacific": ["Woodside", "Shell", "Chevron", "ConocoPhillips"],
+    region: [f"OPERATOR-{letter}" for letter in letters]
+    for region, letters in {
+        "gom": "ABCDEFG",
+        "north_sea": "ABCDE",
+        "brazil": "ABCD",
+        "west_africa": "ABCDE",
+        "asia_pacific": "ABCD",
+    }.items()
 }
 
 
@@ -153,11 +157,17 @@ class SanctionedProjectDataset:
         for col in missing:
             errors.append(f"Missing required column: {col}")
 
+        # Comparisons skip missing values, so a missing value is reported on
+        # its own rather than passing as a valid number (issue #1873).
         if "cost_usd_mm" in df.columns:
+            if df["cost_usd_mm"].isna().any():
+                errors.append("cost_usd_mm contains missing values")
             if (df["cost_usd_mm"] <= 0).any():
                 errors.append("cost_usd_mm contains non-positive values")
 
         if "water_depth_m" in df.columns:
+            if df["water_depth_m"].isna().any():
+                errors.append("water_depth_m contains missing values")
             if (df["water_depth_m"] < 0).any():
                 errors.append("water_depth_m contains negative values")
 

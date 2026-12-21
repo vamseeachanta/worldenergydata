@@ -53,6 +53,11 @@
   /* ---- Header band ---- */
   .head { padding: clamp(18px,2.4vw,30px); border-bottom: 1px solid var(--line);
     display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: start; }
+  .badges { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  @media (max-width: 600px) {
+    .head { grid-template-columns: minmax(0,1fr); }
+    .badges { flex-flow: row wrap; align-items: center; }
+  }
   .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
   .title { font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: -.02em;
@@ -77,7 +82,8 @@
   .devtype[data-tree="wet"] { --dc: var(--good); }        /* wet = teal/green */
   .devtype[data-tree="wet"]::before { border-radius: 50%; }
   .devtype:hover { background: color-mix(in srgb, var(--dc, var(--muted)) 20%, transparent); }
-  /* Underwriting risk chips (#949): HPHT + facility decommissioning. */
+  /* Underwriting risk chips (#949, #960). */
+  .riskchip[hidden] { display: none; }
   .riskchip { display: inline-flex; align-items: center; gap: 7px; font: 600 12px/1 var(--mono, ui-monospace,monospace);
     text-transform: uppercase; letter-spacing: .04em; text-decoration: none; padding: 6px 11px; border-radius: 999px;
     color: var(--rc, var(--muted)); background: color-mix(in srgb, var(--rc, var(--muted)) 12%, transparent);
@@ -97,7 +103,8 @@
   .metric .v small { font-size: 12px; color: var(--muted); font-weight: 500; }
 
   /* ---- Section scaffolding ---- */
-  .body { padding: clamp(18px,2.4vw,30px); display: grid; gap: 30px; }
+  /* Keep wide timeline tracks inside their scrollers so the cards fit on phones. */
+  .body { padding: clamp(18px,2.4vw,30px); display: grid; grid-template-columns: minmax(0,1fr); gap: 30px; }
   .lane-label { font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
@@ -270,10 +277,11 @@
         <h1 class="title" id="f-title">—</h1>
         <p class="sub" id="f-sub">—</p>
       </div>
-      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+      <div class="badges">
         <span class="status"><span class="dot"></span><span id="f-status">—</span></span>
         <a class="devtype" id="f-devtype" data-tree="" href="../region-devtype-comparison.html" hidden></a>
         <a class="riskchip" id="f-risk-hpht" href="../pressure-atlas/" hidden></a>
+        <a class="riskchip" id="f-risk-pa" href="#f-pa-card" hidden></a>
         <a class="riskchip" id="f-risk-decom" href="../decommissioning/pa-liability-wave.html" hidden></a>
         <span class="draft">Draft tracer · #738</span>
       </div>
@@ -326,6 +334,19 @@
           <div class="card" id="f-reservoir-card" hidden>
             <h3>Reservoir &amp; HPHT</h3>
             <dl class="kv" id="f-reservoir"></dl>
+          </div>
+          <div class="card" id="f-pa-card" hidden>
+            <h3>Underwriting signals · well plugging</h3>
+            <dl class="kv">
+              <dt>Temporarily abandoned (TA)</dt><dd id="f-pa-ta"></dd>
+              <dt>Completed (COM)</dt><dd id="f-pa-com"></dd>
+              <dt>Drilling suspended (DSI)</dt><dd id="f-pa-dsi"></dd>
+              <dt>Active drilling (DRL)</dt><dd id="f-pa-drl"></dd>
+              <dt>Modeled exposure</dt><dd id="f-pa-cost"></dd>
+              <dt>BSEE P50 · installed wells</dt><dd id="f-pa-bsee"></dd>
+            </dl>
+            <small class="mut" id="f-pa-basis"></small>
+            <p><small class="mut" id="f-pa-bsee-basis"></small></p>
           </div>
           <div class="card" id="f-performance-card" hidden>
             <h3>Field performance · BSEE life-to-date</h3>
@@ -397,7 +418,7 @@ const MODEL = {
    ============================================================ */
 const FIELD = {
   "id": "big_foot",
-  "wellsHref": "wells/",
+  "wellsHref": "wells/big_foot_wells.html",
   "wellsCount": 8,
   "assetsHref": null,
   "economics_href": "../economics-big_foot.html",
@@ -489,9 +510,9 @@ const FIELD = {
     },
     {
       "year": 2026.5,
+      "lab": "Reference year",
+      "dt": "2026.5",
       "phase": "operate",
-      "lab": "Today",
-      "dt": "2026",
       "kind": "nowmark"
     }
   ],
@@ -563,6 +584,19 @@ const FIELD = {
   },
   "risk": {
     "hpht": null,
+    "well_plugging": {
+      "ta_count": 0,
+      "com_count": 9,
+      "cost_musd": 285.6,
+      "dsi_count": 5,
+      "drl_count": 1,
+      "source_date": "2026-12-18",
+      "label": "Well P\u0026A · $285.6M screening",
+      "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+      "bsee_p50_musd": 275.1,
+      "bsee_well_count": 14,
+      "bsee_basis": "BSEE P50 installed wells on 1/1 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
+    },
     "decommissioning_status": "withheld_pending_redistribution_review",
     "decommissioning": null
   },
@@ -570,9 +604,184 @@ const FIELD = {
     "leases": [
       {
         "lease_num": "G16942",
-        "lease_name": "Big Foot",
-        "water_depth_ft": 5190,
-        "dev_system": "dry"
+        "missing": {},
+        "lease_type": null,
+        "operator_of_record_history": [
+          {
+            "designation_date": "1996-11-26",
+            "operator_num": "00771",
+            "operator_name": "Texaco Exploration and Production Inc."
+          },
+          {
+            "designation_date": "2001-04-26",
+            "operator_num": "00771",
+            "operator_name": "Texaco Exploration and Production Inc."
+          },
+          {
+            "designation_date": "2001-05-01",
+            "operator_num": "00771",
+            "operator_name": "Texaco Exploration and Production Inc."
+          },
+          {
+            "designation_date": "2002-06-10",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2005-11-21",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2007-03-14",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2008-08-21",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2011-12-30",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": "2026-07-28",
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": null,
+            "operator_num": "00078",
+            "operator_name": "Chevron U.S.A. Inc."
+          },
+          {
+            "designation_date": null,
+            "operator_num": "00771",
+            "operator_name": "Texaco Exploration and Production Inc."
+          }
+        ],
+        "history_reason": null,
+        "area_block": "WR029",
+        "status": "PROD",
+        "effective_date": "1996-09-01",
+        "royalty_system": "RS C",
+        "expiration_date": null,
+        "expected_expiration_date": "2006-08-31",
+        "expiration_reason": "No actual expiration date in Lease Data; expected date is distinct",
+        "current_owners": [
+          {
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "312242",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "MMS_START_DATE": "2004-07-27",
+            "MMS_COMPANY_NUM": "02748",
+            "LEASE_NUMBER": "G16942",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 27.5,
+            "ASGN_EFF_DATE": "2025-07-01",
+            "owner_name": "Equinor US Offshore EP LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
+          },
+          {
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "312241",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "MMS_START_DATE": "2026-06-26",
+            "MMS_COMPANY_NUM": "03842",
+            "LEASE_NUMBER": "G16942",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 12.5,
+            "ASGN_EFF_DATE": "2025-07-01",
+            "owner_name": "ME Bigfoot, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
+          },
+          {
+            "OWNER_ALIQUOT_CD": "1",
+            "SN_LSE_OWNER": "312240",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "MMS_START_DATE": "1977-04-21",
+            "MMS_COMPANY_NUM": "00078",
+            "LEASE_NUMBER": "G16942",
+            "ASGN_STATUS_CODE": "C",
+            "ASGN_TERM_DATE": null,
+            "OWNER_GROUP_CODE": null,
+            "ASSIGNMENT_PCT": 60.0,
+            "ASGN_EFF_DATE": "2025-07-01",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null
+          }
+        ],
+        "current_operators": [
+          {
+            "LEASE_NUMBER": "G16942",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "ASGN_EFF_DATE": "2025-07-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "00078",
+            "ASSIGNMENT_PCT": 60.0,
+            "LEASE_DESIG_DATE": "2011-12-30",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "Chevron U.S.A. Inc.",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G16942",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "ASGN_EFF_DATE": "2025-07-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "02748",
+            "ASSIGNMENT_PCT": 27.5,
+            "LEASE_DESIG_DATE": "2007-03-14",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "Equinor US Offshore EP LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          },
+          {
+            "LEASE_NUMBER": "G16942",
+            "ASGN_APRV_DATE": "2026-07-28",
+            "ASGN_EFF_DATE": "2025-07-01",
+            "ASGN_STATUS_CODE": "C",
+            "OWNER_GROUP_CODE": null,
+            "MMS_COMPANY_NUM": "03842",
+            "ASSIGNMENT_PCT": 12.5,
+            "LEASE_DESIG_DATE": "2026-07-28",
+            "OPERATOR_NUM": "00078",
+            "owner_name": "ME Bigfoot, LLC",
+            "owner_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "owner_name_reason": null,
+            "operator_name": "Chevron U.S.A. Inc.",
+            "operator_name_basis": "Unique unterminated Company (All) name at retrieval",
+            "operator_name_reason": null
+          }
+        ],
+        "owner_reason": null,
+        "operator_reason": null,
+        "surface_area": 5760.0,
+        "surface_area_unit_code": "A",
+        "area_block_source": "leases.json:area_block",
+        "lease_name": null,
+        "water_depth_ft": null,
+        "dev_system": null
       }
     ],
     "n_leases": 1,
@@ -599,14 +808,10 @@ const FIELD = {
       }
     ],
     "pending": [
-      "status",
-      "effective_date",
       "expiration_date",
-      "lease_type",
-      "per_lease_block",
-      "per_lease_working_interest",
-      "operator_of_record_history"
+      "lease_type"
     ],
+    "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
     "ingest_issue": 959
   },
   "concept": {
@@ -713,6 +918,20 @@ if (RISK.hpht) {
   c.setAttribute("data-sev", RISK.hpht.severity);
   c.hidden = false;
 }
+if (RISK.well_plugging) {
+  const pa = RISK.well_plugging;
+  $("f-risk-pa").textContent = pa.label;
+  $("f-risk-pa").hidden = false;
+  $("f-pa-ta").textContent = pa.ta_count;
+  $("f-pa-com").textContent = pa.com_count;
+  $("f-pa-dsi").textContent = `${pa.dsi_count} · not plugged, not priced`;
+  $("f-pa-drl").textContent = `${pa.drl_count} · not plugged, not priced`;
+  $("f-pa-cost").textContent = `$${pa.cost_musd}M screening`;
+  $("f-pa-bsee").textContent = pa.bsee_p50_musd == null ? "No entry" : `$${pa.bsee_p50_musd}M · ${pa.bsee_well_count} installed wells`;
+  $("f-pa-basis").textContent = pa.basis;
+  $("f-pa-bsee-basis").textContent = pa.bsee_basis;
+  $("f-pa-card").hidden = false;
+}
 if (RISK.decommissioning) {
   const c = $("f-risk-decom");
   c.textContent = RISK.decommissioning.label;
@@ -771,28 +990,49 @@ if (FIELD.architecture) {
     `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">${body}</section>`;
 }
 
-// Lease & landman panel (#951). Real: lease id, water depth, dev system, blocks,
-// operator, partner WI. Placeholders (status/dates/per-lease block/WI) LINK the
-// BSEE lease ingest issue — grabbable work, never a blank cell.
-if (FIELD.landman) {
-  const L = FIELD.landman;
-  const iss = `https://github.com/vamseeachanta/worldenergydata/issues/${L.ingest_issue}`;
-  const ph = `<a href="${iss}" style="color:var(--muted)">— pending</a>`;
-  const rows = L.leases.map(r =>
-    `<tr><td>${r.lease_num}</td><td>${r.water_depth_ft ? r.water_depth_ft.toLocaleString()+" ft" : ph}</td>`
-    + `<td>${r.dev_system || ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td><td>${ph}</td></tr>`).join("");
-  const wi = (L.working_interest || []).map(w =>
-    `${w.name} ${w.wi}%${w.operator ? " (op)" : ""}`).join(" · ");
+// Lease & landman panel (#950).
+// Inlined into both self-contained views. All source values are text.
+function renderLeasePanel(panel, sourceHref) {
+  const text = value => String(value ?? "—").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+  const percent = value => value == null ? "—" : text(value) + "%";
+  const fieldWI = panel.working_interest.map(w => text(w.name) + " " + percent(w.wi)).join(" · ");
+  const rows = panel.leases.map(row => {
+    const operators = (row.current_operators || []).map(op =>
+      text(op.operator_name ?? op.OPERATOR_NUM ?? op.operator_name_reason));
+    const history = (row.operator_of_record_history || []).map(event =>
+      text(event.designation_date ?? "Undated") + " · " + text(event.operator_name ?? event.operator_num));
+    const owners = (row.current_owners || []).map(owner =>
+      `<div>${text(owner.owner_name ?? owner.MMS_COMPANY_NUM ?? owner.owner_name_reason)} <b>${percent(owner.ASSIGNMENT_PCT)}</b>`
+      + ` <small>(group ${text(owner.OWNER_GROUP_CODE)}, aliquot ${text(owner.OWNER_ALIQUOT_CD)})</small></div>`);
+    return `<tr style="vertical-align:top;border-top:1px solid var(--line)">
+      <th scope="row">${text(row.lease_num)}<br>${text(row.area_block)}</th>
+      <td>${text(row.status)}<br>${text(row.effective_date)}</td>
+      <td>${text(row.expiration_date)}<br>Expected ${text(row.expected_expiration_date)}</td>
+      <td>${[...new Set(operators)].join("<br>") || text(row.operator_reason)}
+        <details><summary>Designation history</summary>${history.join("<br>") || text(row.history_reason)}</details></td>
+      <td>${owners.join("") || text(row.owner_reason)}</td></tr>`;
+  }).join("");
+  return `<p style="margin:0 0 10px">Field operator <b>${text(panel.operator)}</b>
+    ${fieldWI ? " · Field WI " + fieldWI : ""} · Field blocks ${text(panel.blocks.join(", ") || null)}</p>
+    <div style="overflow-x:auto"><table style="width:100%;min-width:760px;text-align:left;border-spacing:8px">
+    <thead><tr><th>Lease / block</th><th>Status / effective</th><th>Actual expiry</th>
+    <th>Designated operator</th><th>Lease working interest by assignment</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <footer style="font-size:12px;color:var(--muted);margin-top:8px">
+    ${text(panel.provenance)} · <a href="${text(sourceHref)}">Lease data and sources (JSON)</a><br>
+    Field details come from the field registry and lifecycle facts. A dash means the source has no value.
+    Designation dates show approvals only. Company names reflect retrieval.
+    Interests are shown separately by owner group and aliquot. The records may contain errors and do not establish legal title.
+    </footer>`;
+}
+
+if (FIELD.landman?.leases.length) {
   $("f-landman").innerHTML =
-    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line)">`
-    + `<h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>`
-    + `<p style="margin:0 0 4px;font-size:13px;color:var(--muted)">Operator <b>${L.operator||"—"}</b>`
-    + `${wi ? " · WI " + wi : ""} · Blocks ${L.blocks.join(", ")}${L.block_note ? " ("+L.block_note+")" : ""}</p>`
-    + `<p style="margin:0 0 10px;font-size:12px;color:var(--muted)">Lease status, dates, per-lease block &amp; working interest pending the `
-    + `<a href="${iss}">BSEE lease-data ingest (#${L.ingest_issue})</a> — contributions welcome.</p>`
-    + `<div class="scrollx"><table style="width:100%;border-collapse:collapse;font-size:12.5px">`
-    + `<thead><tr style="text-align:left;color:var(--muted)"><th>Lease</th><th>Water depth</th><th>Dev system</th>`
-    + `<th>Status</th><th>Effective</th><th>Expiration</th><th>WI</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    `<section style="padding:18px clamp(18px,2.4vw,30px);border-top:1px solid var(--line);font-size:13px">
+      <h3 style="margin:0 0 6px;font-size:15px">Lease &amp; landman</h3>
+      ${renderLeasePanel(FIELD.landman, "_leases.json")}</section>`;
 }
 
 $("f-metrics").innerHTML = FIELD.metrics.map(m =>

@@ -121,8 +121,19 @@ Generated files in the configured output directory:
 - `drilling-hse-patterns-2026-07-05.html`: the existing interactive report.
 - `drilling-{phase,severity,year,area}-values.csv`: chart categories and counts,
   with quantity and unit in the header. All areas are exported.
+- `incinv-annual-values.{csv,json}`: all investigation records by year and severity
+  proxy, with a flag on the year that ends at the download date.
+- `incinv-quality.{csv,json}`: each defect found, its count, an example data row
+  number and the rule. `flagged` stops the refresh; `kept` leaves the record in
+  every count. No record is dropped. A refresh stopped by a defect keeps this table.
 - `intervention-hse-patterns-2026-05-18-explore.json`: public-source inventory,
   overlapping keyword counts and explicit unevaluated join status.
+
+The two `incinv-annual-values` and two `incinv-quality` files were added on
+18 December 2026. They are not in `reports/hse` yet, because the recorded snapshot
+is not retained. Add their paths to `config/repo_structure.yml` when the next
+refresh is committed. The source states no number of injured or deceased people, so
+no such yearly total is produced.
 
 Historical output filenames remain stable; the download timestamp and occurrence
 date range identify the current evidence. Outputs contain aggregate categories,

@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "issue": "#919",
+  "title": "Nigeria source register and storage contract (first slice)",
+  "status": "draft: repository evidence only; publisher evidence not established",
+  "checked_on": "2026-12-19",
+  "base_revision": "origin/main 489a91a",
+  "scope": "Characterises the Nigeria source families the West Africa package uses or would need. It does not download, schedule or extract any source, and it does not qualify any value.",
+  "vocabulary": {
+    "url_status": {
+      "candidate": "route string taken from repository code; not confirmed by publisher documentation",
+      "confirmed": "route confirmed by cited publisher documentation",
+      "none": "no route identified"
+    },
+    "readiness": {
+      "automation_ready": "rights established and route confirmed; may be registered for scheduled capture after review",
+      "candidate": "route known from code; rights or route not established",
+      "blocked": "a named missing item stops capture",
+      "gap": "no source identified for this family"
+    },
+    "not_established": "the value is unknown; the named evidence is missing"
+  },
+  "sources": [
+    {
+      "source_id": "nuprc-production-status-report",
+      "family": "production",
+      "publisher": "Nigerian Upstream Petroleum Regulatory Commission (NUPRC)",
+      "url": "https://www.nuprc.gov.ng/oil-production-status-report/",
+      "url_status": "candidate",
+      "data_type": "crude oil and condensate production status report (report index page plus linked report files)",
+      "format": "PDF according to the client and parser; publisher format not confirmed in this run",
+      "native_grain": {
+        "level": "blend",
+        "period": "month",
+        "note": "The parser reads one value per crude blend or export stream for one named month. A blend aggregates several fields (field_mapping.py module docstring)."
+      },
+      "units": "kbd (thousand barrels per day, monthly average) when the value column is labelled kbd; other layouts are refused by the parser",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "not_established",
+        "repository_assumption": "monthly (config/source_freshness_register.yml repo_cadence)"
+      },
+      "access": "public web page without login according to the client design; not verified in this run",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No terms of use or licence statement has been read. Redistribution of report files and extracted tables is not established."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_code",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/nigeria/nuprc_client.py (NUPRC_BASE_URL, NUPRC_PORTAL_PATH, parse_blend_table_from_pdf)",
+          "establishes": "the route the client requests and the table layout the parser accepts"
+        },
+        {
+          "kind": "repository_doc",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/docs/correctness.md (Report identity and failure handling)",
+          "establishes": "unit binding to the value column; month and range rules"
+        },
+        {
+          "kind": "repository_doc",
+          "locator": "config/source_freshness_register.yml (NUPRC production status reports)",
+          "establishes": "publisher cadence recorded as unknown; no newest data held"
+        },
+        {
+          "kind": "access_attempt",
+          "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
+          "establishes": "nothing about the source"
+        }
+      ],
+      "supported_uses": [
+        "blend_production_monthly",
+        "country_production_crosscheck"
+      ],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "wells",
+        "reserves",
+        "licensing",
+        "fiscal_terms"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "candidate",
+      "next_step": "Read the report index page and site terms; record licence, cadence, the newest report period and one report file's SHA-256."
+    },
+    {
+      "source_id": "eiti-production",
+      "family": "production",
+      "publisher": "Extractive Industries Transparency Initiative (EITI)",
+      "url": "https://data.eiti.org/api/v1/production",
+      "url_status": "candidate",
+      "data_type": "reported production volumes by country, year and company",
+      "format": "JSON according to the client; response schema not established against a live response (eiti_api.py _records)",
+      "native_grain": {
+        "level": "company",
+        "period": "year",
+        "note": "The loader keys records by country, year and company; aggregate_annual_production sums them to country and year."
+      },
+      "units": "barrels per year as read from the volume_bbl key; the live key name and unit are not established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "18 to 24 months according to the client docstring; not verified against publisher evidence"
+      },
+      "access": "public JSON API according to the client design; not verified in this run",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No EITI licence text has been read in this run."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_code",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/eiti_api.py (EITI_BASE_URL, get_production_data)",
+          "establishes": "the route and filters the client sends"
+        },
+        {
+          "kind": "repository_code",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/country_production.py (ProductionRecord, _parse_production_record)",
+          "establishes": "the keys and grain the loader expects"
+        },
+        {
+          "kind": "access_attempt",
+          "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
+          "establishes": "nothing about the source"
+        }
+      ],
+      "supported_uses": [
+        "country_production_crosscheck"
+      ],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "monthly_production"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "candidate",
+      "next_step": "Read the EITI data portal documentation and licence; confirm or replace the route; record the newest Nigeria fiscal year held."
+    },
+    {
+      "source_id": "eiti-payments",
+      "family": "payments",
+      "publisher": "Extractive Industries Transparency Initiative (EITI)",
+      "url": "https://data.eiti.org/api/v1/payments",
+      "url_status": "candidate",
+      "data_type": "company payments to government by payment type",
+      "format": "JSON according to the client; response schema not established against a live response",
+      "native_grain": {
+        "level": "company",
+        "period": "year",
+        "note": "Records carry country, year, company and payment type."
+      },
+      "units": "USD as read from the amount_usd key; the live key name and currency basis are not established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "18 to 24 months according to the client docstring; not verified against publisher evidence"
+      },
+      "access": "public JSON API according to the client design; not verified in this run",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No EITI licence text has been read in this run."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_code",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/eiti_api.py (get_payment_data)",
+          "establishes": "the route and filters the client sends"
+        },
+        {
+          "kind": "repository_code",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/eiti/payment_data.py (PaymentRecord)",
+          "establishes": "the keys and grain the loader expects"
+        },
+        {
+          "kind": "access_attempt",
+          "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
+          "establishes": "nothing about the source"
+        }
+      ],
+      "supported_uses": [
+        "government_revenue_reporting"
+      ],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "fiscal_terms"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "candidate",
+      "next_step": "Same publisher review as eiti-production; payments are reported amounts, not contract terms."
+    },
+    {
+      "source_id": "nigeria-wells",
+      "family": "wells",
+      "publisher": "not_established",
+      "url": "not_established",
+      "url_status": "none",
+      "data_type": "well headers, spud and completion dates",
+      "format": "not_established",
+      "native_grain": {
+        "level": "not_established",
+        "period": "not_established",
+        "note": "No source identified."
+      },
+      "units": "not_established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "not_established"
+      },
+      "access": "not_established",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No source identified."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_search",
+          "locator": "git grep -i 'well' in the West Africa package: no well client or loader",
+          "establishes": "absence in the repository only"
+        }
+      ],
+      "supported_uses": [],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "wells"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "gap",
+      "note": "No Nigeria well source is referenced in the repository. Per-country well timelines are tracked under #783."
+    },
+    {
+      "source_id": "nigeria-reserves",
+      "family": "reserves",
+      "publisher": "not_established",
+      "url": "not_established",
+      "url_status": "none",
+      "data_type": "field or country reserves",
+      "format": "not_established",
+      "native_grain": {
+        "level": "not_established",
+        "period": "not_established",
+        "note": "No source identified."
+      },
+      "units": "not_established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "not_established"
+      },
+      "access": "not_established",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No source identified."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_search",
+          "locator": "git grep -i 'reserve' in the West Africa package: no reserves client or loader",
+          "establishes": "absence in the repository only"
+        }
+      ],
+      "supported_uses": [],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "reserves"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "gap",
+      "note": "No reserves source is referenced in the repository. A production report does not establish reserves."
+    },
+    {
+      "source_id": "nigeria-licensing",
+      "family": "licensing",
+      "publisher": "not_established",
+      "url": "not_established",
+      "url_status": "none",
+      "data_type": "oil mining leases, prospecting licences and block boundaries",
+      "format": "not_established",
+      "native_grain": {
+        "level": "not_established",
+        "period": "not_established",
+        "note": "No source identified."
+      },
+      "units": "not_established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "not_established"
+      },
+      "access": "not_established",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No source identified."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_search",
+          "locator": "git grep -i 'licen' in the West Africa package: no licence or block client",
+          "establishes": "absence in the repository only"
+        }
+      ],
+      "supported_uses": [],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "licensing"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "gap",
+      "note": "No licence or block source is referenced in the repository."
+    },
+    {
+      "source_id": "nigeria-fiscal-terms",
+      "family": "fiscal_terms",
+      "publisher": "not_established",
+      "url": "not_established",
+      "url_status": "none",
+      "data_type": "contract-specific PSC terms, royalty and tax parameters",
+      "format": "not_established",
+      "native_grain": {
+        "level": "not_established",
+        "period": "not_established",
+        "note": "No source identified."
+      },
+      "units": "not_established",
+      "cadence": {
+        "publisher_declared": "not_established",
+        "observed": "not_established",
+        "publication_lag": "not_established"
+      },
+      "access": "not_established",
+      "rights": {
+        "status": "not_established",
+        "licence": "not_established",
+        "attribution": "not_established",
+        "redistribution": "not_established",
+        "note": "No source identified."
+      },
+      "checked_on": "2026-12-19",
+      "evidence": [
+        {
+          "kind": "repository_doc",
+          "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/docs/agent-pack.md (section 3, PSC composition)",
+          "establishes": "the fiscal parameters are unverified"
+        }
+      ],
+      "supported_uses": [],
+      "unavailable_uses": [
+        "field_production",
+        "field_economics",
+        "fiscal_terms"
+      ],
+      "scheduler_eligible": false,
+      "readiness": "gap",
+      "note": "analysis/field_economics.py computes PSC arithmetic with built-in parameters that carry no clause-level citation (agent-pack.md section 3). Contract terms and statutory applicability are not established."
+    }
+  ],
+  "storage": {
+    "root": "${WED_DATA_ROOT}/modules/west_africa/nigeria (configured canonical data root; no machine path is committed)",
+    "layers": [
+      {
+        "name": "raw",
+        "holds": "source bytes exactly as received, one file per retrieval",
+        "condition": "kept only after the source's rights are established"
+      },
+      {
+        "name": "extracted",
+        "holds": "tables extracted from raw files with page and table locators",
+        "condition": "text extraction first; visual checks only where text extraction fails"
+      },
+      {
+        "name": "normalized",
+        "holds": "records at native grain (blend-month, company-year); no cross-grain conversion",
+        "condition": "each record names its manifest entry"
+      },
+      {
+        "name": "manifests",
+        "holds": "one manifest entry per retrieval",
+        "condition": "required before any extracted or normalized file is written"
+      },
+      {
+        "name": "quality_notes",
+        "holds": "refused rows, unit conflicts, missing periods, parser refusals",
+        "condition": "written with every extraction run"
+      }
+    ],
+    "manifest_fields": [
+      "source_id",
+      "url",
+      "period",
+      "report_publication_date",
+      "retrieved_at_utc",
+      "bytes",
+      "sha256",
+      "source_version",
+      "rights",
+      "parser_version"
+    ],
+    "dates_kept_apart": [
+      "report_publication_date",
+      "period",
+      "retrieved_at_utc",
+      "publisher_declared_cadence"
+    ]
+  },
+  "integration": {
+    "governed_by": "docs/modules/fdas/country-adapter-checklist.md (#713, #715)",
+    "fdas_entry_requires": [
+      "verified_monthly_field_production",
+      "field_metadata",
+      "rights_established"
+    ],
+    "forbidden_transforms": [
+      "spread_annual_to_months",
+      "assign_blend_total_to_field",
+      "sum_eiti_and_nuprc_volumes",
+      "fill_missing_period_with_zero"
+    ],
+    "psc_applicability": "NOT_EVALUATED",
+    "economics_emitted": false,
+    "sequence": [
+      "1. Publisher review of NUPRC and EITI: licence, cadence, newest period (this register, next revision)",
+      "2. One bounded capture per source whose rights are established, recorded in the manifest",
+      "3. A field-level production source, if one exists; without it the FDAS chain stops at step 2",
+      "4. Checklist steps (a) to (f): production adapter, FieldMetaMapping, transform check, refresh job, source-refresh contract, conformance fixture",
+      "5. PSC terms from a cited contract or statute, with clause references, before any economics result"
+    ]
+  },
+  "answers": {
+    "field_level_production": "not established: NUPRC reports are blend-level; EITI is company-year",
+    "wells": "no source identified",
+    "reserves": "no source identified",
+    "licensing_blocks": "no source identified",
+    "fiscal_terms": "no source identified; the built-in PSC parameters are uncited",
+    "aggregate_reporting": "NUPRC blend-month production and EITI company-year production and payments (routes from code, not yet confirmed)",
+    "next_to_advance": "nuprc-production-status-report, because the parser and its unit rules exist; it advances only after its licence and terms are read"
+  }
+}
