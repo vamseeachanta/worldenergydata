@@ -6,6 +6,9 @@ module: landman
 version: 1.0.0
 description: Configuration for Landman land research, mineral rights, and county records data collection
 
+# Offline example only. Provider settings do not establish live coverage.
+fixture_catalog: packages/worldenergydata-landman/src/worldenergydata/landman/fixtures/county_records_v1.json
+
 # Provider Configuration
 # All providers use free public data sources only
 providers:

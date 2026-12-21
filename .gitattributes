@@ -84,3 +84,6 @@ docs/reports/bsee-dca-sample/** -text
 
 # Issue #916: the evidence bundle pins the SHA-256 of its extract bytes.
 examples/underwriting/evidence-bundle/** text eol=lf
+
+# Retain the original BOEM response bytes for offline digest verification.
+docs/data/walker-ridge.geojson -text

@@ -11,6 +11,7 @@ phase. Compiled 2026-12-16.
 |------|----------|
 | `offshore_wind_farm_foundations.csv` | 150 farms, one row each, SI units (MW, m, mm, t, kJ) |
 | `sources.csv` | 263 cited public sources (`source_id`, `title`, `publisher`, `url`, `accessed`) |
+| [towers.json](towers.json) | Published tower mass and heights for Anholt and Horns Rev 2 |
 | `schema.yaml` | Column types, units and enumerations |
 
 Load with:
@@ -30,6 +31,25 @@ summary = summarize_offshore_foundations(data)
 The loader is offline and strict: wrong headers, unknown enumerations,
 out-of-range numbers, duplicate IDs, unsourced values or unknown source IDs
 raise `ValueError`.
+
+## Tower data
+
+`load_offshore_towers((root / "towers.json").read_bytes(), data)` from
+`worldenergydata.wind` joins each observation to an existing `farm_id`.
+Each mass is per tower in metric tonnes (`_t`). Foundation mass uses the
+same unit and remains a separate measurement. Heights are in metres.
+
+The source for each row is page 2 of the linked Ørsted project sheet,
+read on 21 December 2026. Only published facts are recorded. A licence to
+redistribute the project sheets is not established.
+
+| Farm | Tower mass (tonnes) | Tower height (m) | Hub height (m) |
+| --- | ---: | ---: | ---: |
+| [Anholt](https://orsted.com/-/media/www/docs/corp/com/our-business/wind-power/wind-farm-project-summary/anholt_uk_2018.ashx?hash=7707175e111c65a4aefc353291091ee4&la=en#page=2) | 200 | not established | 81.6 |
+| [Horns Rev 2](https://orsted.com/-/media/www/docs/corp/com/our-business/wind-power/wind-farm-project-summary/horns-rev-2_uk_2018.ashx?hash=c2efe01aac0b9706fc81774e5b8c7a3c&la=en#page=2) | 92 | 68 | 68 |
+
+Anholt reports hub height only. Its tower height is null. Tower measurements
+for other farms are not established in this supplement.
 
 ## Provenance
 

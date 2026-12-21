@@ -91,3 +91,18 @@ def test_envelope_adapter_input_hash_passthrough():
     assert env.provenance["input_hash"] == "abc123"
     # wed stamps its own package version
     assert env.provenance["code_version"]["package_version"] is not None
+
+
+def test_source_version_only_fills_a_missing_package_version(monkeypatch):
+    from unittest.mock import Mock
+
+    import assetutilities.workflow_api as api
+
+    import worldenergydata
+
+    provenance = api.make_provenance(None, package_name="worldenergydata")
+    monkeypatch.setattr(api, "make_provenance", Mock(return_value=provenance))
+    for reported, expected in ((None, worldenergydata.__version__), ("1.2.3", "1.2.3")):
+        provenance["code_version"]["package_version"] = reported
+        env = job_result_to_envelope(_job())
+        assert env.provenance["code_version"]["package_version"] == expected

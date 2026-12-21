@@ -25,7 +25,7 @@ datasets:
   - {name: pile_diameter_m, type: float, unit: m, description: 'Maximum or typical outer pile diameter (monopile, or pin pile for jackets and tripods)'}
   - {name: pile_length_m, type: float, unit: m, description: 'Maximum or typical pile length'}
   - {name: wall_thickness_mm, type: float, unit: mm, description: 'Maximum pile wall thickness'}
-  - {name: pile_or_foundation_mass_t, type: float, unit: t, description: 'Monopile mass, or jacket, gravity base or floater mass (see notes)'}
+  - {name: pile_or_foundation_mass_t, type: float, unit: tonnes, description: 'Monopile mass, or jacket, gravity base or floater mass (see notes)'}
   - {name: soil_summary, type: string, unit: '', description: 'Short description of seabed soils'}
   - {name: installation_method, type: string, unit: '', description: 'One of driven, vibro, vibro_then_driven, drilled, drive_drill_drive, suction, gravity_placed, anchored_floating'}
   - {name: hammer_energy_kj, type: float, unit: kJ, description: 'Maximum rated energy of the hammer used, where published'}

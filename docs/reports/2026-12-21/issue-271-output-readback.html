@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Scheduler output readback</title>
+<body><h1>Scheduler output readback</h1><p>VERIFIED:
+5 of 5 datasets were written and readable (2,043,404 rows).</p>
+<h2>Revision history</h2><table><tr>
+<th>Revision</th><th>Date (UTC)</th><th>Change and reason</th></tr>
+<tr><td>1</td><td>2026-12-21</td>
+<td>Record observed routing and readback against explicit full-run criteria.</td></tr></table>
+<p>Table 1. Revision history.</p><h2>Evidence and limitations</h2>
+<pre id="receipt">{
+  &quot;schema&quot;: &quot;scheduler-output-readback/1&quot;,
+  &quot;criteria_version&quot;: 1,
+  &quot;external_cap_required_minutes&quot;: 90,
+  &quot;verification&quot;: &quot;VERIFIED&quot;,
+  &quot;classification&quot;: &quot;full_catalog_readback&quot;,
+  &quot;source_id&quot;: &quot;bsee-data-center&quot;,
+  &quot;owner&quot;: &quot;worldenergydata&quot;,
+  &quot;started_utc&quot;: &quot;2026-12-21T14:24:14.984416+00:00&quot;,
+  &quot;datasets&quot;: {
+    &quot;platform&quot;: {
+      &quot;file&quot;: &quot;bsee_platform_structures.parquet&quot;,
+      &quot;source_url&quot;: &quot;https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip&quot;,
+      &quot;disposition&quot;: &quot;written&quot;,
+      &quot;rows&quot;: 7091,
+      &quot;sha256&quot;: &quot;fe37d7787a4736e8a4975701f26692f5407c088cc4a74592552732fb92ac9269&quot;
+    },
+    &quot;pipeline_permit&quot;: {
+      &quot;file&quot;: &quot;bsee_pipeline_permits.parquet&quot;,
+      &quot;source_url&quot;: &quot;https://www.data.bsee.gov/Pipeline/Files/PipePermRawData.zip&quot;,
+      &quot;disposition&quot;: &quot;written&quot;,
+      &quot;rows&quot;: 19615,
+      &quot;sha256&quot;: &quot;5f799ca0fa0302d96a4be42f8ba4f4b1f81ffaeb4551edec5477bee432db6be0&quot;
+    },
+    &quot;pipeline_location&quot;: {
+      &quot;file&quot;: &quot;bsee_pipeline_locations.parquet&quot;,
+      &quot;source_url&quot;: &quot;https://www.data.bsee.gov/Pipeline/Files/PipeLocRawData.zip&quot;,
+      &quot;disposition&quot;: &quot;written&quot;,
+      &quot;rows&quot;: 2015937,
+      &quot;sha256&quot;: &quot;ea563ca68b145b8803934aebf836c18bf2c245805c62d5baac27089a7d38b42f&quot;
+    },
+    &quot;deepwater_structure&quot;: {
+      &quot;file&quot;: &quot;bsee_deepwater_structures.parquet&quot;,
+      &quot;source_url&quot;: &quot;https://www.data.bsee.gov/Other/Files/PermStrucRawData.zip&quot;,
+      &quot;disposition&quot;: &quot;written&quot;,
+      &quot;rows&quot;: 57,
+      &quot;sha256&quot;: &quot;39d6e79db441156b37ae03a2bd96ee4c560ca34ec2d022a4febb73a870d5e8d2&quot;
+    },
+    &quot;deepqual&quot;: {
+      &quot;file&quot;: &quot;bsee_deepwater_qualified_fields.parquet&quot;,
+      &quot;source_url&quot;: &quot;https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip&quot;,
+      &quot;disposition&quot;: &quot;written&quot;,
+      &quot;rows&quot;: 704,
+      &quot;sha256&quot;: &quot;ce53ee7a53d9c9acb6e9c43f26764e7f508faaaa3f71ae8afec511c4a301ffd6&quot;
+    }
+  },
+  &quot;checks_failed&quot;: [],
+  &quot;retention&quot;: &quot;Runtime products and logs retained outside Git; no backup or publication established.&quot;,
+  &quot;limits&quot;: &quot;One registered BSEE observation; no live coverage claim for other adapters or engineering input qualification.&quot;,
+  &quot;code_sha256&quot;: {
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/cli.py&quot;: &quot;fa6ccefd3080f4970faf23c5c8bf37c3d1754d4116ab9627bb37cd4a56462493&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/scheduler.py&quot;: &quot;9bdeb1b6686dc9bc347420821a7a94781af21218a4d68841683e67d8aaf1e479&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/output.py&quot;: &quot;321e7bdd32d6e911f07a3a975895780ce40eb73386d888b2d8865ee8518aa2a1&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/config.py&quot;: &quot;f2df895d585ff2df4e28abaceb500161a3d39b8b186a91dea3a0362d3c8ef62c&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/monitor.py&quot;: &quot;7f5447feafdd919757ac8f0a96847eb4b28d95177c8046b418c1de77381afb9c&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/alerting.py&quot;: &quot;7578a7431cad199ecc20184677582fb16bfaf40812f70f4160dde5e67e8a3f56&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/status_enricher.py&quot;: &quot;d99503f918a42ccec51978fd2559d1e9d83e465dc24a740d02f00aa13f0149d1&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/staleness.py&quot;: &quot;70c15426e802a884b9f73f2f0e196c6481f078c228f66fc15e4bf1d172cb5434&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/base.py&quot;: &quot;4e0a2f07269861c35a68582751eb0aeb0351f4497ad28fea9577ea687f56ab69&quot;,
+    &quot;packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/bsee_refresh.py&quot;: &quot;12ed51f5b576373d1969528e71f4b54e2cd6038555024cb83cacb4c8fb6e899e&quot;,
+    &quot;packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py&quot;: &quot;0bbd5899c114743bb03ac45e71043eba6008ef73acd997e8cc3c36217b04b704&quot;,
+    &quot;packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/payload.py&quot;: &quot;ba4d5cc3dce909b47a820d5b07827cd33902eb850d6648a3282fd104846b6893&quot;,
+    &quot;scripts/validation/verify_scheduler_output_run.py&quot;: &quot;e138e7730814bdaab69f9ee209291b26b705df892e040702a9d813a51dfd936e&quot;,
+    &quot;config/scheduler/scheduler_config.yml&quot;: &quot;613fd3e94f0cb43906f833111763e67d571d48ae59525956e883d54a8c3413d5&quot;,
+    &quot;config/bsee.yml&quot;: &quot;949cbdc04bfa613e8346292d82d38c395abfa11b08a1e411fbda39eb28c1a995&quot;
+  },
+  &quot;base_commit&quot;: &quot;b8df94d0b1b93bbc89c057d92c54b5eac4cf1b33&quot;,
+  &quot;runtime_configuration&quot;: {
+    &quot;jobs&quot;: [
+      {
+        &quot;catalog_path&quot;: &quot;REPO_ROOT/config/bsee.yml&quot;,
+        &quot;enabled&quot;: true,
+        &quot;interval&quot;: &quot;weekly&quot;,
+        &quot;name&quot;: &quot;bsee_refresh&quot;,
+        &quot;output_dir&quot;: &quot;data/modules/bsee&quot;,
+        &quot;time&quot;: &quot;02:00&quot;
+      }
+    ],
+    &quot;monitoring&quot;: {
+      &quot;log_dir&quot;: &quot;RUN_ROOT/logs&quot;,
+      &quot;retry_backoff_seconds&quot;: 0,
+      &quot;retry_max&quot;: 1,
+      &quot;status_file&quot;: &quot;RUN_ROOT/status.json&quot;
+    }
+  },
+  &quot;runtime_configuration_sha256&quot;: &quot;b84f29da61fb2538a9a55969adb396ff1136417af61e7e9a420b791e21fe5592&quot;,
+  &quot;routing&quot;: {
+    &quot;branch&quot;: &quot;data-prefixed relative-path relocation&quot;,
+    &quot;configured&quot;: &quot;data/modules/bsee&quot;,
+    &quot;override&quot;: &quot;WORLDENERGYDATA_DATA_DIR&quot;,
+    &quot;expected&quot;: &quot;RUN_ROOT/data/modules/bsee&quot;,
+    &quot;actual&quot;: &quot;RUN_ROOT/data/modules/bsee&quot;,
+    &quot;working_directory&quot;: &quot;RUN_ROOT/cwd&quot;
+  },
+  &quot;result&quot;: {
+    &quot;job_name&quot;: &quot;bsee_refresh&quot;,
+    &quot;start_time&quot;: &quot;2026-12-21T14:24:15.043940+00:00&quot;,
+    &quot;end_time&quot;: &quot;2026-12-21T14:25:02.517058+00:00&quot;,
+    &quot;status&quot;: &quot;success&quot;,
+    &quot;records_updated&quot;: 2043404,
+    &quot;error_msg&quot;: null,
+    &quot;retryable&quot;: true
+  },
+  &quot;payload_sha256&quot;: {
+    &quot;bsee_deepwater_structures.parquet&quot;: &quot;39d6e79db441156b37ae03a2bd96ee4c560ca34ec2d022a4febb73a870d5e8d2&quot;,
+    &quot;bsee_pipeline_locations.parquet&quot;: &quot;ea563ca68b145b8803934aebf836c18bf2c245805c62d5baac27089a7d38b42f&quot;,
+    &quot;bsee_deepwater_qualified_fields.parquet&quot;: &quot;ce53ee7a53d9c9acb6e9c43f26764e7f508faaaa3f71ae8afec511c4a301ffd6&quot;,
+    &quot;_metadata.json&quot;: &quot;853e7b88249115eb1ac737567007348412463973a109b89c3ac20a2f1ac71847&quot;,
+    &quot;bsee_platform_structures.parquet&quot;: &quot;fe37d7787a4736e8a4975701f26692f5407c088cc4a74592552732fb92ac9269&quot;,
+    &quot;bsee_pipeline_permits.parquet&quot;: &quot;5f799ca0fa0302d96a4be42f8ba4f4b1f81ffaeb4551edec5477bee432db6be0&quot;
+  },
+  &quot;manifests_match&quot;: true,
+  &quot;snapshot&quot;: &quot;RUN_ROOT/data/modules/bsee/runs/20261221T142502.519576-037f39777015423a9fd881b551c53dadZ&quot;,
+  &quot;ended_utc&quot;: &quot;2026-12-21T14:25:09.101172+00:00&quot;
+}
+</pre></body></html>

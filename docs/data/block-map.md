@@ -1,9 +1,35 @@
 # Local lease block polygon maps
 
-The block map primitive selects an exact, complete set of local GeoJSON block
-polygons and renders one standalone SVG. The tests use synthetic geometry;
-no real lease boundary image is supplied. #37 remains open until the real
-source-qualified boundary image has been reviewed.
+![Walker Ridge blocks for Jack, St. Malo and Julia](walker-ridge.svg)
+
+The [standalone image](walker-ridge.svg) groups Walker Ridge blocks by the
+fields requested in [#37](https://github.com/vamseeachanta/worldenergydata/issues/37).
+BOEM supplies the boundaries. Field assignments come from the request.
+Current lease ownership, platform locations and tieback routes are not established.
+
+| Field | Walker Ridge blocks |
+| --- | --- |
+| Jack | 758, 759 |
+| St. Malo | 678 |
+| Julia | 540, 583, 584, 627, 628 |
+
+## Source and reproduction
+
+The [original response](walker-ridge.geojson) comes from
+[BOEM / BSEE OCS lease blocks, layer 6](https://gis.boem.gov/arcgis/rest/services/BOEM_BSEE/GOA_Layers/MapServer/6)
+at 2026-12-21 14:14:39 UTC. The [official protraction index](https://www.boem.gov/renewable-energy/mapping-and-data/official-protraction-diagrams-opds-and-leasing-maps-lms)
+identifies Walker Ridge as NG 15-06. Each returned record gives 1 November 2000
+as its federal approval date. The layer uses NAD83 (EPSG:4269) in degrees.
+The service returned WGS84 longitude and latitude in degrees (`outSR=4326`).
+The exact query and SHA-256 digest are embedded in the SVG.
+
+Use `python scripts/bsee/build_walker_ridge_map.py` to rebuild offline.
+The script pins the response bytes, maps NG15-06 to WR and removes the
+source field's left padding from block numbers. No vertices are added.
+The [BOEM reuse policy](https://www.boem.gov/about-boem/copyright-restrictions-and-permissions)
+covers these federal agency boundaries as public domain material.
+Use the official protraction diagrams for legal boundaries. This display
+is unsuitable for navigation or measurement.
 
 ## Revision history
 
@@ -11,6 +37,7 @@ source-qualified boundary image has been reviewed.
 | --- | --- | --- |
 | 1 | 2026-11-16 | Define normalized input and offline rendering to test polygon coverage. |
 | 2 | 2026-11-17 | Reject nested legacy CRS members so selected geometry cannot override the normalized source contract. |
+| 3 | 2026-12-21 | Map the eight requested Walker Ridge blocks from BOEM and preserve the response. |
 
 ## Input contract
 
@@ -110,15 +137,3 @@ supported. Existing point-map hover and HTML exports remain separate.
 Projected rings are serialized to nine decimal places in pixels. A ring that
 collapses to zero signed area, or a polygon whose holes consume its exterior
 area at that precision, raises an explicit error.
-
-For source discovery, the repository references the public
-[BOEM mapping catalog](https://www.boem.gov/oil-gas-energy/mapping-and-data)
-and the BOEM GIS service context in
-`tests/unit/data_procurement/api-sources.yml`. The catalog responded successfully
-on 2026-11-16; this confirms reachability only. No particular current layer,
-CRS or redistribution terms have been qualified. A future real-map delivery
-must record the exact layer and query, retrieval time, source release/date,
-original-byte digest, native CRS and units, reprojection details, and terms
-permitting redistribution. Unknown CRS or rights blocks real-data ingestion.
-Actual boundary acquisition, source adapters, actual platform position,
-tieback geometry and reserve estimation remain subsequent work.

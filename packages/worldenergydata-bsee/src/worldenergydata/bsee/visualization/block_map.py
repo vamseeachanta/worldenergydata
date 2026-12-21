@@ -195,6 +195,8 @@ def render_svg(
             "xmlns": "http://www.w3.org/2000/svg",
             "viewBox": "0 0 800 600",
             "role": "img",
+            "font-family": "DejaVu Sans, sans-serif",
+            "fill": "#182b40",
         },
     )
     SubElement(root, "title").text = title
@@ -209,7 +211,13 @@ def render_svg(
             parent, "text", {"x": str(x), "y": str(y), "font-size": "12", **attrs}
         ).text = text
 
-    label(root, 400, 30, title, **{"text-anchor": "middle"})
+    label(
+        root,
+        400,
+        39,
+        title,
+        **{"text-anchor": "middle", "font-size": "21", "font-weight": "bold"},
+    )
     for feature, polygons in zip(selected["features"], geometries):
         props = feature["properties"]
         group = SubElement(
@@ -235,8 +243,9 @@ def render_svg(
             {
                 "d": " ".join(commands),
                 "fill": _COLORS[groups.index(props["group"])],
+                "fill-opacity": "0.43",
                 "fill-rule": "evenodd",
-                "stroke": "#222",
+                "stroke": _COLORS[groups.index(props["group"])],
                 "stroke-width": "1",
             },
         )
@@ -252,7 +261,7 @@ def render_svg(
             x,
             y,
             f"{props['area']} {props['block']}",
-            **{"text-anchor": "middle"},
+            **{"text-anchor": "middle", "font-weight": "bold", "font-size": "11"},
         )
     SubElement(
         root, "path", {"d": "M80,80 V480 H720", "fill": "none", "stroke": "#222"}
@@ -272,19 +281,20 @@ def render_svg(
     for lat in (south, north):
         _, y = project((west, lat))
         label(root, 72, y, f"{lat:.4f}", **{"text-anchor": "end"})
+    legend_x = 400 - len(groups) * 60
     for i, name in enumerate(groups):
         SubElement(
             root,
             "rect",
             {
-                "x": str(60 + i * 120),
+                "x": str(legend_x + i * 120),
                 "y": "540",
                 "width": "10",
                 "height": "10",
                 "fill": _COLORS[i],
             },
         )
-        label(root, 74 + i * 120, 550, name)
+        label(root, legend_x + 15 + i * 120, 550, name)
     label(
         root,
         400,

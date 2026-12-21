@@ -63,6 +63,16 @@ def job_result_to_envelope(
     data_as_of = _read_last_refresh(metadata_path)
     duration_s = (result.end_time - result.start_time).total_seconds()
 
+    provenance = make_provenance(
+        input_hash_value, package_name="worldenergydata", data_as_of=data_as_of
+    )
+    # A source checkout can expose the root package without distribution metadata.
+    version = provenance["code_version"]
+    if version["package_version"] is None:
+        import worldenergydata
+
+        version["package_version"] = getattr(worldenergydata, "__version__", None)
+
     return ResultEnvelope(
         workflow_id=result.job_name,
         status=_STATUS_MAP.get(result.status, "error"),
@@ -73,11 +83,7 @@ def job_result_to_envelope(
             "duration_s": duration_s,
             "retryable": result.retryable,
         },
-        provenance=make_provenance(
-            input_hash_value,
-            package_name="worldenergydata",
-            data_as_of=data_as_of,
-        ),
+        provenance=provenance,
         determinism={"result_hash": None, "reproducible": None},
         confidence=None,
         warnings=warnings,

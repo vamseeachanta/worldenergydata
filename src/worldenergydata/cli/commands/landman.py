@@ -681,6 +681,7 @@ def status(
 
             status_data = {
                 "module_loaded": False,
+                "fixture_count": None,
                 "provider_status": {},
                 "supported_states": [],
                 "data_files": 0,
@@ -695,6 +696,7 @@ def status(
 
             # Try to load module
             try:
+                from worldenergydata.landman.fixtures import county_fixture_count
                 from worldenergydata.landman.landman import Landman
                 from worldenergydata.landman.providers.county_reference import (
                     CountyReferenceProvider,
@@ -702,6 +704,7 @@ def status(
 
                 landman = Landman()
                 county_ref = CountyReferenceProvider()
+                status_data["fixture_count"] = county_fixture_count()
 
                 status_data["module_loaded"] = True
                 status_data["provider_status"] = landman.get_provider_status()
@@ -762,6 +765,17 @@ def status(
                 "[red]Not Loaded[/red]",
                 status_data.get("import_error", "Import error"),
             )
+
+        count = status_data["fixture_count"]
+        table.add_row(
+            "Synthetic fixture",
+            "packaged" if count is not None else "none",
+            (
+                f"{count} records, offline only"
+                if count is not None
+                else "not established"
+            ),
+        )
 
         # Provider status
         provider_status = status_data["provider_status"]
