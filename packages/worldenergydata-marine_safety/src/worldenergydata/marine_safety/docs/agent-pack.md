@@ -5,7 +5,7 @@
 | Module | `marine_safety` |
 | Repository | `worldenergydata` |
 | Package path | `packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety` |
-| Pack revision | 3, 2026-12-19 |
+| Pack revision | 4, 2026-12-21 |
 | Code revision | `55991b0def0f90708b3e0c396c0f57d9d1b7f7fb` |
 | Analysis family | EC (engineering calculations); data pipeline; AQG r0 section 10, Python calculations |
 | Required quality role | EC quality manager; data-pipeline quality manager as deputy when appointed |
@@ -21,6 +21,7 @@ and failure audit now has committed issue texts and a per-node result ledger.
 | 1 | 2026-10-15 | Initial canonical assessment. |
 | 2 | 2026-10-22 | Add committed draft and result references so baseline defects can be filed and collection evidence reproduced. |
 | 3 | 2026-12-19 | Check the drafts against main, replace their numbers with the filed issues #2445 to #2452, and mark the rows fixed since revision 1 (#1351). |
+| 4 | 2026-12-21 | Enroll the section-3 method families in a package-local map, [implementation-map.json](implementation-map.json), and record what it shows: two identical severity copies, five severity routes that disagree, and two great-circle routes that agree (#2445). |
 
 Current audit sources: [ISSUES_DRAFT.md](ISSUES_DRAFT.md) lists the issue filed for each
 open item in this pack; [BASELINE_RESULTS.md](BASELINE_RESULTS.md) records the
@@ -277,7 +278,18 @@ External audit input: digitalmodel, *Implementation map*, `docs/registry/impleme
 
 The audit above is an observation of the named external map revision, not a claim that this package has no algorithms or duplicates.
 
-Map follow-up, #2445: add or assess the section-3 method families before they become counted families: file loading/normalization, incident/region categories, casualty severity, filtered query, descriptive aggregation, source overlap/mean severity, individual record matching (both `IncidentMatcher` and `IncidentCorrelator._compare()`), matching distances/time (both great-circle implementations), database batch import, and the CSV engine summary and further descriptive aggregations inventoried below.
+Map follow-up, #2445: done in revision 4 as a package-local map, [implementation-map.json](implementation-map.json), written by `scripts/marine_safety/build_implementation_map.py` and checked by `tests/unit/marine_safety/test_implementation_map.py`. digitalmodel's registry is unchanged, because its `check_map` refuses a row whose path is not in the digitalmodel checkout (#2503). The map has 9 families and 48 rows; no family is counted, and counting is left to review.
+
+| Map result | Value and evidence |
+| --- | --- |
+| Families enrolled | 9 of the 9 named above: file loading and normalization, incident and region categories, casualty severity, filtered query, descriptive aggregation, source overlap and mean severity, individual record matching, matching distance and time, database batch import |
+| Rows | 48: 33 implement, 6 delegate, 9 helpers. The CSV engine summary, the three further severity-label counts and the database script are rows of the descriptive-aggregation family |
+| Identical bodies | 1 group: `NTSBImporter._calculate_severity` and `ATSBImporter._calculate_severity`. Docstrings are ignored; names and arguments count |
+| Casualty severity | 5 routes, run on 12 sets of counts in `severity_routes`. They disagree. 20 injuries give 4 from `DataNormalizer.normalize_severity` and 3 from the three importer routes. One missing person gives 3 from the importer routes, 2 from the normalizer and "moderate" from `_calc_severity`, which takes no missing-person count. Which scale a source requires is not established (U3) |
+| Great-circle distance | `IncidentMatcher._haversine_distance` and `incident_correlator._haversine` agree within 1e-6 km on 5 point pairs. On the quarter meridian and quarter equator both give pi x 6371.0 / 2 = 10007.543398 km (closed form) |
+| Outside the package | `haversine_nm` (marine) and `haversine_miles` (texas_rrc) are listed and are not rows |
+
+The two matching routes stay separate rows: `IncidentMatcher` and `IncidentCorrelator._compare()` use different defaults and weighting, and the map does not claim that they are equivalent.
 
 ### Repository-wide additional search
 

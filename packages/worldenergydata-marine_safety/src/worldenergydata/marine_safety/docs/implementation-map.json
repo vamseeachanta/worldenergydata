@@ -1,0 +1,954 @@
+{
+  "schema_version": 1,
+  "repository": "worldenergydata",
+  "revision": "5e7ecdda3978ed80d9617f67d6fccee4a3502ccb",
+  "status": "pending_review",
+  "scope": "Package-local enrollment of the method families of agent-pack.md section 3 and the section 9 follow-up (#2445), following the drilling and compatibility maps. Classifications are curated by reading the code; spans, digests, identical-body groups, severity outputs and the great-circle check are computed by scripts/marine_safety/build_implementation_map.py. No family is counted; counting is a review decision.",
+  "external_map": {
+    "repository": "digitalmodel",
+    "path": "docs/registry/implementation-map.yaml",
+    "in_package_rows": 0,
+    "evidence": "The file names 'repository: digitalmodel' and its check_map refuses a row whose path is not a file of the digitalmodel checkout (see #2503)."
+  },
+  "families": [
+    {
+      "id": "file-loading-and-normalization",
+      "title": "File loading and normalization to the unified schema",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 4,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer._load_from_importer",
+          "line": 540,
+          "end_line": 626,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "7d6135ea378af639c935fb7a56d5e84d5c2cba81f430ddd5d5759f1a6fd2dfc3",
+          "relation": "implements",
+          "basis": "Instantiates the MAIB, IMO or TSB file importer, calls read_source() and parse_record(), applies the source normalizer and counts records left out (not parsed, no identifier, negative casualty count). No database write.",
+          "targets": [
+            "_normalize_maib",
+            "_normalize_imo",
+            "_normalize_tsb"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_maib",
+          "line": 406,
+          "end_line": 426,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "c49db1390680ef38f664313bc5fef273406ad235cd879052bdb2038894ced4bc",
+          "relation": "implements",
+          "basis": "Maps a parsed MAIB record to SCHEMA_COLUMNS; counts through _casualty_count, severity through _calc_severity.",
+          "targets": [
+            "_casualty_count",
+            "_calc_severity"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_imo",
+          "line": 429,
+          "end_line": 445,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "98daa3befa712c11fdd18e9919c217ca82e4e478078770eeb9740f0ce70c9a79",
+          "relation": "implements",
+          "basis": "Maps a parsed IMO GISIS record to SCHEMA_COLUMNS; same count and severity rules.",
+          "targets": [
+            "_casualty_count",
+            "_calc_severity"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_tsb",
+          "line": 448,
+          "end_line": 468,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "fcb27fd1930ddaa0af9b454b474418a74d220771d2b6b5301edfe8c902383e1c",
+          "relation": "implements",
+          "basis": "Maps a parsed TSB record to SCHEMA_COLUMNS; same count and severity rules.",
+          "targets": [
+            "_casualty_count",
+            "_calc_severity"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_casualty_count",
+          "line": 361,
+          "end_line": 378,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "2f775c78c34add06af324ccd76fcd7dc16f60f755f9595ee1952c9672959b79d",
+          "relation": "helper",
+          "basis": "An absent count is None (unknown, #2450); a negative count raises ValueError (#2445).",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_date",
+          "line": 344,
+          "end_line": 346,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "5c3b2825d8be8816606f5e90f1cd490f29956122825ad75961d53e91a3a9765b",
+          "relation": "helper",
+          "basis": "First ten characters of the value, or None; no parsing or time zone.",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "incident-and-region-categories",
+      "title": "Incident, vessel and region categories",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 6,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_incident_type",
+          "line": 209,
+          "end_line": 221,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "435299e24b4c45caf1e7ea223348d74c91e1a76117cd1379232c521eb7b00096",
+          "relation": "implements",
+          "basis": "Exact lookup in _INCIDENT_TYPE_MAP, then the first substring match in map order, else 'other'. Implementation policy, not a qualified taxonomy.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_vessel_type",
+          "line": 224,
+          "end_line": 236,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "c0f4c4263eb77c6a7ec78e2dcbe40b68a9840e9361305dc544b65254feed9dbe",
+          "relation": "implements",
+          "basis": "Exact lookup in _VESSEL_TYPE_MAP, then the first substring match, else 'other'.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_vessel_type_maib",
+          "line": 239,
+          "end_line": 269,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "ce8946af7e87481ae3f8ff040c7c20f19a0a3f7b537c829f649e784efe6d0cbe",
+          "relation": "implements",
+          "basis": "MAIB-specific vessel category rules on the ship type fields.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_region_maib",
+          "line": 272,
+          "end_line": 287,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "ab417832e5b819c529bff8163b60985fc38f1b1582804fb356e637530927640f",
+          "relation": "implements",
+          "basis": "Ordered string rules on the coastal state, with a source-specific fallback region.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_region_imo",
+          "line": 290,
+          "end_line": 309,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "da02f53d176932dc899374c68d2b747d0b03238baba5a62573e53a03d66175a1",
+          "relation": "implements",
+          "basis": "Ordered string rules on the location description, with a fallback region.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_normalize_region_tsb",
+          "line": 312,
+          "end_line": 341,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "4c7a5dd494e2438d71f1e36715a6d4af667a14d261996c649f2b1fbf3d043d4a",
+          "relation": "implements",
+          "basis": "Ordered string rules on province and region, with a fallback region.",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "casualty-severity",
+      "title": "Casualty severity from fatality, injury and missing-person counts",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 5,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "_calc_severity",
+          "line": 381,
+          "end_line": 398,
+          "kind": "function",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "0feb2c36d71cf3444df77ae0041ac834738f36dd9dbb1681702309910f8c00a4",
+          "relation": "implements",
+          "basis": "Labels fatal / very_serious / serious / moderate from fatalities and injuries; an unknown count gives None. Used by the DataFrame query route.",
+          "targets": [
+            "_casualty_count"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/processors/data_normalizer.py",
+          "symbol": "DataNormalizer.normalize_severity",
+          "line": 274,
+          "end_line": 330,
+          "kind": "method",
+          "file_sha256": "353e1038224f8818141392e4efd02a4b1292a996bb4add2553081385a5dcbcc7",
+          "body_digest": "11c78e6933a329859fbf2d1e151205f6ab48773c4e6aa33968cb385dc3caf687",
+          "relation": "implements",
+          "basis": "Integer 1-5: a given integer is clipped to 1-5, a known word is mapped, otherwise fatality bands 1/5/10 and injury bands 5/10/20; default 2. Different bands from the three routes below (see severity_routes).",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/imo_parser.py",
+          "symbol": "calculate_severity",
+          "line": 299,
+          "end_line": 340,
+          "kind": "function",
+          "file_sha256": "ba45d12bc1fde1d5feb724a3c36894c3b84b8486f538a7d7b8fdc11bab235af3",
+          "body_digest": "bec6bb615eaba7eb0f0508ed338aa2e77c659f8e33e997f9f2bb8160c8c9ae36",
+          "relation": "implements",
+          "basis": "Integer 1-5 from fatalities + missing (bands 1/5/10) then injuries (bands 1/10); refuses a negative or NaN count.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/ntsb_importer.py",
+          "symbol": "NTSBImporter._calculate_severity",
+          "line": 563,
+          "end_line": 583,
+          "kind": "method",
+          "file_sha256": "55a401681a0dd23d1d76763818a1beabd08a60236437a0886c317a8cc14708b3",
+          "body_digest": "a4aba2013a526b74048f4600f1de814ae78df3125d25ee426e772f1a945f76a0",
+          "relation": "implements",
+          "basis": "Same bands as imo_parser.calculate_severity without the count check; its body is identical to ATSBImporter._calculate_severity (see identical_body_groups).",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/atsb_importer.py",
+          "symbol": "ATSBImporter._calculate_severity",
+          "line": 725,
+          "end_line": 745,
+          "kind": "method",
+          "file_sha256": "742459c13b3a827620cc2857c054a46833ef9cdb2984e3cfe211b06ad1d147bf",
+          "body_digest": "a4aba2013a526b74048f4600f1de814ae78df3125d25ee426e772f1a945f76a0",
+          "relation": "implements",
+          "basis": "Copy of NTSBImporter._calculate_severity.",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "filtered-query",
+      "title": "Filtered incident query",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 1,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer.query",
+          "line": 718,
+          "end_line": 844,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "20ad14d0d3102de3f6692edf76388a427ec92a2679ceb25155eb6886c9a40798",
+          "relation": "implements",
+          "basis": "Loads the base frame, then exact membership filters and inclusive year bounds; returns counts after filtering and an empty correlations dictionary.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/api.py",
+          "symbol": "IncidentsQuery._execute",
+          "line": 204,
+          "end_line": 220,
+          "kind": "method",
+          "file_sha256": "14eda54b032bac342db3c4afdb476e2aba9143774d8c3e400a59634e11920f1a",
+          "body_digest": "2197f5bdf1b6095b5adffd9f80330bb0488a54ad8dc72ef27faaf8eb9a517991",
+          "relation": "delegates",
+          "basis": "Builds a CrossDatabaseQuery from the normalized filters and returns CrossDatabaseAnalyzer.query(...).data.",
+          "targets": [
+            "CrossDatabaseAnalyzer.query"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "descriptive-aggregation",
+      "title": "Descriptive counts of incident records",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 7,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer.trend_analysis",
+          "line": 916,
+          "end_line": 936,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "a65a582c826a62cea6af2a26202f52ff2053b20048140858c3a6e22a79cc5628",
+          "relation": "implements",
+          "basis": "Counts dated records by year, source and type; undated records are counted beside the table. No exposure denominator.",
+          "targets": [
+            "_dated"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer.top_incident_types",
+          "line": 938,
+          "end_line": 954,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "290b9c1347c4f141deb927d9ef9bfced9c59f3632f94bc6ccc08700b62737b39",
+          "relation": "implements",
+          "basis": "Counts records by type and keeps the n largest.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer.risk_hotspots",
+          "line": 956,
+          "end_line": 965,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "53befd8385ae1e06051a7c89ad585ffb68af823e0bd37124617620378ff3bc09",
+          "relation": "implements",
+          "basis": "Region by type count matrix, zero-filled.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/api.py",
+          "symbol": "IncidentsQuery.trends",
+          "line": 222,
+          "end_line": 241,
+          "kind": "method",
+          "file_sha256": "14eda54b032bac342db3c4afdb476e2aba9143774d8c3e400a59634e11920f1a",
+          "body_digest": "d7ada34c6b0be0d2afb718fa871805c2cd45cb3294ff119306f2552469593045",
+          "relation": "delegates",
+          "basis": "Returns trend_analysis(data).",
+          "targets": [
+            "CrossDatabaseAnalyzer.trend_analysis"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/api.py",
+          "symbol": "IncidentsQuery.top_types",
+          "line": 243,
+          "end_line": 264,
+          "kind": "method",
+          "file_sha256": "14eda54b032bac342db3c4afdb476e2aba9143774d8c3e400a59634e11920f1a",
+          "body_digest": "232c6c8634091bc02d6a7ed08897a584e314c3286d33357f4e436d4046f59c7d",
+          "relation": "delegates",
+          "basis": "Returns top_incident_types(data, n).",
+          "targets": [
+            "CrossDatabaseAnalyzer.top_incident_types"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/api.py",
+          "symbol": "IncidentsQuery.risk_hotspots",
+          "line": 289,
+          "end_line": 309,
+          "kind": "method",
+          "file_sha256": "14eda54b032bac342db3c4afdb476e2aba9143774d8c3e400a59634e11920f1a",
+          "body_digest": "0c7d78ca59dbb8a37e192dca600cc61db76a0f88a4914d29cc9bdde3d06ae848",
+          "relation": "delegates",
+          "basis": "Returns risk_hotspots(data).",
+          "targets": [
+            "CrossDatabaseAnalyzer.risk_hotspots"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/marine_safety.py",
+          "symbol": "MarineSafety._run_incident_stats",
+          "line": 53,
+          "end_line": 92,
+          "kind": "method",
+          "file_sha256": "578e6bfb904ff73c795faeb45d8b3a45f12418e0794d13ae968da23bd6eb361e",
+          "body_digest": "95a11331eb30e1d8ce71788a8c9146a06fd1dc1b0c454bf7f4fd236cc535ebe8",
+          "relation": "delegates",
+          "basis": "CSV engine workflow: delegates type and trend counts to CrossDatabaseAnalyzer and builds its own by-source count with value_counts().",
+          "targets": [
+            "CrossDatabaseAnalyzer.top_incident_types",
+            "CrossDatabaseAnalyzer.trend_analysis"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/hatch_statistics.py",
+          "symbol": "HatchStatistics.get_severity_distribution",
+          "line": 103,
+          "end_line": 121,
+          "kind": "method",
+          "file_sha256": "9551cdb3f7c4b86722958c525b97f82304a8a5be57624f36d1751397c4a9c03b",
+          "body_digest": "80d4919ea3e89a360f00770801c8b5f8fa5265b7452987913c920c11926c440b",
+          "relation": "implements",
+          "basis": "Counts existing severity labels of a record list; no severity formula.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/reports/quality_dashboard.py",
+          "symbol": "DataQualityDashboard._calculate_severity_distribution",
+          "line": 860,
+          "end_line": 881,
+          "kind": "method",
+          "file_sha256": "60933b953bdb105cfe4693d65bcdea566fe8fca765946848eef4773cdf4d6fe8",
+          "body_digest": "8d91dcbbadd50b273da40ffa4a1611c5a1bdb3dbfaef3677a812b6058531587e",
+          "relation": "implements",
+          "basis": "SQL count of stored severity_level values; no severity formula.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/cause_statistics.py",
+          "symbol": "CauseStatistics.calculate_cause_severity_crosstab",
+          "line": 613,
+          "end_line": 728,
+          "kind": "method",
+          "file_sha256": "b3dfc70007cc55da595633729930b08569e69d5d3cc679754eca9fd09e7ec0a5",
+          "body_digest": "fa9e80723286c7404ac8842f898179571ee70ccf38eb4a4b8f613772b855ca9e",
+          "relation": "implements",
+          "basis": "Cause by stored severity contingency table; no severity formula.",
+          "targets": []
+        },
+        {
+          "path": "scripts/marine_safety/analyze_marine_safety_database.py",
+          "symbol": "analyze_database",
+          "line": 30,
+          "end_line": 281,
+          "kind": "function",
+          "file_sha256": "4af6b28031d2d13db6e916d40922069eba2eb8c4158208c34a558ef181df3421",
+          "body_digest": "43edaa0c07e291db1c341379bd54ee9556717c3b5df76a8cd5c638c870c983a6",
+          "relation": "implements",
+          "basis": "Script outside the package: SQL counts by source, type and other fields of a database file. No equivalence with the DataFrame route is claimed.",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "source-overlap-and-mean-severity",
+      "title": "Source overlap and mean severity score",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 1,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/cross_database.py",
+          "symbol": "CrossDatabaseAnalyzer.correlations",
+          "line": 846,
+          "end_line": 914,
+          "kind": "method",
+          "file_sha256": "4d7d8942ffade7c4c69e49bd4400002a6a11d01d605fa691aa0f4cac88a7ca45",
+          "body_digest": "05999547bbae358a4863f233dfd6296a8103c71dd932d69b86ee1e12859b6f85",
+          "relation": "implements",
+          "basis": "Mean SEVERITY_SCORES value per type over known severities, vessel type by region counts, the share of type/year/region groups with two or more sources, and yearly totals. A shared group does not establish that two records are one event.",
+          "targets": [
+            "_dated"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/api.py",
+          "symbol": "IncidentsQuery.correlations",
+          "line": 266,
+          "end_line": 287,
+          "kind": "method",
+          "file_sha256": "14eda54b032bac342db3c4afdb476e2aba9143774d8c3e400a59634e11920f1a",
+          "body_digest": "e62cfed0f8f3066511ea9ef5f5938f5c3e99741add980296b474e623c9e5e75f",
+          "relation": "delegates",
+          "basis": "Returns correlations(data).",
+          "targets": [
+            "CrossDatabaseAnalyzer.correlations"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "individual-record-matching",
+      "title": "Matching two incident records",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 2,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher.calculate_confidence",
+          "line": 263,
+          "end_line": 354,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "af4b3f28b8a94f93d45c99b2af106da85b77bd2bae4126309770e7745d5efacd",
+          "relation": "implements",
+          "basis": "Scores IMO, name, location and date; 0.0 when the dates are beyond the tolerance or fewer than two points including a date or place are shared; 1.0 for equal IMO numbers within the tolerance; otherwise the weighted mean of the available scores. Defaults: 3 days, 50 km, name similarity 0.8, weights 0.40/0.25/0.20/0.15.",
+          "targets": [
+            "IncidentMatcher._combine_scores",
+            "IncidentMatcher._match_by_location",
+            "IncidentMatcher._match_by_date"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._combine_scores",
+          "line": 497,
+          "end_line": 529,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "3bda726fad6e70f82f55dfa74b9713c0281162bed08644a13ef1b0a9ff182370",
+          "relation": "helper",
+          "basis": "Weighted mean over the scores present, weights renormalized.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._match_by_imo",
+          "line": 356,
+          "end_line": 382,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "a4fc161454dcf7dc24e50cb086117d353e659db26b212e868c71d27f279d19e7",
+          "relation": "helper",
+          "basis": "Exact IMO number comparison.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._match_by_vessel_name",
+          "line": 384,
+          "end_line": 420,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "32e72c7b6ad71858941728d5aafa4dd6a3aa802c16b54a2526fd6885c47abe70",
+          "relation": "helper",
+          "basis": "Fuzzy name similarity on normalized vessel names.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/incident_correlator.py",
+          "symbol": "IncidentCorrelator._compare",
+          "line": 177,
+          "end_line": 229,
+          "kind": "method",
+          "file_sha256": "9498254812964e60515a0cfe66d4979f743b5792e75c10544dda24592d71842e",
+          "body_digest": "dfa281cea1dbc0a210e5f87677d07d728cfbff9a21b8a325572e92cd914c0f6a",
+          "relation": "implements",
+          "basis": "Second, separate matching route: rejects beyond 5 days, 100 km or Jaccard name similarity 0.75 (defaults), needs two scores including a date or place, and returns the unweighted mean. Different defaults and weighting from IncidentMatcher.",
+          "targets": [
+            "_haversine",
+            "_days_apart",
+            "_jaccard_similarity"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/incident_correlator.py",
+          "symbol": "_jaccard_similarity",
+          "line": 404,
+          "end_line": 420,
+          "kind": "function",
+          "file_sha256": "9498254812964e60515a0cfe66d4979f743b5792e75c10544dda24592d71842e",
+          "body_digest": "73216bfc870ca178070f9d6afc0766413493d83050b7ffed7b1fe5bd9f3e5c44",
+          "relation": "helper",
+          "basis": "Token-set Jaccard similarity of upper-cased names.",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "matching-distance-and-time",
+      "title": "Great-circle distance and date proximity for matching",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 4,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._haversine_distance",
+          "line": 619,
+          "end_line": 649,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "cb133ccece33cc05fba67d3068442970f56ac2e742aec7755e34a4dd64c9153c",
+          "relation": "implements",
+          "basis": "Haversine great-circle distance, EARTH_RADIUS_KM = 6371.0, degrees in, km out.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._match_by_location",
+          "line": 422,
+          "end_line": 458,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "cae36bd7cfdabc35ffbc977723dc65d5131ff42b7f5444bb747419349f40582b",
+          "relation": "implements",
+          "basis": "Rejects out-of-range coordinates; score falls linearly from 1 at 0 km to 0 at the threshold.",
+          "targets": [
+            "IncidentMatcher._haversine_distance"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._match_by_date",
+          "line": 460,
+          "end_line": 484,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "b885bf2d758d6d2dcdbe3452e4aba227e09c16b004fc1fb1b4d6d161e37780c4",
+          "relation": "implements",
+          "basis": "Score falls linearly from 1 at 0 days to 0 at the tolerance.",
+          "targets": [
+            "IncidentMatcher._days_apart"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/correlation/matcher.py",
+          "symbol": "IncidentMatcher._days_apart",
+          "line": 487,
+          "end_line": 495,
+          "kind": "method",
+          "file_sha256": "b385ac379c2b09fbad665dbe80a64c38aa947c96b0a0c853ad8e8fed3f2646a1",
+          "body_digest": "29893bf8adbc49f62b6db08642e7d5270dd32fb4b283bd4fd1f82751bfd8d7eb",
+          "relation": "helper",
+          "basis": "Whole days between two dates.",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/incident_correlator.py",
+          "symbol": "_haversine",
+          "line": 358,
+          "end_line": 374,
+          "kind": "function",
+          "file_sha256": "9498254812964e60515a0cfe66d4979f743b5792e75c10544dda24592d71842e",
+          "body_digest": "3de3d184d2d6320616c198fd9ed877da7233298386dc7d664e1902d152ed3a46",
+          "relation": "implements",
+          "basis": "Second haversine implementation, _EARTH_RADIUS_KM = 6371.0; infinite distance when a longitude is missing. Agrees with IncidentMatcher._haversine_distance (see great_circle_check).",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/incidents/incident_correlator.py",
+          "symbol": "_days_apart",
+          "line": 377,
+          "end_line": 391,
+          "kind": "function",
+          "file_sha256": "9498254812964e60515a0cfe66d4979f743b5792e75c10544dda24592d71842e",
+          "body_digest": "a4006e39e542c4db21f2a2a39c0eb559ac2ceff4f59f6a36395527fea3990146",
+          "relation": "helper",
+          "basis": "Whole days between two date strings; tries four formats, the first that parses wins (day-first and month-first are both tried).",
+          "targets": []
+        }
+      ]
+    },
+    {
+      "id": "database-batch-import",
+      "title": "Database batch import",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementing_rows": 3,
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/base_importer.py",
+          "symbol": "BaseImporter.import_data",
+          "line": 114,
+          "end_line": 184,
+          "kind": "method",
+          "file_sha256": "9b653375e50e5c75a99948f51e15177e8e05bdffe9e862d848c64198381eaa5b",
+          "body_digest": "f492ecb2107a13aac2808697e94331fe4350af2e11f6e3ce2d0e0bef47f9339f",
+          "relation": "implements",
+          "basis": "Reads, parses and maps records, skips duplicates, commits in batches.",
+          "targets": [
+            "BaseImporter._commit_batch",
+            "BaseImporter.is_duplicate"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/base_importer.py",
+          "symbol": "BaseImporter._commit_batch",
+          "line": 186,
+          "end_line": 214,
+          "kind": "method",
+          "file_sha256": "9b653375e50e5c75a99948f51e15177e8e05bdffe9e862d848c64198381eaa5b",
+          "body_digest": "96e63ff6b64683f92a0106203a16cd0c7860d2e35691b0a158664c95de43a174",
+          "relation": "implements",
+          "basis": "A failed commit is rolled back, counted and raised as BatchCommitError (#2445).",
+          "targets": []
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/base_importer.py",
+          "symbol": "BaseImporter.is_duplicate",
+          "line": 225,
+          "end_line": 257,
+          "kind": "method",
+          "file_sha256": "9b653375e50e5c75a99948f51e15177e8e05bdffe9e862d848c64198381eaa5b",
+          "body_digest": "ea5079f3cf898205159cf577b1d2bfff006e6e9e2c09fdbe5954bcee59737e53",
+          "relation": "implements",
+          "basis": "Duplicate when (source_agency, source_incident_id) was accepted in this run or is stored already; a record without both fields is not reported as a duplicate.",
+          "targets": [
+            "BaseImporter._record_key"
+          ]
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/base_importer.py",
+          "symbol": "BaseImporter._record_key",
+          "line": 217,
+          "end_line": 223,
+          "kind": "method",
+          "file_sha256": "9b653375e50e5c75a99948f51e15177e8e05bdffe9e862d848c64198381eaa5b",
+          "body_digest": "33d9e6a2558082d8a2e7adf95e89883c5a3a50c939311708e82b6657c8e99db3",
+          "relation": "helper",
+          "basis": "Returns (source_agency, source_incident_id) or None.",
+          "targets": []
+        }
+      ]
+    }
+  ],
+  "identical_body_groups": [
+    {
+      "body_digest": "a4aba2013a526b74048f4600f1de814ae78df3125d25ee426e772f1a945f76a0",
+      "members": [
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/ntsb_importer.py",
+          "symbol": "NTSBImporter._calculate_severity"
+        },
+        {
+          "path": "packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/atsb_importer.py",
+          "symbol": "ATSBImporter._calculate_severity"
+        }
+      ]
+    }
+  ],
+  "severity_routes": {
+    "note": "Outputs of each route on the same counts, computed from the code. _calc_severity returns a label and ignores missing persons; the other routes return 1-5. DataNormalizer.normalize_severity ignores missing persons and uses different bands. Which scale a source requires is not established (U3).",
+    "cases": [
+      {
+        "fatalities": 0,
+        "injuries": 0,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "moderate",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 1,
+          "NTSBImporter._calculate_severity": 1,
+          "ATSBImporter._calculate_severity": 1
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 1,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "serious",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 2,
+          "NTSBImporter._calculate_severity": 2,
+          "ATSBImporter._calculate_severity": 2
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 4,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "very_serious",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 2,
+          "NTSBImporter._calculate_severity": 2,
+          "ATSBImporter._calculate_severity": 2
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 5,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "very_serious",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 2,
+          "NTSBImporter._calculate_severity": 2,
+          "ATSBImporter._calculate_severity": 2
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 9,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "very_serious",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 2,
+          "NTSBImporter._calculate_severity": 2,
+          "ATSBImporter._calculate_severity": 2
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 10,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "very_serious",
+          "DataNormalizer.normalize_severity": 3,
+          "calculate_severity": 3,
+          "NTSBImporter._calculate_severity": 3,
+          "ATSBImporter._calculate_severity": 3
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 20,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "very_serious",
+          "DataNormalizer.normalize_severity": 4,
+          "calculate_severity": 3,
+          "NTSBImporter._calculate_severity": 3,
+          "ATSBImporter._calculate_severity": 3
+        }
+      },
+      {
+        "fatalities": 1,
+        "injuries": 0,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "fatal",
+          "DataNormalizer.normalize_severity": 3,
+          "calculate_severity": 3,
+          "NTSBImporter._calculate_severity": 3,
+          "ATSBImporter._calculate_severity": 3
+        }
+      },
+      {
+        "fatalities": 0,
+        "injuries": 0,
+        "missing": 1,
+        "outputs": {
+          "_calc_severity": "moderate",
+          "DataNormalizer.normalize_severity": 2,
+          "calculate_severity": 3,
+          "NTSBImporter._calculate_severity": 3,
+          "ATSBImporter._calculate_severity": 3
+        }
+      },
+      {
+        "fatalities": 4,
+        "injuries": 0,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "fatal",
+          "DataNormalizer.normalize_severity": 3,
+          "calculate_severity": 3,
+          "NTSBImporter._calculate_severity": 3,
+          "ATSBImporter._calculate_severity": 3
+        }
+      },
+      {
+        "fatalities": 5,
+        "injuries": 0,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "fatal",
+          "DataNormalizer.normalize_severity": 4,
+          "calculate_severity": 4,
+          "NTSBImporter._calculate_severity": 4,
+          "ATSBImporter._calculate_severity": 4
+        }
+      },
+      {
+        "fatalities": 10,
+        "injuries": 0,
+        "missing": 0,
+        "outputs": {
+          "_calc_severity": "fatal",
+          "DataNormalizer.normalize_severity": 5,
+          "calculate_severity": 5,
+          "NTSBImporter._calculate_severity": 5,
+          "ATSBImporter._calculate_severity": 5
+        }
+      }
+    ]
+  },
+  "great_circle_check": {
+    "comparator": "cross-implementation and closed-form",
+    "closed_form": "quarter meridian and quarter equator = pi * 6371.0 / 2 km",
+    "closed_form_km": 10007.543398,
+    "cases": [
+      {
+        "points_deg": [
+          0.0,
+          0.0,
+          90.0,
+          0.0
+        ],
+        "matcher_km": 10007.543398,
+        "correlator_km": 10007.543398
+      },
+      {
+        "points_deg": [
+          0.0,
+          0.0,
+          0.0,
+          90.0
+        ],
+        "matcher_km": 10007.543398,
+        "correlator_km": 10007.543398
+      },
+      {
+        "points_deg": [
+          51.5,
+          -0.1,
+          40.7,
+          -74.0
+        ],
+        "matcher_km": 5572.804939,
+        "correlator_km": 5572.804939
+      },
+      {
+        "points_deg": [
+          -33.9,
+          151.2,
+          35.7,
+          139.7
+        ],
+        "matcher_km": 7830.902564,
+        "correlator_km": 7830.902564
+      },
+      {
+        "points_deg": [
+          29.0,
+          -89.0,
+          29.1,
+          -89.1
+        ],
+        "matcher_km": 14.769343,
+        "correlator_km": 14.769343
+      }
+    ]
+  },
+  "outside_package": [
+    {
+      "path": "packages/worldenergydata-marine/src/worldenergydata/marine/vessel_gis.py",
+      "symbol": "haversine_nm",
+      "basis": "Independent great-circle distance in nautical miles in another package; not a row."
+    },
+    {
+      "path": "packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc/infrastructure/spatial.py",
+      "symbol": "haversine_miles",
+      "basis": "Independent great-circle distance in statute miles in another package; not a row."
+    }
+  ]
+}
