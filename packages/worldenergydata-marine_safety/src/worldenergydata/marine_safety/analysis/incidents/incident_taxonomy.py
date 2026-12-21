@@ -33,7 +33,7 @@ class RootCauseType(str, Enum):
 
     Aligned with:
     - MAIB occurrence categorisation (UK MAIB Annual Report taxonomy)
-    - IMO Casualty Investigation Code (Circular MSC-MEPC.3/Circ.4)
+    - IMO Casualty Investigation Code (resolution MSC.255(84), see docs/source-formats.md)
     - USCG MISLE cause codes
     - NTSB probable cause framework
     """
