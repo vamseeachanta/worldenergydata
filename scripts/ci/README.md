@@ -25,3 +25,62 @@ Sampled up to 30 latest runs per workflow with `gh api repos/{owner}/{repo}/acti
 For pull requests alone, `ci.yml` finished 17 runs with a median of 152 seconds and a maximum of 185 seconds.
 
 GitHub limits [concurrency queues](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). Pages publications queue in order, up to 100 pending. [Reusable workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) set timeouts on each executing job.
+
+## Nightly failures and the two-minute PR target (#2533)
+
+All three scheduled Python 3.12 jobs collected tests and started the parallel coverage step.
+
+| Run in December 2026 | Cause and impact | Main change |
+|---|---|---|
+| [18 Dec](https://github.com/vamseeachanta/worldenergydata/actions/runs/50240788969) | The runner lost contact. No test result was recorded and sequential tests never ran. The cause is not established. [#2271](https://github.com/vamseeachanta/worldenergydata/issues/2271) reports excessive memory use after an import raised the CSV field limit. | `f931ab08` restored the limit. Both later runs completed testing. |
+| [19 Dec](https://github.com/vamseeachanta/worldenergydata/actions/runs/50454669423) | Two survey extraction tests depended on catalog order. Four inventory checks missed seven published well tables. | `caa978d7` fixed the fixture and `47452f18` classified the tables. |
+| [20 Dec](https://github.com/vamseeachanta/worldenergydata/actions/runs/50591552165) | One construction evidence check failed after a provenance edit changed the hull inventory digest. The model list was unchanged. | `4eeb0a6a` refreshed the digest and manifest. #2525 (`fcf774de`) routes inventory edits to the check. |
+
+The last two runs finished sequential tests but skipped the Codecov upload. All 195 cases in the five affected modules passed locally on main. The [successful dispatch](https://github.com/vamseeachanta/worldenergydata/actions/runs/50504619899) tested another revision. A scheduled pass after #2525 is not established.
+
+A local run also exposed a collection bug. The marine analysis hook applied its own `--runslow` requirement to the entire session. It suppressed 173 slow checks even in nightly mode, including 41 CI tooling checks and 12 report inventory checks. The root hook now controls which slow tests run. A separate rerun of the 173 yielded 172 passes and one existing stale-feed skip for NDBC station 42001. The opt-in model checks retain their own flag.
+
+The initial local coverage run could not resolve an isolated ZIP example dependency from the temporary offline cache. The unchanged test passed after the cache was populated. A repeat exposed a 120 s timeout in the tracker lifecycle test. Even a nested run that selected no tests was configured to generate all the project coverage reports. Only the parent generates project coverage reports now. The tracker test passed in 10.68 s under coverage with no change to its timeout.
+
+The final local run at `caca8ce2` used Python 3.12.16, all frozen extras, `WED_NIGHTLY=1`, eight xdist workers with work stealing, then sequential integration and performance tests. Both phases passed with coverage XML enabled. The parallel phase took 517.5 s (39,103 passed, 546 skipped, 3 expected failures, 792 subtests passed). The sequential phase took 95.7 s (369 passed, 12 skipped). Coverage warned about unavailable source for a temporary probe and a compiled extension. The smoke marker run passed 42 and skipped 5. Files named for smoke tests passed 46 and skipped 3. The smoke sets overlap.
+
+### Timing
+
+[PR run 50691419665](https://github.com/vamseeachanta/worldenergydata/actions/runs/50691419665) took 143 s including queues. The critical shared job spent 31 s installing dependencies (15.84 s compiling bytecode) and 37 s running tests. Discovery started 17 s after the trigger. It can now start alongside the base lookup, with the required result still waiting for both. With the same queues and the observed local improvement to the shared job, this example projects to about 118 s (143 s minus 10 s of discovery delay and 15 s of pytest time). Hosted time after this change is not established. The estimate only applies to a PR where the shared job finishes last.
+
+We measured wall time on the same four CPUs with Python 3.12.16, a warm frozen dev/test environment and identical target lists. We used each revision’s PR runner with `-n logical --maxprocesses=4 --dist=worksteal` and JUnit XML. The initial profile used `--durations=0 --durations-min=0`. The last three pairs used `--durations=20`. CI runs the entries concurrently when selected. Times include process startup. System load, live feeds and available archives vary.
+
+| PR tests | Before (`fcf774de`) | After | Passed before → after | Skipped before → after |
+|---|---:|---:|---:|---:|
+| Shared (`_always`) | 35.5 | 20.1 | 1,284 → 1,271 | 3 → 23 |
+| CI tooling (`tests/ci`) | 57.9 | 35.0 | 825 → 825 | 0 → 0 |
+| BSEE | 71.8 | 58.5 | 5,923 → 5,919 | 54 → 61 |
+| Marine safety | 30.4 | 22.9 | 2,318 → 2,320 | 9 → 39 |
+| CI unit tests (`tests/unit/ci`) | 18.3 | 10.5 | 46 → 46 | 0 → 0 |
+| Metocean | 46.7 | 29.5 | 1,380 → 1,371 | 24 → 37 |
+| All six groups in one local session | 104.9 | 137.4 | 11,669 → 11,752 | 197 → 160 |
+
+Two restored marine checks exercise the missing-input CLI and documented sample results. The combined command on main skipped 110 slow cases because of the marine hook. Collecting marine analysis in that session let its hook affect every group. The combined session now passes 83 additional tests and keeps all 782 subtests. We ran the paired combined, CI unit and metocean timings with no other suites running. A final `bash scripts/ci/fast_check.sh fcf774de` took 136.1 s with the same counts. The separate matrix timings reflect how CI runs the tests.
+
+JUnit timings from different workers overlap. Shared mypy input checks fell from 13.76 to 4.44 s and Git merge checks from 7.55 to 4.49 s with worker-local caches. The slowest shared setup before the change was the Bandit fetch at 0.39 s. Nested tree-preservation sessions fell from 125.54 to 43.50 worker seconds by loading only the plugins each uses.
+
+A `python -X importtime -m pytest -s --collect-only` profile of the shared targets measured 0.40 s importing Faker’s factory. The command took 7.18 s before and 6.44 s after. PRs skip the unused Faker and Dash pytest plugins. Both libraries remain importable.
+
+Marine matching fixture setup took 17.89 → 5.66 worker seconds from `--durations`. Each worker seeds one three-row SQLite database, then copies it per test to isolate CLI commits.
+
+### Coverage
+
+73 cases now require the nightly suite (`WED_NIGHTLY=1`). PRs gained 46 small cases. All 73 appeared in the local nightly JUnit results. 72 passed and `test_fetch_realtime_42001` skipped on the stale feed. The test assertions and input requirements remain in place.
+
+| Nightly case | Cases | PR coverage |
+|---|---:|---|
+| `test_module_yaml_invocation_exits_zero` | 12 | The engine still verifies all registered outputs. Two fixed YAML files check entry-point dispatch. The subprocesses previously used 25.42 worker seconds. |
+| `test_domain_changes_select_only_their_domain_and_shared_contracts` on the checkout | 4 | The same four cases use a fixed three-package graph. |
+| `test_scan_status_propagates` | 3 | Workflow and failure-masking assertions remain. Only the scanner cases need the network fixture. |
+| `test_render_all_writes_three_outputs` | 1 | Markdown and HTML checks remain. A new case exercises delivery without a browser. |
+| `test_real_data*` in `test_activity_by_band`, `test_intervention_demand`, `test_rlwi_war_coverage` and `test_war_vessel_crossref` | 4 | Synthetic intervention examples remain. Reading the optional WAR archive took 13.27 worker seconds where present. |
+| `test_reused_output_folder_drops_stale_war_statistics` | 2 | Two fixture cases check stale output removal in 0.71 worker seconds. Publishing charts twice took 16.12. |
+| `test_wrong_zip_fails_with_expected_and_actual_digests[script-dependencies]` | 1 | The same bad ZIP and digest assertions run with project Python. Nightly also uses the script's isolated dependencies. |
+| `test_hatch_maloperation_analysis.py` with the default detector | 32 | The same cases use fixed incidents and pattern detection. Nightly also shares the optional model per worker and resets counters between tests. With all extras the 32 cases took 279.68 worker seconds including a cold download. The next run used a warm model cache, so the isolated saving is not established. |
+| `test_integration.py` in metocean, classes `TestNDBCIntegration`, `TestCOOPSIntegration`, `TestOpenMeteoIntegration` and `TestDataHarmonizerIntegration` | 10 | Mocked clients, recorded endpoint samples and the local cache check remain. |
+| `TestExtremeValueAnalysis` methods `test_return_periods_table_structure`, `test_full_analysis_workflow`, `test_reproducibility_with_seed` and `test_different_seeds_produce_different_results` with 20 draws | 4 | Two seeded draws exercise the fallback path. The interval-ordering test still uses 100 draws in both runs. |

@@ -209,6 +209,7 @@ def test_build_activity_by_band_writes_yaml(tmp_path):
     assert result["totals"]["modu_band_records_floor_by_rollup"]["light"] == 3
 
 
+@pytest.mark.nightly_only
 @pytest.mark.skipif(
     not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )

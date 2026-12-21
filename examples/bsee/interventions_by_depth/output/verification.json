@@ -31,7 +31,7 @@
     "examples/bsee/interventions_by_depth/verify_outputs.py": "fda0a35923fd0fafaeaa5662dd71fe200f188c6539718231b5ed95f0eddd7802",
     "examples/bsee/interventions_by_depth/well_life_cycle.py": "6a28c449869d51cbc33de62068d27f8ee410ac2120930c51dece91707ce97d98",
     "examples/bsee/interventions_by_depth/write_results_note.py": "adef5a66890810e1ffbd5fdc171e9074242b0c67190ff014726c64caafd37b9e",
-    "tests/unit/bsee/test_interventions_by_depth.py": "189e9e2e6637dc3f6e900949d16fff4d4c46d005c00de373826563f4ced5e750",
+    "tests/unit/bsee/test_interventions_by_depth.py": "c1c6301f7224350a6a84dfcdb38ee16adfc037633aa2f577bc5557a1bc0efc93",
     "tests/unit/bsee/test_interventions_report.py": "0caea1ec13ad4b9816abad1a167b26f956673c4d15959a2472407d48087cc080",
     "tests/unit/bsee/test_well_life_cycle.py": "a1da2a1eb8cd153388f2eb26c916e461db01abb75c89043fcf0b01e13deb08cd"
   },

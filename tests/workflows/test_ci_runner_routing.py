@@ -28,6 +28,7 @@ import re
 import shlex
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -49,8 +50,14 @@ def is_trusted_linux(labels: object) -> bool:
     )
 
 
+@cache
+def _read_workflow(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
 def load_workflow(name: str) -> dict:
-    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    # Synthetic workflows can have the same name in different test directories.
+    return _read_workflow(WORKFLOWS / name)
 
 
 def runner_labels(expression: str, context: dict) -> object:
@@ -446,7 +453,7 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     )
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
-        " --timeout=60"
+        " --timeout=60 --durations=20 -p no:dash -p no:faker"
     )
     assert load_workflow("domain-matrix.yml")["env"]["UV_PYTHON"] == "3.12"
     assert "--with" not in caller["with"]["test-runner"]

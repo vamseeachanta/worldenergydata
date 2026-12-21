@@ -44,12 +44,13 @@ def test_sample():
 """
     )
     database = pytester.path / "performance.db"
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     result = pytester.runpytest_subprocess(
         "-q",
         "-p",
         "no:cacheprovider",
         "-p",
-        "timeout",
+        "pytest_timeout",
         f"--performance-db-path={database}",
         timeout=60,
     )
@@ -101,12 +102,13 @@ def test_sample():
 """
     )
     database = pytester.path / "performance.db"
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     result = pytester.runpytest_subprocess(
         "-q",
         "-p",
         "no:cacheprovider",
         "-p",
-        "timeout",
+        "pytest_timeout",
         f"--performance-db-path={database}",
         timeout=60,
     )
