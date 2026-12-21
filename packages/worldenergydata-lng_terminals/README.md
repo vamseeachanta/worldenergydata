@@ -22,7 +22,7 @@ requires explicit units and a referenced conversion basis; unknown capacity
 remains unset with a warning. See the [capacity basis guide](../../docs/modules/lng/capacity_basis.md)
 for the input contract, sources and a worked example.
 
-## Terminal evidence, 20 December 2026
+## Terminal evidence, 21 December 2026
 
 The [review](src/worldenergydata/lng_terminals/_data/curated/terminal_review.csv)
 keeps the original name, capacity and status for each of the 227
@@ -36,17 +36,14 @@ can return every row, including those without a capacity.
 
 The review is sorted by original capacity, largest first, with missing values
 last. Both rows tied at 3.6 MTPA are included in the first 101. All 101
-have direct page readings. Of those, 34 capacities agree, 14 differ and
-53 comparisons are **not established**. For example, the Calcasieu filing
-rates the whole project at 10 MTPA. It does not establish a separate
-10 MTPA Train 2. Vopak identifies Altamira TLA as the only import terminal on Mexico’s
-east coast. It does not confirm a floating unit. Both rows remain unverified.
+have direct page readings. Of those, 34 capacities agree, 15 differ and
+52 comparisons are **not established**. Vopak, for example, describes
+Altamira’s import terminal but does not confirm a floating unit.
 
-Across the list, 221 records have page readings. Another four have only
-indexed excerpts. Two lack a qualifying source (Ace Gas and Shenzhen
-Yingde). The date is when the
-page or indicated excerpt was read. Older reports describe conditions at
-publication. Excerpts, uncertain identities and regional press leads alone
+Across the list, **220 of 227** rows are verified. The review has 222 page
+readings and four indexed excerpts. Shenzhen Yingde lacks a qualifying
+source. Each date records when the page or excerpt was read. Older reports
+describe conditions at publication. Excerpts, uncertain identities and regional press leads alone
 cannot verify fields or trigger edits. Source licences are **not established**.
 Only factual observations, references and original notes are recorded.
 
@@ -63,25 +60,47 @@ Only factual observations, references and original notes are recorded.
   remain empty so readers can parse them. The review spells out
   `not established`.
 - The seed citation supports only `verified_fields`. Name alone is insufficient
-  for verification. The original
-  cost inventory retains its dated capacity and coordinates. Its new
-  independent checks are in the review. LNG Canada's two operating trains
+  for verification. The original cost inventory retains its dated capacity
+  and coordinates. The review records independent checks. LNG Canada's two operating trains
   support the status correction there. The dataset remains a sample.
 - Avoid adding possible duplicates at Ras Laffan, Kribi and Singapore.
   IDs are preserved to keep joins stable.
 
 ### Follow-up on the 57 unverified rows
 
-The review now supports the identity and at least one of status or
-capacity for 43 more rows. The remaining 14 are marked **not established**
-in the notes and have empty `verified_fields`. A seed value outside
-`verified_fields` remains a legacy input. Use the review for the source's
-actual unit, scope and observation. The retrieval date for every link below
-and in the follow-up notes is **2026-12-20**.
+| Review stage | Newly verified | Verified out of 227 | Still unverified |
+| --- | ---: | ---: | ---: |
+| Before follow-up | — | 170 | 57 |
+| 20 December | 43 | 213 | 14 |
+| 21 December | 7 | 220 | 7 |
+
+The two passes verified **50 of 57** rows. The remaining seven have
+empty `verified_fields`. Their notes record the searches and what is
+**not established**. A seed value outside `verified_fields` remains a
+legacy input. Dates below are UTC and apply to the accompanying links.
+
+#### 21 December 2026
+
+| Facility | What the primary sources establish |
+| --- | --- |
+| Ace Gas | [Ace Energy Group](https://www.linkedin.com/feed/update/urn:li:activity:7275523148005933059) announced engineering for a planned 3 MTPA unit off Escravos. |
+| Calcasieu Pass Train 2 | [EIA, trains 1–9 and notes 4–5](https://www.energy.gov/sites/default/files/2024-02/061%20EIA%2C%202023%20U.S.%20Liquefaction%20Capacity%20Spreadsheet.pdf#page=2) places the train in commercial operation. Its stated baseload rating changes the seed from 10 to 0.5 MTPA (−9.5). The former value covered the project. Do not add the train to the plant. |
+| Mina Al-Ahmadi | [EIA, Kuwait natural gas](https://www.eia.gov/international/analysis/country/KWT/) identifies a floating deployment replaced by Al-Zour. The seed changes from onshore to FSRU and from operational to decommissioned. The annual rating remains unverified. |
+| Himeji Joint | [Kansai Electric](https://www.kepco.co.jp/corporate/pr/2009/0615-1j.html) describes joint operation with Osaka Gas. Avoid double counting Himeji LNG. |
+| Benoa | [Pelindo](https://pelindo.co.id/media/46/dukungan-pemenuhan-energi-bersih-indonesia-pelindo-lakukan-penataan-teerminal-lng-bali-martime-tourism-hub) includes an FSRU in its relocation plan. Service is not established. |
+| Filipinas LNG Gateway | [Excelerate’s filing](https://www.sec.gov/Archives/edgar/data/1888447/000114036122012747/ny20000051x11_s1a.htm) names the Batangas Bay project. [DOE Annex A](https://legacy.doe.gov.ph/sites/default/files/pdf/downstream_natgas/NaturalGasDevelopmentPlan.pdf#page=56) supplies the 4.4 MTPA design. The [DOE investment kit](https://doe.gov.ph/sites/default/files/pdf/e_ipo/2024-Energy-Investment-Kit.pdf#page=50) records transfer to Luzon LNG Terminal Inc., replacing AG&P in the seed. |
+| Terminal Gás Sul | [New Fortress Energy](https://ir.newfortressenergy.com/news-releases/news-release-details/new-fortress-energy-places-terminal-gas-sul-lng-terminal-santa) reported about 6 MTPA at start-up with Energos Winter. [ANP, row 5](https://www.gov.br/anp/pt-br/assuntos/movimentacao-estocagem-e-comercializacao-de-gas-natural/terminais-de-gas-natural-liquefeito-1/terminais-de-gas-natural-liquefeito) lists no FSRU. Only the historical rating and identity are verified. |
+
+Altamira, BW Singapore and GTA Phase 2 lack a matching floating deployment
+or design. Binhai, Dongguan Hongmei, Shenzhen Yingde and Tianjin Nangang
+lack a clear match between the named site and operator. See the review
+notes for the records searched.
+
+#### 20 December 2026
 
 These 16 annual ratings were blank in the seed. They include project
 designs and historical ratings, so their sum would overstate operating
-capacity. No previously populated numeric seed field changed.
+capacity. This pass left previously populated numeric seed fields unchanged.
 
 | Facility | Added MTPA | Basis and source |
 | --- | ---: | --- |
