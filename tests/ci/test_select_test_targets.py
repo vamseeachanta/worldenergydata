@@ -440,7 +440,21 @@ def test_boem_layout_paths_select_bsee(path):
         matrix = to_matrix([path], REPO_ROOT, fast=fast)
         targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
         assert matrix["scope"] == "modules"
-        assert targets.count("tests/unit/bsee") == 1
+        if not fast:
+            assert targets.count("tests/unit/bsee") == 1
+            continue
+        # For the split job the same contract holds at file granularity.
+        # Use the repository's pytest patterns independently of the selector.
+        import tomllib
+
+        project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+        patterns = project["tool"]["pytest"]["ini_options"]["python_files"]
+        suite = REPO_ROOT / "tests/unit/bsee"
+        files = {file for pattern in patterns for file in suite.rglob(pattern)}
+        assert files
+        roots = [REPO_ROOT / target for target in targets]
+        for file in files:
+            assert sum(file.is_relative_to(root) for root in roots) == 1, file
 
 
 @pytest.mark.parametrize("selector", [select, select_fast])

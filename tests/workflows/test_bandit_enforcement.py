@@ -12,7 +12,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/main-full-ru
 COMMAND = "uvx bandit==1.9.4 -r src/ -ll -ii -x tests/"
 
 
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="module")
 def _pinned_bandit_cached():
     """Fetch the pinned Bandit once, online, so offline scans test the command, not the cache."""
     pin = COMMAND.split()[1]
@@ -87,6 +87,8 @@ def test_rejects_unpinned_scanner():
         _command(workflow)
 
 
+@pytest.mark.network
+@pytest.mark.usefixtures("_pinned_bandit_cached")
 @pytest.mark.parametrize("case,expected", [("clean", 0), ("unsafe", 1), ("error", 2)])
 def test_scan_status_propagates(tmp_path, case, expected):
     command = _command(yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))

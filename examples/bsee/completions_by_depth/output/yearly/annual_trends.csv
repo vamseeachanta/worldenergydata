@@ -87,6 +87,94 @@ approvals_per_well|Under 100 m,approvals_per_well,Under 100 m,2023,0,58,6538,ver
 approvals_per_well|Under 100 m,approvals_per_well,Under 100 m,2024,0,77,6000,verified,0.012833333333333334,0.010418427484876917
 approvals_per_well|Under 100 m,approvals_per_well,Under 100 m,2025,0,51,5750,verified,0.008869565217391304,0.0110742412970484
 approvals_per_well|Under 100 m,approvals_per_well,Under 100 m,2026,1,47,5255,verified,0.008943862987630828,
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2005,0,13,,verified,13,
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2006,0,30,,verified,30,
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2007,0,32,,verified,32,
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2008,0,16,,verified,16,
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2009,0,36,,verified,36,25.4
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2010,0,14,,verified,14,25.6
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2011,0,29,,verified,29,25.4
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2012,0,32,,verified,32,25.4
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2013,0,40,,verified,40,30.2
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2014,0,87,,verified,87,40.4
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2015,0,115,,verified,115,60.6
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2016,0,82,,verified,82,71.2
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2017,0,96,,verified,96,84.0
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2018,0,81,,verified,81,92.2
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2019,0,51,,verified,51,85.0
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2020,0,144,,verified,144,90.8
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2021,0,92,,verified,92,92.8
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2022,0,128,,verified,128,99.2
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2023,0,133,,verified,133,109.6
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2024,0,150,,verified,150,129.4
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2025,0,173,,verified,173,135.2
+"completion_approvals|1,500 m and deeper",completion_approvals,"1,500 m and deeper",2026,1,121,,verified,121,
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2005,0,32,,verified,32,
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2006,0,43,,verified,43,
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2007,0,41,,verified,41,
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2008,0,33,,verified,33,
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2009,0,36,,verified,36,37.0
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2010,0,18,,verified,18,34.2
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2011,0,13,,verified,13,28.2
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2012,0,10,,verified,10,22.0
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2013,0,28,,verified,28,21.0
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2014,0,28,,verified,28,19.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2015,0,36,,verified,36,23.0
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2016,0,25,,verified,25,25.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2017,0,36,,verified,36,30.6
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2018,0,33,,verified,33,31.6
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2019,0,45,,verified,45,35.0
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2020,0,53,,verified,53,38.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2021,0,32,,verified,32,39.8
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2022,0,24,,verified,24,37.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2023,0,23,,verified,23,35.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2024,0,31,,verified,31,32.6
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2025,0,17,,verified,17,25.4
+completion_approvals|100 to 500 m,completion_approvals,100 to 500 m,2026,1,4,,verified,4,
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2005,0,30,,verified,30,
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2006,0,53,,verified,53,
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2007,0,55,,verified,55,
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2008,0,79,,verified,79,
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2009,0,55,,verified,55,54.4
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2010,0,53,,verified,53,59.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2011,0,47,,verified,47,57.8
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2012,0,45,,verified,45,55.8
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2013,0,87,,verified,87,57.4
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2014,0,75,,verified,75,61.4
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2015,0,97,,verified,97,70.2
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2016,0,80,,verified,80,76.8
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2017,0,61,,verified,61,80.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2018,0,100,,verified,100,82.6
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2019,0,127,,verified,127,93.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2020,0,90,,verified,90,91.6
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2021,0,125,,verified,125,100.6
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2022,0,108,,verified,108,110.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2023,0,66,,verified,66,103.2
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2024,0,96,,verified,96,97.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2025,0,90,,verified,90,97.0
+"completion_approvals|500 to 1,500 m",completion_approvals,"500 to 1,500 m",2026,1,57,,verified,57,
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2005,0,356,,verified,356,
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2006,0,531,,verified,531,
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2007,0,467,,verified,467,
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2008,0,408,,verified,408,
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2009,0,231,,verified,231,398.6
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2010,0,284,,verified,284,384.2
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2011,0,267,,verified,267,331.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2012,0,286,,verified,286,295.2
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2013,0,275,,verified,275,268.6
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2014,0,315,,verified,315,285.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2015,0,164,,verified,164,261.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2016,0,92,,verified,92,226.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2017,0,109,,verified,109,191.0
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2018,0,142,,verified,142,164.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2019,0,88,,verified,88,119.0
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2020,0,40,,verified,40,94.2
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2021,0,67,,verified,67,89.2
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2022,0,105,,verified,105,88.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2023,0,58,,verified,58,71.6
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2024,0,77,,verified,77,69.4
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2025,0,51,,verified,51,71.6
+completion_approvals|Under 100 m,completion_approvals,Under 100 m,2026,1,47,,verified,47,
 "development_share|1,500 m and deeper",development_share,"1,500 m and deeper",2005,0,0,0,unavailable,,
 "development_share|1,500 m and deeper",development_share,"1,500 m and deeper",2006,0,6,7,verified,85.71428571428571,
 "development_share|1,500 m and deeper",development_share,"1,500 m and deeper",2007,0,21,24,verified,87.5,
@@ -197,6 +285,50 @@ development_share|Under 100 m,development_share,Under 100 m,2023,0,11,11,verifie
 development_share|Under 100 m,development_share,Under 100 m,2024,0,4,4,verified,100.0,97.5
 development_share|Under 100 m,development_share,Under 100 m,2025,0,1,1,verified,100.0,97.5
 development_share|Under 100 m,development_share,Under 100 m,2026,1,1,1,verified,100.0,
+development_with_initial|All water depths,development_with_initial,All water depths,2005,0,117,,verified,117,
+development_with_initial|All water depths,development_with_initial,All water depths,2006,0,140,,verified,140,
+development_with_initial|All water depths,development_with_initial,All water depths,2007,0,122,,verified,122,
+development_with_initial|All water depths,development_with_initial,All water depths,2008,0,92,,verified,92,
+development_with_initial|All water depths,development_with_initial,All water depths,2009,0,53,,verified,53,104.8
+development_with_initial|All water depths,development_with_initial,All water depths,2010,0,42,,verified,42,89.8
+development_with_initial|All water depths,development_with_initial,All water depths,2011,0,50,,verified,50,71.8
+development_with_initial|All water depths,development_with_initial,All water depths,2012,0,68,,verified,68,61.0
+development_with_initial|All water depths,development_with_initial,All water depths,2013,0,47,,verified,47,52.0
+development_with_initial|All water depths,development_with_initial,All water depths,2014,0,68,,verified,68,55.0
+development_with_initial|All water depths,development_with_initial,All water depths,2015,0,26,,verified,26,51.8
+development_with_initial|All water depths,development_with_initial,All water depths,2016,0,20,,verified,20,45.8
+development_with_initial|All water depths,development_with_initial,All water depths,2017,0,17,,verified,17,35.6
+development_with_initial|All water depths,development_with_initial,All water depths,2018,0,36,,verified,36,33.4
+development_with_initial|All water depths,development_with_initial,All water depths,2019,0,30,,verified,30,25.8
+development_with_initial|All water depths,development_with_initial,All water depths,2020,0,16,,verified,16,23.8
+development_with_initial|All water depths,development_with_initial,All water depths,2021,0,12,,verified,12,22.2
+development_with_initial|All water depths,development_with_initial,All water depths,2022,0,19,,verified,19,22.6
+development_with_initial|All water depths,development_with_initial,All water depths,2023,0,24,,verified,24,20.2
+development_with_initial|All water depths,development_with_initial,All water depths,2024,0,15,,verified,15,17.2
+development_with_initial|All water depths,development_with_initial,All water depths,2025,0,9,,verified,9,15.8
+development_with_initial|All water depths,development_with_initial,All water depths,2026,1,7,,verified,7,
+development_without_initial|All water depths,development_without_initial,All water depths,2005,0,67,,verified,67,
+development_without_initial|All water depths,development_without_initial,All water depths,2006,0,23,,verified,23,
+development_without_initial|All water depths,development_without_initial,All water depths,2007,0,20,,verified,20,
+development_without_initial|All water depths,development_without_initial,All water depths,2008,0,19,,verified,19,
+development_without_initial|All water depths,development_without_initial,All water depths,2009,0,17,,verified,17,29.2
+development_without_initial|All water depths,development_without_initial,All water depths,2010,0,7,,verified,7,17.2
+development_without_initial|All water depths,development_without_initial,All water depths,2011,0,10,,verified,10,14.6
+development_without_initial|All water depths,development_without_initial,All water depths,2012,0,12,,verified,12,13.0
+development_without_initial|All water depths,development_without_initial,All water depths,2013,0,7,,verified,7,10.6
+development_without_initial|All water depths,development_without_initial,All water depths,2014,0,4,,verified,4,8.0
+development_without_initial|All water depths,development_without_initial,All water depths,2015,0,3,,verified,3,7.2
+development_without_initial|All water depths,development_without_initial,All water depths,2016,0,1,,verified,1,5.4
+development_without_initial|All water depths,development_without_initial,All water depths,2017,0,1,,verified,1,3.2
+development_without_initial|All water depths,development_without_initial,All water depths,2018,0,1,,verified,1,2.0
+development_without_initial|All water depths,development_without_initial,All water depths,2019,0,10,,verified,10,3.2
+development_without_initial|All water depths,development_without_initial,All water depths,2020,0,7,,verified,7,4.0
+development_without_initial|All water depths,development_without_initial,All water depths,2021,0,0,,verified,0,3.8
+development_without_initial|All water depths,development_without_initial,All water depths,2022,0,2,,verified,2,4.0
+development_without_initial|All water depths,development_without_initial,All water depths,2023,0,0,,verified,0,3.8
+development_without_initial|All water depths,development_without_initial,All water depths,2024,0,1,,verified,1,2.0
+development_without_initial|All water depths,development_without_initial,All water depths,2025,0,0,,verified,0,0.6
+development_without_initial|All water depths,development_without_initial,All water depths,2026,1,12,,verified,12,
 "exploratory_share|1,500 m and deeper",exploratory_share,"1,500 m and deeper",2005,0,7,18,verified,38.888888888888886,
 "exploratory_share|1,500 m and deeper",exploratory_share,"1,500 m and deeper",2006,0,6,23,verified,26.08695652173913,
 "exploratory_share|1,500 m and deeper",exploratory_share,"1,500 m and deeper",2007,0,7,22,verified,31.818181818181817,
@@ -307,6 +439,50 @@ exploratory_share|Under 100 m,exploratory_share,Under 100 m,2023,0,0,0,unavailab
 exploratory_share|Under 100 m,exploratory_share,Under 100 m,2024,0,0,1,verified,0.0,
 exploratory_share|Under 100 m,exploratory_share,Under 100 m,2025,0,0,0,unavailable,,
 exploratory_share|Under 100 m,exploratory_share,Under 100 m,2026,1,0,0,unavailable,,
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2005,0,87,,verified,87,
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2006,0,136,,verified,136,
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2007,0,97,,verified,97,
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2008,0,78,,verified,78,
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2009,0,31,,verified,31,85.8
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2010,0,24,,verified,24,73.2
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2011,0,25,,verified,25,51.0
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2012,0,40,,verified,40,39.6
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2013,0,28,,verified,28,29.6
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2014,0,27,,verified,27,28.8
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2015,0,27,,verified,27,29.4
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2016,0,26,,verified,26,29.6
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2017,0,22,,verified,22,26.0
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2018,0,27,,verified,27,25.8
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2019,0,21,,verified,21,24.6
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2020,0,21,,verified,21,23.4
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2021,0,13,,verified,13,20.8
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2022,0,17,,verified,17,19.8
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2023,0,15,,verified,15,17.4
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2024,0,15,,verified,15,16.2
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2025,0,15,,verified,15,15.0
+exploratory_with_initial|All water depths,exploratory_with_initial,All water depths,2026,1,8,,verified,8,
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2005,0,138,,verified,138,
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2006,0,117,,verified,117,
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2007,0,92,,verified,92,
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2008,0,69,,verified,69,
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2009,0,56,,verified,56,94.4
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2010,0,19,,verified,19,70.6
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2011,0,22,,verified,22,51.6
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2012,0,35,,verified,35,40.2
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2013,0,53,,verified,53,37.0
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2014,0,41,,verified,41,34.0
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2015,0,31,,verified,31,36.4
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2016,0,24,,verified,24,36.8
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2017,0,25,,verified,25,34.8
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2018,0,18,,verified,18,27.8
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2019,0,20,,verified,20,23.6
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2020,0,16,,verified,16,20.6
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2021,0,16,,verified,16,19.0
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2022,0,15,,verified,15,17.0
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2023,0,19,,verified,19,17.2
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2024,0,18,,verified,18,16.8
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2025,0,19,,verified,19,17.4
+exploratory_without_initial|All water depths,exploratory_without_initial,All water depths,2026,1,13,,verified,13,
 "initial|1,500 m and deeper",initial,"1,500 m and deeper",2005,0,12,,verified,12,
 "initial|1,500 m and deeper",initial,"1,500 m and deeper",2006,0,28,,verified,28,
 "initial|1,500 m and deeper",initial,"1,500 m and deeper",2007,0,28,,verified,28,
@@ -483,6 +659,28 @@ modify_perforations|100 to 500 m,modify_perforations,100 to 500 m,2026,1,0,,veri
 "modify_perforations|500 to 1,500 m",modify_perforations,"500 to 1,500 m",2024,0,0,,verified,0,0.0
 "modify_perforations|500 to 1,500 m",modify_perforations,"500 to 1,500 m",2025,0,0,,verified,0,0.0
 "modify_perforations|500 to 1,500 m",modify_perforations,"500 to 1,500 m",2026,1,0,,verified,0,
+modify_perforations|All water depths,modify_perforations,All water depths,2005,0,51,,verified,51,
+modify_perforations|All water depths,modify_perforations,All water depths,2006,0,64,,verified,64,
+modify_perforations|All water depths,modify_perforations,All water depths,2007,0,86,,verified,86,
+modify_perforations|All water depths,modify_perforations,All water depths,2008,0,68,,verified,68,
+modify_perforations|All water depths,modify_perforations,All water depths,2009,0,75,,verified,75,68.8
+modify_perforations|All water depths,modify_perforations,All water depths,2010,0,82,,verified,82,75.0
+modify_perforations|All water depths,modify_perforations,All water depths,2011,0,80,,verified,80,78.2
+modify_perforations|All water depths,modify_perforations,All water depths,2012,0,71,,verified,71,75.2
+modify_perforations|All water depths,modify_perforations,All water depths,2013,0,58,,verified,58,73.2
+modify_perforations|All water depths,modify_perforations,All water depths,2014,0,55,,verified,55,69.2
+modify_perforations|All water depths,modify_perforations,All water depths,2015,0,40,,verified,40,60.8
+modify_perforations|All water depths,modify_perforations,All water depths,2016,0,54,,verified,54,55.6
+modify_perforations|All water depths,modify_perforations,All water depths,2017,0,62,,verified,62,53.8
+modify_perforations|All water depths,modify_perforations,All water depths,2018,0,48,,verified,48,51.8
+modify_perforations|All water depths,modify_perforations,All water depths,2019,0,31,,verified,31,47.0
+modify_perforations|All water depths,modify_perforations,All water depths,2020,0,23,,verified,23,43.6
+modify_perforations|All water depths,modify_perforations,All water depths,2021,0,17,,verified,17,36.2
+modify_perforations|All water depths,modify_perforations,All water depths,2022,0,15,,verified,15,26.8
+modify_perforations|All water depths,modify_perforations,All water depths,2023,0,4,,verified,4,18.0
+modify_perforations|All water depths,modify_perforations,All water depths,2024,0,17,,verified,17,15.2
+modify_perforations|All water depths,modify_perforations,All water depths,2025,0,11,,verified,11,12.8
+modify_perforations|All water depths,modify_perforations,All water depths,2026,1,8,,verified,8,
 modify_perforations|Under 100 m,modify_perforations,Under 100 m,2005,0,48,,verified,48,
 modify_perforations|Under 100 m,modify_perforations,Under 100 m,2006,0,59,,verified,59,
 modify_perforations|Under 100 m,modify_perforations,Under 100 m,2007,0,79,,verified,79,
@@ -791,6 +989,28 @@ reperforation|100 to 500 m,reperforation,100 to 500 m,2026,1,0,,verified,0,
 "reperforation|500 to 1,500 m",reperforation,"500 to 1,500 m",2024,0,0,,verified,0,0.0
 "reperforation|500 to 1,500 m",reperforation,"500 to 1,500 m",2025,0,0,,verified,0,0.0
 "reperforation|500 to 1,500 m",reperforation,"500 to 1,500 m",2026,1,0,,verified,0,
+reperforation|All water depths,reperforation,All water depths,2005,0,22,,verified,22,
+reperforation|All water depths,reperforation,All water depths,2006,0,53,,verified,53,
+reperforation|All water depths,reperforation,All water depths,2007,0,51,,verified,51,
+reperforation|All water depths,reperforation,All water depths,2008,0,40,,verified,40,
+reperforation|All water depths,reperforation,All water depths,2009,0,14,,verified,14,36.0
+reperforation|All water depths,reperforation,All water depths,2010,0,37,,verified,37,39.0
+reperforation|All water depths,reperforation,All water depths,2011,0,20,,verified,20,32.4
+reperforation|All water depths,reperforation,All water depths,2012,0,18,,verified,18,25.8
+reperforation|All water depths,reperforation,All water depths,2013,0,34,,verified,34,24.6
+reperforation|All water depths,reperforation,All water depths,2014,0,19,,verified,19,25.6
+reperforation|All water depths,reperforation,All water depths,2015,0,6,,verified,6,19.4
+reperforation|All water depths,reperforation,All water depths,2016,0,9,,verified,9,17.2
+reperforation|All water depths,reperforation,All water depths,2017,0,4,,verified,4,14.4
+reperforation|All water depths,reperforation,All water depths,2018,0,14,,verified,14,10.4
+reperforation|All water depths,reperforation,All water depths,2019,0,7,,verified,7,8.0
+reperforation|All water depths,reperforation,All water depths,2020,0,1,,verified,1,7.0
+reperforation|All water depths,reperforation,All water depths,2021,0,3,,verified,3,5.8
+reperforation|All water depths,reperforation,All water depths,2022,0,13,,verified,13,7.6
+reperforation|All water depths,reperforation,All water depths,2023,0,9,,verified,9,6.6
+reperforation|All water depths,reperforation,All water depths,2024,0,6,,verified,6,6.4
+reperforation|All water depths,reperforation,All water depths,2025,0,1,,verified,1,6.4
+reperforation|All water depths,reperforation,All water depths,2026,1,0,,verified,0,
 reperforation|Under 100 m,reperforation,Under 100 m,2005,0,20,,verified,20,
 reperforation|Under 100 m,reperforation,Under 100 m,2006,0,51,,verified,51,
 reperforation|Under 100 m,reperforation,Under 100 m,2007,0,49,,verified,49,

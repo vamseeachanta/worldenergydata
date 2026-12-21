@@ -173,6 +173,7 @@ def test_build_crossref_writes_yaml(tmp_path):
     assert result["depth_coverage"]["records_missing_water_depth"] == 2
 
 
+@pytest.mark.nightly_only
 @pytest.mark.skipif(
     not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )

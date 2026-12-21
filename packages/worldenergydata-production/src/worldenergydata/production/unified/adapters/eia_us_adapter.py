@@ -39,6 +39,7 @@ class EiaUsAdapter(AbstractProductionAdapter):
     ]
 
     def fetch(self, query: ProductionQuery) -> pd.DataFrame:
+        """Return synthetic rows with ``attrs["synthetic"] = True`` after filtering."""
         rows = []
         for (
             field_name,
@@ -64,6 +65,7 @@ class EiaUsAdapter(AbstractProductionAdapter):
             )
 
         df = pd.DataFrame(rows)
+        df.attrs["synthetic"] = True
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
         return df.reset_index(drop=True)
