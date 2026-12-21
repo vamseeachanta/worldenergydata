@@ -110,7 +110,7 @@ datasets:
     description: 'How the row was sourced and what is not covered'
     unit: ''
   row_count: 227
-  size_bytes: 112648
+  size_bytes: 115299
 - name: terminal_review.csv
   path: curated/terminal_review.csv
   format: csv
@@ -157,7 +157,7 @@ datasets:
   - name: note
     type: string
   row_count: 227
-  size_bytes: 89970
+  size_bytes: 92249
 - name: terminal_cost_comparison.csv
   path: curated/terminal_cost_comparison.csv
   format: csv

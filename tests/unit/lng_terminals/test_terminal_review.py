@@ -1,6 +1,7 @@
 """Check the source review against the original list and independent readings."""
 
 import csv
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +12,28 @@ from worldenergydata.lng_terminals.config import DATA_DIR
 
 CURATED = DATA_DIR / "curated"
 UNKNOWN = "not established"
+
+# Readings from the second follow-up, independently transcribed from the sources.
+FOLLOW_UP = {
+    # Ace FEED announcement, EIA note 4, Philippine DOE and NFE start-up release.
+    "ace_gas_flng_nga": "3.0",
+    "venture_global_calcasieu_pass_train_2_usa": "0.5",
+    "filipinas_lng_gateway_fsru_philippines": "4.4",
+    "terminal_gas_sul_fsru_brazil": "6",
+    # EIA Kuwait, Kansai joint base and Pelindo's phased works give no annual mass.
+    "mina_al_ahmadi_lng_kwt": None,
+    "himeji_joint_lng_japan": None,
+    "benoa_fsru_indonesia": None,
+}
+UNRESOLVED = {
+    "altamira_lng_fsru_mex",
+    "binhai_lng_china",
+    "bw_singapore_fsru_sgp",
+    "dongguan_hongmei_lng_china",
+    "gta_phase_2_flng_mrt",
+    "shenzhen_yingde_lng_china",
+    "tianjin_nangang_lng_china",
+}
 
 
 def rows(filename):
@@ -35,6 +58,11 @@ def test_review_covers_seed_and_original_cutoff(review):
         and Decimal(r["old_capacity_mtpa"]) >= Decimal("3.6")
     ]
     assert len(large) == 101
+    assert Counter(r["capacity_agreement"] for r in large) == {
+        "agrees": 34,
+        "disagrees": 15,
+        UNKNOWN: 52,
+    }
     for r in large:
         assert r["access"] == "page"
         assert UNKNOWN not in (
@@ -43,7 +71,10 @@ def test_review_covers_seed_and_original_cutoff(review):
             r["source_status"],
         )
         assert r["source_url"].startswith("https://"), r["terminal_id"]
-        assert date.fromisoformat(r["date_read"]) == date(2026, 12, 20)
+        expected_date = (
+            date(2026, 12, 21) if r["terminal_id"] in FOLLOW_UP else date(2026, 12, 20)
+        )
+        assert date.fromisoformat(r["date_read"]) == expected_date
         assert r["source_locator"] not in ("", UNKNOWN)
         assert r["source_name"] not in ("", UNKNOWN)
 
@@ -182,3 +213,50 @@ def test_changes_in_service(review):
         assert row["new_status"] == status
         assert row["status_agreement"] == "disagrees"
         assert row["date_read"] == "2026-12-20"
+
+
+def test_final_source_coverage_and_search_notes(review):
+    seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
+    assert sum(r["verification_status"] == "verified" for r in seed.values()) == 220
+    assert {
+        k for k, r in seed.items() if r["verification_status"] == "unverified"
+    } == UNRESOLVED
+    assert Counter(r["access"] for r in review.values()) == {
+        "page": 222,
+        "indexed excerpt": 4,
+        UNKNOWN: 1,
+    }
+    for tid in UNRESOLVED:
+        evidence = review[tid]
+        assert UNKNOWN in evidence["note"]
+        assert "Searched" in evidence["note"]
+        assert evidence["note"] in seed[tid]["source_note"]
+        assert evidence["new_capacity_mtpa"] == evidence["old_capacity_mtpa"]
+        assert evidence["new_status"] == evidence["old_status"]
+
+
+def test_follow_up_direct_readings(review):
+    seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
+    for tid, capacity in FOLLOW_UP.items():
+        evidence = review[tid]
+        assert evidence["date_read"] == "2026-12-21"
+        assert evidence["source_locator"] not in ("", UNKNOWN)
+        fields = seed[tid]["verified_fields"].split(";")
+        if capacity is None:
+            assert "capacity_mtpa" not in fields
+            assert "status" in fields
+        else:
+            assert "capacity_mtpa" in fields
+            assert Decimal(evidence["source_capacity"]) == Decimal(capacity)
+    train = review["venture_global_calcasieu_pass_train_2_usa"]
+    assert train["change_mtpa"] == "-9.5"
+    assert train["new_status"] == "operational"
+    mina = seed["mina_al_ahmadi_lng_kwt"]
+    assert mina["status"] == "decommissioned"
+    assert mina["terminal_type"] == "fsru"
+    assert "terminal_type" in mina["verified_fields"].split(";")
+    gateway = seed["filipinas_lng_gateway_fsru_philippines"]
+    assert gateway["operator"] == "Luzon LNG Terminal Inc."
+    assert review["benoa_fsru_indonesia"]["new_status"] == "planned"
+    assert review["himeji_joint_lng_japan"]["new_status"] == "operational"
+    assert "status" not in seed["terminal_gas_sul_fsru_brazil"]["verified_fields"]
