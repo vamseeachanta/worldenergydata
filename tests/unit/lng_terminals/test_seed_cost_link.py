@@ -126,7 +126,8 @@ def test_loader_keeps_shared_id_and_field_level_sources():
     assert dahej.fields_sourced == ["terminal_name", "capacity_mtpa", "status"]
     assert dahej.access_date.isoformat() == "2026-12-20"
     train = terminals["venture_global_calcasieu_pass_train_2_usa"]
-    assert train.capacity_mtpa == 0.5
+    # EIA p. 2 lists 5.00 MTPA for trains 1–9. Note C rounds each to hundredths.
+    assert train.capacity_mtpa == round(5.00 / 9, 2)
     assert train.sources[0].fields_sourced == [
         "terminal_name",
         "capacity_mtpa",
