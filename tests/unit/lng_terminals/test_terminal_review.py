@@ -15,9 +15,9 @@ UNKNOWN = "not established"
 
 # Readings from the second follow-up, independently transcribed from the sources.
 FOLLOW_UP = {
-    # Ace FEED announcement, EIA note 4, Philippine DOE and NFE start-up release.
+    # Ace FEED announcement, EIA p. 2 note C, Philippine DOE Annex A and NFE start-up.
     "ace_gas_flng_nga": "3.0",
-    "venture_global_calcasieu_pass_train_2_usa": "0.5",
+    "venture_global_calcasieu_pass_train_2_usa": "0.56",
     "filipinas_lng_gateway_fsru_philippines": "4.4",
     "terminal_gas_sul_fsru_brazil": "6",
     # EIA Kuwait, Kansai joint base and Pelindo's phased works give no annual mass.
@@ -260,6 +260,23 @@ def test_final_source_coverage_and_search_notes(review):
         assert evidence["new_status"] == evidence["old_status"]
 
 
+def test_unresolved_source_scopes(review):
+    # Vopak and BW report gas volume. Kosmos gives a range for a fixed structure.
+    # TEDA's 500 ten-thousand tonnes per year belongs to Beijing Gas.
+    for tid, value, unit in [
+        ("altamira_lng_fsru_mex", "5.7", "bcm/year"),
+        ("bw_singapore_fsru_sgp", "5", "bcm/year"),
+        ("gta_phase_2_flng_mrt", "2.5–3.0", "MTPA range"),
+        ("tianjin_nangang_lng_china", "5", "MTPA"),
+        ("binhai_lng_china", UNKNOWN, UNKNOWN),
+        ("dongguan_hongmei_lng_china", UNKNOWN, UNKNOWN),
+        ("shenzhen_yingde_lng_china", UNKNOWN, UNKNOWN),
+    ]:
+        row = review[tid]
+        assert (row["source_capacity"], row["source_unit"]) == (value, unit)
+        assert row["name_agreement"] == UNKNOWN
+
+
 def test_follow_up_direct_readings(review):
     seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
     for tid, capacity in FOLLOW_UP.items():
@@ -274,9 +291,15 @@ def test_follow_up_direct_readings(review):
             assert "capacity_mtpa" in fields
             assert Decimal(evidence["source_capacity"]) == Decimal(capacity)
     train = review["venture_global_calcasieu_pass_train_2_usa"]
-    assert train["change_mtpa"] == "-9.5"
+    # EIA p. 2, note C gives both the individual and whole-project ratings.
+    assert "note C" in train["source_locator"]
+    assert Decimal(train["old_capacity_mtpa"]) == Decimal("10")
+    assert Decimal(train["change_mtpa"]) == Decimal("0.56") - Decimal("10")
     assert train["new_status"] == "operational"
     mina = seed["mina_al_ahmadi_lng_kwt"]
+    # Excelerate GasPort lists baseload throughput, not annual mass.
+    flow = review["mina_al_ahmadi_lng_kwt"]
+    assert (flow["source_capacity"], flow["source_unit"]) == ("500", "MMcf/day")
     assert mina["status"] == "decommissioned"
     assert mina["terminal_type"] == "fsru"
     assert "terminal_type" in mina["verified_fields"].split(";")

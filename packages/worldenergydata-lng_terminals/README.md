@@ -84,7 +84,7 @@ legacy input. Dates below are UTC and apply to the accompanying links.
 | Facility | What the primary sources establish |
 | --- | --- |
 | Ace Gas | [Ace Energy Group](https://www.linkedin.com/feed/update/urn:li:activity:7275523148005933059) announced engineering for a planned 3 MTPA unit off Escravos. |
-| Calcasieu Pass Train 2 | [EIA, trains 1–9 and notes 4–5](https://www.energy.gov/sites/default/files/2024-02/061%20EIA%2C%202023%20U.S.%20Liquefaction%20Capacity%20Spreadsheet.pdf#page=2) places the train in commercial operation. Its stated baseload rating changes the seed from 10 to 0.5 MTPA (−9.5). The former value covered the project. Do not add the train to the plant. |
+| Calcasieu Pass Train 2 | [EIA, page 2, trains 1–9 and note C](https://www.energy.gov/sites/default/files/2024-02/061%20EIA%2C%202023%20U.S.%20Liquefaction%20Capacity%20Spreadsheet.pdf#page=2) lists trains 1–9 in commercial operation. Note C gives a baseload rating of 0.56 MTPA per train. Replacing the project rating of 10 MTPA lowers the Train 2 entry by 9.44 MTPA. The plant total already includes Train 2. |
 | Mina Al-Ahmadi | [EIA, Kuwait natural gas](https://www.eia.gov/international/analysis/country/KWT/) identifies a floating deployment replaced by Al-Zour. The seed changes from onshore to FSRU and from operational to decommissioned. The annual rating remains unverified. |
 | Himeji Joint | [Kansai Electric](https://www.kepco.co.jp/corporate/pr/2009/0615-1j.html) describes joint operation with Osaka Gas. Avoid double counting Himeji LNG. |
 | Benoa | [Pelindo](https://pelindo.co.id/media/46/dukungan-pemenuhan-energi-bersih-indonesia-pelindo-lakukan-penataan-teerminal-lng-bali-martime-tourism-hub) includes an FSRU in its relocation plan. Service is not established. |
