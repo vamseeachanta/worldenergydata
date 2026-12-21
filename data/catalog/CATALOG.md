@@ -225,6 +225,7 @@ Historical counts come from earlier inventories.
 | `wind/irena_offshore_installed_cost_2010_2025_usd2025.json` | not established | draft | current 2026-12-19 |
 | `wind/offshore_foundations/offshore_wind_farm_foundations.csv` | 150 | draft | current 2026-12-16 |
 | `wind/offshore_foundations/sources.csv` | 263 | draft | current 2026-12-16 |
+| `wind/offshore_foundations/towers.json` | 2 | draft | current 2026-12-21 |
 | `wind/offshore_wind_cost_basis_2024usd.csv` | 18 | draft | current 2026-12-20 |
 | `wind/offshore_wind_cost_basis_2024usd.json` | not established | draft | current 2026-12-20 |
 | `wind/offshore_wind_cost_basis_inputs.json` | not established | draft | current 2026-12-20 |

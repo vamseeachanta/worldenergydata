@@ -200,9 +200,9 @@ def render_svg(
         },
     )
     SubElement(root, "title").text = title
-    SubElement(
-        root, "desc"
-    ).text = "Regional polygon display; no distance or area measurements."
+    SubElement(root, "desc").text = (
+        "Regional polygon display; no distance or area measurements."
+    )
     SubElement(root, "metadata").text = json.dumps(selected["source"], sort_keys=True)
     SubElement(root, "rect", {"width": "800", "height": "600", "fill": "white"})
 

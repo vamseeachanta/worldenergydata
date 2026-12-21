@@ -97,6 +97,7 @@ def test_source_version_only_fills_a_missing_package_version(monkeypatch):
     from unittest.mock import Mock
 
     import assetutilities.workflow_api as api
+
     import worldenergydata
 
     provenance = api.make_provenance(None, package_name="worldenergydata")

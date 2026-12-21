@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-21'
 total_modules: 20
-total_datasets: 231
+total_datasets: 232
 modules:
   bsee:
     module: bsee
@@ -2552,6 +2552,18 @@ modules:
       availability: tracked
       known_gaps: 17 countries. Incomplete soil and installation data.
       license: Mixed publisher terms. No blanket reuse licence.
+      owner_job: Wind foundations review
+    - name: towers
+      path: data/modules/wind/offshore_foundations/towers.json
+      format: json
+      description: Published tower mass and heights for two farms
+      row_count: 2
+      source: source_url and accessed
+      last_refreshed: '2026-12-21'
+      status: draft
+      availability: tracked
+      known_gaps: Two farms only. Anholt tower height is not published.
+      license: Facts only. Reuse licence for the project sheets is not established.
       owner_job: Wind foundations review
     - name: irena_offshore_installed_cost_2010_2024
       path: data/modules/wind/irena_offshore_installed_cost_2010_2024.csv
