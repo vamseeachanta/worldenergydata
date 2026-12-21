@@ -665,6 +665,57 @@ def test_missing_external_policy_fails_closed(tmp_path):
     assert str(tmp_path) not in result.stderr
 
 
+def run_with_policy(tmp_path, root, *extra):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "memo.md").write_text("Synthetic marker", encoding="utf-8")
+    return subprocess.run(
+        ["bash", str(CHECKER), "--reports", str(reports), *extra],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "WORKSPACE_DENYLIST": str(root / ".legal-deny-list.yaml")},
+    )
+
+
+def test_policy_defaults_to_parent_directory(tmp_path, monkeypatch, checker_module):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "memo.md").write_text("Synthetic marker", encoding="utf-8")
+    (tmp_path / ".legal-deny-list.yaml").write_text(
+        "patterns: [{pattern: Synthetic marker}]", encoding="utf-8"
+    )
+    monkeypatch.delenv("WORKSPACE_DENYLIST", raising=False)
+    monkeypatch.setattr(checker_module, "ROOT", tmp_path / "project")
+    monkeypatch.setattr(
+        checker_module.sys,
+        "argv",
+        ["checker", "--reports", str(reports), "--operator-denylist", str(POLICY)],
+    )
+    assert checker_module.main() == 1
+
+
+def test_shared_policy_default(tmp_path):
+    root = tmp_path / "policies"
+    root.mkdir()
+    (root / ".legal-deny-list.yaml").write_text(
+        yaml.safe_dump({"patterns": [{"pattern": "Synthetic marker"}]}),
+        encoding="utf-8",
+    )
+    result = run_with_policy(tmp_path, root)
+    assert result.returncode == 1, result.stderr
+    assert "BLOCK memo.md:1" in result.stdout
+
+
+@pytest.mark.parametrize("extra", [(), ("--workspace-denylist", "")])
+def test_missing_shared_policy_fails_closed(tmp_path, extra):
+    result = run_with_policy(tmp_path, tmp_path / "absent", *extra)
+    assert result.returncode == 2
+    assert "Scanned" not in result.stdout
+    assert str(tmp_path) not in result.stderr
+
+
 def test_placeholder_split_across_lines_blocks(tmp_path):
     """Issue 420 placeholder rule: whitespace between label parts includes a newline."""
     result = run_check(tmp_path, "Peer aggregate.\nOperator\nX")
