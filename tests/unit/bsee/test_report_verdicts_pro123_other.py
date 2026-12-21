@@ -8,7 +8,6 @@ Synthetic frames only; no BSEE binary data and no network.
 
 from __future__ import annotations
 
-import math
 import re
 from types import SimpleNamespace
 
@@ -61,8 +60,8 @@ def test_revenue_table_marks_unreported_month_and_counts_total(api12_analysis):
     assert "1 without reported volume" in total["Avg Price (USD/bbl)"]
 
 
-def test_revenue_table_npv_unchanged_by_missing_month_label(api12_analysis):
-    """The display label must not change the NPV number (missing treated as 0)."""
+def test_revenue_table_npv_requires_reported_months(api12_analysis):
+    """The display label must survive the calculation boundary."""
     missing = pd.DataFrame(
         {"PRODUCTION_DATE": [202401, 202402], "MON_O_PROD_VOL": [1000.0, None]}
     )
@@ -72,13 +71,15 @@ def test_revenue_table_npv_unchanged_by_missing_month_label(api12_analysis):
     cfg = {
         "economics": {"cost": {"CAPEX": 1.0, "OPEX": 1.0, "discount_rate_annual": 0.1}}
     }
-    a = api12_analysis.calculate_npv(
-        cfg, api12_analysis._generate_revenue_table_from_wti(cfg, missing)
-    )
-    b = api12_analysis.calculate_npv(
+    with pytest.raises(ValueError, match="202402"):
+        api12_analysis.calculate_npv(
+            cfg, api12_analysis._generate_revenue_table_from_wti(cfg, missing)
+        )
+    # First operating month is one month after the initial outlay.
+    result = api12_analysis.calculate_npv(
         cfg, api12_analysis._generate_revenue_table_from_wti(cfg, zero)
     )
-    assert math.isclose(a, b)
+    assert result == pytest.approx(-1 + 69_000 / 1.1 ** (1 / 12))
 
 
 # ---------------------------------------------------------------------------

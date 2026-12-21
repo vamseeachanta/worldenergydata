@@ -208,13 +208,11 @@ class FieldAggregationDashboard:
                 lease_id=leases[lease_name].id,
             )
 
-            # Add production data if available
-            if "production_data" in well_data:
-                prod_df = well_data["production_data"]
-                if isinstance(prod_df, pd.DataFrame) and not prod_df.empty:
-                    well.oil_bbls = prod_df.get("oil_bbls", pd.Series()).sum()
-                    well.gas_mcf = prod_df.get("gas_mcf", pd.Series()).sum()
-                    well.water_bbls = prod_df.get("water_bbls", pd.Series()).sum()
+            # The hierarchy reads get_production_data(), not ad-hoc attributes.
+            prod = well_data.get("production_data")
+            well.set_production_data(
+                {column: _volume_total(prod, column) for column in _VOLUMES}
+            )
 
             # Add well to lease
             leases[lease_name].add_child(well)
@@ -242,33 +240,7 @@ class FieldAggregationDashboard:
             "quality_metrics": {},
         }
 
-        # Aggregate production data
-        total_oil = 0
-        total_gas = 0
-        total_water = 0
-        reporting = 0
-
-        for well in wells:
-            if "production_data" in well:
-                prod_df = well["production_data"]
-                if isinstance(prod_df, pd.DataFrame):
-                    reporting += 1
-                    total_oil += prod_df.get("oil_bbls", pd.Series()).sum()
-                    total_gas += prod_df.get("gas_mcf", pd.Series()).sum()
-                    total_water += prod_df.get("water_bbls", pd.Series()).sum()
-
-        # The totals cover the wells with production data only; the per-well
-        # figures divide by those wells and the coverage says how many are
-        # left out, so a well without data is not read as a zero (PRO-123).
-        rollup["production_summary"] = {
-            "total_oil_bbls": total_oil,
-            "total_gas_mcf": total_gas,
-            "total_water_bbls": total_water,
-            "oil_per_well": total_oil / reporting if reporting else None,
-            "gas_per_well": total_gas / reporting if reporting else None,
-            "wells_with_data": reporting,
-            "coverage": coverage_note(reporting, len(wells)),
-        }
+        rollup["production_summary"] = self._production_summary(wells)
 
         # Calculate economic summary
         rollup["economic_summary"] = self._calculate_economic_rollup(wells)
@@ -282,46 +254,78 @@ class FieldAggregationDashboard:
 
         return rollup
 
-    def _calculate_economic_rollup(
-        self, wells: List[Dict[str, Any]]
-    ) -> Dict[str, float]:
-        """Calculate economic rollup for field."""
-        total_revenue = 0
-        total_opex = 0
-        total_capex = 0
-        with_revenue = 0
-
-        for well in wells:
-            econ = well.get("economic_data", {})
-            if not is_missing(econ.get("revenue")):
-                with_revenue += 1
-            total_revenue += econ.get("revenue", 0)
-            total_opex += econ.get("opex", 0)
-            total_capex += econ.get("capex", 0)
-
-        # Without revenue the NPV and margin are not evaluated: the former 0
-        # read as a break-even field (PRO-123).
-        return {
-            "total_revenue": total_revenue,
-            "total_opex": total_opex,
-            "total_capex": total_capex,
-            "field_npv": (
-                self.economic_summary.calculate_field_npv(
-                    pd.Series([total_revenue] * 12),
-                    pd.Series([total_opex] * 12),
-                    total_capex,
-                )
-                if total_revenue > 0
-                else None
-            ),
-            "profit_margin": (
-                (total_revenue - total_opex) / total_revenue
-                if total_revenue > 0
-                else None
-            ),
-            "wells_with_revenue": with_revenue,
-            "coverage": coverage_note(with_revenue, len(wells)),
+    @staticmethod
+    def _production_summary(wells: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Count reporting wells, but never sum across a blank observation."""
+        reporting = 0
+        missing = {}
+        totals = dict.fromkeys(_VOLUMES, 0.0)
+        for i, well in enumerate(wells):
+            frame = well.get("production_data")
+            if not isinstance(frame, pd.DataFrame) or frame.empty:
+                continue
+            reporting += 1
+            name = well.get("api_number", well.get("well_name", i))
+            for column in _VOLUMES:
+                value = _volume_total(frame, column)
+                if is_missing(value):
+                    rows = _missing_rows(frame, column)
+                    missing.setdefault(column, {})[name] = rows
+                else:
+                    totals[column] += value
+        result = {
+            f"total_{col}": total if reporting and col not in missing else None
+            for col, total in totals.items()
         }
+        for product, col in (("oil", "oil_bbls"), ("gas", "gas_mcf")):
+            value = result[f"total_{col}"]
+            result[f"{product}_per_well"] = (
+                value / reporting if value is not None else None
+            )
+        result["wells_with_data"] = reporting
+        result["coverage"] = coverage_note(reporting, len(wells))
+        if missing:
+            result["not_evaluated"] = missing
+        return result
+
+    def _calculate_economic_rollup(self, wells: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Sum monthly operating amounts across wells before discounting."""
+        totals = {}
+        missing = {}
+        for column in ("revenue", "opex", "capex"):
+            values = []
+            for i, well in enumerate(wells):
+                value = (well.get("economic_data") or {}).get(column)
+                if is_missing(value):
+                    missing.setdefault(column, []).append(
+                        well.get("api_number", well.get("well_name", i))
+                    )
+                else:
+                    values.append(value)
+            totals[column] = sum(values) if values else None
+
+        reporting = len(wells) - len(missing.get("revenue", []))
+        revenue = totals["revenue"]
+        operating_complete = "revenue" not in missing and "opex" not in missing
+        result = {
+            **{f"total_{k}": v for k, v in totals.items()},
+            "field_npv": None,
+            "npv_basis": discount_basis(),
+            "profit_margin": (
+                (revenue - totals["opex"]) / revenue
+                if operating_complete and revenue is not None and revenue > 0
+                else None
+            ),
+            "wells_with_revenue": reporting,
+            "coverage": coverage_note(reporting, len(wells)),
+            "not_evaluated": missing,
+        }
+        if wells and not missing:
+            result["field_npv"] = self.economic_summary.calculate_field_npv(
+                **_monthly_field_flows(result),
+                discount_rate=monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE),
+            )
+        return result
 
     def _calculate_well_statistics(self, wells: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Calculate well statistics for field."""
@@ -373,16 +377,11 @@ class FieldAggregationDashboard:
         """
         metrics = {}
 
-        # Calculate average production per well
-        total_production = sum(
-            well.get("production_data", pd.DataFrame())
-            .get("oil_bbls", pd.Series())
-            .sum()
-            for well in wells
-        )
-        metrics["average_production_per_well"] = (
-            total_production / len(wells) if wells else 0
-        )
+        totals = self._production_summary(wells)
+        metrics["average_production_per_well"] = totals["oil_per_well"]
+        metrics["coverage"] = totals["coverage"]
+        if "not_evaluated" in totals:
+            metrics["not_evaluated"] = totals["not_evaluated"]
 
         # Calculate field decline rate from the field total of each period
         field_oil = self._field_oil_by_period(wells)
@@ -394,33 +393,16 @@ class FieldAggregationDashboard:
                 else self._calculate_decline_rate(field_oil)
             )
 
-        # Calculate water cut
-        total_fluids = sum(
-            well.get("production_data", pd.DataFrame())
-            .get("water_bbls", pd.Series())
-            .sum()
-            + well.get("production_data", pd.DataFrame())
-            .get("oil_bbls", pd.Series())
-            .sum()
-            for well in wells
-        )
-        total_water = sum(
-            well.get("production_data", pd.DataFrame())
-            .get("water_bbls", pd.Series())
-            .sum()
-            for well in wells
-        )
-        metrics["water_cut"] = total_water / total_fluids if total_fluids > 0 else 0
-
-        # Calculate gas-oil ratio
-        total_gas = sum(
-            well.get("production_data", pd.DataFrame())
-            .get("gas_mcf", pd.Series())
-            .sum()
-            for well in wells
+        oil = totals["total_oil_bbls"]
+        water = totals["total_water_bbls"]
+        gas = totals["total_gas_mcf"]
+        metrics["water_cut"] = (
+            water / (oil + water)
+            if oil is not None and water is not None and oil + water > 0
+            else None
         )
         metrics["gas_oil_ratio"] = (
-            total_gas / total_production if total_production > 0 else 0
+            gas / oil if gas is not None and oil is not None and oil > 0 else None
         )
 
         # Calculate field efficiency
@@ -530,10 +512,19 @@ class FieldAggregationDashboard:
                 production_data.get("field_oil", pd.Series())
             )
 
-        # Add economic summary
-        dashboard["economic_summary"] = self.economic_summary.generate_summary(
-            self._extract_economic_data(wells)
-        )
+        # A well is not a time period. Use the same twelve monthly field
+        # flows for both the headline and the rollup.
+        economics = dashboard["field_rollup"]["economic_summary"]
+        if economics["field_npv"] is None:
+            dashboard["economic_summary"] = {
+                "npv": None,
+                "not_evaluated": economics["not_evaluated"],
+                "status": "not established",
+            }
+        else:
+            dashboard["economic_summary"] = self.economic_summary.generate_summary(
+                _monthly_field_flows(economics)
+            )
 
         # Add quality metrics
         if self.config.include_verification:
@@ -567,25 +558,34 @@ class FieldAggregationDashboard:
 
         return combined
 
-    def _extract_economic_data(self, wells: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Extract economic data from wells."""
-        total_revenue = []
-        total_opex = []
-        total_capex = 0
 
-        for well in wells:
-            econ = well.get("economic_data", {})
-            if "revenue" in econ:
-                total_revenue.append(econ["revenue"])
-            if "opex" in econ:
-                total_opex.append(econ["opex"])
-            total_capex += econ.get("capex", 0)
+_VOLUMES = ("oil_bbls", "gas_mcf", "water_bbls")
 
-        return {
-            "revenue": pd.Series(total_revenue),
-            "opex": pd.Series(total_opex),
-            "capex": total_capex,
-        }
+
+def _volume_total(frame, column):
+    if not isinstance(frame, pd.DataFrame) or frame.empty or column not in frame:
+        return np.nan
+    return np.nan if frame[column].isna().any() else frame[column].sum()
+
+
+def _missing_rows(frame, column):
+    if column not in frame:
+        return "column not supplied"
+    missing = frame[column].isna()
+    return (
+        frame.loc[missing, "date"].tolist()
+        if "date" in frame
+        else frame.index[missing].tolist()
+    )
+
+
+def _monthly_field_flows(rollup):
+    """One year of level monthly revenue and expense, with one initial outlay."""
+    return {
+        "revenue": pd.Series([rollup["total_revenue"]] * 12, dtype=float),
+        "opex": pd.Series([rollup["total_opex"]] * 12, dtype=float),
+        "capex": rollup["total_capex"],
+    }
 
 
 class FieldComparator:
@@ -615,11 +615,12 @@ class FieldComparator:
         # Calculate total production for each field
         field_production = {}
         for field_name, data in fields_data.items():
-            total_oil = data.get("production", {}).get("oil_total", 0)
-            field_production[field_name] = total_oil
+            total_oil = data.get("production", {}).get("oil_total")
+            field_production[field_name] = None if is_missing(total_oil) else total_oil
 
-        # Rank fields by production
-        ranked = sorted(field_production.items(), key=lambda x: x[1], reverse=True)
+        reported = {k: v for k, v in field_production.items() if v is not None}
+        comparison["not_evaluated"] = [k for k in field_production if k not in reported]
+        ranked = sorted(reported.items(), key=lambda x: x[1], reverse=True)
         comparison["rankings"] = {
             field: rank + 1 for rank, (field, _) in enumerate(ranked)
         }
@@ -633,12 +634,14 @@ class FieldComparator:
         }
 
         # Calculate statistics
-        production_values = list(field_production.values())
+        production_values = list(reported.values())
         comparison["statistics"] = {
-            "mean_production": np.mean(production_values),
-            "std_production": np.std(production_values),
-            "max_production": np.max(production_values) if production_values else 0,
-            "min_production": np.min(production_values) if production_values else 0,
+            "mean_production": (
+                np.mean(production_values) if production_values else None
+            ),
+            "std_production": np.std(production_values) if production_values else None,
+            "max_production": np.max(production_values) if production_values else None,
+            "min_production": np.min(production_values) if production_values else None,
         }
 
         return comparison
@@ -670,13 +673,14 @@ class FieldComparator:
             npv = econ.get("npv")
             npv_values[field_name] = float("nan") if is_missing(npv) else npv
 
-            revenue = econ.get("revenue", 0)
-            costs = econ.get("costs", 0)
+            revenue = econ.get("revenue")
+            costs = econ.get("costs")
             profit_margins[field_name] = (
-                (revenue - costs) / revenue if revenue > 0 else 0
+                (revenue - costs) / revenue
+                if not is_missing(revenue) and revenue > 0 and not is_missing(costs)
+                else None
             )
-
-            roi_values[field_name] = econ.get("roi", 0)
+            roi_values[field_name] = econ.get("roi")
 
         # Rank by NPV. A field without an NPV is listed as not evaluated, not
         # ranked as a zero NPV above every loss-making field (PRO-123).
@@ -721,27 +725,19 @@ class FieldComparator:
         for field_name, data in fields_data.items():
             efficiency = data.get("efficiency", {})
 
-            # Production efficiency (production per well)
-            comparison["production_efficiency"][field_name] = efficiency.get(
-                "production_per_well", 0
+            production = efficiency.get("production_per_well")
+            uptime = efficiency.get("uptime")
+            utilization = efficiency.get("wells_per_lease")
+            comparison["production_efficiency"][field_name] = production
+            comparison["operational_uptime"][field_name] = uptime
+            comparison["resource_utilization"][field_name] = utilization
+            comparison["efficiency_scores"][field_name] = (
+                None
+                if any(is_missing(v) for v in (production, uptime, utilization))
+                else production / 5000 * 0.4
+                + uptime * 0.4
+                + min(utilization / 10, 1) * 0.2
             )
-
-            # Operational uptime
-            comparison["operational_uptime"][field_name] = efficiency.get("uptime", 0)
-
-            # Resource utilization (wells per lease)
-            comparison["resource_utilization"][field_name] = efficiency.get(
-                "wells_per_lease", 0
-            )
-
-            # Overall efficiency score
-            score = (
-                efficiency.get("production_per_well", 0) / 5000 * 0.4  # Normalized
-                + efficiency.get("uptime", 0) * 0.4
-                + min(efficiency.get("wells_per_lease", 0) / 10, 1)
-                * 0.2  # Capped at 10
-            )
-            comparison["efficiency_scores"][field_name] = score
 
         return comparison
 
@@ -761,17 +757,17 @@ class FieldComparator:
         for field_name, data in fields_data.items():
             row = {
                 "field": field_name,
-                "oil_production": data.get("production", {}).get("oil_total", 0),
-                "gas_production": data.get("production", {}).get("gas_total", 0),
-                "revenue": data.get("economics", {}).get("revenue", 0),
+                "oil_production": data.get("production", {}).get("oil_total", np.nan),
+                "gas_production": data.get("production", {}).get("gas_total", np.nan),
+                "revenue": data.get("economics", {}).get("revenue", np.nan),
                 # Missing NPV stays NaN (unranked), not a zero NPV (PRO-123).
                 "npv": (
                     float("nan")
                     if is_missing(data.get("economics", {}).get("npv"))
                     else data.get("economics", {}).get("npv")
                 ),
-                "efficiency_score": data.get("efficiency", {}).get("score", 0),
-                "well_count": data.get("well_count", 0),
+                "efficiency_score": data.get("efficiency", {}).get("score", np.nan),
+                "well_count": data.get("well_count", np.nan),
             }
             matrix_data.append(row)
 
@@ -924,10 +920,33 @@ class FieldEconomicSummary:
         """
         summary = {}
 
-        # Extract data
-        revenue = economic_data.get("revenue", pd.Series([0]))
-        opex = economic_data.get("opex", pd.Series([0]))
-        capex = economic_data.get("capex", 0)
+        inputs = pd.DataFrame(
+            {
+                key: economic_data.get(key)
+                for key in ("revenue", "opex")
+                if economic_data.get(key) is not None
+            }
+        )
+        missing = {
+            key: _missing_rows(inputs, key) if not inputs.empty else "no rows"
+            for key in ("revenue", "opex")
+            if inputs.empty or key not in inputs or inputs[key].isna().any()
+        }
+        capex = economic_data.get("capex")
+        if is_missing(capex):
+            missing["capex"] = "not established"
+        if missing:
+            return {
+                "npv": None,
+                "irr": None,
+                "profit_margin": None,
+                "break_even_price": None,
+                "payback_period": None,
+                "payback_status": "not_evaluated",
+                "payback_note": "not established",
+                "not_evaluated": missing,
+            }
+        revenue, opex = inputs["revenue"], inputs["opex"]
 
         # Calculate NPV. Rows are months (payback is counted in months): the
         # yearly rate is applied as its monthly equivalent (PRO-142).
@@ -952,15 +971,21 @@ class FieldEconomicSummary:
         total_revenue = revenue.sum()
         total_costs = opex.sum() + capex
         summary["profit_margin"] = (
-            (total_revenue - total_costs) / total_revenue if total_revenue > 0 else 0
+            (total_revenue - total_costs) / total_revenue if total_revenue > 0 else None
         )
 
-        # Calculate break-even price
-        production = economic_data.get("production", pd.Series([1]))
-        total_production = production.sum()
-        summary["break_even_price"] = (
-            total_costs / total_production if total_production > 0 else 0
-        )
+        production = economic_data.get("production")
+        summary["break_even_price"] = None
+        if production is None or production.empty or production.isna().any():
+            summary["not_evaluated"] = {
+                "production": (
+                    "not established"
+                    if production is None or production.empty
+                    else production.index[production.isna()].tolist()
+                )
+            }
+        elif production.sum() > 0:
+            summary["break_even_price"] = total_costs / production.sum()
 
         # Add quality scores if available
         if "quality_scores" in economic_data:
@@ -992,7 +1017,9 @@ class FieldEconomicSummary:
 
         # Adjust NPV based on quality
         overall_quality = quality_scores.get("overall_quality", 1.0)
-        summary["quality_adjusted_npv"] = summary.get("npv", 0) * overall_quality
+        summary["quality_adjusted_npv"] = (
+            None if is_missing(summary.get("npv")) else summary["npv"] * overall_quality
+        )
 
         # Add confidence level
         summary["confidence_level"] = overall_quality
