@@ -602,6 +602,37 @@ def importer_modules(core_paths: list[str], root: Path) -> set[str]:
 MAX_PR_SHARDS = 8
 
 
+def _split_bsee(shards: list[dict], root: Path) -> list[dict]:
+    """Use a spare job for BSEE's top-level files, about half its worker time."""
+    if len(shards) >= MAX_PR_SHARDS:
+        return shards
+    for shard in shards:
+        if shard["targets"] != "tests/unit/bsee":
+            continue
+        files, directories = [], []
+        for child in sorted((root / shard["targets"]).iterdir()):
+            if child.is_dir() and _has_tests(child):
+                group = directories
+            elif child.is_file() and (
+                child.match("test_*.py") or child.match("*_test.py")
+            ):
+                group = files
+            else:
+                continue
+            # The runner splits targets on spaces and expands shell globs.
+            # Keep normal directory collection for an unusual filename.
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", child.name):
+                return shards
+            group.append(child.relative_to(root).as_posix())
+        if files and directories:
+            return [
+                *[s for s in shards if s is not shard],
+                {**shard, "targets": " ".join(directories)},
+                {**shard, "name": "unit-bsee-files", "targets": " ".join(files)},
+            ]
+    return shards
+
+
 def _pack_shards(
     shards: list[dict], root: Path, limit: int = MAX_PR_SHARDS
 ) -> list[dict]:
@@ -678,7 +709,8 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
 
     * ``scope=full`` -> one shard per ``tests/unit/<domain>`` plus one per other
       top-level ``tests/<dir>`` plus a ``_root`` shard for top-level test files.
-    * ``scope=modules`` -> the always-on shard + one shard per touched module +
+    * ``scope=modules`` -> always-on + one shard per touched module
+      (two for BSEE when space permits) +
       one per routed contract; seq shards per touched integration module.
     * ``scope=skip`` -> just the always-on shard (never empty).
 
@@ -759,7 +791,9 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
             )
             module_shards.append({"name": name, "targets": tgt, "mode": "xdist"})
         # Pull requests: cap the number of jobs a wide change fans out to.
-        shards.extend(_pack_shards(module_shards, root) if fast else module_shards)
+        if fast:
+            module_shards = _pack_shards(_split_bsee(module_shards, root), root)
+        shards.extend(module_shards)
         for tgt in result["seq"]:
             name = tgt.replace("tests/integration/modules/", "seq-")
             shards.append({"name": name, "targets": tgt, "mode": "seq"})

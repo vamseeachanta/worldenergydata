@@ -1,5 +1,6 @@
 """Incident matching, stored links and the correlate commands on a real database."""
 
+import shutil
 from datetime import date
 
 import pytest
@@ -80,10 +81,11 @@ def test_same_event_still_matches(shared, dates, expected):
     assert _score(first, second) == pytest.approx(expected)
 
 
-@pytest.fixture
-def db_url(tmp_path):
-    """Two agencies report one event; a third record only shares the day."""
-    url = f"sqlite:///{(tmp_path / 'marine.db').as_posix()}"
+@pytest.fixture(scope="module")
+def seeded_database(tmp_path_factory):
+    """Create the schema and three synthetic incidents once per worker."""
+    path = tmp_path_factory.mktemp("seed") / "marine.db"
+    url = f"sqlite:///{path.as_posix()}"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -110,7 +112,15 @@ def db_url(tmp_path):
             )
         session.commit()
     engine.dispose()
-    return url
+    return path
+
+
+@pytest.fixture
+def db_url(tmp_path, seeded_database):
+    """CLI commands commit changes, so each test needs a separate copy."""
+    database = tmp_path / "marine.db"
+    shutil.copyfile(seeded_database, database)
+    return f"sqlite:///{database.as_posix()}"
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@
 | Module | `eia_us` |
 | Repository | `worldenergydata` |
 | Package path | `packages/worldenergydata-eia_us/src/worldenergydata/eia_us` |
-| Pack revision | 5, 2026-12-18 |
+| Pack revision | 6, 2026-12-20 |
 | Code revision | Historical evidence: `fb376e12260fc276927a5aa106719d20b5aaa50c`; fit-contract amendment: main at `84afbf3dbb88cf05d73280ef7aa927e725081c2e` (#1809); state-loader repair: #1808, merged with main at `e4325230739c8fcddc98a1917a6e8aa4081250b8`; basin, regional and country input repair: revision 5, described in section 2 and section 6 |
 | Analysis family | EC; data pipeline, using AQG r0 Python calculations |
 | Quality manager role | Calculations quality manager; deputy: maintainer |
@@ -35,6 +35,7 @@ Use supplied records and synthetic test fixtures as computational inputs; neithe
 | 3 | 2026-10-29 | Report optimizer failures explicitly, check diagnostics against the fitted objective and preserve negative R-squared; terminal-method qualification remains open |
 | 4 | 2026-11-03 | Record state unit, period and unknown-total repairs; reject invalid quantities and duplicate months; preserve the fit-contract amendment and distinguish monthly volumes from daily rates and unconfirmed live payloads |
 | 5 | 2026-12-18 | Record the basin, regional and country repairs: missing numbers stay unknown, impossible values and labels are rejected, and regional annual output is a volume |
+| 6 | 2026-12-20 | Review the local registry at `fcf774de`, refresh section 9 and check synthetic adapter provenance for #1608 |
 
 ## 2. Inputs and outputs
 
@@ -69,6 +70,10 @@ Use supplied records and synthetic test fixtures as computational inputs; neithe
 The interfaces use calendar labels and scalar records rather than spatial coordinates; no coordinate-frame, origin or phase transformation occurs in their record construction. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py:L74-L102] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py:L77-L92] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py:L61-L73] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py:L96-L106]
 
 ## 3. Method and governing standards
+
+The table records historical code pins. For the current cache modes, decline
+switch, aggregation and zero-reference behaviour at `fcf774de`, see the
+[method review](method-overlap.md#what-computes-the-result).
 
 | Method | Implementation, reference and limits |
 | --- | --- |
@@ -195,7 +200,7 @@ Current sweep: `rg -n 'except|continue|return None|return \[\]|return \{|= 0(\.0
 | Fiscal and mock-data assertions are mistaken for authority-qualified results | C2.1/C2.2 are algebra checks only; fiscal constant tests compare stored constants, while the result has no provenance field. Require at least 1 revision-qualified independent example before a validated claim; none recorded here. [tests/unit/eia_us/test_us_fiscal.py:L21-L35] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L39-L50] | #361; #1607; 2026-10-15 |
 | Substituting 1 for a zero reference permits false acceptance of nonzero production | Compare EIA 40.0 bbl/day, converted to kbd, with BSEE zero at a 5.0 % tolerance: `within_tolerance` is true. Require 0 accepted nonzero comparisons against a zero reference without an explicit absolute tolerance; no detection check exists in the shipped suite. C2.2 checks a nonzero reference only. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L232-L243] [tests/unit/eia_us/test_us_fiscal.py:L159-L190] | #1607; 2026-10-20 |
 | Scheduler naming mistaken for direct package coverage | Inspect instantiated class in `EiaUsRefreshJob.run`: `EIAIngestionSync`, not these loaders; no detection check exists for these loaders in that adapter. [packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/eia_us_refresh.py:L53-L69] | #462; 2026-10-15 |
-| Similarly named production adapter output mistaken for these loaders or measured data | Inspect `EiaUsAdapter`: `region = "eia_us"`, but its own table and generator produce synthetic rows tagged `source: "eia_us_mock"` without importing this package. Require 0 claims of measured provenance or loader coverage from that adapter; no detection check exists in this package's shipped suite. [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L14-L29] [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L68-L100] | #1608; 2026-10-20 |
+| Synthetic rows mistaken for measured data or loader coverage | `test_adapter_provenance_without_loader_calls` blocks the series client and loaders and checks the generated frame flag and every `eia_us_mock` source tag. [tests/unit/eia_us/test_implementation_map.py](../../../../../../tests/unit/eia_us/test_implementation_map.py) | #1608, 2026-12-20 |
 | State negative/non-finite quantities and conversion overflow repaired | Source: `production/state_production.py:L118-L136` at the state-branch source unless explicitly qualified. C0.6 rejects invalid supplied quantities; C0.5 preserves numeric NaN and null as unknown. | #1605 |
 | Duplicate state months repaired, including concatenated revisions | Source: `production/state_production.py:L108-L110; L168-L169` at the state-branch source unless explicitly qualified. C0.7 rejects repeated keys without altering supplied frames. | #1605 |
 | Partial state years can look like full annual totals | Source: `production/state_production.py:L158-L163` at the state-branch source unless explicitly qualified. C0.8 demonstrates the limit; no completeness check or coverage column exists. | #1605 |
@@ -255,42 +260,38 @@ The member directly declares `worldenergydata-core`, NumPy, pandas and SciPy; li
 
 Input collections are caller-supplied records, with in-memory mock series and country estimates available in code; the scheduler uses the separate `eia` ingestion implementation, and its output directory defaults to the `eia` data location. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py:L87-L102] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py:L47-L74] [packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/eia_us_refresh.py:L26-L38] [packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/eia_us_refresh.py:L53-L69]
 
-The separate production package's `EiaUsAdapter` does not import these loaders: its `eia_us` region label identifies independently generated synthetic rows tagged `eia_us_mock`, rather than measured series or direct package integration. [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L14-L29] [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L31-L56] [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L68-L100]
+The production package's `EiaUsAdapter` expands its own table into synthetic rows. It preserves the routing label `eia_us` and row source `eia_us_mock`. Its output provides no evidence of measured production or loader coverage.
 
 ### Implementation-map inventory and counted-family audit
 
-| Audit field | Recorded value |
-| --- | --- |
-| Map artifact | `digitalmodel`, `docs/registry/implementation-map.yaml` |
-| Map artifact commit | `b5acbe5f61ed4c755c1f7ea4fafa4611bd14e407` |
-| Map data revision (`revision` field) | `947fa50ff9a9e210de7e8f90e01b37add85c5954` |
-| Map families inspected | 13 |
-| In-package implementation rows | 0 |
-| Module map families / inventory | Empty: no row path lies inside the header package |
-| Counted families | 0; ranking and tie-break have an empty input |
-| Counted-family grep | NOT_APPLICABLE: no family has an implementation row in the package at this map revision |
-| Further second implementations counted | 0; empty counted-family set |
-| Inventory / A8 result | PASS for empty inventory; grep NOT_APPLICABLE |
-| Map follow-up | #1608 |
+The [local map](implementation-map.json) and [method review](method-overlap.md) at
+`fcf774ded3c4e6e4f8083f365cf82dbf9b6180f2` supersede the historical empty
+inventory for this package. The review records the source comparison for
+#1608 and the current behaviour of the section 3 methods. Earlier pack examples
+and failure sweeps retain their historical pins.
 
-Map follow-up scope: series retrieval/cache, record normalisation and aggregation, decline fitting/forecasting/diagnostics, fiscal arithmetic and production crosschecks are the method families covered in section 3; add these to the map before they can become counted families. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py:L163-L211] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py:L74-L113] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py:L43-L60] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py:L157-L229] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L79-L90] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L232-L243]
+| Family in rank order | Package methods | Counted | Package search hits |
+| --- | ---: | --- | ---: |
+| Normalisation and aggregation | 27 | Yes | 13 |
+| Retrieval and cache | 13 | Yes | 8 |
+| Decline fitting, forecasting and diagnostics | 7 | Yes | 8 |
+| Fiscal arithmetic | 4 | No | 5 |
+| Production crosschecks | 2 | No | 2 |
 
-### Additional repository-wide findings
+The three largest families have 29 hits across methods, classes and module
+references. All matched computations are listed. The local map contains 53
+package definitions and 38 outside symbols, with source coordinates and
+whole-file digests. The section 9 search found zero further unlisted second
+implementations in the package. The separate digitalmodel registry at
+`931c11a86ecd999467c9ce34e78aa9eebc7e92ad` has 19 families and zero matching
+package paths. Its counted search remains inapplicable.
 
-The additional search covered tracked Python files across the whole repository, including `scripts/`, using `arps_hyperbolic|hyperbolic_decline|MCRFP|INTL\.57-1|class (EIAApiClient|EIAFeedClient|GoMCrosscheck)|new_well_ip_bopd|FEDERAL_ONSHORE_ROYALTY_RATE`, plus a royalty-definition search; these findings are map follow-up only and do not change the empty counted-family result.
-
-| Candidate / classification | Source evidence |
-| --- | --- |
-| Independent hyperbolic rate function: `ArpsDeclineCurve._rate_fn` returns its own formula | [packages/worldenergydata-production/src/worldenergydata/production/forecast/decline.py:L260-L277] |
-| Independent rate computation: `ProductionForecaster.hyperbolic_decline`; time converted to years | [packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py:L327-L353] |
-| Independent fit: `DeclineCurveAnalyzer._fit_hyperbolic` in the two country packages | [packages/worldenergydata-ukcs/src/worldenergydata/ukcs/production/decline_curves.py:L163-L179] [packages/worldenergydata-brazil_anp/src/worldenergydata/brazil_anp/production/decline_curves.py:L134-L150] |
-| Independent fit: `ProductionForecaster._fit_hyperbolic_decline` in the source-data package | [packages/worldenergydata-sodir/src/worldenergydata/sodir/forecasting.py:L195-L218] |
-| Independent forecast formulas in the dashboard and its legacy implementation | [packages/worldenergydata-bsee/src/worldenergydata/well_production_dashboard/views_decline.py:L93-L110] [src/worldenergydata/modules/well_production_dashboard/well_detail_views.py:L633-L652] |
-| Separate HTTP implementation: `EIAFeedClient` builds weekly feed URLs, rather than delegating to this series client | [packages/worldenergydata-eia/src/worldenergydata/eia/client.py:L48-L59] [packages/worldenergydata-eia/src/worldenergydata/eia/client.py:L79-L92] |
-| Independent synthetic data generator: `EiaUsAdapter` uses its own table and formula, declares region `eia_us` and emits `eia_us_mock`; it does not call these loaders | [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L14-L29] [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L68-L100] |
-| In-package duplicate arithmetic already listed in section 3: `BasinRecord.net_change_bopd` and `DrillingProductivityReport.net_change_summary` | [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/basin_production.py:L46-L49] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py:L65-L67] |
-| Helper: `ShaleDeclineResult.predict` delegates to its stored model; no independent formula | [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py:L146-L148] |
-| Script discovery: `_execute_calculate_royalties` only reads and logs a configured rate; it does not compute a royalty result | [scripts/lower_tertiary_analysis.py:L238-L243] [scripts/bsee/lower_tertiary_analysis.py:L238-L243] |
+The regional loaders share checks but own their layouts and volume arithmetic.
+DPR delegates loading and independently repeats the basin net-change addition.
+The production rate selector, FDAS and the dashboard delegate to shared rate
+functions. The EIA US equation, legacy dashboard and country fitters compute
+their own rates. The [method review](method-overlap.md) links the regeneration
+command, classification evidence and limits.
 
 ## 10. Coverage and open items
 
@@ -339,7 +340,7 @@ The maintainer coordinates the following open work; each item has an assigned is
 | API key exposure, mode separation and remaining live coverage | Keep key values out of request URLs and emitted errors; separate mock/live cache entries, declare or document live dependencies, and add mocked-transport checks for status, spacing and pagination. Missing/non-list `response.data` rejection before caching is fixed by #1401 and covered by its response-validation tests; #1271 remains open with that repair superseded. Earlier fetch tests use mock/cache routes. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/client/eia_api.py:L238-L307] [tests/unit/eia_us/test_eia_api_client.py:L96-L164] [tests/unit/eia_us/test_eia_response_validation.py:L17-L65] | #431; #1606; #1271 (repair superseded by #1401) |
 | Independent examples, uncovered summaries and zero-reference comparisons | Add a revision-qualified independent dataset/closed-form benchmark and direct `DrillingProductivityReport` tests; define a zero-reference contract and test zero/zero and nonzero/zero comparisons without substituting an implicit reference. Only synthetic hand probes cover the summaries here. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py:L20-L67] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L232-L243] [tests/benchmarks/test_eia_benchmarks.py:L63-L76] | #1607 |
 | Fiscal authority and citation sidecars | Resolve UNVERIFIED fiscal applicability: effective-date-qualified legal sources and per-result provenance; no current-law assertion is made. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L9-L30] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L39-L50] | #361 |
-| Missing implementation-map families and synthetic adapter boundaries | Add the section-3 method families and repository overlap definitions to the map; label the separate production adapter's synthetic output and lack of loader delegation; then perform counted-family searches at the first qualifying map revision. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py:L43-L60] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/drilling_productivity.py:L53-L67] [packages/worldenergydata-production/src/worldenergydata/production/unified/adapters/eia_us_adapter.py:L68-L100] | #1608 |
+| Method inventory and synthetic adapter boundaries | Local review and counted-family search recorded in [section 9](#9-dependencies-and-implementation-overlap). External registry acceptance is not established. | #1608 |
 | Discovery identifiers | Three source/test discovery files contain identifying text; use neutral fixture identifiers before public examples; no identifying strings or source-derived regional fixture values are reproduced here. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/__init__.py:L6-L6] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/alaska_production.py:L19-L24] [tests/unit/eia_us/test_alaska_production.py:L13-L17] | #1609 |
 | Packaging boundary | The existing member package-data glob includes `**/*.md`, which also matches this pack; wheel exclusion requires a separate packaging change, with no glob changed here. [packages/worldenergydata-eia_us/pyproject.toml:L50-L56] | #529 |
 | Historical documentation / readiness | Reconcile the manifest's `stable` declaration with alpha packaging and source-evidence limits; older module paths and scheduler naming require current evidence, not copied readiness assertions. [module-manifest.yaml:L221-L237] [packages/worldenergydata-eia_us/pyproject.toml:L7-L19] [docs/reports/2026-04-26-worldenergydata-capability-readiness-matrix.yaml:L196-L219] | #349; historical #354 (closed); #462 |

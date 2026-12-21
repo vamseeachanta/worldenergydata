@@ -208,3 +208,57 @@ def test_quarantine_file_parses_with_reasons_and_deselects(tmp_path):
 )
 def test_publication_inputs_select_regeneration(path, target):
     assert target in select_fast([path], REPO_ROOT)["xdist"]
+
+
+def test_fast_bsee_matrix_covers_both_filename_patterns_and_new_directories(tmp_path):
+    """Two direct tests and two nested suites, each collected exactly once."""
+    folder = tmp_path / "tests/unit/bsee"
+    for relative in (
+        "test_root.py",
+        "more_test.py",
+        "helper.py",
+        "analysis/test_nested.py",
+        "new/deeper/nested_test.py",
+    ):
+        path = folder / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    changed = ["tests/unit/bsee/test_root.py"]
+    assert select_fast(changed, tmp_path)["xdist"] == ["tests/unit/bsee"]
+    parts = to_matrix(changed, tmp_path, fast=True)["include"]
+    assert len(parts) == 2
+    assert len({part["name"] for part in parts}) == 2
+    assert all(part["mode"] == "xdist" for part in parts)
+    assert sorted(t for part in parts for t in part["targets"].split()) == [
+        "tests/unit/bsee/analysis",
+        "tests/unit/bsee/more_test.py",
+        "tests/unit/bsee/new",
+        "tests/unit/bsee/test_root.py",
+    ]
+    assert to_matrix(changed, tmp_path)["include"] == [
+        {"name": "unit-bsee", "targets": "tests/unit/bsee", "mode": "xdist"}
+    ]
+
+
+def test_fast_bsee_matrix_falls_back_to_directory_for_unquoted_paths(tmp_path):
+    folder = tmp_path / "tests/unit/bsee"
+    (folder / "extra").mkdir(parents=True)
+    (folder / "extra/test_nested.py").touch()
+    (folder / "test_with spaces.py").touch()
+    parts = to_matrix(["tests/unit/bsee/test_with spaces.py"], tmp_path, fast=True)
+    assert [part["targets"] for part in parts["include"]] == ["tests/unit/bsee"]
+
+
+def test_bsee_uses_no_extra_job_at_the_cap(tmp_path):
+    from select_test_targets import MAX_PR_SHARDS
+
+    modules = ["bsee", *(f"other{i}" for i in range(MAX_PR_SHARDS - 1))]
+    changed = [f"tests/unit/{name}/test_root.py" for name in modules]
+    for relative in [*changed, "tests/unit/bsee/analysis/test_nested.py"]:
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    parts = to_matrix(changed, tmp_path, fast=True)["include"]
+    assert sorted(part["targets"] for part in parts) == [
+        f"tests/unit/{name}" for name in sorted(modules)
+    ]
