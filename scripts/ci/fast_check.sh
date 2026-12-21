@@ -22,7 +22,7 @@ deselect=()
 while read -r node; do deselect+=(--deselect "$node"); done \
   < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' scripts/ci/quarantine.txt)
 run() { # exit code 5 means no tests collected, which is not a failure
-  set +e; WED_FAST_GATE=1 uv run pytest --no-cov -p no:cacheprovider --timeout=60 -q --tb=short "$@" "${deselect[@]}"
+  set +e; WED_FAST_GATE=1 uv run pytest --no-cov -p no:cacheprovider --timeout=60 --durations=20 -p no:dash -p no:faker -q --tb=short "$@" "${deselect[@]}"
   rc=$?; set -e; [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ] || exit "$rc"; }
 # shellcheck disable=SC2086 # targets are space-separated lists
 [ -z "$xdist" ] || run $xdist -n logical --maxprocesses=4 --dist=worksteal

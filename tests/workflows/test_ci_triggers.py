@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ CI_WORKFLOW = WORKFLOWS / "ci.yml"
 FULL_RUN_WORKFLOW = WORKFLOWS / "main-full-run.yml"
 
 
+@cache
 def _load_workflow() -> dict:
     """Read the workflow with the YAML 1.1 event-key conversion handled."""
     return yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
@@ -229,6 +231,10 @@ def test_base_change_runs_full_gate() -> None:
         }
         assert _evaluate_expression(mode["if"][3:-2], context) is (not skip)
         assert _evaluate_expression(candidate[3:-2], context) is skip
+        domain = _load_workflow()["jobs"]["domain-tests"]
+        assert _evaluate_expression(domain["if"], context) is (
+            not skip and event != "workflow_dispatch"
+        )
 
 
 def test_required_names_have_single_result_job() -> None:
@@ -342,7 +348,11 @@ def test_result_environment_before_step_selection(gate_id, evidence, replay_sele
 def test_full_jobs_honor_cancellation() -> None:
     """All three fast-gate jobs remain cancellable after mode failure."""
     jobs = _load_workflow()["jobs"]
-    for key in ("domain-tests", "lint", "security"):
+    domain = jobs["domain-tests"]
+    assert not domain.get("needs"), "discovery can run alongside the base-tip lookup"
+    assert "!cancelled()" in domain["if"]
+    assert "always()" not in domain["if"]
+    for key in ("lint", "security"):
         condition = jobs[key]["if"]
         assert "always()" not in condition, key
         assert "!cancelled()" in condition, key
@@ -494,18 +504,34 @@ def test_fixture_history_does_not_override_git_identity(tmp_path):
     assert _git(source, "rev-list", "--count", "HEAD") == "2"
 
 
+@pytest.fixture(scope="module")
+def history_for(tmp_path_factory):
+    """Share each bare origin on this worker. Each script gets its own clone."""
+
+    @cache
+    def history(case):
+        return _fixture_history(tmp_path_factory.mktemp("history"), case)
+
+    return history
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("job_id,index", _checkout_steps())
 @pytest.mark.parametrize(
     "case", ["moved_base", "conflict", "shallow", "descendant", "no_api"]
 )
 def test_local_merge_behavior(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, job_id: str, index: int, case: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    job_id: str,
+    index: int,
+    case: str,
+    history_for,
 ) -> None:
     """Execute each inline script against real repositories, without an API."""
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
         monkeypatch.delenv(key, raising=False)
-    origin, event_base, tip, head = _fixture_history(tmp_path, case)
+    origin, event_base, tip, head = history_for(case)
     runner = tmp_path / "runner"
     _git(
         tmp_path, "clone", "--depth=1", "--branch=feature", origin.as_uri(), str(runner)

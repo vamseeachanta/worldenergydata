@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
 
 
+@cache
 def _load_registry():
     with REGISTRY_PATH.open() as fp:
         registry = yaml.safe_load(fp)
@@ -144,7 +146,7 @@ def test_registry_workflow_outputs(workflow, workflow_root):
     _assert_csv_expectations(workflow, workflow_root)
 
 
-@pytest.mark.slow
+@pytest.mark.nightly_only
 @pytest.mark.parametrize(
     "workflow",
     _workflow_cases(),
@@ -161,6 +163,22 @@ def test_module_yaml_invocation_exits_zero(workflow, workflow_root):
     )
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("suffix", [".yml", ".yaml"])
+def test_module_routes_yaml_to_engine(tmp_path, monkeypatch, suffix):
+    """Exercise the CLI dispatch without starting another Python interpreter."""
+    from worldenergydata.__main__ import main
+
+    config = tmp_path / ("input" + suffix)
+    config.write_text("basename: bsee\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["worldenergydata", str(config)])
+    seen = []
+    monkeypatch.setattr(
+        "worldenergydata.engine.engine", lambda: seen.append(sys.argv[1])
+    )
+    main()
+    assert seen == [str(config)]
 
 
 def test_module_help_uses_typer_cli():

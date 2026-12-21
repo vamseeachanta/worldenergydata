@@ -149,10 +149,13 @@ jobs:
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}domain-tests
-    needs: [mode]
+    # Discovery uses only the event and checkout. Start it alongside the
+    # base-tip lookup. The required pr-gate still waits for both jobs.
     if: >-
-      !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' &&
-      (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
+      !cancelled() && github.event_name != 'workflow_dispatch' &&
+      !(github.event_name == 'pull_request' && github.event.action == 'edited' &&
+      github.run_attempt == '1' && github.event.changes.base == null &&
+      (github.event.changes.title != null || github.event.changes.body != null))
     uses: ./.github/workflows/domain-matrix.yml
     with:
       # dev + test extras only: the llm/safety/cad extras pull several GB
@@ -162,7 +165,11 @@ jobs:
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
       # --timeout=60: a test that hangs (often on a network call) fails in a
       # minute instead of holding the job; the nightly run allows 300 s.
-      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider --timeout=60
+      # No PR tests use the Dash or Faker pytest fixtures. Keep the libraries
+      # importable without loading their plugins in every worker.
+      test-runner: >-
+        env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
+        --timeout=60 --durations=20 -p no:dash -p no:faker
 
   lint:
     name: >-
