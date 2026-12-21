@@ -4,15 +4,19 @@ import copy
 import os
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
 import yaml
 
+from tests.workflows.test_ci_triggers import _render
+
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/main-full-run.yml"
 TARGETS = "${{ steps.test-targets.outputs.targets }}"
 
 
+@cache
 def _workflow():
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
@@ -293,4 +297,6 @@ def test_pull_request_jobs_use_every_cpu_and_the_warmed_cache():
     install = gate["jobs"]["domain-tests"]["with"]["install-cmd"]
     # The nightly cache job must install what the pull request jobs restore.
     warm = _workflow()["jobs"]["warm-pr-cache"]["steps"][-1]["run"]
-    assert install in warm
+    for event in ("pull_request", "push"):
+        command = _render(install, {"github.event_name": event})
+        assert command.removesuffix(" --no-compile-bytecode") in warm

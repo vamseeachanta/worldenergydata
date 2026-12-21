@@ -12,6 +12,7 @@ and injuries, and one count per marked column for every other category.
 from __future__ import annotations
 
 import io
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -21,6 +22,10 @@ from urllib.parse import urljoin
 
 import openpyxl
 
+from worldenergydata.hse.importers.input_quality import (
+    QualityRow,
+    summarize_input_quality,
+)
 from worldenergydata.hse.monthly_refresh_fetch import check_content
 
 LISTING_URL = "https://www.bsee.gov/stats-facts/offshore-incident-statistics"
@@ -55,6 +60,18 @@ _FLAGS = {
 }
 # Some sheets carry a million formatted but empty rows after the last incident.
 MAX_BLANK_ROWS = 5000
+
+# A repeated event key blocks the recount. Without that column only identical
+# rows can be detected, and two such rows may describe different events.
+QUALITY_RULES = {
+    "missing_key": "flagged",
+    "duplicate_key": "flagged",
+    "invalid_date": "flagged",
+    "out_of_window_date": "flagged",
+    "unknown_code": "flagged",
+    "invalid_count": "flagged",
+    "totals_mismatch": "flagged",
+}
 
 
 @dataclass(frozen=True)
@@ -173,6 +190,8 @@ def parse_listing(html: str, url: str = LISTING_URL) -> list[ListedPeriod]:
             heading = None
         elif href and "excel" in text.lower():
             current.workbook_url = urljoin(url, href)
+    if len({item.period for item in periods}) != len(periods):
+        raise ValueError("duplicate reporting period")
     for listed in periods:
         if set(listed.counts) != set(CATEGORIES.values()):
             raise ValueError(f"incomplete totals for {listed.period}")
@@ -211,7 +230,7 @@ def _number(value: Any, name: str) -> int:
         return 0
     if not re.fullmatch(r"\d+(\.0)?", text):
         raise ValueError(f"unreadable number in {name}: {text!r}")
-    return int(float(text))
+    return int(text.split(".", 1)[0])
 
 
 def _flag(value: Any, name: str) -> int:
@@ -221,12 +240,45 @@ def _flag(value: Any, name: str) -> int:
     return int(text == "Y")
 
 
+@dataclass(frozen=True)
+class WorkbookReview:
+    """Only a passing review supplies a recount. Row numbers refer to sheet one."""
+
+    key_basis: str
+    row_count: int
+    defects: list[QualityRow]
+    counts: dict[str, int] | None
+
+    def checked_counts(self) -> dict[str, int]:
+        if self.counts is None:
+            messages = {
+                "invalid_date": "row without a readable date",
+                "out_of_window_date": "incident outside the reporting period",
+                "invalid_count": "unreadable number",
+                "unknown_code": "unreadable mark",
+                "totals_mismatch": "totals row differs from the recount",
+            }
+            raise ValueError(
+                ", ".join(
+                    messages.get(row["defect"], row["defect"])
+                    for row in self.defects
+                    if row["rule"] == "flagged"
+                )
+            )
+        return self.counts
+
+
 def count_workbook(content: bytes, period: Period) -> dict[str, int]:
     """Recount one workbook. A web page served in its place is refused.
 
     Blank people cells count as none reported. The closing totals row of the newer
     sheets is not an incident; it must equal the recount. Text notes are skipped.
     """
+    return inspect_workbook(content, period).checked_counts()
+
+
+def inspect_workbook(content: bytes, period: Period) -> WorkbookReview:
+    """Inspect all incident rows before releasing any counts."""
     check_content(content, "xlsx")
     workbook = openpyxl.load_workbook(
         io.BytesIO(content), read_only=True, data_only=True
@@ -239,12 +291,14 @@ def count_workbook(content: bytes, period: Period) -> dict[str, int]:
         workbook.close()
 
 
-def _count_rows(rows: Any, period: Period) -> dict[str, int]:
+def _count_rows(rows: Any, period: Period) -> WorkbookReview:
     header: list[str] = []
     columns: dict[str, list[int]] = {}
     by_column: dict[int, int] = {}
-    incidents = blank = 0
-    for row in rows:
+    records = []
+    workbook_faults = {"invalid_count": [], "totals_mismatch": []}
+    blank = 0
+    for number, row in enumerate(rows, start=1):
         filled = [value for value in row if _clean(value)]
         if not filled:
             blank += 1
@@ -256,37 +310,99 @@ def _count_rows(rows: Any, period: Period) -> dict[str, int]:
             if "Date" in [_clean(value) for value in row]:
                 header = [_clean(value) for value in row]
                 columns = _columns(header)
+                if header.count("Date") != 1 or header.count("SN_EV_MASTERS") > 1:
+                    raise ValueError("ambiguous date or event key column")
                 by_column = dict.fromkeys(sum(columns.values(), []), 0)
             continue
         cells = list(row) + [None] * (len(header) - len(row))
-        when = _incident_date(cells[header.index("Date")])
-        if when is None:
-            _check_undated(cells, filled, header, by_column)
+        date_cell = cells[header.index("Date")]
+        when = _incident_date(date_cell)
+        if when is None and len(filled) == 1 and len(_clean(filled[0])) > 40:
+            continue  # Single-cell text note.
+        if not _clean(date_cell) and _is_totals_row(cells, by_column):
+            if any(_number(cells[i], header[i]) != n for i, n in by_column.items()):
+                workbook_faults["totals_mismatch"].append(number)
             continue
-        if not period.start <= when <= period.end:
-            raise ValueError(f"incident outside the reporting period: {when}")
-        incidents += 1
+        if "SN_EV_MASTERS" in header:
+            key = _clean(cells[header.index("SN_EV_MASTERS")])
+        else:
+            # Compare complete rows in memory only. Never export identities or text.
+            key = json.dumps(cells, default=str)
+        valid_mark = True
+        valid_count = True
         for category, indexes in columns.items():
             read = _number if category in _PEOPLE else _flag
             for index in indexes:
-                by_column[index] += read(cells[index], header[index])
-    if not incidents:
+                try:
+                    by_column[index] += read(cells[index], header[index])
+                except ValueError:
+                    if category in _PEOPLE:
+                        valid_count = False
+                    else:
+                        valid_mark = False
+        if not valid_count:
+            workbook_faults["invalid_count"].append(number)
+        records.append(
+            {
+                "row": number,
+                "key": key,
+                "date": when,
+                "mark": "valid" if valid_mark else "invalid",
+            }
+        )
+    if not records:
         raise ValueError("workbook holds no incidents")
-    counts = {
-        category: sum(by_column[index] for index in indexes)
-        for category, indexes in columns.items()
-    }
-    return {"incidents": incidents, **counts}
+    key_basis = "SN_EV_MASTERS" if "SN_EV_MASTERS" in header else "exact_row"
+    defects = _quality_table(records, period, key_basis, workbook_faults)
+    counts = None
+    if not any(row["rule"] == "flagged" for row in defects):
+        counts = {"incidents": len(records)}
+        counts.update(
+            {
+                category: sum(by_column[index] for index in indexes)
+                for category, indexes in columns.items()
+            }
+        )
+    return WorkbookReview(key_basis, len(records), defects, counts)
 
 
-def _check_undated(
-    cells: list[Any], filled: list[Any], header: list[str], by_column: dict[int, int]
-) -> None:
-    """Accept a one-cell note or a totals row that agrees with the recount."""
-    if len(filled) == 1 and len(_clean(filled[0])) > 40:
-        return
-    if not all(re.fullmatch(r"\d+(\.0)?", _clean(value)) for value in filled):
-        raise ValueError("row without a readable date")
-    for index, total in by_column.items():
-        if _number(cells[index], header[index]) != total:
-            raise ValueError(f"totals row differs from the recount: {header[index]}")
+def _quality_table(
+    records: list[dict],
+    period: Period,
+    key_basis: str,
+    workbook_faults: dict[str, list[int]],
+) -> list[QualityRow]:
+    """Apply the common preflight plus checks specific to the workbook format."""
+    rules = {k: v for k, v in QUALITY_RULES.items() if k not in workbook_faults}
+    if key_basis == "exact_row" and "duplicate_key" in rules:
+        rules["duplicate_key"] = "kept"
+    defects = summarize_input_quality(
+        records,
+        fields={"key": "key", "date": "date", "code": "mark", "source_row_id": "row"},
+        date_window=(period.start, period.end),
+        date_format="%d-%b-%Y",
+        allowed_codes={"valid"},
+        rules=rules,
+    )
+    for defect, affected in workbook_faults.items():
+        if affected:
+            if QUALITY_RULES.get(defect) != "flagged":
+                raise ValueError(f"Missing or invalid disposition rule for {defect}")
+            defects.append(
+                QualityRow(
+                    defect=defect,
+                    count=len(affected),
+                    example_source_row_id=str(affected[0]),
+                    rule=QUALITY_RULES[defect],
+                )
+            )
+    return defects
+
+
+def _is_totals_row(cells: list[Any], by_column: dict[int, int]) -> bool:
+    """Only numeric cells in counted columns can be workbook totals."""
+    return all(
+        i in by_column and re.fullmatch(r"\d+(\.0)?", _clean(value))
+        for i, value in enumerate(cells)
+        if _clean(value)
+    )

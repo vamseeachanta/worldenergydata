@@ -66,15 +66,20 @@ not applied inside the explicitly selected report directory. There is no whole-f
 Run from the repository with Python and PyYAML available:
 
 ```sh
-bash scripts/legal/check-operator-aggregation.sh \
-  --workspace-denylist <path-to-shared-deny-list.yaml>
+bash scripts/legal/check-operator-aggregation.sh
 ```
 
-The shared policy is kept outside this public repository; this repository's own
-`.legal-deny-list.yaml` has the same format but covers fewer patterns and does not
-replace it. The workspace policy path is required explicitly, so worktrees and standalone
-checkouts cannot silently omit that half of the union. `--reports` selects a
-report directory (default `reports/hse/`). `--operator-denylist` permits a
+The checker uses the shared policy alongside the operator list. It checks
+`--workspace-denylist` first, then `WORKSPACE_DENYLIST`, then the
+`.legal-deny-list.yaml` file in the checkout named by `FLEET_OPS_ROOT`.
+A missing or invalid explicit policy stops the scan. Without an explicit
+setting the checker looks for `.legal-deny-list.yaml` in the parent directory,
+then in a fleet-ops checkout beside this repository, under the home workspace
+or directly under the home directory. The local project list cannot replace
+the shared policy. If no shared policy is available the checker exits with
+status two.
+
+`--reports` selects a report directory (default `reports/hse/`). `--operator-denylist` permits a
 specific local policy version. Both lists are validated before any scanning;
 each must supply at least one rule. An empty section is permitted only when
 another section in the same policy supplies rules.

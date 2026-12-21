@@ -1,5 +1,5 @@
 year,eia_onshore_mw,eia_offshore_mw,eia_total_mw,doe_total_mw,difference_mw,difference_pct,above_1_pct,explanation,explanation_basis
-2000,2403.6,0.0,2403.6,2502.0,-98.4,-3.93,true,"Not established. EIA's 2001 file holds 2,447.3 MW in service by 2000, 43.7 MW more than the current file; the other 54.7 MW has no source.",not established
+2000,2403.6,0.0,2403.6,2502.0,-98.4,-3.93,true,"Not established. The 2000 EIA-860A and B non-retired wind rows total 2,393.679 MW, 9.921 MW below the current file. The 2001 inventory dates 2,447.3 MW to 2000 or earlier. Neither vintage explains the DOE total.",not established
 2001,3920.3,0.0,3920.3,4195.0,-274.7,-6.55,true,"Partly explained. Three projects (Desert Sky, Montfort, Klondike; 215.0 MW) are dated 2002 by EIA. Left: 59.7 MW. The missing pre-2002 retirements do not explain this year: EIA's own 2001 file gives 3,918.3 MW.",project list in us_wind_capacity_gap_projects.csv
 2002,4588.8,0.0,4588.8,4603.0,-14.2,-0.31,false,,
 2003,6242.2,0.0,6242.2,6268.0,-25.8,-0.41,false,,
@@ -25,4 +25,4 @@ year,eia_onshore_mw,eia_offshore_mw,eia_total_mw,doe_total_mw,difference_mw,diff
 2023,148365.9,42.0,148407.9,150492.0,-2084.1,-1.38,true,"EIA dates 8 projects (1,526.3 MW) later than 2023; the US Wind Turbine Database dates them 2023 or earlier. Left: 557.8 MW (0.37 %).",project list in us_wind_capacity_gap_projects.csv
 2024,153323.7,172.0,153495.7,154410.6,-914.9,-0.59,false,,
 2025,159574.0,172.0,159746.0,161055.0,-1309.0,-0.81,false,,
-2026,166333.5,1687.0,168020.5,,,,,DOE reports end-of-year totals; the 2026 edition covers 2025. EIA 2026 is year to October.,no DOE value
+2026,166333.5,1687.0,168020.5,,,,,DOE reports end-of-year totals; the 2026 edition covers 2025. EIA 2026 is year to October.,not established

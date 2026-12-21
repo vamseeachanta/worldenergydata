@@ -12,9 +12,8 @@
 # held:    yes | partial | links_only | no
 # refresh: monthly (in config/hse/monthly_sources.yml) | manual | none
 # decision: owner (needs an account, payment or a terms decision) | none
-# held_records_basis: how the count was obtained and when. The held files are on external
-#          storage and are not in git, so a count can be repeated only there; a count
-#          without a basis is not allowed.
+# held_records_basis: how the count was obtained and when. Required for every count.
+#          Raw files stay on external storage. Some derived tables are tracked here.
 # held_records_status: repeatable_from_repository when the count can be repeated from
 #          files committed in this repository; unverified when it was counted once on
 #          files outside git and no audit record of the count is retained.
@@ -295,11 +294,17 @@ sources:
     terms: Open Government Licence v3.0 (https://www.hse.gov.uk/help/copyright.htm); robots.txt disallows spreadsheet paths
     format: annual PDF
     access: public_docs
-    held: "no"
-    held_note: Recorded as not acquired in the refresh contract. The hydrocarbon release spreadsheet exists only as a National Archives copy.
+    checked: "2026-12-21"
+    held: "yes"
+    held_where: data/modules/hse/uk_offshore/annual_counts.csv
+    held_records: 100
+    held_records_basis: Count rows without the CSV header, ten categories per year for 2016 through 2025.
+    held_records_status: repeatable_from_repository
+    held_latest_date: "2025"
+    held_note: Figures 8 to 10 of the 2025 report. Counts only, 2025 provisional.
     refresh: monthly
-    refresh_script: listing page and annual PDF in monthly_sources.yml; table extraction not written
-    last_run: "2026-11-12"
+    refresh_script: scripts/hse/refresh_hse_sources.py for the listing and PDF, then scripts/hse/build_uk_offshore_statistics.py after review
+    last_run: "2026-12-21"
     decision: none
   - id: uk_hcr
     group: UK

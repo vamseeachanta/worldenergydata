@@ -9,7 +9,8 @@ not acceptance limits or verified acquisition results. Refs #1351 and #1239.
 
 ## Draft 1: Qualify canonical contracts, database fixtures and method inventory
 
-Filed as #2445.
+Filed as #2445. Status, 21 Dec 2026: the method families are in the package-local map
+[implementation-map.json](implementation-map.json); the IMO circular and edition stay open.
 
 Responsible role: module maintainer.
 

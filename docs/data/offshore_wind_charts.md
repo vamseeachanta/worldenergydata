@@ -27,7 +27,21 @@ per kW, by year of commissioning.
 ## `offshore_wind_policy_events.csv`
 
 Dated policy, auction and court events that moved offshore wind projects, 2010 to
-2026, as known on 18 December 2026.
+2026, reviewed on 20 December 2026. The selection grew from 33 to 37 events.
+The same ten events remain in the chart. The JSON record lists the sources
+checked on 20 December. The earlier events retain their original links.
+
+- Germany held a committee hearing on 2 November. On 10 December the Bundestag
+  voted to move the N-10.3 deadline two months later to 1 August 2027.
+  The five sites total 4 GW. This vote concerns timing, separate from the
+  proposed change in support arrangements.
+- Denmark cancelled the tender for North Sea South (at least 1 GW) following
+  the 8 December agreement. The two earlier awards totalling at least 1.8 GW stand.
+- The UK expects AR8 results in 2027. The 7 December report records applications
+  closing in August. The existing AR7 row covers fixed-bottom awards only.
+- The US lease count remains 12 (2 plus 10 in the 16 November CRS report).
+  The 14 December challenges were two suits, one by eight eastern states
+  and one by California. Their outcomes are not established.
 
 | Column | Meaning |
 | --- | --- |

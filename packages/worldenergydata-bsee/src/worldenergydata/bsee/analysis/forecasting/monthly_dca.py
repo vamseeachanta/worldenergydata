@@ -26,6 +26,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
+from worldenergydata.bsee.data.production_duplicates import (
+    DUPLICATE_ROWS_DROPPED,
+    OGOR_RECORD_KEY,
+    check_production_duplicates,
+)
 from worldenergydata.common.decline import hyperbolic_rate
 
 DAYS_PER_YEAR = 365.25
@@ -193,11 +198,16 @@ def prepare_monthly(records, group_by, key):
     df["date"] = pd.to_datetime(
         raw_dates, format="%Y%m", errors="raise"
     ) + pd.offsets.MonthEnd(0)
-    identity = ["LEASE_NUMBER", "COMPLETION_NAME", "API_WELL_NUMBER", "date"]
-    if "PROD_INTERVAL_CD" in df:
-        identity.append("PROD_INTERVAL_CD")
-    if df.duplicated(identity).any():
-        raise ValueError("duplicate completion-month records")
+    df["PRODUCTION_DATE"] = raw_dates
+    identity = [col for col in OGOR_RECORD_KEY if col in df]
+    # A reduced extract can hide separate allocations. Only a full key
+    # establishes that an otherwise identical row really is a copy.
+    if len(identity) == len(OGOR_RECORD_KEY):
+        df = check_production_duplicates(df, source="monthly decline analysis")
+    elif df.duplicated(identity).any():
+        raise ValueError(
+            "duplicate completion-month records with incomplete OGOR-A key"
+        )
     oil = pd.to_numeric(df.MON_O_PROD_VOL, errors="raise").astype(float)
     days = pd.to_numeric(df.DAYS_ON_PROD, errors="raise").astype(float)
     if (
@@ -218,8 +228,13 @@ def prepare_monthly(records, group_by, key):
     frame["missing"] = frame.oil_bbl.isna()
     frame["shut_in"] = frame.oil_bbl.eq(0) & ~frame.missing
     partial = pd.Series(False, index=dates)
-    member_keys = [col for col in identity if col != "date"]
-    for _, member in df.groupby(member_keys):
+    frame.attrs[DUPLICATE_ROWS_DROPPED] = df.attrs.get(DUPLICATE_ROWS_DROPPED, 0)
+    # A product or allocation may change between reports from the same
+    # completion. Only a gap in that physical interval makes a month partial.
+    member_keys = ["LEASE_NUMBER", "COMPLETION_NAME", "API_WELL_NUMBER"]
+    if "PROD_INTERVAL_CD" in df:
+        member_keys.append("PROD_INTERVAL_CD")
+    for _, member in df.groupby(member_keys, dropna=False):
         expected = pd.date_range(member.date.min(), member.date.max(), freq="ME")
         partial.loc[expected.difference(pd.DatetimeIndex(member.date))] = True
     frame["partial"] = partial & ~frame.missing

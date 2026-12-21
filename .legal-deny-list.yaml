@@ -1,7 +1,7 @@
 # =============================================================================
 # Project Legal Deny List — worldenergydata
 # =============================================================================
-# Extends the global .legal-deny-list.yaml at workspace root.
+# Extends the shared .legal-deny-list.yaml of the private fleet-ops repository.
 # Patterns here are specific to code ported from the ENIGMA client project.
 # =============================================================================
 

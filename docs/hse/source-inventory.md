@@ -2,7 +2,7 @@
 
 ## Summary
 
-The inventory lists 38 health, safety and environment data sources. On 2026-11-12 the holdings covered 6 sources in full and 5 in part or as links; since #1934 (2026-12-19) they cover 7 in full and 5 in part or as links. The monthly runner collects 11 sources, 9 need a manual download and 11 await a decision on an account, a payment or the terms.
+On 21 December 2026 the inventory covers 38 sources. We hold 8 in full and 5 in part or as links. Of the 38 sources, 11 have monthly refreshes, 9 need a manual download and 11 await an access or terms decision.
 
 ## Revision history
 
@@ -13,6 +13,7 @@ The inventory lists 38 health, safety and environment data sources. On 2026-11-1
 | Clarification | 2026-12-14 | Added the licence restriction to NOPSEMA's manual collection reason and limited the ATSB release date to the occurrence-sorted listing. The original browser method was not recorded; a curl recheck received no HTTP response, so the source claims remain unconfirmed by that recheck. |
 | Evidence recheck | 2026-12-14 | Retried the four cited publisher pages; each request failed before an HTTP response. The two licence summaries and three dates remain unconfirmed, so the change references #1939 without claiming closure. |
 | [#1934](https://github.com/vamseeachanta/worldenergydata/issues/1934) | 2026-12-19 | BSEE safety alerts are now held as an index of titles and links ([safety alert index](safety-alert-index.md)). |
+| [#1935](https://github.com/vamseeachanta/worldenergydata/issues/1935) | 2026-12-21 | Added the [UK annual offshore tables](uk-offshore-statistics.md) for 2016–2025. |
 
 ## Record
 
@@ -24,7 +25,7 @@ The record is [`data/modules/hse/source_inventory.yml`](../../data/modules/hse/s
 | `latest_report_date` | Newest publication date found within the listing scope stated in `what`; not necessarily the newest release site-wide. The table's `Latest date held` refers only to records in storage. |
 | `access` | `public_bulk` machine-readable download; `public_docs` public PDF or HTML only; `blocked` public, but the site refused non-browser clients on the check date; `login` free registration; `paid` paywall, membership or internal-use-only terms |
 | `held` | `yes`, `partial`, `links_only` or `no`, with `held_where`, `held_records` and `held_latest_date` where known |
-| `held_records_basis` | How each count was obtained and when. Held files are on external storage, not in git, so a count can be repeated only there |
+| `held_records_basis` | How each count was obtained and when. Counts from raw files require external storage. Counts from tracked tables can be repeated here |
 | `held_records_status` | `repeatable_from_repository`: the count can be repeated from files committed here. `unverified`: counted once on files outside git, with no retained audit record; in the table such a count is marked (u) |
 | `refresh` | `monthly` (in `config/hse/monthly_sources.yml`), `manual` or `none`, with the script and the date of the last pull |
 | `decision` | `owner` when the source needs an account, a payment or a terms decision; nothing is signed up for or scraped until then |
@@ -64,7 +65,7 @@ a maintainer in a browser.
 | [`csb`](https://www.csb.gov/investigations/completed-investigations/) | US Chemical Safety and Hazard Investigation Board | public_docs | no | - | - | monthly | 2026-11-12 | none |
 | [`osha`](https://enforcedata.dol.gov/views/data_catalogs.php) | US Occupational Safety and Health Administration | public_bulk | yes | not confirmed | not confirmed | manual | 2026-02-16 | none |
 | [`epa_tri`](https://www.epa.gov/toxics-release-inventory-tri-program) | US Environmental Protection Agency | public_bulk | yes | 51487 (u) | not confirmed | manual | 2026-02-10 | none |
-| [`uk_hse_offshore_statistics`](https://www.hse.gov.uk/offshore/statistics.htm) | UK Health and Safety Executive | public_docs | no | - | - | monthly | 2026-11-12 | none |
+| [`uk_hse_offshore_statistics`](https://www.hse.gov.uk/offshore/statistics.htm) | UK Health and Safety Executive | public_docs | yes | 100 | 2025 | monthly | 2026-12-21 | none |
 | [`uk_hcr`](https://oeuk.org.uk/industry-support/hse/hydrocarbon-release/) | Offshore Energies UK (current); UK HSE (archived) | public_docs | no | - | - | none | none | owner |
 | [`uk_maib`](https://www.gov.uk/maib-reports) | UK Marine Accident Investigation Branch | public_bulk | no | - | - | monthly | 2026-11-12 | none |
 | [`opred_pon1`](https://itportal.energysecurity.gov.uk/irs/publications/pon1/) | UK Offshore Petroleum Regulator for Environment and Decommissioning | public_docs | links_only | - | - | none | none | none |

@@ -458,7 +458,7 @@ class AllFieldsReport:
 
             html_parts.append(self._html_footnote())
             html_parts.append("</body></html>")
-            output_path.write_text("\n".join(html_parts))
+            output_path.write_text("\n".join(html_parts), encoding="utf-8")
             logger.info("HTML dashboard written to %s", output_path)
 
         except ImportError:

@@ -51,6 +51,18 @@ else:
 """
     )
     gh.chmod(0o700)
+    # Route the fake CLI through Python: Windows cannot execute a shebang,
+    # and a .cmd wrapper would interpret ampersands in API query strings.
+    driver = (
+        "import runpy, subprocess, sys\n"
+        "real_run = subprocess.run\n"
+        "def run(args, **kwargs):\n"
+        f"    if args[0] == 'gh': args = [sys.executable, {str(gh)!r}, *args[1:]]\n"
+        "    return real_run(args, **kwargs)\n"
+        "subprocess.run = run\n"
+        "sys.argv = sys.argv[1:]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    )
     ssh = tmp_path / "ssh"
     ssh.write_text("#!/bin/sh\nexit 1\n")
     ssh.chmod(0o700)
@@ -65,7 +77,7 @@ else:
         "error",
     ):
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--dry-run"],
+            [sys.executable, "-c", driver, str(SCRIPT), "--dry-run"],
             env={**os.environ, "CASE": case, "PATH": str(tmp_path)},
             cwd=tmp_path,
             capture_output=True,
@@ -82,3 +94,34 @@ else:
                 "tests/js/sample.test.js",
                 "tests/test_value.py::test_case[2]",
             ]
+
+
+def test_health_lock_excludes_another_process_and_releases(tmp_path):
+    """A competing process fails promptly, then acquires after close."""
+    import runpy
+
+    lock_report = runpy.run_path(str(SCRIPT))["lock_report"]
+    lock_path = tmp_path / "health.lock"
+    lock_path.write_bytes(b"lock")
+    child = (
+        "import runpy, sys\n"
+        "lock_report = runpy.run_path(sys.argv[1])['lock_report']\n"
+        "with open(sys.argv[2], 'rb') as stream:\n"
+        "    try: lock_report(stream)\n"
+        "    except OSError: sys.exit(7)\n"
+    )
+
+    def attempt():
+        return subprocess.run(
+            [sys.executable, "-c", child, str(SCRIPT), str(lock_path)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+
+    with lock_path.open("rb") as stream:
+        lock_report(stream)
+        result = attempt()
+        assert result.returncode == 7, result.stdout + result.stderr
+    result = attempt()
+    assert result.returncode == 0, result.stdout + result.stderr

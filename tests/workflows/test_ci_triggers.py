@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def test_push_branch_filter_is_unchanged() -> None:
 
 def test_required_pull_request_check_name_is_unchanged() -> None:
     """The aggregate keeps the name required by branch protection."""
-    assert _render(_load_workflow()["jobs"]["pr-gate"]["name"], {}) == "Test (PR gate)"
+    assert _load_workflow()["jobs"]["pr-gate"]["name"] == "Test (PR gate)"
 
 
 def _evaluate_expression(expression: str, context: dict) -> object:
@@ -52,7 +53,7 @@ def _evaluate_expression(expression: str, context: dict) -> object:
     import ast
 
     expression = re.sub(
-        r"(?:github|needs|runner)\.[\w.-]+",
+        r"(?:github|needs|runner|env|matrix|steps)\.[\w.-]+",
         lambda match: repr(context.get(match[0])),
         expression,
     )
@@ -196,45 +197,17 @@ def test_pull_request_activity_types() -> None:
 
 
 def test_jobs_and_steps_do_not_filter_edit_events() -> None:
-    """Step-level full-gate behavior remains independent of metadata edits."""
+    """Jobs and steps must run the same checks on every edit and attempt."""
     for job_id, job in _load_workflow()["jobs"].items():
-        if job_id == "mode" or job_id.endswith("-replay"):
-            continue
-        conditions = []
+        conditions = [job.get("if", "")]
         conditions.extend(step.get("if", "") for step in job.get("steps", []))
         for condition in conditions:
-            for event_field in ("github.event.action", "github.event.changes"):
+            for event_field in (
+                "github.event.action",
+                "github.event.changes",
+                "github.run_attempt",
+            ):
                 assert event_field not in str(condition), (job_id, condition)
-
-
-def test_base_change_runs_full_gate() -> None:
-    """A known metadata edit skips the selector; all other events take the full gate."""
-    mode = _load_workflow()["jobs"]["mode"]
-    candidate = mode["steps"][0]["env"]["REPLAY"]
-    for event, action, base, title, attempt, skip in [
-        ("pull_request", "edited", None, {"from": ""}, "1", True),
-        ("pull_request", "edited", {"ref": {"from": "main"}}, {"from": ""}, "1", False),
-        ("pull_request", "edited", None, {"from": ""}, "2", False),
-        ("pull_request", "edited", None, None, "1", False),
-        ("pull_request", "opened", None, None, "1", False),
-        ("pull_request", "synchronize", None, None, "1", False),
-        ("pull_request", "reopened", None, None, "1", False),
-        ("push", "edited", None, {"from": ""}, "1", False),
-        ("workflow_dispatch", "", None, None, "1", False),
-    ]:
-        context = {
-            "github.event_name": event,
-            "github.event.action": action,
-            "github.event.changes.base": base,
-            "github.event.changes.title": title,
-            "github.run_attempt": attempt,
-        }
-        assert _evaluate_expression(mode["if"][3:-2], context) is (not skip)
-        assert _evaluate_expression(candidate[3:-2], context) is skip
-        domain = _load_workflow()["jobs"]["domain-tests"]
-        assert _evaluate_expression(domain["if"], context) is (
-            not skip and event != "workflow_dispatch"
-        )
 
 
 # A successful two-shard run. Vary one input at a time below.
@@ -288,9 +261,7 @@ def test_required_names_have_single_result_job() -> None:
         "Test (PR gate)": "domain-tests",
     }
     for name, heavy_id in required.items():
-        matches = [
-            job for job in jobs.values() if _render(job.get("name", ""), {}) == name
-        ]
+        matches = [job for job in jobs.values() if job.get("name") == name]
         assert len(matches) == 1
         gate = matches[0]
         assert gate["needs"] == ["mode", heavy_id]
@@ -326,6 +297,11 @@ def test_required_names_have_single_result_job() -> None:
             ("cancelled", 1),
             ("", 1),
         ]:
+            # A skipped full check must reach the gate and fail it.
+            assert _evaluate_expression(
+                gate["if"][3:-2],
+                {"needs.mode.result": "success", f"needs.{heavy_id}.result": result},
+            )
             completed = subprocess.run(
                 ["bash", "-e", "-c", full["run"]],
                 env={**os.environ, **DOMAIN_RESULTS, "FULL_RESULT": result},
@@ -596,7 +572,16 @@ def history_for(tmp_path_factory):
 @pytest.mark.slow
 @pytest.mark.parametrize("job_id,index", _checkout_steps())
 @pytest.mark.parametrize(
-    "case", ["moved_base", "conflict", "shallow", "descendant", "no_api"]
+    "case",
+    [
+        "moved_base",
+        "conflict",
+        # Every case uses a depth-one clone. Nightly also exercises the
+        # history that goes beyond the first 50-commit fetch.
+        pytest.param("shallow", marks=pytest.mark.nightly_only),
+        "descendant",
+        "no_api",
+    ],
 )
 def test_local_merge_behavior(
     tmp_path: Path,
@@ -617,15 +602,45 @@ def test_local_merge_behavior(
     assert _git(runner, "rev-parse", "--is-shallow-repository") == "true"
     tools = tmp_path / "tools"
     tools.mkdir()
-    # Only Git and the script's text utility are available; no API clients.
+    # Isolate Git and the script's text utility; API clients are blocked below.
     for tool in ("git", "sed"):
         executable = shutil.which(tool)
         assert executable
-        (tools / tool).symlink_to(executable)
+        if os.name == "nt":
+            # Windows cannot execute extensionless symlinks to PE programs.
+            # A shell wrapper also preserves the executable's DLL search path.
+            shell_executable = subprocess.run(
+                ["bash", "-c", 'command -v "$1"', "--", tool],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout.strip()
+            (tools / tool).write_text(
+                "#!/bin/sh\nexec " + shlex.quote(shell_executable) + ' "$@"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+        else:
+            (tools / tool).symlink_to(executable)
+    # Git for Windows needs its runtime utilities on PATH. Block API clients
+    # explicitly, and record attempts so a handled failure cannot hide a call.
+    api_calls = tmp_path / "api-calls"
+    if os.name == "nt":
+        for tool in ("gh", "curl"):
+            (tools / tool).write_text(
+                '#!/bin/sh\nprintf "called\\n" >> "$API_CALLS"\nexit 127\n',
+                encoding="utf-8",
+                newline="\n",
+            )
     output = tmp_path / "output"
     env = dict(
         os.environ,
-        PATH=str(tools),
+        PATH=(
+            str(tools) + os.pathsep + os.environ["PATH"]
+            if os.name == "nt"
+            else str(tools)
+        ),
+        API_CALLS=str(api_calls),
         BASE_REF="main",
         BASE_URL=origin.as_uri(),
         HEAD_URL=origin.as_uri(),
@@ -645,6 +660,7 @@ def test_local_merge_behavior(
         timeout=30,
         check=False,
     )
+    assert not api_calls.exists(), "merge attempted an API request"
     if case == "conflict":
         assert result.returncode != 0
         assert "::error::" in result.stdout
@@ -703,13 +719,12 @@ def test_mode_evidence_controls_full_gate_fallback(tmp_path, evidence):
     mode = _load_workflow()["jobs"]["mode"]
     assert mode["outputs"]["evidence"] == "${{ steps.lookup.outputs.evidence }}"
     steps = mode["steps"]
-    candidate = next(step for step in steps if step.get("id") == "candidate")
+    assert mode["env"]["REPLAY_ENABLED"] == "false"
     checkout = next(step for step in steps if "checkout" in step.get("uses", ""))
     lookup = next(step for step in steps if step.get("id") == "lookup")
     select = next(step for step in steps if step.get("id") == "mode")
     artifact = next(step for step in steps if "upload-artifact" in step.get("uses", ""))
-    assert candidate["id"] == "candidate"
-    assert checkout["if"] == lookup["if"] == "steps.candidate.outputs.replay == 'true'"
+    assert checkout["if"] == lookup["if"] == "env.REPLAY_ENABLED == 'true'"
     assert lookup["id"] == "lookup"
     assert lookup["env"]["GH_TOKEN"] == (
         "${{ github.event.pull_request.head.repo.full_name == github.repository "

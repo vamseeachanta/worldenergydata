@@ -183,7 +183,7 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
 
 
 def test_wed_pr_runner_switch_is_limited_to_pr_path_workflows() -> None:
-    """Only PR-triggered workflows read WED_PR_RUNNER; trusted runs keep self-hosted."""
+    """Only PR-triggered workflows read WED_PR_RUNNER."""
     switched = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
         workflow = load_workflow(path.name)
@@ -343,13 +343,19 @@ def test_release_preserves_independent_runs():
     assert all("concurrency" not in job for job in workflow["jobs"].values())
 
 
-@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
-def test_only_index_publish_jobs_are_hosted_on_trusted_events(event):
-    """Only index uploads keep tokens and OIDC off persistent workers."""
+@pytest.mark.parametrize("pr_runner", [None, "self-hosted"])
+@pytest.mark.parametrize(
+    "event,branch",
+    [("push", "main"), ("push", "develop"), ("workflow_dispatch", "main")],
+)
+def test_hosted_jobs_on_trusted_events(event, branch, pr_runner):
+    """The PR switch must leave post-merge and release isolation intact."""
     context = {
         "github.event_name": event,
+        "github.ref": f"refs/heads/{branch}",
         "github.event.pull_request.head.repo.full_name": "same",
         "github.repository": "same",
+        "vars.WED_PR_RUNNER": pr_runner,
     }
     hosted = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -367,10 +373,19 @@ def test_only_index_publish_jobs_are_hosted_on_trusted_events(event):
             assert labels == "ubuntu-latest", (path.name, job_id, event, labels)
             hosted.add((path.name, job_id))
     nightly = {(NIGHTLY, job_id) for job_id in load_workflow(NIGHTLY)["jobs"]}
-    assert hosted - nightly == {
+    expected = {
         ("release.yml", "publish-testpypi"),
         ("release.yml", "publish-pypi"),
     }
+    if event == "push" and branch == "main":
+        # Both jobs share a selector. Only the regular matrix runs on a push.
+        expected.update(
+            {("domain-matrix.yml", "test-domain"), ("domain-matrix.yml", "early")}
+        )
+    caller = load_workflow("ci.yml")["jobs"]["domain-tests"]
+    early = caller["with"]["early-domains"].removeprefix("${{").removesuffix("}}")
+    assert _evaluate_expression(early, context) is False
+    assert hosted - nightly == expected
 
 
 def test_package_verification_uses_an_isolated_tool_environment():
@@ -393,6 +408,7 @@ def test_package_verification_uses_an_isolated_tool_environment():
     [
         ("domain-matrix.yml", "discover", 10),
         ("domain-matrix.yml", "test-domain", 60),
+        ("domain-matrix.yml", "early", 60),
         ("ci.yml", "pr-gate", 15),
         ("ci.yml", "lint", 30),
         ("ci.yml", "security", 30),
@@ -451,7 +467,12 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     # tests that re-launch sys.executable never point at a `uv run --with`
     # overlay environment in the runner's shared uv cache, which other jobs
     # can remove mid-run. The heavy extras stay out of the PR gate.
-    assert caller["with"]["install-cmd"] == "uv sync --frozen --extra test"
+    install = caller["with"]["install-cmd"]
+    frozen = "uv sync --frozen --extra test"
+    assert _render(install, {"github.event_name": "push"}) == frozen
+    assert _render(install, {"github.event_name": "pull_request"}) == (
+        frozen + " --no-compile-bytecode"
+    )
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
         " --timeout=60 --durations=50 -p no:dash -p no:faker"
@@ -467,7 +488,7 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     )
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"discover", "test-domain"}
+    assert set(jobs) == {"discover", "early", "test-domain"}
     assert jobs["test-domain"]["strategy"]["fail-fast"] is False
     assert jobs["test-domain"]["strategy"]["matrix"] == (
         "${{ fromJSON(needs.discover.outputs.matrix) }}"
@@ -481,6 +502,11 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     for key, source in {
         "discover-result": "jobs.discover.result",
         "test-domain-result": "jobs.test-domain.result",
+        "early-result": "jobs.early.result",
+        "plan": "jobs.discover.outputs.plan",
+        "plan0": "jobs.early.outputs.plan0",
+        "plan1": "jobs.early.outputs.plan1",
+        "remaining": "jobs.discover.outputs.remaining",
         "matrix-size": "jobs.discover.outputs.matrix-size",
         "enforce-contract": "inputs.enforce-contract",
     }.items():
@@ -491,6 +517,36 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
         for step in job.get("steps", []):
             if "checkout@" in step.get("uses", ""):
                 assert step["with"]["persist-credentials"] is False
+
+
+@pytest.mark.parametrize(
+    "job_id,event,name,entry,precompile",
+    [
+        ("test-domain", "pull_request", "ci", "", True),
+        ("early", "pull_request", "", '{"name":"ci"}', True),
+        ("early", "pull_request", "", "", False),
+        ("test-domain", "push", "ci", "", False),
+        ("test-domain", "workflow_dispatch", "ci", "", False),
+    ],
+)
+def test_only_pull_requests_limit_bytecode_compilation(
+    job_id, event, name, entry, precompile
+) -> None:
+    steps = load_workflow("domain-matrix.yml")["jobs"][job_id]["steps"]
+    install = next(s for s in steps if s.get("name") == "Install dependencies")
+    warm = next(s for s in steps if "compileall" in s.get("run", ""))
+    tests = next(s for s in steps if s.get("name", "").startswith("Run domain tests"))
+    assert steps.index(install) < steps.index(warm) < steps.index(tests)
+    context = {
+        "github.event_name": event,
+        "matrix.name": name,
+        "steps.partition.outputs.entry": entry,
+    }
+    assert _evaluate_expression(warm["if"], context) is precompile
+    # Invalid escapes in these dependencies fail imports under pytest's -W error.
+    assert "metocean_stats" in warm["run"]
+    assert "virocon" in warm["run"]
+    assert "--no-sync" in warm["run"]
 
 
 def test_domain_contract_reads_utf8_and_writes_lf_with_ascii_locale(tmp_path):
@@ -614,9 +670,17 @@ def test_publish_excludes_stale_distributions(tmp_path: Path, job_id: str) -> No
             b"twine",
             b"upload",
         ]
-        assert Path(env["UPLOAD_CWD"]).read_text(encoding="utf-8") == str(runner)
+        # Compare in the shell's path namespace (Git Bash uses /c/... on Windows).
+        expected_cwd = subprocess.run(
+            ["bash", "-c", 'printf "%s" "$PWD"'],
+            cwd=runner,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        assert Path(env["UPLOAD_CWD"]).read_text(encoding="utf-8") == expected_cwd
         wheels = [os.fsdecode(arg) for arg in arguments if arg.endswith(b".whl")]
-        assert wheels == [str(current)]
+        assert [Path(wheel) for wheel in wheels] == [current]
         assert stale.exists()
     assert destinations[0] != destinations[1]
 
@@ -661,7 +725,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 1)],
+    [("ci.yml", 1), ("domain-matrix.yml", 2)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int

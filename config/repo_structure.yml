@@ -45,6 +45,7 @@ allowed_roots:
   - pytest.ini
   - .radon.cfg
   - README.md
+  - summary.md
   - uv.lock
   - uv.toml
   - vulture_whitelist.py

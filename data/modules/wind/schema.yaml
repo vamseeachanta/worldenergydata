@@ -1,6 +1,116 @@
 module: wind
-description: Wind energy resource and turbine data [1.6 MB]
-datasets: []
+description: Wind energy resource and turbine data, plus offshore wind farm foundations [1.7 MB]
+datasets:
+- name: offshore_wind_farm_foundations.csv
+  path: data/modules/wind/offshore_foundations/offshore_wind_farm_foundations.csv
+  format: csv
+  columns:
+  - name: farm_id
+    type: string
+    description: Lowercase slug, unique
+    unit: ''
+  - name: farm
+    type: string
+    description: Common English name, with phase where separately built
+    unit: ''
+  - name: country
+    type: string
+    description: Country of the territorial waters or EEZ
+    unit: ''
+  - name: commissioning_year
+    type: integer
+    description: Year fully commissioned (1991 to 2026)
+    unit: year
+  - name: capacity_mw
+    type: float
+    description: Nameplate capacity
+    unit: MW
+  - name: turbine_count
+    type: integer
+    description: Number of turbines
+    unit: count
+  - name: water_depth_min_m
+    type: float
+    description: Minimum water depth across the site (equal to max when only one depth is published)
+    unit: m
+  - name: water_depth_max_m
+    type: float
+    description: Maximum water depth across the site
+    unit: m
+  - name: foundation_type
+    type: string
+    description: One of monopile, jacket, tripod, tripile, suction_bucket_jacket, suction_bucket_monopod, gravity, floating_spar, floating_semi, floating_barge, floating_tlp, mixed
+    unit: ''
+  - name: pile_diameter_m
+    type: float
+    description: Maximum or typical outer pile diameter (monopile, or pin pile for jackets and tripods)
+    unit: m
+  - name: pile_length_m
+    type: float
+    description: Maximum or typical pile length
+    unit: m
+  - name: wall_thickness_mm
+    type: float
+    description: Maximum pile wall thickness
+    unit: mm
+  - name: pile_or_foundation_mass_t
+    type: float
+    description: Monopile mass, or jacket, gravity base or floater mass (see notes)
+    unit: t
+  - name: soil_summary
+    type: string
+    description: Short description of seabed soils
+    unit: ''
+  - name: installation_method
+    type: string
+    description: One of driven, vibro, vibro_then_driven, drilled, drive_drill_drive, suction, gravity_placed, anchored_floating
+    unit: ''
+  - name: hammer_energy_kj
+    type: float
+    description: Maximum rated energy of the hammer used, where published
+    unit: kJ
+  - name: anchor_type
+    type: string
+    description: Floating foundations only
+    unit: ''
+  - name: notes
+    type: string
+    description: Phases, mixed types, source disagreements, unit conversions
+    unit: ''
+  - name: field_sources
+    type: string
+    description: Semicolon separated field:source_id pairs for every filled field from commissioning_year to anchor_type
+    unit: ''
+  row_count: 150
+  size_bytes: 91445
+  last_modified: '2026-12-16T12:53:32.469417+00:00'
+- name: sources.csv
+  path: data/modules/wind/offshore_foundations/sources.csv
+  format: csv
+  columns:
+  - name: source_id
+    type: string
+    description: Lowercase slug referenced from field_sources
+    unit: ''
+  - name: title
+    type: string
+    description: Page or document title
+    unit: ''
+  - name: publisher
+    type: string
+    description: Publishing organisation or website
+    unit: ''
+  - name: url
+    type: string
+    description: Public URL
+    unit: ''
+  - name: accessed
+    type: date
+    description: ISO date the URL was read
+    unit: ''
+  row_count: 263
+  size_bytes: 42244
+  last_modified: '2026-12-16T12:53:32.470734+00:00'
 binary_stores:
 - name: uswtdbCSV.zip
   path: data/modules/wind/uswtdbCSV.zip

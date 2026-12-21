@@ -15,6 +15,7 @@ standard library is used, and nothing is fetched.
 import csv
 import json
 import sys
+from math import isfinite
 from pathlib import Path
 
 INPUTS_FILE = "offshore_wind_cost_basis_inputs.json"
@@ -30,7 +31,9 @@ COLUMNS = (
     "unit_after",
     "source",
     "note",
+    "strict_scope_usd_per_kw",
 )
+UNKNOWN = "not established"
 
 
 class BasisError(ValueError):
@@ -38,7 +41,10 @@ class BasisError(ValueError):
 
 
 def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
+    if not source or not source.strip():
+        raise BasisError(f"missing source for {item} in {fig['id']}")
     return {
+        "strict_scope_usd_per_kw": "",
         "figure_id": fig["id"],
         "step": step,
         "kind": kind,
@@ -58,6 +64,8 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
     value = float(fig["value"])
     unit = fig["unit"]
     currency = fig["currency"]
+    if target["currency"] != "USD" or unit not in (f"{currency}/kW", f"{currency}/MW"):
+        raise BasisError(f"unsupported basis for {fig['id']}")
     step = 0
     rows.append(
         _row(
@@ -66,7 +74,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             "source",
             fig["label"],
             value,
-            "",
+            1.0,
             value,
             unit,
             fig["source"],
@@ -76,56 +84,35 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
     for item in fig["scope_steps"]:
         step += 1
         action = item["action"]
-        if action == "remove":
-            value = value - float(item["value"])
-            rows.append(
-                _row(
-                    fig,
-                    step,
-                    "scope_remove",
-                    item["item"],
-                    item["value"],
-                    "",
-                    value,
-                    unit,
-                    item["source"],
-                    item.get("note", ""),
-                )
-            )
-        elif action == "add":
-            value = value + float(item["value"])
-            rows.append(
-                _row(
-                    fig,
-                    step,
-                    "scope_add",
-                    item["item"],
-                    item["value"],
-                    "",
-                    value,
-                    unit,
-                    item["source"],
-                    item.get("note", ""),
-                )
-            )
-        elif action in ("none", "unsourced"):
-            kind = "scope_none" if action == "none" else "scope_unsourced"
-            rows.append(
-                _row(
-                    fig,
-                    step,
-                    kind,
-                    item["item"],
-                    "",
-                    "",
-                    value,
-                    unit,
-                    item.get("source", ""),
-                    item["note"],
-                )
-            )
+        if action in ("remove", "add"):
+            before = value
+            amount = float(item["value"])
+            value += amount if action == "add" else -amount
+            if not (isfinite(value) and 0 <= amount and before > 0 and value > 0):
+                raise BasisError(f"invalid scope amount for {fig['id']}")
+            # The deduction is additive. Show its equivalent multiplier on
+            # the immediately preceding subtotal, never on the original total.
+            factor = value / before
+        elif action == "none":
+            amount, factor = "", 1.0
+        elif action == "unsourced":
+            amount = factor = UNKNOWN
         else:
             raise BasisError(f"unknown scope action {action!r} in {fig['id']}")
+        rows.append(
+            _row(
+                fig,
+                step,
+                f"scope_{action}",
+                item["item"],
+                amount,
+                factor,
+                value,
+                unit,
+                item["source"],
+                item.get("note", ""),
+            )
+        )
     if unit.endswith("/MW"):
         step += 1
         value = value / 1000.0
@@ -140,7 +127,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 0.001,
                 value,
                 unit,
-                "arithmetic",
+                "SI prefixes, 1 MW = 1,000 kW",
                 "divide by 1000",
             )
         )
@@ -151,10 +138,13 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 f"no price index for {currency}; {fig['id']} stays unconverted"
             )
         step += 1
-        a, b = (
-            index["values"][str(fig["price_year"])],
-            index["values"][str(target["price_year"])],
-        )
+        try:
+            a = index["values"][str(fig["price_year"])]
+            b = index["values"][str(target["price_year"])]
+        except KeyError as exc:
+            raise BasisError(f"missing {currency} index for {exc}") from exc
+        if not all(isfinite(n) and n > 0 for n in (a, b)):
+            raise BasisError(f"invalid price index for {currency}")
         factor = b / a
         value = value * factor
         rows.append(
@@ -183,14 +173,16 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 1.0,
                 value,
                 unit,
-                "",
+                fig["source"],
                 f"figure is already in {target['price_year']} prices",
             )
         )
     if currency != target["currency"]:
         rate = fx.get(currency)
-        if not rate:
-            raise BasisError(f"no exchange rate for {currency}")
+        if not rate or rate["year"] != target["price_year"]:
+            raise BasisError(f"no {target['price_year']} exchange rate for {currency}")
+        if not isfinite(rate["units_per_usd"]) or rate["units_per_usd"] <= 0:
+            raise BasisError(f"invalid exchange rate for {currency}")
         step += 1
         value = value / rate["units_per_usd"]
         unit = unit.replace(currency, target["currency"])
@@ -208,6 +200,8 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 "divide by units of currency per USD",
             )
         )
+    unresolved = any(r["kind"] == "scope_unsourced" for r in rows)
+    rows[-1]["strict_scope_usd_per_kw"] = UNKNOWN if unresolved else value
     return rows
 
 
@@ -224,7 +218,7 @@ def build_cost_basis(inputs: dict) -> list[dict]:
 
 
 def final_values(rows: list[dict]) -> dict:
-    """The last ``value_after`` of each figure."""
+    """Reported totals after identifiable adjustments, including unresolved cases."""
     out = {}
     for r in rows:
         out[r["figure_id"]] = r["value_after"]
@@ -237,9 +231,9 @@ def write_csv(rows: list[dict], path: Path) -> None:
         w.writeheader()
         for r in rows:
             r = dict(r)
-            for key in ("value_after", "factor"):
+            for key in ("value_after", "strict_scope_usd_per_kw", "factor"):
                 if isinstance(r[key], float):
-                    r[key] = f"{r[key]:.6g}" if key == "factor" else f"{r[key]:.1f}"
+                    r[key] = f"{r[key]:.12g}" if key == "factor" else f"{r[key]:.1f}"
             w.writerow(r)
 
 

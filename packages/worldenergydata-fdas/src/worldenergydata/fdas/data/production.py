@@ -293,9 +293,8 @@ class ProductionProcessor:
         """
         monthly = self.aggregate_monthly(by=by)
 
-        pivot = monthly.pivot(index=by, columns="YEAR_MONTH", values=value).fillna(0)
-
-        return pivot
+        # A well without a row for this month has no reported volume.
+        return monthly.pivot(index=by, columns="YEAR_MONTH", values=value)
 
 
 def aggregate_monthly_production(

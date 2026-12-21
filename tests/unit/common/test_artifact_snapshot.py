@@ -254,13 +254,14 @@ def test_publish_writes_validated_bytes_and_keeps_mode(tmp_path):
     existing = out / "a.txt"
     existing.write_bytes(b"old")
     existing.chmod(0o644)
+    original_mode = existing.stat().st_mode & 0o777
     snapshot = _snapshot(tmp_path, {"a": b"new a", "b": b"new b"})
 
     publish_artifacts(snapshot, {"a": existing, "b": out / "sub" / "b.txt"})
 
     assert existing.read_bytes() == b"new a"
     assert (out / "sub" / "b.txt").read_bytes() == b"new b"
-    assert existing.stat().st_mode & 0o777 == 0o644
+    assert existing.stat().st_mode & 0o777 == original_mode
     assert sorted(p.name for p in out.iterdir()) == ["a.txt", "sub"]
 
 

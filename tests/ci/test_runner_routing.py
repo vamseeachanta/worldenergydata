@@ -16,10 +16,16 @@ FORK_PREFIX = (
     "github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('"
 )
 # PR-path workflows: hosted by default; vars.WED_PR_RUNNER == 'self-hosted' rolls back.
-SWITCH_PREFIX = (
-    "${{ (github.event_name != 'pull_request' || "
+PR_GUARD = (
+    "(github.event_name != 'pull_request' || "
     "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.WED_PR_RUNNER == 'self-hosted')) && fromJSON('"
+    "vars.WED_PR_RUNNER == 'self-hosted'))"
+)
+SWITCH_PREFIX = "${{ " + PR_GUARD + " && fromJSON('"
+DOMAIN_PREFIX = (
+    "${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') && "
+    + PR_GUARD
+    + " && fromJSON('"
 )
 FORK_SUFFIX = "') || 'ubuntu-latest' }}"
 FORK_ROUTING = FORK_PREFIX + '["self-hosted","Linux"]' + FORK_SUFFIX
@@ -37,7 +43,7 @@ WORKFLOWS = [
     ("brand-guard.yml", 1),
     ("wheel-ownership.yml", 1),
     ("pr-validation.yml", 4),
-    ("domain-matrix.yml", 2),
+    ("domain-matrix.yml", 3),
 ]
 X64_ONLY = {
     "full-suite",
@@ -46,7 +52,7 @@ X64_ONLY = {
     "dependency-audit",
     "performance-benchmark",
 }
-DOMAIN_X64_ONLY = {"test-domain"}
+DOMAIN_X64_ONLY = {"test-domain", "early"}
 LIGHTWEIGHT_PR_JOBS = [
     ("pr-validation.yml", "pr-title"),
     ("pr-validation.yml", "file-size"),
@@ -66,7 +72,8 @@ def _local_jobs(filename):
 def _required_labels(selector):
     if isinstance(selector, str):
         selector = " ".join(selector.split())
-        prefix = next(p for p in (FORK_PREFIX, SWITCH_PREFIX) if selector.startswith(p))
+        prefixes = (FORK_PREFIX, SWITCH_PREFIX, DOMAIN_PREFIX)
+        prefix = next(p for p in prefixes if selector.startswith(p))
         assert selector.endswith(FORK_SUFFIX)
         selector = json.loads(selector.removeprefix(prefix).removesuffix(FORK_SUFFIX))
     return {label.casefold() for label in selector}
@@ -74,12 +81,12 @@ def _required_labels(selector):
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
 def test_linux_runner_routing(filename, job_count):
-    """Hand count: 6 + 1 + 1 + 1 + 4 + 2 = 15 local jobs.
+    """Hand count: 6 + 1 + 1 + 1 + 4 + 3 = 16 local jobs.
 
     Compatible jobs request Linux; frozen all-extras jobs retain Linux x64.
     The same-repository predicate sends fork PRs to ubuntu-latest; PR-path
     workflows also need WED_PR_RUNNER == 'self-hosted' for same-repo PRs.
-    The local reusable domain workflow owns two of these selectors.
+    The local reusable domain workflow owns three of these selectors.
     """
     jobs = _local_jobs(filename)
     assert len(jobs) == job_count
@@ -87,7 +94,7 @@ def test_linux_runner_routing(filename, job_count):
     for name, job in jobs.items():
         if filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY:
             assert " ".join(job["runs-on"].split()) == (
-                prefix + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+                DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
             ), name
         else:
             assert " ".join(job["runs-on"].split()) == (
@@ -107,7 +114,7 @@ def test_domain_tests_stay_x64(job_id):
     """CAD-dependent tests retain the existing x64 policy."""
     selector = _local_jobs("domain-matrix.yml")[job_id]["runs-on"]
     assert " ".join(selector.split()) == (
-        SWITCH_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+        DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
     )
 
 
