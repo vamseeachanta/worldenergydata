@@ -13,14 +13,6 @@ from worldenergydata.fdas.core.financial import calculate_npv as fdas_npv
 from worldenergydata.fdas.core.financial import calculate_trimmed_npv
 from worldenergydata.fdas.data.production import ProductionForecaster
 from worldenergydata.production.forecast import ArpsDeclineCurve
-from worldenergydata.well_production_dashboard.field_aggregation import (
-    FieldEconomicSummary,
-)
-from worldenergydata.well_production_dashboard.views_decline import DeclineCurveAnalyzer
-from worldenergydata.well_production_dashboard.views_financial import (
-    EconomicMetricsCalculator,
-)
-from worldenergydata.well_production_dashboard.well_production import WellMetrics
 
 
 def test_npv_adapters_keep_time_zero():
@@ -29,6 +21,12 @@ def test_npv_adapters_keep_time_zero():
     Equation: NumPy Financial 1.0.0 (2019), npv Notes.
     The schedule's years are labels, not irregular discount times.
     """
+    # Only the worker running these adapters needs Dash and its dependencies.
+    from worldenergydata.well_production_dashboard.views_financial import (
+        EconomicMetricsCalculator,
+    )
+    from worldenergydata.well_production_dashboard.well_production import WellMetrics
+
     flows = np.array([-100, 121])
     schedule = CashFlowSchedule([2020, 2021], [100, 0], [0, 121], [0, 0], [0, 0])
     result = schedule_npv(schedule, 0.1)
@@ -46,6 +44,10 @@ def test_field_npv_keeps_capex_in_first_period():
     Net flows [-100,121] at r=.1 give -100+121/1.1=10.
     Equation: NumPy Financial 1.0.0 (2019), npv Notes.
     """
+    from worldenergydata.well_production_dashboard.field_aggregation import (
+        FieldEconomicSummary,
+    )
+
     revenue = pd.Series([10.0, 121.0])
     opex = pd.Series([10.0, 0.0])
     assert FieldEconomicSummary().calculate_field_npv(revenue, opex, 100, 0.1) == (
@@ -102,6 +104,10 @@ def test_dashboard_nominal_months_and_zero_b():
     Fitted values start at zero; forecast starts at month one. Setting b=0
     gives the same exponential limit. Manual sections 2.1–2.1.1.
     """
+    from worldenergydata.well_production_dashboard.views_decline import (
+        DeclineCurveAnalyzer,
+    )
+
     analyzer = DeclineCurveAnalyzer()
     params = {"initial_production": 100, "decline_rate": 12 * np.log(2), "b_factor": 0}
     np.testing.assert_allclose(
