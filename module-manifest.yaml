@@ -91,7 +91,7 @@ modules:
     name: "HSE Incidents and Offshore Evidence"
     package: "worldenergydata.hse"
     source_authorities: [BSEE, OSHA, EPA]
-    uk_hse_offshore_statistics_status: not_acquired
+    uk_hse_offshore_statistics_status: acquired
     source_registry: data/modules/hse/offshore/source_registry.json
     region: [gulf_of_mexico, usa, global_offshore]
     domain: [hse, regulatory]
@@ -117,7 +117,8 @@ modules:
     notes: >-
       Existing authorities: BSEE, OSHA and EPA. Source-neutral public offshore
       evidence registers UK HSE notices, OPRED, Havtil, NOPSEMA and US CSB; registry
-      records acquisition gaps. UK HSE offshore statistics: not acquired.
+      records acquisition gaps. UK HSE annual offshore counts are held separately
+      in data/modules/hse/uk_offshore/annual_counts.csv.
     in_scheduler: true   # hse_refresh, hse_sources_refresh
     public_cli: true
     catalog_status: sample

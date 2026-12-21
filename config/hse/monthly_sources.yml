@@ -115,6 +115,17 @@ sources:
     enabled: true
     urls:
       - "https://www.hse.gov.uk/offshore/statistics.htm"
+  - id: uk_hse_offshore_report
+    authority: "UK Health and Safety Executive"
+    description: "Annual offshore statistics and regulatory activity report 2025"
+    licence: "Open Government Licence v3.0"
+    terms_url: "https://www.hse.gov.uk/help/copyright.htm"
+    kind: bulk_file
+    expect: pdf
+    required: false
+    enabled: true
+    urls:
+      - "https://www.hse.gov.uk/offshore/assets/docs/hsr2025.pdf"
   - id: tsb_canada_marsis
     authority: "Transportation Safety Board of Canada"
     description: "Marine occurrence database (MARSIS) occurrence table; the file refused the runner's declared client on 2026-11-12 (the source page also returned HTTP 403 on 2026-12-19), so this is a manual browser download"

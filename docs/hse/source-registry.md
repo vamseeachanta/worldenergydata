@@ -1,7 +1,8 @@
 # HSE source registry and authority correction
 
-The HSE holdings originate from BSEE, OSHA and EPA. UK HSE offshore statistics
-remain unacquired; enforcement notices are a separate source. The registry
+The weekly incident job uses BSEE, OSHA and EPA data. [UK HSE offshore
+statistics](uk-offshore-statistics.md) are held separately from the incident
+database and enforcement notices. The registry
 records source identity, stated terms, access and storage restrictions for
 offline inspection. Validation confirms the record structure and policy
 consistency, not current reachability or permission to collect.
@@ -19,7 +20,7 @@ the source inventory and collection restrictions. The existing
 [source review](../../data/modules/hse/offshore/source_review.json), dated
 2026-10-17, records the available terms evidence and access failures. The
 [HSE data audit](../../reports/hse/wrk012_hse_data_audit.md), International
-Offshore Safety table, identifies the UK offshore-statistics acquisition gap.
+Offshore Safety table, recorded the original UK offshore statistics gap.
 This change preserves the correction already present in the repository and
 adds structured manifest fields and registry references to prevent drift.
 
@@ -76,7 +77,7 @@ only where `collection_policy` allows it; IOGP, NOPSEMA and CSB allow no summary
 The recorded OPRED OGL statement, Havtil attribution permission and IADC
 reserved-rights statement retain the earlier review date. BSEE federal-authored
 status and third-party scope remain unverified rather than being promoted to a
-blanket reuse licence. UK HSE's unconfirmed OGL scope also remains unverified.
+blanket reuse licence. UK enforcement notice terms remain unverified.
 SEC has an access-attempt date but no terms-check date because its blocked
 robots request did not reach the terms page. Existing descriptive statements
 are evidence pointers, not freshly retrieved source quotations.
@@ -113,8 +114,9 @@ downloader or runtime authorization service.
 ## Worked example: correcting the contract row
 
 **Inputs.** Issue #1325 (2026), Current state and Labels, records the original
-mislabelled row. The HSE audit identifies existing holdings and explicitly
-marks UK HSE offshore statistics **Not acquired**. The following JSON excerpts
+mislabelled row. The HSE audit identified existing holdings and explicitly
+marked UK HSE offshore statistics **Not acquired** at the time. The annual
+counts were acquired on 21 December 2026. The following JSON excerpts
 show only the source-identity fields; counts and source-vintage fields are
 outside this correction.
 
@@ -130,7 +132,7 @@ Before, as recorded in issue #1325:
 ```
 
 **Method.** Identify the authority from the held datasets, not the module's HSE
-abbreviation. Preserve the separate acquisition gap. Point to the registry for
+abbreviation. Track the UK annual tables separately. Point to the registry for
 additional public offshore sources; a registry entry does not mean acquisition.
 Apply the same distinction in the manifest and module schema.
 
@@ -142,7 +144,7 @@ Apply the same distinction in the manifest and module schema.
   "display_name": "HSE incidents and public offshore evidence",
   "source_authority": "BSEE; OSHA; EPA (existing datasets)",
   "source_url_or_api": "https://www.bsee.gov/; https://www.osha.gov/; https://www.epa.gov/toxics-release-inventory-tri-program",
-  "uk_hse_offshore_statistics_status": "not_acquired",
+  "uk_hse_offshore_statistics_status": "acquired",
   "source_registry": "data/modules/hse/offshore/source_registry.json"
 }
 ```
@@ -158,7 +160,7 @@ acceptance limit is inferred.
 
 ## Verification and limits
 
-`test_source_identity.py` guards the actual authorities, acquisition gap and
+`test_source_identity.py` guards the actual authorities, UK acquisition status and
 registry pointers across the contract, manifest and module schema.
 `test_source_registry.py` checks required fields, controlled values, real
 calendar dates, duplicate sources and keys, policy prerequisites and CLI
