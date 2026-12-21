@@ -30,7 +30,7 @@ They stay in the fast gate with the same timeout.
 | `brand-guard.yml` | Push | 1 | 0 | 0 |
 | `ci.yml` | Push, dispatch | 6 | 0 | 0 |
 | `docs.yml` | Dispatch | 1 | 0 | 0 |
-| `domain-matrix.yml` | Push via CI (x64 pool only off main) | 1 | 1 | 0 |
+| `domain-matrix.yml` | Push or manual CI dispatch (x64 pool except on pushes to main) | 1 | 1 | 0 |
 | `main-full-run.yml` | Schedule or dispatch on main | 4 | 5 | 4 |
 | `pages.yml` | Push, dispatch | 0 | 2 | 0 |
 | `pr-validation.yml` | None | 0 | 0 | 4 |
