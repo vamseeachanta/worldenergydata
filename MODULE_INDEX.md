@@ -53,7 +53,7 @@ Background: the [readiness refresh of 20 Dec 2026](docs/reports/2026-12-20-world
 | `vessel_fleet` | Global | construction vessels, drilling risers, BOP equipment | stable |
 | `vessel_hull_models` | Global | hull geometry (OBJ), rig hulls | stable |
 | `well_production_dashboard` | Gulf of Mexico | interactive dashboards, well metrics, field aggregation (code ships in the `worldenergydata-bsee` distribution) | stable |
-| `landman` | United States | mineral ownership, lease records, BLM claims, well records | stable |
+| `landman` | United States | county references, [synthetic county records](packages/worldenergydata-landman/src/worldenergydata/landman/fixtures/county_records_v1.json), live record search unavailable | stable |
 
 ## Infrastructure Modules (shared utilities)
 

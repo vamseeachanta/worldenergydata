@@ -124,7 +124,7 @@
       "module": "landman",
       "catalog_status": "not_applicable",
       "freshness_status": "missing",
-      "fixture_readiness": "none",
+      "fixture_readiness": "packaged",
       "in_scheduler": false,
       "public_cli": true,
       "dataset_count": 0,

@@ -1,0 +1,18 @@
+[
+  {
+    "farm_id": "anholt",
+    "tower_mass_t": 200,
+    "tower_height_m": null,
+    "hub_height_m": 81.6,
+    "source_url": "https://orsted.com/-/media/www/docs/corp/com/our-business/wind-power/wind-farm-project-summary/anholt_uk_2018.ashx?hash=7707175e111c65a4aefc353291091ee4&la=en#page=2",
+    "accessed": "2026-12-21"
+  },
+  {
+    "farm_id": "horns-rev-2",
+    "tower_mass_t": 92,
+    "tower_height_m": 68,
+    "hub_height_m": 68,
+    "source_url": "https://orsted.com/-/media/www/docs/corp/com/our-business/wind-power/wind-farm-project-summary/horns-rev-2_uk_2018.ashx?hash=c2efe01aac0b9706fc81774e5b8c7a3c&la=en#page=2",
+    "accessed": "2026-12-21"
+  }
+]

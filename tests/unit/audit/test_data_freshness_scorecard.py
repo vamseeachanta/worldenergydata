@@ -342,7 +342,7 @@ def test_committed_scorecard_row_schema_and_fixture_consistency():
 
 
 def test_committed_landman_row_matches_manifest_without_live_freshness():
-    """Landman stays fixture-free and non-live until issue 924 ships a fixture."""
+    """A packaged county fixture leaves Landman live freshness missing."""
     root = Path(__file__).resolve().parents[3]
     scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
     manifest = yaml.safe_load((root / "module-manifest.yaml").read_text())

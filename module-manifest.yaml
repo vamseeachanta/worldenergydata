@@ -261,7 +261,8 @@ modules:
       - LandmanDataValidator
     status: stable
     entry_point: "from worldenergydata.landman import Landman, StateGISProvider"
-    notes: "Mineral ownership and lease data from US county clerk records, BLM federal land records, and state GIS — supporting STR title chain and lease expiration tracking."
+    fixture_catalog: packages/worldenergydata-landman/src/worldenergydata/landman/fixtures/county_records_v1.json
+    notes: "Synthetic county records are packaged separately from live data. Record search is not implemented."
     in_scheduler: false
     public_cli: true
     catalog_status: not_applicable
