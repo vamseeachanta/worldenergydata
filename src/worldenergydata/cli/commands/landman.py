@@ -770,7 +770,11 @@ def status(
         table.add_row(
             "Synthetic fixture",
             "packaged" if count is not None else "none",
-            f"{count} records, offline only" if count is not None else "not established",
+            (
+                f"{count} records, offline only"
+                if count is not None
+                else "not established"
+            ),
         )
 
         # Provider status
