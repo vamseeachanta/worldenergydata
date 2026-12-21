@@ -46,10 +46,10 @@ COLUMNS = (
 )
 
 VENDOR_LICENCE = (
-    "not found: no licence or permission recorded in the repository; the vendor's terms "
-    "for its example and validation files were not read (vendor site refused by the "
-    "session network, 20 Dec 2026)"
+    "not found: redistribution permission not established from vendor source pages"
 )
+EXAMPLES = "; collection checked 2026-12-21: https://www.orcina.com/resources/examples/"
+VALIDATION = "; collection checked 2026-12-21: https://www.orcina.com/news/orcawave-validation/"
 NO_LICENCE = "not found: no licence recorded"
 GEOMETRY_UNITS = (
     "not recorded: the GDF converter drops the GDF length unit (ULEN); coordinates are the GDF's"
@@ -85,17 +85,17 @@ def classify(rel: str, head: str) -> Source:
     header = f"; OBJ header: converted from {gdf}, GDF title '{title}'" if gdf else ""
     if m := _K.search(p):
         return Source(f"OrcaFlex example {m.group(1)} {m.group(2).replace('%20', ' ')} (Orcina)",
-                      f"folder name orcaflex_examples/K_renewables/{m.group(1)}{header}",
+                      f"folder name orcaflex_examples/K_renewables/{m.group(1)}{header}{EXAMPLES}",
                       VENDOR_LICENCE, GEOMETRY_UNITS)
     if m := _L.search(p):
         return Source(f"OrcaWave example {m.group(1)} (Orcina)",
                       f"folder name {m.group(1)} under "
-                      f"{'orcaflex_examples/L_diffraction' if 'L_diffraction' in p else 'orcawave/examples'}{header}",
+                      f"{'orcaflex_examples/L_diffraction' if 'L_diffraction' in p else 'orcawave/examples'}{header}{EXAMPLES}",
                       VENDOR_LICENCE, GEOMETRY_UNITS)
     if m := _L00.search(p):
         sub = m.group(2) or "."
         return Source(f"OrcaWave validation against WAMIT, case {m.group(1)} (Orcina; WAMIT input set)",
-                      f"folder name L00_validation_wamit/{m.group(1)}/{sub}{header}",
+                      f"folder name L00_validation_wamit/{m.group(1)}/{sub}{header}{VALIDATION}",
                       VENDOR_LICENCE, GEOMETRY_UNITS)
     if rel.startswith("hulls/converted_gdf/previews/"):
         return Source("rendered preview of the converted shapes (derived from the vendor files above)",
@@ -131,7 +131,8 @@ def _metadata_dates(root: Path) -> dict[str, str]:
 def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
     root = Path(root)
     dates = _metadata_dates(root)
-    files = sorted(p for p in root.rglob("*") if p.is_file())
+    # Use case-sensitive component order even on Windows.
+    files = sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: p.parts)
     rows = []
     for path in files:
         rel = path.relative_to(root).as_posix()

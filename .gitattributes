@@ -87,3 +87,8 @@ examples/underwriting/evidence-bundle/** text eol=lf
 
 # Retain the original BOEM response bytes for offline digest verification.
 docs/data/walker-ridge.geojson -text
+
+# Keep hull provenance digests identical across checkouts (#2346).
+data/modules/vessel_hull_models/**/*.obj text eol=lf
+data/modules/vessel_hull_models/**/*.msh text eol=lf
+data/modules/vessel_hull_models/**/*.csv text eol=lf
