@@ -32,15 +32,15 @@ def calibrator() -> MultivariateCalibration:
     return MultivariateCalibration()
 
 
-@pytest.fixture()
+@pytest.fixture(scope="module")
 def training_df() -> pd.DataFrame:
     return SanctionedProjectDataset().synthetic_dataset(n_records=150, seed=42)
 
 
-@pytest.fixture()
-def fitted_calibrator(calibrator, training_df) -> MultivariateCalibration:
-    calibrator.fit(training_df)
-    return calibrator
+@pytest.fixture(scope="module")
+def fitted_calibrator(training_df) -> MultivariateCalibration:
+    """Share predictions and reports. Tests that refit use a fresh instance."""
+    return MultivariateCalibration().fit(training_df)
 
 
 # ---------------------------------------------------------------------------
@@ -94,7 +94,8 @@ class TestFit:
         with pytest.raises(ValueError, match=f"'{column}': 1"):
             calibrator.fit(df)
 
-    def test_failed_refit_keeps_the_earlier_model(self, fitted_calibrator, training_df):
+    def test_failed_refit_keeps_the_earlier_model(self, calibrator, training_df):
+        calibrator.fit(training_df)
         arguments = {
             "region": "gom",
             "water_depth_m": 1500.0,
@@ -102,12 +103,12 @@ class TestFit:
             "activity_type": ActivityType.DRILLING,
             "year": 2022,
         }
-        before = fitted_calibrator.predict_with_ci(**arguments)
+        before = calibrator.predict_with_ci(**arguments)
         bad = training_df.copy()
         bad.loc[bad.index[0], "cost_usd_mm"] = np.nan
         with pytest.raises(ValueError):
-            fitted_calibrator.fit(bad)
-        assert fitted_calibrator.predict_with_ci(**arguments) == before
+            calibrator.fit(bad)
+        assert calibrator.predict_with_ci(**arguments) == before
 
 
 # ---------------------------------------------------------------------------
