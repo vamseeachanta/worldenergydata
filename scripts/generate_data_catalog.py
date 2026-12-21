@@ -5,7 +5,7 @@ every CSV, parquet, Excel, binary, and zip file it finds.  Metadata such
 as column names, row counts, file sizes, and inferred business domains
 are extracted without loading entire files into memory.
 
-Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
+Supports external data roots
 via the ``--external-data-root`` flag or the ``WED_DATA_ROOT`` env var.
 When an external root is provided, its ``modules/`` subtree is merged
 with the in-repo ``data/modules/`` so that large binary and raw data
@@ -15,8 +15,8 @@ Usage:
     uv run python scripts/generate_data_catalog.py
     uv run python scripts/generate_data_catalog.py --module bsee
     uv run python scripts/generate_data_catalog.py --format json
-    uv run python scripts/generate_data_catalog.py --external-data-root /mnt/ace/worldenergydata/data
-    WED_DATA_ROOT=/mnt/ace/worldenergydata/data uv run python scripts/generate_data_catalog.py
+    uv run python scripts/generate_data_catalog.py --external-data-root path/to/data
+    WED_DATA_ROOT=path/to/data uv run python scripts/generate_data_catalog.py
 """
 
 from __future__ import annotations
@@ -32,9 +32,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
-# Add src to path for imports
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from worldenergydata.common.catalog import (
     ColumnSchema,
@@ -162,8 +159,7 @@ class DataCatalogGenerator:
 
     Args:
         project_root: Path to the worldenergydata project root.
-        external_data_root: Optional path to an external data directory
-            (e.g. ``/mnt/ace/worldenergydata/data/``).  When provided,
+        external_data_root: Optional path to an external data directory. When provided,
             its ``modules/`` subtree is merged into the scan.
         follow_symlinks: Whether to follow symlinks during directory
             traversal (default ``True``).
@@ -207,6 +203,10 @@ class DataCatalogGenerator:
             with open(path, "r", newline="", errors="replace") as f:
                 reader = csv.reader(f)
                 header = next(reader, None)
+                if header == ["version https://git-lfs.github.com/spec/v1"]:
+                    entry = self.scan_binary_file(path)
+                    entry.format = "csv"
+                    return entry
                 if header:
                     columns = [c.strip() for c in header]
                 if size > 100_000_000:
@@ -806,8 +806,8 @@ def main() -> None:
     parser.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
+        help="Path to external data directory. "
+        "Also reads WED_DATA_ROOT and checks the default location.",
     )
     parser.add_argument(
         "--follow-symlinks",

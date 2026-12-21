@@ -10,24 +10,13 @@ from __future__ import annotations
 import csv
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
-# Ensure src is on the path for script imports
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
-from worldenergydata.common.catalog import DataCatalog, DatasetEntry, ModuleCatalogEntry
-
-# Import the generator under test from scripts/
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from generate_data_catalog import (
-    _DOMAIN_MAP,
-    _LFS_SIGNATURE,
-    DataCatalogGenerator,
-    load_source_registry,
-)
+from scripts.generate_data_catalog import DataCatalogGenerator, load_source_registry
+from worldenergydata.common.catalog import DataCatalog
 
 # -- Helpers -----------------------------------------------------------------
 
@@ -903,3 +892,20 @@ class TestBinaryDirectoryScanning:
         assert entry.size_bytes == 300
         assert entry.row_count == 3  # file count including .gitkeep
         assert "Binary data directory" in entry.description
+
+
+def test_csv_pointer_has_no_observed_rows(tmp_path):
+    from scripts.generate_catalog import scan_csv
+
+    path = tmp_path / "survey.csv"
+    path.write_text(
+        "version https://git-lfs.github.com/spec/v1\n"
+        f"oid sha256:{'a' * 64}\nsize 7931\n"
+    )
+    detailed = DataCatalogGenerator(project_root=tmp_path).scan_csv_file(path)
+    summary = scan_csv(path, tmp_path)
+    assert detailed.is_lfs_stub and summary["is_lfs_stub"]
+    assert detailed.format == summary["format"] == "csv"
+    assert detailed.data_status == summary["data_status"] == "lfs_stub"
+    assert detailed.row_count is None and summary["row_count"] is None
+    assert not detailed.columns and not summary["columns"]

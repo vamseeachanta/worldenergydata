@@ -30,10 +30,8 @@ jobs:
   brand-guard:
     timeout-minutes: 15
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

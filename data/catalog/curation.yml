@@ -1,0 +1,2743 @@
+# Module defaults apply unless overridden by a dataset. See CURATION.md.
+version: 1.0.0
+report_date: '2026-12-21'
+total_modules: 20
+total_datasets: 231
+modules:
+  bsee:
+    module: bsee
+    owner_job: Gulf data refresh
+    article_series: Deckhand Chronicles
+    update_frequency: quarterly
+    license: US Government Public Domain
+    datasets:
+    - name: all_bsee_blocks
+      path: data/modules/bsee/current/infrastructure/all_bsee_blocks.csv
+      format: csv
+      description: Bottom field codes
+      row_count: 100
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: 100-row sample. Exclude from population counts.
+    - name: ST_BP_and_tree_height
+      path: data/modules/bsee/current/operations/ST_BP_and_tree_height.csv
+      format: csv
+      description: Sidetracks, bypasses and subsea tree heights
+      row_count: 100
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: 100-row sample. Exclude from population counts.
+    - name: well_activity_bop_tests
+      path: data/modules/bsee/current/operations/well_activity_bop_tests.csv
+      format: csv
+      description: Blowout preventer test records
+      row_count: 100
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: 100-row sample. Exclude from population counts.
+    - name: well_activity_summary
+      path: data/modules/bsee/current/operations/well_activity_summary.csv
+      format: csv
+      description: Reported drilling activity
+      row_count: 100
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: 100-row sample. Exclude from population counts.
+    - name: well_data
+      path: data/modules/bsee/current/wells/well_data.csv
+      format: csv
+      description: Well locations and drilling dates
+      row_count: 57533
+      source: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: One row per well number. See current/wells/well_data.manifest.json for the extract.
+    - name: well_directional_surveys
+      path: data/modules/bsee/current/wells/well_directional_surveys.csv
+      format: csv
+      description: Directional survey stations
+      row_count: null
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: null
+      status: draft
+      availability: lfs_stub
+      known_gaps: Git LFS pointer only.
+    - name: Lower Tertiary Wells
+      path: data/modules/bsee/paleowells/Lower Tertiary Wells.txt
+      format: txt
+      description: Fixed-width palaeontology reports
+      row_count: 6362
+      source: BSEE paleowells extract
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Download date missing.
+      article_series: Lower Tertiary
+    - name: Paleowells
+      path: data/modules/bsee/paleowells/Paleowells.csv
+      format: csv
+      description: Depth and age picks by well
+      row_count: 6362
+      source: paleowells/Lower Tertiary Wells.txt
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Verify transformation and vintage.
+      article_series: Lower Tertiary
+    - name: 2023plays
+      path: data/modules/bsee/atlas/2023/2023plays.csv
+      format: csv
+      description: Play names and numbers
+      row_count: 119
+      source: atlas/2023/manifest.json
+      last_refreshed: '2026-10-11'
+      status: draft
+      availability: tracked
+      known_gaps: 2023 edition. Attribution unavailable.
+      update_frequency: annual
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: 2023chronozones
+      path: data/modules/bsee/atlas/2023/2023chronozones.csv
+      format: csv
+      description: Chronozone lookup
+      row_count: 50
+      source: atlas/2023/manifest.json
+      last_refreshed: '2026-10-11'
+      status: draft
+      availability: tracked
+      known_gaps: 2023 edition. Attribution unavailable.
+      update_frequency: annual
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: 2023sands
+      path: data/modules/bsee/atlas/2023/2023sands.csv
+      format: csv
+      description: Atlas sands
+      row_count: 13434
+      source: atlas/2023/manifest.json
+      last_refreshed: '2026-10-11'
+      status: draft
+      availability: external
+      known_gaps: 2023 edition. Attribution unavailable.
+      update_frequency: annual
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: 2023xref_oper-comp
+      path: data/modules/bsee/atlas/2023/2023xref_oper-comp.csv
+      format: csv
+      description: Operator to company lookup
+      row_count: null
+      source: atlas/2023/manifest.json
+      last_refreshed: '2026-10-11'
+      status: draft
+      availability: external
+      known_gaps: 2023 edition. Attribution unavailable.
+      update_frequency: annual
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: field_attribution
+      path: data/modules/bsee/atlas/2023/field_attribution.json
+      format: json
+      description: Field to sands attribution
+      row_count: null
+      source: atlas/2023/README.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Roster withheld.
+      license: Unverified
+      article_series: Lower Tertiary
+    - name: attributed
+      path: data/modules/bsee/borehole_status/attributed.json
+      format: json
+      description: Boreholes by registered lease
+      row_count: 268
+      source: borehole_status/source_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Lower Tertiary selection only.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: summary
+      path: data/modules/bsee/borehole_status/summary.json
+      format: json
+      description: Status totals by field
+      row_count: 11
+      source: borehole_status/source_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Lower Tertiary selection only.
+      records_key: fields
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: unmatched_summary
+      path: data/modules/bsee/borehole_status/unmatched_summary.json
+      format: json
+      description: Largest unmatched lease groups
+      row_count: 20
+      source: borehole_status/source_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Lower Tertiary selection only.
+      records_key: sample
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: registry
+      path: data/modules/bsee/leases/registry.json
+      format: json
+      description: Target leases by field
+      row_count: 20
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: leases
+      path: data/modules/bsee/leases/leases.json
+      format: json
+      description: Lease particulars
+      row_count: 20
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: missing
+      path: data/modules/bsee/leases/missing.json
+      format: json
+      description: Unresolved leases
+      row_count: 0
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: operators
+      path: data/modules/bsee/leases/operators.json
+      format: json
+      description: Operator history
+      row_count: 727
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: owners
+      path: data/modules/bsee/leases/owners.json
+      format: json
+      description: Ownership history
+      row_count: 729
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: panel_values
+      path: data/modules/bsee/leases/panel_values.json
+      format: json
+      description: Per-lease display values
+      row_count: 20
+      source: leases/source_manifest.json and config/fields.yml
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 20 selected leases.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: stations
+      path: data/modules/bsee/directional_survey_validation/stations.csv
+      format: csv
+      description: Survey regression stations
+      row_count: 108
+      source: directional_survey_validation/source.json
+      last_refreshed: '2026-10-14'
+      status: draft
+      availability: tracked
+      known_gaps: Single survey.
+      update_frequency: static
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/extract_directional_survey_validation.py
+    - name: activity_1997_2025
+      path: data/modules/bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz
+      format: csv.gz
+      description: Jackup and liftboat activity reports
+      row_count: 38492
+      source: jackup_liftboat_activity/manifest.json
+      last_refreshed: '2026-10-29'
+      status: draft
+      availability: tracked
+      known_gaps: 1997 to 2025. Unmatched rigs excluded.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_jackup_activity.py
+    - name: operator-aggregation-denylist
+      path: data/modules/bsee/operator-aggregation-denylist.yaml
+      format: yaml
+      description: Operator names, aliases and placeholder patterns
+      row_count: 47
+      source: sources[].url
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Screening list only.
+      update_frequency: annual
+    - name: mv_boreholes_all
+      path: data/modules/bsee/borehole/20261113.csv
+      format: csv
+      description: All boreholes
+      row_count: 57354
+      source: borehole/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: directdelimit
+      path: data/modules/bsee/directional_survey/20261113_directdelimit.csv
+      format: csv
+      description: Directional survey records
+      row_count: 4924967
+      source: directional_survey/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: dsptsdelimit
+      path: data/modules/bsee/directional_survey/20261113_dsptsdelimit.csv
+      format: csv
+      description: Directional survey points
+      row_count: 4925141
+      source: directional_survey/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: rig_fleet
+      path: data/modules/bsee/rig_fleet/20261113_rig_fleet.csv
+      format: csv
+      description: rig fleet
+      row_count: 16
+      source: rig_fleet/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: rig_fleet_full
+      path: data/modules/bsee/rig_fleet/20261113_rig_fleet_full.csv
+      format: csv
+      description: rig fleet full
+      row_count: 2268
+      source: rig_fleet/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_boreholes_view
+      path: data/modules/bsee/war/20261113_mv_war_boreholes_view.csv
+      format: csv
+      description: Well activity boreholes view
+      row_count: 54714
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_main
+      path: data/modules/bsee/war/20261113_mv_war_main.csv
+      format: csv
+      description: Well activity main
+      row_count: 363786
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_main_prop
+      path: data/modules/bsee/war/20261113_mv_war_main_prop.csv
+      format: csv
+      description: Well activity main prop
+      row_count: 361756
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_main_prop_remark
+      path: data/modules/bsee/war/20261113_mv_war_main_prop_remark.csv
+      format: csv
+      description: Well activity main prop remark
+      row_count: 361756
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_open_hole_runs
+      path: data/modules/bsee/war/20261113_mv_war_open_hole_runs.csv
+      format: csv
+      description: Well activity open hole runs
+      row_count: 32694
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_open_hole_tools
+      path: data/modules/bsee/war/20261113_mv_war_open_hole_tools.csv
+      format: csv
+      description: Well activity open hole tools
+      row_count: 83927
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_tubular_summaries
+      path: data/modules/bsee/war/20261113_mv_war_tubular_summaries.csv
+      format: csv
+      description: Well activity tubular summaries
+      row_count: 389840
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: mv_war_tubular_summaries_prop
+      path: data/modules/bsee/war/20261113_mv_war_tubular_summaries_prop.csv
+      format: csv
+      description: Well activity tubular summaries prop
+      row_count: 389840
+      source: war/ingest_manifest.json
+      last_refreshed: '2026-11-14'
+      status: draft
+      availability: external
+      known_gaps: Partial ingest. Publisher vintage unknown.
+      owner_job: scripts/ingest/bsee_binary_ingest.py
+    - name: BoreholeRawData
+      path: data/modules/bsee/series_basis/2026-11-23/BoreholeRawData.zip
+      format: zip
+      description: Borehole Delimit pinned well archive
+      row_count: null
+      source: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
+      last_refreshed: '2026-11-23'
+      status: draft
+      availability: external
+      known_gaps: External archive. One date for all article well counts.
+      update_frequency: static
+    - name: eWellEORRawData
+      path: data/modules/bsee/series_basis/2026-11-23/eWellEORRawData.zip
+      format: zip
+      description: eWell Submissions EOR Delimit pinned well archive
+      row_count: null
+      source: https://www.data.bsee.gov/Well/Files/eWellEORRawData.zip
+      last_refreshed: '2026-11-23'
+      status: draft
+      availability: external
+      known_gaps: External archive. One date for all article well counts.
+      update_frequency: static
+    - name: eWellAPMRawData
+      path: data/modules/bsee/series_basis/2026-11-23/eWellAPMRawData.zip
+      format: zip
+      description: eWell Submissions APM Delimit pinned well archive
+      row_count: null
+      source: https://www.data.bsee.gov/Well/Files/eWellAPMRawData.zip
+      last_refreshed: '2026-11-23'
+      status: draft
+      availability: external
+      known_gaps: External archive. One date for all article well counts.
+      update_frequency: static
+    - name: eWellWARRawData
+      path: data/modules/bsee/series_basis/2026-11-23/eWellWARRawData.zip
+      format: zip
+      description: eWell Submissions WAR Delimit pinned well archive
+      row_count: null
+      source: https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip
+      last_refreshed: '2026-11-23'
+      status: draft
+      availability: external
+      known_gaps: External archive. One date for all article well counts.
+      update_frequency: static
+    - name: 2023 FldMoPro
+      path: data/modules/bsee/fieldreserves/2023 FldMoPro.zip
+      format: zip
+      description: Monthly field production
+      row_count: null
+      source: https://www.data.boem.gov/FieldReserves/Files/2023%20FldMoPro.zip
+      last_refreshed: '2026-10-12'
+      status: draft
+      availability: external
+      known_gaps: External. See FIELDRESERVES.md for decoder limits.
+      update_frequency: annual
+      license: Not stated by source
+      article_series: Lower Tertiary
+    - name: 2023 Hist
+      path: data/modules/bsee/fieldreserves/2023 Hist.zip
+      format: zip
+      description: Annual field history
+      row_count: 42044
+      source: https://www.data.boem.gov/FieldReserves/Files/2023%20Hist.zip
+      last_refreshed: '2026-10-12'
+      status: draft
+      availability: external
+      known_gaps: External. See FIELDRESERVES.md for decoder limits.
+      update_frequency: annual
+      license: Not stated by source
+      article_series: Lower Tertiary
+    - name: mastproddelimit
+      path: data/modules/bsee/fieldreserves/mastproddelimit.zip
+      format: zip
+      description: Field and lease master
+      row_count: 4044
+      source: https://www.data.boem.gov/FieldReserves/Files/mastproddelimit.zip
+      last_refreshed: '2026-10-12'
+      status: draft
+      availability: external
+      known_gaps: External. See FIELDRESERVES.md for decoder limits.
+      update_frequency: annual
+      license: Not stated by source
+      article_series: Lower Tertiary
+    - name: appendbdelimit
+      path: data/modules/bsee/fieldreserves/appendbdelimit.zip
+      format: zip
+      description: Appendix B lease index
+      row_count: null
+      source: https://www.data.boem.gov/FieldReserves/Files/appendbdelimit.zip
+      last_refreshed: '2026-10-12'
+      status: draft
+      availability: external
+      known_gaps: External. See FIELDRESERVES.md for decoder limits.
+      update_frequency: annual
+      license: Not stated by source
+      article_series: Lower Tertiary
+    - name: well_samples
+      path: data/modules/bsee/pub61121024711-manifest.yml
+      format: yml
+      description: Well sample archive for 46 wells
+      row_count: 46
+      source: https://www.data.bsee.gov/Main/RawData.aspx
+      last_refreshed: '2026-11-23'
+      status: draft
+      availability: external
+      known_gaps: Manifest only. Count is wells across four fields.
+      update_frequency: static
+    - name: unmatched
+      path: data/modules/bsee/borehole_status/unmatched.csv
+      format: csv
+      description: Unmatched boreholes
+      row_count: 55328
+      source: borehole_status/source_manifest.json and borehole_status/unmatched_summary.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Count from the retained status summaries.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: unmatched_by_lease
+      path: data/modules/bsee/borehole_status/unmatched_by_lease.json
+      format: json
+      description: Unmatched lease groups
+      row_count: 8302
+      source: borehole_status/source_manifest.json and borehole_status/unmatched_summary.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Count from the retained status summaries.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: 5010delimit
+      path: data/modules/bsee/borehole_status/5010delimit.zip
+      format: zip
+      description: Borehole status source
+      row_count: 55596
+      source: borehole_status/source_manifest.json and borehole_status/summary.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Count from the retained status summaries.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_borehole_status.py
+    - name: lsetapefixed
+      path: data/modules/bsee/leases/lsetapefixed.zip
+      format: zip
+      description: Lease records
+      row_count: 31721
+      source: leases/source_manifest.json and leases/extract_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Raw package external. Only selected leases retained.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: lseowndelimit
+      path: data/modules/bsee/leases/lseowndelimit.zip
+      format: zip
+      description: Lease owner records
+      row_count: 240678
+      source: leases/source_manifest.json and leases/extract_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Raw package external. Only selected leases retained.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: lseownddelimit
+      path: data/modules/bsee/leases/lseownddelimit.zip
+      format: zip
+      description: Lease operator records
+      row_count: 256619
+      source: leases/source_manifest.json and leases/extract_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Raw package external. Only selected leases retained.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: compalldelimit
+      path: data/modules/bsee/leases/compalldelimit.zip
+      format: zip
+      description: Company records
+      row_count: 5555
+      source: leases/source_manifest.json and leases/extract_manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: external
+      known_gaps: Raw package external. Only selected leases retained.
+      article_series: Lower Tertiary
+      owner_job: scripts/bsee/fetch_leases.py
+    - name: 2024chronozones
+      path: data/modules/bsee/atlas/2024/2024chronozones.csv
+      format: csv
+      description: Chronozone lookup
+      row_count: 50
+      source: atlas/2024/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 2024 edition. The lookup alone cannot attribute sands to fields.
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      update_frequency: annual
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: 2024plays
+      path: data/modules/bsee/atlas/2024/2024plays.csv
+      format: csv
+      description: Play names and numbers
+      row_count: 119
+      source: atlas/2024/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 2024 edition. The lookup alone cannot attribute sands to fields.
+      license: No explicit reuse licence on download page
+      article_series: Lower Tertiary
+      update_frequency: annual
+      owner_job: scripts/bsee/fetch_sands_atlas.py
+    - name: lease_depths
+      path: data/modules/bsee/borehole_status/lease_depths.json
+      format: json
+      description: Water depths by lease
+      row_count: 20
+      source: reports/lower_tertiary/lifecycle/_explorer.json
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Retained lease values only. See the source revision in the file.
+      records_key: water_depth_ft
+    legacy_source: https://www.data.bsee.gov/Main/RawData.aspx
+  cost:
+    module: cost
+    owner_job: Project cost review
+    article_series: Megaprojects
+    update_frequency: quarterly
+    license: Mixed publisher terms. No blanket reuse licence.
+    datasets:
+    - name: abex_observations
+      path: data/modules/cost/curated/abex_observations.csv
+      format: csv
+      description: Abandonment costs and estimates
+      row_count: 2200
+      source: SOURCE_URL
+      last_refreshed: '2026-12-14'
+      status: draft
+      availability: tracked
+      known_gaps: Selective public disclosures. Coverage varies by project.
+      update_frequency: monthly
+      owner_job: scripts/cost/refresh_abex.py
+    - name: award_asset_links
+      path: data/modules/cost/curated/award_asset_links.csv
+      format: csv
+      description: Awards linked to required assets
+      row_count: 2
+      source: SOURCE_URL
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: contract_awards
+      path: data/modules/cost/curated/contract_awards.csv
+      format: csv
+      description: Offshore contract awards
+      row_count: 110
+      source: SOURCE_URL
+      last_refreshed: '2026-07-15'
+      status: draft
+      availability: tracked
+      known_gaps: Selective public disclosures. Coverage varies by project.
+      owner_job: scripts/cost/build_award_registry.py
+    - name: cost_award_identity
+      path: data/modules/cost/curated/cost_award_identity.csv
+      format: csv
+      description: Award identity map
+      row_count: 2
+      source: SOURCE_TABLE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: cost_component_timeseries
+      path: data/modules/cost/curated/cost_component_timeseries.csv
+      format: csv
+      description: Rates, indices and component prices
+      row_count: 407
+      source: SOURCE_URL
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Monthly index refresh. Check older rates separately before use.
+      owner_job: cost_reference_refresh (indices) and scripts/cost/seed_cost_timeseries.py
+    - name: cost_event_identity
+      path: data/modules/cost/curated/cost_event_identity.csv
+      format: csv
+      description: Event identity map
+      row_count: 5
+      source: SOURCE_TABLE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: cost_project_identity
+      path: data/modules/cost/curated/cost_project_identity.csv
+      format: csv
+      description: Project identity map
+      row_count: 1
+      source: SOURCE_TABLE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: cost_requirement_identity
+      path: data/modules/cost/curated/cost_requirement_identity.csv
+      format: csv
+      description: Requirement identity map
+      row_count: 8
+      source: SOURCE_TABLE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: cost_revision_trail_qualifiers
+      path: data/modules/cost/curated/cost_revision_trail_qualifiers.csv
+      format: csv
+      description: Evidence qualifiers on revised costs
+      row_count: 16
+      source: EVIDENCE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: cost_revision_trails
+      path: data/modules/cost/curated/cost_revision_trails.csv
+      format: csv
+      description: Cost statements through time
+      row_count: 49
+      source: SOURCE_URL
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Mixed access dates from 2026-07-15. Review older rows.
+      owner_job: scripts/cost/build_cost_revision_trails.py
+    - name: fdas_project_cost_crosswalk
+      path: data/modules/cost/curated/fdas_project_cost_crosswalk.csv
+      format: csv
+      description: FDAS project links
+      row_count: 23
+      source: SOURCE_PROVENANCE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: project_asset_requirements
+      path: data/modules/cost/curated/project_asset_requirements.csv
+      format: csv
+      description: Asset requirements by project
+      row_count: 8
+      source: SOURCE_URL
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: project_cost_statements
+      path: data/modules/cost/curated/project_cost_statements.csv
+      format: csv
+      description: Published project estimates
+      row_count: 19
+      source: SOURCE_URL
+      last_refreshed: '2026-07-15'
+      status: draft
+      availability: tracked
+      known_gaps: Selective public disclosures. Coverage varies by project.
+      owner_job: scripts/cost/build_award_registry.py
+    - name: project_field_crosswalk
+      path: data/modules/cost/curated/project_field_crosswalk.csv
+      format: csv
+      description: Project to field matches
+      row_count: 268
+      source: curated/project_field_crosswalk.manifest.json
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Includes unmatched and low-confidence links.
+      owner_job: scripts/cost/validate_project_field_crosswalk.py
+    - name: sanctioned_project_cost_years
+      path: data/modules/cost/curated/sanctioned_project_cost_years.csv
+      format: csv
+      description: Statement year for selected cost figures
+      row_count: 10
+      source: SOURCE_URL
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Derived evidence. No independent refresh date.
+    - name: sanctioned_projects
+      path: data/modules/cost/curated/sanctioned_projects.csv
+      format: csv
+      description: Sanction costs and scope
+      row_count: 80
+      source: SOURCE_URL
+      last_refreshed: '2026-07-15'
+      status: draft
+      availability: tracked
+      known_gaps: The source note describes 40 projects. Reconcile the 80 rows and overlapping lists before aggregation.
+    - name: sanctioned_projects_2026
+      path: data/modules/cost/curated/sanctioned_projects_2026.csv
+      format: csv
+      description: Sanction project reference series
+      row_count: 83
+      source: SOURCE_URL
+      last_refreshed: '2026-07-15'
+      status: draft
+      availability: tracked
+      known_gaps: Overlapping project lists. Reconcile scope and older citations before aggregation.
+    - name: americas-2016-2026
+      path: data/modules/cost/staging/americas-2016-2026.csv
+      format: csv
+      description: Americas project candidates from 2016 to 2026
+      row_count: 33
+      source: SOURCE_URL
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Staging only. May overlap sanctions.
+    - name: asia-pacific-caspian-2016-2026
+      path: data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv
+      format: csv
+      description: Asia Pacific and Caspian project candidates from 2016 to 2026
+      row_count: 43
+      source: SOURCE_URL
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Staging only. May overlap sanctions.
+    - name: europe-2016-2026
+      path: data/modules/cost/staging/europe-2016-2026.csv
+      format: csv
+      description: Europe project candidates from 2016 to 2026
+      row_count: 66
+      source: SOURCE_URL
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Staging only. May overlap sanctions.
+    - name: megaprojects_lng_export_terminals
+      path: data/modules/cost/curated/megaprojects_lng_export_terminals.csv
+      format: csv
+      description: LNG export phases and proposals
+      row_count: 66
+      source: curated/megaprojects_lng_export_terminals_sources.csv
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Includes targets and proposals. Check investment status and scope by phase.
+      owner_job: Megaprojects reference tables
+    - name: megaprojects_lng_export_terminals_sources
+      path: data/modules/cost/curated/megaprojects_lng_export_terminals_sources.csv
+      format: csv
+      description: Evidence for LNG export phases and proposals
+      row_count: 230
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Includes targets and proposals. Check investment status and scope by phase.
+      owner_job: Megaprojects reference tables
+    - name: data_center_load_statements
+      path: data/modules/cost/curated/data_center_load_statements.csv
+      format: csv
+      description: Capacity statements with their original scope
+      row_count: 10
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Some figures apply to only part of a campus. Reuse rights for quoted text are not established.
+    - name: megaprojects_data_center_campuses
+      path: data/modules/cost/curated/megaprojects_data_center_campuses.csv
+      format: csv
+      description: Large announced campuses since 2020
+      row_count: 108
+      source: curated/megaprojects_data_center_campuses_sources.csv
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.
+      owner_job: Megaprojects reference tables
+    - name: megaprojects_data_center_campuses_sources
+      path: data/modules/cost/curated/megaprojects_data_center_campuses_sources.csv
+      format: csv
+      description: Evidence for large announced campuses since 2020
+      row_count: 372
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.
+      owner_job: Megaprojects reference tables
+    - name: ai_campus_economics_inputs
+      path: data/modules/cost/curated/ai_campus_economics_inputs.csv
+      format: csv
+      description: Sourced inputs, assumptions and derived values for campus scenarios
+      row_count: 25
+      source: curated/ai_campus_economics_sources.csv
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_campus_economics_sources
+      path: data/modules/cost/curated/ai_campus_economics_sources.csv
+      format: csv
+      description: Evidence for campus scenarios
+      row_count: 9
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_campus_operator_cases
+      path: data/modules/cost/curated/ai_campus_operator_cases.csv
+      format: csv
+      description: Modeled campus cases by contract and capital assumption
+      row_count: 14
+      source: curated/AI_CAMPUS_ECONOMICS.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Scenario outputs depend on the capital and term assumptions.
+    - name: ai_compute_contracts
+      path: data/modules/cost/curated/ai_compute_contracts.csv
+      format: csv
+      description: Compute contract terms by disclosure
+      row_count: 8
+      source: curated/ai_compute_contracts_sources.csv
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_compute_contracts_sources
+      path: data/modules/cost/curated/ai_compute_contracts_sources.csv
+      format: csv
+      description: Evidence for compute contract terms
+      row_count: 5
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_data_center_lead_times
+      path: data/modules/cost/curated/ai_data_center_lead_times.csv
+      format: csv
+      description: Data center supply lead times by item and observation date
+      row_count: 8
+      source: curated/ai_data_center_lead_times_sources.csv
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_data_center_lead_times_sources
+      path: data/modules/cost/curated/ai_data_center_lead_times_sources.csv
+      format: csv
+      description: Evidence for data center supply lead times
+      row_count: 4
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_it_equipment_prices
+      path: data/modules/cost/curated/ai_it_equipment_prices.csv
+      format: csv
+      description: IT equipment observations by configuration
+      row_count: 6
+      source: curated/ai_it_equipment_prices_sources.csv
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: ai_it_equipment_prices_sources
+      path: data/modules/cost/curated/ai_it_equipment_prices_sources.csv
+      format: csv
+      description: Evidence for IT equipment observations
+      row_count: 2
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: field_opex_observations
+      path: data/modules/cost/curated/field_opex_observations.csv
+      format: csv
+      description: Field operating expenses by period and scope
+      row_count: 8
+      source: SOURCE_URL and ACCESSED_DATE
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: lng_operating_plants
+      path: data/modules/cost/curated/lng_operating_plants.csv
+      format: csv
+      description: Operating LNG facilities and coordinates
+      row_count: 54
+      source: CAP_SOURCE_URL and COORD_SOURCE_URL
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: lng_pre_fid_projects
+      path: data/modules/cost/curated/lng_pre_fid_projects.csv
+      format: csv
+      description: LNG projects before an investment decision
+      row_count: 20
+      source: SOURCE_URL and ACCESSED_DATE
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: lng_trade_observations
+      path: data/modules/cost/curated/lng_trade_observations.csv
+      format: csv
+      description: LNG trade observations by period
+      row_count: 126
+      source: curated/lng_trade_sources.csv
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: lng_trade_sources
+      path: data/modules/cost/curated/lng_trade_sources.csv
+      format: csv
+      description: Evidence for LNG trade observations
+      row_count: 22
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: megaprojects_lng_sites
+      path: data/modules/cost/curated/megaprojects_lng_sites.csv
+      format: csv
+      description: LNG project sites and coordinates
+      row_count: 66
+      source: SOURCE_URL and ACCESSED_DATE
+      last_refreshed: '2026-12-17'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: unit_rates
+      path: data/modules/cost/curated/unit_rates.csv
+      format: csv
+      description: Published unit rates with conversion bases
+      row_count: 32
+      source: SOURCE_URL and ACCESSED_DATE
+      last_refreshed: '2026-07-15'
+      status: draft
+      availability: tracked
+      known_gaps: Selected disclosures only. Check the observation date and scope before comparing records.
+    - name: africa-middle-east-2016-2026
+      path: data/modules/cost/staging/africa-middle-east-2016-2026.csv
+      format: csv
+      description: Africa and Middle East project candidates
+      row_count: 41
+      source: SOURCE_URL and ACCESSED_DATE
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Staging candidates require review before inclusion in project totals.
+  eia:
+    module: eia
+    owner_job: Weekly series refresh
+    article_series: US energy supply
+    update_frequency: weekly
+    license: US Government public domain. See weekly/_metadata.json for attribution.
+    datasets:
+    - name: gas_storage_weekly
+      path: data/modules/eia/weekly/gas_storage_weekly.csv
+      format: csv
+      description: Weekly gas storage series
+      row_count: 885
+      source: https://www.eia.gov/opendata/bulk/NG.zip
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected weekly series. Blanks indicate missing observations.
+    - name: petroleum_weekly
+      path: data/modules/eia/weekly/petroleum_weekly.csv
+      format: csv
+      description: Weekly petroleum series
+      row_count: 2307
+      source: https://www.eia.gov/opendata/bulk/PET.zip
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Selected weekly series. Blanks indicate missing observations.
+  facility_specs:
+    module: facility_specs
+    owner_job: Facility reference review
+    article_series: Offshore system
+    update_frequency: on_demand
+    license: Unverified
+    datasets:
+    - name: mooring_facility_matrix
+      path: data/modules/facility_specs/curated/mooring_facility_matrix.csv
+      format: csv
+      description: Mooring feasibility by facility type
+      row_count: 21
+      source: README.md, retained matrix
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Generic matrix only. Original source unverified.
+    - name: fpso_basic_info
+      path: data/modules/facility_specs/curated/fpso_basic_info.csv
+      format: csv
+      description: Fpso basic info
+      row_count: null
+      source: curated/fpso_basic_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: fpso_riser_info
+      path: data/modules/facility_specs/curated/fpso_riser_info.csv
+      format: csv
+      description: Fpso riser info
+      row_count: null
+      source: curated/fpso_riser_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: semisub_basic_info
+      path: data/modules/facility_specs/curated/semisub_basic_info.csv
+      format: csv
+      description: Semisub basic info
+      row_count: null
+      source: curated/semisub_basic_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: semisub_riser_info
+      path: data/modules/facility_specs/curated/semisub_riser_info.csv
+      format: csv
+      description: Semisub riser info
+      row_count: null
+      source: curated/semisub_riser_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: spar_basic_info
+      path: data/modules/facility_specs/curated/spar_basic_info.csv
+      format: csv
+      description: Spar basic info
+      row_count: null
+      source: curated/spar_basic_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: spar_riser_info
+      path: data/modules/facility_specs/curated/spar_riser_info.csv
+      format: csv
+      description: Spar riser info
+      row_count: null
+      source: curated/spar_riser_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+    - name: tlp_basic_info
+      path: data/modules/facility_specs/curated/tlp_basic_info.csv
+      format: csv
+      description: Tlp basic info
+      row_count: null
+      source: curated/tlp_basic_info.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+  fdas:
+    module: fdas
+    owner_job: FDAS data review
+    article_series: Lower Tertiary
+    update_frequency: quarterly
+    license: Unverified
+    datasets: []
+    legacy_source: Historical FDAS inventory. The enhanced well sample was withdrawn.
+  fields_international:
+    module: fields_international
+    owner_job: International field review
+    article_series: International fields
+    update_frequency: annual
+    license: Global Energy Monitor CC BY 4.0 for tracker contributions only. See DATA_DICTIONARY.md.
+    datasets:
+    - name: fields
+      path: data/modules/fields_international/curated/fields.csv
+      format: csv
+      description: Selected fields, clusters, complexes and projects
+      row_count: 73
+      source: source_url, gem_url and accessed_on
+      last_refreshed: '2026-12-16'
+      status: draft
+      availability: tracked
+      known_gaps: Projects may include separately listed fields.
+  frontier_basins:
+    module: frontier_basins
+    owner_job: scripts/build_frontier_basins_db.py
+    article_series: Frontier deepwater
+    update_frequency: quarterly
+    license: Unverified
+    datasets:
+    - name: frontier_discoveries
+      path: data/modules/frontier_basins/curated/frontier_discoveries.csv
+      format: csv
+      description: Discoveries, water depths and resource estimates
+      row_count: 51
+      source: DATA_SOURCE_URL
+      last_refreshed: '2026-06-26'
+      status: draft
+      availability: tracked
+      known_gaps: Guyana, Suriname and Namibia only. No row access dates.
+      license: Operator and press sources. Terms unverified.
+  hse:
+    module: hse
+    owner_job: Offshore evidence review
+    article_series: Offshore safety
+    update_frequency: monthly
+    license: Mixed publisher terms. No blanket reuse licence.
+    datasets:
+    - name: source_inventory
+      path: data/modules/hse/source_inventory.yml
+      format: yml
+      description: Safety sources and access decisions
+      row_count: 38
+      source: sources[].url
+      last_refreshed: '2026-11-12'
+      status: draft
+      availability: tracked
+      known_gaps: Includes blocked and link-only sources. Check dates vary by source.
+      records_key: sources
+      owner_job: hse_sources_refresh
+    - name: pilot
+      path: data/modules/hse/offshore/pilot.json
+      format: json
+      description: Pilot event
+      row_count: 1
+      source: sources[].url
+      last_refreshed: '2026-10-17'
+      status: draft
+      availability: tracked
+      known_gaps: Pilot review incomplete. Bulk intake closed.
+      records_key: events
+    - name: sample
+      path: data/modules/hse/offshore/sample.json
+      format: json
+      description: Sample events
+      row_count: 6
+      source: sources[].url
+      last_refreshed: '2026-10-17'
+      status: draft
+      availability: tracked
+      known_gaps: Pilot review incomplete. Bulk intake closed.
+      records_key: events
+    - name: candidate_links
+      path: data/modules/hse/offshore/candidate_links.json
+      format: json
+      description: Candidate event links
+      row_count: 50
+      source: offshore/source_registry.json
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Pilot review incomplete. Bulk intake closed.
+      records_key: events
+    - name: source_registry
+      path: data/modules/hse/offshore/source_registry.json
+      format: json
+      description: Authorities and terms
+      row_count: 11
+      source: sources[].url
+      last_refreshed: '2026-10-17'
+      status: draft
+      availability: tracked
+      known_gaps: Several licences or site access conditions remain unverified.
+      records_key: sources
+    - name: bsee_incident_investigations
+      path: data/modules/hse/source_inventory.yml#bsee_incident_investigations
+      format: inventory
+      description: Incident investigation records, district and panel (date, area block, event type, status)
+      row_count: 1987
+      source: https://www.data.bsee.gov/Other/Files/IncInvRawData.zip
+      license: See source_inventory.yml terms for bsee_incident_investigations
+      last_refreshed: '2026-02-16'
+      status: draft
+      availability: external
+      update_frequency: monthly
+      known_gaps: External counts unverified. See held_note for scope and access.
+      owner_job: hse_sources_refresh
+    - name: bsee_incs
+      path: data/modules/hse/source_inventory.yml#bsee_incs
+      format: inventory
+      description: Incidents of non-compliance (INC) by operator, inspections, shut-ins and warnings
+      row_count: 51872
+      source: https://www.data.bsee.gov/Company/Files/INCSRawData.zip
+      license: See source_inventory.yml terms for bsee_incs
+      last_refreshed: '2026-02-16'
+      status: draft
+      availability: external
+      update_frequency: monthly
+      known_gaps: External counts unverified. See held_note for scope and access.
+      owner_job: hse_sources_refresh
+    - name: bsee_incident_statistics
+      path: data/modules/hse/source_inventory.yml#bsee_incident_statistics
+      format: inventory
+      description: Annual offshore incident statistics (fatalities, injuries, fires, spills, loss of well control), yearly workbooks
+      row_count: null
+      source: https://www.bsee.gov/stats-facts/offshore-incident-statistics
+      license: See source_inventory.yml terms for bsee_incident_statistics
+      last_refreshed: null
+      status: draft
+      availability: external
+      update_frequency: monthly
+      known_gaps: External counts unverified. See held_note for scope and access.
+      owner_job: hse_sources_refresh
+    - name: uscg_cgmix
+      path: data/modules/hse/source_inventory.yml#uscg_cgmix
+      format: inventory
+      description: CGMIX incident investigation report search
+      row_count: 15
+      source: https://cgmix.uscg.mil/IIR/IIRSearch.aspx
+      license: See source_inventory.yml terms for uscg_cgmix
+      last_refreshed: null
+      status: draft
+      availability: external
+      update_frequency: on_demand
+      known_gaps: External counts unverified. See held_note for scope and access.
+    - name: uscg_boating_accidents
+      path: data/modules/hse/source_inventory.yml#uscg_boating_accidents
+      format: inventory
+      description: Recreational boating accident reports (BARD), 1995 to 2012
+      row_count: 63340
+      source: https://www.uscgboating.org/statistics/accident_statistics.php
+      license: See source_inventory.yml terms for uscg_boating_accidents
+      last_refreshed: '2025-10-05'
+      status: draft
+      availability: external
+      update_frequency: on_demand
+      known_gaps: External counts unverified. See held_note for scope and access.
+    - name: noaa_incident_news
+      path: data/modules/hse/source_inventory.yml#noaa_incident_news
+      format: inventory
+      description: Oil and chemical spill incident records
+      row_count: 4797
+      source: https://incidentnews.noaa.gov/
+      license: See source_inventory.yml terms for noaa_incident_news
+      last_refreshed: '2025-10-05'
+      status: draft
+      availability: external
+      update_frequency: on_demand
+      known_gaps: External counts unverified. See held_note for scope and access.
+    - name: osha
+      path: data/modules/hse/source_inventory.yml#osha
+      format: inventory
+      description: Inspection, violation and accident records (all industries)
+      row_count: null
+      source: https://enforcedata.dol.gov/views/data_catalogs.php
+      license: See source_inventory.yml terms for osha
+      last_refreshed: '2026-02-16'
+      status: draft
+      availability: external
+      update_frequency: on_demand
+      known_gaps: External counts unverified. See held_note for scope and access.
+    - name: epa_tri
+      path: data/modules/hse/source_inventory.yml#epa_tri
+      format: inventory
+      description: Toxics Release Inventory
+      row_count: 51487
+      source: https://www.epa.gov/toxics-release-inventory-tri-program
+      license: See source_inventory.yml terms for epa_tri
+      last_refreshed: '2026-02-10'
+      status: draft
+      availability: external
+      update_frequency: on_demand
+      known_gaps: External counts unverified. See held_note for scope and access.
+    - name: source_review
+      path: data/modules/hse/offshore/source_review.json
+      format: json
+      description: Event evidence checks
+      row_count: 5
+      source: offshore/sample.json
+      last_refreshed: '2026-10-17'
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: records
+    - name: offshore_equipment_failures
+      path: data/modules/hse/equipment_failures/offshore_equipment_failures.csv
+      format: csv
+      description: Offshore equipment failure reports
+      row_count: 1069
+      source: equipment_failures/manifest.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Coverage follows the reporting authority. Review changes in definitions before combining series.
+    - name: annual_counts
+      path: data/modules/hse/incident_statistics/annual_counts.csv
+      format: csv
+      description: Annual incident counts by category
+      row_count: 200
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Coverage follows the reporting authority. Review changes in definitions before combining series.
+    - name: fatalities
+      path: data/modules/hse/incident_statistics/fatalities.csv
+      format: csv
+      description: Fatalities
+      row_count: 20
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      license: US federal government work. Explicit licence not established.
+    - name: fatalities_json
+      path: data/modules/hse/incident_statistics/fatalities.json
+      format: json
+      description: Fatalities
+      row_count: 20
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      records_key: values
+      license: US federal government work. Explicit licence not established.
+    - name: injuries
+      path: data/modules/hse/incident_statistics/injuries.csv
+      format: csv
+      description: Injuries
+      row_count: 20
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      license: US federal government work. Explicit licence not established.
+    - name: injuries_json
+      path: data/modules/hse/incident_statistics/injuries.json
+      format: json
+      description: Injuries
+      row_count: 20
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      records_key: values
+      license: US federal government work. Explicit licence not established.
+    - name: incidents_by_type
+      path: data/modules/hse/incident_statistics/incidents-by-type.csv
+      format: csv
+      description: Incidents by type
+      row_count: 160
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      license: US federal government work. Explicit licence not established.
+    - name: incidents_by_type_json
+      path: data/modules/hse/incident_statistics/incidents-by-type.json
+      format: json
+      description: Incidents by type
+      row_count: 160
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Partial reporting periods are flagged. Exposure is not established.
+      records_key: values
+      license: US federal government work. Explicit licence not established.
+    - name: incident_quality
+      path: data/modules/hse/incident_statistics/incident-quality.csv
+      format: csv
+      description: Workbook defect counts
+      row_count: 0
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Duplicate identity is not established for workbooks without event keys.
+      license: US federal government work. Explicit licence not established.
+    - name: incident_quality_json
+      path: data/modules/hse/incident_statistics/incident-quality.json
+      format: json
+      description: Workbook defect counts
+      row_count: 0
+      source: incident_statistics/manifest.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Duplicate identity is not established for workbooks without event keys.
+      records_key: defects
+      license: US federal government work. Explicit licence not established.
+    - name: uk_offshore_counts
+      path: data/modules/hse/uk_offshore/annual_counts.csv
+      format: csv
+      description: UK offshore annual counts by category
+      row_count: 100
+      source: uk_offshore/reviewed.json
+      last_refreshed: '2026-12-21'
+      status: draft
+      availability: tracked
+      known_gaps: The final year is provisional.
+      license: Open Government Licence v3.0. See reviewed.json for attribution.
+    - name: uk_offshore_review
+      path: data/modules/hse/uk_offshore/reviewed.json
+      format: json
+      description: UK offshore source and transcription tables
+      row_count: 3
+      source: uk_offshore/reviewed.json
+      last_refreshed: '2026-12-21'
+      status: draft
+      availability: tracked
+      known_gaps: The final year is provisional.
+      records_key: tables
+      license: Open Government Licence v3.0. See reviewed.json for attribution.
+    - name: safety_alert_index
+      path: data/modules/hse/safety_alerts/safety_alert_index.csv
+      format: csv
+      description: Safety alert index with report links
+      row_count: 618
+      source: safety_alerts/manifest.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Coverage follows the reporting authority. Review changes in definitions before combining series.
+    legacy_source: source_inventory.yml (OSHA and EPA TRI)
+  lng_terminals:
+    module: lng_terminals
+    owner_job: Terminal inventory review (lng_terminals_refresh disabled)
+    article_series: Megaprojects
+    update_frequency: quarterly
+    license: Unverified
+    datasets: []
+    legacy_source: Terminal seed, see data/catalog/source-registry.yml lng_terminals
+  marine_safety:
+    module: marine_safety
+    owner_job: Marine incident review
+    article_series: Offshore safety
+    update_frequency: quarterly
+    license: Unverified
+    datasets:
+    - name: data_gov_maritime_search
+      path: data/modules/marine_safety/raw/data_gov_maritime_search.json
+      format: json
+      description: Maritime dataset search hits
+      row_count: 4
+      source: https://catalog.data.gov
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Discovery metadata only.
+      records_key: result.results
+    - name: data_gov_osha_search
+      path: data/modules/marine_safety/raw/data_gov_osha_search.json
+      format: json
+      description: OSHA dataset search hits
+      row_count: 2
+      source: https://catalog.data.gov
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Discovery metadata only.
+      records_key: result.results
+    - name: data_gov_pipeline_search
+      path: data/modules/marine_safety/raw/data_gov_pipeline_search.json
+      format: json
+      description: Pipeline dataset search hits
+      row_count: 20
+      source: https://catalog.data.gov
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Discovery metadata only.
+      records_key: result.results
+    - name: bsee_data_dataset
+      path: data/modules/marine_safety/raw/bsee_offshore/bsee_data_dataset.json
+      format: json
+      description: Agency search response
+      row_count: null
+      source: raw/bsee_offshore/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: HTML saved as JSON. No verified rows.
+    - name: bsee_data_package_search_q=incidents
+      path: data/modules/marine_safety/raw/bsee_offshore/bsee_data_package_search_q=incidents.json
+      format: json
+      description: Agency search response
+      row_count: null
+      source: raw/bsee_offshore/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: HTML saved as JSON. No verified rows.
+    - name: OSHA_Maritime_Inspections
+      path: data/modules/marine_safety/raw/osha_maritime/OSHA_Maritime_Inspections.json
+      format: json
+      description: Agency search response
+      row_count: null
+      source: raw/osha_maritime/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: HTML saved as JSON. No verified rows.
+    - name: test_scrape_2024
+      path: data/modules/marine_safety/raw/uscg/test_scrape_2024.json
+      format: json
+      description: Coast Guard scraper test
+      row_count: 0
+      source: Coast Guard test scrape. Original URL unknown.
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Empty test.
+    - name: imo_gisis_collated
+      path: data/modules/marine_safety/raw/imo_gisis/imo_gisis_collated.csv
+      format: csv
+      description: IMO casualty references
+      row_count: 13160
+      source: raw/imo_gisis/collation_summary.json
+      last_refreshed: '2025-10-11'
+      status: draft
+      availability: external
+      known_gaps: External collation. Access restrictions apply.
+    - name: download_log
+      path: data/modules/marine_safety/raw/download_log.json
+      format: json
+      description: Download attempts
+      row_count: 18
+      source: source
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+    - name: collation_summary
+      path: data/modules/marine_safety/raw/imo_gisis/collation_summary.json
+      format: json
+      description: Collation inputs
+      row_count: 6
+      source: raw/imo_gisis/DATA_SUMMARY.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: file_statistics
+    - name: download_summary
+      path: data/modules/marine_safety/raw/imo_gisis/download_summary.json
+      format: json
+      description: IMO download attempts
+      row_count: 8
+      source: raw/imo_gisis/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: results
+    - name: acquisition_manifest
+      path: data/modules/marine_safety/raw/uscg_misle/acquisition_manifest.json
+      format: json
+      description: MISLE download attempts
+      row_count: 3
+      source: urls_attempted
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: urls_attempted
+    - name: marine_incident_snapshot
+      path: data/modules/marine_safety/mcp/marine_incident_snapshot.csv
+      format: csv
+      description: Marine incident snapshot
+      row_count: 9042
+      source: mcp/marine_incident_snapshot.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Limited to the years and incident records covered by the snapshot.
+      license: Open Government Licence v3.0
+    - name: marine_incident_snapshot_metadata
+      path: data/modules/marine_safety/mcp/marine_incident_snapshot.json
+      format: json
+      description: Marine incident snapshot sources and checksums
+      row_count: null
+      source: https://maps.dft.gov.uk/maib-data-portal/csv-files/occurrences.csv
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Limited to the years and incident records covered by the snapshot.
+      license: Open Government Licence v3.0
+    - name: synthetic_fatality_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv
+      format: csv
+      description: Synthetic fatality incidents
+      row_count: 20
+      source: synthetic/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Invented examples for demonstrations. Exclude from incident evidence and counts.
+      update_frequency: static
+    - name: synthetic_foundering_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv
+      format: csv
+      description: Synthetic foundering incidents
+      row_count: 15
+      source: synthetic/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Invented examples for demonstrations. Exclude from incident evidence and counts.
+      update_frequency: static
+    - name: synthetic_hatch_incidents
+      path: data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv
+      format: csv
+      description: Synthetic hatch incidents
+      row_count: 30
+      source: synthetic/README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Invented examples for demonstrations. Exclude from incident evidence and counts.
+      update_frequency: static
+  metocean:
+    module: metocean
+    owner_job: Buoy archive refresh
+    article_series: Offshore weather windows
+    update_frequency: annual
+    license: NOAA public data subject to file terms
+    datasets:
+    - name: first_set
+      path: data/modules/metocean/first_set.json
+      format: json
+      description: Selected station coordinates and coverage
+      row_count: 4
+      source: stations[].coordinates_source
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Four stations through 2025.
+      records_key: stations
+    - name: first_set_percentiles
+      path: data/modules/metocean/first_set_percentiles.csv
+      format: csv
+      description: Wave height and period percentiles
+      row_count: 56
+      source: first_set_manifest.json
+      last_refreshed: '2026-10-14'
+      status: draft
+      availability: tracked
+      known_gaps: Four stations through 2025. Alternative reductions.
+    - name: first_set_unique_timestamp_percentiles
+      path: data/modules/metocean/first_set_unique_timestamp_percentiles.csv
+      format: csv
+      description: Percentiles after timestamp deduplication
+      row_count: 56
+      source: first_set_manifest.json
+      last_refreshed: '2026-10-14'
+      status: draft
+      availability: tracked
+      known_gaps: Four stations through 2025. Alternative reductions.
+    - name: api_rp2met_gom_extremes_by_region
+      path: data/modules/metocean/table_sources.json#/tables/api_rp2met_gom_extremes_by_region.csv
+      format: csv
+      description: GoM hurricane extremes by sub-region and return period
+      row_count: null
+      source: table_sources.json#/tables/api_rp2met_gom_extremes_by_region.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: api_rp2met_hurricane_gom_extremes
+      path: data/modules/metocean/table_sources.json#/tables/api_rp2met_hurricane_gom_extremes.csv
+      format: csv
+      description: Hurricane extremes by return period
+      row_count: null
+      source: table_sources.json#/tables/api_rp2met_hurricane_gom_extremes.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: api_rp2met_us_zone_100yr_waves
+      path: data/modules/metocean/table_sources.json#/tables/api_rp2met_us_zone_100yr_waves.csv
+      format: csv
+      description: Extreme waves, currents and storm tide by offshore zone
+      row_count: null
+      source: table_sources.json#/tables/api_rp2met_us_zone_100yr_waves.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: api_rp2met_us_zone_100yr_winds
+      path: data/modules/metocean/table_sources.json#/tables/api_rp2met_us_zone_100yr_winds.csv
+      format: csv
+      description: Extreme winds by offshore zone
+      row_count: null
+      source: table_sources.json#/tables/api_rp2met_us_zone_100yr_winds.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: marine_growth_terminal_thickness
+      path: data/modules/metocean/table_sources.json#/tables/marine_growth_terminal_thickness.csv
+      format: csv
+      description: Terminal marine-growth thickness by depth band
+      row_count: null
+      source: table_sources.json#/tables/marine_growth_terminal_thickness.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: metocean_hs_tp_occurrence
+      path: data/modules/metocean/table_sources.json#/tables/metocean_hs_tp_occurrence.csv
+      format: csv
+      description: Joint wave-height and peak-period occurrence
+      row_count: null
+      source: table_sources.json#/tables/metocean_hs_tp_occurrence.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: metocean_regional_extremes
+      path: data/modules/metocean/table_sources.json#/tables/metocean_regional_extremes.csv
+      format: csv
+      description: Regional metocean extremes by parameter and return period
+      row_count: null
+      source: table_sources.json#/tables/metocean_regional_extremes.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: metocean_temperature_ranges
+      path: data/modules/metocean/table_sources.json#/tables/metocean_temperature_ranges.csv
+      format: csv
+      description: Air and sea temperature ranges by area
+      row_count: null
+      source: table_sources.json#/tables/metocean_temperature_ranges.csv
+      last_refreshed: null
+      status: draft
+      availability: external
+      known_gaps: Edition and table locator unverified.
+      license: User-supplied licensed copy required
+      update_frequency: on_demand
+    - name: table_sources
+      path: data/modules/metocean/table_sources.json
+      format: json
+      description: External table source audit
+      row_count: 8
+      source: README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: tables
+  offshore_assets:
+    module: offshore_assets
+    owner_job: scripts/field_development/build_lt_reserves_discovery.py
+    article_series: Lower Tertiary
+    update_frequency: annual
+    license: Mixed publisher terms. No blanket reuse licence.
+    datasets:
+    - name: lt_reserves_discovery
+      path: data/modules/offshore_assets/curated/lt_reserves_discovery.csv
+      format: csv
+      description: Reserves and discovery dates by development
+      row_count: 11
+      source: SOURCE_URL and DATES_SOURCE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: 2024 reserves vintage. Unbooked fields retained.
+    - name: lt_reserves_discrepancies
+      path: data/modules/offshore_assets/curated/lt_reserves_discrepancies.csv
+      format: csv
+      description: Differences above 20 percent
+      row_count: 3
+      source: curated/LT_RESERVES_DISCOVERY.md
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Comparison restricted to disclosed estimates.
+    - name: support_fleet
+      path: data/modules/offshore_assets/curated/support_fleet.csv
+      format: csv
+      description: Named support and installation vessels and helicopter model counts
+      row_count: 30
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-16'
+      status: curated
+      availability: tracked
+      known_gaps: Selected hulls. Aircraft totals include all missions. Historical ratings.
+      owner_job: Fleet specification review
+      article_series: Offshore system
+      update_frequency: quarterly
+      license: Public facts and links only. No licence to reproduce source documents is asserted.
+    - name: country_centroids
+      path: data/modules/offshore_assets/curated/country_centroids.csv
+      format: csv
+      description: Country centroids
+      row_count: null
+      source: curated/country_centroids.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: coverage_summary
+      path: data/modules/offshore_assets/curated/coverage_summary.csv
+      format: csv
+      description: Coverage summary
+      row_count: null
+      source: curated/coverage_summary.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: drilling_rigs
+      path: data/modules/offshore_assets/curated/drilling_rigs.csv
+      format: csv
+      description: Drilling rigs
+      row_count: null
+      source: curated/drilling_rigs.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: fields
+      path: data/modules/offshore_assets/curated/fields.csv
+      format: csv
+      description: Fields
+      row_count: null
+      source: curated/fields.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: host_facilities
+      path: data/modules/offshore_assets/curated/host_facilities.csv
+      format: csv
+      description: Host facilities
+      row_count: null
+      source: curated/host_facilities.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: jackups
+      path: data/modules/offshore_assets/curated/jackups.csv
+      format: csv
+      description: Jackups
+      row_count: null
+      source: curated/jackups.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: production_facilities
+      path: data/modules/offshore_assets/curated/production_facilities.csv
+      format: csv
+      description: Production facilities
+      row_count: null
+      source: curated/production_facilities.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: bsee_field_crosswalk
+      path: data/modules/offshore_assets/curated/bsee_field_crosswalk.csv
+      format: csv
+      description: Bsee field crosswalk
+      row_count: null
+      source: curated/bsee_field_crosswalk.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: subseaiq_hosts
+      path: data/modules/offshore_assets/curated/subseaiq_hosts.csv
+      format: csv
+      description: Subseaiq hosts
+      row_count: null
+      source: curated/subseaiq_hosts.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+    - name: subseaiq_bsee_block_crosswalk
+      path: data/modules/offshore_assets/curated/subseaiq_bsee_block_crosswalk.csv
+      format: csv
+      description: Subseaiq bsee block crosswalk
+      row_count: null
+      source: curated/subseaiq_bsee_block_crosswalk.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
+  offshore_value_chain:
+    module: offshore_value_chain
+    owner_job: Offshore value chain review
+    article_series: Offshore system
+    update_frequency: annual
+    license: Mixed publisher terms. No blanket reuse licence.
+    datasets:
+    - name: company_financials
+      path: data/modules/offshore_value_chain/curated/company_financials.csv
+      format: csv
+      description: Segment financials by company and year
+      row_count: 159
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: company_metrics
+      path: data/modules/offshore_value_chain/curated/company_metrics.csv
+      format: csv
+      description: Company metrics by period
+      row_count: 23
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: company_reported_production
+      path: data/modules/offshore_value_chain/curated/company_reported_production.csv
+      format: csv
+      description: Company production by year and scope
+      row_count: 110
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: fpso_fleet
+      path: data/modules/offshore_value_chain/curated/fpso_fleet.csv
+      format: csv
+      description: Floating production units by fleet
+      row_count: 77
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: fpso_fleet_counts
+      path: data/modules/offshore_value_chain/curated/fpso_fleet_counts.csv
+      format: csv
+      description: Reported floating production fleet totals
+      row_count: 14
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: offshore_production_by_operator
+      path: data/modules/offshore_value_chain/curated/offshore_production_by_operator.csv
+      format: csv
+      description: Regional offshore production by operator and year
+      row_count: 323
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: sbm_offshore_fleet
+      path: data/modules/offshore_value_chain/curated/sbm_offshore_fleet.csv
+      format: csv
+      description: Floating units in the annual fleet report
+      row_count: 22
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: support_fleet_counts
+      path: data/modules/offshore_value_chain/curated/support_fleet_counts.csv
+      format: csv
+      description: Reported and listed support vessel counts
+      row_count: 15
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: support_vessels
+      path: data/modules/offshore_value_chain/curated/support_vessels.csv
+      format: csv
+      description: Individual support vessels
+      row_count: 539
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: world_offshore_production
+      path: data/modules/offshore_value_chain/curated/world_offshore_production.csv
+      format: csv
+      description: Global offshore production totals by publisher
+      row_count: 4
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+    - name: world_offshore_search_log
+      path: data/modules/offshore_value_chain/curated/world_offshore_search_log.csv
+      format: csv
+      description: Search coverage for global production series
+      row_count: 11
+      source: SOURCE_URL and ACCESS_DATE
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Selected reports only. Compare like periods, coverage and reporting bases.
+  oil_price:
+    module: oil_price
+    owner_job: Price series refresh
+    article_series: Field economics
+    update_frequency: daily
+    license: Public Data
+    datasets:
+    - name: F000000__3a
+      path: data/modules/oil_price/F000000__3a.xls
+      format: xls
+      description: Annual US crude first purchase price
+      row_count: 125
+      source: EIA F000000__3, Data 1 worksheet
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Legacy workbook. Retrieval date missing.
+      update_frequency: annual
+    - name: F000000__3m
+      path: data/modules/oil_price/F000000__3m.xls
+      format: xls
+      description: Monthly US crude first purchase price
+      row_count: 613
+      source: EIA F000000__3, Data 1 worksheet
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Legacy workbook. Retrieval date missing.
+      update_frequency: monthly
+    - name: us_crude_oil_first_purchase_price
+      path: data/modules/oil_price/us_crude_oil_first_purchase_price.csv
+      format: csv
+      description: US crude oil first purchase series by frequency
+      row_count: 800
+      source: _metadata.json
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Filter annual and monthly observations separately.
+      update_frequency: monthly
+      license: US Government public domain
+  pipeline:
+    module: pipeline
+    owner_job: Pipeline screening review
+    article_series: Offshore pipelines
+    update_frequency: quarterly
+    license: Unverified
+    datasets:
+    - name: api_5l_pipe_schedule
+      path: data/modules/pipeline/api_5l_pipe_schedule.csv
+      format: csv
+      description: Pipe dimension input template
+      row_count: 0
+      source: sources.yml
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Header only. Independent dimensions required.
+      update_frequency: on_demand
+    - name: market_pipe_thickness_loss_dataset
+      path: data/modules/pipeline/raw/kaggle_pipe_thickness_loss/market_pipe_thickness_loss_dataset.csv
+      format: csv
+      description: Pipe thickness loss examples
+      row_count: 1000
+      source: https://www.kaggle.com/datasets/muhammadwaqas023/predictive-maintenance-oil-and-gas-pipeline-data
+      last_refreshed: '2026-05-05'
+      status: draft
+      availability: tracked
+      known_gaps: Toy data only.
+      license: MIT
+      update_frequency: static
+    - name: sample
+      path: data/modules/pipeline/screening/sample.csv
+      format: csv
+      description: Screening sample
+      row_count: 100
+      source: screening/sources.json
+      last_refreshed: '2026-10-15'
+      status: draft
+      availability: tracked
+      known_gaps: Partial screening. Publisher vintage unknown.
+      license: Agency terms in manifest
+    - name: full
+      path: data/modules/pipeline/screening/full.csv
+      format: csv
+      description: Screening results by segment and scenario
+      row_count: 8576
+      source: screening/sources.json
+      last_refreshed: '2026-10-15'
+      status: draft
+      availability: external
+      known_gaps: Partial screening. Publisher vintage unknown.
+      license: Agency terms in manifest
+    - name: sources
+      path: data/modules/pipeline/screening/sources.json
+      format: json
+      description: Regulator and buoy inputs
+      row_count: 317
+      source: screening/manifest.json
+      last_refreshed: '2026-10-15'
+      status: draft
+      availability: tracked
+      known_gaps: Partial screening. Publisher vintage unknown.
+      license: Agency terms in manifest
+    - name: qa
+      path: data/modules/pipeline/screening/qa.json
+      format: json
+      description: Field quality metrics
+      row_count: 47
+      source: screening/manifest.json
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Audit records only.
+      update_frequency: on_demand
+      records_key: by_field
+    - name: defaults
+      path: data/modules/pipeline/screening/defaults.yaml
+      format: yaml
+      description: Screening assumptions by parameter
+      row_count: 21
+      source: Per parameter rationale
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Screening assumptions only.
+      update_frequency: on_demand
+  pipeline_safety:
+    module: pipeline_safety
+    owner_job: Accident archive review
+    article_series: Pipeline safety
+    update_frequency: annual
+    license: US Government Public Domain
+    datasets:
+    - name: database
+      path: data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/database.csv
+      format: csv
+      description: US hazardous liquid accidents
+      row_count: 2795
+      source: https://www.kaggle.com/datasets/usdot/pipeline-accidents
+      last_refreshed: '2026-05-05'
+      status: draft
+      availability: tracked
+      known_gaps: Upstream last updated in 2019.
+      license: CC0-1.0
+    legacy_source: raw/phmsa/extracted/README.md
+  subsea:
+    module: subsea
+    owner_job: Component specification review
+    article_series: Offshore system
+    update_frequency: annual
+    license: Unverified
+    datasets:
+    - name: manifold_suppliers.csv
+      path: data/modules/subsea/curated/manifold_suppliers.csv
+      format: csv
+      description: Manifold supplier capabilities
+      row_count: 10
+      source: DATA_SOURCE_URLS
+      last_refreshed: '2026-06-21'
+      status: draft
+      availability: tracked
+      known_gaps: CSV and Parquet describe the same suppliers.
+    - name: manifold_suppliers.parquet
+      path: data/modules/subsea/curated/manifold_suppliers.parquet
+      format: parquet
+      description: Manifold supplier capabilities
+      row_count: 10
+      source: DATA_SOURCE_URLS
+      last_refreshed: '2026-06-21'
+      status: draft
+      availability: tracked
+      known_gaps: CSV and Parquet describe the same suppliers.
+    - name: mooring_components
+      path: data/modules/subsea/curated/mooring_components.csv
+      format: csv
+      description: Mooring components
+      row_count: 360
+      source: README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Calculated chain properties for screening only.
+    - name: rigid_jumper_specs
+      path: data/modules/subsea/curated/rigid_jumper_specs.csv
+      format: csv
+      description: Rigid jumper specs
+      row_count: 0
+      source: README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Header only. No complete sourced record.
+  vessel_fleet:
+    module: vessel_fleet
+    owner_job: Historical fleet review
+    article_series: Offshore system
+    update_frequency: quarterly
+    license: Unverified
+    datasets: []
+    legacy_source: Historical fleet extracts, upstream terms unverified
+  vessel_hull_models:
+    module: vessel_hull_models
+    owner_job: Geometry inventory review
+    article_series: Offshore system
+    update_frequency: static
+    license: Unverified
+    datasets:
+    - name: sample_rigs
+      path: data/modules/vessel_hull_models/csv/rig_hulls/sample_rigs.csv
+      format: csv
+      description: Rig hull examples
+      row_count: 5
+      source: SOURCE_CITATION
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Sample only.
+    - name: converted_gdf
+      path: data/modules/vessel_hull_models/hulls/converted_gdf
+      format: mesh
+      description: Converted hull meshes
+      row_count: 168
+      source: INVENTORY.md and file paths
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
+    - name: sea_cypress
+      path: data/modules/vessel_hull_models/hulls/sea_cypress.obj
+      format: obj
+      description: Single hull mesh
+      row_count: 1
+      source: INVENTORY.md and file paths
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
+    - name: marine_components
+      path: data/modules/vessel_hull_models/marine_components
+      format: mesh
+      description: Component meshes
+      row_count: 5
+      source: INVENTORY.md and file paths
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
+    - name: provenance
+      path: data/modules/vessel_hull_models/provenance.csv
+      format: csv
+      description: Hull geometry source register
+      row_count: 190
+      source: source_set and source_evidence
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Review each source separately before reusing geometry.
+  wind:
+    module: wind
+    owner_job: Wind data review
+    article_series: Offshore wind
+    update_frequency: annual
+    license: Various Open Data
+    datasets:
+    - name: uswtdbCSV
+      path: data/modules/wind/uswtdbCSV.zip
+      format: zip
+      description: US turbine locations in CSV
+      row_count: 77839
+      source: https://energy.usgs.gov/uswtdb/assets/data/uswtdbCSV.zip
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Release 9.1. Generate map layers from this archive.
+    - name: offshore_wind_farm_foundations
+      path: data/modules/wind/offshore_foundations/offshore_wind_farm_foundations.csv
+      format: csv
+      description: Commissioned fixed and floating farms or phases
+      row_count: 150
+      source: offshore_foundations/sources.csv
+      last_refreshed: '2026-12-16'
+      status: draft
+      availability: tracked
+      known_gaps: 17 countries. Incomplete soil and installation data.
+      license: Mixed publisher terms. No blanket reuse licence.
+      owner_job: Wind foundations review
+    - name: sources
+      path: data/modules/wind/offshore_foundations/sources.csv
+      format: csv
+      description: Foundation evidence register
+      row_count: 263
+      source: url and accessed
+      last_refreshed: '2026-12-16'
+      status: draft
+      availability: tracked
+      known_gaps: 17 countries. Incomplete soil and installation data.
+      license: Mixed publisher terms. No blanket reuse licence.
+      owner_job: Wind foundations review
+    - name: irena_offshore_installed_cost_2010_2024
+      path: data/modules/wind/irena_offshore_installed_cost_2010_2024.csv
+      format: csv
+      description: Annual offshore installed costs on the 2024 basis
+      row_count: 15
+      source: README.md
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: irena_offshore_installed_cost_2010_2025_usd2025
+      path: data/modules/wind/irena_offshore_installed_cost_2010_2025_usd2025.csv
+      format: csv
+      description: Annual offshore installed costs on the 2025 basis
+      row_count: 16
+      source: irena_offshore_installed_cost_2010_2025_usd2025.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: irena_offshore_installed_cost_2010_2025_usd2025_metadata
+      path: data/modules/wind/irena_offshore_installed_cost_2010_2025_usd2025.json
+      format: json
+      description: Sources and column definitions for annual offshore installed costs on the 2025 basis
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_cost_basis_2024usd
+      path: data/modules/wind/offshore_wind_cost_basis_2024usd.csv
+      format: csv
+      description: Offshore cost comparisons on the 2024 basis
+      row_count: 18
+      source: offshore_wind_cost_basis_2024usd.json
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_cost_basis_2024usd_metadata
+      path: data/modules/wind/offshore_wind_cost_basis_2024usd.json
+      format: json
+      description: Sources and column definitions for offshore cost comparisons on the 2024 basis
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_cost_basis_inputs
+      path: data/modules/wind/offshore_wind_cost_basis_inputs.json
+      format: json
+      description: Conversion and citation inputs for the 2024 comparison
+      row_count: null
+      source: README.md
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_limits_2026
+      path: data/modules/wind/offshore_wind_limits_2026.csv
+      format: csv
+      description: Offshore wind constraints by source
+      row_count: 10
+      source: offshore_wind_limits_2026.json
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_limits_2026_metadata
+      path: data/modules/wind/offshore_wind_limits_2026.json
+      format: json
+      description: Sources and column definitions for offshore wind constraints by source
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_policy_events
+      path: data/modules/wind/offshore_wind_policy_events.csv
+      format: csv
+      description: Dated offshore wind policy events
+      row_count: 37
+      source: source_urls
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: offshore_wind_policy_events_metadata
+      path: data/modules/wind/offshore_wind_policy_events.json
+      format: json
+      description: Policy event references and column definitions
+      row_count: 7
+      source: sources
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Source list covers the latest review. See the event table for individual links.
+      records_key: sources
+      license: Terms by source in offshore_wind_policy_events.json.
+    - name: us_wind_capacity_eia_vs_doe_2000_2026
+      path: data/modules/wind/us_wind_capacity_eia_vs_doe_2000_2026.csv
+      format: csv
+      description: US wind capacity by agency and year
+      row_count: 27
+      source: us_wind_capacity_eia_vs_doe_2000_2026.json
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: us_wind_capacity_eia_vs_doe_2000_2026_metadata
+      path: data/modules/wind/us_wind_capacity_eia_vs_doe_2000_2026.json
+      format: json
+      description: Sources and column definitions for uS wind capacity by agency and year
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-20'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: us_wind_capacity_gap_by_year
+      path: data/modules/wind/us_wind_capacity_gap_by_year.csv
+      format: csv
+      description: Annual differences between agency totals
+      row_count: 7
+      source: us_wind_capacity_gap_by_year.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: us_wind_capacity_gap_by_year_metadata
+      path: data/modules/wind/us_wind_capacity_gap_by_year.json
+      format: json
+      description: Sources and column definitions for annual differences between agency totals
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: us_wind_capacity_gap_projects
+      path: data/modules/wind/us_wind_capacity_gap_projects.csv
+      format: csv
+      description: Projects contributing to differences in agency totals
+      row_count: 40
+      source: us_wind_capacity_gap_projects.json
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: us_wind_capacity_gap_projects_metadata
+      path: data/modules/wind/us_wind_capacity_gap_projects.json
+      format: json
+      description: Sources and column definitions for projects contributing to differences in agency totals
+      row_count: null
+      source: sources
+      last_refreshed: '2026-12-19'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.
+    - name: uswtdb_source
+      path: data/modules/wind/uswtdb_source.json
+      format: json
+      description: US turbine archive release and checksums
+      row_count: null
+      source: README.md
+      last_refreshed: '2026-12-18'
+      status: draft
+      availability: tracked
+      known_gaps: Snapshot only. Check the edition and reporting basis before combining series.
+      license: Mixed publisher terms. No blanket reuse licence.

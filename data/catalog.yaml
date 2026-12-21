@@ -1,9 +1,10 @@
+# Original scan date retained. Support fleet added 2026-12-16. Full inventory in data/catalog/CATALOG.md.
 version: 2.1.0
 generated_at: '2026-11-14T04:45:13.034870+00:00'
-total_modules: 12
-total_datasets: 54
+total_modules: 13
+total_datasets: 55
 total_binary_stores: 35
-total_size_bytes: 2836233830
+total_size_bytes: 2836231354
 modules:
   bsee:
     module: bsee
@@ -199,61 +200,11 @@ modules:
     - name: well_directional_surveys.csv
       path: data/modules/bsee/current/wells/well_directional_surveys.csv
       format: csv
-      columns:
-      - name: API_WELL_NUMBER
-        type: integer
-        description: ''
-        unit: ''
-      - name: INCL_ANG_DEG_VAL
-        type: integer
-        description: ''
-        unit: degrees
-      - name: INCL_ANG_MIN_VAL
-        type: integer
-        description: ''
-        unit: arcminutes
-      - name: SURVEY_POINT_MD
-        type: integer
-        description: ''
-        unit: feet
-      - name: WELL_N_S_CODE
-        type: string
-        description: ''
-        unit: ''
-      - name: DIR_DEG_VAL
-        type: integer
-        description: ''
-        unit: degrees
-      - name: DIR_MINS_VAL
-        type: integer
-        description: ''
-        unit: arcminutes
-      - name: WELL_E_W_CODE
-        type: string
-        description: ''
-        unit: ''
-      - name: SURVEY_POINT_TVD
-        type: integer
-        description: ''
-        unit: feet
-      - name: DELTA_X
-        type: float
-        description: ''
-        unit: degrees
-      - name: DELTA_Y
-        type: float
-        description: ''
-        unit: degrees
-      - name: SURF_LONGITUDE
-        type: float
-        description: ''
-        unit: degrees
-      - name: SURF_LATITUDE
-        type: float
-        description: ''
-        unit: degrees
-      row_count: 100
-      size_bytes: 7931
+      columns: []
+      row_count: null
+      is_lfs_stub: true
+      data_status: lfs_stub
+      size_bytes: 129
       last_modified: '2025-07-31T11:24:19.783256+00:00'
     - name: Paleowells.csv
       path: data/modules/bsee/paleowells/Paleowells.csv
@@ -2031,6 +1982,63 @@ modules:
         unit: ''
       size_bytes: 3227
       last_modified: '2026-02-08T17:12:15.619128+00:00'
+    binary_stores: []
+  offshore_assets:
+    module: offshore_assets
+    description: Selected support and installation vessels and offshore helicopter models
+    datasets:
+    - name: support_fleet.csv
+      path: data/modules/offshore_assets/curated/support_fleet.csv
+      format: csv
+      columns:
+      - name: TYPE
+        type: string
+        description: Primary role for counting
+        unit: ''
+      - name: NAME_OR_CLASS
+        type: string
+        description: Vessel name or helicopter model
+        unit: ''
+      - name: OWNER_OR_OPERATOR
+        type: string
+        description: Company reported by source
+        unit: ''
+      - name: YEAR_BUILT
+        type: integer
+        description: Build year if stated for a single hull
+        unit: year
+      - name: FLAG
+        type: string
+        description: Published registry if stated
+        unit: ''
+      - name: CAPACITY_METRIC
+        type: string
+        description: Quantity and unit for one vessel or aircraft
+        unit: ''
+      - name: CAPACITY
+        type: integer
+        description: Reported or summed capacity per unit
+        unit: CAPACITY_METRIC
+      - name: FLEET_COUNT
+        type: integer
+        description: One named vessel or aircraft across all operator missions for this
+          model
+        unit: units
+      - name: SOURCE_URL
+        type: string
+        description: Operator page, specification or filing
+        unit: ''
+      - name: ACCESS_DATE
+        type: date
+        description: Source check date (YYYY-MM-DD)
+        unit: ''
+      - name: NOTES
+        type: string
+        description: Basis, vintage or calculation
+        unit: ''
+      row_count: 30
+      size_bytes: 5326
+      last_modified: '2026-12-16T15:56:39.964225+00:00'
     binary_stores: []
   oil_price:
     module: oil_price

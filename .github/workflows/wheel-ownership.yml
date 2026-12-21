@@ -19,10 +19,8 @@ jobs:
   wheel-ownership:
     name: Build and check workspace wheels
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          vars.WED_PR_RUNNER == 'self-hosted')) &&
-          fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Checkout repository

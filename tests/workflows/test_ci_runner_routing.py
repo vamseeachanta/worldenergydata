@@ -38,6 +38,7 @@ from tests.workflows.test_ci_triggers import _evaluate_expression, _render
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 NIGHTLY = "main-full-run.yml"
+HOSTED_NIGHTLY = {"report", "closure-check", "warm-pr-cache", "coverage"}
 # Trusted jobs request either Linux architecture, or Linux x64 where needed.
 SELF_HOSTED_LINUX = "self-hosted Linux"
 TRUSTED_LABEL_SETS = ({"self-hosted", "linux"}, {"self-hosted", "linux", "x64"})
@@ -104,11 +105,11 @@ def runner_labels(expression: str, context: dict) -> object:
         ("pull_request", None, None, "self-hosted", "ubuntu-latest"),
         ("pull_request", False, None, "self-hosted", "ubuntu-latest"),
         ("pull_request", False, "different", "self-hosted", "ubuntu-latest"),
-        # WED_PR_RUNNER: same-repo PRs are hosted unless set to "self-hosted".
+        # Even a legacy override must never move a PR to a persistent worker.
         ("pull_request", False, "same", None, "ubuntu-latest"),
         ("pull_request", False, "same", "", "ubuntu-latest"),
         ("pull_request", False, "same", "ubuntu-latest", "ubuntu-latest"),
-        ("pull_request", False, "same", "self-hosted", SELF_HOSTED_LINUX),
+        ("pull_request", False, "same", "self-hosted", "ubuntu-latest"),
         ("push", None, None, None, SELF_HOSTED_LINUX),
         ("schedule", None, None, None, SELF_HOSTED_LINUX),
         ("workflow_dispatch", None, None, None, SELF_HOSTED_LINUX),
@@ -123,18 +124,17 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
 ) -> None:
     """Cover every declared job, including discovery, domain tests and aggregation.
 
-    Same-repository pull requests are only checked against workflows that can
-    receive them (``pull_request`` or ``workflow_call``); the selectors of
-    trusted-only workflows are never evaluated for a same-repo PR.
+    Check only events that the workflow can receive, including callers of
+    reusable workflows (``pull_request`` or ``workflow_call``).
     """
     context = {
         "github.event_name": event,
+        "github.ref": "refs/heads/main",
         "github.event.pull_request.head.repo.fork": fork,
         "github.event.pull_request.head.repo.full_name": head,
         "github.repository": "same",
         "vars.WED_PR_RUNNER": pr_runner,
     }
-    same_repo_pr = event == "pull_request" and head == "same"
     for path in sorted(WORKFLOWS.glob("*.yml")):
         workflow = load_workflow(path.name)
         events = workflow.get("on", workflow.get(True))
@@ -158,11 +158,10 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
                 assert set(events) <= {"push", "workflow_dispatch"}
                 continue
             if path.name == NIGHTLY:
-                # The nightly full run (owner, 17 Dec 2026) is GitHub-hosted
-                # and only runs on trusted triggers.
-                assert job["runs-on"] == "ubuntu-latest", job_id
-                assert set(events) <= {"schedule", "workflow_dispatch"}
-                continue
+                assert set(events) == {"schedule", "workflow_dispatch"}
+                if job_id in HOSTED_NIGHTLY:
+                    assert job["runs-on"] == "ubuntu-latest", job_id
+                    continue
             if isinstance(job["runs-on"], list):
                 assert events and set(events) <= {
                     "push",
@@ -173,32 +172,51 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
                     job["runs-on"]
                 ), "Trusted runners require self-hosted Linux"
                 continue
-            if same_repo_pr and not set(events) & {"pull_request", "workflow_call"}:
+            if event not in events and "workflow_call" not in events:
+                continue
+            if event == "schedule" and "workflow_call" in events:
+                # This reusable workflow only accepts pool jobs from trusted pushes.
+                assert runner_labels(job["runs-on"], context) == "ubuntu-latest"
+                continue
+            if job["runs-on"] == "ubuntu-latest":
+                assert set(events) == {"pull_request"}, (path.name, job_id)
                 continue
             labels = runner_labels(job["runs-on"], context)
+            if (
+                path.name == "domain-matrix.yml"
+                and job_id in {"early", "test-domain"}
+                and event == "push"
+            ):
+                assert labels == "ubuntu-latest", (path.name, job_id, event)
+                continue
             if expected == SELF_HOSTED_LINUX:
                 assert is_trusted_linux(labels), (path.name, job_id, event, labels)
             else:
                 assert labels == expected, (path.name, job_id, event)
 
 
-def test_wed_pr_runner_switch_is_limited_to_pr_path_workflows() -> None:
-    """Only PR-triggered workflows read WED_PR_RUNNER."""
-    switched = set()
+@pytest.mark.parametrize(
+    "event", ["pull_request", "pull_request_target", "workflow_call", ""]
+)
+def test_no_repository_variable_can_move_pr_jobs_to_the_pool(event):
+    checked = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
         workflow = load_workflow(path.name)
         events = set(workflow.get("on", workflow.get(True)))
-        pr_path = bool(events & {"pull_request", "workflow_call"})
+        if not events & {"pull_request", "workflow_call"}:
+            continue
+        checked.add(path.name)
         for job_id, job in workflow["jobs"].items():
-            selector = job.get("runs-on")
-            if "vars.WED_PR_RUNNER" in str(selector):
-                switched.add(path.name)
-                assert pr_path, (path.name, job_id)
-            elif pr_path and selector is not None:
-                raise AssertionError(
-                    f"{path.name}:{job_id} lacks the WED_PR_RUNNER switch"
+            if "uses" in job:
+                continue
+            selector = job["runs-on"]
+            assert "vars." not in selector, (path.name, job_id)
+            if selector != "ubuntu-latest":
+                assert (
+                    runner_labels(selector, {"github.event_name": event})
+                    == "ubuntu-latest"
                 )
-    assert switched == {
+    assert checked == {
         "brand-guard.yml",
         "ci.yml",
         "domain-matrix.yml",
@@ -343,6 +361,34 @@ def test_release_preserves_independent_runs():
     assert all("concurrency" not in job for job in workflow["jobs"].values())
 
 
+def test_manual_nightly_run_off_main_stays_hosted():
+    context = {
+        "github.event_name": "workflow_dispatch",
+        "github.ref": "refs/heads/topic",
+    }
+    for name, job in load_workflow(NIGHTLY)["jobs"].items():
+        selector = job["runs-on"]
+        if selector != "ubuntu-latest":
+            assert runner_labels(selector, context) == "ubuntu-latest", name
+
+
+def test_hosted_exceptions_keep_writes_and_cache_off_the_pool():
+    jobs = load_workflow(NIGHTLY)["jobs"]
+    assert {
+        name for name, job in jobs.items() if job["runs-on"] == "ubuntu-latest"
+    } == HOSTED_NIGHTLY
+    assert jobs["coverage"]["needs"] == "full-suite"
+    assert "secrets.CODECOV_TOKEN" in str(jobs["coverage"])
+    for name, job in jobs.items():
+        if name not in HOSTED_NIGHTLY:
+            assert "secrets.CODECOV_TOKEN" not in str(job)
+            assert "write" not in job.get("permissions", {}).values()
+    release = load_workflow("release.yml")["jobs"]
+    assert {
+        name for name, job in release.items() if job["runs-on"] == "ubuntu-latest"
+    } == {"publish-testpypi", "publish-pypi"}
+
+
 @pytest.mark.parametrize("pr_runner", [None, "self-hosted"])
 @pytest.mark.parametrize(
     "event,branch",
@@ -377,6 +423,10 @@ def test_hosted_jobs_on_trusted_events(event, branch, pr_runner):
         ("release.yml", "publish-testpypi"),
         ("release.yml", "publish-pypi"),
     }
+    expected.update(
+        ("pr-validation.yml", job_id)
+        for job_id in load_workflow("pr-validation.yml")["jobs"]
+    )
     if event == "push" and branch == "main":
         # Both jobs share a selector. Only the regular matrix runs on a push.
         expected.update(

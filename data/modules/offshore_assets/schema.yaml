@@ -818,6 +818,89 @@ datasets:
     recomputation:
       value: []
       sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+- name: support_fleet.csv
+  path: data/modules/offshore_assets/curated/support_fleet.csv
+  format: csv
+  description: Selected support and installation vessels and offshore helicopter models
+  status: curated
+  schema_version: 1
+  columns:
+  - name: TYPE
+    type: string
+    description: Primary role for counting
+    unit: ''
+    required: true
+    enum:
+    - AHTS
+    - PSV
+    - WTIV
+    - cable_lay
+    - floatel
+    - heavy_lift
+    - helicopter
+    - pipelay
+    - saturation_DSV
+    - subsea_construction
+  - name: NAME_OR_CLASS
+    type: string
+    description: Vessel name or helicopter model
+    unit: ''
+    required: true
+  - name: OWNER_OR_OPERATOR
+    type: string
+    description: Company reported by source
+    unit: ''
+    required: true
+  - name: YEAR_BUILT
+    type: integer
+    description: Build year if stated for a single hull
+    unit: year
+    required: false
+  - name: FLAG
+    type: string
+    description: Published registry if stated
+    unit: ''
+    required: false
+  - name: CAPACITY_METRIC
+    type: string
+    description: Quantity and unit for one vessel or aircraft
+    unit: ''
+    required: true
+    enum:
+    - berths
+    - bollard_pull_t
+    - cable_hold_t
+    - crane_t
+    - deck_m2
+    - passengers
+    - pipe_tension_t
+    - saturation_divers
+  - name: CAPACITY
+    type: integer
+    description: Reported or summed capacity per unit
+    unit: CAPACITY_METRIC
+    required: true
+  - name: FLEET_COUNT
+    type: integer
+    description: One named vessel or aircraft across all operator missions for this
+      model
+    unit: units
+    required: true
+  - name: SOURCE_URL
+    type: string
+    description: Operator page, specification or filing
+    unit: ''
+    required: true
+  - name: ACCESS_DATE
+    type: date
+    description: Source check date (YYYY-MM-DD)
+    unit: ''
+    required: true
+  - name: NOTES
+    type: string
+    description: Basis, vintage or calculation
+    unit: ''
+    required: false
 binary_stores: []
 withheld_datasets:
 - name: country_centroids.csv
