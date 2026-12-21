@@ -26,6 +26,43 @@ For pull requests alone, `ci.yml` finished 17 runs with a median of 152 seconds 
 
 GitHub limits [concurrency queues](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). Pages publications queue in order, up to 100 pending. [Reusable workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) set timeouts on each executing job.
 
+## Pull request dependency cache, 21 December 2026
+
+Every domain job restored a cache, yet each prepared all 279 packages.
+The 50 consecutive PR runs of `ci.yml` from [50608842294](https://github.com/vamseeachanta/worldenergydata/actions/runs/50608842294)
+through [50719765148](https://github.com/vamseeachanta/worldenergydata/actions/runs/50719765148)
+included 11 skips and one cancellation before setup. The other 38 runs
+had 216 exact hits for domain jobs and 38 for lint, with zero misses.
+Count a hit when the restored key
+equals the requested key. Exclude jobs that never attempted a restore.
+Median times were 26 s for dependency installation and 6 s for uv setup.
+
+The key used the runner's Python 3.14.4 before installation of Python 3.12.
+Lint shared the domain key in 14 runs. Each domain log recorded 42
+`Downloaded` lines during sync. The default `uv cache prune --ci` removed
+downloaded wheels before saving. Domain jobs and the nightly warmer now
+use the same Python 3.12, lockfile and test key and retain the wheels.
+Lint has a separate key. The first restore for a new key can miss until
+main warms it.
+
+| PR head | Frozen sync with dev and test | Frozen sync with test |
+|---|---:|---:|
+| [58aeb150](https://github.com/vamseeachanta/worldenergydata/actions/runs/50670736501) | 18.63 s | 24.76 s |
+| [90dac04b](https://github.com/vamseeachanta/worldenergydata/actions/runs/50667644946) | 40.79 s | 34.50 s |
+
+Each pair used the same revision, four CPUs, Python 3.12.16, uv 0.13.10,
+fresh environments and warm offline caches. We reversed the order for the
+second pair. These times isolate the extra change and show no consistent
+speedup. Hosted restore, queue and install times after the change remain
+unmeasured.
+
+On both revisions, `uv sync --frozen --dry-run` reported 279 packages to
+prepare with both extras after CI pruning. With the test extra and retained
+wheels it reported 39, all local workspace builds. The offline installs
+confirmed 267 packages including those builds. The default dev group keeps
+mypy and numpy-financial available to tests. The full nightly suite still
+installs every extra.
+
 ## Nightly failures and the two-minute PR target (#2533)
 
 All three scheduled Python 3.12 jobs collected tests and started the parallel coverage step.

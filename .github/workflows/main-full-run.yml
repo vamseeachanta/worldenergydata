@@ -486,7 +486,7 @@ jobs:
           path: benchmark.json
           retention-days: 30
 
-  # Keep a cached copy of the PR gate's install (dev + test extras) under
+  # Keep a cached copy of the PR gate's install (test extra) under
   # main's cache scope, so pull-request domain jobs restore it instead of
   # downloading every wheel. The steps match domain-matrix.yml so the cache
   # key matches too.
@@ -504,14 +504,17 @@ jobs:
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
+          python-version: "3.12"
           cache-dependency-glob: "uv.lock"
+          cache-suffix: test
+          prune-cache: false
 
       - name: Install the PR gate's dependencies
         env:
           UV_PYTHON: ${{ env.PYTHON_VERSION }}
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
-          uv sync --frozen --extra dev --extra test
+          uv sync --frozen --extra test
 
   # Weekly closure check (#368): re-examine issues closed in the last 30 days
   # and list claims main does not show (unticked boxes, missing files,

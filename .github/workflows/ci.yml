@@ -8,7 +8,8 @@ name: CI
 # (scripts/ci/select_test_targets.py). Main retests the merged changes. The full suite on all extras, coverage, type check, docs,
 # package build, lockfile and other currency checks run in "Main full run"
 # (.github/workflows/main-full-run.yml) every night on the Linux pool.
-# Required checks: Lint, Security Scan, Test (PR gate).
+# Required checks: Lint, Security Scan, Test (PR gate) and Check Sensitive Files
+# (pr-validation.yml).
 # Pull requests always use GitHub-hosted runners, including the reusable
 # domain matrix. Only pushes and dispatches can select the Linux pool.
 on:
@@ -132,8 +133,8 @@ jobs:
   # jobs); the nightly Main full run covers the whole tree.
   # The aggregate `pr-gate` job is the single required test check.
 
-  # The discover -> test-domain (matrix) -> aggregate scaffolding now lives in
-  # the local reusable workflow. Its conventions match the shared defaults
+  # The local reusable workflow reports discovery and matrix results directly
+  # to pr-gate. Its conventions match the shared defaults
   # while preserving the x64 and fork-isolation policy. The defaults are
   # (selector scripts/ci/select_test_targets.py, uv sync --all-extras, quarantine
   # scripts/ci/quarantine.txt, python-setup uv, max-parallel 10). The test
@@ -156,10 +157,9 @@ jobs:
       (github.event.changes.title != null || github.event.changes.body != null))
     uses: ./.github/workflows/domain-matrix.yml
     with:
-      # dev + test extras only: the llm/safety/cad extras pull several GB
-      # (torch, CUDA wheels) and their tests skip when absent. The nightly
-      # full run installs every extra.
-      install-cmd: uv sync --frozen --extra dev --extra test
+      # The test extra supplies the pytest plugins and flake8. The default dev
+      # group supplies mypy and numpy-financial. Lint runs its own formatters.
+      install-cmd: uv sync --frozen --extra test
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
       # --timeout=60: a test that hangs (often on a network call) fails in a
       # minute instead of holding the job; the nightly run allows 300 s.
@@ -265,7 +265,10 @@ jobs:
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
           restore-cache: ${{ runner.environment != 'self-hosted' }}
           save-cache: ${{ runner.environment != 'self-hosted' }}
+          python-version: "3.12"
           cache-dependency-glob: "uv.lock"
+          cache-suffix: lint
+          prune-cache: false
 
       - name: Check typed common modules
         env:
@@ -378,12 +381,29 @@ jobs:
             "tip=$tip event_base=$EVENT_BASE tree=$tree"
           echo "tip=$tip" >> "$GITHUB_OUTPUT"
 
+      - name: Verify secret scan target
+        run: |
+          test "$(git rev-parse --show-toplevel)" -ef .
+          git rev-parse --verify 'HEAD^{commit}' > /dev/null
+          test -s .gitleaks.toml
+
       - name: Check for secrets with gitleaks
+        id: gitleaks
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # The built-in uploader assumes the checkout resolves under HOME.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
         continue-on-error: false
+
+      - name: Upload Gitleaks report from the checkout
+        if: ${{ !cancelled() && steps.gitleaks.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gitleaks-results.sarif
+          path: results.sarif
+          if-no-files-found: error
 
       - name: Scan fork commits without an API token
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
@@ -493,8 +513,28 @@ jobs:
         if: needs.mode.result != 'success' || needs.mode.outputs.replay != 'true'
         env:
           FULL_RESULT: ${{ needs.domain-tests.result }}
+          DISCOVER_RESULT: ${{ needs.domain-tests.outputs.discover-result }}
+          TEST_DOMAIN_RESULT: ${{ needs.domain-tests.outputs.test-domain-result }}
+          MATRIX_SIZE: ${{ needs.domain-tests.outputs.matrix-size }}
+          ENFORCE_CONTRACT: ${{ needs.domain-tests.outputs.enforce-contract }}
+        shell: bash
         run: |
-          if [ "$FULL_RESULT" != success ]; then
-            echo "::error::Full gate did not succeed: $FULL_RESULT"
+          echo "Discovery=$DISCOVER_RESULT domains=$TEST_DOMAIN_RESULT workflow=$FULL_RESULT matrix=${MATRIX_SIZE:-0}"
+          if [[ "$DISCOVER_RESULT" != success || "$TEST_DOMAIN_RESULT" != success || "$FULL_RESULT" != success ]]; then
+            echo "::error::Discovery, domain tests and the full workflow must all succeed"
             exit 1
+          fi
+          # Discovery reports zero for an invalid selector. As before, a
+          # missing size counts as zero and an unreadable integer always fails.
+          size=${MATRIX_SIZE:-0}
+          if [[ ! "$size" =~ ^[+-]?[0-9]+$ ]]; then
+            echo "::error::Invalid domain matrix size"
+            exit 1
+          fi
+          if [[ "$size" == -* || ! "$size" =~ [1-9] ]]; then
+            if [[ "$ENFORCE_CONTRACT" == true ]]; then
+              echo "::error::Empty or invalid domain matrix"
+              exit 1
+            fi
+            echo "::warning::Empty or invalid domain matrix"
           fi
