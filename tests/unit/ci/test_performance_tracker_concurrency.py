@@ -37,11 +37,17 @@ def _run_session(tmp_path, *args):
         encoding="utf-8",
     )
     run_temp = tmp_path / "run-temp"
+    # These disposable projects only need the repository hook and, for
+    # the multi-worker case, xdist. Keep the controller and workers alike.
+    env = _child_environment()
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    plugins = ["-p", "xdist.plugin"] if "-n" in args else []
     result = subprocess.run(
         [
             sys.executable,
             "-m",
             "pytest",
+            *plugins,
             "-c",
             "pytest.ini",
             "-q",
@@ -51,7 +57,7 @@ def _run_session(tmp_path, *args):
             *args,
         ],
         cwd=case,
-        env=_child_environment(),
+        env=env,
         capture_output=True,
         text=True,
         timeout=120,
