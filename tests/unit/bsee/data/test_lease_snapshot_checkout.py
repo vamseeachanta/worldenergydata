@@ -29,7 +29,14 @@ def test_lease_snapshot_checkout_preserves_committed_bytes(
 
     def git(*arguments, cwd=ROOT, input=None):
         return subprocess.check_output(
-            ["git", "-c", f"core.attributesFile={os.devnull}", *arguments],
+            [
+                "git",
+                "-c",
+                f"safe.directory={ROOT.as_posix()}",
+                "-c",
+                f"core.attributesFile={os.devnull}",
+                *arguments,
+            ],
             cwd=cwd,
             env=environment,
             input=input,

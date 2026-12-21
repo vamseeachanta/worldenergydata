@@ -150,14 +150,33 @@ def scan_reports(reports, rules):
     return int(blocked)
 
 
+def default_workspace_policy():
+    """Honor explicit paths even if invalid, so a missing policy stops the scan."""
+    name = ".legal-deny-list.yaml"
+    if "WORKSPACE_DENYLIST" in os.environ:
+        return Path(os.environ["WORKSPACE_DENYLIST"])
+    if "FLEET_OPS_ROOT" in os.environ:
+        root = os.environ["FLEET_OPS_ROOT"]
+        if not root:
+            raise ValueError("empty policy root")
+        return Path(root) / name
+    parent = ROOT.parent / name
+    if parent.exists() or parent.is_symlink():
+        return parent
+    for root in (ROOT.parent, Path.home() / "ws", Path.home()):
+        policy = root / "fleet-ops" / name
+        if policy.exists() or policy.is_symlink():
+            return policy
+    raise FileNotFoundError("shared policy not found")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, default=ROOT / "reports/hse")
     parser.add_argument(
         "--workspace-denylist",
         type=Path,
-        default=os.environ.get("WORKSPACE_DENYLIST", ROOT.parent / ".legal-deny-list.yaml"),
-        help="Defaults to WORKSPACE_DENYLIST or .legal-deny-list.yaml in the parent directory.",
+        help="Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, the parent policy or a fleet-ops checkout.",
     )
     parser.add_argument(
         "--operator-denylist",
@@ -166,7 +185,10 @@ def main():
     )
     args = parser.parse_args()
     try:
-        rules = load_rules(args.workspace_denylist) + load_rules(args.operator_denylist)
+        workspace = args.workspace_denylist
+        if workspace is None:
+            workspace = default_workspace_policy()
+        rules = load_rules(workspace) + load_rules(args.operator_denylist)
         return scan_reports(args.reports, rules)
     except (OSError, UnicodeError, TypeError, ValueError, yaml.YAMLError, re.error):
         # Exception strings can contain restricted patterns or absolute paths.

@@ -11,6 +11,10 @@ BULK_PREFIX = (
     "${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') "
     "&& fromJSON('"
 )
+DOMAIN_PREFIX = (
+    "${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') && "
+    + BULK_PREFIX.removeprefix("${{ ")
+)
 FORK_SUFFIX = "') || 'ubuntu-latest' }}"
 BULK_ROUTING = BULK_PREFIX + '["self-hosted","Linux"]' + FORK_SUFFIX
 WORKFLOWS = [
@@ -48,8 +52,9 @@ def _local_jobs(filename):
 def _required_labels(selector):
     if isinstance(selector, str):
         selector = " ".join(selector.split())
-        prefix = BULK_PREFIX
-        assert selector.startswith(prefix)
+        prefix = next(
+            p for p in (BULK_PREFIX, DOMAIN_PREFIX) if selector.startswith(p)
+        )
         assert selector.endswith(FORK_SUFFIX)
         selector = json.loads(selector.removeprefix(prefix).removesuffix(FORK_SUFFIX))
     return {label.casefold() for label in selector}
@@ -71,7 +76,7 @@ def test_linux_runner_routing(filename, job_count):
             assert job["runs-on"] == "ubuntu-latest"
         elif filename == "domain-matrix.yml" and name in DOMAIN_X64_ONLY:
             assert " ".join(job["runs-on"].split()) == (
-                prefix + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+                DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
             ), name
         else:
             assert " ".join(job["runs-on"].split()) == (
@@ -92,7 +97,7 @@ def test_domain_tests_stay_x64(job_id):
     """CAD-dependent tests retain the existing x64 policy."""
     selector = _local_jobs("domain-matrix.yml")[job_id]["runs-on"]
     assert " ".join(selector.split()) == (
-        BULK_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
+        DOMAIN_PREFIX + '["self-hosted","x64","linux"]' + FORK_SUFFIX
     )
 
 

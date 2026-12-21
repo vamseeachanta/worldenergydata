@@ -197,9 +197,11 @@ def test_saved_benchmark_rejects_conflicting_aliases(tmp_path):
 
 @pytest.mark.parametrize(
     "source",
-    json.loads((REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text())[
-        "provenance"
-    ]["sources"],
+    json.loads(
+        (REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text(
+            encoding="utf-8"
+        )
+    )["provenance"]["sources"],
 )
 def test_phase_norm_source_digests_match_committed_bytes(source):
     assert (
@@ -237,7 +239,9 @@ def test_report_revisions_are_rendered_from_versioned_history(name, monkeypatch)
 def test_benchmark_digest_survives_autocrlf_checkout(tmp_path):
     """The provenance digest must survive a checkout with autocrlf enabled."""
     source = json.loads(
-        (REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text()
+        (REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text(
+            encoding="utf-8"
+        )
     )["provenance"]["sources"][1]
     env = {
         key: value for key, value in os.environ.items() if not key.startswith("GIT_")
@@ -281,7 +285,9 @@ def test_phase_norm_rebuild_preserves_provenance_note(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "LIFECYCLE", tmp_path)
     monkeypatch.setattr(mod, "NORMS_DIR", tmp_path / "norms")
     previous = json.loads(
-        (REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text()
+        (REPO / "reports/lower_tertiary/lifecycle/_norms.json").read_text(
+            encoding="utf-8"
+        )
     )
     write_text = Path.write_text
 
@@ -340,7 +346,7 @@ def test_population_note_reads_committed_inputs(tmp_path):
     assert "remaining 2" in page
     assert "<b>2</b> wellbores and 9 days" in page
     assert "1 producing wells" in page
-    article.write_text(article.read_text().replace("**2**", "**4**"))
+    article.write_text(article.read_text(encoding="utf-8").replace("**2**", "**4**"))
     benchmark.write_text("api12\n001\n002\n")
     population = mod.read_population_counts(article, benchmark)
     page = mod.render_html(mod.compute_stats(frame), mod.DEFAULT_SOURCE, population)
@@ -355,10 +361,12 @@ def test_public_calendar_files_do_not_publish_legacy_schema():
     for path in files:
         assert "drilling_days" not in pd.read_csv(path, nrows=0).columns, path
     for path in (REPO / "reports/lower_tertiary").glob("lt_well_benchmark*.md"):
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         assert "Drill days" not in text
         assert "Spud to completion (calendar days)" in text
-    page = (REPO / "reports/lower_tertiary/drilling_insights.html").read_text()
+    page = (REPO / "reports/lower_tertiary/drilling_insights.html").read_text(
+        encoding="utf-8"
+    )
     assert "Calendar cycle time (days)" in page
     assert "Drilling days (days)" not in page
 
@@ -393,4 +401,4 @@ def test_benchmark_page_links_worked_calendar_example():
     page = mod.render_markdown(frame, mod.BenchmarkConfig(), "2020-06-30")
     assert "benchmark_calendar_spans.md" in page
     doc = REPO / "docs/data-sources/bsee/analysis/rig_days/benchmark_calendar_spans.md"
-    assert "60 + 100 = 160" in doc.read_text()
+    assert "60 + 100 = 160" in doc.read_text(encoding="utf-8")

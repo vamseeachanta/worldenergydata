@@ -16,6 +16,7 @@ This collection provides **10 specialized skills** for energy industry data work
 | [energy-data-visualizer](energy-data-visualizer/SKILL.md) | Create interactive energy data visualizations with Plotly |
 | [fdas-economics](fdas-economics/SKILL.md) | FDAS economic analysis with production profiles, capex, opex, and NPV calculations |
 | [field-analyzer](field-analyzer/SKILL.md) | Analyze oil/gas field performance, production trends, and reserves |
+| [hf-dataset-publishing](hf-dataset-publishing/SKILL.md) | Publish analysis results to Hugging Face as a queryable dataset |
 | [marine-safety-incidents](marine-safety-incidents/SKILL.md) | Analyze BSEE marine safety incidents including injuries, fatalities, and pollution events |
 | [npv-analyzer](npv-analyzer/SKILL.md) | Calculate NPV, IRR, and economic metrics for energy projects |
 | [production-forecaster](production-forecaster/SKILL.md) | Forecast production using decline curve analysis and type curves |

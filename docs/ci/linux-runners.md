@@ -12,12 +12,25 @@ A job calling another workflow has no runner of its own.
 Columns for Linux and x64 describe pool jobs on eligible events.
 The last column counts jobs that always run on GitHub-hosted Ubuntu.
 
+## Domain tests after a merge
+
+On a push to `main`, each `test-domain` job uses a separate GitHub-hosted
+`ubuntu-latest` x64 runner. Discovery and the final gate stay on the Linux
+pool. The same domain tests on `develop` pushes stay on self-hosted x64.
+
+On 21 December, post-merge jobs reached the 60-second timeout while
+[importing plotting and scientific libraries](https://github.com/vamseeachanta/worldenergydata/actions/runs/50729595432/job/156540496581)
+and [reading Python files for the selector](https://github.com/vamseeachanta/worldenergydata/actions/runs/50744442848/job/156587102294).
+All five tests passed in under two seconds each in the
+[nightly run](https://github.com/vamseeachanta/worldenergydata/actions/runs/50745005245).
+They stay in the fast gate with the same timeout.
+
 | Workflow | Pool events | Either Linux architecture | Linux x64 | Always hosted |
 | --- | --- | ---: | ---: | ---: |
 | `brand-guard.yml` | Push | 1 | 0 | 0 |
 | `ci.yml` | Push, dispatch | 6 | 0 | 0 |
 | `docs.yml` | Dispatch | 1 | 0 | 0 |
-| `domain-matrix.yml` | Push via CI | 1 | 1 | 0 |
+| `domain-matrix.yml` | Push via CI (x64 pool only off main) | 1 | 1 | 0 |
 | `main-full-run.yml` | Schedule or dispatch on main | 4 | 5 | 4 |
 | `pages.yml` | Push, dispatch | 0 | 2 | 0 |
 | `pr-validation.yml` | None | 0 | 0 | 4 |

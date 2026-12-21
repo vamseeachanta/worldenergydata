@@ -1,0 +1,123 @@
+terminal_id,cost_table,cost_id,scope,seed_mtpa,cost_mtpa,seed_minus_cost_mtpa,capacity_agreement,old_status,seed_status,cost_status,status_agreement
+sabine_pass_lng,plants,sabine_pass_lng,same facility,30,30.0,0,agrees,operational,operational,operating,agrees
+cameron_lng_hackberry,plants,cameron_lng_hackberry,same facility,13.5,13.5,0,agrees,operational,operational,operating,agrees
+corpus_christi_lng,plants,corpus_christi_lng,same facility,13.56,13.56,0,agrees,operational,operational,operating,agrees
+freeport_lng,plants,freeport_lng,same facility,15.3,15.3,0,agrees,operational,operational,operating,agrees
+cove_point_lng,plants,cove_point_lng,same facility,5.25,5.25,0,agrees,operational,operational,operating,agrees
+elba_island_lng,plants,elba_island_lng,same facility,2.5,2.5,0,agrees,operational,operational,operating,agrees
+plaquemines_lng,plants,plaquemines_lng,same facility,4.448,4.448,0,agrees,under_construction,under_construction,operating,disagrees
+qatar_lng_ras_laffan_ex_qatargas_and_ras,plants,qatar_lng_ras_laffan_ex_qatargas_and_ras,same facility,77.1,77.1,0,agrees,operational,operational,operating,agrees
+north_west_shelf_lng_karratha_gas_plant,plants,north_west_shelf_lng_karratha_gas_plant,same facility,16.7,16.7,0,agrees,operational,operational,operating,agrees
+gorgon_lng_barrow_island,plants,gorgon_lng_barrow_island,same facility,15.6,15.6,0,agrees,operational,operational,operating,agrees
+wheatstone_lng_ashburton_north,plants,wheatstone_lng_ashburton_north,same facility,8.9,8.9,0,agrees,operational,operational,operating,agrees
+glng_curtis_island,plants,glng_curtis_island,same facility,7.8,7.8,0,agrees,operational,operational,operating,agrees
+queensland_curtis_lng_qclng,plants,queensland_curtis_lng_qclng,same facility,8.5,8.5,0,agrees,operational,operational,operating,agrees
+australia_pacific_lng_aplng,plants,australia_pacific_lng_aplng,same facility,9,9.0,0,agrees,operational,operational,operating,agrees
+ichthys_lng_bladin_point_darwin,plants,ichthys_lng_bladin_point_darwin,same facility,8.9,8.9,0,agrees,operational,operational,operating,agrees
+darwin_lng_wickham_point,plants,darwin_lng_wickham_point,same facility,3.7,3.7,0,agrees,operational,operational,operating,agrees
+prelude_flng,plants,prelude_flng,same facility,3.6,3.6,0,agrees,operational,operational,operating,agrees
+pluto_lng,plants,pluto_lng,same facility,4.9,4.9,0,agrees,operational,operational,operating,agrees
+sakhalin_2_lng_prigorodnoye,plants,sakhalin_2_lng_prigorodnoye,same facility,9.6,9.6,0,agrees,operational,operational,operating,agrees
+yamal_lng_sabetta,plants,yamal_lng_sabetta,same facility,17.4,17.4,0,agrees,operational,operational,operating,agrees
+malaysia_lng_mlng_bintulu,plants,malaysia_lng_mlng_bintulu,same facility,29.3,29.3,0,agrees,operational,operational,operating,agrees
+petronas_flng_1_pflng_satu,plants,petronas_flng_1_pflng_satu,same facility,1.2,1.2,0,agrees,operational,operational,operating,agrees
+petronas_flng_2_pflng_dua_rotan,plants,petronas_flng_2_pflng_dua_rotan,same facility,1.5,1.5,0,agrees,operational,operational,operating,agrees
+nigeria_lng_bonny_island,plants,nigeria_lng_bonny_island,same facility,22.2,22.2,0,agrees,operational,operational,operating,agrees
+bontang_lng,plants,bontang_lng,same facility,16.95,16.95,0,agrees,operational,operational,operating,agrees
+tangguh_lng,plants,tangguh_lng,same facility,11.4,11.4,0,agrees,operational,operational,operating,agrees
+donggi_senoro_lng,plants,donggi_senoro_lng,same facility,2,2.0,0,agrees,operational,operational,operating,agrees
+atlantic_lng_point_fortin,plants,atlantic_lng_point_fortin,same facility,14.8,14.8,0,agrees,operational,operational,operating,agrees
+arzew_gl1z,plants,arzew_gl1z,same facility,7.9,7.9,0,agrees,operational,operational,operating,agrees
+arzew_gl2z,plants,arzew_gl2z,same facility,8.4,8.4,0,agrees,operational,operational,operating,agrees
+arzew_gl3z_gassi_touil,plants,arzew_gl3z_gassi_touil,same facility,4.7,4.7,0,agrees,operational,operational,operating,agrees
+skikda_gl1k,plants,skikda_gl1k,same facility,4.5,4.5,0,agrees,operational,operational,operating,agrees
+egyptian_lng_idku,plants,egyptian_lng_idku,same facility,7.2,7.2,0,agrees,operational,operational,operating,agrees
+damietta_lng_segas,plants,damietta_lng_segas,same facility,5,5.0,0,agrees,operational,operational,operating,agrees
+oman_lng_qalhat,plants,oman_lng_qalhat,same facility,10.4,10.4,0,agrees,operational,operational,operating,agrees
+adgas_lng_das_island,plants,adgas_lng_das_island,same facility,5.3,5.3,0,agrees,operational,operational,operating,agrees
+hammerfest_lng_snohvit_melkoya,plants,hammerfest_lng_snohvit_melkoya,same facility,4.3,4.3,0,agrees,operational,operational,operating,agrees
+eg_lng_punta_europa_bioko,plants,eg_lng_punta_europa_bioko,same facility,3.7,3.7,0,agrees,operational,operational,operating,agrees
+cameroon_flng_hilli_episeyo_kribi,plants,cameroon_flng_hilli_episeyo_kribi,same facility,2.4,2.4,0,agrees,operational,operational,operating,agrees
+coral_south_flng,plants,coral_south_flng,same facility,3.4,3.4,0,agrees,operational,operational,operating,agrees
+congo_marine_xii_flng_ex_tango_flng,plants,congo_marine_xii_flng_ex_tango_flng,same facility,0.6,0.6,0,agrees,operational,operational,operating,agrees
+png_lng_caution_bay_port_moresby,plants,png_lng_caution_bay_port_moresby,same facility,6.9,6.9,0,agrees,operational,operational,operating,agrees
+lng_canada_phase_1_2025,plants,lng_canada_phase_1_2025,same facility,14,14,0,agrees,under_construction,operational,operating,agrees
+altamira_lng_fast_lng_1,plants,altamira_lng_fast_lng_1,same facility,1.4,1.4,0,agrees,operational,operational,operating,agrees
+calcasieu_pass_lng,plants,calcasieu_pass_lng,same facility,11.34,11.34,0,agrees,operational,operational,operating,agrees
+ras_laffan_lng_qat,plants,qatar_lng_ras_laffan_ex_qatargas_and_ras,alias,77.0,77.1,-0.1,disagrees,operational,operational,operating,agrees
+kribi_flng_cmr,plants,cameroon_flng_hilli_episeyo_kribi,alias,2.4,2.4,0,agrees,operational,operational,operating,agrees
+not established,plants,marsa_el_brega_lng,cost only,not established,3.2,not established,not established,not established,not established,shut,not established
+not established,plants,brunei_lng_lumut,cost only,not established,7.2,not established,not established,not established,not established,operating,not established
+not established,plants,yemen_lng_balhaf,cost only,not established,6.7,not established,not established,not established,not established,idle,not established
+not established,plants,peru_lng_pampa_melchorita,cost only,not established,4.45,not established,not established,not established,not established,operating,not established
+not established,plants,angola_lng_soyo,cost only,not established,5.2,not established,not established,not established,not established,operating,not established
+not established,plants,vysotsk_lng,cost only,not established,0.66,not established,not established,not established,not established,operating,not established
+not established,plants,portovaya_lng,cost only,not established,1.5,not established,not established,not established,not established,operating,not established
+not established,plants,corpus_christi_stage_3_2025,cost only,not established,10,not established,not established,not established,not established,operating,not established
+not established,plants,plaquemines_phase_1_2026,cost only,not established,8.882,not established,not established,not established,not established,operating,not established
+sabine_pass_lng,projects,sabine_pass_t1_4,different scope,30,18,not established,not established,operational,operational,operating,not established
+sabine_pass_lng,projects,sabine_pass_t5,different scope,30,4.5,not established,not established,operational,operational,operating,not established
+sabine_pass_lng,projects,sabine_pass_t6,different scope,30,4.5,not established,not established,operational,operational,operating,not established
+cameron_lng_hackberry,projects,cameron_lng_t1_3,same facility,13.5,13.5,0,agrees,operational,operational,operating,agrees
+corpus_christi_lng,projects,corpus_christi_stage1,different scope,13.56,10,not established,not established,operational,operational,operating,not established
+corpus_christi_lng,projects,corpus_christi_stage3,different scope,13.56,10,not established,not established,operational,operational,operating,not established
+freeport_lng,projects,freeport_lng_t1_3,same facility,15.3,15,0.3,disagrees,operational,operational,operating,agrees
+cove_point_lng,projects,cove_point_lng,same facility,5.25,5.25,0,agrees,operational,operational,operating,agrees
+elba_island_lng,projects,elba_island_lng,same facility,2.5,2.5,0,agrees,operational,operational,operating,agrees
+golden_pass_lng,projects,golden_pass_lng,same facility,18,18,0,agrees,under_construction,under_construction,partially_operating,disagrees
+plaquemines_lng,projects,plaquemines_p1,different scope,4.448,13.33,not established,not established,under_construction,under_construction,operating,not established
+plaquemines_lng,projects,plaquemines_p2,different scope,4.448,6.67,not established,not established,under_construction,under_construction,under_construction,not established
+rio_grande_lng_p1,projects,rio_grande_lng_p1,same facility,17.6,17.6,0,agrees,under_construction,under_construction,under_construction,agrees
+port_arthur_lng_p1,projects,port_arthur_lng_p1,same facility,13.5,13.5,0,agrees,under_construction,under_construction,under_construction,agrees
+delfin_flng_1,projects,delfin_flng_1,same facility,4.4,4.4,0,agrees,planned,planned,sanctioned,disagrees
+nfe_qatar,projects,nfe_qatar,same facility,32,32,0,agrees,under_construction,under_construction,under_construction,agrees
+gorgon_lng_barrow_island,projects,gorgon_lng,same facility,15.6,15.6,0,agrees,operational,operational,operating,agrees
+wheatstone_lng_ashburton_north,projects,wheatstone_lng,same facility,8.9,8.9,0,agrees,operational,operational,operating,agrees
+glng_curtis_island,projects,glng,same facility,7.8,7.8,0,agrees,operational,operational,operating,agrees
+queensland_curtis_lng_qclng,projects,qclng,same facility,8.5,8.5,0,agrees,operational,operational,operating,agrees
+australia_pacific_lng_aplng,projects,aplng,same facility,9,9.0,0,agrees,operational,operational,operating,agrees
+ichthys_lng_bladin_point_darwin,projects,ichthys_lng,same facility,8.9,8.4,0.5,disagrees,operational,operational,operating,agrees
+prelude_flng,projects,prelude_flng,same facility,3.6,3.6,0,agrees,operational,operational,operating,agrees
+pluto_lng,projects,pluto_t2_scarborough,different scope,4.9,5,not established,not established,operational,operational,under_construction,not established
+yamal_lng_sabetta,projects,yamal_lng,same facility,17.4,16.5,0.9,disagrees,operational,operational,operating,agrees
+arctic_lng_2,projects,arctic_lng_2,same facility,19.8,19.8,0,agrees,under_construction,under_construction,partially_operating,disagrees
+pflng_tiga_mys,projects,sabah_zlng,same facility,2.0,2,0,agrees,under_construction,under_construction,under_construction,agrees
+nigeria_lng_bonny_island,projects,nigeria_lng_t7,different scope,22.2,8,not established,not established,operational,operational,under_construction,not established
+tangguh_lng,projects,tangguh_t3,different scope,11.4,3.8,not established,not established,operational,operational,operating,not established
+genting_flng,projects,genting_flng,same facility,1.2,1.2,0,agrees,under_construction,under_construction,under_construction,agrees
+gta_phase1,projects,gta_phase1,same facility,2.4,2.4,0,agrees,operational,operational,partially_operating,disagrees
+coral_south_flng,projects,coral_south_flng,same facility,3.4,3.4,0,agrees,operational,operational,operating,agrees
+coral_north,projects,coral_north,same facility,3.6,3.6,0,agrees,under_construction,under_construction,under_construction,agrees
+cap_lopez,projects,cap_lopez,same facility,0.7,0.7,0,agrees,under_construction,under_construction,under_construction,agrees
+png_lng_caution_bay_port_moresby,projects,png_lng,same facility,6.9,6.6,0.3,disagrees,operational,operational,operating,agrees
+lng_canada_phase_1_2025,projects,lng_canada_p1,same facility,14,14,0,agrees,under_construction,operational,operating,agrees
+lng_canada_phase_1_2025,projects,lng_canada_p2,different scope,14,14,not established,not established,under_construction,operational,sanctioned,not established
+woodfibre_lng,projects,woodfibre_lng,same facility,2.1,2.1,0,agrees,under_construction,under_construction,under_construction,agrees
+cedar_lng,projects,cedar_lng,same facility,3.3,3.3,0,agrees,under_construction,under_construction,under_construction,agrees
+ksi_lisims,projects,ksi_lisims,same facility,12,12,0,agrees,planned,planned,pre_fid,disagrees
+energia_costa_azul_lng_mex,projects,eca_lng_p1,same facility,3.3,3.25,0.05,disagrees,operational,operational,operating,agrees
+golar_mk_ii_flng_arg,projects,southern_energy,different scope,3.5,6,not established,not established,under_construction,under_construction,sanctioned,not established
+argentina_lng_phase_2_arg,projects,argentina_lng,same facility,12.0,12,0,agrees,planned,planned,sanctioned,disagrees
+calcasieu_pass_lng,projects,calcasieu_pass,same facility,11.34,10,1.34,disagrees,operational,operational,operating,agrees
+not established,projects,louisiana_lng,cost only,not established,16.5,not established,not established,not established,not established,under_construction,not established
+not established,projects,cp2_lng_p1,cost only,not established,14.4,not established,not established,not established,not established,under_construction,not established
+not established,projects,mozambique_lng,cost only,not established,12.88,not established,not established,not established,not established,under_construction,not established
+not established,projects,angola_lng,cost only,not established,5.2,not established,not established,not established,not established,operating,not established
+not established,projects,peru_lng,cost only,not established,4.4,not established,not established,not established,not established,operating,not established
+not established,projects,rio_grande_t4,cost only,not established,6,not established,not established,not established,not established,under_construction,not established
+not established,projects,rio_grande_t5,cost only,not established,6,not established,not established,not established,not established,under_construction,not established
+not established,projects,port_arthur_p2,cost only,not established,13,not established,not established,not established,not established,under_construction,not established
+not established,projects,corpus_christi_t8_9,cost only,not established,3,not established,not established,not established,not established,under_construction,not established
+not established,projects,cp2_lng_p2,cost only,not established,5.6,not established,not established,not established,not established,under_construction,not established
+not established,projects,commonwealth_lng,cost only,not established,9.5,not established,not established,not established,not established,under_construction,not established
+not established,projects,sabine_pass_expansion_p1,cost only,not established,6.5,not established,not established,not established,not established,under_construction,not established
+not established,projects,krakawi_flng,cost only,not established,1.5,not established,not established,not established,not established,sanctioned,not established
+not established,projects,marsa_lng,cost only,not established,1,not established,not established,not established,not established,under_construction,not established
+not established,projects,ruwais_lng,cost only,not established,9.6,not established,not established,not established,not established,under_construction,not established
+not established,projects,north_field_south,cost only,not established,16,not established,not established,not established,not established,under_construction,not established
+not established,projects,north_field_west,cost only,not established,16,not established,not established,not established,not established,sanctioned,not established
+not established,projects,ust_luga,cost only,not established,13.1,not established,not established,not established,not established,under_construction,not established
+not established,projects,rio_grande_t6,cost only,not established,6,not established,not established,not established,not established,pre_fid,not established
+not established,projects,abadi_lng,cost only,not established,9.5,not established,not established,not established,not established,pre_fid,not established
+not established,projects,papua_lng,cost only,not established,4,not established,not established,not established,not established,sanctioned,not established
+not established,projects,rovuma_lng,cost only,not established,18.6,not established,not established,not established,not established,pre_fid,not established

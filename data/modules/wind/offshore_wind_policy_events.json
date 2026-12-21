@@ -1,0 +1,74 @@
+{
+  "dataset": "offshore_wind_policy_events",
+  "sources": [
+    {
+      "url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw45-pa-wirtschaft-windkraft-1225834",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "29ba4b2fdcbaa9d6cb3f236ff98278406fbf9480036744fcd0257f95a3d079f6",
+      "title": "Bundestag, economic affairs committee hearing, 2 November 2026"
+    },
+    {
+      "url": "https://ens.dk/energikilder/havvindmoeller/kommende-havvindmoelleprojekter/udbud-af-28-gw-havvind",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "834465b35113f7f71472a6f5076dc815a47c929df521acea72d862aad2a9cb7f",
+      "title": "Danish Energy Agency, status of the 2.8 GW tender after the 8 December agreement"
+    },
+    {
+      "url": "https://www.gov.uk/government/publications/contracts-for-difference-and-capacity-market-scheme-update-2026/contracts-for-difference-and-capacity-market-scheme-update-2026-accessible-html",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "Crown copyright, Open Government Licence v3.0 except where stated",
+      "sha256": "43e4593a97351a971ad6523c093275d8a07190b6b04ff7cbcfa98bf0bf3c6ef8",
+      "title": "UK DESNZ, scheme update, 7 December 2026, paragraphs 5 and 48"
+    },
+    {
+      "url": "https://bwo-offshorewind.de/en/windseeg-verzoegerung-fuehrt-zur-verschiebung-der-offshore-windausschreibung-2027/",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "b7a2f1dd0f0a861a8edffd588a8d219d8926b4ef514f2a1983dfdf7643fc63ea",
+      "title": "German Offshore Wind Energy Association, 10 December 2026, N-10.3 timetable"
+    },
+    {
+      "url": "https://www1.maine.gov/ag/news-and-library/press-releases/attorney-general-aaron-m-frey-challenges-trump-administrations-deal",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "26d95e056991cfbe658c76c0a94a0e03a8dfd3151ab164cfe6f8ac1c1e803110",
+      "title": "Maine Attorney General, 14 December 2026, New York Bight challenge"
+    },
+    {
+      "url": "https://oag.ca.gov/node/634314",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "not established",
+      "sha256": "c1266a47a4371ea041f1794bc64a61b6d476d438c109bffe80cbba57932ac238",
+      "title": "California Attorney General, 14 December 2026, Canopy lease challenge"
+    },
+    {
+      "url": "https://www.everycrsreport.com/reports/IF13034.html",
+      "retrieved": "2026-12-20",
+      "licence_or_terms": "US federal report, public domain in the US except third-party content",
+      "sha256": "37ca1aa405b82b6ee9183331b4fe8c6ae33fa7479871465dcd1858f7380505fa",
+      "title": "Congressional Research Service IF13034, 16 November 2026, two leases plus ten subsequent agreements by lease count"
+    }
+  ],
+  "notes": [
+    "Sources here document the changes and checks on 20 December 2026. The original selection was read on 18 December 2026. Each event carries its own URLs.",
+    "Original sources retain their individual terms. A blanket reuse licence is not established. The event summaries and effect labels are editorial.",
+    "December-only dates indicate that the precise decision day is not established. Month-only entries sort before dated entries within the month."
+  ],
+  "file": "offshore_wind_policy_events.csv",
+  "columns": [
+    "date",
+    "region",
+    "type",
+    "effect",
+    "event",
+    "source_urls",
+    "figure_order",
+    "figure_date",
+    "figure_headline",
+    "figure_detail"
+  ],
+  "retrieved": "2026-12-20",
+  "row_count": 37
+}

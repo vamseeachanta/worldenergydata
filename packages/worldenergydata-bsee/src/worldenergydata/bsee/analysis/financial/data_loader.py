@@ -78,6 +78,16 @@ def pick_column(
     return None
 
 
+def well_column(df: pd.DataFrame) -> Optional[str]:
+    """Prefer a bore identifier to a display name shared by several wells."""
+    column = pick_column(df, ["API_WELL_NUMBER", "API", "WELL_NAME", "WELL"])
+    if column:
+        blank = df[column].isna() | df[column].astype(str).str.strip().eq("")
+        if blank.any():
+            raise ValueError(f"missing {column} at rows {df.index[blank].tolist()}")
+    return column
+
+
 def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> None:
     """
     Validate that required columns exist in dataframe
@@ -224,7 +234,7 @@ class SMEDataLoader:
                     df = df.rename(columns={old: new})
 
             # Find well column
-            well_col = pick_column(df, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"])
+            well_col = well_column(df)
             month_col = pick_column(df, ["YEARMONTH", "MONTH", "DATE"])
 
             # Process monthly data
@@ -368,32 +378,30 @@ class SMEDataLoader:
         if not id_cols:
             raise ValueError("Cannot identify well name column in matrix-style sheet")
 
-        well_key = id_cols[0]
-
-        # Melt to long format
+        # Preserve both the display name and the API through the reshape.
         long = df.melt(
-            id_vars=[well_key],
+            id_vars=id_cols,
             value_vars=month_cols,
             var_name="YearMonth",
             value_name="BBLS_PER_DAY",
-        )
-
-        # Convert types
-        long["YearMonth"] = pd.to_datetime(
-            long["YearMonth"], format="%Y-%m", errors="coerce"
-        )
-        long["BBLS_PER_DAY"] = pd.to_numeric(
-            long["BBLS_PER_DAY"], errors="coerce"
-        ).fillna(0.0)
+        ).rename(columns={c: c.upper() for c in id_cols})
+        long["BBLS_PER_DAY"] = pd.to_numeric(long["BBLS_PER_DAY"], errors="coerce")
+        missing = long["BBLS_PER_DAY"].isna()
+        if missing.any():
+            identifiers = [c.upper() for c in id_cols] + ["YearMonth"]
+            rows = long.loc[missing, identifiers].to_dict("records")
+            raise ValueError(
+                f"missing or invalid daily rate at {rows}: oil not established"
+            )
+        long["YearMonth"] = pd.to_datetime(long["YearMonth"], format="%Y-%m")
 
         # Calculate monthly production from daily rate
         days_in_month = long["YearMonth"].dt.days_in_month
         long["OIL_BBL"] = (long["BBLS_PER_DAY"] * days_in_month).astype(float)
 
-        # Rename well column to WELL_NAME for consistency
-        long = long.rename(columns={well_key: "WELL_NAME"})
-
-        return long[["YearMonth", "WELL_NAME", "OIL_BBL"]]
+        if "WELL_NAME" not in long:
+            long["WELL_NAME"] = long["API_WELL_NUMBER"]
+        return long.drop(columns="BBLS_PER_DAY")
 
     def build_development_day_maps(
         self,
@@ -422,9 +430,7 @@ class SMEDataLoader:
         all_wells = set()
 
         if not dc_dev.empty:
-            well_col = pick_column(
-                dc_dev, ["WELL_NAME", "WELL", "API_WELL_NUMBER", "API"]
-            )
+            well_col = well_column(dc_dev)
 
             if well_col:
                 for _, row in dc_dev.iterrows():

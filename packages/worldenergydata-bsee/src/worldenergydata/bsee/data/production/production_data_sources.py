@@ -157,7 +157,12 @@ class ProductionDataFromSources:
                     f"{column} has {int(unparsed.sum())} unparseable value(s) "
                     f"({examples}); totals would omit them"
                 )
-            normalized[column] = values.fillna(0)
+            if column == "MON_O_PROD_VOL" and blank.any():
+                months = normalized.loc[blank, "PRODUCTION_DATE"].tolist()
+                raise ValueError(
+                    f"missing {column} at {months}: production total not established"
+                )
+            normalized[column] = values
 
         return normalized
 

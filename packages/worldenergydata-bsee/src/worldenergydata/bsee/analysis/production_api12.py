@@ -32,15 +32,12 @@ _UNREPORTED = "not reported"
 
 
 def _currency_to_float(value) -> float:
-    """Parse currency-like values used by legacy API12 revenue tables.
-
-    An unreported month keeps the calculation's existing zero contribution.
-    """
-    if pd.isna(value) or value == "" or value == _UNREPORTED:
-        return 0.0
-    if isinstance(value, (int, float)):
-        return float(value)
-    return float(str(value).replace("$", "").replace(",", "").strip() or 0.0)
+    """Parse the API12 currency convention shared with the sensitivity export."""
+    token = str(value).replace("$", "").replace(",", "").strip()
+    try:
+        return float(token)
+    except ValueError:
+        return float("nan")
 
 
 def _production_month(value) -> pd.Timestamp:
@@ -56,30 +53,36 @@ def _production_month(value) -> pd.Timestamp:
     return pd.to_datetime(text).to_period("M").to_timestamp()
 
 
-def _royalty_adjusted_revenue(revenue_df, rate):
-    """Apply a cited fraction to complete gross-revenue rows, without mutation."""
+def _revenue_inputs(revenue_df):
+    """Parse only complete operating rows. The final blank month is a subtotal."""
     working = revenue_df.copy()
-    if "Month" in working.columns:
+    if "Month" in working:
         working = working[working["Month"].astype(str).str.strip() != ""].copy()
+    if working.empty:
+        raise ValueError(
+            "NPV not established: at least one operating month is required"
+        )
     for column in ("Revenue (USD)", "Monthly Oil Production"):
         values = working[column]
-        if values.isna().any() or values.astype(str).str.strip().eq("").any():
-            raise ValueError(f"missing {column}")
-    revenue_tokens = (
-        working["Revenue (USD)"]
-        .astype(str)
-        .str.replace("$", "", regex=False)
-        .str.replace(",", "", regex=False)
-        .str.strip()
-    )
-    if revenue_tokens.eq("").any():
-        raise ValueError("missing Revenue (USD)")
-    gross = working["Revenue (USD)"].apply(_currency_to_float)
-    production = pd.to_numeric(working["Monthly Oil Production"], errors="coerce")
-    if not np.isfinite(gross).all() or not np.isfinite(production).all():
-        raise ValueError("revenue and production must be finite numeric inputs")
-    # Accounting identity: net = gross * (1 - required royalty fraction).
-    working["Revenue (USD)"] = gross * (1 - rate)
+        if column == "Revenue (USD)":
+            parsed = values.map(_currency_to_float)
+        else:
+            parsed = pd.to_numeric(values, errors="coerce")
+        invalid = parsed.isna() | ~np.isfinite(parsed)
+        if invalid.any():
+            rows = working.loc[invalid]
+            labels = rows["Month"].tolist() if "Month" in rows else rows.index.tolist()
+            raise ValueError(
+                f"missing {column} or non-finite value at {labels}: NPV not established"
+            )
+        working[column] = parsed
+    return working
+
+
+def _royalty_adjusted_revenue(revenue_df, rate):
+    """Apply a cited fraction to complete gross-revenue rows, without mutation."""
+    working = _revenue_inputs(revenue_df)
+    working["Revenue (USD)"] = working["Revenue (USD)"] * (1 - rate)
     return working
 
 
@@ -409,6 +412,15 @@ class ProductionAPI12Analysis:
         values = [well_api12, well_api10, 0.0, 0.0, 0.0, 0.0, completion_name, "", ""]
         production_summary_df.loc[0] = values
 
+        for column in ("MON_O_PROD_VOL", "DAYS_ON_PROD"):
+            missing = api12_df[column].isna()
+            if missing.any():
+                dates = (
+                    api12_df.loc[missing, "PRODUCTION_DATETIME"].astype(str).tolist()
+                )
+                raise ValueError(
+                    f"missing {column} for {well_api12} at {dates}: summary not established"
+                )
         total_well_production = api12_df.MON_O_PROD_VOL.sum() / 1000 / 1000
         api12_production = api12_df[["PRODUCTION_DATETIME", "O_PROD_RATE_BOPD"]].copy()
         api12_production.rename(
@@ -532,13 +544,11 @@ class ProductionAPI12Analysis:
 
         for block, api12s_list in block_to_api12s.items():
             block_col_name = f"block_{block}"
-            existing_api12s = [
-                api12 for api12 in api12s_list if api12 in df_api12.columns
-            ]
-            if not existing_api12s:
-                df_block[block_col_name] = 0
-            else:
-                df_block[block_col_name] = df_api12[existing_api12s].sum(axis=1)
+            # A requested well without a report makes the block incomplete.
+            values = df_api12.reindex(columns=api12s_list)
+            df_block[block_col_name] = values.sum(
+                axis=1, min_count=max(1, len(api12s_list))
+            )
 
         return df_block
 
@@ -558,7 +568,9 @@ class ProductionAPI12Analysis:
             for block in block_ids:
                 block_str = str(block)
                 api12_strs = [str(api12) for api12 in api12s]
-                mapping[block_str] = api12_strs
+                mapping[block_str] = list(
+                    dict.fromkeys(mapping.get(block_str, []) + api12_strs)
+                )
         return mapping
 
     def convert_block_to_field(self, df_block: pd.DataFrame) -> pd.DataFrame:
@@ -576,7 +588,9 @@ class ProductionAPI12Analysis:
         field_df[datetime_col] = df_block[datetime_col]
 
         block_columns = [col for col in df_block.columns if col.startswith("block_")]
-        field_df["St Malo"] = df_block[block_columns].sum(axis=1)
+        field_df["St Malo"] = df_block[block_columns].sum(
+            axis=1, min_count=max(1, len(block_columns))
+        )
 
         return field_df
 
@@ -648,9 +662,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0]["file_name"] = (
-            prod_cumulative_mmbbl_groups_by_block
-        )
+        plot_yml["data"]["groups"][0][
+            "file_name"
+        ] = prod_cumulative_mmbbl_groups_by_block
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -682,9 +696,9 @@ class ProductionAPI12Analysis:
 
         plot_yml = self._viz_templates_plotly.get_xy_line_df(cfg["Analysis"].copy())
 
-        plot_yml["data"]["groups"][0]["file_name"] = (
-            prod_cumulative_mmbbl_groups_by_field
-        )
+        plot_yml["data"]["groups"][0][
+            "file_name"
+        ] = prod_cumulative_mmbbl_groups_by_field
         groups_label = cfg["meta"].get("label", None)
         if groups_label is None:
             groups_label = cfg["Analysis"]["file_name_for_overwrite"]
@@ -742,9 +756,7 @@ class ProductionAPI12Analysis:
                 f"({examples}); revenue would omit them"
             )
         unreported = blank
-        # The revenue calculation keeps its existing convention (an unreported
-        # month contributes zero); the table labels such months as unreported.
-        production_df["Monthly Oil Production"] = volume.fillna(0.0).astype(float)
+        production_df["Monthly Oil Production"] = volume.astype(float)
         production_df["Avg Price (USD/bbl)"] = production_df["Month_Timestamp"].map(
             price_by_month
         )
@@ -798,7 +810,11 @@ class ProductionAPI12Analysis:
             "Month": "",
             "Monthly Oil Production": "",
             "Avg Price (USD/bbl)": coverage,
-            "Revenue (USD)": f"${production_df['Revenue (USD)'].sum():,.2f}",
+            "Revenue (USD)": (
+                "not established"
+                if n_unreported == n_months
+                else f"${production_df['Revenue (USD)'].sum():,.2f}"
+            ),
         }
         df = pd.concat([df, pd.DataFrame([total_row])], ignore_index=True)
 
@@ -843,19 +859,10 @@ class ProductionAPI12Analysis:
         capex, opex_per_bbl, discount_rate = self._economic_assumptions(
             cfg, dev_system=dev_system
         )
-        working = revenue_df.copy()
-        if "Month" in working.columns:
-            working = working[working["Month"].astype(str).str.strip() != ""]
-
-        revenues = (
-            working["Revenue (USD)"].apply(_currency_to_float).to_numpy(dtype=float)
-        )
-        production = pd.to_numeric(
-            working["Monthly Oil Production"], errors="coerce"
-        ).fillna(0.0)
-        operating_cashflows = revenues - (
-            production.to_numpy(dtype=float) * opex_per_bbl
-        )
+        working = _revenue_inputs(revenue_df)
+        operating_cashflows = (
+            working["Revenue (USD)"] - working["Monthly Oil Production"] * opex_per_bbl
+        ).to_numpy(dtype=float)
         cashflows = np.concatenate(
             (np.array([-capex], dtype=float), operating_cashflows)
         )
