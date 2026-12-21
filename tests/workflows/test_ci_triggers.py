@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -539,15 +540,45 @@ def test_local_merge_behavior(
     assert _git(runner, "rev-parse", "--is-shallow-repository") == "true"
     tools = tmp_path / "tools"
     tools.mkdir()
-    # Only Git and the script's text utility are available; no API clients.
+    # Isolate Git and the script's text utility; API clients are blocked below.
     for tool in ("git", "sed"):
         executable = shutil.which(tool)
         assert executable
-        (tools / tool).symlink_to(executable)
+        if os.name == "nt":
+            # Windows cannot execute extensionless symlinks to PE programs.
+            # A shell wrapper also preserves the executable's DLL search path.
+            shell_executable = subprocess.run(
+                ["bash", "-c", 'command -v "$1"', "--", tool],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout.strip()
+            (tools / tool).write_text(
+                "#!/bin/sh\nexec " + shlex.quote(shell_executable) + ' "$@"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+        else:
+            (tools / tool).symlink_to(executable)
+    # Git for Windows needs its runtime utilities on PATH. Block API clients
+    # explicitly, and record attempts so a handled failure cannot hide a call.
+    api_calls = tmp_path / "api-calls"
+    if os.name == "nt":
+        for tool in ("gh", "curl"):
+            (tools / tool).write_text(
+                '#!/bin/sh\nprintf "called\\n" >> "$API_CALLS"\nexit 127\n',
+                encoding="utf-8",
+                newline="\n",
+            )
     output = tmp_path / "output"
     env = dict(
         os.environ,
-        PATH=str(tools),
+        PATH=(
+            str(tools) + os.pathsep + os.environ["PATH"]
+            if os.name == "nt"
+            else str(tools)
+        ),
+        API_CALLS=str(api_calls),
         BASE_REF="main",
         BASE_URL=origin.as_uri(),
         HEAD_URL=origin.as_uri(),
@@ -567,6 +598,7 @@ def test_local_merge_behavior(
         timeout=30,
         check=False,
     )
+    assert not api_calls.exists(), "merge attempted an API request"
     if case == "conflict":
         assert result.returncode != 0
         assert "::error::" in result.stdout

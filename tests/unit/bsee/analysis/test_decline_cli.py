@@ -109,7 +109,7 @@ class TestCLIOutput:
             ]
         )
         assert output.exists()
-        html = output.read_text()
+        html = output.read_text(encoding="utf-8")
         assert "<html>" in html
         assert "Decline Curve Analysis" in html
 

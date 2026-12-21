@@ -45,13 +45,12 @@ def _git(root, *args, input_text=None):
     env = _child_environment()
     result = subprocess.run(
         ["git", "-C", str(root), *args],
-        input=input_text,
-        text=True,
+        input=input_text.encode("utf-8") if input_text is not None else None,
         capture_output=True,
         env=env,
         check=True,
     )
-    return result.stdout.strip()
+    return result.stdout.decode("utf-8").strip()
 
 
 def _child_environment():
@@ -444,7 +443,7 @@ def _nested_session_body(tmp_path, child_body):
         "        env['TREE_CHILD_TEST'] = '1'\n"
         "        result = subprocess.run(\n"
         "            [sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',\n"
-        f"             '--basetemp={child_temp}', 'test_sample.py'],\n"
+        f"             {'--basetemp=' + child_temp!r}, 'test_sample.py'],\n"
         "            env=env, capture_output=True, text=True, check=False, timeout=3600)\n"
         "        assert result.returncode == 0, result.stdout + result.stderr"
     )

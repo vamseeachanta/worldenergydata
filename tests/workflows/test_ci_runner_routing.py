@@ -601,9 +601,17 @@ def test_publish_excludes_stale_distributions(tmp_path: Path, job_id: str) -> No
             b"twine",
             b"upload",
         ]
-        assert Path(env["UPLOAD_CWD"]).read_text(encoding="utf-8") == str(runner)
+        # Compare in the shell's path namespace (Git Bash uses /c/... on Windows).
+        expected_cwd = subprocess.run(
+            ["bash", "-c", 'printf "%s" "$PWD"'],
+            cwd=runner,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        assert Path(env["UPLOAD_CWD"]).read_text(encoding="utf-8") == expected_cwd
         wheels = [os.fsdecode(arg) for arg in arguments if arg.endswith(b".whl")]
-        assert wheels == [str(current)]
+        assert [Path(wheel) for wheel in wheels] == [current]
         assert stale.exists()
     assert destinations[0] != destinations[1]
 
