@@ -4,14 +4,14 @@ Scans ``data/modules/`` for CSV, Parquet, JSON, binary, and zip data files,
 infers column schemas (name, type, unit), and writes per-module and
 aggregated catalogs.
 
-Supports external data roots (e.g. ``/mnt/ace/worldenergydata/data/``)
+Supports external data roots
 via ``--external-data-root`` or the ``WED_DATA_ROOT`` env var.
 
 Usage:
     python scripts/generate_catalog.py
     python scripts/generate_catalog.py --module bsee
     python scripts/generate_catalog.py --dry-run
-    python scripts/generate_catalog.py --external-data-root /mnt/ace/worldenergydata/data
+    python scripts/generate_catalog.py --external-data-root path/to/data
 """
 
 from __future__ import annotations
@@ -217,7 +217,10 @@ def scan_binary_directory(dir_path: Path, root: Path) -> dict[str, Any]:
         "format": "binary_directory",
         "file_count": total_files,
         "size_bytes": total_size,
-        "description": f"Binary data directory: {total_files} files, {_humanize_bytes(total_size)}. {ext_summary}",
+        "description": (
+            f"Binary data directory: {total_files} files, "
+            f"{_humanize_bytes(total_size)}. {ext_summary}"
+        ),
         "last_modified": datetime.fromtimestamp(
             dir_path.stat().st_mtime, tz=timezone.utc
         ).isoformat(),
@@ -302,7 +305,12 @@ def _infer_unit(col: str, typ: str = "") -> str:
 
 
 def _col_schema(name: str, typ: str) -> dict:
-    return {"name": name, "type": typ, "description": "", "unit": _infer_unit(name, typ)}
+    return {
+        "name": name,
+        "type": typ,
+        "description": "",
+        "unit": _infer_unit(name, typ),
+    }
 
 
 def _mtime_iso(path: Path) -> str:
@@ -368,6 +376,9 @@ def _rel_path(path: Path, root: Path) -> str:
 
 def scan_csv(path: Path, root: Path) -> dict[str, Any]:
     hdr, rows = _sample_csv(path)
+    pointer = hdr == ["version https://git-lfs.github.com/spec/v1"]
+    if pointer:
+        hdr = []
     cols = []
     for i, name in enumerate(hdr):
         vals = [r[i] for r in rows if i < len(r) and r[i].strip()]
@@ -377,7 +388,8 @@ def scan_csv(path: Path, root: Path) -> dict[str, Any]:
         "path": _rel_path(path, root),
         "format": "csv",
         "columns": cols,
-        "row_count": _count_rows(path),
+        "row_count": None if pointer else _count_rows(path),
+        **({"is_lfs_stub": True, "data_status": "lfs_stub"} if pointer else {}),
         "size_bytes": path.stat().st_size,
         "last_modified": _mtime_iso(path),
     }
@@ -750,12 +762,14 @@ def main() -> None:
     ap.add_argument("--module", help="Process only this module")
     ap.add_argument("--dry-run", action="store_true", help="Scan without writing")
     ap.add_argument("--project-root", default=None, help="Override project root")
-    ap.add_argument("--output-root", type=Path, default=None, help="Override output root")
+    ap.add_argument(
+        "--output-root", type=Path, default=None, help="Override output root"
+    )
     ap.add_argument(
         "--external-data-root",
         default=None,
-        help="Path to external data directory (e.g. /mnt/ace/worldenergydata/data). "
-        "Also reads WED_DATA_ROOT env var. Auto-detects /mnt/ace if present.",
+        help="Path to external data directory. "
+        "Also reads WED_DATA_ROOT and checks the default location.",
     )
     ap.add_argument(
         "--follow-symlinks",
