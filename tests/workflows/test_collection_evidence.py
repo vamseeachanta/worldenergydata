@@ -4,6 +4,7 @@ import copy
 import os
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/main-full-ru
 TARGETS = "${{ steps.test-targets.outputs.targets }}"
 
 
+@cache
 def _workflow():
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
@@ -261,7 +263,7 @@ def test_shared_selection_keeps_parallel_targets(tmp_path):
 
 def test_daily_run_bounds_test_duration():
     job = _workflow()["jobs"]["full-suite"]
-    assert job["runs-on"] == "ubuntu-latest"
+    assert '["self-hosted","Linux","X64"]' in job["runs-on"]
     steps = {step["name"]: step for step in job["steps"]}
     parallel = steps["Run tests with coverage"]
     sequential = steps["Run sequential tests (integration / performance)"]
@@ -271,6 +273,17 @@ def test_daily_run_bounds_test_duration():
     for step in (parallel, sequential, steps["Check collection contract"]):
         assert "--timeout=300" in step["run"]
     assert "steps.test-targets.outcome == 'success'" in sequential["if"]
+
+
+def test_domain_install_bounds_bytecode_workers_to_the_test_worker_budget():
+    matrix = WORKFLOW.with_name("domain-matrix.yml")
+    jobs = yaml.safe_load(matrix.read_text(encoding="utf-8"))["jobs"]
+    steps = jobs["test-domain"]["steps"]
+    install = next(s for s in steps if s["name"] == "Install dependencies")
+    run = next(s["run"] for s in steps if s["name"].startswith("Run domain tests"))
+    workers = int(install["env"]["UV_CONCURRENT_INSTALLS"])
+    assert workers > 0
+    assert f"--maxprocesses={workers} " in run
 
 
 def test_pull_request_jobs_use_every_cpu_and_the_warmed_cache():

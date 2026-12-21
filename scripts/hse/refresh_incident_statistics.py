@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Refresh BSEE's yearly offshore incident totals.
 
-Reads the statistics page and every linked yearly workbook, and writes one table
-with BSEE's published total and the recount side by side. The raw files stay in
---raw-dir, outside the repository. A link that serves something other than a
-workbook is recorded as unavailable; any other surprise stops the run before
-anything is written.
+Keep published totals and recounts side by side. Write charts from published
+totals only. Raw files stay in --raw-dir, outside the repository. A link that
+serves something other than a workbook is recorded as unavailable. A failed
+row check writes diagnostics only.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ from worldenergydata.hse.incident_statistics import (
     COUNTED,
     LISTING_URL,
     ListedPeriod,
-    count_workbook,
+    inspect_workbook,
     parse_listing,
 )
 from worldenergydata.hse.monthly_refresh_fetch import (
@@ -44,6 +43,14 @@ USER_AGENT = (
 COLUMNS = (
     "year,period_type,period_start,period_end,category,published_count,"
     "recounted_count,note,source_url,workbook_url,retrieved_at_utc"
+).split(",")
+CHART_COLUMNS = (
+    "year,period_type,period_start,period_end,partial_year,category,"
+    "published_count,unit,note,source_url,retrieved_at_utc"
+).split(",")
+QUALITY_COLUMNS = (
+    "year,period_type,key_basis,defect,count,example_source_row_id,rule,"
+    "source_url,retrieved_at_utc"
 ).split(",")
 
 
@@ -73,8 +80,81 @@ def build_rows(
     return rows
 
 
+def chart_values(rows: list[dict]) -> dict[str, list[dict]]:
+    """Keep short periods separate and never substitute a workbook recount."""
+    charts = {"incidents-by-type": [], "injuries": [], "fatalities": []}
+    for row in sorted(rows, key=lambda r: r["period_start"]):
+        category = row["category"]
+        people = category in ("injuries", "fatalities")
+        retrieved = datetime.fromisoformat(row["retrieved_at_utc"]).date().isoformat()
+        point = {field: row[field] for field in CHART_COLUMNS if field in row}
+        point["unit"] = "people" if people else "incidents"
+        point["partial_year"] = (
+            row["period_type"] == "fourth_quarter" or row["period_end"] > retrieved
+        )
+        charts[category if people else "incidents-by-type"].append(point)
+    return charts
+
+
+def _csv(columns: list[str], rows: list[dict]) -> bytes:
+    table = io.StringIO(newline="")
+    writer = csv.DictWriter(table, columns, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(
+            {
+                key: str(value).lower() if isinstance(value, bool) else value
+                for key, value in row.items()
+            }
+        )
+    return table.getvalue().encode("utf-8")
+
+
+def _json(payload: dict) -> bytes:
+    return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def _quality_files(reviews: list[dict], defects: list[dict]) -> dict[str, bytes]:
+    status = "pass" if reviews else "not established"
+    if any(row["rule"] == "flagged" for row in defects):
+        status = "failed"
+    return {
+        "incident-quality.csv": _csv(QUALITY_COLUMNS, defects),
+        "incident-quality.json": _json(
+            {
+                "status": status,
+                "example_source_row_id": "one-based worksheet row on the first sheet",
+                "rule_meaning": {
+                    "kept": "the row remains in the recount",
+                    "flagged": "the refresh stops before emitting counts or charts",
+                },
+                "workbooks": reviews,
+                "defects": defects,
+            }
+        ),
+    }
+
+
+def _chart_files(rows: list[dict]) -> dict[str, bytes]:
+    files = {}
+    for name, values in chart_values(rows).items():
+        files[f"{name}.csv"] = _csv(CHART_COLUMNS, values)
+        files[f"{name}.json"] = _json(
+            {
+                "exposure_denominator": "not established",
+                "limitations": [
+                    "Categories overlap. Do not sum them to estimate distinct incidents.",
+                    "Compare complete years on the same reporting basis only.",
+                    "Published counts may change after investigation.",
+                ],
+                "values": values,
+            }
+        )
+    return files
+
+
 def refresh(raw_dir: Path, output: Path, fetcher: CitizenFetcher) -> dict:
-    """Fetch into an empty folder, check everything, then write both outputs."""
+    """Fetch into an empty folder and qualify all inputs before writing charts."""
     raw_dir.mkdir(parents=True, exist_ok=True)
     if any(raw_dir.iterdir()):
         raise FileExistsError("use a new or empty raw folder")
@@ -85,6 +165,8 @@ def refresh(raw_dir: Path, output: Path, fetcher: CitizenFetcher) -> dict:
     listed = parse_listing(page.decode("utf-8"))
     files = [{"url": LISTING_URL, "status": "read", **_digest(page)}]
     recounts: dict[str, dict[str, int]] = {}
+    reviews = []
+    defects = []
     for item in listed:
         url = item.workbook_url
         if not url:
@@ -98,21 +180,39 @@ def refresh(raw_dir: Path, output: Path, fetcher: CitizenFetcher) -> dict:
             continue
         name = url_filename(url, "xlsx")
         (raw_dir / name).write_bytes(content)
-        recounts[url] = count_workbook(content, item.period)
+        review = inspect_workbook(content, item.period)
+        source = {
+            "year": item.period.year,
+            "period_type": item.period.kind,
+            "source_url": url,
+            "retrieved_at_utc": retrieved,
+            "key_basis": review.key_basis,
+        }
+        reviews.append(
+            {**source, "row_count": review.row_count, "sha256": record["sha256"]}
+        )
+        defects.extend({**source, **row} for row in review.defects)
+        if review.counts is None:
+            # Keep a previous, manifest-bound snapshot intact on a failed refresh.
+            destination = (
+                output / "failed" if (output / "manifest.json").exists() else output
+            )
+            destination.mkdir(parents=True, exist_ok=True)
+            for path, data in _quality_files(reviews, defects).items():
+                (destination / path).write_bytes(data)
+        recounts[url] = review.checked_counts()
         record["incidents"] = recounts[url]["incidents"]
         files.append({**record, "status": "read"})
     rows = build_rows(listed, recounts, retrieved)
-    table = io.StringIO(newline="")
-    writer = csv.DictWriter(table, COLUMNS, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-    content = table.getvalue().encode("utf-8")
+    content = _csv(COLUMNS, rows)
+    exports = {**_chart_files(rows), **_quality_files(reviews, defects)}
     manifest = {
         "schema_version": 1,
         "retrieved_at_utc": retrieved,
         "licence": "US federal government work; no explicit licence statement found",
         "files": files,
         "output": {"path": "annual_counts.csv", "rows": len(rows), **_digest(content)},
+        "exports": [{"path": path, **_digest(data)} for path, data in exports.items()],
         "differences": [
             {key: row[key] for key in COLUMNS[:2] + COLUMNS[4:7]}
             for row in rows
@@ -121,6 +221,8 @@ def refresh(raw_dir: Path, output: Path, fetcher: CitizenFetcher) -> dict:
     }
     output.mkdir(parents=True, exist_ok=True)
     (output / "annual_counts.csv").write_bytes(content)
+    for path, data in exports.items():
+        (output / path).write_bytes(data)
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )

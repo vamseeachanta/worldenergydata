@@ -1,0 +1,31 @@
+TYPE,NAME_OR_CLASS,OWNER_OR_OPERATOR,YEAR_BUILT,FLAG,CAPACITY_METRIC,CAPACITY,FLEET_COUNT,SOURCE_URL,ACCESS_DATE,NOTES
+PSV,Rem Fortress,Rem Service AS,2011,Cyprus,deck_m2,1100,1,https://remoffshore.no/rem-fortress/,2026-12-16,
+PSV,Rem Mira,Rem PSV AS,2013,Cyprus,deck_m2,901,1,https://remoffshore.no/rem-mira/,2026-12-16,
+PSV,Rem Supplier,Rem Service AS,2011,Norway,deck_m2,1000,1,https://remoffshore.no/rem-supplier/,2026-12-16,
+PSV,Rem Trader,Rem Service AS,2012,Norway (NIS),deck_m2,1062,1,https://remoffshore.no/rem-trader/,2026-12-16,
+AHTS,Normand Drott,Solstad Maritime,2010,NOR,bollard_pull_t,339,1,https://www.solstad.com/vessel/normand-drott/,2026-12-16,
+AHTS,Normand Ranger,Solstad Maritime,2010,NOR,bollard_pull_t,280,1,https://www.solstad.com/vessel/normand-ranger/,2026-12-16,
+AHTS,Normand Sigma,Solstad Maritime,2014,NOR,bollard_pull_t,272,1,https://www.solstad.com/vessel/normand-sigma/,2026-12-16,
+AHTS,Normand Sirius,Solstad Maritime,2014,NIS,bollard_pull_t,259,1,https://www.solstad.com/vessel/normand-sirius/,2026-12-16,
+subsea_construction,Normand Energy,Solstad Maritime,2007,NIS,deck_m2,2000,1,https://www.solstad.com/vessel/normand-energy/,2026-12-16,Operator category Subsea
+subsea_construction,Normand Mermaid,Solstad Maritime,2002,NIS,deck_m2,765,1,https://www.solstad.com/vessel/normand-mermaid/,2026-12-16,Operator category Subsea
+heavy_lift,Sleipnir,Heerema Marine Contractors,,,crane_t,20000,1,https://www.heerema.com/heerema-marine-contractors/fleet,2026-12-16,Combined lift
+heavy_lift,Thialf,Heerema Marine Contractors,1985,,crane_t,14200,1,https://www.heerema.com/heerema-marine-contractors/fleet,2026-12-16,Combined lift
+heavy_lift,Aegir,Heerema Marine Contractors,,,crane_t,5000,1,https://www.heerema.com/heerema-marine-contractors/fleet,2026-12-16,
+pipelay,Solitaire,Allseas,,,pipe_tension_t,1050,1,https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/solitaire-vessel-specs-2026_0.pdf,2026-12-16,
+pipelay,Audacia,Allseas,,,pipe_tension_t,525,1,https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf,2026-12-16,
+cable_lay,Living Stone,DEME,2017,,cable_hold_t,10000,1,https://deme-group.com/technologies/living-stone,2026-12-16,Two 5000 t holds
+cable_lay,Viking Neptun,DEME,,,cable_hold_t,12500,1,https://www.deme-group.com/sites/default/files/2025-03/DEME_Annual%20Report%202024_EN_Activity%20Report.pdf#page=42,2026-12-16,4500 plus 8000 t carousels after upgrade
+WTIV,Wind Orca,Cadeler,2012,,crane_t,1600,1,https://www.cadeler.com/assets/uploads/PDFs/Investors/First-Quarter-2024-Earnings-Release/Investor-Presentation-First-Quarter-2024-Earnings-Release.pdf#page=10,2026-12-16,Q1 2024 post-upgrade rating
+WTIV,Wind Osprey,Cadeler,2013,,crane_t,1600,1,https://www.cadeler.com/assets/uploads/PDFs/Investors/First-Quarter-2024-Earnings-Release/Investor-Presentation-First-Quarter-2024-Earnings-Release.pdf#page=10,2026-12-16,Q1 2024 post-upgrade rating
+WTIV,Wind Scylla,Cadeler,2015,,crane_t,1540,1,https://www.cadeler.com/assets/uploads/PDFs/Investors/First-Quarter-2024-Earnings-Release/Investor-Presentation-First-Quarter-2024-Earnings-Release.pdf#page=10,2026-12-16,Q1 2024 fleet presentation
+WTIV,Wind Zaratan,Cadeler,2012,,crane_t,800,1,https://www.cadeler.com/assets/uploads/PDFs/Investors/First-Quarter-2024-Earnings-Release/Investor-Presentation-First-Quarter-2024-Earnings-Release.pdf#page=10,2026-12-16,Q1 2024 fleet presentation
+saturation_DSV,Seven Atlantic,Subsea7,2009,Isle of Man,saturation_divers,24,1,https://www.subsea7.com/content/dam/subsea7-corporate2018/Datasheets/Vessel/2026/Seven_Atlantic-300dpi.pdf.downloadasset.pdf,2026-12-16,
+saturation_DSV,BOKA Da Vinci,Boskalis,2011,Marshall Islands,saturation_divers,18,1,https://boskalis.com/media/y5ab4txr/boka_da_vinci_01.pdf,2026-12-16,
+floatel,Floatel Triumph,Floatel International,,Bermuda,berths,560,1,https://floatel.no/sites/default/files/6506086/floatel_intl_mar-2025_dnb.pdf#page=5,2026-12-16,Delivered 2016. March 2025 fleet presentation
+floatel,Floatel Endurance,Floatel International,,Bermuda,berths,440,1,https://floatel.no/sites/default/files/6506086/floatel_intl_mar-2025_dnb.pdf#page=5,2026-12-16,Delivered 2015. March 2025 fleet presentation
+floatel,Floatel Victory,Floatel International,,Bermuda,berths,560,1,https://floatel.no/sites/default/files/6506086/floatel_intl_mar-2025_dnb.pdf#page=5,2026-12-16,Delivered 2013. March 2025 fleet presentation
+floatel,Floatel Superior,Floatel International,,Bermuda,berths,440,1,https://floatel.no/sites/default/files/6506086/floatel_intl_mar-2025_dnb.pdf#page=5,2026-12-16,Delivered 2010. March 2025 fleet presentation
+helicopter,S92,Bristow Group,,,passengers,19,57,https://www.bristowgroup.com/investors/sec-filings/all-sec-filings/content/0001525221-26-000106/vtol-20260930.htm,2026-12-16,All missions owned and leased at 2026-09-30. Maximum seats
+helicopter,AW189,Bristow Group,,,passengers,16,30,https://www.bristowgroup.com/investors/sec-filings/all-sec-filings/content/0001525221-26-000106/vtol-20260930.htm,2026-12-16,All missions owned and leased at 2026-09-30. Maximum seats
+helicopter,AW139,Bristow Group,,,passengers,12,54,https://www.bristowgroup.com/investors/sec-filings/all-sec-filings/content/0001525221-26-000106/vtol-20260930.htm,2026-12-16,All missions owned and leased at 2026-09-30. Maximum seats

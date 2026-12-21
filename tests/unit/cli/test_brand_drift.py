@@ -51,5 +51,24 @@ def test_non_navy_page_is_exempt():
     assert G.find_violations(CANON, pages) == []
 
 
+def test_dark_marketing_page_uses_brand_accents(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(G, "ROOT", tmp_path)
+    monkeypatch.setattr(G, "REPORTS", tmp_path / "reports")
+    page = G.REPORTS / "modules/marketing/example.html"
+    page.parent.mkdir(parents=True)
+    dark = (
+        "<style>:root{--bg:#081827;--light-text:#e5edf5;"
+        "--navy:#0B3D91;--teal:#0f8a7e}"
+        "body{background:var(--bg);color:var(--light-text)}"
+        "header{background:linear-gradient(var(--navy),var(--teal))}</style>"
+    )
+    page.write_text(dark, encoding="utf-8")
+    assert G.main() == 0
+    assert "1 brand-declaring" in capsys.readouterr().out
+    page.write_text(dark.replace("#0B3D91", "#081827"), encoding="utf-8")
+    assert G.main() == 1
+    assert "example.html: --navy" in capsys.readouterr().out
+
+
 def test_real_reports_tree_is_consistent():
     assert G.main() == 0

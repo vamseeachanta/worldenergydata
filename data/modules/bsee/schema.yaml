@@ -191,61 +191,11 @@ datasets:
 - name: well_directional_surveys.csv
   path: data/modules/bsee/current/wells/well_directional_surveys.csv
   format: csv
-  columns:
-  - name: API_WELL_NUMBER
-    type: integer
-    description: ''
-    unit: ''
-  - name: INCL_ANG_DEG_VAL
-    type: integer
-    description: ''
-    unit: degrees
-  - name: INCL_ANG_MIN_VAL
-    type: integer
-    description: ''
-    unit: arcminutes
-  - name: SURVEY_POINT_MD
-    type: integer
-    description: ''
-    unit: feet
-  - name: WELL_N_S_CODE
-    type: string
-    description: ''
-    unit: ''
-  - name: DIR_DEG_VAL
-    type: integer
-    description: ''
-    unit: degrees
-  - name: DIR_MINS_VAL
-    type: integer
-    description: ''
-    unit: arcminutes
-  - name: WELL_E_W_CODE
-    type: string
-    description: ''
-    unit: ''
-  - name: SURVEY_POINT_TVD
-    type: integer
-    description: ''
-    unit: feet
-  - name: DELTA_X
-    type: float
-    description: ''
-    unit: degrees
-  - name: DELTA_Y
-    type: float
-    description: ''
-    unit: degrees
-  - name: SURF_LONGITUDE
-    type: float
-    description: ''
-    unit: degrees
-  - name: SURF_LATITUDE
-    type: float
-    description: ''
-    unit: degrees
-  row_count: 100
-  size_bytes: 7931
+  columns: []
+  row_count: null
+  is_lfs_stub: true
+  data_status: lfs_stub
+  size_bytes: 129
   last_modified: '2025-07-31T11:24:19.783256+00:00'
 - name: Paleowells.csv
   path: data/modules/bsee/paleowells/Paleowells.csv

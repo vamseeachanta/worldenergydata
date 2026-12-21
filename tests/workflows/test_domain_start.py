@@ -18,6 +18,11 @@ SHARDS = [
 ]
 
 
+@pytest.fixture(scope="module")
+def ci_jobs():
+    return yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
+
+
 def split(tmp_path, shards, slot="", early=True):
     job = JOBS["early" if slot else "discover"]
     step = next(s for s in job["steps"] if s.get("id") == "partition")
@@ -59,11 +64,10 @@ def test_normal_matrix_is_unchanged(tmp_path):
     assert result["parallel"] == "10"
 
 
-def test_early_workers_share_selector_and_test_steps():
+def test_early_workers_share_selector_and_test_steps(ci_jobs):
     early, normal = JOBS["early"], JOBS["test-domain"]
-    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
-    caller = jobs["domain-tests"]
-    gate = jobs["pr-gate"]["steps"][-1]
+    caller = ci_jobs["domain-tests"]
+    gate = ci_jobs["pr-gate"]["steps"][-1]
     assert gate["env"]["EARLY"] == caller["with"]["early-domains"]
     assert (
         caller["with"]["early-domains"] == "${{ github.event_name == 'pull_request' }}"
@@ -120,9 +124,8 @@ def test_early_workers_share_selector_and_test_steps():
         ({"EARLY": "false", "EARLY_RESULT": "skipped"}, False),
     ],
 )
-def test_pr_gate_fails_closed(changes, passes):
-    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
-    step = jobs["pr-gate"]["steps"][-1]
+def test_pr_gate_fails_closed(ci_jobs, changes, passes):
+    step = ci_jobs["pr-gate"]["steps"][-1]
     env = dict(
         FULL_RESULT="success",
         EARLY="true",

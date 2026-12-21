@@ -123,12 +123,43 @@ def test_committed_schemas_do_not_contradict_unit_suffixes():
     wrong = []
     for path in schemas:
         for dataset in yaml.safe_load(path.read_text(encoding="utf-8"))["datasets"]:
-            for column in dataset.get("columns") or []:
+            columns = dataset.get("columns") or []
+            unit_columns = {
+                c["name"]
+                for c in columns
+                if c.get("type") == "string" and c.get("enum")
+            }
+            for column in columns:
                 unit, expected = column.get("unit"), infer(
                     column["name"], column.get("type", "")
                 )
+                if unit in unit_columns:
+                    # The unit is named per row by another column of the table.
+                    continue
                 if unit and expected and unit != expected:
                     wrong.append((path.parent.name, column["name"], unit, expected))
+    assert wrong == []
+
+
+def test_a_per_row_unit_names_a_listed_column():
+    """A unit that is a column name must name an enum column of the same table."""
+    schemas = [
+        *MODULES.glob("*/schema.yaml"),
+        *MEMBERS.glob("*/src/worldenergydata/*/_data/schema.yaml"),
+    ]
+    found, wrong = [], []
+    for path in schemas:
+        for dataset in yaml.safe_load(path.read_text(encoding="utf-8"))["datasets"]:
+            columns = {c["name"]: c for c in dataset.get("columns") or []}
+            for column in columns.values():
+                unit = column.get("unit") or ""
+                if not unit or unit not in columns:
+                    continue
+                found.append((path.parent.name, column["name"], unit))
+                target = columns[unit]
+                if target.get("type") != "string" or not target.get("enum"):
+                    wrong.append((path.parent.name, column["name"], unit))
+    assert ("offshore_assets", "CAPACITY", "CAPACITY_METRIC") in found
     assert wrong == []
 
 

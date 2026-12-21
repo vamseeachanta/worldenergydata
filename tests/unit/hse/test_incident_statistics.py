@@ -1,4 +1,4 @@
-"""BSEE yearly incident statistics. Every page, workbook and count is synthetic."""
+"""Synthetic workbook tests and consistency checks on the recorded BSEE snapshot."""
 
 from __future__ import annotations
 
@@ -241,3 +241,209 @@ def test_committed_table_matches_its_manifest():
     assert sum(r["recounted_count"] != "" for r in rows) == 108
     unavailable = [f["url"] for f in manifest["files"] if f["status"] == "unavailable"]
     assert unavailable == ["https://www.bsee.gov/cy-2019-excel-spreadsheet"]
+
+
+def _refresh_workbook(script, tmp_path, rows, header=HEADER):
+    page = _page(
+        [("2024 CY", "/2024.xlsx", {"Fires": "7", "Injuries": "1", "Fatalities": "2"})]
+    )
+    files = {
+        "/stats-facts/offshore-incident-statistics": page.encode(),
+        "/2024.xlsx": _workbook(rows, header),
+    }
+    return script.refresh(tmp_path / "raw", tmp_path / "out", _fetcher(files))
+
+
+def _read_pair(directory, name, key="values"):
+    payload = json.loads((directory / f"{name}.json").read_text("utf-8"))
+    with (directory / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
+        csv_rows = list(csv.DictReader(stream))
+    assert csv_rows == [
+        {k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in row.items()}
+        for row in payload[key]
+    ]
+    return payload
+
+
+def test_charts_use_published_counts_even_when_the_recount_differs(script, tmp_path):
+    # Page says 7 fires, 1 injury and 2 deaths. Workbook says 1, 6 and 1.
+    manifest = _refresh_workbook(script, tmp_path, ROWS)
+    for name, category, unit, count, size in [
+        ("incidents-by-type", "fires", "incidents", 7, 8),
+        ("injuries", "injuries", "people", 1, 1),
+        ("fatalities", "fatalities", "people", 2, 1),
+    ]:
+        chart = _read_pair(tmp_path / "out", name)
+        assert chart["exposure_denominator"] == "not established"
+        assert len(chart["values"]) == size
+        point = next(r for r in chart["values"] if r["category"] == category)
+        assert point["published_count"] == count and point["unit"] == unit
+        assert point["source_url"] == stats.LISTING_URL
+        assert point["retrieved_at_utc"] == manifest["retrieved_at_utc"]
+        assert point["partial_year"] is False
+
+
+def test_partial_years_keep_calendar_and_fiscal_bounds_separate(script):
+    page = _page(
+        [
+            ("2017 FY", None, {}),
+            ("2017 4th Qtr", None, {}),
+            ("2018 CY", None, {"Injuries": "0<sup>1</sup>"}),
+        ]
+    )
+    rows = script.build_rows(stats.parse_listing(page), {}, "2018-06-01T00:00:00+00:00")
+    values = script.chart_values(rows)["injuries"]
+    assert [
+        (r["period_start"], r["period_end"], r["partial_year"]) for r in values
+    ] == [
+        ("2016-10-01", "2017-09-30", False),
+        ("2017-10-01", "2017-12-31", True),
+        ("2018-01-01", "2018-12-31", True),
+    ]
+    assert values[-1]["published_count"] == 0
+    assert values[-1]["note"] == "Synthetic note one."
+
+
+def test_duplicate_period_blocks_charts():
+    with pytest.raises(ValueError, match="duplicate reporting period"):
+        stats.parse_listing(_page([("2024 CY", None, {}), ("2024 CY", None, {})]))
+
+
+def test_incident_quality_reports_all_faults_and_stops_before_export(script, tmp_path):
+    # Worksheet rows 3 and 4 share a key. Row 5 has no key and two bad marks.
+    rows = [
+        [85, *ROWS[0]],
+        [85, *_row("31-Dec-2023")],
+        [None, *_row("bad")[:-2], "?", "?"],
+        [86, *_row("01-Jan-2024", (-1, 0, 0, 0, 0, 0))],
+    ]
+    with pytest.raises(ValueError):
+        _refresh_workbook(script, tmp_path, rows, ["SN_EV_MASTERS", *HEADER])
+    output = tmp_path / "out"
+    table = _read_pair(output, "incident-quality", "defects")
+    assert table["status"] == "failed"
+    assert {
+        r["defect"]: (r["count"], r["example_source_row_id"], r["rule"])
+        for r in table["defects"]
+    } == {
+        "duplicate_key": (2, "3", "flagged"),
+        "missing_key": (1, "5", "flagged"),
+        "invalid_date": (1, "5", "flagged"),
+        "out_of_window_date": (1, "4", "flagged"),
+        "unknown_code": (1, "5", "flagged"),
+        "invalid_count": (1, "6", "flagged"),
+    }
+    for r in table["defects"]:
+        assert r["source_url"] == "https://www.bsee.gov/2024.xlsx"
+        assert r["retrieved_at_utc"]
+    assert set(p.name for p in output.iterdir()) == {
+        "incident-quality.csv",
+        "incident-quality.json",
+    }
+    assert "Synthetic Operator" not in json.dumps(table)
+
+
+def test_older_workbook_exact_repeats_are_retained_and_disclosed(script, tmp_path):
+    # Without an event key, two identical rows cannot prove a duplicate incident.
+    manifest = _refresh_workbook(script, tmp_path, [ROWS[0], ROWS[0], ROWS[1]])
+    table = _read_pair(tmp_path / "out", "incident-quality", "defects")
+    assert table["status"] == "pass"
+    assert manifest["files"][1]["incidents"] == 3
+    (defect,) = table["defects"]
+    assert (defect["defect"], defect["count"], defect["rule"]) == (
+        "duplicate_key",
+        2,
+        "kept",
+    )
+    assert defect["key_basis"] == "exact_row"
+
+
+@pytest.mark.parametrize(
+    "defect,row",
+    [
+        ("unknown_code", [*ROWS[0][:-1], "?"]),
+        ("invalid_count", _row("01-Jan-2024", (-1, 0, 0, 0, 0, 0))),
+    ],
+)
+def test_missing_defect_rule_blocks_export(script, tmp_path, monkeypatch, defect, row):
+    monkeypatch.delitem(stats.QUALITY_RULES, defect)
+    with pytest.raises(ValueError, match=f"rule.*{defect}"):
+        _refresh_workbook(script, tmp_path, [row])
+    assert not (tmp_path / "out").exists()
+
+
+def test_failed_totals_preserve_previous_snapshot(script, tmp_path):
+    output = tmp_path / "out"
+    _refresh_workbook(script, tmp_path, ROWS)
+    before = {p: p.read_bytes() for p in output.iterdir()}
+    (tmp_path / "raw").rename(tmp_path / "previous")
+    wrong = [None, None, 2, *TOTALS[3:]]
+    with pytest.raises(ValueError, match="totals row differs"):
+        _refresh_workbook(script, tmp_path, [*ROWS, wrong])
+    assert all(p.read_bytes() == content for p, content in before.items())
+    table = _read_pair(output / "failed", "incident-quality", "defects")
+    (fault,) = table["defects"]
+    assert fault["defect"] == "totals_mismatch"
+    assert fault["example_source_row_id"] == "5"
+    assert fault["count"] == 1 and fault["rule"] == "flagged"
+
+
+def test_no_workbooks_does_not_mean_clean_inputs(script, tmp_path):
+    page = "<html>" + _page([("2017 FY", None, {})]) + "</html>"
+    files = {"/stats-facts/offshore-incident-statistics": page.encode()}
+    output = tmp_path / "out"
+    script.refresh(tmp_path / "raw", output, _fetcher(files))
+    table = _read_pair(output, "incident-quality", "defects")
+    assert table["status"] == "not established"
+    assert table["workbooks"] == table["defects"] == []
+    assert len(_read_pair(output, "injuries")["values"]) == 1
+
+
+def test_snapshot_exports_preserve_the_published_table_and_workbook_provenance():
+    manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
+    exports = manifest["exports"]
+    assert {f["path"] for f in exports} == {
+        f"{name}.{extension}"
+        for name in ("incidents-by-type", "injuries", "fatalities", "incident-quality")
+        for extension in ("csv", "json")
+    }
+    for entry in exports:
+        content = (DATA / entry["path"]).read_bytes()
+        assert len(content) == entry["bytes"]
+        assert hashlib.sha256(content).hexdigest() == entry["sha256"]
+
+    # Annual table predates these exports. Compare every value, note and period.
+    with (DATA / "annual_counts.csv").open(encoding="utf-8", newline="") as stream:
+        expected = {
+            (r["period_start"], r["category"]): r for r in csv.DictReader(stream)
+        }
+    for name in ("incidents-by-type", "injuries", "fatalities"):
+        points = _read_pair(DATA, name)["values"]
+        assert len(points) == (160 if name == "incidents-by-type" else 20)
+        for point in points:
+            row = expected.pop((point["period_start"], point["category"]))
+            assert point["published_count"] == int(row["published_count"])
+            assert point["partial_year"] == (row["period_type"] == "fourth_quarter")
+            assert point["unit"] == (
+                "incidents" if name == "incidents-by-type" else "people"
+            )
+            for field in (
+                "year",
+                "period_type",
+                "period_end",
+                "note",
+                "source_url",
+                "retrieved_at_utc",
+            ):
+                assert str(point[field]) == row[field]
+    assert not expected
+
+    quality = _read_pair(DATA, "incident-quality", "defects")
+    assert quality["status"] == "pass"
+    assert {
+        (r["source_url"], r["sha256"], r["row_count"]) for r in quality["workbooks"]
+    } == {
+        (f["url"], f["sha256"], f["incidents"])
+        for f in manifest["files"]
+        if "incidents" in f
+    }

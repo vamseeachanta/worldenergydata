@@ -1,7 +1,7 @@
 """Authority expectations: issue 1325 (2026), Labels, and the HSE data audit.
 
-The audit's International Offshore Safety table explicitly marks UK HSE
-offshore statistics as not acquired. Enforcement notices are a separate source.
+The weekly incident sources retain their identities. The monthly UK annual
+tables are separate from both that job and UK enforcement notices.
 """
 
 import json
@@ -20,16 +20,16 @@ def test_contract_identifies_existing_authorities_and_registry():
     )
     row = next(row for row in contract["sources"] if row["module_id"] == "hse")
     assert row["source_authority"] == "BSEE; OSHA; EPA (existing datasets)"
-    assert row["uk_hse_offshore_statistics_status"] == "not_acquired"
+    assert row["uk_hse_offshore_statistics_status"] == "acquired"
     assert "offshore/statistics.htm" not in row["source_url_or_api"]
     assert row["source_registry"] == REGISTRY
 
 
-def test_manifest_exposes_authorities_and_acquisition_gap():
+def test_manifest_exposes_authorities_and_uk_acquisition():
     manifest = yaml.safe_load((ROOT / "module-manifest.yaml").read_text())
     row = next(row for row in manifest["modules"] if row["id"] == "hse")
     assert row["source_authorities"] == ["BSEE", "OSHA", "EPA"]
-    assert row["uk_hse_offshore_statistics_status"] == "not_acquired"
+    assert row["uk_hse_offshore_statistics_status"] == "acquired"
     assert row["source_registry"] == REGISTRY
 
 
@@ -37,7 +37,7 @@ def test_schema_resolves_the_same_registry_and_authorities():
     schema_file = ROOT / "data/modules/hse/schema.yaml"
     schema = yaml.safe_load(schema_file.read_text())
     assert schema["actual_authorities"] == ["BSEE", "OSHA", "EPA"]
-    assert schema["uk_hse_offshore_statistics_status"] == "not_acquired"
+    assert schema["uk_hse_offshore_statistics_status"] == "acquired"
     assert (schema_file.parent / schema["source_registry"]).resolve() == ROOT / REGISTRY
 
 

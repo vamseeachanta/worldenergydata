@@ -48,3 +48,38 @@ bundled historical catalog is unavailable to the default command-line reader.
 Removing current payloads does not remove earlier Git objects or previously
 published external copies. History and external-publication disposition remain
 maintainer decisions.
+
+## Public support and installation fleet
+
+[Table](curated/support_fleet.csv) | [Schema](schema.yaml) | [Curation rules](../../catalog/CURATION.md)
+
+The 16 December 2026 review covers 27 named vessels and three helicopter models.
+Each hull counts once under its sampled role. The sample measures coverage.
+It cannot establish market shares, geographic coverage or present availability.
+
+| Role | Named hulls | Capacity per unit |
+|---|---:|---|
+| Platform supply (PSV) | 4 | Deck area in m² |
+| Anchor handling tug supply (AHTS) | 4 | Bollard pull in tonnes |
+| Subsea construction | 2 | Cargo deck in m² |
+| Heavy lift | 3 | Crane lift in tonnes, including indicated tandem lifts |
+| Pipelay | 2 | Pipe tension in tonnes |
+| Cable lay | 2 | Combined carousel capacity in tonnes |
+| Wind turbine installation (WTIV) | 4 | Main crane in tonnes |
+| Saturation diving support (DSV) | 2 | Divers accommodated in saturation |
+| Accommodation (floatel) | 4 | Beds |
+
+Bristow's 30 September 2026 filing lists 57 S92, 30 AW189 and 54 AW139
+aircraft across **all missions**, owned and leased. The filing does not split
+each model by offshore assignment. Passenger counts are maxima. Build year
+and flag do not apply to model aggregates.
+
+Each row links to the specific fleet page, equipment sheet or filing. Prefer
+the individual specification over availability listings. NOR and NIS denote
+Norwegian registers. Delivery alone leaves build year blank. Historical
+presentations describe the stated vintage. Check changes of operator, flag
+and equipment quarterly. No source documents or historical scrape rows are
+included.
+
+Run `PYTHONPATH=src python -c 'from worldenergydata.offshore_assets import fleet_counts; print(fleet_counts())'`
+from the repository root. The loader takes an optional CSV path.

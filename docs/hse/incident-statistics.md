@@ -23,6 +23,52 @@ workbooks do not carry. The two often differ:
 
 `manifest.json` lists every difference.
 
+## Chart files
+
+Each chart has a CSV and a JSON file beside the table. Both give the published
+count, unit, category, period bounds, note, source address and retrieval time.
+The manifest records the size and SHA-256 of each file. The exposure
+denominator is **not established**, so these are counts only.
+
+| File stem | Unit | Scope |
+|---|---|---|
+| `incidents-by-type` | incidents | BSEE's overlapping incident categories |
+| `injuries` | people | Injured people |
+| `fatalities` | people | Deaths included by BSEE |
+
+Use `period_start` on the time axis. The fiscal year and fourth quarter of
+2017 share a year label. The derived flag `partial_year` marks the transition
+quarter and any period that ends after retrieval. A full fiscal year has
+`partial_year=false`. The flag describes period length. Reporting completeness
+is not established by this check.
+
+## Workbook checks
+
+`incident-quality.csv` and `incident-quality.json` use the same defect fields
+as the [investigation refresh](public-refresh.md). Each row gives the number
+of affected records in one workbook, one example worksheet row (starting at
+1 on the first sheet), the rule and source details. Several defects can affect
+one record. The JSON lists the workbooks examined, their digests and row counts.
+An empty defect list covers only those workbooks. Where none was readable,
+the status is `not established`.
+
+These rules implement local checks on the headers and values of the
+[BSEE workbooks](https://www.bsee.gov/stats-facts/offshore-incident-statistics)
+recorded on 18 December 2026.
+
+- When the sheet provides `SN_EV_MASTERS`, flag a blank key or every member of
+  a repeated key. For older sheets without it, compare complete rows and keep
+  exact repeats. Distinct event identity there is not established.
+- Flag an unreadable `Date` or a date outside the reporting period. The sheets
+  supply a single occurrence date, so there is no interval to reverse.
+- Flag a mark other than Y, N or blank in the incident columns, an invalid
+  people count, or a totals row that disagrees with the recount. Multiple bad
+  marks in one row count once. No incident is silently dropped.
+
+A flagged defect stops the refresh before it writes counts or charts.
+Diagnostics go beside the other exports, or under `failed/` if an earlier
+snapshot already has a manifest. A defect without a rule stops export.
+
 ## Reading the table
 
 - `period_type` matters. BSEE used fiscal years (October to September) to 2017
@@ -42,8 +88,8 @@ uv run python scripts/hse/refresh_incident_statistics.py --raw-dir <empty_extern
 ```
 
 The raw page and workbooks stay in the external folder. The run respects
-`robots.txt` and stops without writing if a category, column, mark or date is not
-recognised, or if a workbook's own totals row disagrees with the recount. A link
+`robots.txt` and stops before writing charts if a category, column, mark or date
+is unrecognised, or if a workbook's own totals row disagrees with the recount. A link
 that serves something other than a workbook is recorded as `unavailable`; the
 2019 link did so on 2026-12-18.
 

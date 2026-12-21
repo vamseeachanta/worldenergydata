@@ -107,6 +107,48 @@
     "sha256": "b9b7e491ccc4896648862de4b5140c0b5b6818670438a90b8510cf487d8684b0",
     "bytes": 42437
   },
+  "exports": [
+    {
+      "path": "incidents-by-type.csv",
+      "sha256": "dc802cb119778119691fe0768e2d8d2fe9dd34dcc748499138153c91f5bb4735",
+      "bytes": 25745
+    },
+    {
+      "path": "incidents-by-type.json",
+      "sha256": "e605f0f1b1b71772ea1c6356392b396a35a1ee5cf32266eae05954724c1c952b",
+      "bytes": 66712
+    },
+    {
+      "path": "injuries.csv",
+      "sha256": "776c649c3741403aecd7ccc79d48a0434cc082d8f07f118a3dbed0dd32b20039",
+      "bytes": 3214
+    },
+    {
+      "path": "injuries.json",
+      "sha256": "61fd352d1a4311517e4bc133d8cd602bcdebc71f919a2f39790c38f9505c8463",
+      "bytes": 8481
+    },
+    {
+      "path": "fatalities.csv",
+      "sha256": "806246f7ffe7620b9c70696ce92e04bd06bbb50036f7b7d18a01d8c9de1cdbda",
+      "bytes": 3566
+    },
+    {
+      "path": "fatalities.json",
+      "sha256": "7849d8cf5b2262d8f3f3ede1f7abc9c1d87e3ceff84b36429dd724792e4f0ba7",
+      "bytes": 8831
+    },
+    {
+      "path": "incident-quality.csv",
+      "sha256": "a48470c66deb2d8c574f933c37e7651a51c9af4c36f921a1545b44d730d756c4",
+      "bytes": 95
+    },
+    {
+      "path": "incident-quality.json",
+      "sha256": "86091c4785ef3db327381633d5afc9b0f533b777481e5f9724225856ae43a3c1",
+      "bytes": 5013
+    }
+  ],
   "differences": [
     {
       "year": 2024,

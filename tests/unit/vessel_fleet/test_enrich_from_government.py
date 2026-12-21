@@ -77,6 +77,13 @@ def test_all_sources_failing_is_not_a_success(run):
     assert run(**{name: pd.DataFrame() for name in SOURCES}) == (1, set())
 
 
+def test_both_rig_downloads_failing_leave_only_platforms(run):
+    assert run(north_america=pd.DataFrame(), international=pd.DataFrame()) == (
+        1,
+        {"platforms"},
+    )
+
+
 @pytest.mark.parametrize(
     "method", ["download_na_rig_count", "download_international_rig_count"]
 )

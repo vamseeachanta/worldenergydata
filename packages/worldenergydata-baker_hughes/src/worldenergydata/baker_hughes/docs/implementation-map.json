@@ -1,0 +1,109 @@
+{
+  "repository": "worldenergydata",
+  "map_revision": 1,
+  "revision": "f31aea3e886835600940527ad0b0e0b204e86ca9",
+  "status": "pending_review",
+  "families": [
+    {
+      "id": "pivot",
+      "title": "Read and validate a supplied rig-count pivot table",
+      "scope": "package",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py",
+          "symbol": "load_pivot_table",
+          "kind": "function",
+          "line": 283,
+          "end_line": 346,
+          "file_sha256": "61ac2569b872ed7ce6cb61c11a7813f79617ae2d9cfccf245e9ef82de5abaf1b"
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "title": "Reshape a supplied state summary into dated counts",
+      "scope": "package",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py",
+          "symbol": "load_summary",
+          "kind": "function",
+          "line": 349,
+          "end_line": 400,
+          "file_sha256": "61ac2569b872ed7ce6cb61c11a7813f79617ae2d9cfccf245e9ef82de5abaf1b"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Summarize records, date bounds and dimension coverage",
+      "scope": "package",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/report.py",
+          "symbol": "generate_report",
+          "kind": "function",
+          "line": 50,
+          "end_line": 137,
+          "file_sha256": "f8a8fd54cf085780617e379667a8c006a0ae12d0c87a8abcbb42410e5352b048"
+        }
+      ]
+    },
+    {
+      "id": "download",
+      "title": "Download and read Excel directly in the fleet collector",
+      "scope": "external",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/collectors/baker_hughes_collector.py",
+          "symbol": "BakerHughesCollector.download_na_rig_count",
+          "kind": "method",
+          "line": 38,
+          "end_line": 55,
+          "file_sha256": "34a7a87c81e21402d88d4ed58df23e27fbd1554810a58f0b3dc6c4bf87d99bb8"
+        },
+        {
+          "path": "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/collectors/baker_hughes_collector.py",
+          "symbol": "BakerHughesCollector.download_international_rig_count",
+          "kind": "method",
+          "line": 57,
+          "end_line": 74,
+          "file_sha256": "34a7a87c81e21402d88d4ed58df23e27fbd1554810a58f0b3dc6c4bf87d99bb8"
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "title": "Attempt each source, write nonempty frames to parquet and report failures",
+      "scope": "external",
+      "counted": false,
+      "qualification": "NOT_EVALUATED",
+      "implementations": [
+        {
+          "path": "scripts/vessel_fleet/enrich_from_government.py",
+          "symbol": "main",
+          "kind": "function",
+          "line": 60,
+          "end_line": 93,
+          "file_sha256": "3042af9f91d63b2b0852483de82172a3ff55fec429876fb92ab565b13d6be0e2"
+        },
+        {
+          "path": "scripts/vessel_fleet/enrich_from_government.py",
+          "symbol": "_refresh",
+          "kind": "function",
+          "line": 39,
+          "end_line": 57,
+          "file_sha256": "3042af9f91d63b2b0852483de82172a3ff55fec429876fb92ab565b13d6be0e2"
+        }
+      ]
+    }
+  ]
+}

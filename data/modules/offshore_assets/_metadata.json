@@ -1,21 +1,21 @@
 {
   "module": "offshore_assets",
-  "generated_at": "2026-11-30T23:36:22.865350+00:00",
+  "generated_at": "2026-12-16T15:56:39.964225+00:00",
   "last_refresh": null,
   "record_count": null,
-  "file_count": 19,
-  "total_size_bytes": 40802,
+  "file_count": 20,
+  "total_size_bytes": 49874,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
   "external_data_root": null,
-  "provenance": "Historical offshore scrape and unverified jackup replacement withheld from public distribution. Independent regulator datasets retain their own source records.",
+  "provenance": "Historical offshore scrape and unverified jackup replacement withheld from public distribution. Independent regulator datasets retain their own source records. Independent support fleet facts cite operator sources per row.",
   "files": [
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 2754,
-      "modified": "2026-11-30"
+      "size_bytes": 4549,
+      "modified": "2026-12-16"
     },
     {
       "name": "catalog_integration_schema.json",
@@ -120,10 +120,16 @@
       "modified": "2026-10-29"
     },
     {
+      "name": "support_fleet.csv",
+      "path": "curated/support_fleet.csv",
+      "size_bytes": 5326,
+      "modified": "2026-12-16"
+    },
+    {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 25405,
-      "modified": "2026-10-29"
+      "size_bytes": 27356,
+      "modified": "2026-12-16"
     }
   ],
   "files_truncated": false,
