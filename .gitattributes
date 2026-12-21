@@ -94,3 +94,5 @@ data/modules/vessel_hull_models/**/*.msh text eol=lf
 data/modules/vessel_hull_models/**/*.csv text eol=lf
 
 data/modules/vessel_hull_models/INVENTORY.md text eol=lf
+packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_evidence.json text eol=lf
+packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_crane_ratings.csv text eol=lf
