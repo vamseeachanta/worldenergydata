@@ -32,6 +32,27 @@ so a refresh replaces the old snapshot.
 A wellbore manifest without `remote_filename` points to the 2020 file. Refresh it
 and rebuild the lifecycle spine, field metrics and pressure outputs made from it.
 
+## Full Wellbore review (#18)
+
+Keep `wellbore_query` for well identity and `production_pdq` for lease
+production. Do not import code or data from
+[TXRRC_data_harvest](https://github.com/mlbelobraydi/TXRRC_data_harvest/tree/071aa03842c0667246284491af7967eb80a56e87).
+The [RRC catalog](https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/)
+offers a separate weekly Full Wellbore file in ASCII and EBCDIC. It could
+supply casing depths and perforation intervals for the [well lifecycle](well-lifecycle-spine.md).
+
+On 21 December 2026 I checked the upstream [record layouts](https://github.com/mlbelobraydi/TXRRC_data_harvest/blob/071aa03842c0667246284491af7967eb80a56e87/layouts_wells_dbf900.py#L122-L146)
+against the [RRC well bore guide](https://www.rrc.texas.gov/media/cx2i4xrm/wba091_well-bore-database.pdf)
+(20 May 2019, pp. 2-20 and 2-23). The five-digit fields start at byte 20
+for casing depth (record 06) and bytes 6 and 11 for the two perforation
+depths (record 07), counting from one. All three offsets match.
+
+Both working scripts enable a sample limit. The [block reader](https://github.com/mlbelobraydi/TXRRC_data_harvest/blob/071aa03842c0667246284491af7967eb80a56e87/ebcdic_main.py#L13-L17)
+also yields short final records. Coverage of a complete download is not
+established. If these fields are needed, read the official ASCII file,
+validate the 247-byte record length and preserve the well, completion and
+filing keys for each interval.
+
 ## Partial-Source Caveats
 
 Raw refresh uses official Texas RRC download links only. Entries with
