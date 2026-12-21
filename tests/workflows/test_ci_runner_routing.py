@@ -378,7 +378,13 @@ def test_hosted_jobs_on_trusted_events(event, branch, pr_runner):
         ("release.yml", "publish-pypi"),
     }
     if event == "push" and branch == "main":
-        expected.add(("domain-matrix.yml", "test-domain"))
+        # Both jobs share a selector. Only the regular matrix runs on a push.
+        expected.update(
+            {("domain-matrix.yml", "test-domain"), ("domain-matrix.yml", "early")}
+        )
+    caller = load_workflow("ci.yml")["jobs"]["domain-tests"]
+    early = caller["with"]["early-domains"].removeprefix("${{").removesuffix("}}")
+    assert _evaluate_expression(early, context) is False
     assert hosted - nightly == expected
 
 
@@ -513,15 +519,30 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
                 assert step["with"]["persist-credentials"] is False
 
 
-def test_only_pull_requests_limit_bytecode_compilation() -> None:
-    steps = load_workflow("domain-matrix.yml")["jobs"]["test-domain"]["steps"]
-    install = next(s for s in steps if s["name"] == "Install dependencies")
+@pytest.mark.parametrize(
+    "job_id,event,name,entry,precompile",
+    [
+        ("test-domain", "pull_request", "ci", "", True),
+        ("early", "pull_request", "", '{"name":"ci"}', True),
+        ("early", "pull_request", "", "", False),
+        ("test-domain", "push", "ci", "", False),
+        ("test-domain", "workflow_dispatch", "ci", "", False),
+    ],
+)
+def test_only_pull_requests_limit_bytecode_compilation(
+    job_id, event, name, entry, precompile
+) -> None:
+    steps = load_workflow("domain-matrix.yml")["jobs"][job_id]["steps"]
+    install = next(s for s in steps if s.get("name") == "Install dependencies")
     warm = next(s for s in steps if "compileall" in s.get("run", ""))
-    tests = next(s for s in steps if s["name"].startswith("Run domain tests"))
+    tests = next(s for s in steps if s.get("name", "").startswith("Run domain tests"))
     assert steps.index(install) < steps.index(warm) < steps.index(tests)
-    for event in ("pull_request", "push"):
-        context = {"github.event_name": event}
-        assert _evaluate_expression(warm["if"], context) == (event == "pull_request")
+    context = {
+        "github.event_name": event,
+        "matrix.name": name,
+        "steps.partition.outputs.entry": entry,
+    }
+    assert _evaluate_expression(warm["if"], context) is precompile
     # Invalid escapes in these dependencies fail imports under pytest's -W error.
     assert "metocean_stats" in warm["run"]
     assert "virocon" in warm["run"]
