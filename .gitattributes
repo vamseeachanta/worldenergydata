@@ -1,6 +1,10 @@
 # Issue #1355: preserve the inventory's strict LF byte contract on checkout.
 docs/modules/report-inventory.csv text eol=lf
 
+# Keep the incident manifest's output hashes stable across checkouts.
+data/modules/hse/incident_statistics/*.csv text eol=lf
+data/modules/hse/incident_statistics/*.json text eol=lf
+
 # Capability regeneration compares retained HTML bytes on every platform.
 reports/capabilities/pdf/*.html text eol=lf
 

@@ -133,7 +133,10 @@ The two `incinv-annual-values` and two `incinv-quality` files were added on
 18 December 2026. They are not in `reports/hse` yet, because the recorded snapshot
 is not retained. Add their paths to `config/repo_structure.yml` when the next
 refresh is committed. The source states no number of injured or deceased people, so
-no such yearly total is produced.
+no such yearly total is produced from INCINV. The separate
+[incident statistics refresh](incident-statistics.md) checks the public BSEE
+incident workbooks, writes `incident-quality.csv` and `incident-quality.json`,
+and supplies yearly injury and fatality counts from BSEE's published totals.
 
 Historical output filenames remain stable; the download timestamp and occurrence
 date range identify the current evidence. Outputs contain aggregate categories,
