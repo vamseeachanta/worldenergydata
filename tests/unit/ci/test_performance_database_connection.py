@@ -9,7 +9,9 @@ These are hand-calculated test inputs, not production timing requirements.
 """
 
 import sqlite3
+import threading
 import time
+from contextlib import closing
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -371,3 +373,77 @@ def test_connection_skips_fsync_on_each_commit(tmp_path):
     with db._get_connection() as conn:
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         assert conn.execute("PRAGMA synchronous").fetchone()[0] == 1
+
+
+def _record(name, status="passed"):
+    return database.TestExecutionRecord(
+        test_name=name,
+        module="invented",
+        duration=0.5,
+        status=status,
+        timestamp=datetime(2026, 1, 1),
+    )
+
+
+def _stored_names(path):
+    """Read with a separate connection: only committed rows are visible."""
+    with closing(sqlite3.connect(path)) as conn:
+        return [
+            row[0]
+            for row in conn.execute("SELECT test_name FROM test_executions ORDER BY id")
+        ]
+
+
+def test_session_commits_every_record_through_one_connection(tmp_path, monkeypatch):
+    path = tmp_path / "session.db"
+    db = database.PerformanceDatabase(path)
+    opened = []
+    connect = database.sqlite3.connect
+
+    def counted(*args, **kwargs):
+        opened.append(args)
+        return connect(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(database.sqlite3, "connect", counted)
+        with db.session():
+            db.record_execution(_record("first"))
+            count_after_first = len(opened)
+            db.record_execution(_record("second"))
+        assert len(opened) == count_after_first == 1
+    assert _stored_names(path) == ["first", "second"]
+
+
+def test_session_record_is_visible_before_the_session_ends(tmp_path):
+    path = tmp_path / "visible.db"
+    db = database.PerformanceDatabase(path)
+    with db.session():
+        db.record_execution(_record("first"))
+        assert _stored_names(path) == ["first"]
+
+
+def test_failed_session_record_leaves_no_partial_write(tmp_path, monkeypatch):
+    path = tmp_path / "failed.db"
+    db = database.PerformanceDatabase(path)
+
+    def fail(*args):
+        raise RuntimeError("invented failure")
+
+    with db.session():
+        with monkeypatch.context() as patch:
+            patch.setattr(db, "_update_statistics", fail)
+            with pytest.raises(RuntimeError, match="invented failure"):
+                db.record_execution(_record("broken"))
+        db.record_execution(_record("next"))
+    assert _stored_names(path) == ["next"]
+
+
+def test_another_thread_does_not_use_the_session_connection(tmp_path):
+    path = tmp_path / "threads.db"
+    db = database.PerformanceDatabase(path)
+    with db.session():
+        worker = threading.Thread(target=db.record_execution, args=(_record("other"),))
+        worker.start()
+        worker.join()
+        db.record_execution(_record("main"))
+    assert _stored_names(path) == ["other", "main"]

@@ -159,3 +159,17 @@ class TestCountryProductionLoader:
         loader = CountryProductionLoader()
         result = loader.load_multiple(countries=["Nigeria", "Ghana"], year=2022)
         assert isinstance(result, list)
+
+    @patch("worldenergydata.west_africa.eiti.country_production.EitiApiClient")
+    def test_load_skips_record_without_usable_volume(self, mock_cls, caplog):
+        base = {"country": "Nigeria", "year": 2022, "company": "Example"}
+        mock_cls.return_value.get_production_data.return_value = [
+            base,
+            {**base, "volume_bbl": None},
+            {**base, "volume_bbl": "nan"},
+            {**base, "volume_bbl": float("inf")},
+            {**base, "volume_bbl": 0},
+        ]
+        result = CountryProductionLoader().load(country="Nigeria", year=2022)
+        assert [r.volume_bbl for r in result] == [0.0]  # only the reported zero
+        assert caplog.text.count("Skipping malformed production record") == 4

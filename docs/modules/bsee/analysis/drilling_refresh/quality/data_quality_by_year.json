@@ -1,0 +1,1183 @@
+{
+  "basis": "All WAR reports in the source, by year of WAR_START_DT. Counts can overlap across defects.",
+  "columns": [
+    "year",
+    "defect",
+    "count",
+    "reports",
+    "affected_share",
+    "example_id",
+    "rule"
+  ],
+  "reasons": {
+    "implausible_span": "The exclusive WAR span exceeds the canonical plausibility limit.",
+    "missing_activity_code": "The WAR report has no activity record, or its activity code is blank.",
+    "reversed_dates": "The source end date precedes its start date.",
+    "unknown_activity_code": "The activity code is not in war_activity_codes.yml, the list of codes observed in earlier WAR files. BSEE publishes no code list."
+  },
+  "rows": [
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "missing_activity_code",
+      "example_id": null,
+      "reports": 1,
+      "rule": "flagged",
+      "year": 1988
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 1,
+      "rule": "flagged",
+      "year": 1988
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 1,
+      "rule": "flagged",
+      "year": 1988
+    },
+    {
+      "affected_share": 1.0,
+      "count": 1,
+      "defect": "implausible_span",
+      "example_id": "8632",
+      "reports": 1,
+      "rule": "flagged",
+      "year": 1988
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "missing_activity_code",
+      "example_id": null,
+      "reports": 4,
+      "rule": "flagged",
+      "year": 1991
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 4,
+      "rule": "flagged",
+      "year": 1991
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 4,
+      "rule": "flagged",
+      "year": 1991
+    },
+    {
+      "affected_share": 0.25,
+      "count": 1,
+      "defect": "implausible_span",
+      "example_id": "27803",
+      "reports": 4,
+      "rule": "flagged",
+      "year": 1991
+    },
+    {
+      "affected_share": 0.02320185614849188,
+      "count": 20,
+      "defect": "missing_activity_code",
+      "example_id": "101",
+      "reports": 862,
+      "rule": "flagged",
+      "year": 1997
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 862,
+      "rule": "flagged",
+      "year": 1997
+    },
+    {
+      "affected_share": 0.001160092807424594,
+      "count": 1,
+      "defect": "reversed_dates",
+      "example_id": "862",
+      "reports": 862,
+      "rule": "flagged",
+      "year": 1997
+    },
+    {
+      "affected_share": 0.0069605568445475635,
+      "count": 6,
+      "defect": "implausible_span",
+      "example_id": "1288",
+      "reports": 862,
+      "rule": "flagged",
+      "year": 1997
+    },
+    {
+      "affected_share": 0.01534100383525096,
+      "count": 92,
+      "defect": "missing_activity_code",
+      "example_id": "1042",
+      "reports": 5997,
+      "rule": "flagged",
+      "year": 1998
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 5997,
+      "rule": "flagged",
+      "year": 1998
+    },
+    {
+      "affected_share": 0.00016675004168751042,
+      "count": 1,
+      "defect": "reversed_dates",
+      "example_id": "2004",
+      "reports": 5997,
+      "rule": "flagged",
+      "year": 1998
+    },
+    {
+      "affected_share": 0.0006670001667500417,
+      "count": 4,
+      "defect": "implausible_span",
+      "example_id": "3944",
+      "reports": 5997,
+      "rule": "flagged",
+      "year": 1998
+    },
+    {
+      "affected_share": 0.03003847292098254,
+      "count": 203,
+      "defect": "missing_activity_code",
+      "example_id": "10028",
+      "reports": 6758,
+      "rule": "flagged",
+      "year": 1999
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 6758,
+      "rule": "flagged",
+      "year": 1999
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 6758,
+      "rule": "flagged",
+      "year": 1999
+    },
+    {
+      "affected_share": 0.0005918910920390648,
+      "count": 4,
+      "defect": "implausible_span",
+      "example_id": "13888",
+      "reports": 6758,
+      "rule": "flagged",
+      "year": 1999
+    },
+    {
+      "affected_share": 0.03285083666974643,
+      "count": 320,
+      "defect": "missing_activity_code",
+      "example_id": "13883",
+      "reports": 9741,
+      "rule": "flagged",
+      "year": 2000
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9741,
+      "rule": "flagged",
+      "year": 2000
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9741,
+      "rule": "flagged",
+      "year": 2000
+    },
+    {
+      "affected_share": 0.000513294322964788,
+      "count": 5,
+      "defect": "implausible_span",
+      "example_id": "23787",
+      "reports": 9741,
+      "rule": "flagged",
+      "year": 2000
+    },
+    {
+      "affected_share": 0.02031075454453133,
+      "count": 200,
+      "defect": "missing_activity_code",
+      "example_id": "23714",
+      "reports": 9847,
+      "rule": "flagged",
+      "year": 2001
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9847,
+      "rule": "flagged",
+      "year": 2001
+    },
+    {
+      "affected_share": 0.0005077688636132832,
+      "count": 5,
+      "defect": "reversed_dates",
+      "example_id": "25160",
+      "reports": 9847,
+      "rule": "flagged",
+      "year": 2001
+    },
+    {
+      "affected_share": 0.00030466131816796996,
+      "count": 3,
+      "defect": "implausible_span",
+      "example_id": "34356",
+      "reports": 9847,
+      "rule": "flagged",
+      "year": 2001
+    },
+    {
+      "affected_share": 0.0133514649524045,
+      "count": 108,
+      "defect": "missing_activity_code",
+      "example_id": "34179",
+      "reports": 8089,
+      "rule": "flagged",
+      "year": 2002
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 8089,
+      "rule": "flagged",
+      "year": 2002
+    },
+    {
+      "affected_share": 0.00037087402645568057,
+      "count": 3,
+      "defect": "reversed_dates",
+      "example_id": "35525",
+      "reports": 8089,
+      "rule": "flagged",
+      "year": 2002
+    },
+    {
+      "affected_share": 0.00037087402645568057,
+      "count": 3,
+      "defect": "implausible_span",
+      "example_id": "43852",
+      "reports": 8089,
+      "rule": "flagged",
+      "year": 2002
+    },
+    {
+      "affected_share": 0.00010576414595452142,
+      "count": 1,
+      "defect": "missing_activity_code",
+      "example_id": "44350",
+      "reports": 9455,
+      "rule": "flagged",
+      "year": 2003
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9455,
+      "rule": "flagged",
+      "year": 2003
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9455,
+      "rule": "flagged",
+      "year": 2003
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 9455,
+      "rule": "flagged",
+      "year": 2003
+    },
+    {
+      "affected_share": 0.0009035464196973119,
+      "count": 12,
+      "defect": "missing_activity_code",
+      "example_id": "-114414",
+      "reports": 13281,
+      "rule": "flagged",
+      "year": 2004
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 13281,
+      "rule": "flagged",
+      "year": 2004
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 13281,
+      "rule": "flagged",
+      "year": 2004
+    },
+    {
+      "affected_share": 0.00022588660492432798,
+      "count": 3,
+      "defect": "implausible_span",
+      "example_id": "59609",
+      "reports": 13281,
+      "rule": "flagged",
+      "year": 2004
+    },
+    {
+      "affected_share": 0.00045175863181671507,
+      "count": 7,
+      "defect": "missing_activity_code",
+      "example_id": "70012",
+      "reports": 15495,
+      "rule": "flagged",
+      "year": 2005
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 15495,
+      "rule": "flagged",
+      "year": 2005
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 15495,
+      "rule": "flagged",
+      "year": 2005
+    },
+    {
+      "affected_share": 6.453694740238787e-05,
+      "count": 1,
+      "defect": "implausible_span",
+      "example_id": "72789",
+      "reports": 15495,
+      "rule": "flagged",
+      "year": 2005
+    },
+    {
+      "affected_share": 0.0003536425179347277,
+      "count": 7,
+      "defect": "missing_activity_code",
+      "example_id": "-155944",
+      "reports": 19794,
+      "rule": "flagged",
+      "year": 2006
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 19794,
+      "rule": "flagged",
+      "year": 2006
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 19794,
+      "rule": "flagged",
+      "year": 2006
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 19794,
+      "rule": "flagged",
+      "year": 2006
+    },
+    {
+      "affected_share": 0.0004521724832490648,
+      "count": 11,
+      "defect": "missing_activity_code",
+      "example_id": "-64665",
+      "reports": 24327,
+      "rule": "flagged",
+      "year": 2007
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 24327,
+      "rule": "flagged",
+      "year": 2007
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 24327,
+      "rule": "flagged",
+      "year": 2007
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 24327,
+      "rule": "flagged",
+      "year": 2007
+    },
+    {
+      "affected_share": 0.00017080148597292796,
+      "count": 4,
+      "defect": "missing_activity_code",
+      "example_id": "-111163",
+      "reports": 23419,
+      "rule": "flagged",
+      "year": 2008
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 23419,
+      "rule": "flagged",
+      "year": 2008
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 23419,
+      "rule": "flagged",
+      "year": 2008
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 23419,
+      "rule": "flagged",
+      "year": 2008
+    },
+    {
+      "affected_share": 0.003831759044733559,
+      "count": 86,
+      "defect": "missing_activity_code",
+      "example_id": "-113877",
+      "reports": 22444,
+      "rule": "flagged",
+      "year": 2009
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 22444,
+      "rule": "flagged",
+      "year": 2009
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 22444,
+      "rule": "flagged",
+      "year": 2009
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 22444,
+      "rule": "flagged",
+      "year": 2009
+    },
+    {
+      "affected_share": 0.00408668064741625,
+      "count": 76,
+      "defect": "missing_activity_code",
+      "example_id": "-145953",
+      "reports": 18597,
+      "rule": "flagged",
+      "year": 2010
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 18597,
+      "rule": "flagged",
+      "year": 2010
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 18597,
+      "rule": "flagged",
+      "year": 2010
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 18597,
+      "rule": "flagged",
+      "year": 2010
+    },
+    {
+      "affected_share": 0.00287596737084292,
+      "count": 55,
+      "defect": "missing_activity_code",
+      "example_id": "-168323",
+      "reports": 19124,
+      "rule": "flagged",
+      "year": 2011
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 19124,
+      "rule": "flagged",
+      "year": 2011
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 19124,
+      "rule": "flagged",
+      "year": 2011
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 19124,
+      "rule": "flagged",
+      "year": 2011
+    },
+    {
+      "affected_share": 0.0031845573465288323,
+      "count": 65,
+      "defect": "missing_activity_code",
+      "example_id": "-194020",
+      "reports": 20411,
+      "rule": "flagged",
+      "year": 2012
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 20411,
+      "rule": "flagged",
+      "year": 2012
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 20411,
+      "rule": "flagged",
+      "year": 2012
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 20411,
+      "rule": "flagged",
+      "year": 2012
+    },
+    {
+      "affected_share": 0.002459592410400562,
+      "count": 49,
+      "defect": "missing_activity_code",
+      "example_id": "-214995",
+      "reports": 19922,
+      "rule": "flagged",
+      "year": 2013
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 19922,
+      "rule": "flagged",
+      "year": 2013
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 19922,
+      "rule": "flagged",
+      "year": 2013
+    },
+    {
+      "affected_share": 5.019576347756249e-05,
+      "count": 1,
+      "defect": "implausible_span",
+      "example_id": "-299995",
+      "reports": 19922,
+      "rule": "flagged",
+      "year": 2013
+    },
+    {
+      "affected_share": 0.000957670944263551,
+      "count": 15,
+      "defect": "missing_activity_code",
+      "example_id": "-240728",
+      "reports": 15663,
+      "rule": "flagged",
+      "year": 2014
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 15663,
+      "rule": "flagged",
+      "year": 2014
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 15663,
+      "rule": "flagged",
+      "year": 2014
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 15663,
+      "rule": "flagged",
+      "year": 2014
+    },
+    {
+      "affected_share": 0.00017514668534897976,
+      "count": 2,
+      "defect": "missing_activity_code",
+      "example_id": "-279749",
+      "reports": 11419,
+      "rule": "flagged",
+      "year": 2015
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 11419,
+      "rule": "flagged",
+      "year": 2015
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 11419,
+      "rule": "flagged",
+      "year": 2015
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 11419,
+      "rule": "flagged",
+      "year": 2015
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "missing_activity_code",
+      "example_id": null,
+      "reports": 9378,
+      "rule": "flagged",
+      "year": 2016
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9378,
+      "rule": "flagged",
+      "year": 2016
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9378,
+      "rule": "flagged",
+      "year": 2016
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 9378,
+      "rule": "flagged",
+      "year": 2016
+    },
+    {
+      "affected_share": 0.0006106870229007634,
+      "count": 6,
+      "defect": "missing_activity_code",
+      "example_id": "-296442",
+      "reports": 9825,
+      "rule": "flagged",
+      "year": 2017
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9825,
+      "rule": "flagged",
+      "year": 2017
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9825,
+      "rule": "flagged",
+      "year": 2017
+    },
+    {
+      "affected_share": 0.00010178117048346055,
+      "count": 1,
+      "defect": "implausible_span",
+      "example_id": "74607",
+      "reports": 9825,
+      "rule": "flagged",
+      "year": 2017
+    },
+    {
+      "affected_share": 0.00047080979284369113,
+      "count": 4,
+      "defect": "missing_activity_code",
+      "example_id": "-315053",
+      "reports": 8496,
+      "rule": "flagged",
+      "year": 2018
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 8496,
+      "rule": "flagged",
+      "year": 2018
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 8496,
+      "rule": "flagged",
+      "year": 2018
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 8496,
+      "rule": "flagged",
+      "year": 2018
+    },
+    {
+      "affected_share": 0.0035123664569003364,
+      "count": 24,
+      "defect": "missing_activity_code",
+      "example_id": "-318867",
+      "reports": 6833,
+      "rule": "flagged",
+      "year": 2019
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 6833,
+      "rule": "flagged",
+      "year": 2019
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 6833,
+      "rule": "flagged",
+      "year": 2019
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 6833,
+      "rule": "flagged",
+      "year": 2019
+    },
+    {
+      "affected_share": 0.00428603654410106,
+      "count": 19,
+      "defect": "missing_activity_code",
+      "example_id": "-335499",
+      "reports": 4433,
+      "rule": "flagged",
+      "year": 2020
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 4433,
+      "rule": "flagged",
+      "year": 2020
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 4433,
+      "rule": "flagged",
+      "year": 2020
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 4433,
+      "rule": "flagged",
+      "year": 2020
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "missing_activity_code",
+      "example_id": null,
+      "reports": 6154,
+      "rule": "flagged",
+      "year": 2021
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 6154,
+      "rule": "flagged",
+      "year": 2021
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 6154,
+      "rule": "flagged",
+      "year": 2021
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 6154,
+      "rule": "flagged",
+      "year": 2021
+    },
+    {
+      "affected_share": 0.001430615164520744,
+      "count": 13,
+      "defect": "missing_activity_code",
+      "example_id": "-378859",
+      "reports": 9087,
+      "rule": "flagged",
+      "year": 2022
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9087,
+      "rule": "flagged",
+      "year": 2022
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9087,
+      "rule": "flagged",
+      "year": 2022
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 9087,
+      "rule": "flagged",
+      "year": 2022
+    },
+    {
+      "affected_share": 0.0009895764612745746,
+      "count": 15,
+      "defect": "missing_activity_code",
+      "example_id": "-390317",
+      "reports": 15158,
+      "rule": "flagged",
+      "year": 2023
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 15158,
+      "rule": "flagged",
+      "year": 2023
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 15158,
+      "rule": "flagged",
+      "year": 2023
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 15158,
+      "rule": "flagged",
+      "year": 2023
+    },
+    {
+      "affected_share": 0.009469092456644323,
+      "count": 89,
+      "defect": "missing_activity_code",
+      "example_id": "-405652",
+      "reports": 9399,
+      "rule": "flagged",
+      "year": 2024
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9399,
+      "rule": "flagged",
+      "year": 2024
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9399,
+      "rule": "flagged",
+      "year": 2024
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 9399,
+      "rule": "flagged",
+      "year": 2024
+    },
+    {
+      "affected_share": 0.04666531110207402,
+      "count": 459,
+      "defect": "missing_activity_code",
+      "example_id": "-416450",
+      "reports": 9836,
+      "rule": "flagged",
+      "year": 2025
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 9836,
+      "rule": "flagged",
+      "year": 2025
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 9836,
+      "rule": "flagged",
+      "year": 2025
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 9836,
+      "rule": "flagged",
+      "year": 2025
+    },
+    {
+      "affected_share": 0.08868756705209202,
+      "count": 744,
+      "defect": "missing_activity_code",
+      "example_id": "-428315",
+      "reports": 8389,
+      "rule": "flagged",
+      "year": 2026
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "unknown_activity_code",
+      "example_id": null,
+      "reports": 8389,
+      "rule": "flagged",
+      "year": 2026
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "reversed_dates",
+      "example_id": null,
+      "reports": 8389,
+      "rule": "flagged",
+      "year": 2026
+    },
+    {
+      "affected_share": 0.0,
+      "count": 0,
+      "defect": "implausible_span",
+      "example_id": null,
+      "reports": 8389,
+      "rule": "flagged",
+      "year": 2026
+    }
+  ],
+  "sources": [
+    {
+      "downloaded_at": "2026-12-19T13:04:05Z",
+      "file": "eWellWARRawData.zip",
+      "http_status": 200,
+      "sha256": "ffc23caf6b3c2435beb093973bf760b400188009c9c4d59310b113ccecfbc70d",
+      "size_bytes": 130473814,
+      "url": "https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip"
+    }
+  ],
+  "synthetic": false
+}

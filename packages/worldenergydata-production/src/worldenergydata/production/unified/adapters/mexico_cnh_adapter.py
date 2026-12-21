@@ -1,7 +1,7 @@
-"""Mexico CNH adapter — deepwater and shallow-water field production data.
+"""Generate synthetic Mexican production from the built-in field table.
 
-CNH (Comisión Nacional de Hidrocarburos) data covers both shallow and
-deepwater fields.  Volumes in bbl / Mcf natively.
+Synthetic output carries ``source = "mexico_cnh_mock"`` and
+``frame.attrs["synthetic"] = True``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from worldenergydata.production.unified.query import ProductionQuery
 
 
 class MexicoCnhAdapter(AbstractProductionAdapter):
-    """Mexico CNH production adapter."""
+    """Generate synthetic Mexican production from the built-in field table."""
 
     region: str = "mexico"
 
@@ -53,6 +53,7 @@ class MexicoCnhAdapter(AbstractProductionAdapter):
             )
 
         df = pd.DataFrame(rows)
+        df.attrs["synthetic"] = True
         df = self._filter_by_fields(df, query.fields)
         df = self._filter_by_date(df, query.start, query.end)
         return df.reset_index(drop=True)

@@ -159,7 +159,9 @@ class CrossBasinComparator:
     def _compute(self, profile: BasinProfile):
         """Return (post-tax NPV, effective government-take rate)."""
         self._validate_fiscal_regime(profile)
-        monthly_rate = self.discount_rate / 12.0
+        # Monthly equivalent of the yearly rate (PRO-142); r / 12 is a nominal
+        # rate that compounds to more than r a year.
+        monthly_rate = (1.0 + self.discount_rate) ** (1.0 / 12.0) - 1.0
         capex_usd = profile.capex_mm_usd * 1_000_000.0
 
         total_pre_tax_profit = 0.0

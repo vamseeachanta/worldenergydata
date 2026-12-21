@@ -28,11 +28,15 @@ class OperabilityResult:
     operability_pct: float
     """Percentage of time the series is below threshold."""
     mean_window_hours: float
-    """Mean length of operable windows (hours)."""
-    total_windows: int
-    """Total number of operable windows found."""
+    """Mean length of operable windows (hours); NaN when there is no window."""
+    total_windows: Optional[int]
+    """Total number of operable windows found; None when not evaluated."""
     window_lengths_hours: Optional[np.ndarray] = None
     """Array of individual window durations in hours."""
+    windows_status: str = "evaluated"
+    """"evaluated", or "not evaluated: <reason>" when the backend failed."""
+    missing_steps: int = 0
+    """Time steps without a value; excluded from the operability fraction."""
 
 
 class WeatherWindowAnalysis:
@@ -81,32 +85,63 @@ class WeatherWindowAnalysis:
         var = series.name or "value"
         timestep_hours = self._infer_timestep_hours(series)
 
+        # Missing steps are excluded and counted; an empty or all-missing series
+        # has no operability (NaN), not 0 % (PRO-142).
+        missing_steps = int(series.isna().sum())
+        observed = series.dropna()
+        if observed.empty:
+            return OperabilityResult(
+                threshold=threshold,
+                min_window_hours=min_window_hours,
+                operability_pct=float("nan"),
+                mean_window_hours=float("nan"),
+                total_windows=None,
+                window_lengths_hours=np.array([]),
+                windows_status="not evaluated: no observations",
+                missing_steps=missing_steps,
+            )
+
         # nb_hours_below_threshold: returns array (1 threshold, n_years)
         nbhr = ms.nb_hours_below_threshold(df, var=var, thr_arr=[threshold])
-        # Sum across all years, divide by total hours for percentage
-        total_hours = len(series) * timestep_hours
+        # Sum across all years, divide by the observed hours for percentage
+        total_hours = len(observed) * timestep_hours
         hours_below = float(nbhr[0].sum())
-        operability_pct = (
-            min(100.0, hours_below / total_hours * 100.0) if total_hours > 0 else 0.0
-        )
+        operability_pct = min(100.0, hours_below / total_hours * 100.0)
 
-        # Weather window lengths for the full series (all year)
-        try:
-            ww_lengths = ms.weather_window_length(
-                time_series=series,
-                threshold=threshold,
-                op_duration=min_window_hours,
-                timestep=timestep_hours,
-            )
-            if ww_lengths is None or len(ww_lengths) == 0:
-                ww_arr = np.array([])
-            else:
-                ww_arr = np.asarray(ww_lengths, dtype=float)
-        except Exception:
+        # Weather window lengths for the full series (all year). With no step
+        # below the threshold there is no window (metocean-stats raises
+        # IndexError for that case). Any other failure is not evaluated, not
+        # "zero windows" (PRO-142; main stored 0 windows).
+        windows_status = "evaluated"
+        if not (observed < threshold).any():
             ww_arr = np.array([])
+        else:
+            try:
+                ww_lengths = ms.weather_window_length(
+                    time_series=series,
+                    threshold=threshold,
+                    op_duration=min_window_hours,
+                    timestep=timestep_hours,
+                )
+                if ww_lengths is None or len(ww_lengths) == 0:
+                    ww_arr = np.array([])
+                else:
+                    ww_arr = np.asarray(ww_lengths, dtype=float)
+            except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                ww_arr = np.array([])
+                windows_status = (
+                    "not evaluated: metocean-stats weather_window_length raised "
+                    f"{type(exc).__name__}: {exc}"
+                )
 
-        total_windows = int(np.sum(ww_arr > 0)) if len(ww_arr) > 0 else 0
-        mean_window = float(np.mean(ww_arr[ww_arr > 0])) if total_windows > 0 else 0.0
+        if windows_status != "evaluated":
+            total_windows = None
+        else:
+            total_windows = int(np.sum(ww_arr > 0)) if len(ww_arr) > 0 else 0
+        # The mean length of no window does not exist (NaN, main stored 0.0).
+        mean_window = (
+            float(np.mean(ww_arr[ww_arr > 0])) if total_windows else float("nan")
+        )
 
         return OperabilityResult(
             threshold=threshold,
@@ -115,6 +150,8 @@ class WeatherWindowAnalysis:
             mean_window_hours=round(mean_window, 2),
             total_windows=total_windows,
             window_lengths_hours=ww_arr,
+            windows_status=windows_status,
+            missing_steps=missing_steps,
         )
 
     # ------------------------------------------------------------------
@@ -141,14 +178,15 @@ class WeatherWindowAnalysis:
         pd.DataFrame
             12-row DataFrame indexed by month number (1-12).
             Columns: ['month_name', 'operability_pct'].
-            Values are in [0, 100].
+            Values are in [0, 100]; NaN for a month without observations.
         """
         months = range(1, 13)
         records = []
         for month in months:
-            monthly_data = series[series.index.month == month]
+            monthly_data = series[series.index.month == month].dropna()
             if len(monthly_data) == 0:
-                pct = 0.0
+                # No observation in this month: not evaluated, not 0 % (PRO-142).
+                pct = float("nan")
             else:
                 n_below = (monthly_data < threshold).sum()
                 pct = round(n_below / len(monthly_data) * 100.0, 2)
@@ -208,7 +246,9 @@ class WeatherWindowAnalysis:
                 colorscale="RdYlGn",
                 zmin=0,
                 zmax=100,
-                text=[[f"{v:.1f}%" for v in values]],
+                text=[
+                    [f"{v:.1f}%" if np.isfinite(v) else "not evaluated" for v in values]
+                ],
                 texttemplate="%{text}",
                 showscale=True,
                 colorbar=dict(title="Operability (%)"),

@@ -199,3 +199,20 @@ class TestStatisticalSummary:
         assert "MARINE SAFETY INCIDENT CAUSE STATISTICAL SUMMARY" in captured.out
         assert "Total Incidents: 100" in captured.out
         assert "Total Cause Records: 150" in captured.out
+        # The shares are worked by hand from the summary above: 100 and 50 of
+        # 150 cause records, 40 and 60 of 100 incidents.
+        assert "Date Range: 2020-01-01 to 2024-12-31" in captured.out
+        assert f"{CauseCategory.HUMAN_ERROR}: 100 (66.7%)" in captured.out
+        assert f"{CauseCategory.UNKNOWN}: 50 (33.3%)" in captured.out
+        assert f"Level {SeverityLevel.MINOR}: 40 (40.0%)" in captured.out
+        assert f"Level {SeverityLevel.SERIOUS}: 60 (60.0%)" in captured.out
+        assert captured.err == ""
+
+    def test_print_report_to_a_given_stream(self, capsys):
+        import io
+
+        buffer = io.StringIO()
+        self._make_summary().print_report(file=buffer)
+
+        assert "Total Incidents: 100" in buffer.getvalue()
+        assert capsys.readouterr().out == ""

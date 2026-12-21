@@ -214,19 +214,13 @@ class SIHScraper:
         options.add_argument("--disable-extensions")
         options.add_argument("--disable-popup-blocking")
 
-        # Language and locale for Mexican Spanish content
+        # Language and locale for Mexican Spanish content, and downloads. One
+        # call only: a second "prefs" call replaces the first (#1282).
         options.add_argument("--lang=es-MX")
         options.add_experimental_option(
             "prefs",
             {
                 "intl.accept_languages": "es-MX,es,en",
-            },
-        )
-
-        # Download configuration
-        options.add_experimental_option(
-            "prefs",
-            {
                 "download.default_directory": str(self.download_dir.absolute()),
                 "download.prompt_for_download": False,
                 "download.directory_upgrade": True,

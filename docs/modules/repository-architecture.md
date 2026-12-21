@@ -12,7 +12,7 @@ Double-colon suffixes identify symbols, with work IDs selecting entries in `SPEC
 Source line ranges outside Tables 3 and 4 belong to the initial inspection; use the named
 files and symbols when reading newer revisions.
 
-The tree contains **308 report HTML files and zero API capability HTML pages**,
+The tree contains **313 report HTML files and zero API capability HTML pages**,
 enumerated in [report-inventory.csv](report-inventory.csv).
 The former API capability directory was intentionally removed by
 [PR 1141](https://github.com/vamseeachanta/worldenergydata/pull/1141).
@@ -183,7 +183,7 @@ The builder's descriptions establish stated provenance, not freshness or numeric
 | ms_foundering | `ms-foundering` | Transportation Safety Board of Canada marine occurrences; United States Coast Guard 1995–2012 recreational boating accident reports, distributed by Data Liberation Project; International Maritime Organization Global Integrated Shipping Information System · data as of: 2025-10-11 (Organization records collated); other source cut-offs not recorded; `scripts/capabilities/build_onepagers.py::SPECS[id="ms-foundering"]` |
 | ms_hatch | `ms-hatch` | Transportation Safety Board of Canada marine occurrences; United States Coast Guard 1995–2012 recreational boating accident reports, distributed by Data Liberation Project; International Maritime Organization Global Integrated Shipping Information System · data as of: 2025-10-11 (Organization records collated); other source cut-offs not recorded; `scripts/capabilities/build_onepagers.py::SPECS[id="ms-hatch"]` |
 | imo | `imo` | International Maritime Organization Global Integrated Shipping Information System · data as of: 2025-10-11 (collation date); latest export window ends 2025-10-10; `scripts/capabilities/build_onepagers.py::SPECS[id="imo"]` |
-| mooring | `mooring` | Bureau of Safety and Environmental Enforcement incident records; DNV-RP-C203 S-N curve D, seawater with cathodic protection (edition not recorded in linked report); Vicinay component catalogue · data as of: 2026-01-08 (latest recorded incident in the corpus); `scripts/capabilities/build_onepagers.py::SPECS[id="mooring"]` |
+| mooring | `mooring` | Bureau of Safety and Environmental Enforcement incident records; DNVGL-OS-E301 (2018-07) studless chain curve in seawater, Ch.2 Sec.2 Table 4; chain break load calculated from IACS UR W22 Rev.6 Table 5 · data as of: 2026-01-08 (latest recorded incident in the corpus); `scripts/capabilities/build_onepagers.py::SPECS[id="mooring"]` |
 
 Table 3. The 21 work specifications represented by 15 capability nodes.
 
@@ -227,6 +227,7 @@ The index exists in this tree; the one-pagers therefore meet the current rule.
 | `reports/lower_tertiary/lifecycle/*_lifecycle.html` | `reports/lower_tertiary/lifecycle/index.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/lifecycle/index.html` | `reports/lower_tertiary/lifecycle/index.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/lifecycle/wells/*_well.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/wells/index.html` | `scripts/build_pages.py::build_lower_tertiary` |
+| `reports/lower_tertiary/lifecycle/wells/*_wells.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/wells/index.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/lifecycle/wells/index.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/wells/index.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/lifecycle/assets/*_assets.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/assets` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/lifecycle/norms/*.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/norms` | `scripts/build_pages.py::build_lower_tertiary` |
@@ -261,11 +262,11 @@ are not counted. Re-evaluate the builder and its gates when the tree changes.
 
 | Classification | HTML files |
 | --- | --- |
-| current | 266 |
+| current | 273 |
 | superseded | 0 |
 | unverified | 5 |
 | one-off | 3 |
-| undetermined | 34 |
+| undetermined | 32 |
 
 Table 5. Reproduced counts; per-file evidence is in [report-inventory.csv](report-inventory.csv).
 

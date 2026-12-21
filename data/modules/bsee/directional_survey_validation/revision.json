@@ -1,5 +1,5 @@
 {
-  "revision": "2",
+  "revision": "4",
   "history": [
     {
       "revision": "1",
@@ -10,6 +10,16 @@
       "revision": "2",
       "date": "2026-10-18",
       "change": "Refresh the method digest after optional borehole-date handling; station results are unchanged"
+    },
+    {
+      "revision": "3",
+      "date": "2026-12-18",
+      "change": "Refresh the method digest after repeated and incomplete stations are handled; station results are unchanged"
+    },
+    {
+      "revision": "4",
+      "date": "2026-12-19",
+      "change": "Well dates taken from the rebuilt BSEE borehole row for the surveyed well; the earlier dates came from a catalog that mixed wells. Station results are unchanged"
     }
   ]
 }

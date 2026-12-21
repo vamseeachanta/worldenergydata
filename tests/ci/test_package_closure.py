@@ -134,18 +134,24 @@ def test_selector_includes_importing_packages(tmp_path):
     )
 
 
-def test_current_tree_dependency_inventory_has_no_parse_errors():
+@pytest.mark.slow
+def test_current_tree_dependency_inventory_has_no_parse_errors(shared_selector_scan):
     """Every real workspace member is parsed without silently dropping invalid source."""
-    assert load("package_closure").scan(REPO)["not_evaluated"] == []
+    assert shared_selector_scan(REPO)["not_evaluated"] == []
 
 
-def test_current_selector_dependency_closure(tmp_path, monkeypatch):
+@pytest.mark.slow
+def test_current_selector_dependency_closure(
+    tmp_path, monkeypatch, shared_selector_scan
+):
     """Every syntactic reverse importer needs a test home covered by the selected targets."""
     import json
 
     closure = load("package_closure")
     snapshot = tmp_path / "import-map.json"
-    snapshot.write_text(json.dumps(closure.scan(REPO)), encoding="utf-8", newline="\n")
+    snapshot.write_text(
+        json.dumps(shared_selector_scan(REPO)), encoding="utf-8", newline="\n"
+    )
     graph = json.loads(snapshot.read_text(encoding="utf-8"))
     selector = load("audit_selector_reach").load_selector()
     # Reuse this immutable real-source snapshot for every source-only diff.
@@ -168,3 +174,42 @@ def test_closure_cli(tmp_path, capsys):
     assert result["packages"]["worldenergydata-beta"]["transitive"] == [
         "worldenergydata-alpha"
     ]
+
+
+def test_checkout_graph_shared_between_workers_but_not_mutable(tmp_path):
+    """The second reader sees the first scan, before any caller's edits."""
+    import os
+
+    from tests.helpers.selector_graph import checkout_graph
+
+    def scan(root):
+        assert root == REPO
+        return {"imports": {"alpha": ["beta"]}}
+
+    def unexpected_scan(root):
+        pytest.fail("worker parsed the same checkout twice")
+
+    first = checkout_graph(scan, tmp_path)
+    first["imports"]["alpha"].clear()
+    # Other platforms use a fresh per-process scan without a file lock.
+    next_scan = unexpected_scan if os.name == "posix" else scan
+    assert checkout_graph(next_scan, tmp_path) == {"imports": {"alpha": ["beta"]}}
+
+
+def test_selector_fixture_reuses_scan_across_test_directories(
+    pytestconfig, tmp_path_factory, shared_selector_scan
+):
+    """CI and workflow conftests can both register the fixture in one worker."""
+    from contextlib import contextmanager
+
+    import package_closure
+
+    from tests.helpers import selector_graph
+
+    second_registration = contextmanager(
+        selector_graph.shared_selector_scan.__wrapped__
+    )
+    with second_registration(pytestconfig, tmp_path_factory) as second_scan:
+        assert second_scan is shared_selector_scan
+        assert package_closure.scan is shared_selector_scan
+    assert package_closure.scan is shared_selector_scan

@@ -1,281 +1,386 @@
-"""
-Test suite for USCG marine incident scraper.
+"""USCG marine casualty scraper, tested through its public methods.
 
-Tests web scraping, PDF extraction, rate limiting, and error handling.
+The supported interface is ``scrape()``, ``get_statistics()`` and
+``export_to_json()`` (issue #2447). Earlier tests called ``fetch_page``,
+``parse_incident_html``, ``scrape_incidents``, ``download_pdf``,
+``extract_pdf_text`` and ``parse_pdf_metadata``, which the class never had.
+
+No test reaches the network: the scraper's HTTP session and ``pdfplumber.open``
+are replaced by stubs that serve the pages below. Every expected value is read
+off those pages by hand, not computed by the code under test.
 """
 
-from datetime import datetime, timedelta
-from unittest.mock import MagicMock, Mock, patch
+import json
+from datetime import datetime
+from pathlib import Path
 
 import pytest
 import requests
-from bs4 import BeautifulSoup
-from requests.exceptions import ConnectionError, RequestException, Timeout
 
+from worldenergydata.marine_safety.scrapers import uscg_scraper
 from worldenergydata.marine_safety.scrapers.uscg_scraper import (
     USCGMarineCasualtyScraper,
 )
 
+LISTING_URL = USCGMarineCasualtyScraper.CASUALTY_REPORTS_URL
+BASE = USCGMarineCasualtyScraper.BASE_URL
 
-@pytest.fixture
-def scraper():
-    """Create a USCG scraper instance for testing."""
-    return USCGMarineCasualtyScraper(
-        rate_limit_delay=0.1, max_retries=3, timeout=5  # Short delay for tests
-    )
+HTML_REPORT = f"{BASE}/reports/investigation-1234"
+PDF_REPORT = f"{BASE}/docs/report_5678.pdf"
 
+HTML_PAGE = b"""
+<html><body>
+  <h1>Marine casualty investigation</h1>
+  <p>Date of incident: 01/15/2024</p>
+  <p>The two vessels were in a collision in the Houston Ship Channel at night.</p>
+</body></html>
+"""
 
-@pytest.fixture
-def sample_html():
-    """Sample HTML response from USCG website."""
-    return """
-  <html>
-    <body>
-      <table class="incident-table">
-        <tr>
-          <td class="date">2024-01-15</td>
-          <td class="type">Collision</td>
-          <td class="vessel">Test Vessel</td>
-          <td class="location">Gulf of Mexico</td>
-          <td class="severity">Moderate</td>
-        </tr>
-        <tr>
-          <td class="date">2024-01-20</td>
-          <td class="type">Grounding</td>
-          <td class="vessel">Another Vessel</td>
-          <td class="location">Port of Houston</td>
-          <td class="severity">Minor</td>
-        </tr>
-      </table>
-    </body>
-  </html>
-  """
+PDF_TEXT = (
+    "Report of investigation\n"
+    "Incident occurred 03/02/2023 when the vessel ran aground.\n"
+    "Vessel: SEA SPIRIT\n"
+    "There were 2 fatalities and 3 injuries.\n"
+    "Summary: The vessel grounding followed a loss of propulsion.\n\n"
+    "Causes\nLoss of propulsion."
+)
 
 
-@pytest.fixture
-def mock_response():
-    """Create a mock HTTP response."""
-    response = Mock()
-    response.status_code = 200
-    response.text = "<html><body>Test</body></html>"
-    response.content = b"PDF content here"
-    response.headers = {"Content-Type": "text/html"}
+def _listing(*hrefs: str) -> bytes:
+    links = "".join(f'<a href="{href}">Report</a>' for href in hrefs)
+    return f"<html><body>{links}</body></html>".encode()
+
+
+def _response(url: str, status: int = 200, body: bytes = b"") -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response.url = url
+    response._content = body
+    response._content_consumed = True
     return response
 
 
-class TestUSCGScraper:
-    """Test suite for USCGScraper class."""
+class FakeSession:
+    """Serves queued responses or errors per URL and records each request."""
 
+    def __init__(self, pages):
+        self.pages = {url: list(items) for url, items in pages.items()}
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append(url)
+        queue = self.pages[url]
+        item = queue.pop(0) if len(queue) > 1 else queue[0]
+        if isinstance(item, Exception):
+            raise item
+        status, body = item
+        return _response(url, status, body)
+
+    def count(self, url):
+        return self.calls.count(url)
+
+
+class FakePdf:
+    def __init__(self, text):
+        self.pages = [type("Page", (), {"extract_text": lambda _self: text})()]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    """Record backoff waits instead of sleeping."""
+    waits = []
+    monkeypatch.setattr(uscg_scraper.time, "sleep", waits.append)
+    return waits
+
+
+@pytest.fixture
+def pdf_text(monkeypatch):
+    """Serve the given text as the content of every downloaded PDF."""
+    holder = {"text": PDF_TEXT}
+    monkeypatch.setattr(
+        uscg_scraper.pdfplumber, "open", lambda path: FakePdf(holder["text"])
+    )
+    return holder
+
+
+def _scraper(tmp_path, pages, **kwargs):
+    kwargs.setdefault("start_year", 2000)
+    kwargs.setdefault("end_year", 2030)
+    scraper = USCGMarineCasualtyScraper(
+        checkpoint_dir=tmp_path,
+        rate_limit_delay=0,
+        resume_from_checkpoint=False,
+        **kwargs,
+    )
+    scraper.session = FakeSession(pages)
+    return scraper
+
+
+class TestUSCGScraper:
     @pytest.mark.unit
-    def test_scraper_initialization(self, scraper):
-        """Test scraper initializes with correct parameters."""
+    def test_scraper_initialization(self, tmp_path):
+        scraper = USCGMarineCasualtyScraper(
+            checkpoint_dir=tmp_path, rate_limit_delay=0.1, max_retries=3, timeout=5
+        )
         assert scraper.rate_limit_delay == 0.1
         assert scraper.max_retries == 3
         assert scraper.timeout == 5
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_fetch_page_success(self, mock_get, scraper, mock_response):
-        """Test successful page fetch."""
-        mock_get.return_value = mock_response
+    def test_scrape_reads_an_html_report(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [(200, _listing("/reports/investigation-1234"))],
+                HTML_REPORT: [(200, HTML_PAGE)],
+            },
+        )
 
-        response = scraper.fetch_page("https://uscg.gov/incidents")
+        [incident] = scraper.scrape()
 
-        assert response.status_code == 200
-        assert response.text == "<html><body>Test</body></html>"
-        mock_get.assert_called_once()
-
-    @pytest.mark.unit
-    @patch("requests.get")
-    def test_fetch_page_timeout(self, mock_get, scraper):
-        """Test handling of request timeout."""
-        mock_get.side_effect = Timeout("Request timed out")
-
-        with pytest.raises(Timeout):
-            scraper.fetch_page("https://uscg.gov/incidents")
+        assert incident["incident_id"] == "USCG-1234"
+        assert incident["incident_date"] == datetime(2024, 1, 15)
+        assert incident["incident_type"] == "Collision"
+        assert incident["description"].startswith("The two vessels were in a collision")
+        assert incident["report_url"] == HTML_REPORT
+        assert incident["source"] == "USCG"
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_fetch_page_connection_error(self, mock_get, scraper):
-        """Test handling of connection errors."""
-        mock_get.side_effect = ConnectionError("Connection failed")
+    def test_scrape_reads_a_pdf_report(self, tmp_path, sleeps, pdf_text):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [(200, _listing("/docs/report_5678.pdf"))],
+                PDF_REPORT: [(200, b"%PDF-1.4 stub")],
+            },
+        )
 
-        with pytest.raises(ConnectionError):
-            scraper.fetch_page("https://uscg.gov/incidents")
+        [incident] = scraper.scrape()
 
-    @pytest.mark.unit
-    @patch("requests.get")
-    def test_retry_on_failure(self, mock_get, scraper):
-        """Test retry logic on failed requests."""
-        # Fail twice, then succeed
-        mock_get.side_effect = [
-            ConnectionError("Failed"),
-            ConnectionError("Failed again"),
-            mock_response,
-        ]
-
-        response = scraper.fetch_page("https://uscg.gov/incidents")
-
-        assert response.status_code == 200
-        assert mock_get.call_count == 3
-
-    @pytest.mark.unit
-    @patch("requests.get")
-    def test_max_retries_exceeded(self, mock_get, scraper):
-        """Test that max retries limit is respected."""
-        mock_get.side_effect = ConnectionError("Connection failed")
-
-        with pytest.raises(ConnectionError):
-            scraper.fetch_page("https://uscg.gov/incidents")
-
-        # Should try max_retries + 1 times (initial + retries)
-        assert mock_get.call_count == scraper.max_retries + 1
+        assert incident["incident_id"] == "USCG-5678"
+        assert incident["incident_date"] == datetime(2023, 3, 2)
+        assert incident["incident_type"] == "Grounding"
+        assert incident["vessel"]["name"] == "SEA SPIRIT"
+        assert incident["casualties"]["fatalities"] == 2
+        assert incident["casualties"]["injuries"] == 3
+        assert incident["description"] == (
+            "The vessel grounding followed a loss of propulsion."
+        )
+        assert incident["pdf_url"] == PDF_REPORT
+        assert not (tmp_path / "USCG-5678.pdf").exists()
 
     @pytest.mark.unit
-    def test_parse_html(self, scraper, sample_html):
-        """Test HTML parsing extracts correct data."""
-        incidents = scraper.parse_incident_html(sample_html)
+    def test_scrape_reads_a_written_out_date(self, tmp_path, sleeps, pdf_text):
+        pdf_text["text"] = "Collision on 15 January 2024 in the Gulf of Mexico."
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [(200, _listing("/docs/report_5678.pdf"))],
+                PDF_REPORT: [(200, b"%PDF-1.4 stub")],
+            },
+        )
 
-        assert len(incidents) == 2
-        assert incidents[0]["date"] == "2024-01-15"
-        assert incidents[0]["type"] == "Collision"
-        assert incidents[0]["vessel"] == "Test Vessel"
-        assert incidents[1]["severity"] == "Minor"
+        [incident] = scraper.scrape()
 
-    @pytest.mark.unit
-    def test_parse_empty_html(self, scraper):
-        """Test parsing empty HTML returns empty list."""
-        html = "<html><body></body></html>"
-        incidents = scraper.parse_incident_html(html)
-
-        assert incidents == []
+        assert incident["incident_date"] == datetime(2024, 1, 15)
 
     @pytest.mark.unit
-    def test_parse_malformed_html(self, scraper):
-        """Test handling of malformed HTML."""
-        html = "<html><body><table><tr><td>Incomplete"
-        incidents = scraper.parse_incident_html(html)
+    def test_a_report_without_a_date_is_left_out(self, tmp_path, sleeps, pdf_text):
+        """No date is invented: the scrape day used to be filled in."""
+        pdf_text["text"] = "A collision was reported. 1 injuries."
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [(200, _listing("/docs/report_5678.pdf"))],
+                PDF_REPORT: [(200, b"%PDF-1.4 stub")],
+            },
+        )
 
-        # Should handle gracefully without crashing
-        assert isinstance(incidents, list)
-
-    @pytest.mark.integration
-    @patch("requests.get")
-    def test_scrape_incidents_date_range(self, mock_get, scraper, sample_html):
-        """Test scraping incidents within a date range."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.text = sample_html
-        mock_get.return_value = mock_response
-
-        start_date = datetime(2024, 1, 1)
-        end_date = datetime(2024, 1, 31)
-
-        incidents = scraper.scrape_incidents(start_date, end_date)
-
-        assert len(incidents) > 0
-        mock_get.assert_called()
-
-
-class TestPDFExtraction:
-    """Test suite for PDF extraction functionality."""
+        assert scraper.scrape() == []
+        assert scraper.get_statistics() == {"total_incidents": 0}
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_download_pdf_success(self, mock_get, scraper):
-        """Test successful PDF download."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.content = b"PDF content here"
-        mock_response.headers = {"Content-Type": "application/pdf"}
-        mock_get.return_value = mock_response
+    def test_scrape_keeps_only_the_requested_years(self, tmp_path, sleeps, pdf_text):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [
+                    (
+                        200,
+                        _listing(
+                            "/reports/investigation-1234", "/docs/report_5678.pdf"
+                        ),
+                    )
+                ],
+                HTML_REPORT: [(200, HTML_PAGE)],
+                PDF_REPORT: [(200, b"%PDF-1.4 stub")],
+            },
+            start_year=2024,
+            end_year=2024,
+        )
 
-        pdf_content = scraper.download_pdf("https://uscg.gov/report.pdf")
+        incidents = scraper.scrape()
 
-        assert pdf_content == b"PDF content here"
-
-    @pytest.mark.unit
-    @patch("requests.get")
-    def test_download_pdf_not_found(self, mock_get, scraper):
-        """Test handling of 404 errors for PDFs."""
-        mock_response = Mock()
-        mock_response.status_code = 404
-        mock_get.return_value = mock_response
-
-        with pytest.raises(Exception):
-            scraper.download_pdf("https://uscg.gov/missing.pdf")
-
-    @pytest.mark.unit
-    @patch("PyPDF2.PdfReader")
-    def test_extract_pdf_text(self, mock_pdf_reader, scraper):
-        """Test PDF text extraction."""
-        mock_page = Mock()
-        mock_page.extract_text.return_value = "Incident report text"
-
-        mock_reader = Mock()
-        mock_reader.pages = [mock_page]
-        mock_pdf_reader.return_value = mock_reader
-
-        text = scraper.extract_pdf_text(b"PDF content")
-
-        assert "Incident report text" in text
+        # The HTML report is dated 2024, the PDF report 2023.
+        assert [i["incident_id"] for i in incidents] == ["USCG-1234"]
 
     @pytest.mark.unit
-    def test_parse_pdf_metadata(self, scraper):
-        """Test extraction of metadata from PDF text."""
-        pdf_text = """
-    Incident Date: 2024-01-15
-    Vessel: Test Ship
-    Location: Gulf of Mexico
-    Type: Collision
-    Casualties: 2
-    """
+    def test_an_empty_listing_gives_no_incidents(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path, {LISTING_URL: [(200, b"<html><body></body></html>")]}
+        )
 
-        metadata = scraper.parse_pdf_metadata(pdf_text)
-
-        assert metadata["incident_date"] == "2024-01-15"
-        assert metadata["vessel"] == "Test Ship"
-        assert metadata["type"] == "Collision"
-        assert metadata["casualties"] == 2
-
-
-class TestErrorHandling:
-    """Test suite for error handling scenarios."""
+        assert scraper.scrape() == []
+        assert scraper.session.calls == [LISTING_URL]
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_http_500_error(self, mock_get, scraper):
-        """Test handling of HTTP 500 errors."""
-        mock_response = Mock()
-        mock_response.status_code = 500
-        mock_response.raise_for_status.side_effect = RequestException("Server error")
-        mock_get.return_value = mock_response
+    def test_malformed_listing_html_does_not_crash(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path, {LISTING_URL: [(200, b"<html><body><table><tr><td>Incomplete")]}
+        )
 
-        with pytest.raises(RequestException):
-            scraper.fetch_page("https://uscg.gov/incidents")
+        assert scraper.scrape() == []
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_invalid_ssl_certificate(self, mock_get, scraper):
-        """Test handling of SSL certificate errors."""
-        mock_get.side_effect = requests.exceptions.SSLError("SSL error")
+    def test_report_id_without_a_number_does_not_depend_on_hash(
+        self, tmp_path, monkeypatch
+    ):
+        """A resumed scrape must recognise reports from an earlier run.
 
-        with pytest.raises(requests.exceptions.SSLError):
-            scraper.fetch_page("https://uscg.gov/incidents")
+        The built-in hash() of a string differs between processes (PYTHONHASHSEED),
+        so an identifier built from it changed on every run. Here hash() is made to
+        give a different answer on each call; the identifier must not change.
+        """
+        import builtins
+        import itertools
+
+        scraper = USCGMarineCasualtyScraper(checkpoint_dir=tmp_path)
+        url = "https://example.org/a/b.htm"
+        first = scraper._extract_report_id(url, "Summary")
+        counter = itertools.count(1)
+        monkeypatch.setattr(builtins, "hash", lambda value: next(counter) * 7919)
+
+        assert scraper._extract_report_id(url, "Summary") == first
+        assert scraper._extract_report_id(url, "Summary") == first
+        assert first.startswith("USCG-")
+
+
+class TestRetries:
+    @pytest.mark.unit
+    def test_transient_failures_are_retried(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [
+                    requests.ConnectionError("Connection failed"),
+                    requests.Timeout("Timed out"),
+                    (200, _listing("/reports/investigation-1234")),
+                ],
+                HTML_REPORT: [(200, HTML_PAGE)],
+            },
+            max_retries=3,
+        )
+
+        incidents = scraper.scrape()
+
+        assert [i["incident_id"] for i in incidents] == ["USCG-1234"]
+        assert scraper.session.count(LISTING_URL) == 3
+        assert len(sleeps) == 2
+        assert all(2 <= wait <= 30 for wait in sleeps)
 
     @pytest.mark.unit
-    def test_invalid_url_format(self, scraper):
-        """Test handling of invalid URL formats."""
-        with pytest.raises(Exception):
-            scraper.fetch_page("not-a-valid-url")
+    @pytest.mark.parametrize("max_retries", [0, 1, 4])
+    def test_max_retries_is_respected(self, tmp_path, sleeps, max_retries):
+        scraper = _scraper(
+            tmp_path,
+            {LISTING_URL: [requests.ConnectionError("Connection failed")]},
+            max_retries=max_retries,
+        )
+
+        assert scraper.scrape() == []
+        assert scraper.session.count(LISTING_URL) == max_retries + 1
 
     @pytest.mark.unit
-    @patch("requests.get")
-    def test_network_timeout_recovery(self, mock_get, scraper, mock_response):
-        """Test recovery from network timeouts."""
-        # Timeout once, then succeed
-        mock_get.side_effect = [Timeout("Timeout"), mock_response]
+    def test_server_error_is_retried(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [
+                    (500, b""),
+                    (200, _listing("/reports/investigation-1234")),
+                ],
+                HTML_REPORT: [(200, HTML_PAGE)],
+            },
+        )
 
-        response = scraper.fetch_page("https://uscg.gov/incidents")
+        assert len(scraper.scrape()) == 1
+        assert scraper.session.count(LISTING_URL) == 2
 
-        assert response.status_code == 200
+    @pytest.mark.unit
+    def test_ssl_error_is_retried_then_given_up(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path,
+            {LISTING_URL: [requests.exceptions.SSLError("SSL error")]},
+            max_retries=2,
+        )
+
+        assert scraper.scrape() == []
+        assert scraper.session.count(LISTING_URL) == 3
+
+    @pytest.mark.unit
+    def test_missing_report_is_not_retried(self, tmp_path, sleeps):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [(200, _listing("/reports/investigation-1234"))],
+                HTML_REPORT: [(404, b"Not found")],
+            },
+        )
+
+        assert scraper.scrape() == []
+        assert scraper.session.count(HTML_REPORT) == 1
+        assert sleeps == []
+
+
+class TestStatisticsAndExport:
+    @pytest.mark.unit
+    def test_statistics_and_export_of_two_reports(self, tmp_path, sleeps, pdf_text):
+        scraper = _scraper(
+            tmp_path,
+            {
+                LISTING_URL: [
+                    (
+                        200,
+                        _listing(
+                            "/reports/investigation-1234", "/docs/report_5678.pdf"
+                        ),
+                    )
+                ],
+                HTML_REPORT: [(200, HTML_PAGE)],
+                PDF_REPORT: [(200, b"%PDF-1.4 stub")],
+            },
+        )
+        scraper.scrape()
+
+        stats = scraper.get_statistics()
+
+        assert stats["total_incidents"] == 2
+        assert stats["incident_types"] == {"Collision": 1, "Grounding": 1}
+        assert stats["total_fatalities"] == 2
+        assert stats["total_injuries"] == 3
+        assert stats["year_distribution"] == {2023: 1, 2024: 1}
+        assert stats["date_range"] == {
+            "start": "2023-03-02T00:00:00",
+            "end": "2024-01-15T00:00:00",
+        }
+
+        output = tmp_path / "out" / "uscg.json"
+        scraper.export_to_json(output)
+        records = json.loads(Path(output).read_text(encoding="utf-8"))
+        assert sorted(r["incident_id"] for r in records) == ["USCG-1234", "USCG-5678"]

@@ -6,7 +6,7 @@
   "fields": {
     "big_foot": {
       "id": "big_foot",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/big_foot_wells.html",
       "wellsCount": 8,
       "assetsHref": null,
       "economics_href": "../economics-big_foot.html",
@@ -172,6 +172,19 @@
       },
       "risk": {
         "hpht": null,
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 9,
+          "cost_musd": 285.6,
+          "dsi_count": 5,
+          "drl_count": 1,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $285.6M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 275.1,
+          "bsee_well_count": 14,
+          "bsee_basis": "BSEE P50 installed wells on 1/1 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -386,7 +399,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -471,7 +484,7 @@
     },
     "anchor": {
       "id": "anchor",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/anchor_wells.html",
       "wellsCount": 3,
       "assetsHref": null,
       "economics_href": "../economics-anchor.html",
@@ -510,11 +523,6 @@
           "k": "OPEX",
           "v": "$15",
           "u": "/boe"
-        },
-        {
-          "k": "Operator WI",
-          "v": "62.5",
-          "u": "%"
         }
       ],
       "axis": {
@@ -573,22 +581,12 @@
           "txt": "FID→first oil ~6 yr"
         }
       ],
-      "workingInterest": [
-        {
-          "name": "Chevron",
-          "wi": 62.5,
-          "lead": true
-        },
-        {
-          "name": "Equinor",
-          "wi": 25
-        },
-        {
-          "name": "TotalEnergies",
-          "wi": 12.5
-        }
-      ],
+      "workingInterest": [],
       "hostFacts": [
+        [
+          "Working interests",
+          "NOT_EVALUATED — field allocation not verified"
+        ],
         [
           "Host type",
           "Semisubmersible FPU"
@@ -631,6 +629,19 @@
           "severity": "over-rating",
           "basis": "reservoir",
           "label": "ultra-HPHT · 25k vs 20k psi (+25%)"
+        },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 6,
+          "cost_musd": 187.4,
+          "dsi_count": 1,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $187.4M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 247.0,
+          "bsee_well_count": 7,
+          "bsee_basis": "BSEE P50 installed wells on 2/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -941,28 +952,12 @@
         ],
         "block_note": "Green Canyon 807",
         "operator": "Chevron",
-        "working_interest": [
-          {
-            "name": "Chevron",
-            "wi": 62.5,
-            "operator": true
-          },
-          {
-            "name": "Equinor",
-            "wi": 25,
-            "operator": false
-          },
-          {
-            "name": "TotalEnergies",
-            "wi": 12.5,
-            "operator": false
-          }
-        ],
+        "working_interest": [],
         "pending": [
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -980,7 +975,7 @@
         "svg": null,
         "pending_issue": 962
       },
-      "provenance": "Primary facts (operator, working interests, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests (Chevron 62.5% / Equinor 25% / TotalEnergies 12.5%) per YAML; note older Offshore Technology page still lists pre-Equinor split (Chevron 62.86% / Total 37.14%). water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
+      "provenance": "Primary facts (operator, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests NOT_EVALUATED: the undated field split conflicts with current BSEE lease assignments retrieved 2026-10-11, approved 2020-01-27. The two leases record 62.86% for the operator and 37.14% across the other two legal entities; the extract does not establish a reconciled field-level split. water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
       "norms": [
         {
           "delta_play_pct": 10.9,
@@ -1047,7 +1042,7 @@
     },
     "cascade_chinook": {
       "id": "cascade_chinook",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/cascade_chinook_wells.html",
       "wellsCount": 3,
       "assetsHref": null,
       "economics_href": "../economics-cascade_chinook.html",
@@ -1174,6 +1169,19 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "HPHT · 19.5k psi"
+        },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 3,
+          "cost_musd": 142.9,
+          "dsi_count": 0,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $142.9M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 92.8,
+          "bsee_well_count": 3,
+          "bsee_basis": "BSEE P50 installed wells on 2/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -1428,7 +1436,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -1513,7 +1521,7 @@
     },
     "jack_st_malo": {
       "id": "jack_st_malo",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/jack_st_malo_wells.html",
       "wellsCount": 24,
       "assetsHref": null,
       "economics_href": "../economics-jack_st_malo.html",
@@ -1658,6 +1666,19 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "HPHT · 19.4k psi"
+        },
+        "well_plugging": {
+          "ta_count": 3,
+          "com_count": 24,
+          "cost_musd": 1080.9,
+          "dsi_count": 0,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $1080.9M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 919.7,
+          "bsee_well_count": 27,
+          "bsee_basis": "BSEE P50 installed wells on 6/6 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -3016,7 +3037,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -3101,7 +3122,7 @@
     },
     "julia": {
       "id": "julia",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/julia_wells.html",
       "wellsCount": 4,
       "assetsHref": null,
       "economics_href": "../economics-julia.html",
@@ -3266,6 +3287,19 @@
           "basis": "subsea_system",
           "label": "HPHT · subsea system 13.5k / 15k-psi trees"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 4,
+          "cost_musd": 166.1,
+          "dsi_count": 0,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $166.1M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 144.1,
+          "bsee_well_count": 4,
+          "bsee_basis": "BSEE P50 installed wells on 1/1 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -3407,7 +3441,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -3630,6 +3664,19 @@
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k vs 20k psi (0%)"
         },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 0,
+          "cost_musd": 34.8,
+          "dsi_count": 4,
+          "drl_count": 1,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $34.8M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 108.5,
+          "bsee_well_count": 6,
+          "bsee_basis": "BSEE P50 installed wells on 1/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -3809,7 +3856,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -4001,6 +4048,19 @@
           "severity": "class-only",
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k-psi equipment"
+        },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 0,
+          "cost_musd": 27.3,
+          "dsi_count": 8,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $27.3M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 181.0,
+          "bsee_well_count": 9,
+          "bsee_basis": "BSEE P50 installed wells on 2/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -4264,7 +4324,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -4324,7 +4384,7 @@
     },
     "shenandoah": {
       "id": "shenandoah",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/shenandoah_wells.html",
       "wellsCount": 4,
       "assetsHref": null,
       "economics_href": "../economics-shenandoah.html",
@@ -4480,6 +4540,19 @@
           "severity": "over-rating",
           "basis": "reservoir",
           "label": "ultra-HPHT · 22k vs 20k psi (+10%)"
+        },
+        "well_plugging": {
+          "ta_count": 1,
+          "com_count": 4,
+          "cost_musd": 172.6,
+          "dsi_count": 1,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $172.6M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 190.7,
+          "bsee_well_count": 6,
+          "bsee_basis": "BSEE P50 installed wells on 1/2 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
         },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
@@ -4957,7 +5030,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -5042,7 +5115,7 @@
     },
     "stones": {
       "id": "stones",
-      "wellsHref": "wells/",
+      "wellsHref": "wells/stones_wells.html",
       "wellsCount": 10,
       "assetsHref": "assets/stones_assets.html",
       "economics_href": "../economics-stones.html",
@@ -5196,6 +5269,19 @@
           "basis": "reservoir",
           "label": "HPHT"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 8,
+          "cost_musd": 412.4,
+          "dsi_count": 1,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $412.4M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": 292.8,
+          "bsee_well_count": 9,
+          "bsee_basis": "BSEE P50 installed wells on 1/1 registered leases; lease totals include deterministic cost. Different well population from the TA/COM screening estimate; price basis undisclosed. BSEE Decommissioning Cost Estimates (https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip); retrieved 2026-12-14"
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -5314,7 +5400,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {
@@ -5528,6 +5614,19 @@
           "basis": "reservoir",
           "label": "ultra-HPHT · 20k vs 20k psi (0%)"
         },
+        "well_plugging": {
+          "ta_count": 0,
+          "com_count": 0,
+          "cost_musd": 0.0,
+          "dsi_count": 0,
+          "drl_count": 0,
+          "source_date": "2026-12-18",
+          "label": "Well P&A · $0M screening",
+          "basis": "BSEE 5010 (2026-12-18) · API12 boreholes on registered bottom leases. Each TA or COM borehole uses the GoM well_p_and_a model at its bottom-lease water depth (feet converted to metres). The base and depth rate are an uncited screening assumption with no stated price year. DSI and DRL are not plugged, not priced. Coverage is limited to registry leases; wells on unregistered field leases are not counted. This gross estimate excludes facility removal and assigns no liability to individual operators.",
+          "bsee_p50_musd": null,
+          "bsee_well_count": 0,
+          "bsee_basis": "No BSEE installed-well P50 entry on registered leases."
+        },
         "decommissioning_status": "withheld_pending_redistribution_review",
         "decommissioning": null
       },
@@ -5641,7 +5740,7 @@
           "expiration_date",
           "lease_type"
         ],
-        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-10-11",
+        "provenance": "BSEE Data Center · Leasing and Company (All) · retrieved 2026-12-18",
         "ingest_issue": 959
       },
       "concept": {

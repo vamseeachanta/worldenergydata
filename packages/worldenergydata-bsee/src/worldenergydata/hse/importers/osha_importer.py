@@ -35,8 +35,9 @@ Usage:
 
 import argparse
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 import pandas as pd
 from sqlalchemy import create_engine
@@ -47,6 +48,11 @@ from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.hse.database.models import Base, HSEIncident
 
 logger = get_logger(__name__)
+
+# Rows read, checked for duplicates and committed together
+CHUNK_ROWS = 50_000
+# Identifiers per duplicate query; SQLite allowed 999 parameters before 3.32
+ID_QUERY_BATCH = 900
 
 # Default database URL (SQLite)
 DEFAULT_DB_URL = f"sqlite:///{get_module_data_safe('hse') / 'hse_incidents.db'}"
@@ -191,6 +197,17 @@ def _parse_date(value: Any) -> Optional[datetime]:
         return value
     if isinstance(value, pd.Timestamp):
         return value.to_pydatetime()
+    if isinstance(value, str):
+        return _parse_date_text(value)
+    try:
+        return pd.to_datetime(value).to_pydatetime()
+    except (ValueError, TypeError):
+        return None
+
+
+@lru_cache(maxsize=65536)
+def _parse_date_text(value: str) -> Optional[datetime]:
+    """Parse one date string; the files repeat each calendar date many times."""
     try:
         return pd.to_datetime(value).to_pydatetime()
     except (ValueError, TypeError):
@@ -315,6 +332,63 @@ class OSHAImporter:
         logger.warning("Dataset not found: %s", dataset_name)
         return None
 
+    def _import_rows(
+        self,
+        path: Path,
+        normalize: Callable[[Dict[str, Any]], Optional[Dict[str, Any]]],
+    ) -> int:
+        """
+        Read a CSV in chunks, normalize each row and persist the new records.
+
+        Args:
+            path: Path to the CSV file.
+            normalize: Maps a row to HSEIncident fields, or None if invalid.
+
+        Returns:
+            Number of records processed.
+        """
+        count = 0
+
+        for chunk in pd.read_csv(
+            path,
+            dtype=str,
+            chunksize=CHUNK_ROWS,
+            low_memory=False,
+            encoding="latin-1",
+        ):
+            col_map = {c: c.lower() for c in chunk.columns}
+            df = chunk.rename(columns=col_map)
+
+            records = []
+            for row in df.to_dict("records"):
+                count += 1
+                try:
+                    normalized = normalize(row)
+                except Exception as exc:
+                    logger.debug("Normalization error in %s: %s", path.name, exc)
+                    self.error_count += 1
+                    continue
+
+                if normalized is None:
+                    self.error_count += 1
+                    continue
+                records.append(normalized)
+
+            # One lookup per batch of identifiers instead of one per row. The
+            # first record of an identifier wins, in the file and the database.
+            seen = self._existing_ids([r["bsee_incident_id"] for r in records])
+            for record in records:
+                if record["bsee_incident_id"] in seen:
+                    self.skipped_count += 1
+                    continue
+                seen.add(record["bsee_incident_id"])
+                self._persist(record)
+
+            # Commit per chunk for memory efficiency
+            self.db_session.commit()
+
+        return count
+
     def _import_inspections(self, path: Path) -> int:
         """
         Import OSHA inspection records.
@@ -333,41 +407,7 @@ class OSHAImporter:
             Number of records processed.
         """
         logger.info("Importing inspections from %s", path)
-        count = 0
-
-        for chunk in pd.read_csv(
-            path,
-            dtype=str,
-            chunksize=50_000,
-            low_memory=False,
-            encoding="latin-1",
-        ):
-            col_map = {c: c.lower() for c in chunk.columns}
-            df = chunk.rename(columns=col_map)
-
-            for _, row in df.iterrows():
-                count += 1
-                try:
-                    normalized = self._normalize_inspection(row)
-                except Exception as exc:
-                    logger.debug("Inspection normalization error: %s", exc)
-                    self.error_count += 1
-                    continue
-
-                if normalized is None:
-                    self.error_count += 1
-                    continue
-
-                if self._is_duplicate(normalized["bsee_incident_id"]):
-                    self.skipped_count += 1
-                    continue
-
-                self._persist(normalized)
-
-            # Commit per chunk for memory efficiency
-            self.db_session.commit()
-
-        return count
+        return self._import_rows(path, self._normalize_inspection)
 
     def _import_accidents(self, path: Path) -> int:
         """
@@ -382,40 +422,7 @@ class OSHAImporter:
             Number of records processed.
         """
         logger.info("Importing accidents from %s", path)
-        count = 0
-
-        for chunk in pd.read_csv(
-            path,
-            dtype=str,
-            chunksize=50_000,
-            low_memory=False,
-            encoding="latin-1",
-        ):
-            col_map = {c: c.lower() for c in chunk.columns}
-            df = chunk.rename(columns=col_map)
-
-            for _, row in df.iterrows():
-                count += 1
-                try:
-                    normalized = self._normalize_accident(row)
-                except Exception as exc:
-                    logger.debug("Accident normalization error: %s", exc)
-                    self.error_count += 1
-                    continue
-
-                if normalized is None:
-                    self.error_count += 1
-                    continue
-
-                if self._is_duplicate(normalized["bsee_incident_id"]):
-                    self.skipped_count += 1
-                    continue
-
-                self._persist(normalized)
-
-            self.db_session.commit()
-
-        return count
+        return self._import_rows(path, self._normalize_accident)
 
     def _import_accident_injuries(self, path: Path) -> int:
         """
@@ -430,47 +437,14 @@ class OSHAImporter:
             Number of records processed.
         """
         logger.info("Importing accident injuries from %s", path)
-        count = 0
+        return self._import_rows(path, self._normalize_accident_injury)
 
-        for chunk in pd.read_csv(
-            path,
-            dtype=str,
-            chunksize=50_000,
-            low_memory=False,
-            encoding="latin-1",
-        ):
-            col_map = {c: c.lower() for c in chunk.columns}
-            df = chunk.rename(columns=col_map)
-
-            for _, row in df.iterrows():
-                count += 1
-                try:
-                    normalized = self._normalize_accident_injury(row)
-                except Exception as exc:
-                    logger.debug("Injury normalization error: %s", exc)
-                    self.error_count += 1
-                    continue
-
-                if normalized is None:
-                    self.error_count += 1
-                    continue
-
-                if self._is_duplicate(normalized["bsee_incident_id"]):
-                    self.skipped_count += 1
-                    continue
-
-                self._persist(normalized)
-
-            self.db_session.commit()
-
-        return count
-
-    def _normalize_inspection(self, row: pd.Series) -> Optional[Dict[str, Any]]:
+    def _normalize_inspection(self, row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """
         Normalize an OSHA inspection row to HSEIncident schema.
 
         Args:
-            row: pandas Series with lowercase column names.
+            row: Mapping with lowercase column names.
 
         Returns:
             Normalized dictionary, or None if required fields missing.
@@ -518,12 +492,12 @@ class OSHAImporter:
             "description": description,
         }
 
-    def _normalize_accident(self, row: pd.Series) -> Optional[Dict[str, Any]]:
+    def _normalize_accident(self, row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """
         Normalize an OSHA accident row to HSEIncident schema.
 
         Args:
-            row: pandas Series with lowercase column names.
+            row: Mapping with lowercase column names.
 
         Returns:
             Normalized dictionary, or None if required fields missing.
@@ -571,12 +545,14 @@ class OSHAImporter:
             "description": description,
         }
 
-    def _normalize_accident_injury(self, row: pd.Series) -> Optional[Dict[str, Any]]:
+    def _normalize_accident_injury(
+        self, row: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
         """
         Normalize an OSHA accident injury row to HSEIncident schema.
 
         Args:
-            row: pandas Series with lowercase column names.
+            row: Mapping with lowercase column names.
 
         Returns:
             Normalized dictionary, or None if required fields missing.
@@ -621,22 +597,24 @@ class OSHAImporter:
             "description": description,
         }
 
-    def _is_duplicate(self, bsee_incident_id: str) -> bool:
+    def _existing_ids(self, incident_ids: List[str]) -> Set[str]:
         """
-        Check if a record with this ID already exists.
+        Return which of these identifiers are already in the database.
 
         Args:
-            bsee_incident_id: Unique incident identifier.
+            incident_ids: Incident identifiers to look up.
 
         Returns:
-            True if the record already exists in the database.
+            The subset that already exists.
         """
-        existing = (
-            self.db_session.query(HSEIncident.id)
-            .filter(HSEIncident.bsee_incident_id == bsee_incident_id)
-            .first()
-        )
-        return existing is not None
+        existing: Set[str] = set()
+        for start in range(0, len(incident_ids), ID_QUERY_BATCH):
+            batch = incident_ids[start : start + ID_QUERY_BATCH]
+            query = self.db_session.query(HSEIncident.bsee_incident_id).filter(
+                HSEIncident.bsee_incident_id.in_(batch)
+            )
+            existing.update(incident_id for (incident_id,) in query)
+        return existing
 
     def _persist(self, data: Dict[str, Any]) -> None:
         """

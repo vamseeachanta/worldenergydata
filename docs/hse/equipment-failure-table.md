@@ -14,6 +14,10 @@ the lessons for the design.
 | Revision | Date | Change and reason |
 |---|---|---|
 | Initial | 2026-11-12 | Table, case register and appendix generator added so each engineering report can carry a cited HSE and safety appendix. |
+| [#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930) | 2026-12-18 | Loader for the PHMSA incident files of all four pipeline systems, with the item involved and a per-system summary. The agency files still need a browser download, so the coverage below is unchanged. |
+| [#1931](https://github.com/vamseeachanta/worldenergydata/issues/1931) | 2026-12-19 | `report_url` column, filled from the [investigation report index](investigation-report-index.md) with `build --report-matches`, so a BSEE row typed only by event links to the report that states its cause. |
+| [#1934](https://github.com/vamseeachanta/worldenergydata/issues/1934) | 2026-12-19 | `section --alerts` lists the BSEE safety alerts whose title names the equipment, from the [safety alert index](safety-alert-index.md). |
+| [llm-wiki #1116](https://github.com/vamseeachanta/llm-wiki/issues/1116) | 2026-12-19 | Stored offshore table, so an appendix can be generated without a download, and the appendices of the code variation report. |
 
 ## Scope and limits
 
@@ -55,26 +59,101 @@ installation or fabrication error and incorrect operation (human factors).
 `equipment_class`, `equipment_subclass`, `source_id`, `source_record_id`,
 `date`, `location`, `event_text`, `failure_modes` (joined with `;`),
 `mechanism`, `mechanism_basis`, `mechanism_source_text`, `fatality`, `injury`,
-`pollution`, `classification_rule`, `source_url`, `retrieved`.
+`pollution`, `classification_rule`, `source_url`, `retrieved`,
+`item_involved`, `item_source_text`, `report_url`.
 
 One row is one incident in one equipment class. An incident that names two
 classes gives two rows. `classification_rule` holds the rule that produced the
 row, and `source_url` with `retrieved` gives the citation for any count.
+`report_url` holds the BSEE investigation report(s) matched to a BSEE row by the
+[report index](investigation-report-index.md), joined with ` ; ` when there are
+several; it is empty for other sources and when `build` runs without
+`--report-matches`. A table written before the column existed still reads.
+`pollution` marks a BSEE pollution event or a hazardous liquid release; the gas
+files have no pollution field, so their rows leave it false.
 
 ## Supported sources
 
 | `source_id` | Source | Gives | Cause |
 |---|---|---|---|
 | `bsee_incident_investigations` | BSEE Incident Investigations raw data, `mv_acc_investigations.txt` | Class and failure mode from `ACCIDENT_TYPE` | Not stated |
-| `phmsa_hazardous_liquid` | PHMSA hazardous liquid accident reports (agency flagged file or the curated export in `data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/`) | Pipeline class; release, fire, explosion | Coded cause category and subcategory |
+| `phmsa_hazardous_liquid` | PHMSA hazardous liquid accident reports, 2010 to present | Pipeline class; release, fire, explosion; item involved | Coded cause category and subcategory |
+| `phmsa_gas_transmission_gathering` | PHMSA gas transmission, gathering and underground storage incident reports, 2010 to present | As above | As above |
+| `phmsa_gas_distribution` | PHMSA gas distribution incident reports, 2010 to present | As above | As above |
+| `phmsa_lng` | PHMSA LNG facility incident reports, 2011 to present | As above | As above |
 
 A new source needs a classifier function in `classify.py`, an entry in
 `CLASSIFIERS` and tests.
 
-Input files are delimited text. The delimiter (tab, comma or pipe) is read from
+The BSEE input is delimited text. The delimiter (tab, comma or pipe) is read from
 the header line, so the tab-separated agency exports and the comma-separated
 curated export both load. A file without the columns its classifier needs is
 refused. One file per source is supported; join the files of one source first.
+
+## PHMSA incident files
+
+The agency site refuses automated clients (HTTP 403, last checked 2026-12-18),
+so a person downloads the files in a browser.
+
+1. Open the [PHMSA data page](https://www.phmsa.dot.gov/data-and-statistics/pipeline/distribution-transmission-gathering-lng-and-liquid-accident-and-incident-data)
+   and download the flagged incident files (one ZIP), or the four incident files
+   dated 2010 (LNG: 2011) to present.
+2. Put them, unopened, in `<output root>/phmsa_pipeline_incidents/manual/`.
+   This folder is external storage; the files never go into git.
+3. List them, then build the table:
+
+```sh
+python -m worldenergydata.safety_analysis.equipment phmsa-sources \
+  --folder <output root>/phmsa_pipeline_incidents/manual --out sources.json
+python -m worldenergydata.safety_analysis.equipment build \
+  --sources sources.json --out-dir out/
+```
+
+`phmsa-sources` records the URL, the retrieval time (UTC) and the SHA-256 of each
+file, and stops if a system is missing or present twice. Give `--retrieved-utc`
+when the download time is known; otherwise the file's modification time is used
+and `retrieved_basis` says `file_modified_time`. `build` refuses a file whose
+digest has changed. Workbooks, tab-separated text and ZIPs of either are read in
+place. Files of the report forms before 2010 use other columns and cause lists;
+they are listed as skipped.
+
+### Field map
+
+| Field | Hazardous liquid | Gas transmission and gathering | Gas distribution | LNG |
+|---|---|---|---|---|
+| Record, date | `REPORT_NUMBER`, `LOCAL_DATETIME` | same | same | same |
+| Cause | `CAUSE`, `CAUSE_DETAILS` | same | same | same |
+| Fire, explosion | `IGNITE_IND`, `EXPLODE_IND` | same | same | same |
+| Deaths, injuries | `FATAL`, `INJURE` | same | same | same |
+| Onshore or offshore | `ON_OFF_SHORE` | `ON_OFF_SHORE` | no column | no column |
+| State | `ONSHORE_STATE_ABBREVIATION` | `ONSHORE_STATE_ABBREVIATION` | `LOCATION_STATE_ABBREVIATION` | `FACILITY_STATE` |
+| Item involved | `ITEM_INVOLVED`, `OFF_AREA_ACCIDENT_TYPE` | same | `SYSTEM_PART_INVOLVED` | `ITEM_INVOLVED` |
+| Release | every report | `UNINTENTIONAL_RELEASE` | `UNINTENTIONAL_RELEASE` | `UNINTENTIONAL_RELEASE` |
+
+The names were checked on 2026-12-18 against public column listings of the four
+2010-to-present (LNG: 2011) files made by third parties, not against a file
+downloaded for this table. The loader therefore checks the real header on every
+run: a missing cause, date or consequence column stops the build, and any other
+missing column is listed under `missing_columns` in the summary.
+
+- `equipment_subclass` is `onshore` or `offshore` where the file has the column.
+  Gas distribution and LNG rows carry `not_stated`.
+- `item_involved` is `pipe`, `weld`, `valve`, `riser`, `service_riser`, `other` or
+  `not_stated`. An offshore pipeline riser is recorded from the item or from the
+  offshore area (for example the splash zone of a riser). The agency's offshore
+  pipeline category covers line pipe and risers together, so it never makes a
+  riser by itself. `item_source_text` keeps the source wording.
+- A gas or LNG incident can be reportable without a release, so a loss of
+  containment is recorded only where the reported volume is above zero.
+- A blank cause gives `not_stated`. A cause category the map does not name is kept
+  as `other` and listed under `unmapped_causes`.
+
+The summary JSON has a `phmsa_systems` list with the records, the date range and
+the stated and blank causes of each system. `source_of_record` is true only for
+an agency file. The curated export in
+`data/modules/pipeline_safety/raw/kaggle_usdot_pipeline/` (hazardous liquid, 2010
+to 2017) still loads, so older reports can be reproduced, but it is not the
+pipeline source of record.
 
 ## Build and query
 
@@ -106,6 +185,9 @@ summarise(query(rows, "mooring_line"))
 
 ## Coverage on 12 November 2026
 
+The pipeline counts below come from the curated export and will be replaced when
+the agency files are downloaded and the table is rebuilt.
+
 Built from the BSEE file read on 2026-11-12 (2,032 records, 1995-01-04 to
 2026-10-24) and the curated PHMSA export downloaded on 2026-05-05 (2,795
 records, 2010-01-01 to 2017-01-09).
@@ -122,8 +204,44 @@ records, 2010-01-01 to 2017-01-09).
 
 Stated causes exist for pipelines only; 42 pipeline records are coded as unknown
 by the agency and are not counted as stated. For the other classes the causes on
-record are in investigation reports, of which the case register holds four,
-all for mooring.
+record are in investigation reports. The
+[public case register](public-case-register.md) holds at least two cited cases
+for each class.
+
+## Stored offshore table
+
+`data/modules/hse/equipment_failures/` holds 1,069 offshore records, so most
+appendices need no download:
+
+```sh
+python -m worldenergydata.safety_analysis.equipment section \
+  --dataset data/modules/hse/equipment_failures \
+  --alerts data/modules/hse/safety_alerts/safety_alert_index.csv \
+  --equipment-class lifting_rigging --design-links links.json --out appendix.md
+```
+
+| Source | Records read | Offshore records kept | Retrieved | Licence |
+|---|---|---|---|---|
+| BSEE Incident Investigations | 2,035 | 1,051 | 2026-12-19 | US federal government data |
+| PHMSA hazardous liquid, 2010 to January 2017 | 2,795 | 18 | 2026-05-05 | CC0-1.0 |
+
+- An incident that names two classes gives two records: the 1,051 BSEE rows come
+  from 1,032 incidents.
+- The 2,777 onshore pipeline records are left out, because they would hide the
+  offshore history. The appendix states the number.
+- `manifest.json` holds the address, retrieval date, licence, digest and counts.
+  An edited table is refused.
+- Refresh with `python scripts/hse/build_equipment_failure_dataset.py --raw-dir <empty folder>`.
+  It stops if the BSEE column list changes. The test
+  `test_live_bsee_file_still_has_the_expected_shape` checks the live file in the
+  nightly run (`WED_NIGHTLY=1 pytest -m network` by hand).
+- One event text named a facility; the name is withheld.
+- There is no class for jacket structures. Gas pipelines and liquid pipelines
+  after January 2017 are missing ([#1930](https://github.com/vamseeachanta/worldenergydata/issues/1930)).
+
+The appendices of the report on code variation are in
+[examples/code-variation](examples/code-variation/): pipelines (28 records) and
+lifting and rigging (343 records).
 
 ## The HSE and safety appendix
 
@@ -140,6 +258,10 @@ retrieval date. `links.json` maps each lesson (`"<case id>#<n>"`) to the report
 section that answers it. The command exits 1 and lists the open items while a
 lesson has no design response, the class has no records, or fewer than two
 cases are on file; `--allow-open` is for drafts.
+
+`--alerts data/modules/hse/safety_alerts/safety_alert_index.csv` adds, after the
+references, the BSEE safety alerts whose title names the equipment. They are not
+counted in the incident history.
 
 Two gaps are handled separately; in both the appendix is generated with
 `--allow-open`, and the text given with `--missing-data` names the missing data

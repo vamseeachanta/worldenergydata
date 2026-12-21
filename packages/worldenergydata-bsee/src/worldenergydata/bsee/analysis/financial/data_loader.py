@@ -322,13 +322,19 @@ class SMEDataLoader:
             leases = leases_df.copy()
             leases.columns = [c.upper() for c in leases.columns]
 
+            # A lease listed twice for the same development would repeat each
+            # row it joins to; keep one (lease, development) pair.
             if "LEASE_NUM" in result.columns and "LEASE_NUM" in leases.columns:
                 result = result.merge(
-                    leases[["LEASE_NUM", "DEV_NAME"]], on="LEASE_NUM", how="left"
+                    leases[["LEASE_NUM", "DEV_NAME"]].drop_duplicates(),
+                    on="LEASE_NUM",
+                    how="left",
                 )
             elif "LEASE_NAME" in result.columns and "LEASE_NAME" in leases.columns:
                 result = result.merge(
-                    leases[["LEASE_NAME", "DEV_NAME"]], on="LEASE_NAME", how="left"
+                    leases[["LEASE_NAME", "DEV_NAME"]].drop_duplicates(),
+                    on="LEASE_NAME",
+                    how="left",
                 )
 
         # Filter by development name

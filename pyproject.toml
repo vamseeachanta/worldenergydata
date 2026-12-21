@@ -142,7 +142,10 @@ dev = [
 ]
 test = [
     "jsonschema>=4.0.0,<5.0",
+    # The F821 scan tests run the real tool; the NPV tests use the benchmark fixture.
+    "flake8>=7.4.1",
     "pytest>=9.2.0",
+    "pytest-benchmark>=5.1.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock>=3.16.0",
@@ -422,7 +425,7 @@ addopts = """\
 markers = [
     "unit: Unit tests (no external dependencies)",
     "integration: Integration tests (multiple components)",
-    "slow: Slow tests (>1 second execution)",
+    "slow: Tests over one second; left out of the full default run, run in the PR gate for touched modules and in the nightly Main full run (WED_NIGHTLY=1)",
     "llm: LLM/AI tests (external API calls)",
     "scrapy: Web scraping tests",
     "selenium: Browser automation tests",
@@ -434,14 +437,14 @@ markers = [
     "benchmark: Benchmark performance tests",
     "smoke: Smoke tests for quick validation",
     "regression: Regression tests for existing functionality",
-    "network: Tests requiring network access",
+    "network: Tests requiring network access; skipped unless WED_NIGHTLY=1 (nightly Main full run)",
     "credentialed: Optional publisher-account checks requiring environment credentials",
     "skip_ci: Tests to skip in CI/CD pipeline",
     "wip: Work-in-progress tests",
     "timeout: Tests with custom timeout settings",
     "asyncio: Asynchronous tests using pytest-asyncio",
     "contracts: Contract tests asserting assetutilities public API stability",
-    "nightly_only: Slow tests (over ten seconds); skipped in the PR fast gate (WED_FAST_GATE=1), run in the nightly Main full run",
+    "nightly_only: Slow tests (over five seconds); skipped unless WED_NIGHTLY=1 (nightly Main full run)",
     "artifact_currency: Repo-wide generated-artifact currency checks; skipped in the PR fast gate (WED_FAST_GATE=1), run in the daily Main full run",
 ]
 
@@ -547,17 +550,13 @@ worldenergydata-baker_hughes = { workspace = true }
 worldenergydata-marine = { workspace = true }
 
 [tool.uv]
-# UV environment configuration
-python = "3.11"
-system = false
-seed = true
-compile = true
-
-[tool.uv.pip]
-index-url = "https://pypi.org/simple"
-extra-index-url = []
-no-cache = false
-pre = false
+# Keep only keys uv knows: one unknown key makes it drop this whole table.
+# wkhtmltopdf is withdrawn from PyPI ("Known security vulnerability"), so a new
+# resolution fails. Only assetutilities v0.2.1 asks for it and nothing imports it.
+# The marker is never true, so it is not installed. Remove this override when the
+# assetutilities pin moves to a tag without it (its main dropped it, issue 278).
+# `uv lock` and `uv sync` read it here; `uv pip` reads the same line in uv.toml.
+override-dependencies = ["wkhtmltopdf ; python_version < '0'"]
 
 # MANDATORY: Parallel Processing Configuration
 [tool.parallel]

@@ -126,9 +126,13 @@ def read_timeseries_csv(path: Path) -> list[CostObservation]:
                     source_url=_blank_to_none(record["SOURCE_URL"]),
                     page_reference=_blank_to_none(record["PAGE_REFERENCE"]),
                     quoted_text=_blank_to_none(record["QUOTED_TEXT"]),
-                    accessed_date=date.fromisoformat(raw_accessed) if raw_accessed else None,
+                    accessed_date=(
+                        date.fromisoformat(raw_accessed) if raw_accessed else None
+                    ),
                     confidence=DisclosureConfidence(raw_conf) if raw_conf else None,
-                    source_priority=SourcePriority(raw_priority) if raw_priority else None,
+                    source_priority=(
+                        SourcePriority(raw_priority) if raw_priority else None
+                    ),
                     notes=_blank_to_none(record["NOTES"]),
                 )
             )
@@ -273,7 +277,12 @@ def _opt_float(value: str) -> Optional[float]:
 
 def _opt_int(value: str) -> Optional[int]:
     value = (value or "").strip()
-    return int(float(value)) if value else None
+    if not value:
+        return None
+    number = float(value)
+    if not number.is_integer():
+        raise ValueError(f"expected a whole number, got {value!r}")
+    return int(number)
 
 
 def read_sanctioned_csv(path: Path) -> list[SanctionedProject]:
@@ -289,7 +298,9 @@ def read_sanctioned_csv(path: Path) -> list[SanctionedProject]:
                     water_depth_m=_opt_float(record["WATER_DEPTH_M"]),
                     fid_year=_opt_int(record["FID_YEAR"]),
                     first_oil_year=_opt_int(record["FIRST_OIL_YEAR"]),
-                    sanctioned_capex_usd_mm=_opt_float(record["SANCTIONED_CAPEX_USD_MM"]),
+                    sanctioned_capex_usd_mm=_opt_float(
+                        record["SANCTIONED_CAPEX_USD_MM"]
+                    ),
                     actual_cost_usd_mm=_opt_float(record["ACTUAL_COST_USD_MM"]),
                     capex_basis=_blank_to_none(record["CAPEX_BASIS"]),
                     well_count=_opt_int(record["WELL_COUNT"]),
@@ -297,7 +308,9 @@ def read_sanctioned_csv(path: Path) -> list[SanctionedProject]:
                     host_type=_blank_to_none(record["HOST_TYPE"]),
                     surf_km=_opt_float(record["SURF_KM"]),
                     peak_production_boepd=_opt_float(record["PEAK_PRODUCTION_BOEPD"]),
-                    recoverable_resource_mmboe=_opt_float(record["RECOVERABLE_RESOURCE_MMBOE"]),
+                    recoverable_resource_mmboe=_opt_float(
+                        record["RECOVERABLE_RESOURCE_MMBOE"]
+                    ),
                     usd_per_boe=_opt_float(record["USD_PER_BOE"]),
                     source_title=record["SOURCE_TITLE"],
                     source_url=record["SOURCE_URL"],

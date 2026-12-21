@@ -4,11 +4,14 @@ import os
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 pytest_plugins = ["pytester"]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+@pytest.mark.slow
 def test_slow_tracker_write_outlives_test_timeout(pytester, monkeypatch):
     """A 1.2 s write exceeds a 1 s alarm but retains the passing call record."""
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "PYTEST_ADDOPTS"):
@@ -41,12 +44,13 @@ def test_sample():
 """
     )
     database = pytester.path / "performance.db"
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     result = pytester.runpytest_subprocess(
         "-q",
         "-p",
         "no:cacheprovider",
         "-p",
-        "timeout",
+        "pytest_timeout",
         f"--performance-db-path={database}",
         timeout=60,
     )
@@ -60,6 +64,7 @@ def test_sample():
     assert rows == [("test_sample", "passed")]
 
 
+@pytest.mark.slow
 def test_slow_tracker_setup_runs_outside_test_timeout(pytester, monkeypatch):
     """Opening the tracker database must not count against a 1 s test alarm.
 
@@ -97,12 +102,13 @@ def test_sample():
 """
     )
     database = pytester.path / "performance.db"
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     result = pytester.runpytest_subprocess(
         "-q",
         "-p",
         "no:cacheprovider",
         "-p",
-        "timeout",
+        "pytest_timeout",
         f"--performance-db-path={database}",
         timeout=60,
     )

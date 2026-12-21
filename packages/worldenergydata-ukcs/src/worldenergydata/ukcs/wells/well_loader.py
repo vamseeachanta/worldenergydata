@@ -58,9 +58,8 @@ class UKCSWellLoader:
         result["completion_date"] = raw[_RAW_DATE_COL].astype(str)
         result["status"] = raw[_RAW_STATUS_COL].str.upper().str.strip()
         result["water_depth_m"] = pd.to_numeric(raw[_RAW_DEPTH_COL], errors="coerce")
-        result["test_rate_bopd"] = pd.to_numeric(
-            raw[_RAW_RATE_COL], errors="coerce"
-        ).fillna(0.0)
+        # A well without a test stays unknown; it did not test at zero.
+        result["test_rate_bopd"] = pd.to_numeric(raw[_RAW_RATE_COL], errors="coerce")
 
         return result.reset_index(drop=True)
 
@@ -85,15 +84,16 @@ class UKCSWellLoader:
         Returns
         -------
         dict
-            Keys: well_count, avg_test_rate_bopd, max_test_rate_bopd
+            Keys: well_count, avg_test_rate_bopd, max_test_rate_bopd.
+            A rate is NaN when no well in the field has a test.
         """
         field_data = self.filter_field(df, field_name)
 
         if field_data.empty:
             return {
                 "well_count": 0,
-                "avg_test_rate_bopd": 0.0,
-                "max_test_rate_bopd": 0.0,
+                "avg_test_rate_bopd": float("nan"),
+                "max_test_rate_bopd": float("nan"),
             }
 
         return {

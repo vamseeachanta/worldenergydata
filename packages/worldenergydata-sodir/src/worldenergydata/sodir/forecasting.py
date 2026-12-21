@@ -658,12 +658,17 @@ class ProductionForecaster:
             # Fit decline curve if not provided
             decline_curve = self.fit_decline_curve(production_profile)
 
-        # Calculate future production until economic limit
+        # Calculate future production until economic limit. The fit's time
+        # origin is the first positive history point (fit_decline_curve), so the
+        # forecast starts after the last fitted point. Starting at 0 counted the
+        # history twice (PRO-97: EUR 10,286.5 instead of 5,516.4).
+        history = production_profile.dropna()
+        start = int((history > 0).sum())
         future_production = 0
-        year = 0
+        year = start
         max_years = 50  # Maximum forecast horizon
 
-        while year < max_years:
+        while year < start + max_years:
             annual_production = decline_curve.predict([year])[0]
 
             if annual_production <= economic_limit:

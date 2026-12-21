@@ -381,12 +381,10 @@ class TestNorwayNPVCalculations:
         assert "petroleum_tax" in taxes
         assert "corporate_tax" in taxes
         assert "total_tax" in taxes
-        # Norwegian tax calculation: corporate tax on full income, special petroleum tax on (income - corporate tax)
-        # Note: The special_tax_rate is 0.56, not the full petroleum_tax_rate of 0.78
+        # PRO-106: 22 % CIT and 56 % special tax on the same base, the 78 %
+        # marginal regime recorded in fdas/fiscal/decks/norway.yml.
         expected_corporate = taxable_income * 0.22
-        expected_petroleum = (
-            taxable_income - expected_corporate
-        ) * 0.56  # Using special_tax_rate
+        expected_petroleum = taxable_income * 0.56
         expected_total = expected_corporate + expected_petroleum
         assert taxes["total_tax"] == pytest.approx(expected_total, rel=1e-3)
 

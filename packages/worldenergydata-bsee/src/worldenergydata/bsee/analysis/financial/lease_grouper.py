@@ -34,6 +34,11 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
     return groups
 
 
+# Lease key for production from wells that the well table does not place on a
+# lease. Without it those volumes fell out of every lease total.
+UNMAPPED_LEASE = "UNMAPPED"
+
+
 def aggregate_production_by_lease(
     production_df: pd.DataFrame, wells_df: pd.DataFrame, leases_df: pd.DataFrame
 ) -> pd.DataFrame:
@@ -65,19 +70,31 @@ def aggregate_production_by_lease(
     # Aggregate production by lease
     result = production_df.copy()
 
+    # Long format (one row per well-month) also carries YearMonth, so it is
+    # detected first; wells with no lease are kept under UNMAPPED_LEASE so the
+    # lease totals still sum to the well total.
+    if {"YearMonth", "WELL_NAME", "OIL_BBL"} <= set(result.columns):
+        wells = result["WELL_NAME"].astype(str).str.strip()
+        result["LEASE_NUM"] = wells.map(well_lease_map).fillna(UNMAPPED_LEASE)
+        return (
+            result.groupby(["YearMonth", "LEASE_NUM"], dropna=False)["OIL_BBL"]
+            .sum()
+            .reset_index()
+        )
+
     # If production is in wide format (wells as columns)
     if "YearMonth" in result.columns:
         # Get well columns (all except YearMonth)
         well_cols = [c for c in result.columns if c != "YearMonth"]
 
-        # Group wells by lease
+        # Group wells by lease. Wells with no lease are kept under
+        # UNMAPPED_LEASE so the lease columns still sum to the well total.
         lease_groups = {}
         for well in well_cols:
-            lease = well_lease_map.get(well)
-            if lease:
-                if lease not in lease_groups:
-                    lease_groups[lease] = []
-                lease_groups[lease].append(well)
+            lease = well_lease_map.get(well) or UNMAPPED_LEASE
+            if lease not in lease_groups:
+                lease_groups[lease] = []
+            lease_groups[lease].append(well)
 
         # Sum production by lease
         lease_production = pd.DataFrame({"YearMonth": result["YearMonth"]})
@@ -85,14 +102,6 @@ def aggregate_production_by_lease(
             lease_production[lease] = result[wells].sum(axis=1)
 
         return lease_production
-
-    # If production is in long format
-    elif "WELL_NAME" in result.columns:
-        # Map wells to leases
-        result["LEASE_NUM"] = result["WELL_NAME"].map(well_lease_map)
-
-        # Aggregate by lease and time
-        return result.groupby(["YearMonth", "LEASE_NUM"])["OIL_BBL"].sum().reset_index()
 
     return pd.DataFrame()
 

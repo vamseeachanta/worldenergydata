@@ -147,7 +147,7 @@ sudo apt-get install -y texlive-xetex texlive-fonts-recommended texlive-fonts-ex
 
 **Current State:**
 - Brochures use: `vamsee.achanta@aceengineer.com`
-- Git config uses: `achantav@gmail.com`
+- Git config uses: `owner.personal@example.com`
 - All 8 brochures are consistent with each other (aceengineer.com)
 
 **Options Available:**
@@ -158,7 +158,7 @@ sudo apt-get install -y texlive-xetex texlive-fonts-recommended texlive-fonts-ex
 - Current state maintained
 
 **Option B: Change to gmail.com**
-- Updates all 8 brochures to `achantav@gmail.com`
+- Updates all 8 brochures to `owner.personal@example.com`
 - Also updates GENERATION_SUMMARY.md and QUICK_START.md
 - Uses sed-based batch replacement with backup
 - Ready-to-execute procedures: DECISION_IMPLEMENTATION_GUIDE.md lines 196-248

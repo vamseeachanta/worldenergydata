@@ -75,8 +75,9 @@ class TestFieldAnalysisResult:
     def test_summary_missing_metrics(self):
         r = FieldAnalysisResult(field_name="Empty", metrics={})
         s = r.summary()
-        assert s["key_metrics"]["recovery_efficiency"] == 0
-        assert s["key_metrics"]["economic_viability"] == 0
+        # PRO-123: metrics that were not evaluated are None, not a computed 0.
+        assert s["key_metrics"]["recovery_efficiency"] is None
+        assert s["key_metrics"]["economic_viability"] is None
 
 
 # ---------------------------------------------------------------------------

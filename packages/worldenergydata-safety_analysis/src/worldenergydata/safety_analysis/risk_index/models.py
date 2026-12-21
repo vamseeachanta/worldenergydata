@@ -49,6 +49,8 @@ class DimensionScore(BaseModel):
         raw_metrics: Dictionary of raw metric values used to compute the score.
         score: Normalized score on a 1-10 scale.
         subscores: Optional breakdown of sub-component scores.
+        imputed: Metrics scored at the default because they have no raw value;
+            their ``raw_metrics`` entry is None, not 0.
     """
 
     dimension: str = Field(..., description="Dimension name")
@@ -56,6 +58,13 @@ class DimensionScore(BaseModel):
     score: float = Field(..., ge=1.0, le=10.0, description="Normalized score (1-10)")
     subscores: Dict[str, float] = Field(
         default_factory=dict, description="Sub-component score breakdown"
+    )
+    imputed: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Metrics without a raw value whose subscore is the configured "
+            "default_missing_score (PRO-142)"
+        ),
     )
 
 

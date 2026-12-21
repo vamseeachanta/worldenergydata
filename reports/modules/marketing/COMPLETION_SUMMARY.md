@@ -225,7 +225,7 @@ The worldenergydata marketing brochure project has been completed successfully a
 
 **Current State:**
 - All 7 brochures use: `vamsee.achanta@aceengineer.com`
-- Git config uses: `achantav@gmail.com`
+- Git config uses: `owner.personal@example.com`
 - All brochures are consistent with each other
 
 **Rationale:**

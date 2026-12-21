@@ -1,9 +1,15 @@
 {
+  "registry_input": {
+    "role": "registry",
+    "status": "verified",
+    "sha256": "8e96bcf75fd07803e3773bffa8cff45caa2ad78baefc3e9b6d927dd8ce6e0510",
+    "size_bytes": 7715
+  },
   "source_row_counts": {
     "lease": 31721,
-    "owner": 240440,
-    "operator": 256358,
-    "company": 5549
+    "owner": 240678,
+    "operator": 256619,
+    "company": 5555
   },
   "target_leases": 20,
   "leases_ingested": 20,
@@ -52,5 +58,5 @@
       "size_bytes": 29819
     }
   ],
-  "source_manifest_sha256": "054cd68e176849a8b5ccda3f940ec5ef5b740de4842225da931ed10f397d59ac"
+  "source_manifest_sha256": "69ba7b514113d5790172d833a905ccc58cc58beeafe0c862f2114cbfc4a9aa29"
 }

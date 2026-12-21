@@ -1,9 +1,16 @@
 # 🚢 Marine Safety Reports - Quick Start Guide
 
+> **Synthetic sample data (issue #2344).** The three sample incident files are
+> invented, not real events. They are kept in `data/modules/marine_safety/synthetic/`
+> as `synthetic_*_incidents.csv`, every row carries `data_status = synthetic`, and
+> the report loader and `marine-safety db seed` refuse them. Any count below that
+> comes from them (20, 15 and 30 rows, 65 in all) describes made-up rows, not
+> incidents; do not quote it.
+
 ## Run Analysis (One Command)
 
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 bash scripts/marine_safety/analyze_incidents.sh
 ```
 
@@ -12,7 +19,7 @@ bash scripts/marine_safety/analyze_incidents.sh
 The script automatically processes these input files:
 
 ### 1. Hatch Door Opening/Malfunction Incidents
-**File**: `data/modules/marine_safety/input/hatch_incidents.csv`
+**File**: `data/modules/marine_safety/synthetic/synthetic_hatch_incidents.csv`
 - 30 incidents total
 - Examples:
   - "Engine room hatch left open during rough seas"
@@ -20,7 +27,7 @@ The script automatically processes these input files:
   - "Access hatch to cargo hold not secured"
 
 ### 2. Foundering Incidents (Vessel Sinking)
-**File**: `data/modules/marine_safety/input/foundering_incidents.csv`
+**File**: `data/modules/marine_safety/synthetic/synthetic_foundering_incidents.csv`
 - 15 foundering events
 - Includes fatality counts
 - Examples:
@@ -29,7 +36,7 @@ The script automatically processes these input files:
   - "Capsized due to cargo shift"
 
 ### 3. Fatality Incidents
-**File**: `data/modules/marine_safety/input/fatality_incidents.csv`
+**File**: `data/modules/marine_safety/synthetic/synthetic_fatality_incidents.csv`
 - 20 fatal incidents
 - Various causes (falls, electrocution, man overboard, etc.)
 - Examples:
@@ -71,7 +78,7 @@ The script automatically processes these input files:
 ### In Web Browser:
 Copy this URL to your browser:
 ```
-file:///mnt/github/workspace-hub/worldenergydata/reports/marine_safety/YYYYMMDD_HHMMSS/executive_summary.html
+file:///path/to/worldenergydata/reports/marine_safety/YYYYMMDD_HHMMSS/executive_summary.html
 ```
 (Replace YYYYMMDD_HHMMSS with the timestamp from your analysis)
 
@@ -171,7 +178,7 @@ The script will automatically detect and use LLM!
 ### "Command not found"
 Make sure you're in the repository root:
 ```bash
-cd /mnt/github/workspace-hub/worldenergydata
+cd worldenergydata
 pwd  # Should show the worldenergydata directory
 ```
 

@@ -1,6 +1,8 @@
 """Execute the edit subscribers' job guards and check names for real event shapes."""
 
 import re
+from copy import deepcopy
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,7 @@ CODE_EVENTS = [
 ]
 
 
+@cache
 def workflow(filename):
     return yaml.safe_load((WORKFLOWS / filename).read_text(encoding="utf-8"))
 
@@ -113,8 +116,7 @@ def test_code_events_keep_checks(filename, action, changes, attempt):
     else:
         assert triggers["push"] == {"branches": ["main", "develop"]}
     assert job_states(filename, context) == {
-        job: (name, action != "push" or job not in {"domain-tests", "pr-gate"})
-        for job, name in CHECKS[filename].items()
+        job: (name, True) for job, name in CHECKS[filename].items()
     }
     concurrency = config["concurrency"]
     group = _render(concurrency["group"], context)
@@ -183,11 +185,16 @@ def test_only_title_check_reads_pr_text():
     """Change-marker presence is allowed. The current and previous text are inputs."""
     title_action = "amannn/action-semantic-pull-request@"
     for path in WORKFLOWS.glob("*.y*ml"):
-        config = workflow(path.name)
+        config = deepcopy(workflow(path.name))
         if path.name == "pr-validation.yml":
-            (step,) = config["jobs"]["pr-title"]["steps"]
+            step, fork = config["jobs"]["pr-title"]["steps"]
             assert step.pop("uses").startswith(title_action)
-            assert "if" not in step
+            source = "github.event.pull_request.head.repo.full_name"
+            assert step["if"] == f"{source} == github.repository"
+            assert fork["if"] == f"{source} != github.repository"
+            assert fork["env"].pop("TITLE") == "${{ github.event.pull_request.title }}"
+            assert "TOKEN" not in str(fork)
+            assert '"$TITLE" =~ $pattern' in fork["run"]
         # Inspect the decoded YAML strings so quoting cannot hide a property.
         text = "\n".join(workflow_strings(config))
         assert title_action not in text, path

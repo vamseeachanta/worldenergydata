@@ -454,15 +454,21 @@ class TexasRRCClient:
 
             # Download with progress
             downloaded = 0
-            with open(output_path, "wb") as f:
+            partial = output_path.with_name(f"{output_path.name}.part")
+            with open(partial, "wb") as f:
                 for chunk in response.iter_content(chunk_size=chunk_size):
                     if chunk:
+                        if downloaded == 0:
+                            self._reject_web_page(chunk)
                         f.write(chunk)
                         downloaded += len(chunk)
                         if total_size > 0:
                             progress = (downloaded / total_size) * 100
                             logger.debug(f"Download progress: {progress:.1f}%")
 
+            if downloaded == 0:
+                raise ValueError("the server sent an empty file")
+            partial.replace(output_path)
             logger.info(f"Downloaded {downloaded} bytes to {output_path}")
 
             # Update file cache
@@ -476,10 +482,21 @@ class TexasRRCClient:
             return output_path
 
         except Exception as e:
+            output_path.with_name(f"{output_path.name}.part").unlink(missing_ok=True)
             raise TexasRRCAPIError.download_failed(
                 file_type="file",
                 reason=str(e),
                 cause=e,
+            )
+
+    @staticmethod
+    def _reject_web_page(first_chunk: bytes) -> None:
+        """Refuse a web page sent with status 200 in place of a data file."""
+        start = first_chunk.lstrip(b"\xef\xbb\xbf \t\r\n")[:64].lower()
+        if start.startswith((b"<!doctype html", b"<html", b"<?xml")):
+            raise ValueError(
+                "the server sent a web page, not a data file; use "
+                "worldenergydata.texas_rrc.raw_refresh for the bulk files"
             )
 
     def download_pdq_dump(

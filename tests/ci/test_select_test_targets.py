@@ -125,7 +125,11 @@ def test_core_member_change_still_runs_full_tree():
 
 
 def test_noncode_only_change_skips_full_tree():
-    for path in ("reports/hse/x.html", "notebooks/demo.ipynb", "README.md"):
+    assert (
+        "tests/repo_structure/test_report_inventory.py"
+        in select(["reports/hse/x.html"], REPO_ROOT)["xdist"]
+    )
+    for path in ("notebooks/demo.ipynb", "README.md"):
         r = select([path], REPO_ROOT)
         assert r["scope"] == "skip", path
         # skip still runs the cheap always-on set, never module/full dirs
@@ -424,6 +428,7 @@ def test_report_eval_paths_select_their_suite(paths):
     [
         "data/modules/bsee/boem_lease_history_layout.json",
         "tests/fixtures/bsee/boem_raw/LABRawData/mv_lease_area_block.txt",
+        "tests/fixtures/bsee/boem_raw_holders/LABRawData/mv_lease_area_block.txt",
     ],
 )
 def test_boem_layout_paths_select_bsee(path):
@@ -435,7 +440,21 @@ def test_boem_layout_paths_select_bsee(path):
         matrix = to_matrix([path], REPO_ROOT, fast=fast)
         targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
         assert matrix["scope"] == "modules"
-        assert targets.count("tests/unit/bsee") == 1
+        if not fast:
+            assert targets.count("tests/unit/bsee") == 1
+            continue
+        # For the split job the same contract holds at file granularity.
+        # Use the repository's pytest patterns independently of the selector.
+        import tomllib
+
+        project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+        patterns = project["tool"]["pytest"]["ini_options"]["python_files"]
+        suite = REPO_ROOT / "tests/unit/bsee"
+        files = {file for pattern in patterns for file in suite.rglob(pattern)}
+        assert files
+        roots = [REPO_ROOT / target for target in targets]
+        for file in files:
+            assert sum(file.is_relative_to(root) for root in roots) == 1, file
 
 
 @pytest.mark.parametrize("selector", [select, select_fast])

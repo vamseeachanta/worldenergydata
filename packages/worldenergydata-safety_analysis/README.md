@@ -9,3 +9,19 @@ workspace is installed (`uv sync --all-extras`). Depends on
 
 The ML/BERT stacks are optional — install via the `safety-ml` / `safety-bert`
 extras.
+
+## Renamed scenario-risk API
+
+The scenario-risk names are now neutral. The earlier names were removed without
+aliases, so update imports and any stored values that compare against them:
+
+| Purpose | Current name |
+| --- | --- |
+| Assess one asset and scenario | `analyze_safety()` |
+| Result type | `SafetyResult` |
+| Fit scores to incident data | `SafetyCalibrator` |
+| Incident-to-scenario mapping | `HSE_TO_SAFETY_MAP` |
+| Value of `SKILL_NAME` | `"analyze_safety"` |
+| Value of `SafetyResult.source` | `"safety_analysis"` |
+
+Inputs, scores and risk levels are unchanged.

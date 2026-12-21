@@ -45,7 +45,7 @@ def test_preserves_ids_measurements_units_and_provenance():
         )
     )
     data = load_uswtdb_csv(raw)
-    assert data.release == "3.2 (2020-10-14)"
+    assert data.release == "9.1 (2026-09-28)"
     assert data.source_sha256 == hashlib.sha256(raw).hexdigest()
     (turbine,) = data.turbines
     assert (

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 import responses
 
+from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
 from worldenergydata.hse.importers.bsee_incidents_importer_url import (
     BSEEIncidentsImporterURL,
 )
@@ -19,6 +20,12 @@ from worldenergydata.hse.importers.bsee_penalties_importer_url import (
 from worldenergydata.hse.importers.bsee_statistics_importer_url import (
     BSEEStatisticsImporterURL,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_retry_delay(monkeypatch):
+    """Keep every retry attempt, without the 10 s wait between them."""
+    monkeypatch.setattr(BSEEWebScraper, "RETRY_DELAY", 0)
 
 
 class TestBSEEIncidentsImporterURLIntegration:
@@ -72,7 +79,6 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         assert result[0]["incident_id"] == "INC-001"
         assert result[1]["incident_id"] == "INC-002"
 
-    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     @responses.activate
     def test_http_timeout_handling(self, db_session):
         """Test timeout handling for slow server response."""
@@ -88,7 +94,6 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         with pytest.raises(Exception):
             importer.fetch_data()
 
-    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     @responses.activate
     def test_http_404_error_handling(self, db_session):
         """Test handling of 404 Not Found error."""
@@ -105,7 +110,6 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         with pytest.raises(Exception):
             importer.fetch_data()
 
-    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
     @responses.activate
     def test_http_500_error_with_retry(self, db_session, mock_well_zip):
         """Test retry logic for 500 Internal Server Error."""
@@ -184,6 +188,7 @@ STAT-002,2024-01-16,BP America,minor,30,3,0,0,1,1,1"""
         assert len(result) == 2
         assert result[0]["incident_id"] == "STAT-001"
 
+    @pytest.mark.slow
     @responses.activate
     def test_large_file_download_simulation(self, db_session):
         """Test handling of large production data file (50-80 MB)."""
@@ -264,6 +269,7 @@ PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
         assert result[0]["incident_id"] == "PEN-001"
         assert result[1]["incident_id"] == "PEN-002"
 
+    @pytest.mark.slow
     @responses.activate
     def test_very_large_war_file_download(self, db_session):
         """Test handling of very large WAR file (120+ MB) with chunked processing."""
@@ -297,7 +303,7 @@ PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
         assert len(result) == 500
         assert importer.use_optimized is True
 
-    @pytest.mark.nightly_only  # >10 s; skipped in the PR fast gate
+    @pytest.mark.slow
     @responses.activate
     def test_network_interruption_recovery(self, db_session, mock_war_zip):
         """Test recovery from network interruption during download."""
@@ -337,6 +343,7 @@ class TestCrossImporterIntegration:
         """Mock database session."""
         return MagicMock()
 
+    @pytest.mark.slow
     @responses.activate
     def test_all_three_importers_concurrently(self, db_session):
         """Test all three importers can download concurrently without conflicts."""

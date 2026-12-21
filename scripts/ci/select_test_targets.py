@@ -89,6 +89,7 @@ CATALOG_SCHEMA_CONTRACT = (
 
 # Exact paths may select one contract suite or several related test files.
 CONTRACT_ROUTES = {
+    "data/modules/vessel_hull_models/INVENTORY.md": "tests/unit/vessel_fleet",
     "data/modules/offshore_assets/schema.yaml": CATALOG_SCHEMA_CONTRACT,
     "data/modules/offshore_assets/catalog_integration_schema.json": CATALOG_SCHEMA_CONTRACT,
     "scripts/career/build_semiconductor_packet.py": "tests/career/test_semiconductor_packet.py",
@@ -167,6 +168,37 @@ CONTRACT_ROUTES = {
 # (results.json, eval.py, PROMPT.md, run records and the shared evalkit) are
 # checked by tests/report_evals.
 CONTRACT_PREFIX_ROUTES = (
+    ("reports/", "tests/repo_structure/test_report_inventory.py"),
+    ("reports/capabilities/", "tests/test_capability_onepagers.py"),
+    ("scripts/capabilities/", "tests/test_capability_onepagers.py"),
+    ("reports/field_benchmark/", "tests/unit/production/unified/test_benchmark_hub.py"),
+    ("reports/lower_tertiary/", "tests/unit/lower_tertiary"),
+    ("scripts/lower_tertiary/", "tests/unit/lower_tertiary"),
+    ("docs/reports/modules/wenergymix/", "tests/unit/energy_mix/test_module_report.py"),
+    (
+        "scripts/reporting/build_wenergymix_report.py",
+        "tests/unit/energy_mix/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wfederalacreage/",
+        "tests/unit/federal_acreage/test_module_report.py",
+    ),
+    (
+        "scripts/reports/build_federal_acreage_report.py",
+        "tests/unit/federal_acreage/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wfielddevelopment/",
+        "tests/modules/field_development/test_module_report.py",
+    ),
+    (
+        "docs/reports/modules/wvalidation/",
+        "tests/unit/reports/test_validation_module_report.py",
+    ),
+    (
+        "scripts/build_validation_module_report.py",
+        "tests/unit/reports/test_validation_module_report.py",
+    ),
     ("data/modules/cost/", "tests/unit/cost"),
     (
         "data/modules/facility_specs/",
@@ -179,10 +211,12 @@ CONTRACT_PREFIX_ROUTES = (
         "data/modules/offshore_assets/",
         "tests/modules/field_development/test_withheld_data.py",
     ),
+    ("data/modules/offshore_value_chain/", "tests/unit/offshore_value_chain"),
     ("data/modules/subsea/", "tests/unit/subsea"),
     ("data/modules/subsea/", "tests/unit/curated"),
     ("data/modules/bsee/boem_lease_history_layout.json", "tests/unit/bsee"),
     ("tests/fixtures/bsee/boem_raw/", "tests/unit/bsee"),
+    ("tests/fixtures/bsee/boem_raw_holders/", "tests/unit/bsee"),
     ("examples/report-evals/", "tests/report_evals"),
     ("tests/report_evals/", "tests/report_evals"),
 )
@@ -569,6 +603,37 @@ def importer_modules(core_paths: list[str], root: Path) -> set[str]:
 MAX_PR_SHARDS = 8
 
 
+def _split_bsee(shards: list[dict], root: Path) -> list[dict]:
+    """Use a spare job for BSEE's top-level files, about half its worker time."""
+    if len(shards) >= MAX_PR_SHARDS:
+        return shards
+    for shard in shards:
+        if shard["targets"] != "tests/unit/bsee":
+            continue
+        files, directories = [], []
+        for child in sorted((root / shard["targets"]).iterdir()):
+            if child.is_dir() and _has_tests(child):
+                group = directories
+            elif child.is_file() and (
+                child.match("test_*.py") or child.match("*_test.py")
+            ):
+                group = files
+            else:
+                continue
+            # The runner splits targets on spaces and expands shell globs.
+            # Keep normal directory collection for an unusual filename.
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", child.name):
+                return shards
+            group.append(child.relative_to(root).as_posix())
+        if files and directories:
+            return [
+                *[s for s in shards if s is not shard],
+                {**shard, "targets": " ".join(directories)},
+                {**shard, "name": "unit-bsee-files", "targets": " ".join(files)},
+            ]
+    return shards
+
+
 def _pack_shards(
     shards: list[dict], root: Path, limit: int = MAX_PR_SHARDS
 ) -> list[dict]:
@@ -596,8 +661,8 @@ def _pack_shards(
 
 
 def is_fast_gate(environ=os.environ) -> bool:
-    """The fast gate applies to pull request events only (push/dispatch: full)."""
-    return environ.get("GITHUB_EVENT_NAME") == "pull_request"
+    """Retest the whole push range with the same selection as a pull request."""
+    return environ.get("GITHUB_EVENT_NAME") in {"pull_request", "push"}
 
 
 def _existing_unique(targets: list[str], root: Path) -> list[str]:
@@ -612,7 +677,8 @@ def _existing_unique(targets: list[str], root: Path) -> list[str]:
         if t not in seen and (target.is_dir() or is_test_file):
             seen.add(t)
             out.append(t)
-    return out
+    # A direct page route and its owning suite may both be touched.
+    return [t for t in out if not any(t.startswith(parent + "/") for parent in seen)]
 
 
 def _full_tree(root: Path) -> list[str]:
@@ -644,7 +710,8 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
 
     * ``scope=full`` -> one shard per ``tests/unit/<domain>`` plus one per other
       top-level ``tests/<dir>`` plus a ``_root`` shard for top-level test files.
-    * ``scope=modules`` -> the always-on shard + one shard per touched module +
+    * ``scope=modules`` -> always-on + one shard per touched module
+      (two for BSEE when space permits) +
       one per routed contract; seq shards per touched integration module.
     * ``scope=skip`` -> just the always-on shard (never empty).
 
@@ -725,7 +792,9 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
             )
             module_shards.append({"name": name, "targets": tgt, "mode": "xdist"})
         # Pull requests: cap the number of jobs a wide change fans out to.
-        shards.extend(_pack_shards(module_shards, root) if fast else module_shards)
+        if fast:
+            module_shards = _pack_shards(_split_bsee(module_shards, root), root)
+        shards.extend(module_shards)
         for tgt in result["seq"]:
             name = tgt.replace("tests/integration/modules/", "seq-")
             shards.append({"name": name, "targets": tgt, "mode": "seq"})

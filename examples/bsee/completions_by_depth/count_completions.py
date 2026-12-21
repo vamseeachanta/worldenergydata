@@ -75,7 +75,7 @@ WELL_TYPES = ["development", "exploration", "other or not stated"]
 ALL = "all water depths"
 TOLERANCE = 0  # every count comparison is exact
 
-csv.field_size_limit(10**9)
+CSV_FIELD_LIMIT = 10**9  # remarks fields can exceed the csv default
 
 
 class BasisError(RuntimeError):
@@ -110,10 +110,15 @@ def read_member(data_dir, archive, member, encoding="cp1252"):
             raise ValueError(f"expected one member: {member}")
         with z.open(names[0]) as raw:
             text = io.TextIOWrapper(raw, encoding=encoding, newline="")
-            return [
-                {k: (v or "").strip() for k, v in row.items()}
-                for row in csv.DictReader(text)
-            ]
+            # The limit is process-wide, so restore it for other csv users.
+            previous = csv.field_size_limit(CSV_FIELD_LIMIT)
+            try:
+                return [
+                    {k: (v or "").strip() for k, v in row.items()}
+                    for row in csv.DictReader(text)
+                ]
+            finally:
+                csv.field_size_limit(previous)
 
 
 def parse_date(text):

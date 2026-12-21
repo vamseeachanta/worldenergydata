@@ -1,13 +1,12 @@
 # ABOUTME: Unit tests for URL-based BSEE statistics importer
-# ABOUTME: Tests download from public ProductionRawData.zip and BOE calculations
+# ABOUTME: Tests download from the public incident statistics ZIP and field conversion
 
 from datetime import datetime
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 
-from worldenergydata.hse.database.models import HSEIncident
 from worldenergydata.hse.importers.bsee_statistics_importer_url import (
     BSEEStatisticsImporterURL,
 )
@@ -29,9 +28,9 @@ class TestBSEEStatisticsImporterURL:
 
     @pytest.fixture
     def mock_processed_data(self):
-        """Mock processed production data from MemoryProcessor."""
+        """Mock processed statistics data from MemoryProcessor."""
         return {
-            "production_data.csv": {
+            "statistics_data.csv": {
                 "data": pd.DataFrame(
                     [
                         {
@@ -73,8 +72,8 @@ class TestBSEEStatisticsImporterURL:
         assert importer is not None
         assert importer.db_session == db_session
         assert (
-            importer.BSEE_PRODUCTION_DATA_URL
-            == "https://www.data.bsee.gov/Production/Files/ProductionRawData.zip"
+            importer.BSEE_INCIDENT_STATS_URL
+            == "https://www.data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip"
         )
         assert importer.use_optimized is True
         assert hasattr(importer, "scraper")
@@ -83,7 +82,7 @@ class TestBSEEStatisticsImporterURL:
     def test_fetch_data_downloads_from_url(
         self, db_session, mock_zip_data, mock_processed_data
     ):
-        """Test fetch_data downloads from BSEE production URL with BOE calculation."""
+        """Test fetch_data downloads from the BSEE incident statistics URL."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         with (
@@ -92,7 +91,7 @@ class TestBSEEStatisticsImporterURL:
             ) as mock_download,
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ) as mock_process,
         ):
@@ -101,14 +100,12 @@ class TestBSEEStatisticsImporterURL:
 
             # Verify scraper was called with correct URL and data type
             mock_download.assert_called_once_with(
-                "https://www.data.bsee.gov/Production/Files/ProductionRawData.zip",
-                data_type="production",
+                "https://www.data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip",
+                data_type="default",
             )
 
-            # Verify processor was called with BOE calculation enabled
-            mock_process.assert_called_once_with(
-                mock_zip_data, cfg={"calculate_boe": True}
-            )
+            # Verify processor was given the downloaded bytes
+            mock_process.assert_called_once_with(mock_zip_data)
 
             # Verify result
             assert isinstance(result, list)
@@ -126,10 +123,10 @@ class TestBSEEStatisticsImporterURL:
             with pytest.raises(ValueError, match="Failed to download data"):
                 importer.fetch_data()
 
-    def test_fetch_data_uses_longer_timeout(
+    def test_fetch_data_uses_default_data_type(
         self, db_session, mock_zip_data, mock_processed_data
     ):
-        """Test fetch_data uses production data type for longer timeout (1200s)."""
+        """Test fetch_data asks the scraper for its default timeout."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         with (
@@ -138,16 +135,15 @@ class TestBSEEStatisticsImporterURL:
             ) as mock_download,
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ),
         ):
 
             importer.fetch_data()
 
-            # Verify data_type='production' was passed (which triggers 1200s timeout in scraper)
             call_args = mock_download.call_args
-            assert call_args[1]["data_type"] == "production"
+            assert call_args[1]["data_type"] == "default"
 
     def test_normalize_data_converts_string_integers(
         self, db_session, mock_zip_data, mock_processed_data
@@ -161,7 +157,7 @@ class TestBSEEStatisticsImporterURL:
             ),
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ),
         ):
@@ -182,10 +178,10 @@ class TestBSEEStatisticsImporterURL:
             assert isinstance(normalized.get("lost_time_count"), int)
             assert normalized.get("lost_time_count") == 1
 
-    def test_normalize_data_sets_incident_type_equipment_failure(
+    def test_normalize_data_adds_no_incident_type(
         self, db_session, mock_zip_data, mock_processed_data
     ):
-        """Test normalize_data hardcodes incident_type to 'equipment_failure'."""
+        """Statistics are aggregate counts, so no incident type is invented."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         with (
@@ -194,7 +190,7 @@ class TestBSEEStatisticsImporterURL:
             ),
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ),
         ):
@@ -204,8 +200,7 @@ class TestBSEEStatisticsImporterURL:
 
             normalized = importer.normalize_data(raw_data)
 
-            # Verify incident_type is hardcoded
-            assert normalized["incident_type"] == "equipment_failure"
+            assert "incident_type" not in normalized
 
     def test_normalize_data_maps_report_date_to_incident_date(
         self, db_session, mock_zip_data, mock_processed_data
@@ -219,7 +214,7 @@ class TestBSEEStatisticsImporterURL:
             ),
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ),
         ):
@@ -243,7 +238,7 @@ class TestBSEEStatisticsImporterURL:
             ),
             patch.object(
                 importer.processor,
-                "process_production_data",
+                "process_zip_in_memory",
                 return_value=mock_processed_data,
             ),
         ):
@@ -254,11 +249,11 @@ class TestBSEEStatisticsImporterURL:
             assert "skipped_count" in stats
 
     def test_importer_handles_multiple_csv_files(self, db_session, mock_zip_data):
-        """Test importer aggregates data from multiple CSVs in production ZIP."""
+        """Test importer aggregates data from multiple CSVs in the statistics ZIP."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         mock_data = {
-            "production_2024_01.csv": pd.DataFrame(
+            "statistics_2024_01.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": "STAT-001",
@@ -275,7 +270,7 @@ class TestBSEEStatisticsImporterURL:
                     }
                 ]
             ),
-            "production_2024_02.csv": pd.DataFrame(
+            "statistics_2024_02.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": "STAT-002",
@@ -299,7 +294,7 @@ class TestBSEEStatisticsImporterURL:
                 importer.scraper, "download_zip_to_memory", return_value=mock_zip_data
             ),
             patch.object(
-                importer.processor, "process_production_data", return_value=mock_data
+                importer.processor, "process_zip_in_memory", return_value=mock_data
             ),
         ):
 
@@ -310,7 +305,7 @@ class TestBSEEStatisticsImporterURL:
             assert result[1]["incident_id"] == "STAT-002"
 
     def test_importer_uses_optimized_processing(self, db_session):
-        """Test importer uses optimized processor by default for large production files."""
+        """Test importer uses optimized processor by default for large files."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         assert importer.processor.use_optimized is True
@@ -331,12 +326,12 @@ class TestBSEEStatisticsImporterURLPerformance:
         return MagicMock()
 
     def test_large_file_handling(self, db_session):
-        """Test importer can handle large production data files (50-80 MB)."""
+        """Test importer can handle large statistics files."""
         importer = BSEEStatisticsImporterURL(db_session)
 
         # Create large mock dataset (simulate 50k records)
         large_data = {
-            "production.csv": pd.DataFrame(
+            "statistics.csv": pd.DataFrame(
                 [
                     {
                         "incident_id": f"STAT-{i:05d}",
@@ -361,7 +356,7 @@ class TestBSEEStatisticsImporterURLPerformance:
                 importer.scraper, "download_zip_to_memory", return_value=b"mock"
             ),
             patch.object(
-                importer.processor, "process_production_data", return_value=large_data
+                importer.processor, "process_zip_in_memory", return_value=large_data
             ),
         ):
 

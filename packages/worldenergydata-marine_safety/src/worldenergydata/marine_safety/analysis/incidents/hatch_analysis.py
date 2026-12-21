@@ -93,12 +93,13 @@ class HatchAnalyzer:
                     consequences.append(consequence_type)
                     break
 
-        # Also check explicit consequence indicators
-        if incident.get("fatalities", 0) > 0:
+        # Also check explicit consequence indicators. A missing count (None)
+        # flags nothing, the same as an absent key.
+        if (incident.get("fatalities") or 0) > 0:
             if "fatality" not in consequences:
                 consequences.append("fatality")
 
-        if incident.get("injuries", 0) > 0:
+        if (incident.get("injuries") or 0) > 0:
             if "personnel_injury" not in consequences:
                 consequences.append("personnel_injury")
 

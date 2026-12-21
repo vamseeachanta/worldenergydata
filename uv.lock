@@ -52,6 +52,7 @@ members = [
     "worldenergydata-well-planning",
     "worldenergydata-west-africa",
 ]
+overrides = [{ name = "wkhtmltopdf", marker = "python_version < '0'" }]
 
 [[package]]
 name = "accelerate"
@@ -348,7 +349,6 @@ dependencies = [
     { name = "undetected-chromedriver" },
     { name = "utm" },
     { name = "webcolors" },
-    { name = "wkhtmltopdf" },
     { name = "xlsxwriter" },
 ]
 
@@ -9530,12 +9530,6 @@ wheels = [
 ]
 
 [[package]]
-name = "wkhtmltopdf"
-version = "0.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/72/33/60a1f2d8a784376ce4e56599ec26997dcee21fcc6340179fc7fac94d4aa4/wkhtmltopdf-0.2.tar.gz", hash = "sha256:530fffb5d1faf4f4cd5248c14fd1b4b7fe311541d0660dc2c2272c32b3c72211", size = 9725, upload-time = "2011-07-21T13:05:56.771Z" }
-
-[[package]]
 name = "worldenergydata"
 version = "0.1.0"
 source = { editable = "." }
@@ -9666,12 +9660,14 @@ safety-ml = [
 test = [
     { name = "factory-boy" },
     { name = "faker" },
+    { name = "flake8" },
     { name = "hypothesis", version = "6.168.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "hypothesis", version = "6.169.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "jsonschema" },
     { name = "psutil" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-benchmark" },
     { name = "pytest-cov" },
     { name = "pytest-mock" },
     { name = "pytest-timeout" },
@@ -9717,6 +9713,7 @@ requires-dist = [
     { name = "faker", marker = "extra == 'test'", specifier = ">=40.69.0" },
     { name = "fastapi", specifier = ">=0.162.5,<2.0" },
     { name = "flake8", marker = "extra == 'dev'", specifier = ">=7.4.1" },
+    { name = "flake8", marker = "extra == 'test'", specifier = ">=7.4.1" },
     { name = "httpx", specifier = ">=0.28.1,<1.0" },
     { name = "hyperopt", marker = "extra == 'safety-ml'", specifier = ">=0.3.0" },
     { name = "hypothesis", marker = "extra == 'test'", specifier = ">=6.168.5" },
@@ -9745,6 +9742,7 @@ requires-dist = [
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.21.0" },
     { name = "pytest-asyncio", marker = "extra == 'test'", specifier = ">=0.21.0" },
     { name = "pytest-benchmark", marker = "extra == 'dev'", specifier = ">=5.1.0" },
+    { name = "pytest-benchmark", marker = "extra == 'test'", specifier = ">=5.1.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.1.0" },
     { name = "pytest-cov", marker = "extra == 'test'", specifier = ">=7.1.0" },
     { name = "pytest-mock", marker = "extra == 'test'", specifier = ">=3.16.0" },
@@ -10463,6 +10461,7 @@ source = { editable = "packages/worldenergydata-safety_analysis" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "openpyxl" },
     { name = "pandas" },
     { name = "plotly" },
     { name = "pydantic" },
@@ -10495,6 +10494,7 @@ requires-dist = [
     { name = "hyperopt", marker = "extra == 'safety-ml'", specifier = ">=0.2.5" },
     { name = "joblib", marker = "extra == 'safety-ml'", specifier = ">=1.3.0" },
     { name = "numpy", specifier = ">=2.2.6,<3.0" },
+    { name = "openpyxl", specifier = ">=3.1.0,<4.0" },
     { name = "pandas", specifier = ">=2.3.3,<3.0" },
     { name = "plotly", specifier = ">=5.18.0,<6.0" },
     { name = "pydantic", specifier = ">=2.13.4,<3.0" },

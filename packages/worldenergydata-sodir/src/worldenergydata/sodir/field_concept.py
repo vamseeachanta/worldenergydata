@@ -22,14 +22,15 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     FieldMapEntry,
     FieldMetaMapping,
     to_field_concept,
 )
 
-# ~6 Bcf of gas ≈ 1 MMboe (6:1 energy equivalence).
-_GAS_BCF_PER_MMBOE = 6.0
+# 6 Bcf of gas = 1 MMboe under the reporting convention (PRO-106).
+_GAS_BCF_PER_MMBOE = MCF_PER_BOE_REPORTING
 
 
 def _combined_reserves_mmboe(processed: Dict[str, Any]) -> Optional[float]:

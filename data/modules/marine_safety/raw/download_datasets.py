@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 # Base directories
-BASE_DIR = Path("/mnt/github/workspace-hub/worldenergydata/data/modules/marine_safety/raw")
+BASE_DIR = Path(__file__).resolve().parent
 
 def download_canadian_tsb():
     """Download Canadian TSB marine statistics data."""

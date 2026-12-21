@@ -14,7 +14,7 @@ from rich.table import Table
 
 from worldenergydata.metocean.cli_utils import console
 from worldenergydata.metocean.config import get_config
-from worldenergydata.metocean.database import init_database
+from worldenergydata.metocean.database import drop_tables, init_database
 
 # Database commands group
 db_app = typer.Typer(help="Database management")
@@ -39,7 +39,9 @@ def db_init(
         progress.add_task("init", total=None)
 
         try:
-            init_database(force=force)
+            if force:
+                drop_tables()
+            init_database()
         except Exception as e:
             console.print(f"[red]Error initializing database: {e}[/red]")
             raise typer.Exit(1)

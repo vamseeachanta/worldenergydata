@@ -103,6 +103,30 @@ def selector():
     return module
 
 
+@pytest.fixture(
+    scope="module",
+    params=["fixture", pytest.param("checkout", marks=pytest.mark.nightly_only)],
+)
+def selector_root(request, tmp_path_factory):
+    """Exercise the same policy on a small fixed import graph and nightly on main."""
+    if request.param == "checkout":
+        return ROOT
+
+    root = tmp_path_factory.mktemp("routes")
+    packages = root / "packages"
+    for package, module, text in [
+        ("eia", "eia", ""),
+        ("bsee", "hse", ""),
+        ("scheduler", "scheduler", "import worldenergydata.eia, worldenergydata.hse\n"),
+    ]:
+        source = packages / f"worldenergydata-{package}/src/worldenergydata" / module
+        source.mkdir(parents=True)
+        (source / "__init__.py").write_text(text, encoding="utf-8")
+        (root / "tests/unit" / module).mkdir(parents=True)
+    (root / "tests/workflows").mkdir()
+    return root
+
+
 @pytest.mark.parametrize(
     "path,domain",
     [
@@ -113,7 +137,7 @@ def selector():
     ],
 )
 def test_domain_changes_select_only_their_domain_and_shared_contracts(
-    selector, path, domain
+    selector, selector_root, path, domain
 ):
     """Issue #481 policy: one touched domain plus the mandatory shared shard.
 
@@ -123,13 +147,13 @@ def test_domain_changes_select_only_their_domain_and_shared_contracts(
     runs the tests of the packages that import it (#2263): the scheduler
     refreshes both example domains, so its shard joins them.
     """
-    fast = selector.to_matrix([path], ROOT, fast=True)
+    fast = selector.to_matrix([path], selector_root, fast=True)
     assert fast["scope"] == "modules"
     assert {shard["name"] for shard in fast["include"]} == {
         "_always",
         f"unit-{domain}",
     }
-    full = selector.to_matrix([path], ROOT)
+    full = selector.to_matrix([path], selector_root)
     assert full["scope"] == "modules"
     expected = {"_always", f"unit-{domain}"}
     if not path.startswith("tests/"):

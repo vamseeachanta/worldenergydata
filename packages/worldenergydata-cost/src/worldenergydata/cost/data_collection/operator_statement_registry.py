@@ -24,6 +24,9 @@ SEED_OPERATORS = (
 YEARS = frozenset(range(2020, 2025))
 Channel = Literal["annual_report", "sec_10k", "sec_20f", "sustainability_report"]
 Status = Literal["verified", "missing", "known_unavailable", "access_refused"]
+PDF_TYPES = frozenset({"application/pdf", "application/x-pdf"})
+# SEC EDGAR serves 10-K and 20-F primary documents as HTML; no other channel may.
+HTML_CHANNELS = frozenset({"sec_10k", "sec_20f"})
 
 
 class StrictModel(BaseModel):
@@ -72,9 +75,22 @@ class DocumentEvidence(SourceObservation):
     identity_locator: str = Field(min_length=1)
     http_status: Literal[200]
     size_bytes: int = Field(gt=0)
-    content_type: Literal["application/pdf", "application/x-pdf"]
+    content_type: Literal["application/pdf", "application/x-pdf", "text/html"]
 
     _listing = field_validator("listing_url")(validate_url)
+
+    @model_validator(mode="after")
+    def check_media_for_channel(self) -> DocumentEvidence:
+        """HTML is admitted only for SEC filing channels; PDF for every channel.
+
+        This checks metadata only. It does not prove the HTML body is the filing;
+        the identity quotation and locator remain the curator's record of that.
+        """
+        if self.content_type not in PDF_TYPES and self.channel not in HTML_CHANNELS:
+            raise ValueError(
+                f"{self.content_type} evidence is admitted only for SEC channels"
+            )
+        return self
 
 
 class YearCoverage(StrictModel):

@@ -13,6 +13,7 @@ import csv
 import hashlib
 import io
 import json
+import runpy
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -42,7 +43,7 @@ def _sample_entries():
     ]
 
 
-def _replay_copied_fixture(tmp_path, filename, *, tamper=False):
+def _replay_copied_fixture(tmp_path, filename, monkeypatch, *, tamper=False):
     root = Path(__file__).resolve().parents[3]
     example = tmp_path / "examples/metocean/endpoint_station_day.py"
     example.parent.mkdir(parents=True)
@@ -60,22 +61,22 @@ def _replay_copied_fixture(tmp_path, filename, *, tamper=False):
     if tamper:
         content += b" "  # A content change that leaves JSON and text parseable.
     sample.write_bytes(content)
-    return subprocess.run(
-        [sys.executable, str(example)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
+    # Execute the copied entry point against its own files. The station and
+    # output tests below and in test_station_day still exercise a fresh process.
+    monkeypatch.setattr(sys, "argv", [str(example)])
+    runpy.run_path(str(example), run_name="__main__")
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("filename", [entry["file"] for entry in _sample_entries()])
-def test_recorded_example_accepts_crlf_fixtures(tmp_path, filename):
-    result = _replay_copied_fixture(tmp_path, filename)
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[0].startswith("source,station,date,")
-    assert len(result.stdout.splitlines()) == 3
-    rows = list(csv.DictReader(io.StringIO(result.stdout)))
+def test_recorded_example_accepts_crlf_fixtures(
+    tmp_path, filename, monkeypatch, capsys
+):
+    _replay_copied_fixture(tmp_path, filename, monkeypatch)
+    output = capsys.readouterr().out
+    assert output.splitlines()[0].startswith("source,station,date,")
+    assert len(output.splitlines()) == 3
+    rows = list(csv.DictReader(io.StringIO(output)))
     # Fixture rows: 144 - 75 missing = 69; 24 * 60 / 6 = 240 water levels.
     assert [(row["rows"], row["nonmissing"]) for row in rows] == [
         ("144", "69"),
@@ -86,6 +87,7 @@ def test_recorded_example_accepts_crlf_fixtures(tmp_path, filename):
         assert float(row["last_value"]) == pytest.approx(last)
 
 
+@pytest.mark.slow
 def test_recorded_example_rejects_unrecorded_station():
     root = Path(__file__).resolve().parents[3]
     result = subprocess.run(
@@ -104,11 +106,11 @@ def test_recorded_example_rejects_unrecorded_station():
     assert "Offline request does not match recorded sample" in result.stderr
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("filename", [entry["file"] for entry in _sample_entries()])
-def test_recorded_example_rejects_tampered_fixtures(tmp_path, filename):
-    result = _replay_copied_fixture(tmp_path, filename, tamper=True)
-    assert result.returncode != 0
-    assert "Recorded sample digest mismatch" in result.stderr
+def test_recorded_example_rejects_tampered_fixtures(tmp_path, filename, monkeypatch):
+    with pytest.raises(ValueError, match="Recorded sample digest mismatch"):
+        _replay_copied_fixture(tmp_path, filename, monkeypatch, tamper=True)
 
 
 @pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])

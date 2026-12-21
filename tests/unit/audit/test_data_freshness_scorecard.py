@@ -315,7 +315,7 @@ def test_generated_scorecard_fixture_consistency(tmp_path: Path):
 
 
 def test_committed_scorecard_row_schema_and_fixture_consistency():
-    """Legacy row keys match scorecard commit 632f2a93e0cd0d38d15d0da7314cc87ce783b306."""
+    """Every committed row carries the legacy keys plus fixture readiness."""
     root = Path(__file__).resolve().parents[3]
     scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
     legacy_keys = frozenset(
@@ -335,9 +335,30 @@ def test_committed_scorecard_row_schema_and_fixture_consistency():
     fixture_keys = legacy_keys | {"fixture_readiness"}
     row_schemas = {frozenset(entry) for entry in scorecard["modules"].values()}
 
-    assert row_schemas in ({legacy_keys}, {fixture_keys})
-    if row_schemas == {fixture_keys}:
-        _assert_fixture_consistency(root, scorecard)
+    # The committed scorecard was regenerated with fixture readiness on every
+    # row (issue 928), so a legacy row without the key is now drift.
+    assert row_schemas == {fixture_keys}, sorted(map(sorted, row_schemas))
+    _assert_fixture_consistency(root, scorecard)
+
+
+def test_committed_landman_row_matches_manifest_without_live_freshness():
+    """Landman stays fixture-free and non-live until issue 924 ships a fixture."""
+    root = Path(__file__).resolve().parents[3]
+    scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
+    manifest = yaml.safe_load((root / "module-manifest.yaml").read_text())
+    entry = next(row for row in manifest["modules"] if row["id"] == "landman")
+    row = scorecard["modules"]["landman"]
+
+    assert row["catalog_status"] == entry["catalog_status"]
+    assert row["in_scheduler"] == entry["in_scheduler"]
+    assert row["public_cli"] == entry["public_cli"]
+    assert row["fixture_readiness"] == (
+        "packaged" if entry.get("fixture_catalog") else "none"
+    )
+    # A packaged synthetic fixture never counts as live-source freshness.
+    assert row["freshness_status"] in {"missing", "unknown"}
+    assert row["dataset_count"] == row["record_count"] == 0
+    assert row["last_refresh"] is None
 
 
 def test_markdown_has_fixture_readiness_value_per_row(tmp_path: Path):
@@ -418,3 +439,100 @@ def test_markdown_preserves_packaged_readiness(tmp_path: Path) -> None:
     rows = output.read_text().splitlines()[4:]
     row = next(row for row in rows if row.split("|")[1].strip() == "texas_rrc")
     assert row.split("|")[-2].strip() == "packaged"
+
+
+def test_bsee_lease_snapshot_has_its_own_retrieval_date(tmp_path: Path):
+    root = Path(__file__).resolve().parents[3]
+    scorecard = build_scorecard(root)
+    saved = json.loads((root / "data/freshness-scorecard.json").read_text())
+    entry = scorecard["snapshots"]["bsee/leases"]
+    assert entry == saved["snapshots"]["bsee/leases"]
+    assert entry["record_count"] == 20
+    sources = json.loads((root / entry["source_manifest"]).read_text())
+    retrieved = max(item["retrieved_at_utc"] for item in sources["files"])
+    assert entry["retrieved_at_utc"] == retrieved
+    assert entry["freshness_status"] == "unknown"
+    report = tmp_path / "scorecard.md"
+    write_markdown(scorecard, report)
+    assert f"bsee/leases (20 records) {retrieved[:10]}" in report.read_text()
+
+
+def _write_external_run(data_root: Path, output: str, status: str = "success") -> None:
+    folder = data_root / output
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "last_success_ts": "2026-06-08T09:00:00+00:00",
+                "refresh_interval_days": 30,
+                "status": status,
+            }
+        )
+    )
+    (folder / "_metadata.json").write_text(
+        json.dumps({"last_refresh": "2026-06-08T09:00:00+00:00", "record_count": 99})
+    )
+
+
+def test_data_root_counts_runs_stored_outside_the_checkout(tmp_path: Path):
+    """The contract maps a module to its output folder; other modules keep theirs."""
+    project, data_root = tmp_path / "repo", tmp_path / "external"
+    _write_project(project)
+    (project / "data/source-refresh-acceptance-contract.json").write_text(
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "module_id": "rrc_source",
+                        "materialized_module_id": "texas_rrc",
+                        "scheduler_output_dir": "data/texas/production",
+                    }
+                ]
+            }
+        )
+    )
+    _write_external_run(data_root, "texas/production")
+
+    without = build_scorecard(project, report_date="2026-06-08")["modules"]
+    with_root = build_scorecard(project, report_date="2026-06-08", data_root=data_root)[
+        "modules"
+    ]
+
+    assert without["texas_rrc"]["freshness_status"] == "missing"
+    assert with_root["texas_rrc"]["freshness_status"] == "fresh"
+    assert with_root["texas_rrc"]["record_count"] == 99
+    assert with_root["texas_rrc"]["scheduler_last_success_ts"].startswith("2026-06-08")
+    assert with_root["bsee"] == without["bsee"]
+
+
+def test_failed_external_run_is_stale(tmp_path: Path):
+    project, data_root = tmp_path / "repo", tmp_path / "external"
+    _write_project(project)
+    _write_external_run(data_root, "modules/texas_rrc", status="failed")
+
+    modules = build_scorecard(project, "2026-06-08", data_root)["modules"]
+
+    assert modules["texas_rrc"]["freshness_status"] == "stale"
+
+
+def test_main_rejects_a_data_root_that_does_not_exist(tmp_path: Path):
+    _write_project(tmp_path)
+    with pytest.raises(SystemExit, match="not a folder"):
+        main(["--project-root", str(tmp_path), "--data-root", str(tmp_path / "absent")])
+    assert not (tmp_path / "data" / "freshness-scorecard.json").exists()
+
+
+def test_module_with_committed_data_is_not_missing(tmp_path: Path):
+    """A data folder without generated metadata keeps its catalog status."""
+    _write_project(tmp_path)
+    manifest = tmp_path / "module-manifest.yaml"
+    content = yaml.safe_load(manifest.read_text())
+    content["modules"][1]["catalog_status"] = "full"
+    manifest.write_text(yaml.safe_dump(content))
+
+    before = build_scorecard(tmp_path, "2026-06-08")["modules"]["texas_rrc"]
+    (tmp_path / "data/modules/texas_rrc").mkdir()
+    after = build_scorecard(tmp_path, "2026-06-08")["modules"]["texas_rrc"]
+
+    assert before["freshness_status"] == "missing"
+    assert after["freshness_status"] == "full"

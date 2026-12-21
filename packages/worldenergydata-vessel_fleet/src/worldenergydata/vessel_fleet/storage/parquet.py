@@ -82,7 +82,7 @@ class ParquetStore:
 
         df = pd.read_parquet(filepath, engine="pyarrow")
         _preserve_dp_class(df)
-        df.to_csv(csv_path, index=False)
+        df.to_csv(csv_path, index=False, lineterminator="\n")
         logger.info("Exported %d records to %s", len(df), csv_path)
         return csv_path
 

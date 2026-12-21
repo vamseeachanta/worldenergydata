@@ -1,8 +1,11 @@
 # EIA US synthetic adapter example
 
 `EiaUsAdapter` generates demonstration rows from its built-in table.
-`eia_us` is a routing label; `eia_us_mock` is the provenance label on every row.
-These rows are synthetic, not retrieved or measured EIA production.
+`eia_us` is a routing label. `eia_us_mock` is the provenance label on every row.
+The frame also carries `rows.attrs["synthetic"] = True`. The source column
+preserves provenance when a file format drops frame metadata. The unified
+client lists generated sources in `result.data.attrs["synthetic_sources"]`
+even when a query includes retrieved data.
 A successful run establishes no retrieved production, forecast validation or
 live-loader coverage. The adapter does not call or exercise the
 `worldenergydata.eia_us` clients or loaders.
@@ -12,13 +15,14 @@ live-loader coverage. The adapter does not call or exercise the
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | Initial | 2026-10-26 | Add a runnable example to make the synthetic provenance boundary executable. |
+| 2 | 2026-12-20 | Show the synthetic flag alongside the source tag. |
 
 ## Runnable example: eia-us-synthetic-query
 
 With the production package and its dependencies installed, run the named Python
 block below. It uses the actual `ProductionQuery(regions=...)` constructor and
-calls `EiaUsAdapter.fetch` directly. It prints only routing-region and source
-labels; no synthetic production magnitudes serve as expected values.
+calls `EiaUsAdapter.fetch` directly. It prints the region, source and
+synthetic flag. Production magnitudes have no role in the check.
 
 <!-- example: eia-us-synthetic-query -->
 
@@ -35,6 +39,7 @@ for label in sorted(rows["region"].unique()):
     print("routing-region:", label)
 for label in sorted(rows["source"].unique()):
     print("source:", label)
+print("synthetic:", rows.attrs["synthetic"])
 ```
 
 Expected output:
@@ -42,6 +47,7 @@ Expected output:
 ```text
 routing-region: eia_us
 source: eia_us_mock
+synthetic: True
 ```
 
 The smoke test in

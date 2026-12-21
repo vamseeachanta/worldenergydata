@@ -5,23 +5,29 @@
 | Module | drilling |
 | Repository | worldenergydata |
 | Path | `packages/worldenergydata-drilling/src/worldenergydata/drilling` |
-| Pack revision | 7 (source traceability and runtime output), 2026-11-06 |
+| Pack revision | 8 (input contracts), 2026-11-22 |
 | Code revision | `a814fe13149465d1daeb8a06ca2f024b60a335a1` |
 | Cost-contract source revision | `88c983611ff1c892a5fb3bd29bca9e73a9c17085` |
 | Analysis family | EC; Python calculations gate set, AQG r0 section 10 |
 | Quality role | Calculations quality manager; data-pipeline coverage |
 | Status | DRAFT; independent clearance pending |
 
-The source pin includes the reviewed detector commit
-`88c8c3efe56ff63216cb81a8f3e642059b158d3b` (#1533). Runtime sources are unchanged
-by this refresh. Reconciliation and parsing are covered by regression evidence;
+The revision 3 source pin includes the reviewed detector commit
+`88c8c3efe56ff63216cb81a8f3e642059b158d3b` (#1533). Runtime sources were unchanged
+by the revision 3 documentation refresh. Reconciliation and parsing are covered by regression evidence;
 physical applicability remains unqualified.
 
 Revision 7 retains the revision-4 cost contract and stronger arithmetic regressions
 for #1345, corrects row 50 to the historical code pin and qualifies C9 as a CPython output pin.
 The code revision and earlier evidence below remain historical pins; this revision does not refresh
 their source digests or qualify the duration model.
-Stale pin/enrollment checks remain tracked by #1804.
+The tests check that the pack and the map name the same revision and that every cited
+file and test exists. They do not compare the historical digests or line ranges with the
+current files (#1804). Three `TestBreakEven` tests reported below were replaced in #1345.
+Current model and calculator inputs are defined in [input-contracts.md](input-contracts.md).
+Revision 8 links that contract, which supersedes the historical input, sequence and empty-campaign
+findings below. The source pins, digests and method inventory retained here
+describe the earlier snapshot and do not establish current-source agreement.
 
 ### Revision history
 
@@ -35,6 +41,7 @@ Stale pin/enrollment checks remain tracked by #1804.
 | 5 | 2026-11-04 | Qualify the exact-arithmetic no-savings claim and characterize fractional-duration false savings across Python versions without changing production arithmetic. |
 | 6 | 2026-11-04 | Qualify both active break-even table rows as exact-arithmetic results and reference C9 for runtime-dependent floating-point comparisons. |
 | 7 | 2026-11-06 | Correct row 50 to the declared code pin, qualify the CPython output check and retain direct campaign-cost coverage at LC=0.85. |
+| 8 (input contracts) | 2026-11-22 | Link current finite-value, unit, sequence and empty-campaign requirements and their acceptance coverage; retain the historical source snapshot and qualification limits. Authored 2026-11-04 as revision 4 on a parallel branch and renumbered when merged after revisions 4 to 7. |
 
 ## 1. Purpose and scope
 
@@ -71,7 +78,7 @@ The package metadata declares Alpha maturity and Python >=3.10; this declaration
 | --- | --- | --- |
 | `learning_curve_time` | days; first-position base or power-law duration | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L55-L62] |
 | `mobilization_savings` | USD/well; allocated cost, not the difference from standalone | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L74-L90] |
-| `break_even_n_wells` | wells; in exact arithmetic, for positive finite rate/duration, nonnegative mobilization and 0<LC<=1: 2 whenever mobilization>0 or LC<1; otherwise sentinel 1; strict floating-point comparisons can hide real savings or manufacture false savings, with runtime-dependent results (C9); section-6 row 50 and C7 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136] |
+| `break_even_n_wells` | wells; in exact arithmetic, for positive finite rate/duration, nonnegative mobilization and 0<LC<=1: 2 whenever mobilization>0 or LC<1; otherwise `NoBreakEvenError` with the reason (the sentinel 1 was removed in PRO-142); strict floating-point comparisons can hide real savings or manufacture false savings, with runtime-dependent results (C9); section-6 row 50 and C7 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136] |
 | `batch_npv`, `standalone_npv`, `batch_savings` | USD; cost totals without negation, savings = standalone minus batch; no discounting | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L170-L196] |
 | `campaign_total_cost` | USD; one mobilization plus sum of duration times rate | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L219-L228] |
 | Detected batches | IDs, event-row `batch_size`, `well_ids` (possibly repeated), UTC start/end; `span_days` retains fractional elapsed days | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L216-L248] |
@@ -100,7 +107,7 @@ These entry points consume in-memory objects and return scalars, dictionaries, l
 | --- | --- | --- |
 | Duration | `T(N)=T1*N**(log(LC)/log(2))`; N<=1 returns T1. The docstring attributes the law to Wright (1936) and calls it cumulative average, while callers sum it as individual durations. | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L44-L62] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L124-L128] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L224-L228] |
 | Mobilization allocation | `mob_cost/n_wells_batch`; rejects nonpositive batch count | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L68-L90] |
-| Break-even | First N with `mob + rate*sum(T(i)) < N*(mob+rate*T1)` over 1..200; in exact arithmetic, for positive finite rate/duration, nonnegative mobilization and 0<LC<=1, the result is 2 if mob>0 or LC<1, otherwise sentinel 1. At N=2 one mobilization is saved; higher mobilization favours batching. Strict floating-point comparisons can hide real savings or manufacture false savings, with runtime-dependent results (C9). See section-6 row 50 and C7 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136] |
+| Break-even | First N with `mob + rate*sum(T(i)) < N*(mob+rate*T1)` over 1..200; in exact arithmetic, for positive finite rate/duration, nonnegative mobilization and 0<LC<=1, the result is 2 if mob>0 or LC<1, otherwise `NoBreakEvenError` is raised with the reason (PRO-142; formerly sentinel 1). At N=2 one mobilization is saved; higher mobilization favours batching. Strict floating-point comparisons can hide real savings or manufacture false savings, with runtime-dependent results (C9). See section-6 row 50 and C7 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136] |
 | Cost comparison | Base duration from average depths; standalone = N*(mob+rate*base); batch = mob+rate*sum(T(i)); outputs are undiscounted | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L170-L196] |
 | Depth heuristic | `max(mean_MD/400 + mean_water_depth/2000 + 10, 30)` days; empty wells return 60 days; the prose instead describes a 20-day fixed term | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L234-L255] |
 | Campaign total | One mobilization plus rate times sum of supplied-base power-law durations | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L202-L228] |
@@ -340,7 +347,7 @@ rg -n 'return|Field|log|polyfit|mask|sum|depth|days|usd|coords|sequence|well_map
 | 27 | Calculator default factor in duration | Default 0.85 is applied without campaign-specific evidence | C5 checks arithmetic only; no detection check exists for calibration | #1342; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L38-L62] |
 | 28 | Calculator default factor in break-even | Default 0.85 is applied without campaign-specific evidence | no detection check exists | #1342; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L96-L102] |
 | 29 | Standalone denominator ignored | Accepted and ignored for compatibility; allocation uses only the batch count | `tests/drilling/test_batch_economics.py::TestMobilizationSavings::test_legacy_standalone_count_is_ignored` pins 400 USD for 1200 USD over 3 wells at four standalone-count values | #1345; 2026-11-04 | Revision-4 cost contract above |
-| 30 | Break-even sentinel resembles success | Fallback 1 means no strict saving found through 200 candidates, not break-even | `tests/drilling/test_batch_economics.py::TestBreakEven::test_legacy_no_savings_sentinel_is_not_break_even` pins equal costs and zero savings at 1, 2 and 200 wells | #1345; 2026-11-04 | Revision-4 cost contract above |
+| 30 | Break-even sentinel resembles success | Fallback 1 meant no strict saving found through 200 candidates, not break-even; since PRO-142 the call raises `NoBreakEvenError` instead | `tests/drilling/test_batch_economics.py::TestBreakEven::test_legacy_no_savings_sentinel_is_not_break_even` pins equal costs and zero savings at 1, 2 and 200 wells | #1345; 2026-11-04 | Revision-4 cost contract above |
 | 31 | Discount rate ignored | Accepted and ignored for compatibility; outputs remain undiscounted | `tests/drilling/test_batch_economics.py::TestBatchVsStandaloneNPV::test_legacy_discount_rate_is_ignored` pins all three USD amounts for rates 0, 0.10 and 0.75 | #1345; 2026-11-04 | Revision-4 cost contract above |
 | 32 | Legacy NPV names can imply signed discounted cash flows | The current runtime docstring and revision-4 contract define positive cost magnitudes for nonempty valid campaigns, with no discount schedule | `tests/drilling/test_batch_economics.py::TestBatchVsStandaloneNPV` pins complete monetary outputs, including a single-well tie and zero savings | #1345; 2026-11-04 | Revision-4 cost contract above |
 | 33 | Empty campaign still incurs mobilization in comparison | N=0 gives standalone zero and batch=mob, after a default base-duration lookup | no detection check exists | #1344; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L170-L195] |
@@ -360,7 +367,7 @@ rg -n 'return|Field|log|polyfit|mask|sum|depth|days|usd|coords|sequence|well_map
 | 47 | Duration labels are assumed rather than converted | Base durations are plain floats documented in days, without a unit conversion boundary | C5 checks day-based inputs only; no detection check exists for unit mismatch | #1344; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L49-L62] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L212-L228] |
 | 48 | Geometry labels are assumed rather than converted | Site depths are documented as feet and coordinates as degrees, without datum or unit-tag validation | no detection check exists | #1344; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L19-L36] |
 | 49 | Financial input finiteness is unqualified | Campaign financial fields declare lower bounds but no finite-value constraint | C0 covers lower bounds only; no detection check exists for finiteness | #1344; 2026-10-17 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L54-L60] |
-| 50 | Break-even rounding can hide real savings or manufacture false savings | In exact arithmetic, positive finite rate/duration, nonnegative mobilization and 0<LC<=1 give 2 when mobilization>0 or LC<1, otherwise costs tie and the search would return sentinel 1. With zero mobilization, LC=1 and 62.6 days, strict float comparison returns a spurious 21 on CPython 3.11 and 1 on CPython 3.12. The runtime docstring's return description omits false savings. | C7 retains ordinary integer outputs; C9 pins the runtime-dependent output against independent decimal equality for CPython; no independent economic benchmark exists | #1345; 2026-11-04 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136]; revision-5 cost limits above |
+| 50 | Break-even rounding can hide real savings or manufacture false savings | In exact arithmetic, positive finite rate/duration, nonnegative mobilization and 0<LC<=1 give 2 when mobilization>0 or LC<1, otherwise costs tie and the search raises `NoBreakEvenError` (formerly sentinel 1, PRO-142). With zero mobilization, LC=1 and 62.6 days, strict float comparison returns a spurious 21 on CPython 3.11 and 1 on CPython 3.12. The runtime docstring's return description omits false savings. | C7 retains ordinary integer outputs; C9 pins the runtime-dependent output against independent decimal equality for CPython; no independent economic benchmark exists | #1345; 2026-11-04 | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L122-L136]; revision-5 cost limits above |
 
 The rows above identify code paths and coverage limitations; no historical incident is attributed. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L1-L255] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L1-L341] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L1-L73]
 

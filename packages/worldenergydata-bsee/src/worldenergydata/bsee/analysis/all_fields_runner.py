@@ -51,6 +51,9 @@ class AllFieldsRunner:
 
         Returns:
             DataFrame with one row per field, sorted by CUM_OIL_MMBBL descending.
+            Rows with no field code cannot be assigned to a field; they are
+            counted beside the result in ``result.attrs["dropped_rows"]``
+            (``{"rows": n, "oil_bbl": volume, "reason": ...}``).
         """
         if production_data.empty:
             logger.warning("Empty production data — returning empty result")
@@ -68,6 +71,22 @@ class AllFieldsRunner:
                     production_data[year_col], errors="coerce"
                 ).dropna()
                 latest_year = int(years.max()) if not years.empty else None
+
+        # Rows without a field code are excluded by the group-by; count them.
+        no_field = production_data[field_col].isna()
+        dropped = {"rows": int(no_field.sum())}
+        if dropped["rows"]:
+            oil_col = self._pick_col(production_data, ["MON_O_PROD_VOL", "OIL_STB"])
+            if oil_col:
+                dropped["oil_bbl"] = float(
+                    pd.to_numeric(
+                        production_data.loc[no_field, oil_col], errors="coerce"
+                    ).sum()
+                )
+            dropped["reason"] = f"missing {field_col}"
+            logger.warning(
+                "Excluded %d rows with no field code: %s", dropped["rows"], dropped
+            )
 
         # Group by field and compute production metrics
         rows = []
@@ -96,9 +115,17 @@ class AllFieldsRunner:
 
             rows.append(row)
 
-        result = pd.DataFrame(rows)
-        result = result.sort_values("CUM_OIL_MMBBL", ascending=False).reset_index(
-            drop=True
+        if not rows:
+            result = self._empty_result()
+        else:
+            result = pd.DataFrame(rows)
+            result = result.sort_values("CUM_OIL_MMBBL", ascending=False).reset_index(
+                drop=True
+            )
+
+        result.attrs["dropped_rows"] = dropped
+        result.attrs["unparsed_values"] = dict(
+            production_data.attrs.get("unparsed_values", {})
         )
 
         logger.info("Analyzed %d fields", len(result))

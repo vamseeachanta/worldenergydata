@@ -169,3 +169,21 @@ Country fiscal-terms coverage expands per the international field-development
 epic (#713): per-country chains build on this deck layer. The after-tax /
 price-marker seams (#716) and Brazil sliding-scale royalty (#718) are the next
 consumers. See #715 for the source-adapter interface that feeds these decks.
+
+## MCP tool: `fdas_cashflow_metrics`
+
+`worldenergydata.fdas.core.cashflow_mcp.mcp_tool(payload)` returns NPV, IRR, MIRR and
+payback of a cash-flow stream as JSON (#2376). The input schema is `INPUT_SCHEMA` in the
+same module; every field states its unit, and out-of-range input raises `ToolInputError`
+naming the field instead of being clipped. NPV is referred to the date of the first cash
+flow (t = 0, undiscounted). The closed-form cases and refusals shared with the website
+parity suite are in `tests/fixtures/mcp/fdas_cashflow_metrics.json`.
+
+For annual cash flows, `calculate_all_metrics` reports `mirr_annual` without compounding
+it again and sets `mirr_monthly` to `None` (#2373).
+
+A cash flow that changes sign more than once, for example one that ends with an abandonment
+cost, can have several IRRs. `calculate_irr` returns the only one at or above zero, and raises
+`FinancialCalculationError` listing the rates when that is not unique (#2419). Before 19 Dec 2026
+it returned the one closest to zero, which could be negative for a profitable field.
+`calculate_all_metrics` lists the others in `irr_other_annual`.

@@ -389,3 +389,15 @@ class TestConvenienceFunctions:
 
     def test_is_valid_coords_false(self):
         assert is_valid_texas_coordinates(50.0, -96.0) is False
+
+
+# Input-sweep correction (PRO-74, worldenergydata #2500): a NaN coordinate
+# failed every bounds comparison, so main reported it as inside Texas.
+def test_nan_coordinate_is_not_inside_texas():
+    nan = float("nan")
+    assert is_valid_texas_coordinates(nan, -96.0) is False
+    assert is_valid_texas_coordinates(30.0, nan) is False
+    assert TexasDataValidator().validate_texas_coordinates(nan, -96.0) == (
+        False,
+        "Latitude or longitude is missing",
+    )

@@ -1,0 +1,196 @@
+"""OGOR-A input bridge and top-row report for the small-operator screen.
+
+Fixture ``fixtures/ogor_small_sample.csv`` is a fixed synthetic extract in the
+headerless BSEE OGOR-A layout (19 columns). Operator names are fictional.
+Expected values are worked by hand below; calendar days are 31, 29 and 31
+for January to March 2024.
+
+* Well ...001 (operator 00001, field XX001): two completions summed give
+  310, 145, 62 bbl -> 10, 5, 2 bopd. An April row lies after the cutoff.
+* Wells ...002 and ...003 (field XX001): 310, 290, 310 bbl -> 10 bopd flat.
+  Well ...003 was reported by 00003 in January and by 00002 afterwards.
+* Well ...004 (00002, field XX002): 310 bbl in January, then two reported
+  zero months under product code U -> idle 2 months after 10 bopd.
+* Well ...005 is a gas well (product G) and is not screened for oil.
+* Well ...006 has no first production date -> excluded, missing vintage.
+
+Well ...001 matches the worked example in the method document: deficit
+1 - 2/10 = 0.8, decline excess 0.8, step excess 1 - 2/5 = 0.6, CV about 0.70,
+so four signals at unit weight give score 4. Operator 00001 adds HHI 1 -> 5.
+Operator 00002 supplies wells ...002, ...003, ...004 with scores 0, 0, 1:
+mean 1/3; fields 2 and 1 give HHI (2/3)^2 + (1/3)^2 = 5/9; score 8/9.
+"""
+
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from worldenergydata.analysis.small_operator_screen.ogor_input import (
+    read_ogor_csv,
+    screen_data_from_ogor,
+)
+from worldenergydata.analysis.small_operator_screen.report import top_rows_markdown
+from worldenergydata.analysis.small_operator_screen.screen import run_screen
+
+FIXTURE = Path(__file__).parent / "fixtures" / "ogor_small_sample.csv"
+
+
+def config():
+    """Synthetic policy inputs; not field acceptance limits."""
+    return {
+        "as_of": "2024-03",
+        "history_months": 3,
+        "min_operator_wells": 1,
+        "max_operator_wells": 10,
+        "peer_group": {"vintage_years": 5, "depth_band_ft": None},
+        "sensitivity_peer_group": {"vintage_years": 1, "depth_band_ft": None},
+        "min_peers": 2,
+        "thresholds": {
+            "underperformance": 0.4,
+            "decline": 0.3,
+            "step_change": 0.3,
+            "idle": 1,
+            "erratic": 0.2,
+        },
+        "min_prior_rate_bopd": 1,
+        "weights": {
+            name: 1
+            for name in (
+                "underperformance",
+                "decline",
+                "step_change",
+                "idle",
+                "erratic",
+            )
+        },
+        "concentration_weight": 1,
+        "policy_source": "Synthetic arithmetic example in test docstrings, 2026",
+        "validation": {"min_recall": 1, "max_false_positive_rate": 0},
+    }
+
+
+@pytest.fixture
+def data():
+    return screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+
+
+def test_wells_are_attributed_by_api_with_completions_summed(data):
+    wells = {well["well_key"]: well for well in data["wells"]}
+    assert sorted(wells) == [
+        "608000000001",
+        "608000000002",
+        "608000000003",
+        "608000000004",
+        "608000000006",
+    ]
+    first = wells["608000000001"]
+    assert [row["oil_bbl"] for row in first["production"]] == [310, 145, 62]
+    assert [row["month"] for row in first["production"]] == [
+        "2024-01",
+        "2024-02",
+        "2024-03",
+    ]
+    assert first["first_production_year"] == 2021
+    assert first["field_key"] == "BSEE:XX001"
+    assert first["production_basis"] == "well"
+    assert first["depth_ft"] is None
+    assert wells["608000000004"]["production"][1:] == [
+        {"month": "2024-02", "oil_bbl": 0},
+        {"month": "2024-03", "oil_bbl": 0},
+    ]
+    assert wells["608000000006"]["first_production_year"] is None
+
+
+def test_registry_uses_operator_of_record_at_cutoff(data):
+    registry = {row["operator_no"]: row for row in data["registry"]}
+    assert sorted(registry) == ["00001", "00002"]
+    assert registry["00002"]["well_count_total"] == 4
+    assert registry["00002"]["operator_name"] == "OPERATOR BETA SYNTHETIC"
+    wells = {well["well_key"]: well for well in data["wells"]}
+    assert wells["608000000003"]["operator_no"] == "00002"
+
+
+def test_screen_ranks_ogor_wells_and_operators_with_reasons(data):
+    result = run_screen(data, config())
+    wells = {row["well_key"]: row for row in result["wells"]}
+    top = result["wells"][0]
+    assert top["well_key"] == "608000000001"
+    assert top["score"] == 4
+    signals = top["signals"]
+    assert math.isclose(signals["underperformance"]["value"], 0.8)
+    assert signals["underperformance"]["observed"] == 2
+    assert signals["underperformance"]["peer_median"] == 10
+    assert math.isclose(signals["decline"]["value"], 0.8)
+    assert math.isclose(signals["step_change"]["value"], 0.6)
+    cv = math.sqrt(49 / 3) / (17 / 3)
+    assert math.isclose(signals["erratic"]["value"], cv)
+    idle = wells["608000000004"]["signals"]["idle"]
+    assert idle["value"] == 2 and idle["prior_rate_bopd"] == 10
+    assert wells["608000000004"]["rank"] == 2
+    assert result["excluded"] == [
+        {"well_key": "608000000006", "reason": "missing_field_or_vintage"}
+    ]
+    operators = {row["operator_no"]: row for row in result["operators"]}
+    assert operators["00001"]["rank"] == 1
+    assert math.isclose(operators["00001"]["score"], 5)
+    assert math.isclose(operators["00002"]["concentration"]["hhi"], 5 / 9)
+    assert math.isclose(operators["00002"]["score"], 1 / 3 + 5 / 9)
+    # One-year vintage buckets separate 2020, 2021 and 2023 wells: no peers.
+    assert (
+        top["sensitivity"]["signals"]["underperformance"]["status"] == "NOT_EVALUATED"
+    )
+
+
+def test_report_lists_inputs_behind_top_rows(data):
+    text = top_rows_markdown(run_screen(data, config()), wells=2, operators=2)
+    assert "| 1 | 608000000001 | 00001 | BSEE:XX001 | 4 |" in text
+    assert "0.80 ≥ 0.40 → +1 (own 2.00, peer median 10.00, n=2)" in text
+    assert "2 ≥ 1 → +1 (prior 10.0 bopd)" in text
+    assert "OPERATOR ALPHA SYNTHETIC" in text
+    assert "608000000002" not in text  # only the top two wells are shown
+
+
+def test_rejects_duplicate_completion_month(tmp_path):
+    # PRO-140: an exact copy is dropped and counted; the same record with a
+    # different volume is rejected.
+    lines = FIXTURE.read_text().splitlines()
+    copy = tmp_path / "dup.csv"
+    copy.write_text("\n".join([*lines, lines[0]]) + "\n")
+    assert screen_data_from_ogor(read_ogor_csv(copy), "2024-03") == (
+        screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    )
+    conflict = lines[0].replace('"000000155"', '"000000156"')
+    copy.write_text("\n".join([*lines, conflict]) + "\n")
+    with pytest.raises(ValueError, match="MON_O_PROD_VOL"):
+        screen_data_from_ogor(read_ogor_csv(copy), "2024-03")
+
+
+def test_command_line_builds_inputs_from_ogor(tmp_path):
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps({"config": config()}))
+    output, report = tmp_path / "out.json", tmp_path / "top.md"
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "worldenergydata.analysis.small_operator_screen",
+            "--input",
+            str(policy),
+            "--ogor-csv",
+            str(FIXTURE),
+            "--output",
+            str(output),
+            "--report",
+            str(report),
+            "--top",
+            "3",
+        ],
+        check=False,
+    )
+    assert completed.returncode == 2  # no validation cases supplied
+    assert json.loads(output.read_text())["wells"][0]["well_key"] == "608000000001"
+    assert "608000000004" in report.read_text()

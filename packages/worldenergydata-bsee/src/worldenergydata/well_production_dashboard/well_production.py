@@ -39,6 +39,12 @@ from worldenergydata.well_production_dashboard.verification_adapter import (
     DashboardVerification,
     valid_score,
 )
+from worldenergydata.well_production_dashboard.views_financial import (
+    DEFAULT_ANNUAL_DISCOUNT_RATE,
+    discount_basis,
+    period_rate,
+    row_period,
+)
 
 logger = get_logger(__name__)
 
@@ -83,7 +89,8 @@ class WellMetrics:
 
         Args:
             cash_flows: List of cash flows by period
-            discount_rate: Discount rate (default 10%)
+            discount_rate: Discount rate per period (default 0.1); for monthly
+                rows pass the monthly equivalent of the yearly rate (PRO-142)
 
         Returns:
             NPV value
@@ -185,8 +192,35 @@ class WellMetrics:
         )
 
 
+def _rollup_row_issues(well_data: pd.DataFrame) -> Dict[str, Any]:
+    """Count rows a by-date rollup drops (no date) or repeats (well-date)."""
+    no_date = well_data["date"].isna()
+    issues: Dict[str, Any] = {"missing_date_rows": int(no_date.sum())}
+    if "oil_production" in well_data:
+        issues["missing_date_oil"] = float(
+            pd.to_numeric(
+                well_data.loc[no_date, "oil_production"], errors="coerce"
+            ).sum()
+        )
+    if "well_id" in well_data:
+        repeated = well_data.duplicated(["well_id", "date"])
+        issues["duplicate_well_date_rows"] = int(repeated.sum())
+    if any(
+        issues[k]
+        for k in ("missing_date_rows", "duplicate_well_date_rows")
+        if k in issues
+    ):
+        logger.warning("Field rollup row issues: %s", issues)
+    return issues
+
+
 class FieldAggregator:
-    """Aggregates well data to field level."""
+    """Aggregates well data to field level.
+
+    Rows with no date are excluded by the by-date group-by and repeated
+    well-date rows are summed twice; both are counted beside the result in
+    ``result.attrs["row_issues"]``.
+    """
 
     @staticmethod
     def aggregate_field_data(well_data: pd.DataFrame, field_name: str) -> pd.DataFrame:
@@ -221,7 +255,9 @@ class FieldAggregator:
         field_data["total_oil"] = field_data["oil_production"]
         field_data["total_gas"] = field_data["gas_production"]
 
-        return field_data.reset_index()
+        result = field_data.reset_index()
+        result.attrs["row_issues"] = _rollup_row_issues(well_data)
+        return result
 
     def aggregate_field_production(self, field_name: str) -> pd.DataFrame:
         """Backward-compatible field production aggregation helper."""
@@ -272,7 +308,9 @@ class FieldAggregator:
         rollup["total_production"] = rollup["oil_production_sum"]
         rollup["field"] = field_name
 
-        return rollup.reset_index()
+        result = rollup.reset_index()
+        result.attrs["row_issues"] = _rollup_row_issues(well_data)
+        return result
 
     @staticmethod
     def compare_fields(
@@ -721,18 +759,49 @@ class WellProductionDashboard(DashboardBuilder):
         total_revenue = well_subset["revenue"].sum() if "revenue" in well_subset else 0
         total_opex = well_subset["opex"].sum() if "opex" in well_subset else 0
 
+        # The row period comes from the dates; a table of mixed periods is
+        # refused. Without dates the rows are taken as months and the basis
+        # says so (PRO-160).
+        if "date" in well_subset:
+            period = row_period(well_subset["date"])
+            # Order by the parsed dates: raw strings such as 12/01/2023 sort
+            # out of calendar order.
+            order = pd.to_datetime(well_subset["date"], errors="coerce")
+            well_subset = well_subset.iloc[order.argsort(kind="stable")]
+            period_source = "from the dates"
+        else:
+            period = "month"
+            period_source = "assumed: no dates"
+
         # Calculate NPV if cash flows available
         if "revenue" in well_subset and "opex" in well_subset:
             cash_flows = (well_subset["revenue"] - well_subset["opex"]).tolist()
-            npv = WellMetrics.calculate_npv(cash_flows)
+            # Discount at the row-period equivalent of the yearly rate, not
+            # 10 % a row (PRO-142).
+            npv = WellMetrics.calculate_npv(
+                cash_flows, period_rate(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
+            )
         else:
             npv = 0
 
         metrics = WellMetrics.calculate_economic_indicators(
-            revenue=total_revenue, opex=total_opex, capex=0  # Would need capex data
+            revenue=total_revenue,
+            opex=total_opex,
+            capex=0,  # Would need capex data
         )
 
+        # No CAPEX figure is supplied: payback and ROI computed against an
+        # assumed zero CAPEX read as an immediate payback (0.0) and are not
+        # evaluated (PRO-123).
+        metrics["payback_period"] = None
+        metrics["roi"] = None
+        metrics["not_evaluated"] = {
+            "payback_period": "capex not supplied",
+            "roi": "capex not supplied",
+        }
         metrics["npv"] = npv
+        metrics["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
+        metrics["row_period"] = f"{period} ({period_source})"
         metrics["total_revenue"] = total_revenue
         metrics["total_opex"] = total_opex
 

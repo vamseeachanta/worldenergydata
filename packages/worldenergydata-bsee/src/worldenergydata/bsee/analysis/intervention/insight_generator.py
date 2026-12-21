@@ -48,14 +48,22 @@ class InsightGenerator:
         ca = self._results.get("cross_activity", {})
         d_count = ca.get("drilling_count", 0)
         i_count = ca.get("intervention_count", 0)
-        ratio = ca.get("ratio", 0.0)
+        ratio = ca.get("ratio")
         if d_count + i_count > 0:
             dominant = "Drilling" if d_count >= i_count else "Intervention"
-            findings.append(
-                f"{dominant} dominates activity with a drilling-to-intervention"
-                f" ratio of {ratio:.1f} ({d_count} drilling vs {i_count}"
-                f" intervention records)."
-            )
+            if ratio is None:
+                # Undefined with no intervention record (PRO-142; was "0.0").
+                findings.append(
+                    f"{dominant} dominates activity ({d_count} drilling vs"
+                    f" {i_count} intervention records); the drilling-to-intervention"
+                    " ratio is not defined with no intervention records."
+                )
+            else:
+                findings.append(
+                    f"{dominant} dominates activity with a drilling-to-intervention"
+                    f" ratio of {ratio:.1f} ({d_count} drilling vs {i_count}"
+                    f" intervention records)."
+                )
 
         # 2. Mean drilling duration
         de = self._results.get("drilling_efficiency", {})
@@ -80,14 +88,14 @@ class InsightGenerator:
 
         # 4. Deepest well
         wd = self._results.get("well_depth", {})
-        max_md = wd.get("max_total_md", 0.0)
-        if max_md > 0:
+        max_md = wd.get("max_total_md")
+        if max_md is not None and max_md > 0:
             findings.append(f"Deepest well reaches {max_md:.1f} ft measured depth.")
 
         # 5. Completion rate
         wl = self._results.get("well_lifecycle", {})
-        comp_rate = wl.get("completion_rate", 0.0)
-        if comp_rate > 0:
+        comp_rate = wl.get("completion_rate")
+        if comp_rate is not None and comp_rate > 0:
             findings.append(f"Well completion rate is {comp_rate * 100:.1f}%.")
 
         return findings[:5]

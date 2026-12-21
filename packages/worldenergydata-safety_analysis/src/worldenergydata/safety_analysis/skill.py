@@ -1,6 +1,6 @@
 """
-ABOUTME: Zero-config agent-callable wrapper for the ENIGMA safety analysis module.
-ABOUTME: enigma_safety_analysis(asset_type, scenario) -> EnigmaResult
+ABOUTME: Zero-config agent-callable wrapper for the technical safety analysis module.
+ABOUTME: analyze_safety(asset_type, scenario) -> SafetyResult
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-SKILL_NAME = "enigma_safety_analysis"
+SKILL_NAME = "analyze_safety"
 
 # ---------------------------------------------------------------------------
 # Asset × Scenario base risk matrix (0.0–1.0 scale)
@@ -157,8 +157,8 @@ _ASSET_PREFIX: dict[str, str] = {
 
 
 @dataclass
-class EnigmaResult:
-    """Structured result returned by :func:`enigma_safety_analysis`.
+class SafetyResult:
+    """Structured result returned by :func:`analyze_safety`.
 
     Attributes:
         asset_type: Asset category analysed.
@@ -167,7 +167,7 @@ class EnigmaResult:
         risk_level: Categorical label — low | medium | high | critical.
         fault_propagation: Ordered failure event sequence (3–5 steps).
         recommendations: Actionable mitigation steps (2–3 items).
-        source: Always "enigma".
+        source: Always "safety_analysis".
     """
 
     asset_type: str
@@ -176,7 +176,7 @@ class EnigmaResult:
     risk_level: str
     fault_propagation: list[str] = field(default_factory=list)
     recommendations: list[str] = field(default_factory=list)
-    source: str = "enigma"
+    source: str = "safety_analysis"
 
 
 # ---------------------------------------------------------------------------
@@ -236,13 +236,13 @@ def _validate_inputs(asset_type: str, scenario: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def enigma_safety_analysis(
+def analyze_safety(
     asset_type: str,
     scenario: str,
     parameters: Optional[dict] = None,
-    calibrator: Optional["EnigmaCalibrator"] = None,  # type: ignore[name-defined]  # noqa: F821
-) -> EnigmaResult:
-    """Zero-config entry point for ENIGMA technical safety analysis.
+    calibrator: Optional["SafetyCalibrator"] = None,  # type: ignore[name-defined]  # noqa: F821
+) -> SafetyResult:
+    """Zero-config entry point for technical safety analysis.
 
     Evaluates asset-scenario risk using a rule-based severity matrix derived
     from offshore industry failure mode data. Works fully offline with no
@@ -257,12 +257,12 @@ def enigma_safety_analysis(
         parameters: Optional dict of overrides. Supported keys:
             - ``risk_score_override`` (float 0.0–1.0): bypass computed score.
             Unrecognised keys are silently ignored.
-        calibrator: Optional :class:`EnigmaCalibrator` instance. When provided
+        calibrator: Optional :class:`SafetyCalibrator` instance. When provided
             and fitted, uses data-driven risk scores instead of the static matrix.
 
     Returns:
-        :class:`EnigmaResult` with risk_score, risk_level, fault_propagation,
-        recommendations, and source="enigma".
+        :class:`SafetyResult` with risk_score, risk_level, fault_propagation,
+        recommendations, and source="safety_analysis".
 
     Raises:
         ValueError: If asset_type or scenario is not in the supported set.
@@ -285,12 +285,12 @@ def enigma_safety_analysis(
     fault_propagation = _build_fault_propagation(scenario)
     recommendations = _build_recommendations(asset_type, scenario)
 
-    return EnigmaResult(
+    return SafetyResult(
         asset_type=asset_type,
         scenario=scenario,
         risk_score=score,
         risk_level=risk_level,
         fault_propagation=fault_propagation,
         recommendations=recommendations,
-        source="enigma",
+        source="safety_analysis",
     )

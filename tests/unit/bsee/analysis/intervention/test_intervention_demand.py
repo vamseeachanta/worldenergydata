@@ -10,6 +10,7 @@ import pytest
 
 from worldenergydata.bsee.analysis.intervention.intervention_demand import (
     _record_rig_days,
+    _rig_days,
     build_demand,
     demand_by_band,
     duration_coverage,
@@ -167,6 +168,7 @@ def test_build_demand_writes_yaml(tmp_path):
     assert result["depth_coverage"]["records_missing_water_depth"] == 1
 
 
+@pytest.mark.nightly_only
 @pytest.mark.skipif(
     not _REAL_WAR.exists(), reason="real BSEE WAR bin not present (/mnt/ace)"
 )
@@ -198,3 +200,32 @@ def test_real_data_sane_structure():
     assert all(b["is_floor"] for b in bands.values())
     assert result["totals"]["modu_band_distinct_wells_floor"] > 0
     assert result["totals"]["modu_band_rig_days_floor"] > 0
+
+
+def test_grouped_rig_days_match_each_record_read_on_its_own():
+    """A column of mixed date spellings gives the same days as single records."""
+    starts = [
+        "1/1/2019", "2019-01-01 00:01:00", "6/1/2019", "3/1/2021", "3/5/2021",
+        "bad", None, "12/31/2020", pd.Timestamp("2020-02-27"), "",
+    ]  # fmt: skip
+    ends = [
+        "1/5/2019", "2019-01-07 23:59:00", "6/1/2019", None, "3/1/2021",
+        "1/1/2020", "1/1/2020", "2021-01-02 23:59:00", "3/1/2020", "1/1/2020",
+    ]  # fmt: skip
+    # Inclusive days by hand; 2020 is a leap year, so 27 Feb to 1 Mar is four days.
+    expected = [
+        (5, False), (7, False), (1, False), (1, True), (1, True),
+        (0, True), (0, True), (3, False), (4, False), (0, True),
+    ]  # fmt: skip
+    days, floored = _rig_days(pd.Series(starts), pd.Series(ends))
+    assert list(zip(days, floored)) == expected
+    assert [_record_rig_days(s, e) for s, e in zip(starts, ends)] == expected
+
+
+def test_rig_days_by_band_year_without_end_dates_counts_one_day_each():
+    war = pd.DataFrame(
+        {"WATER_DEPTH": [100.0, 100.0, None], "WAR_START_DT": ["1/1/2019"] * 3}
+    )
+    by_year = rig_days_by_band_year(war)
+    assert [dict(v) for v in by_year.values() if v] == [{2019: 2}]
+    assert not any(rig_days_by_band_year(war[["WATER_DEPTH"]]).values())

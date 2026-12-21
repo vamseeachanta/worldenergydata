@@ -163,14 +163,20 @@ class TestEiaUsRefreshJob:
         df = pd.read_parquet(parquet_files[0])
         assert len(df) == 2
 
+    @patch("worldenergydata.scheduler.jobs.eia_us_refresh.write_refresh_metadata")
     @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIAIngestionSync")
-    def test_output_dir_defaults_to_data_modules_eia(self, mock_sync_cls, tmp_path):
-        """Output directory defaults to 'data/modules/eia' when not specified in config."""
+    def test_output_dir_defaults_to_data_modules_eia(
+        self, mock_sync_cls, mock_write_metadata, tmp_path
+    ):
+        """Output directory defaults to 'data/modules/eia' when not specified in config.
+
+        The metadata writer is replaced because that folder is the checkout's own.
+        """
         from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
 
         mock_instance = MagicMock()
         mock_instance.run_all.return_value = []
-        mock_instance.output_dir = Path("data/modules/eia")
+        mock_instance.output_dir = tmp_path
         mock_sync_cls.return_value = mock_instance
 
         job = EiaUsRefreshJob()
@@ -181,3 +187,26 @@ class TestEiaUsRefreshJob:
         assert output_dir is not None
         assert Path(output_dir).is_absolute()
         assert Path(output_dir).parts[-3:] == ("data", "modules", "eia")
+        mock_write_metadata.assert_called_once_with("eia", output_dir, 0)
+
+    @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIABulkClient")
+    @patch("worldenergydata.scheduler.jobs.eia_us_refresh.EIAIngestionSync")
+    def test_bulk_files_replace_a_missing_key_when_enabled(
+        self, mock_sync_cls, mock_bulk_cls, monkeypatch, tmp_path
+    ):
+        from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
+
+        monkeypatch.delenv("EIA_API_KEY", raising=False)
+        mock_sync_cls.return_value.output_dir = tmp_path
+        mock_sync_cls.return_value.run_all.return_value = [{"records_written": 7}]
+        config = {"output_dir": str(tmp_path), "bulk_without_key": True}
+
+        result = EiaUsRefreshJob().run(config)
+
+        assert (result.status, result.records_updated) == ("success", 7)
+        assert mock_sync_cls.call_args.kwargs["client"] is mock_bulk_cls.return_value
+
+        mock_bulk_cls.reset_mock()
+        EiaUsRefreshJob().run({**config, "api_key": "configured-fixture"})
+        mock_bulk_cls.assert_not_called()
+        assert mock_sync_cls.call_args.kwargs["api_key"] == "configured-fixture"

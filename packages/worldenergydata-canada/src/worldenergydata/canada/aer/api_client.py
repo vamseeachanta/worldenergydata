@@ -623,11 +623,11 @@ class AERClient:
                 date_cols = [
                     c for c in df.columns if "date" in c.lower() or "month" in c.lower()
                 ]
-                if date_cols:
-                    # Attempt to filter by year
-                    date_col = date_cols[0]
-                    df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-                    df = df[df[date_col].dt.year == year]
+                if not date_cols:
+                    raise ValueError(f"cannot select year {year}: no date column")
+                date_col = date_cols[0]
+                df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
+                df = df[df[date_col].dt.year == year]
 
             logger.info(f"Loaded {len(df)} {product_type} volumetric records")
             return df
@@ -712,7 +712,8 @@ class AERClient:
             Dictionary containing well data
 
         Raises:
-            CanadaAERError: If well not found
+            CanadaAERError: If the well is not in the file, or the file could
+                not be downloaded or has no UWI column
             CanadaValidationError: If UWI format invalid
         """
         # Validate UWI format
@@ -728,40 +729,29 @@ class AERClient:
 
         logger.info(f"Querying AER well data for UWI: {normalized_uwi}")
 
-        # Try to find in well infrastructure data
-        try:
-            df = self.download_well_infrastructure(use_cache=True)
+        # A failed download or an unreadable file is not a missing well, so
+        # those errors reach the caller.
+        df = self.download_well_infrastructure(use_cache=use_cache)
+        uwi_cols = [
+            c
+            for c in df.columns
+            if "uwi" in c.lower() or ("unique" in c.lower() and "well" in c.lower())
+        ]
+        if not uwi_cols:
+            raise CanadaAERError.data_unavailable(
+                "well infrastructure", "the file has no UWI column"
+            )
 
-            # Search for UWI in common column names
-            uwi_cols = [
-                c
-                for c in df.columns
-                if "uwi" in c.lower() or "unique" in c.lower() and "well" in c.lower()
-            ]
-
-            if uwi_cols:
-                uwi_col = uwi_cols[0]
-                # Normalize UWIs in dataframe for comparison
-                mask = (
-                    df[uwi_col]
-                    .astype(str)
-                    .str.replace(r"[\s-]", "", regex=True)
-                    .str.upper()
-                    == normalized_uwi.replace("-", "").replace("/", "").upper()
-                )
-
-                matches = df[mask]
-                if len(matches) > 0:
-                    well_data = matches.iloc[0].to_dict()
-
-                    # Cache result
-                    if use_cache and self.cache_enabled:
-                        self.cache.set(cache_key, well_data, self.cache_ttl)
-
-                    return well_data
-
-        except Exception as e:
-            logger.warning(f"Error searching well infrastructure: {e}")
+        # Compare without separators: 100/06-12-078-06W6/00 = 100061207806W600
+        separators = r"[\s/-]"
+        wanted = re.sub(separators, "", normalized_uwi).upper()
+        found = df[uwi_cols[0]].astype(str).str.replace(separators, "", regex=True)
+        matches = df[found.str.upper() == wanted]
+        if len(matches) > 0:
+            well_data = matches.iloc[0].to_dict()
+            if use_cache and self.cache_enabled:
+                self.cache.set(cache_key, well_data, self.cache_ttl)
+            return well_data
 
         raise CanadaAERError.license_not_found(uwi)
 

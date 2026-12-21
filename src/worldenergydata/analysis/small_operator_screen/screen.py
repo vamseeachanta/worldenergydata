@@ -388,6 +388,7 @@ def _rank_operators(registry: dict, wells: list[dict], rows: list[dict], config:
         operators.append(
             {
                 "operator_no": identity,
+                "operator_name": registered.get("operator_name"),
                 "source": registered["source"],
                 "status": "EVALUATED" if evaluated else "NOT_EVALUATED",
                 "well_count_total": registered["well_count_total"],

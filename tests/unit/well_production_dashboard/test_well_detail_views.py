@@ -245,7 +245,16 @@ class TestEconomicMetricsCalculator(unittest.TestCase):
 
         irr = self.calculator.calculate_irr(cash_flows)
         self.assertIsInstance(irr, float)
-        self.assertTrue(-1 <= irr <= 10)  # Reasonable IRR range
+        if np.all(cash_flows > 0):
+            # No sign change: the IRR does not exist; NaN, not 0.0 (PRO-123).
+            self.assertTrue(np.isnan(irr))
+        else:
+            self.assertTrue(-1 <= irr <= 10)  # Reasonable IRR range
+
+    def test_irr_with_abandonment_cost(self):
+        """-100, +230, -120 has rates of 50 % and -20 %; 50 % is the IRR (#2419)."""
+        irr = self.calculator.calculate_irr(np.array([-100.0, 230.0, -120.0]))
+        self.assertAlmostEqual(irr, 0.5, places=9)
 
     def test_calculate_payback_period(self):
         """Test payback period calculation."""
@@ -261,6 +270,10 @@ class TestEconomicMetricsCalculator(unittest.TestCase):
         )
 
         payback = self.calculator.calculate_payback_period(cash_flows)
+        if (np.cumsum(cash_flows) >= 0).all():
+            # Nothing to pay back: not applicable, not 0 (PRO-160).
+            self.assertIsNone(payback)
+            return
         self.assertIsInstance(payback, (int, float))
         self.assertTrue(0 <= payback <= 36)
 

@@ -1,8 +1,9 @@
-"""Tests for all 8 regional production adapters."""
+"""Tests for regional production adapters."""
 
 import pandas as pd
 import pytest
 
+from worldenergydata.production.unified import UnifiedProductionClient
 from worldenergydata.production.unified.adapters.brazil_anp_adapter import (
     BrazilAnpAdapter,
 )
@@ -37,6 +38,37 @@ _ALL_ADAPTERS = [
 
 def _default_query(adapter):
     return ProductionQuery(regions=[adapter.region])
+
+
+@pytest.mark.parametrize(
+    ("adapter_class", "source"),
+    [
+        (EiaUsAdapter, "eia_us_mock"),
+        (BseeAdapter, "bsee_mock"),
+        (MexicoCnhAdapter, "mexico_cnh_mock"),
+        (TexasRrcAdapter, "texas_rrc_mock"),
+        (SodirAdapter, "sodir_mock"),
+        (BrazilAnpAdapter, "brazil_anp_mock"),
+        (UkcsAdapter, "ukcs_mock"),
+        (CanadaAdapter, "cnloer_fixture_synthetic"),
+    ],
+)
+def test_synthetic_defaults_disclose_provenance(adapter_class, source):
+    adapter = adapter_class()
+    rows = adapter.fetch(_default_query(adapter))
+    assert "synthetic" in adapter_class.__doc__.lower()
+    assert set(rows.columns) == set(STANDARD_COLUMNS)
+    assert set(rows["source"]) == {source}
+    assert rows.attrs["synthetic"] is True
+
+
+def test_mixed_query_identifies_only_synthetic_sources():
+    result = UnifiedProductionClient().query(
+        ProductionQuery(regions=["eia_us", "spain"])
+    )
+    assert set(result.data.source) == {"eia_us_mock", "cores"}
+    assert result.data.attrs["synthetic_sources"] == ["eia_us_mock"]
+    assert not result.data.attrs.get("synthetic")
 
 
 class TestAdapterSchemaCompliance:

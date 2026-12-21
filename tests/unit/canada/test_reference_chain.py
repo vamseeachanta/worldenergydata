@@ -75,6 +75,25 @@ def test_reference_chain_hibernia_is_dry_gbs_and_revenue_positive():
     assert math.isfinite(result["pre_tax_metrics"]["net_cashflow_usd"])
 
 
+def test_no_production_in_the_period_raises(monkeypatch):
+    """No observed month means no first-oil date; 1970 was invented (#1289)."""
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("screening and cashflow must not run without production")
+
+    module = "worldenergydata.canada.reference_chain"
+    monkeypatch.setattr(f"{module}.recommend", unexpected)
+    monkeypatch.setattr(f"{module}.CashflowEngine", unexpected)
+    with pytest.raises(ValueError, match="production is empty"):
+        run_canada_reference_chain(
+            adapter=CanadaAdapter(loader=FixtureCnloerLoader()),
+            field_meta=_field_meta(),
+            field_name="Hibernia",
+            start="2030-01",
+            end="2030-02",
+        )
+
+
 @pytest.fixture(params=[0.0, 17.0], ids=["default-capex", "changed-capex"])
 def host_assumptions(request, monkeypatch):
     """Exercise exact CAPEX oracles against both default and changed decks."""
@@ -110,10 +129,9 @@ def test_reference_chain_terra_nova_is_fpso_subsea_override(host_assumptions):
     # generic 0.188 royalty fraction and the supplied host CAPEX assumptions.
     assert metrics["gross_revenue_usd"] == pytest.approx(551_250_000.0)
     assert metrics["royalty_usd"] == pytest.approx(103_635_000.0)
-    # Known engine defect: MM inputs are emitted without conversion in the
-    # USD-labelled metric. Compare the supplied deck, not a hard-coded defect.
+    # The deck gives host CAPEX in million USD; the metric is in USD (PRO-97).
     assert metrics["host_capex_usd"] == pytest.approx(
-        host_assumptions.get("subsea15", "HOST_CAPEX_MM")
+        host_assumptions.get("subsea15", "HOST_CAPEX_MM") * 1_000_000
     )
     assert result["field_concept"].water_depth_m == 95.0
     assert result["field_concept"].concept_type is None
@@ -141,9 +159,9 @@ def test_reference_chain_uses_explicit_field_economics(
     metrics = result["pre_tax_metrics"]
     assert metrics["dev_system_source"] == "field_concept_override"
     assert metrics["royalty_usd"] == pytest.approx(royalty_usd)
-    # Native host CAPEX is still in MM despite the existing metric's name.
+    # The deck gives host CAPEX in million USD; the metric is in USD (PRO-97).
     assert metrics["host_capex_usd"] == pytest.approx(
-        host_assumptions.get(dev_system, "HOST_CAPEX_MM")
+        host_assumptions.get(dev_system, "HOST_CAPEX_MM") * 1_000_000
     )
     assert result["field_concept"].concept_type is None
 

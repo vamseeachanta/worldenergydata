@@ -1,4 +1,4 @@
-"""Public BSEE borehole snapshot counts on registry-defined field leases.
+"""Public BSEE borehole snapshot counts and single-well status lookup.
 
 For the headered DataFrame source, use data.loaders.well.borehole_acquirer;
 see the borehole_status dataset README for the distinct loader contracts.
@@ -7,10 +7,14 @@ see the borehole_status dataset README for the distinct loader contracts.
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
+import json
 import math
 import re
 from collections import Counter
 from datetime import datetime
+from pathlib import Path
 from typing import Any, TextIO
 
 from worldenergydata.common.fields_registry import FieldsRegistry
@@ -249,3 +253,228 @@ def aggregate_status(
         "status_meanings": STATUS_MEANINGS,
         "status_definitions_url": STATUS_URL,
     }
+
+
+# --- Single-well lookup and MCP tool (issue 2380) ---------------------------
+
+WELL_STATUS_TOOL = "bsee_well_status"
+WELL_STATUS_VERSION = "1.0.0"
+# Source cells kept in the bundled snapshot; names are the COLUMNS aliases.
+SNAPSHOT_COLUMNS = (
+    "API Well Number",
+    "Well Name",
+    "Well Name Suffix",
+    "Spud Date",
+    "Bottom Lease Number",
+    "BH Total MD",
+    "True Vertical Depth",
+    "Surface Area + Block",
+    "Bottom Area + Block",
+    "Total Depth Date",
+    "Status Date",
+    "Status Code",
+    "Water Depth",
+    "Surface Longitude",
+    "Surface Latitude",
+    "Surface Lease Number",
+)
+COORDINATE_NOTE = (
+    "Surface latitude and longitude as published in the BSEE borehole file. "
+    "The BSEE layout page does not state the datum; it is not converted."
+)
+DEPTH_NOTE = (
+    "Depths as published, in feet. The BSEE layout states feet for true vertical "
+    "depth only; measured and true vertical depth are from the rig kelly bushing; "
+    "water depth is water level to mud line."
+)
+WELL_STATUS_INPUT_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["api"],
+    "properties": {
+        "api": {
+            "type": "string",
+            "pattern": "^[0-9]{10}([0-9]{2})?$",
+            "description": (
+                "US API well number, digits only (no units): 12 digits for one "
+                "wellbore, or 10 digits for every wellbore under that well."
+            ),
+        }
+    },
+}
+
+
+def _iso_date(value: str) -> str | None:
+    return f"{value[:4]}-{value[4:6]}-{value[6:]}" if value else None
+
+
+def _feet(row: dict[str, str], name: str, masked: list[str]) -> int | None:
+    value = row.get(name, "")
+    if name in SOURCE_MASKS and value == SOURCE_MASKS[name]:
+        masked.append(name)
+        return None
+    return int(value) if value else None
+
+
+def _area_block(value: str) -> tuple[str | None, str | None]:
+    parts = value.split()
+    if not parts:
+        return None, None
+    return parts[0], (" ".join(parts[1:]) or None)
+
+
+def _bore(row: dict[str, str]) -> dict[str, Any]:
+    masked: list[str] = []
+    surface_area, surface_block = _area_block(row["Surface Area + Block"])
+    bottom_area, bottom_block = _area_block(row["Bottom Area + Block"])
+    lat, lon = row["Surface Latitude"], row["Surface Longitude"]
+    bore = {
+        "api12": row["API Well Number"],
+        "well_name": row["Well Name"] or None,
+        "well_name_suffix": row["Well Name Suffix"] or None,
+        "status_code": row["Status Code"] or None,
+        "status_meaning": _status_meaning(row["Status Code"]),
+        "status_date": _iso_date(row["Status Date"]),
+        "spud_date": _iso_date(row["Spud Date"]),
+        "total_depth_date": _iso_date(row["Total Depth Date"]),
+        "water_depth_ft": _feet(row, "Water Depth", masked),
+        "measured_depth_ft": _feet(row, "BH Total MD", masked),
+        "true_vertical_depth_ft": _feet(row, "True Vertical Depth", masked),
+        "bottom_lease": row["Bottom Lease Number"] or None,
+        "surface_lease": row["Surface Lease Number"] or None,
+        "surface_area": surface_area,
+        "surface_block": surface_block,
+        "bottom_area": bottom_area,
+        "bottom_block": bottom_block,
+        "surface_latitude": float(lat) if lat else None,
+        "surface_longitude": float(lon) if lon else None,
+    }
+    bore["masked_in_source"] = masked
+    return bore
+
+
+def normalize_api(api: Any) -> str:
+    """Return a 10- or 12-digit API string; refuse anything else."""
+    if not isinstance(api, str) or not re.fullmatch(r"[0-9]{10}([0-9]{2})?", api):
+        raise ValueError("api must be a string of 10 or 12 digits")
+    return api
+
+
+def well_status(api: str, rows: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """Status, dates, depths and location of the bore(s) with this API number.
+
+    ``rows`` are borehole rows keyed by the ``COLUMNS`` aliases, from
+    ``load_boreholes`` or ``load_well_status_snapshot``. A 12-digit API
+    returns at most one bore; a 10-digit API returns every 12-digit bore
+    under it, sorted by API-12. An unknown API returns an empty list.
+    """
+    api = normalize_api(api)
+    matches = (row for row in rows if row["API Well Number"][: len(api)] == api)
+    return [_bore(row) for row in sorted(matches, key=lambda r: r["API Well Number"])]
+
+
+def write_well_status_snapshot(rows: list[dict[str, str]], stream: TextIO) -> int:
+    """Write the snapshot CSV: the SNAPSHOT_COLUMNS cells, values unchanged."""
+    writer = csv.DictWriter(
+        stream, fieldnames=SNAPSHOT_COLUMNS, extrasaction="ignore", lineterminator="\n"
+    )
+    writer.writeheader()
+    ordered = sorted(rows, key=lambda r: r["API Well Number"])
+    writer.writerows(ordered)
+    return len(ordered)
+
+
+def load_well_status_snapshot(stream: TextIO) -> list[dict[str, str]]:
+    """Read and validate a snapshot written by write_well_status_snapshot."""
+    reader = csv.DictReader(stream)
+    if tuple(reader.fieldnames or ()) != SNAPSHOT_COLUMNS:
+        raise ValueError("Snapshot header differs from SNAPSHOT_COLUMNS")
+    rows = []
+    for line, row in enumerate(reader, 2):
+        for name, value in row.items():
+            try:
+                _validate_cell(name, value)
+            except ValueError as error:
+                raise ValueError(f"Snapshot row {line}, {name}: {error}") from error
+        rows.append(row)
+    if not rows:
+        raise ValueError("Empty well status snapshot")
+    return rows
+
+
+def load_well_status_snapshot_dir(
+    directory: Path,
+) -> tuple[list[dict[str, str]], dict[str, Any]]:
+    """Read ``well_status.csv`` and its ``well_status.json`` sidecar; check the digest."""
+    raw = (directory / "well_status.csv").read_bytes()
+    sidecar = json.loads((directory / "well_status.json").read_text(encoding="utf-8"))
+    if hashlib.sha256(raw).hexdigest() != sidecar["csv_sha256"]:
+        raise ValueError("well_status.csv digest differs from well_status.json")
+    rows = load_well_status_snapshot(io.StringIO(raw.decode("utf-8")))
+    if len(rows) != sidecar["rows"]:
+        raise ValueError("well_status.csv row count differs from well_status.json")
+    return rows, sidecar["source"]
+
+
+def _schema_problem(payload: dict[str, Any]) -> tuple[str, str] | None:
+    """Check WELL_STATUS_INPUT_SCHEMA without a runtime jsonschema dependency.
+
+    The schema has one required string property with a pattern and no extra
+    properties; tests confirm this agrees with a Draft 2020-12 validator.
+    """
+    schema = WELL_STATUS_INPUT_SCHEMA
+    for name in sorted(set(payload) - set(schema["properties"])):
+        return str(name), f"unknown field {name!r}; accepted: api"
+    for name in schema["required"]:
+        if name not in payload:
+            return name, f"{name} is required"
+    api = payload["api"]
+    if not isinstance(api, str):
+        return "api", "api must be a string of digits"
+    if not re.fullmatch(schema["properties"]["api"]["pattern"], api):
+        return "api", "api must be 10 or 12 digits, digits only"
+    return None
+
+
+def _refusal(field: str, message: str) -> dict[str, Any]:
+    return {
+        "tool": WELL_STATUS_TOOL,
+        "version": WELL_STATUS_VERSION,
+        "error": {"field": field, "message": message},
+    }
+
+
+def mcp_tool(
+    payload: dict[str, Any],
+    *,
+    rows: list[dict[str, str]],
+    source: dict[str, Any],
+) -> dict[str, Any]:
+    """JSON in, JSON out wrapper for ``well_status`` (tool ``bsee_well_status``).
+
+    ``rows`` and ``source`` come from the bundled snapshot
+    (``load_well_status_snapshot_dir``); nothing is fetched at call time.
+    Input that fails ``WELL_STATUS_INPUT_SCHEMA`` is refused with the field
+    name in ``error.field``; it is never coerced.
+    """
+    if not isinstance(payload, dict):
+        return _refusal("payload", "payload must be a JSON object")
+    problem = _schema_problem(payload)
+    if problem:
+        return _refusal(*problem)
+    api = payload["api"]
+    bores = well_status(api, rows)
+    result: dict[str, Any] = {
+        "tool": WELL_STATUS_TOOL,
+        "version": WELL_STATUS_VERSION,
+        "query": {"api": api},
+        "found": bool(bores),
+        "bores": bores,
+        "status_definitions_url": STATUS_URL,
+        "notes": [COORDINATE_NOTE, DEPTH_NOTE],
+        "source": source,
+    }
+    if not bores:
+        result["message"] = f"API {api} not found in the BSEE borehole snapshot"
+    return result

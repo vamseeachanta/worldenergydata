@@ -158,7 +158,8 @@ class EPATRIImporter:
             file_path: Path to TRI CSV file
 
         Returns:
-            Dictionary with import statistics
+            Import statistics for this file only. The instance counters
+            keep the running totals over all files.
         """
         file_path = Path(file_path)
         logger.info(f"Importing TRI data from: {file_path}")
@@ -175,6 +176,10 @@ class EPATRIImporter:
         # Process records in batches
         records = df.to_dict("records")
         batch = []
+        before = (self.imported_count, self.skipped_count, self.error_count)
+        # Keys already taken from this file; the database cannot see a row
+        # until its batch is written.
+        seen: set[tuple[Any, Any, Any]] = set()
 
         for raw_record in records:
             normalized = self._normalize_record(raw_record)
@@ -182,13 +187,21 @@ class EPATRIImporter:
                 self.error_count += 1
                 continue
 
-            if self._is_duplicate(normalized):
+            key = (
+                normalized["tri_facility_id"],
+                normalized["chemical_name"],
+                normalized["reporting_year"],
+            )
+            if key in seen or self._is_duplicate(normalized):
                 self.skipped_count += 1
                 continue
 
             model = self._to_model(normalized)
-            if model:
-                batch.append(model)
+            if model is None:
+                self.error_count += 1
+                continue
+            seen.add(key)
+            batch.append(model)
 
             if len(batch) >= self.batch_size:
                 self._flush_batch(batch)
@@ -199,9 +212,9 @@ class EPATRIImporter:
             self._flush_batch(batch)
 
         stats = {
-            "imported_count": self.imported_count,
-            "skipped_count": self.skipped_count,
-            "error_count": self.error_count,
+            "imported_count": self.imported_count - before[0],
+            "skipped_count": self.skipped_count - before[1],
+            "error_count": self.error_count - before[2],
             "total_records": len(records),
         }
 
@@ -300,8 +313,10 @@ class EPATRIImporter:
         chemical_name = record.get("chemical_name")
         reporting_year = record.get("reporting_year")
 
-        if not tri_facility_id or not facility_name or not chemical_name:
-            return None
+        # pandas reads a blank cell as NaN, which is truthy and prints as "nan".
+        for value in (tri_facility_id, facility_name, chemical_name):
+            if value is None or pd.isna(value) or not str(value).strip():
+                return None
 
         normalized = {
             "tri_facility_id": str(tri_facility_id).strip(),
@@ -313,7 +328,7 @@ class EPATRIImporter:
         if reporting_year is not None:
             try:
                 normalized["reporting_year"] = int(float(reporting_year))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return None
         else:
             return None

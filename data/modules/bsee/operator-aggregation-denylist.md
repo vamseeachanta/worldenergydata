@@ -67,10 +67,12 @@ Run from the repository with Python and PyYAML available:
 
 ```sh
 bash scripts/legal/check-operator-aggregation.sh \
-  --workspace-denylist ../workspace-hub/.legal-deny-list.yaml
+  --workspace-denylist <path-to-shared-deny-list.yaml>
 ```
 
-The workspace policy path is required explicitly, so worktrees and standalone
+The shared policy is kept outside this public repository; this repository's own
+`.legal-deny-list.yaml` has the same format but covers fewer patterns and does not
+replace it. The workspace policy path is required explicitly, so worktrees and standalone
 checkouts cannot silently omit that half of the union. `--reports` selects a
 report directory (default `reports/hse/`). `--operator-denylist` permits a
 specific local policy version. Both lists are validated before any scanning;
@@ -91,5 +93,37 @@ blocking matches, and two for invalid or unreadable input. These are CLI status
 codes, not engineering criteria. Existing historical reports are not rewritten
 by this tool. Findings require contextual review before publication; absence of
 matches does not establish aggregation quality or statistical validity.
-The Phase 1A and Phase 1B memo scans remain a separate acceptance criterion
-under issue 420; this policy does not establish that those memos pass.
+## Recorded memo scan, 19 Dec 2026
+
+The checker was run on worldenergydata `main` at `41d7108` with this
+repository's operator list and the shared workspace list at its 18 Dec 2026
+revision (`9c450722`). Each memo was copied alone into an empty report
+directory, so each result covers one file.
+
+| Memo | File | Exit status | Result |
+| --- | --- | --- | --- |
+| Phase 0 exploration | `reports/hse/intervention-hse-patterns-2026-05-18.md` | 0 | No blocking match |
+| Phase 1A pattern memo | Not written; deferred in the Phase 0 report | - | Not scanned |
+| Phase 1B assessment | `docs/analysis/bsee/intervention-hse-phase1b.md` | 0 | No blocking match |
+| Whole `reports/hse/` directory (14 files) | Default `--reports` | 1 | 4 blocking lines, all in `wrk013_hse_mishap_analysis.md` |
+
+Table 2. Checker results by memo.
+
+`tests/legal/test_operator_aggregation_memos.py` repeats the two memo scans in
+CI with the local half of the union (this list and `.legal-deny-list.yaml`).
+It also appends a listed operator name to each memo to show that the same
+scan blocks.
+
+The Phase 1A acceptance item is not met because the memo does not exist. When
+it is written, it is to be scanned the same way before it is committed.
+
+The 4 blocking lines were in two operator tables of the 2 Feb 2026 WRK-013 mishap
+report (sections 2.2 and 4.3). They rank three operators by BSEE incident of
+noncompliance count. On 19 Dec 2026 both tables changed to neutral wording: the
+rows are labelled A, B and C in rank order under the column heading "Operator",
+and every count is unchanged. The whole `reports/hse/` directory (14 files) then
+returned exit status 0 with no blocking match, with the shared workspace list.
+`test_operator_aggregation_memos.py` repeats that scan with the local lists.
+
+A list built from one year's ranking does not cover historical reports that name
+earlier large operators; such reports require manual review.

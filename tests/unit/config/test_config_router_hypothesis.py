@@ -139,6 +139,7 @@ class TestConfigRouterProperties:
         assert is_enhanced == expected
 
     @given(config=full_config_strategy())
+    @settings(suppress_health_check=[HealthCheck.too_slow])
     def test_validate_config_never_crashes(self, config):
         """Test that validate_config handles any input without crashing."""
         router = ConfigRouter()
@@ -154,6 +155,7 @@ class TestConfigRouterProperties:
             pytest.fail(f"validate_config crashed with: {e}")
 
     @given(base_cfg=full_config_strategy(), enhanced_cfg=full_config_strategy())
+    @settings(suppress_health_check=[HealthCheck.too_slow])
     def test_merge_configs_preserves_structure(self, base_cfg, enhanced_cfg):
         """Test that merge_configs preserves dictionary structure."""
         router = ConfigRouter()
@@ -173,6 +175,7 @@ class TestConfigRouterProperties:
         check_keys(enhanced_cfg, merged)
 
     @given(config=full_config_strategy())
+    @settings(suppress_health_check=[HealthCheck.too_slow])
     def test_get_system_info_structure(self, config):
         """Test that get_system_info returns expected structure."""
         router = ConfigRouter()

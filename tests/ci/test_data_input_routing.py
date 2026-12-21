@@ -53,6 +53,11 @@ INPUT_ROUTES = [
         id="offshore-assets",
     ),
     pytest.param(
+        "data/modules/offshore_value_chain/curated/company_metrics.csv",
+        ("tests/unit/offshore_value_chain",),
+        id="offshore-value-chain",
+    ),
+    pytest.param(
         "data/modules/subsea/curated/rigid_jumper_specs.csv",
         ("tests/unit/subsea", "tests/unit/curated"),
         id="subsea",
@@ -113,6 +118,13 @@ def _assert_targets(result, expected, scope="modules"):
     assert set(targets) == set(ALWAYS_XDIST) | set(expected)
     assert len(targets) == len(set(targets))
     assert all((REPO_ROOT / target).exists() for target in targets)
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_hull_inventory_digest_reaches_the_vessel_evidence_check(mode):
+    path = "data/modules/vessel_hull_models/INVENTORY.md"
+    assert (REPO_ROOT / path).is_file()
+    _assert_targets(_selection([path], mode), ("tests/unit/vessel_fleet",))
 
 
 def test_input_routes_cover_tracked_curated_and_staging_directories():
@@ -206,7 +218,15 @@ def test_data_contracts_preserve_source_and_test_owner(
 
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize(
-    "domain", ["cost", "facility_specs", "frontier_basins", "offshore_assets", "subsea"]
+    "domain",
+    [
+        "cost",
+        "facility_specs",
+        "frontier_basins",
+        "offshore_assets",
+        "offshore_value_chain",
+        "subsea",
+    ],
 )
 @pytest.mark.parametrize("suffix", [".csv", "_archive/curated/example.csv"])
 def test_data_prefix_routes_require_directory_boundary(domain, suffix, mode):
@@ -226,6 +246,7 @@ def test_combined_data_edits_select_union_without_duplicate_shards(mode):
             "tests/unit/international_sources",
             "tests/unit/canada",
             "tests/unit/field_development",
+            "tests/unit/offshore_value_chain",
             "tests/unit/subsea",
             "tests/unit/curated",
             "tests/unit/lng_terminals",

@@ -7,6 +7,9 @@ This module provides:
 - Test collection filtering
 """
 
+import atexit
+import csv
+import gc
 import hashlib
 import os
 import shutil
@@ -491,6 +494,22 @@ def pytest_addoption(parser):
         default=None,
         help="SQLite path for pytest performance records",
     )
+    # Registered here, not in tests/unit/marine_safety/analysis/conftest.py: an
+    # option added by a nested conftest is unknown when pytest is started on a
+    # parent folder, so "pytest tests/unit/marine_safety --with-llm" failed (#2451).
+    parser.addoption(
+        "--with-llm",
+        action="store_true",
+        default=False,
+        help="run tests marked llm, which load a real zero-shot model "
+        "(needs --llm-model-path)",
+    )
+    parser.addoption(
+        "--llm-model-path",
+        default=os.environ.get("WED_LLM_MODEL_PATH"),
+        help="local folder of a zero-shot classification model for --with-llm "
+        "tests (default: $WED_LLM_MODEL_PATH); nothing is downloaded",
+    )
 
 
 def _get_performance_tracker(config):
@@ -505,8 +524,35 @@ def _get_performance_tracker(config):
     return _performance_tracker
 
 
+def _freeze_heap_before_interpreter_exit():
+    """Let interpreter shutdown skip its final garbage collection of the heap.
+
+    A full run leaves each pytest process (controller and every xdist worker)
+    with about 800,000 tracked objects; the shutdown collection over them took
+    about 2 s a process, and the controller waits for every worker to exit.
+    Nothing the run reports is written after this point: results, coverage
+    and the performance database are saved before exit handlers run.
+    """
+    gc.freeze()
+
+
+def pytest_collection_finish(session):
+    """Keep the collected session out of every later garbage collection.
+
+    Collection leaves each process with about 800,000 long-lived objects
+    (test modules, items, fixtures). Each full collection during the run, and
+    each explicit ``gc.collect()`` a test or library makes, re-scanned all of
+    them. Objects created by tests are not frozen and are collected as usual.
+    """
+    gc.collect()
+    gc.freeze()
+
+
 def pytest_configure(config):
     """Capture performance configuration and the initial tree state."""
+    # Registered during configuration, so it runs after every exit handler
+    # registered later (temporary files, plug-ins started during the run).
+    atexit.register(_freeze_heap_before_interpreter_exit)
     _configure_tree_guard(config)
     global _performance_db_path
     db_path = config.getoption("performance_db_path")
@@ -535,15 +581,21 @@ def pytest_runtestloop(session):
         yield
         return
     tracker = _get_performance_tracker(session.config)
-    # Keep one connection open per worker. Otherwise SQLite checkpoints and
-    # deletes the WAL on the last close after every single test.
-    with tracker.db._get_connection():
+    # Write every record of this worker through one open connection. Opening one
+    # per test took about 8 ms, and SQLite then checkpointed the WAL each time.
+    with tracker.db.session():
         yield
+
+
+# csv.field_size_limit() is process-wide. A module that raised it at import made
+# later tests size their strings from a 1 GB limit: 14 GB of memory and 80 s each.
+_CSV_FIELD_LIMIT = 131072  # the csv module default
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
     """Called before test setup."""
+    csv.field_size_limit(_CSV_FIELD_LIMIT)
     _get_performance_tracker(item.config).start_test(item.nodeid)
 
 
@@ -631,11 +683,16 @@ def pytest_report_performance(session):
 # instead (for tests that crash the worker, which xfail cannot contain).
 _QUARANTINE_FILE = Path(__file__).resolve().parents[1] / "scripts/ci/quarantine.txt"
 
-# The PR fast gate sets WED_FAST_GATE=1. Tests marked artifact_currency check
-# that repo-wide generated artifacts (inventories, census, evidence maps) are
-# current, and tests marked nightly_only take over ten seconds each; both run
-# in the nightly main full run, not on every PR.
+# Three kinds of run:
+# - nightly Main full run (WED_NIGHTLY=1): every test.
+# - PR fast gate (WED_FAST_GATE=1): the touched modules' tests, without
+#   nightly_only (over five seconds) and network (outside hosts). Selected
+#   artifact currency checks always run, including on pull requests.
+# - full default run (neither): every test except nightly_only, network and
+#   slow (over one second), so the whole suite stays within two minutes on four
+#   processes. Slow tests still run in the PR gate for the modules a PR touches.
 _FAST_GATE_ENV = "WED_FAST_GATE"
+_NIGHTLY_ENV = "WED_NIGHTLY"
 
 
 def _canonical_node_id(node_id: str) -> str:
@@ -690,17 +747,22 @@ def _tests_needing_absent_workbooks():
 
 
 def pytest_collection_modifyitems(config, items):
-    """Apply the quarantine list, the private-workbook skip and the fast-gate skip."""
+    """Apply the quarantine list, the private-workbook skip and the run-kind skips."""
     needs_workbooks = _tests_needing_absent_workbooks()
     workbook_skip = pytest.mark.skip(
         reason="needs the FDAS V30 workbooks from the private llm-wiki-fdas repository"
     )
     quarantine = _load_quarantine()
     fast_gate = os.environ.get(_FAST_GATE_ENV) == "1"
-    currency_skip = pytest.mark.skip(
-        reason="artifact currency check: runs in the daily Main full run"
-    )
+    nightly = os.environ.get(_NIGHTLY_ENV) == "1" and not fast_gate
+    full_default = not fast_gate and not nightly
     slow_skip = pytest.mark.skip(reason="slow test: runs in the nightly Main full run")
+    network_skip = pytest.mark.skip(
+        reason="network test: runs in the nightly Main full run"
+    )
+    over_one_second_skip = pytest.mark.skip(
+        reason="slow test (over 1 s): runs in the nightly Main full run and the PR gate"
+    )
     kept, dropped = [], []
     for item in items:
         entry = quarantine.get(_canonical_node_id(item.nodeid))
@@ -713,10 +775,12 @@ def pytest_collection_modifyitems(config, items):
         node = item.nodeid.split("[", 1)[0].replace("\\", "/")
         if node in needs_workbooks or node.split("::", 1)[0] in needs_workbooks:
             item.add_marker(workbook_skip)
-        if fast_gate and item.get_closest_marker("artifact_currency"):
-            item.add_marker(currency_skip)
-        if fast_gate and item.get_closest_marker("nightly_only"):
+        if not nightly and item.get_closest_marker("nightly_only"):
             item.add_marker(slow_skip)
+        if not nightly and item.get_closest_marker("network"):
+            item.add_marker(network_skip)
+        if full_default and item.get_closest_marker("slow"):
+            item.add_marker(over_one_second_skip)
         kept.append(item)
     if dropped:
         config.hook.pytest_deselected(items=dropped)

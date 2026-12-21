@@ -13,7 +13,10 @@ import pytest
 from worldenergydata.drilling.batch_economics.bsee_batch_detector import (
     BSEEBatchDetector,
 )
-from worldenergydata.drilling.batch_economics.economics import BatchDrillingEconomics
+from worldenergydata.drilling.batch_economics.economics import (
+    BatchDrillingEconomics,
+    NoBreakEvenError,
+)
 from worldenergydata.drilling.batch_economics.models import DrillCampaign, DrillingSite
 
 # ---------------------------------------------------------------------------
@@ -111,10 +114,14 @@ class TestMobilizationSavings:
         batch_4 = self.calc.mobilization_savings(mob, n_wells_batch=4)
         assert batch_4 == 5_000_000.0
 
-    @pytest.mark.parametrize("standalone_count", [0, 1, 3, 99])
+    @pytest.mark.parametrize("standalone_count", [1, 3, 99])
     def test_legacy_standalone_count_is_ignored(self, standalone_count):
         """Compatibility: the result is allocated cost, not a savings difference."""
         assert self.calc.mobilization_savings(1200.0, 3, standalone_count) == 400.0
+
+    def test_ignored_standalone_count_must_still_be_positive(self):
+        with pytest.raises(ValueError, match="must be > 0"):
+            self.calc.mobilization_savings(1200.0, 3, 0)
 
     def test_mobilization_savings_decreasing_with_more_wells(self):
         """Per-well cost must monotonically decrease as batch size grows."""
@@ -188,7 +195,9 @@ class TestBreakEven:
             "standalone_npv": n_wells * 21_875_000.0,
             "batch_savings": 0.0,
         }
-        assert self.calc.break_even_n_wells(0.0, 350_000.0, 62.5, 1.0) == 1
+        # The former sentinel 1 is refused with the reason (PRO-142).
+        with pytest.raises(NoBreakEvenError):
+            self.calc.break_even_n_wells(0.0, 350_000.0, 62.5, 1.0)
 
     def test_fractional_duration_can_report_false_savings(self):
         """Synthetic zero-mobilization, no-learning costs tie in decimal arithmetic.
@@ -206,8 +215,11 @@ class TestBreakEven:
         assert batch == standalone == Decimal("460110000")
 
         if sys.implementation.name == "cpython":
-            expected = 21 if sys.version_info < (3, 12) else 1
-            assert self.calc.break_even_n_wells(0.0, 350_000.0, 62.6, 1.0) == expected
+            if sys.version_info < (3, 12):
+                assert self.calc.break_even_n_wells(0.0, 350_000.0, 62.6, 1.0) == 21
+            else:  # no strict saving: refused, formerly the sentinel 1 (PRO-142)
+                with pytest.raises(NoBreakEvenError):
+                    self.calc.break_even_n_wells(0.0, 350_000.0, 62.6, 1.0)
 
 
 # ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
 
@@ -96,16 +96,17 @@ def validate_source_catalog(catalog: dict[str, dict[str, Any]]) -> None:
             )
 
         for field in ("raw_path", "normalized_path", "curated_path"):
-            _validate_catalog_path(source_id, field, Path(entry[field]))
+            _validate_catalog_path(source_id, field, PurePosixPath(entry[field]))
 
 
-def _validate_catalog_path(source_id: str, field: str, path: Path) -> None:
+def _validate_catalog_path(source_id: str, field: str, path: PurePosixPath) -> None:
+    # The catalog holds Linux paths. Check them as such, so it also loads on Windows.
     if not path.is_absolute():
         raise ValueError(f"Catalog entry '{source_id}' field '{field}' is not absolute")
-    if not path.is_relative_to(SOURCE_CATALOG_ROOT):
+    if not path.is_relative_to(SOURCE_CATALOG_ROOT.as_posix()):
         raise ValueError(
             f"Catalog entry '{source_id}' field '{field}' must stay under "
-            f"{SOURCE_CATALOG_ROOT}"
+            f"{SOURCE_CATALOG_ROOT.as_posix()}"
         )
 
 

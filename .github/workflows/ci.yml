@@ -5,11 +5,11 @@ name: CI
 # in 2 to 3 minutes. Tests run on Python 3.12 only, without coverage, and
 # without the heavy torch/transformers extras (those tests skip cleanly).
 # A shared-code change also runs the tests of the modules that import it
-# (scripts/ci/select_test_targets.py). Push to main stays light (lint +
-# secret scan). The full suite on all extras, coverage, type check, docs,
+# (scripts/ci/select_test_targets.py). Main retests the merged changes. The full suite on all extras, coverage, type check, docs,
 # package build, lockfile and other currency checks run in "Main full run"
 # (.github/workflows/main-full-run.yml) every night on GitHub-hosted runners.
-# Required checks: Lint, Security Scan, Test (PR gate).
+# Required checks: Lint, Security Scan, Test (PR gate) and Check Sensitive Files
+# (pr-validation.yml).
 # Runners: pull request jobs use ubuntu-latest unless the repository variable
 # WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md); push stays self-hosted.
 on:
@@ -35,10 +35,12 @@ permissions:
   contents: read
 
 env:
+  UV_PYTHON: "3.12"
   PYTHON_VERSION_DEFAULT: "3.12"
 
 jobs:
   mode:
+    timeout-minutes: 15
     name: >-
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
@@ -70,7 +72,7 @@ jobs:
         run: echo "replay=$REPLAY" >> "$GITHUB_OUTPUT"
       - name: Checkout replay lookup
         if: steps.candidate.outputs.replay == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           repository: ${{ github.event.pull_request.base.repo.full_name }}
@@ -79,14 +81,14 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Set up replay interpreter
         if: steps.candidate.outputs.replay == 'true'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ env.PYTHON_VERSION_DEFAULT }}
       - name: Evaluate replay evidence
         id: lookup
         if: steps.candidate.outputs.replay == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.token || '' }}
         run: |
           echo "Replay helper revision: $(git rev-parse HEAD)"
           python scripts/ci/replay_gate.py --mode
@@ -112,7 +114,7 @@ jobs:
           fi
       - name: Record full-run base tip
         if: github.event_name == 'pull_request' && steps.mode.outputs.replay != 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gate-tip-${{ steps.mode.outputs.tip }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/gate-tip
@@ -127,19 +129,18 @@ jobs:
   # scripts/ci/select_test_targets.py --emit-matrix — the single source of truth
   # (a module is mapped iff tests/unit/<module>/ exists; new modules auto-map,
   # guarded by tests/ci/test_select_test_targets.py). On core-path changes the
-  # matrix fans out to EVERY domain on push/dispatch; on a pull request the
+  # nightly covers EVERY domain. On pushes and pull requests the
   # selector's fast-gate mode runs the always-on shard + touched modules, plus
   # the modules that import a changed shared module (packed into at most 8
   # jobs); the nightly Main full run covers the whole tree.
   # The aggregate `pr-gate` job is the single required test check.
 
-  # The discover -> test-domain (matrix) -> aggregate scaffolding now lives in
-  # the local reusable workflow. Its conventions match the shared defaults
+  # The local reusable workflow reports discovery and matrix results directly
+  # to pr-gate. Its conventions match the shared defaults
   # while preserving the x64 and fork-isolation policy. The defaults are
   # (selector scripts/ci/select_test_targets.py, uv sync --all-extras, quarantine
   # scripts/ci/quarantine.txt, python-setup uv, max-parallel 10). The test
-  # runner sets WED_FAST_GATE=1 so tests/conftest.py skips repo-wide
-  # artifact-currency tests (they run in the daily Main full run).
+  # runner sets WED_FAST_GATE=1. It includes selected artifact checks.
   # pytest-xdist comes pinned from the test extra into the job's own .venv and
   # pytest runs from it with --no-sync. A `uv run --with` overlay would live in the
   # runner's shared uv cache (builds-v0/.tmp*), where other jobs can remove it
@@ -149,19 +150,26 @@ jobs:
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}domain-tests
-    needs: [mode]
+    # Discovery uses only the event and checkout. Start it alongside the
+    # base-tip lookup. The required pr-gate still waits for both jobs.
     if: >-
-      !cancelled() && needs.mode.result != 'skipped' && github.event_name == 'pull_request' &&
-      (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
+      !cancelled() && github.event_name != 'workflow_dispatch' &&
+      !(github.event_name == 'pull_request' && github.event.action == 'edited' &&
+      github.run_attempt == '1' && github.event.changes.base == null &&
+      (github.event.changes.title != null || github.event.changes.body != null))
     uses: ./.github/workflows/domain-matrix.yml
     with:
-      python-version: "3.12"
-      # dev + test extras only: the llm/safety/cad extras pull several GB
-      # (torch, CUDA wheels) and their tests skip when absent. The nightly
-      # full run installs every extra.
-      install-cmd: uv sync --frozen --extra dev --extra test
+      # The test extra supplies the pytest plugins and flake8. The default dev
+      # group supplies mypy and numpy-financial. Lint runs its own formatters.
+      install-cmd: uv sync --frozen --extra test
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
-      test-runner: env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
+      # --timeout=60: a test that hangs (often on a network call) fails in a
+      # minute instead of holding the job; the nightly run allows 300 s.
+      # No PR tests use the Dash or Faker pytest fixtures. Keep the libraries
+      # importable without loading their plugins in every worker.
+      test-runner: >-
+        env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider
+        --timeout=60 --durations=50 -p no:dash -p no:faker
 
   lint:
     name: >-
@@ -181,8 +189,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           fetch-depth: 1
@@ -253,8 +262,17 @@ jobs:
             *) exit "$status" ;;
           esac
 
-      - name: Install uv for scoped typing
-        uses: astral-sh/setup-uv@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
+          python-version: "3.12"
+          cache-dependency-glob: "uv.lock"
+          cache-suffix: lint
+          prune-cache: false
 
       - name: Check typed common modules
         env:
@@ -267,15 +285,6 @@ jobs:
             packages/worldenergydata-core/src/worldenergydata/common/logging.py \
             packages/worldenergydata-core/src/worldenergydata/common/types.py \
             examples/typed_common.py
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-dependency-glob: "uv.lock"
 
       - name: Run Black, isort and flake8 (versions pinned by uv.lock)
         # No project install: the formatters run from uv's tool cache at the
@@ -315,8 +324,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           fetch-depth: 0
@@ -377,14 +387,56 @@ jobs:
             "tip=$tip event_base=$EVENT_BASE tree=$tree"
           echo "tip=$tip" >> "$GITHUB_OUTPUT"
 
+      - name: Verify secret scan target
+        run: |
+          test "$(git rev-parse --show-toplevel)" -ef .
+          git rev-parse --verify 'HEAD^{commit}' > /dev/null
+          test -s .gitleaks.toml
+
       - name: Check for secrets with gitleaks
-        uses: gitleaks/gitleaks-action@v3
+        id: gitleaks
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
+          GITHUB_TOKEN: ${{ github.token }}
+          # The built-in uploader assumes the checkout resolves under HOME.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+        continue-on-error: false
+
+      - name: Upload Gitleaks report from the checkout
+        if: ${{ !cancelled() && steps.gitleaks.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gitleaks-results.sarif
+          path: results.sarif
+          if-no-files-found: error
+
+      - name: Scan fork commits without an API token
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          scan_dir=$(mktemp -d "${RUNNER_TEMP}/secret-scan.XXXXXX")
+          release=https://github.com/gitleaks/gitleaks/releases/download/v8.21.2
+          archive=gitleaks_8.21.2_linux_x64.tar.gz
+          expected_sha256=5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
+          curl --fail --silent --show-error --location \
+            "${release}/${archive}" -o "${scan_dir}/${archive}"
+          (
+            cd "$scan_dir"
+            printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --strict
+            tar -xzf "$archive" gitleaks
+          )
+          test "$("${scan_dir}/gitleaks" version)" = "8.21.2"
+          "${scan_dir}/gitleaks" git . --config .gitleaks.toml \
+            --log-opts="${BASE_SHA}..${HEAD_SHA}" --redact --no-banner
 
   # Skipping mode also skips every result job, including the required checks.
   lint-gate:
+    timeout-minutes: 15
     name: >-
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
@@ -396,9 +448,7 @@ jobs:
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
-    permissions:
-      contents: read
-      actions: read
+    permissions: {}
     steps:
       - name: Copy selected check conclusion
         if: needs.mode.result == 'success' && needs.mode.outputs.replay == 'true'
@@ -418,6 +468,7 @@ jobs:
           fi
 
   security-gate:
+    timeout-minutes: 15
     name: >-
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
@@ -429,9 +480,7 @@ jobs:
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
-    permissions:
-      contents: read
-      actions: read
+    permissions: {}
     steps:
       - name: Copy selected check conclusion
         if: needs.mode.result == 'success' && needs.mode.outputs.replay == 'true'
@@ -451,20 +500,19 @@ jobs:
           fi
 
   pr-gate:
+    timeout-minutes: 15
     name: >-
       ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
       github.run_attempt == '1' && github.event.changes.base == null &&
       (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Test (PR gate)
     needs: [mode, domain-tests]
-    if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' }}
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
-    permissions:
-      contents: read
-      actions: read
+    permissions: {}
     steps:
       - name: Copy selected check conclusion
         if: needs.mode.result == 'success' && needs.mode.outputs.replay == 'true'
@@ -477,8 +525,28 @@ jobs:
         if: needs.mode.result != 'success' || needs.mode.outputs.replay != 'true'
         env:
           FULL_RESULT: ${{ needs.domain-tests.result }}
+          DISCOVER_RESULT: ${{ needs.domain-tests.outputs.discover-result }}
+          TEST_DOMAIN_RESULT: ${{ needs.domain-tests.outputs.test-domain-result }}
+          MATRIX_SIZE: ${{ needs.domain-tests.outputs.matrix-size }}
+          ENFORCE_CONTRACT: ${{ needs.domain-tests.outputs.enforce-contract }}
+        shell: bash
         run: |
-          if [ "$FULL_RESULT" != success ]; then
-            echo "::error::Full gate did not succeed: $FULL_RESULT"
+          echo "Discovery=$DISCOVER_RESULT domains=$TEST_DOMAIN_RESULT workflow=$FULL_RESULT matrix=${MATRIX_SIZE:-0}"
+          if [[ "$DISCOVER_RESULT" != success || "$TEST_DOMAIN_RESULT" != success || "$FULL_RESULT" != success ]]; then
+            echo "::error::Discovery, domain tests and the full workflow must all succeed"
             exit 1
+          fi
+          # Discovery reports zero for an invalid selector. As before, a
+          # missing size counts as zero and an unreadable integer always fails.
+          size=${MATRIX_SIZE:-0}
+          if [[ ! "$size" =~ ^[+-]?[0-9]+$ ]]; then
+            echo "::error::Invalid domain matrix size"
+            exit 1
+          fi
+          if [[ "$size" == -* || ! "$size" =~ [1-9] ]]; then
+            if [[ "$ENFORCE_CONTRACT" == true ]]; then
+              echo "::error::Empty or invalid domain matrix"
+              exit 1
+            fi
+            echo "::warning::Empty or invalid domain matrix"
           fi

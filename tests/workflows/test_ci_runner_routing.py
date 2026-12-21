@@ -6,7 +6,7 @@ The timeout ceilings below are chosen operational budgets, not measured runtime
 limits or service guarantees. They bound how long a stalled job can occupy a
 worker; they are not derived from a benchmark or an external timing standard.
 
-* Discovery and aggregation: 10 minutes each. These select targets and combine
+* Discovery: 10 minutes. Test (PR gate): 15 minutes. These select targets and combine
   results without installing application dependencies or running domain tests.
 * Domain tests: 60 minutes. This includes Python provisioning, dependency
   installation and the selected domain suite, so it receives the largest budget.
@@ -28,6 +28,7 @@ import re
 import shlex
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -49,8 +50,14 @@ def is_trusted_linux(labels: object) -> bool:
     )
 
 
+@cache
+def _read_workflow(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
 def load_workflow(name: str) -> dict:
-    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    # Synthetic workflows can have the same name in different test directories.
+    return _read_workflow(WORKFLOWS / name)
 
 
 def runner_labels(expression: str, context: dict) -> object:
@@ -303,7 +310,9 @@ def test_pr_title_has_only_read_access_to_pull_requests():
     )
 
 
-@pytest.mark.parametrize("name", ["pr-validation.yml", "brand-guard.yml", "docs.yml"])
+@pytest.mark.parametrize(
+    "name", ["pr-validation.yml", "brand-guard.yml", "docs.yml", "wheel-ownership.yml"]
+)
 def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
     concurrency = load_workflow(name)["concurrency"]
     for event in ("pull_request", "push", "workflow_dispatch"):
@@ -315,7 +324,11 @@ def test_superseded_pr_runs_cancel_within_the_same_workflow_and_ref(name):
             "github.event.action": "synchronize" if event == "pull_request" else None,
             "github.run_attempt": "1",
         }
+        context["github.run_id"] = 101
         key = 17 if event == "pull_request" else "refs/heads/main"
+        independent = {"brand-guard.yml", "wheel-ownership.yml"}
+        if name in independent and event != "pull_request":
+            key = 101
         assert _render(concurrency["group"], context) == f"Check-{key}"
         cancel = (
             concurrency["cancel-in-progress"].removeprefix("${{").removesuffix("}}")
@@ -380,7 +393,7 @@ def test_package_verification_uses_an_isolated_tool_environment():
     [
         ("domain-matrix.yml", "discover", 10),
         ("domain-matrix.yml", "test-domain", 60),
-        ("domain-matrix.yml", "aggregate", 10),
+        ("ci.yml", "pr-gate", 15),
         ("ci.yml", "lint", 30),
         ("ci.yml", "security", 30),
         ("release.yml", "publish-testpypi", 15),
@@ -428,7 +441,7 @@ def test_release_tools_ignore_reused_workspace(
         assert command[-3:] == ["python", "-c", "import worldenergydata"]
 
 
-def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
+def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
     """Changing the runner route must retain the matrix and aggregate gate."""
     assert load_workflow("ci.yml")["jobs"]["domain-tests"]["uses"] == (
         "./.github/workflows/domain-matrix.yml"
@@ -438,13 +451,12 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     # tests that re-launch sys.executable never point at a `uv run --with`
     # overlay environment in the runner's shared uv cache, which other jobs
     # can remove mid-run. The heavy extras stay out of the PR gate.
-    assert caller["with"]["install-cmd"] == (
-        "uv sync --frozen --extra dev --extra test"
-    )
+    assert caller["with"]["install-cmd"] == "uv sync --frozen --extra test"
     assert caller["with"]["test-runner"] == (
         "env WED_FAST_GATE=1 uv run --no-sync pytest --no-cov -p no:cacheprovider"
+        " --timeout=60 --durations=50 -p no:dash -p no:faker"
     )
-    assert caller["with"]["python-version"] == "3.12"
+    assert load_workflow("domain-matrix.yml")["env"]["UV_PYTHON"] == "3.12"
     assert "--with" not in caller["with"]["test-runner"]
     workflow = load_workflow("domain-matrix.yml")
     assert "test-runner" in workflow[True]["workflow_call"]["inputs"]
@@ -455,13 +467,26 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     )
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"discover", "test-domain", "aggregate"}
+    assert set(jobs) == {"discover", "test-domain"}
     assert jobs["test-domain"]["strategy"]["fail-fast"] is False
     assert jobs["test-domain"]["strategy"]["matrix"] == (
         "${{ fromJSON(needs.discover.outputs.matrix) }}"
     )
-    assert jobs["aggregate"]["if"] == "always()"
-    assert jobs["aggregate"]["needs"] == ["discover", "test-domain"]
+    assert jobs["test-domain"]["needs"] == "discover"
+    call = workflow[True]["workflow_call"]
+    assert call["inputs"]["enforce-contract"]["default"] is False
+    gate = load_workflow("ci.yml")["jobs"]["pr-gate"]
+    assert gate["needs"] == ["mode", "domain-tests"]
+    full = gate["steps"][-1]
+    for key, source in {
+        "discover-result": "jobs.discover.result",
+        "test-domain-result": "jobs.test-domain.result",
+        "matrix-size": "jobs.discover.outputs.matrix-size",
+        "enforce-contract": "inputs.enforce-contract",
+    }.items():
+        assert call["outputs"][key]["value"] == "${{ " + source + " }}"
+        variable = key.upper().replace("-", "_")
+        assert full["env"][variable] == "${{ needs.domain-tests.outputs." + key + " }}"
     for job in jobs.values():
         for step in job.get("steps", []):
             if "checkout@" in step.get("uses", ""):
@@ -662,6 +687,26 @@ def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
             for key in ("restore-cache", "save-cache"):
                 expression = options[key].removeprefix("${{").removesuffix("}}")
                 assert _evaluate_expression(expression, context) is expected
+
+
+def test_pr_cache_keeps_wheels_and_matches_only_the_nightly_warmer() -> None:
+    def setup(filename, job):
+        steps = load_workflow(filename)["jobs"][job]["steps"]
+        return next(
+            step["with"]
+            for step in steps
+            if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        )
+
+    domain = setup("domain-matrix.yml", "test-domain")
+    warm = setup(NIGHTLY, "warm-pr-cache")
+    lint = setup("ci.yml", "lint")
+    for options in (domain, warm, lint):
+        assert options["python-version"] == "3.12"
+        assert options["cache-dependency-glob"] == "uv.lock"
+        assert options["prune-cache"] is False
+    assert domain["cache-suffix"] == warm["cache-suffix"] == "test"
+    assert lint["cache-suffix"] == "lint"
 
 
 def test_nightly_caches_only_the_small_pr_install() -> None:

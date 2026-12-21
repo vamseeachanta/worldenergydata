@@ -5,14 +5,14 @@
 | Module | `modules/marine_safety` |
 | Repository | `worldenergydata` |
 | Package path | `src/worldenergydata/modules/marine_safety` |
-| Pack revision | 2, 2026-10-22 |
+| Pack revision | 5, 2026-12-20 |
 | Code revision | `72716499230d3457ce90a5bcd23a8a8367bc0bd3` |
 | Analysis family | EC; compatibility interface for a data pipeline; AQG r0 section 10, Python calculations |
 | Quality role | Calculations quality manager; data-pipeline quality manager as deputy when appointed |
 | Status | DRAFT |
 
-Summary: the compatibility boundary retains unresolved exports and diagnostics;
-collection and alias evidence are updated below without qualifying incident algorithms.
+Summary: the deprecated compatibility boundary serves all 14 declared names and raises
+defined, tested import errors (#2453); it qualifies no incident algorithm.
 
 ## Revision history
 
@@ -20,6 +20,9 @@ collection and alias evidence are updated below without qualifying incident algo
 | --- | --- | --- |
 | 1 | 2026-10-16 | Initial compatibility assessment. |
 | 2 | 2026-10-22 | Restore collection evidence, correct gate accounting and commit missing draft references for #1351 and #1239. |
+| 3 | 2026-12-19 | Replace the draft references with the filed issues #2453 and #2454, and the canonical ones with #2445 to #2452 (#1351). |
+| 4 | 2026-12-19 | #2453: all 14 declared names import through the old paths; the missing-target and dependency-failure errors are defined and tested; maturity stated as deprecated (U1 closed). |
+| 5 | 2026-12-20 | #2454: the three section-3 method families are enrolled as delegating helpers in the package-local [implementation-map.json](implementation-map.json); section 9 is recomputed from that map and from digitalmodel's registry at `4094414a`. |
 
 ## 1. Purpose and scope
 
@@ -29,7 +32,7 @@ Normal imports first encounter the shared redirect finder, installed by the name
 
 This pack covers that compatibility boundary, including all its subdirectories; the separate implementation package and its existing knowledge pack retain responsibility for incident ingestion, statistics, database operations and reporting. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L1-L13] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/__init__.py:L16-L30]
 
-UNVERIFIED: U1 — no maturity classification or routing entry is established for this compatibility package; documentation and routing reconciliation is section 10, unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md).
+Maturity: deprecated. Every redirect emits a `DeprecationWarning`; the layer keeps existing callers working and takes no new names. The same statement is in the module docstring of the shared helper. [src/worldenergydata/_compat.py:L13-L18]
 
 ## 2. Inputs and outputs
 
@@ -125,8 +128,8 @@ Assessment basis: AQG r0, section 10, Python calculations; G5 applies to every f
 | ID | Executable check | Numeric pass criterion and unit | Evidence and current result | Gate |
 | --- | --- | --- | --- | --- |
 | C0 | Parse all package `.py` files with `ast.parse`; count classes, functions, file I/O and numeric conversion calls independently of docstrings | 5 parseable files; 0 class/function definitions and 0 direct file I/O or numeric conversion calls, counts | Syntax-tree inventory; PASS. [src/worldenergydata/modules/marine_safety/__init__.py:L1-L1] [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L13-L36] [src/worldenergydata/modules/marine_safety/analysis/incidents/__init__.py:L8-L14] [src/worldenergydata/modules/marine_safety/importers/__init__.py:L7-L13] [src/worldenergydata/modules/marine_safety/processors/__init__.py:L8-L20] | G0 |
-| C1 | Extract each literal subordinate `__all__` with `ast.literal_eval`; use `hasattr(importlib.import_module(legacy_name), symbol)` for every declaration | 14 declarations checked; 0 missing symbols, counts | 14 checked, 2 missing: baseline FAIL, unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md). [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L27-L36] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] | G0 |
-| C2 | Run the section-4 test targets with raw failure reporting (`--runxfail`) | 0 failed nodes and 0 collection errors, counts | Historical BASE: 90 PASS, 19 SKIP; current raw run: 2,062 PASS, 30 FAIL, 68 SKIP, 0 ERROR: baseline FAIL; see canonical baseline results and drafts 3, 4, 5 and 8. | G1 |
+| C1 | Extract each literal subordinate `__all__` with `ast.literal_eval`; use `hasattr(importlib.import_module(legacy_name), symbol)` for every declaration | 14 declarations checked; 0 missing symbols, counts | 14 checked, 0 missing: PASS after #2453 (2 missing at baseline). [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L29-L38] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L35-L66] [tests/unit/test_modules_compat.py:L140-L159] | G0 |
+| C2 | Run the section-4 test targets with raw failure reporting (`--runxfail`) | 0 failed nodes and 0 collection errors, counts | Historical BASE: 90 PASS, 19 SKIP; current raw run: 2,062 PASS, 30 FAIL, 68 SKIP, 0 ERROR: baseline FAIL; see canonical baseline results and #2447, #2448, #2449 and #2452. | G1 |
 | C3 | Compare discovered test files with pytest file reports, including module skips; require no collection errors | 0 discovered files absent; 0 collection errors | Historical baseline FAIL: 52 files excluded and 1 collection error (#1239; #1351 defect 3); current collection PASS: 56/56 files visited, unit subset 52/52, no collection errors; `tests/unit/test_marine_safety_collection.py`. | G1 |
 | C4 | Run R1 and R2 through the legacy import path | 2 passing example nodes; 0 failures, counts | Historical and current: 2 PASS; application expectations are the five-row fixture and empty narratives in section 4. | G1 |
 | C5 | Independently construct the five legacy/canonical suffix pairs in section 4; assert identity and capture deprecation warnings in both import orders | All pairs identical and all first legacy imports warn; no mismatch | PASS: five suffixes in both orders; committed parametrized evidence in `tests/unit/test_modules_compat.py`; cached repeats also checked. | G2 |
@@ -156,17 +159,17 @@ No local swallowing handler, skipped record, error-return sentinel, numeric defa
 | Symptom | Cause at code pin | Detection check | Issue and date |
 | --- | --- | --- | --- |
 | An excluded test directory can leave the suite green without running its checks | Root collection hook returns `True` for descendants of `tests/unit/marine_safety` | C3; baseline finding, not coverage evidence | #1239, 2026-10-16. [tests/conftest.py:L662-L680] |
-| Legacy analysis export declarations overstate the runtime namespace | Finder selects the canonical analysis initializer, which does not bind the two report symbols declared in the compatibility file | C1 detects 2 missing declarations; direct import from `worldenergydata.marine_safety.analysis.cause_report` is the tested route | unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md), 2026-10-16. [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L13-L16] [src/worldenergydata/_compat.py:L103-L123] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] [tests/modules/marine_safety/analysis/test_cause_report.py:L12-L15] |
-| Finder can decline a target after an internal resolution error | Shared `find_spec()` catches `ModuleNotFoundError` and `ValueError`, substitutes `None`, then returns no spec; later import machinery decides the outcome | no detection check exists for the swallowed cause; C5 checks only available targets | unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md), 2026-10-16. [src/worldenergydata/_compat.py:L106-L116] |
+| Legacy analysis export declarations overstate the runtime namespace | Finder selects the canonical analysis initializer, which does not bind the two report symbols declared in the compatibility file | C1 detected 2 missing declarations | Fixed under #2453: the canonical analysis package now exports both names on first use. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L35-L51] [tests/unit/test_modules_compat.py:L140-L159] |
+| Finder can decline a target after an internal resolution error | Shared `find_spec()` catches `ModuleNotFoundError` and `ValueError`, substitutes `None`, then returns no spec; later import machinery decides the outcome | Fixed under #2453: only a missing part of the target path is declined (the caller gets `ModuleNotFoundError` for the old name); any other missing module is raised unchanged. Both cases are tested. [src/worldenergydata/_compat.py:L83-L86] [src/worldenergydata/_compat.py:L117-L134] [tests/unit/test_modules_compat.py:L162-L236] |
 | A closed compatibility incident does not prove every old import surface works | #278's plan distinguishes healthy canonical marine-safety packages from deleted implementations in another domain | C5 covers the five package aliases; C1 covers declared symbols | #278, 2026-10-16. [docs/plans/2026-05-04-issue-278-compatibility-shims.md:L15-L19] [docs/plans/2026-05-04-issue-278-compatibility-shims.md:L30-L35] |
-| Canonical-package tests fail, error or skip | Database fixtures, unavailable classifier inputs, logging assertions, a test-local matching oracle, and scraper/validator API expectations belong to the [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and section 10 C4–C10 | C2 and C3 record outcomes; no detection check exists for skipped assertions or unavailable model results | Canonical issue drafts: database skips / draft 1; C4 / draft 3; C5 / draft 4; C6 / draft 5; C9 / draft 7 (including integration skips); C10 / draft 8. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L198-L211] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L293-L299] |
+| Canonical-package tests fail, error or skip | Database fixtures, unavailable classifier inputs, logging assertions, a test-local matching oracle, and scraper/validator API expectations belong to the [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and section 10 C4–C10 | C2 and C3 record outcomes; no detection check exists for skipped assertions or unavailable model results | Canonical issues: database skips #2445; C4 #2447; C5 #2448; C6 #2449; C9 #2451 (including integration skips); C10 #2452. [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L198-L211] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md:L293-L299] |
 | One hatch-analysis test imports a nonexistent fixture namespace | Test imports the historical fixture path; the fixture source is under the unit-test tree | C3 records collection errors; no module code correction is included | #327, 2026-10-16. [tests/unit/marine_safety/test_hatch_maloperation_analysis.py:L11-L14] [docs/plans/2026-05-04-issue-327-conftest-marine-safety-fix.md:L9-L17] |
 
 ## 7. Lessons log
 
 | Date | Entry | Lesson | Evidence | Pack change | Shared-log reference |
 | --- | --- | --- | --- | --- | --- |
-| 2026-10-16 | Initial compatibility assessment | Inspect the active import finder before treating a surviving initializer's declarations as the runtime namespace | [src/worldenergydata/_compat.py:L103-L123] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] | C1 and section-6 export mismatch | unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md) |
+| 2026-10-16 | Initial compatibility assessment | Inspect the active import finder before treating a surviving initializer's declarations as the runtime namespace | [src/worldenergydata/_compat.py:L103-L123] [packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/analysis/__init__.py:L9-L56] | C1 and section-6 export mismatch | #2453 |
 | 2026-10-16 | Initial compatibility assessment | Compare discovered files with collection; a green directory run can omit unit tests | [tests/conftest.py:L662-L680] | C3 and explicit-file evidence | #1239 |
 
 ## 8. Ownership
@@ -193,24 +196,44 @@ These are the assessment responsibilities for this pack, not a record of complet
 
 ### Implementation-map audit record
 
-| Audit field | Value |
-| --- | --- |
-| Map repository | `digitalmodel` |
-| Map file and branch | `docs/registry/implementation-map.yaml`, `codex/implmap-work` |
-| Map commit read | `3256bab95f84da3d9fadce8d5dcf8458d66d1eb4` |
-| Data revision named by the map | `270c8759c374b67a7f032953e7fcdb14e0224461` |
-| Package prefix tested | `src/worldenergydata/modules/marine_safety/` |
-| In-package implementation rows | 0 |
-| Module map families and inventory | Empty; 0 families, 0 implementations |
-| Counted families | 0; ranking and signal selection have no members |
-| A8 inventory result | PASS, empty inventory |
-| A8 counted-family grep | NOT_APPLICABLE: no map family has an implementation row in the header package |
-| Further second implementations counted | 0 |
-| Map follow-up | Legacy import dispatch, wildcard export and explicit export, the method families of section 3; unfiled draft 4 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md) |
+Two maps are read. digitalmodel's registry covers only its own repository: the file
+states `repository: digitalmodel`, and its `check_map` in
+`scripts/generate_implementation_map.py` refuses any row whose path is not a file of
+the digitalmodel checkout. A worldenergydata row therefore cannot be entered there
+without a schema change. The three families are enrolled in the package-local
+[implementation-map.json](implementation-map.json) instead, the precedent of the
+drilling and eia_us packages; its `external_map` block records the registry read.
 
-The audit above records a map revision from a separate repository, not an implementation census of the canonical data pipeline. Reproduction: parse that pinned YAML, select families having at least one implementation `path` below the header package, retain every implementation row for those families, and rank by in-package row count with map order as the tie-breaker; the empty selection requires no `search_signals` grep.
+| Audit field | digitalmodel registry | Package-local map |
+| --- | --- | --- |
+| Map file | `docs/registry/implementation-map.yaml` | `src/worldenergydata/modules/marine_safety/docs/implementation-map.json` |
+| Map revision read | main `4094414a8634288620185c959360fd20be7fbbcd`; file last changed at `fec38ad44de6287333ccb3fc18b59d52050fd8f5` | Code revision `b1164d4c5f5a4a505681ca200d24642906396912` (worldenergydata main) |
+| Data revision named by the map | `52ebadcaa8eec498fc66ccaa3e861131a263b416` | `b1164d4c5f5a4a505681ca200d24642906396912` |
+| Package prefix tested | `src/worldenergydata/modules/marine_safety/` | `src/worldenergydata/modules/marine_safety/` and the shared helpers |
+| Families | 0 naming this package | 3: legacy import dispatch, wildcard export, explicit export |
+| Rows | 0 | 10: 5 dispatch rows in `_compat.py` and `modules/__init__.py`, 1 wildcard export row, 4 explicit export rows |
+| Relation of the rows | none | 8 delegates, 2 helpers (`_is_part_of`, `install_redirect`); no independent row |
+| In-package rows | 0 | 5, one module row per package file |
+| Counted families | 0 | 0; every family is `counted: false`, `NOT_EVALUATED` |
+| A8 inventory result | PASS, empty inventory | PASS: 3 families, 10 rows, all delegating helpers |
+| A8 counted-family grep | NOT_APPLICABLE | NOT_APPLICABLE: no row is a second incident algorithm, so no family is counted and no `search_signals` grep is run |
+| Further second implementations counted | 0 | 0 |
 
-Repository-wide discovery for the same interface uses `rg -n --glob '*.py' 'worldenergydata\.modules\.marine_safety|worldenergydata\.marine_safety' src packages scripts tests`; the compatibility files delegate to the canonical modules, and the shared finder and attribute shim implement the dispatch rather than a second incident algorithm. [src/worldenergydata/modules/marine_safety/__init__.py:L1-L1] [src/worldenergydata/_compat.py:L60-L73] [src/worldenergydata/modules/__init__.py:L21-L34]
+The rows are delegating helpers. The five package files define no function or class
+(C0); each is one module row that names its canonical target and, for the four
+explicit files, its declared `__all__`. While the redirect is installed none of the
+five files runs: the finder serves the canonical module under the old name (section
+1). The dispatch rows are the shared finder, loader and attribute shim; they serve
+all 17 moved names and implement no incident calculation.
+`tests/unit/test_marine_safety_compat_map.py` checks that every package file is an
+export row, that every row resolves at its path and symbol, that delegating rows name
+an existing target, that the export lists match each file's `__all__`, and that no
+family is counted.
+
+Reproduction: for the registry, parse the YAML and select families with at least one
+implementation `path` below the header package (none at `4094414a`). For the
+package-local map, read `families[].implementations[]` and count rows by `relation`.
+Repository-wide discovery for the same interface uses `rg -n --glob '*.py' 'worldenergydata\.modules\.marine_safety|worldenergydata\.marine_safety' src packages scripts tests`. [src/worldenergydata/modules/marine_safety/__init__.py:L1-L1] [src/worldenergydata/_compat.py:L60-L73] [src/worldenergydata/modules/__init__.py:L21-L34]
 
 ## 10. Coverage and open items
 
@@ -219,8 +242,8 @@ Repository-wide discovery for the same interface uses `rg -n --glob '*.py' 'worl
 The two compatibility-specific drafts are committed in [ISSUES_DRAFT.md](ISSUES_DRAFT.md); their numbers remain 1 and 4 to preserve existing references. Canonical issue drafts are committed in the canonical
 [ISSUES_DRAFT.md](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/ISSUES_DRAFT.md),
 with per-node evidence in its [BASELINE_RESULTS.md](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/BASELINE_RESULTS.md).
-These are explicit unfiled placeholders, not claims of existing issues; the
-maintainer can file each text without duplicating canonical defects here.
+Both lists were checked against main and filed on 2026-12-19: #2453 and #2454
+for this package, #2445 to #2452 for the canonical one.
 
 All five package Python files were read in full, including the incident-analysis subdirectory; no subordinate compatibility source is excluded from this pack. [src/worldenergydata/modules/marine_safety/__init__.py:L1-L1] [src/worldenergydata/modules/marine_safety/analysis/__init__.py:L1-L36] [src/worldenergydata/modules/marine_safety/analysis/incidents/__init__.py:L1-L14] [src/worldenergydata/modules/marine_safety/importers/__init__.py:L1-L13] [src/worldenergydata/modules/marine_safety/processors/__init__.py:L1-L20]
 
@@ -228,13 +251,13 @@ Supporting sources read: the shared redirect and attribute shim, canonical expor
 
 | Open item | Required resolution | Responsible role | Tracking |
 | --- | --- | --- | --- |
-| U1: maturity and compatibility contract | Reconcile declared versus active exports, define compatibility maturity and document the missing-target diagnostic contract | Module maintainer | unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md) |
-| U2: wider documentation claims | Reconcile discovered documentation with the separate canonical-package assessment; excerpts establish discovery only, not capability or data qualification | Module maintainer | unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md) |
+| U1: maturity and compatibility contract | Closed: exports reconciled, maturity stated as deprecated, error contract defined and tested (section 1, C1, section 6) | Module maintainer | #2453 |
+| U2: wider documentation claims | Reconcile discovered documentation with the separate canonical-package assessment; excerpts establish discovery only, not capability or data qualification | Module maintainer | #2453 |
 | Unit-test collection gap | Restore complete discovery and resolve the historical fixture imports; the old repair issue is closed, not evidence of current coverage | Test maintainer | #1239; #327 |
 | Canonical-package test outcomes | Resolve database/model fixtures, unconditional skips and assertion/API mismatches in the canonical pack; retain this pack's outcome inventory as evidence | Canonical-package test maintainers | [canonical marine-safety pack](../../../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/docs/agent-pack.md) (#1236), section 6 and C4–C10; the canonical issue drafts 1, 3, 4, 5, 7 and 8 |
-| Implementation-map follow-up | Register the three section-3 compatibility method families with in-package rows before counting them in a later A8 audit | Registry maintainer | unfiled draft 4 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md) |
+| Implementation-map follow-up | Package-local enrollment done (section 9); entry in digitalmodel's registry needs a schema that accepts rows from another repository | Registry maintainer | #2454 |
 
-UNVERIFIED: U2 — capability, completeness, worked-example counts and validation claims in the discovered documentation are not accepted as evidence for the compatibility boundary; reconciliation remains unfiled draft 1 in [ISSUES_DRAFT.md](ISSUES_DRAFT.md).
+UNVERIFIED: U2 — capability, completeness, worked-example counts and validation claims in the discovered documentation are not accepted as evidence for the compatibility boundary; reconciliation remains #2453.
 
 ### Discovered documentation
 
@@ -388,140 +411,140 @@ The following records preserve every assertion failure and setup/collection erro
 | Outcome | Node or file | Tracking and pinned test definition |
 | --- | --- | --- |
 | ERROR | `tests/unit/marine_safety/test_hatch_maloperation_analysis.py` | #327. [tests/unit/marine_safety/test_hatch_maloperation_analysis.py:L11-L14] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classify_hatch_maloperation_positive` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L144-L153] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classify_hatch_maloperation_negative` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L155-L164] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_confidence_scores_returned` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L166-L173] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_batch_classification` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L175-L188] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classification_determinism` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L190-L199] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_hatch_not_closed` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L214-L228] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_opening_maloperation` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L230-L244] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_engine_room_access_failure` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L246-L260] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_watertight_door_issue` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L262-L276] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_negative_case_no_hatch_incident` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L278-L286] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_empty_text_handling` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L301-L308] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_none_value_handling` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L310-L318] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_whitespace_only_handling` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L320-L325] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_very_long_text_handling` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L327-L333] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_multilingual_text` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L335-L346] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_special_characters_handling` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L348-L358] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_numeric_only_text` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L360-L365] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_batch_processing_faster_than_individual` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L380-L398] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_classification_within_time_limit` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L400-L410] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_batch_throughput` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L412-L424] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_memory_usage_stability` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L427-L452] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_positive_case_accuracy` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L467-L478] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_negative_case_accuracy` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L480-L491] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_confidence_calibration` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L493-L506] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_f1_score_calculation` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L508-L553] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_concurrent_classification` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L568-L579] |
-| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_error_recovery` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L581-L601] |
-| FAILED | `tests/unit/marine_safety/analysis/test_cause_statistics.py::TestStatisticalSummary::test_print_report` | Canonical pack C10 / its draft 8. [tests/unit/marine_safety/analysis/test_cause_statistics.py:L195-L201] |
-| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_llm_classifier_initialization` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L51-L68] |
-| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_model_loading_with_cache` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L70-L92] |
-| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_fallback_on_model_load_failure` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L94-L118] |
-| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_custom_model_path` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L120-L129] |
-| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_repeated_initialization` | Canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L603-L617] |
-| FAILED | `tests/unit/marine_safety/test_correlation.py::TestIncidentMatcherConfidence::test_find_matches_returns_above_threshold` | Canonical pack C6 / its draft 5. [tests/unit/marine_safety/test_correlation.py:L764-L803] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_success` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L78-L86] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_timeout` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L90-L95] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_connection_error` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L99-L104] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_retry_on_failure` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L108-L120] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_max_retries_exceeded` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L124-L132] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_html` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L135-L143] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_empty_html` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L146-L151] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_malformed_html` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L154-L160] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_scrape_incidents_date_range` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L164-L177] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_download_pdf_success` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L185-L195] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_extract_pdf_text` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L210-L221] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_parse_pdf_metadata` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L224-L239] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_http_500_error` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L247-L255] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_invalid_ssl_certificate` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L259-L264] |
-| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_network_timeout_recovery` | Canonical pack C4 / its draft 3. [tests/unit/marine_safety/test_uscg_scraper.py:L274-L281] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_valid_incident_data` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L25-L42] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_missing_required_fields` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L45-L57] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_casualties_validation` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L60-L72] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_negative_casualties` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L75-L82] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_severity_type_consistency` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L85-L97] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_location_validation` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L100-L116] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_valid_vessel_data` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L123-L137] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_vessel_name_required` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L140-L147] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_gross_tonnage_positive` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L150-L157] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_year_built_range` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L160-L174] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_pollution_environmental_impact` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L181-L196] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_critical_severity_requires_investigation` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L199-L211] |
-| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_vessel_incident_consistency` | Canonical pack C5 / its draft 4. [tests/unit/marine_safety/test_validators.py:L214-L223] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classify_hatch_maloperation_positive` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L144-L153] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classify_hatch_maloperation_negative` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L155-L164] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_confidence_scores_returned` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L166-L173] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_batch_classification` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L175-L188] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestBasicClassification::test_classification_determinism` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L190-L199] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_hatch_not_closed` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L214-L228] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_opening_maloperation` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L230-L244] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_engine_room_access_failure` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L246-L260] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_detect_watertight_door_issue` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L262-L276] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestHatchDetectionPatterns::test_negative_case_no_hatch_incident` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L278-L286] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_empty_text_handling` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L301-L308] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_none_value_handling` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L310-L318] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_whitespace_only_handling` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L320-L325] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_very_long_text_handling` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L327-L333] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_multilingual_text` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L335-L346] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_special_characters_handling` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L348-L358] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestEdgeCases::test_numeric_only_text` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L360-L365] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_batch_processing_faster_than_individual` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L380-L398] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_classification_within_time_limit` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L400-L410] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_batch_throughput` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L412-L424] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestPerformance::test_memory_usage_stability` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L427-L452] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_positive_case_accuracy` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L467-L478] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_negative_case_accuracy` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L480-L491] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_confidence_calibration` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L493-L506] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestClassificationAccuracy::test_f1_score_calculation` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L508-L553] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_concurrent_classification` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L568-L579] |
+| ERROR | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_error_recovery` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L581-L601] |
+| FAILED | `tests/unit/marine_safety/analysis/test_cause_statistics.py::TestStatisticalSummary::test_print_report` | Canonical pack C10 / #2452. [tests/unit/marine_safety/analysis/test_cause_statistics.py:L195-L201] |
+| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_llm_classifier_initialization` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L51-L68] |
+| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_model_loading_with_cache` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L70-L92] |
+| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_fallback_on_model_load_failure` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L94-L118] |
+| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestLLMClassifierInitialization::test_custom_model_path` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L120-L129] |
+| FAILED | `tests/unit/marine_safety/analysis/test_llm_classifier.py::TestRobustness::test_repeated_initialization` | Canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_llm_classifier.py:L603-L617] |
+| FAILED | `tests/unit/marine_safety/test_correlation.py::TestIncidentMatcherConfidence::test_find_matches_returns_above_threshold` | Canonical pack C6 / #2449. [tests/unit/marine_safety/test_correlation.py:L764-L803] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_success` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L78-L86] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_timeout` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L90-L95] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_fetch_page_connection_error` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L99-L104] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_retry_on_failure` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L108-L120] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_max_retries_exceeded` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L124-L132] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_html` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L135-L143] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_empty_html` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L146-L151] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_parse_malformed_html` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L154-L160] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestUSCGScraper::test_scrape_incidents_date_range` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L164-L177] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_download_pdf_success` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L185-L195] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_extract_pdf_text` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L210-L221] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestPDFExtraction::test_parse_pdf_metadata` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L224-L239] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_http_500_error` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L247-L255] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_invalid_ssl_certificate` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L259-L264] |
+| FAILED | `tests/unit/marine_safety/test_uscg_scraper.py::TestErrorHandling::test_network_timeout_recovery` | Canonical pack C4 / #2447. [tests/unit/marine_safety/test_uscg_scraper.py:L274-L281] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_valid_incident_data` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L25-L42] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_missing_required_fields` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L45-L57] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_casualties_validation` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L60-L72] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_negative_casualties` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L75-L82] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_severity_type_consistency` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L85-L97] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestIncidentValidator::test_location_validation` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L100-L116] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_valid_vessel_data` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L123-L137] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_vessel_name_required` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L140-L147] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_gross_tonnage_positive` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L150-L157] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestVesselValidator::test_year_built_range` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L160-L174] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_pollution_environmental_impact` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L181-L196] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_critical_severity_requires_investigation` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L199-L211] |
+| FAILED | `tests/unit/marine_safety/test_validators.py::TestCrossFieldValidation::test_vessel_incident_consistency` | Canonical pack C5 / #2448. [tests/unit/marine_safety/test_validators.py:L214-L223] |
 
 Skip inventory: the initial directory command skips every test in the four model classes listed below; the enabled explicit-file command skips the entire unit model file and every node in the integration file because those files declare unconditional skips. The initial explicit-file command additionally skips the marked memory test; the enabled command attempts it and records its model setup error. [tests/modules/marine_safety/test_models.py:L73-L78] [tests/modules/marine_safety/test_models.py:L231-L235] [tests/modules/marine_safety/test_models.py:L327-L331] [tests/modules/marine_safety/test_models.py:L387-L390] [tests/unit/marine_safety/test_models.py:L9-L14] [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L554-L558] [tests/unit/marine_safety/analysis/test_llm_classifier.py:L426-L442]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_create_incident_minimal`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L81-L97]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_create_incident_minimal`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L81-L97]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_create_incident_full`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L100-L125]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_create_incident_full`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L100-L125]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_incident_date_required`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L128-L139]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_incident_date_required`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L128-L139]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_vessel_relationship`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L142-L157]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_vessel_relationship`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L142-L157]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_latitude_constraint_valid`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L160-L173]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_latitude_constraint_valid`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L160-L173]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_longitude_constraint_valid`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L176-L189]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_longitude_constraint_valid`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L176-L189]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_created_at_auto_generated`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L192-L206]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_created_at_auto_generated`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L192-L206]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_updated_at_auto_updated`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L209-L228]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestMarineIncidentModel::test_updated_at_auto_updated`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L209-L228]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_create_vessel_minimal`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L239-L249]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_create_vessel_minimal`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L239-L249]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_vessel_company_relationship`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L252-L262]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_vessel_company_relationship`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L252-L262]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_vessel_incidents_relationship`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L265-L286]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_vessel_incidents_relationship`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L265-L286]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_imo_number_unique`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L289-L310]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_imo_number_unique`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L289-L310]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_gross_tonnage_positive`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L313-L324]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestVesselModel::test_gross_tonnage_positive`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L313-L324]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_create_company_minimal`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L335-L344]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_create_company_minimal`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L335-L344]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_company_vessels_relationship`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L347-L360]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_company_vessels_relationship`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L347-L360]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_imo_number_unique_company`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L363-L374]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_imo_number_unique_company`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L363-L374]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_company_active_default`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L377-L384]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestCompanyModel::test_company_active_default`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L377-L384]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestEnums::test_incident_type_enum`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L394-L400]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestEnums::test_incident_type_enum`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L394-L400]
 
-- SKIP: `tests/modules/marine_safety/test_models.py::TestEnums::test_severity_level_enum`; canonical pack section 6 / its draft 1. [tests/modules/marine_safety/test_models.py:L403-L408]
+- SKIP: `tests/modules/marine_safety/test_models.py::TestEnums::test_severity_level_enum`; canonical pack section 6 / #2445. [tests/modules/marine_safety/test_models.py:L403-L408]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hatch_analyzer_with_llm_enabled`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L52-L73]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hatch_analyzer_with_llm_enabled`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L52-L73]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hatch_analyzer_llm_vs_regex_comparison`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L75-L102]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hatch_analyzer_llm_vs_regex_comparison`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L75-L102]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hybrid_detection_fallback`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L104-L140]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_hybrid_detection_fallback`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L104-L140]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_llm_confidence_threshold`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L142-L168]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_llm_confidence_threshold`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L142-L168]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_batch_processing_consistency`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L170-L194]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestHatchAnalyzerWithLLM::test_batch_processing_consistency`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L170-L194]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMPerformanceIntegration::test_large_dataset_processing_time`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L226-L242]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMPerformanceIntegration::test_large_dataset_processing_time`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L226-L242]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMPerformanceIntegration::test_memory_efficiency_large_dataset`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L244-L270]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMPerformanceIntegration::test_memory_efficiency_large_dataset`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L244-L270]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_graceful_handling_of_null_narratives`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L301-L317]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_graceful_handling_of_null_narratives`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L301-L317]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_handling_of_malformed_data`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L319-L341]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_handling_of_malformed_data`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L319-L341]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_partial_llm_failure_handling`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L343-L370]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestLLMErrorHandling::test_partial_llm_failure_handling`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L343-L370]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_generate_analysis_report_with_confidence`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L427-L443]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_generate_analysis_report_with_confidence`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L427-L443]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_confidence_distribution_in_report`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L445-L457]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_confidence_distribution_in_report`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L445-L457]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_temporal_analysis_with_llm_results`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L459-L469]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestAnalysisReportGeneration::test_temporal_analysis_with_llm_results`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L459-L469]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_custom_model_configuration`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L492-L503]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_custom_model_configuration`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L492-L503]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_disable_llm_configuration`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L505-L519]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_disable_llm_configuration`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L505-L519]
 
-- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_batch_size_configuration`; canonical pack C9 / its draft 7. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L521-L538]
+- SKIP: `tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py::TestConfigurationOptions::test_batch_size_configuration`; canonical pack C9 / #2451. [tests/unit/marine_safety/analysis/test_hatch_maloperation_integration.py:L521-L538]
 
 ### Discovered test files — canonical-package test outcomes, tracked in the canonical pack
 

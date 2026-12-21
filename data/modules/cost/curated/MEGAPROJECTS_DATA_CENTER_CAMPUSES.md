@@ -1,21 +1,35 @@
 # AI and large data center campuses
 
-The [campus table](megaprojects_data_center_campuses.csv) contains 46 site records and one multi-site investment programme. Twelve records identify IT load explicitly. The [source register](megaprojects_data_center_campuses_sources.csv) links the observations to public releases, filings and secondary reporting.
+The [campus table](megaprojects_data_center_campuses.csv) contains 104 site records in 21 countries and four multi-site programmes. Twenty-two records identify IT load explicitly. The [source register](megaprojects_data_center_campuses_sources.csv) holds 345 source lines: public releases, filings, county and utility records, and secondary reporting.
 
-## 1. Coverage on 16 December 2026
+## 1. Coverage on 17 December 2026
 
-**Table 1. Status at the latest cited milestone**
+**Table 1. Stage at the latest cited milestone**
 
-| Status | Campus records | Programmes |
-|---|---:|---:|
-| announced | 17 | 1 |
-| under_construction | 21 | 0 |
-| partially_operating | 7 | 0 |
-| paused | 1 | 0 |
+| Stage | Campus records | Programmes | Stated capacity, MW (records with a figure) |
+|---|---:|---:|---:|
+| pre_fid | 39 | 4 | 87,110 (30) |
+| sanctioned | 8 | 0 | 19,904 (5) |
+| under_construction | 39 | 0 | 30,229 (32) |
+| partially_operating | 9 | 0 | 8,228 (8) |
+| operating | 3 | 0 | 1,768 (3) |
+| paused | 5 | 0 | 1,932 (3) |
+| cancelled | 1 | 0 | 1,000 (1) |
 
-The series tracks named AI infrastructure announcements and large comparison sites since 2020. It is a public sample. Across 47 records, 40 identify an operator, 34 give MW, 25 report investment, 25 describe power arrangements and 22 give a start or delivery target. An announcement can remain in the table after a target date passes. Check `STATUS_AS_OF` before relying on it.
+Capacity sums mix IT load, facility or grid supply, generation and unstated bases. Read them as an order of magnitude, not an IT total.
 
-Site records can combine buildings or closely grouped campuses when the developer gives only combined numbers. AirTrunk JHB3 and JHB4 share a single disclosed budget and capacity. The Anthropic and Fluidstack programme is excluded from the site export. The two Abilene developments serve different customers. Stargate aliases of Vantage Frontier and Project Jupiter are each counted once.
+Data centers have no formal final investment decision, so the stage follows an evidence test recorded in `STAGE_EVIDENCE`:
+
+- `pre_fid`: announced or proposed, with no binding owner commitment. MoU, letter of intent, land option, rezoning, power request or incentive vote; also a campus whose only works are on its power plant or site.
+- `sanctioned`: a binding commitment (signed long-term lease, financing closed, contractor award or definitive owner decision) before construction of the data halls is reported.
+- `under_construction`: groundbreaking or building works on the data center reported by the owner, a utility, a county or reliable press.
+- `partially_operating`, `operating`, `paused`, `cancelled`.
+
+`VERIFIED` is `true` only when every figure in the row has at least one opened source that holds it. No row is `false` on 19 December 2026. Ten were `false` on 17 December: five now have an opened source for every figure, and for five the figure that no opened source held was withdrawn (blanked, or removed from `NOTES`). A withdrawn figure is not a confirmed one. Coordinates are for the named town, county seat or nearest town (`LOCATION_PRECISION`), taken from the US Census Bureau Gazetteer or the town's Wikipedia page (`COORD_SOURCE`); they do not locate the site. Programmes have no coordinates.
+
+The series tracks named AI infrastructure announcements and large comparison sites since 2020. It is a public sample. An announcement can remain in the table after a target date passes. Check `STATUS_AS_OF` before relying on it.
+
+Site records can combine buildings or closely grouped campuses when the developer gives only combined numbers. AirTrunk JHB3 and JHB4 share a single disclosed budget and capacity. The Anthropic and Fluidstack programme is excluded from the site export. The two Abilene developments serve different customers. Stargate aliases of Vantage Frontier and Project Jupiter are each counted once. The 1 GW Stargate UAE cluster sits inside the 5 GW UAE-US AI Campus row and is not counted separately. Terafab (Tesla, SpaceX and Intel) is a chip fab, not a data center, and is not in the table.
 
 ## 2. Schema and interpretation
 
@@ -32,7 +46,11 @@ Site records can combine buildings or closely grouped campuses when the develope
 | `ANNOUNCED_CAPEX_MM`, `CAPEX_CURRENCY`, `CAPEX_MONEY_YEAR` | Investment in millions of nominal reporting currency and reporting year. Revised announcements can replace earlier amounts. |
 | `CAPEX_SCOPE`, `CAPEX_IS_ESTIMATE` | Inclusions and caveats. Estimates include bounds, rounded amounts, sums, third-party figures and summaries. Keep lease revenue, bond limits and financing out of construction costs. |
 | `ANNOUNCEMENT_DATE`, `STARTUP_EXPECTED` | Public announcement or milestone used for the record, and forecast initial service or delivery. Notes distinguish subsequent phases and whole-campus completion. Keep year precision where necessary. |
-| `STATUS`, `STATUS_AS_OF`, `NOTES` | The schema also allows `operating` and `cancelled`. Month or date of the status evidence and project qualifications. |
+| `STATUS`, `STATUS_AS_OF`, `STAGE_EVIDENCE`, `NOTES` | Stage (Section 1), month or date of the stage evidence, the evidence event itself, and project qualifications. |
+| `BUILDER` | General contractor, EPC or construction manager where public, with its role. Blank when not public. |
+| `CAPEX_INCLUDES_IT` | `true` when the stated investment includes the IT equipment (accelerators, servers), `false` when the source says it does not, blank when the source does not say. |
+| `LATITUDE`, `LONGITUDE`, `LOCATION_PRECISION`, `COORD_SOURCE` | Approximate map point for the named town, county or region, its precision and where it came from. |
+| `VERIFIED` | `true` when every figure in the row has an opened source that holds it. |
 | `COST_PER_MW_MM` | Announced millions divided by reported MW, rounded to two decimals. Missing inputs leave a blank. |
 
 Before comparing cost per MW, align currency, year, load definition and scope. A total including accelerators or several years of grid spending can dominate a construction comparison. Contracted delivery can differ from installed capacity. Applied Digital reports contracted critical IT load and lease revenues separately [1].
@@ -41,7 +59,7 @@ Before comparing cost per MW, align currency, year, load definition and scope. A
 
 The review separated the Microsoft and Stargate sites in Abilene and recovered the earlier expansion announcement. It corrected El Paso to the joint venture development budget [2], the Susquehanna supply ceiling to 1,920 MW [3], and the AirTrunk announcement to April 2026. Milam County has a site-specific 1.2 GW lease and an identified operator [4]. The combined Lordstown and Milam announcement is excluded from individual MW values.
 
-Recheck the operator release, utility agreement and relevant annual filing at groundbreaking, first service, expansion or cancellation. Preserve the stable ID and update status and evidence together. Leave undisclosed fields blank. In the source register, give publisher, URL, publication date if known, access date, supported input names separated by semicolons, optional quotation and `ACCESS_RESULT`. Of 81 citations, 15 were unavailable during review. An opened page can still leave particular figures unresolved.
+Recheck the operator release, utility agreement and relevant annual filing at groundbreaking, first service, expansion or cancellation. Preserve the stable ID and update status and evidence together. Leave undisclosed fields blank. In the source register, give publisher, URL, publication date if known, access date, supported input names separated by semicolons, optional quotation and `ACCESS_RESULT`. Of 345 source lines, 17 were unavailable on 19 December 2026. On 17 December, 25 of 336 were unavailable; eight opened on the retry and the rest were refused again (403, 429) or returned another page, and none was worked around. Fifteen headline figures were rechecked by a second, independent reader on the same day; the corrections are in the stage evidence and notes. An opened page can still leave particular figures unresolved.
 
 The [loader and schema](../../../../packages/worldenergydata-cost/src/worldenergydata/cost/megaprojects.py) validate both tables. Run from the repository root with the cost package available.
 
@@ -51,7 +69,13 @@ python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
 python scripts/cost/export_megaprojects.py /tmp/megaprojects
 ```
 
-Use `data_center_campuses.csv` for site figures and `source_review.csv` to locate inaccessible citations by record and field. See the [LNG table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md) for the other exports.
+Use `data_center_campuses.csv` for site figures, `data_center_map.csv` for the map points (largest first), `data_center_stages.csv` for the stage totals and `source_review.csv` to locate inaccessible citations by record and field. See the [LNG table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md) for the other exports.
+
+## 3a. Capacity basis, 19 December 2026
+
+Four campuses changed basis, each on a quoted page that was re-read as plain text on 19 December. Crusoe Abilene (Microsoft) is 672 MW IT, as two buildings of 336 MW critical IT each; the 900 MW site figure is not stated as IT. Stargate Michigan is 1,383 MW facility: the Michigan Public Service Commission release of 18 December 2025 (case U-21990) names the 1,383 MW data center in Saline Township as the load DTE contracts to serve. Meta El Paso is 1,000 MW facility: Utility Dive reports Meta says it will consume 1 GW of electricity at peak. Tesla Cortex lost its `IT` label because the source says training compute and never IT load. Campuses with a stated IT load stay at 22 (one added, one removed), so the aim of more than 22 is not met. Of the 23 cost-per-MW rows in US dollars, 11 now have no basis (13 before). The published cost comparison keeps 19 rows (US dollars, one campus, capex not including IT, four rows left out as not comparable, from the reference-class code in the digitalmodel repository); of those, 9 have no basis (11 before). Most operator pages give a bare "capacity" or "gigawatt" and no basis; those stay `unspecified`.
+
+Separate evidence, not model inputs: compute rental prices and data center leases ([ai_compute_contracts.csv](ai_compute_contracts.csv), [sources](ai_compute_contracts_sources.csv)); rack prices by chip generation ([ai_it_equipment_prices.csv](ai_it_equipment_prices.csv), [sources](ai_it_equipment_prices_sources.csv)); and 2026 lead times ([ai_data_center_lead_times.csv](ai_data_center_lead_times.csv), [sources](ai_data_center_lead_times_sources.csv)). Each source line has the URL, publisher, date, date read (19 December 2026), a quote that was checked against the page text, and the licence or terms (none stated on any page).
 
 ## 4. References
 

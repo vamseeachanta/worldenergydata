@@ -21,6 +21,55 @@ class ProductionProcessingError(Exception):
     pass
 
 
+VOLUME_COLUMNS = ("OIL_VOLUME", "WATER_VOLUME", "GAS_VOLUME")
+
+
+def numeric_volumes(df: pd.DataFrame, error: type[Exception]) -> None:
+    """Convert text volume columns to numbers in place, or raise.
+
+    A text column summed by ``groupby`` concatenates ("1,234" + "5" gives
+    "1,2345") or raises a bare TypeError. The source documents no thousands
+    separator, so "1,234" is refused with the other unparseable values.
+    """
+    for column in VOLUME_COLUMNS:
+        if column not in df.columns or pd.api.types.is_numeric_dtype(df[column]):
+            continue
+        parsed = pd.to_numeric(df[column], errors="coerce")
+        bad = parsed.isna() & df[column].notna()
+        if bad.any():
+            raise error(
+                f"{column} is not a number in {int(bad.sum())} row(s), first "
+                f"{df[column][bad].iloc[0]!r} at index {bad.idxmax()!r}; text and "
+                "thousands separators are not parsed"
+            )
+        df[column] = parsed
+
+
+def checked_keys(
+    df: pd.DataFrame, by: str, date_col: str, error: type[Exception]
+) -> pd.Series:
+    """Parsed ``date_col``; raise where ``groupby`` would drop a row.
+
+    ``groupby`` leaves out rows whose key or date is missing, so their volume
+    falls out of every total without a message.
+    """
+    if by not in df.columns:
+        raise error(f"Missing grouping column: {by!r}")
+    try:
+        dates = pd.to_datetime(df[date_col])
+    except (ValueError, TypeError) as exc:
+        raise error(f"{date_col} holds an unreadable date: {exc}") from exc
+    for column, missing in ((by, df[by].isna()), (date_col, dates.isna())):
+        if missing.any():
+            oil = df.loc[missing, "OIL_VOLUME"].sum() if "OIL_VOLUME" in df else 0
+            raise error(
+                f"{column} is missing in {int(missing.sum())} row(s) holding "
+                f"{oil:g} bbl of OIL_VOLUME, first at index {missing.idxmax()!r}; "
+                "a grouped total would drop them"
+            )
+    return dates
+
+
 class ProductionProcessor:
     """
     Processes production data for FDAS financial analysis.
@@ -56,6 +105,17 @@ class ProductionProcessor:
 
         if missing:
             raise ProductionProcessingError(f"Missing required columns: {missing}")
+        # groupby sums and means skip a NaN volume, so a missing month counted
+        # as zero production in every total, cumulative and cash flow.
+        for column in ("OIL_VOLUME", "WATER_VOLUME", "GAS_VOLUME"):
+            if column in self.production_df.columns:
+                blank = self.production_df[column].isna()
+                if blank.any():
+                    raise ProductionProcessingError(
+                        f"{column} is missing in {int(blank.sum())} row(s), first at "
+                        f"index {blank.idxmax()!r}; a missing volume is not zero"
+                    )
+        numeric_volumes(self.production_df, ProductionProcessingError)
 
     def aggregate_monthly(
         self, by: str = "API_WELL_NUMBER", date_col: str = "PROD_DATE"
@@ -77,7 +137,7 @@ class ProductionProcessor:
         df = self.production_df.copy()
 
         # Convert to datetime and extract year-month
-        df[date_col] = pd.to_datetime(df[date_col])
+        df[date_col] = checked_keys(df, by, date_col, ProductionProcessingError)
         df["YEAR_MONTH"] = df[date_col].dt.to_period("M")
 
         # Aggregate by grouping column and month
@@ -122,7 +182,7 @@ class ProductionProcessor:
         df = self.production_df.copy()
 
         # Convert date
-        df["PROD_DATE"] = pd.to_datetime(df["PROD_DATE"])
+        df["PROD_DATE"] = checked_keys(df, by, "PROD_DATE", ProductionProcessingError)
 
         # Filter to significant production
         df = df[df["OIL_VOLUME"] >= threshold_bbl]
@@ -182,7 +242,7 @@ class ProductionProcessor:
             >>> summary = proc.generate_production_summary(by='DEV_NAME')
         """
         df = self.production_df.copy()
-        df["PROD_DATE"] = pd.to_datetime(df["PROD_DATE"])
+        df["PROD_DATE"] = checked_keys(df, by, "PROD_DATE", ProductionProcessingError)
 
         summary = (
             df.groupby(by)

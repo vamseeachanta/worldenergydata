@@ -233,3 +233,116 @@ def test_staged_hashes_cannot_be_edited_by_renderer(tmp_path):
 
     result = build_artifacts({}, ["report"], render, staging_parent=tmp_path)
     assert result.sha256["report"] == ABC_SHA256
+
+
+def _snapshot(tmp_path, outputs):
+    source = tmp_path / "source.dat"
+    source.write_bytes(b"abc")
+
+    def render(inputs, stage):
+        for identity, data in outputs.items():
+            stage.write(identity, data)
+
+    return build_artifacts({"source": source}, tuple(outputs), render)
+
+
+def test_publish_writes_validated_bytes_and_keeps_mode(tmp_path):
+    from worldenergydata.common.artifact_snapshot import publish_artifacts
+
+    out = tmp_path / "out"
+    out.mkdir()
+    existing = out / "a.txt"
+    existing.write_bytes(b"old")
+    existing.chmod(0o644)
+    snapshot = _snapshot(tmp_path, {"a": b"new a", "b": b"new b"})
+
+    publish_artifacts(snapshot, {"a": existing, "b": out / "sub" / "b.txt"})
+
+    assert existing.read_bytes() == b"new a"
+    assert (out / "sub" / "b.txt").read_bytes() == b"new b"
+    assert existing.stat().st_mode & 0o777 == 0o644
+    assert sorted(p.name for p in out.iterdir()) == ["a.txt", "sub"]
+
+
+def test_publish_failure_restores_every_canonical_file(tmp_path, monkeypatch):
+    from worldenergydata.common import artifact_snapshot
+    from worldenergydata.common.artifact_snapshot import publish_artifacts
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "a.txt").write_bytes(b"old a")
+    snapshot = _snapshot(tmp_path, {"a": b"new a", "b": b"new b"})
+    real_replace = os.replace
+    calls = []
+
+    def fail_second(source, target):
+        calls.append(target)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real_replace(source, target)
+
+    monkeypatch.setattr(artifact_snapshot.os, "replace", fail_second)
+    with pytest.raises(OSError, match="disk full"):
+        publish_artifacts(snapshot, {"a": out / "a.txt", "b": out / "b.txt"})
+
+    assert (out / "a.txt").read_bytes() == b"old a"
+    assert not (out / "b.txt").exists()
+    assert sorted(p.name for p in out.iterdir()) == ["a.txt"]
+
+
+def test_publish_requires_exactly_the_snapshot_outputs(tmp_path):
+    from worldenergydata.common.artifact_snapshot import publish_artifacts
+
+    snapshot = _snapshot(tmp_path, {"a": b"x", "b": b"y"})
+    with pytest.raises(ValueError, match="exactly"):
+        publish_artifacts(snapshot, {"a": tmp_path / "a"})
+    with pytest.raises(ValueError, match="distinct"):
+        publish_artifacts(snapshot, {"a": tmp_path / "same", "b": tmp_path / "same"})
+
+
+def test_publish_refuses_two_spellings_of_one_path(tmp_path):
+    from worldenergydata.common.artifact_snapshot import publish_artifacts
+
+    (tmp_path / "out").mkdir()
+    snapshot = _snapshot(tmp_path, {"a": b"x", "b": b"y"})
+    with pytest.raises(ValueError, match="distinct"):
+        publish_artifacts(
+            snapshot,
+            {"a": tmp_path / "out" / "r", "b": tmp_path / "out" / ".." / "out" / "r"},
+        )
+    assert not (tmp_path / "out" / "r").exists()
+
+
+def test_failed_rollback_keeps_the_unrestored_backup(tmp_path, monkeypatch):
+    from worldenergydata.common import artifact_snapshot
+    from worldenergydata.common.artifact_snapshot import (
+        PublicationRollbackError,
+        publish_artifacts,
+    )
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "a.txt").write_bytes(b"old a")
+    (out / "b.txt").write_bytes(b"old b")
+    (out / "c.txt").write_bytes(b"old c")
+    snapshot = _snapshot(tmp_path, {"a": b"new a", "b": b"new b", "c": b"new c"})
+    real_replace = os.replace
+    calls = []
+
+    def flaky(source, target):
+        calls.append(target)
+        # Calls 1-2 publish a and b; call 3 (c) fails; call 4 restores b and
+        # fails; call 5 restores a.
+        if len(calls) in (3, 4):
+            raise OSError("disk full")
+        return real_replace(source, target)
+
+    monkeypatch.setattr(artifact_snapshot.os, "replace", flaky)
+    with pytest.raises(PublicationRollbackError) as caught:
+        publish_artifacts(snapshot, {k: out / f"{k}.txt" for k in ("a", "b", "c")})
+
+    assert (out / "a.txt").read_bytes() == b"old a"
+    assert (out / "c.txt").read_bytes() == b"old c"
+    assert (out / "b.txt").read_bytes() == b"new b"
+    assert set(caught.value.backups) == {"b"}
+    assert caught.value.backups["b"].read_bytes() == b"old b"

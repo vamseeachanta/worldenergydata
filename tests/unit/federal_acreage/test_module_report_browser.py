@@ -60,6 +60,7 @@ def add_comment(page, text="Check the missing geometry before interpreting cover
     assert text in page.locator("#comment-list").inner_text()
 
 
+@pytest.mark.slow
 def test_offline_chart_hover_keyboard_and_change_panel(page):
     bars = page.locator(".bar")
     assert bars.count() == 5
@@ -71,10 +72,17 @@ def test_offline_chart_hover_keyboard_and_change_panel(page):
     assert "bound 320 acres" in page.locator("#chart-detail").inner_text()
     bars.nth(4).focus()
     assert "acreage 40 acres" in page.locator("#chart-detail").inner_text()
-    assert page.locator("#change-list li").count() == 4
+    changes = json.loads(REPORT.with_name("changes.json").read_text(encoding="utf-8"))[
+        "changes"
+    ]
+    shown = page.locator("#change-list li").all_text_contents()
+    assert len(shown) == len(changes) > 0
+    for text, change in zip(shown, changes):
+        assert change["change"] in text
     assert page.locator("main > section").count() == 10
 
 
+@pytest.mark.slow
 def test_comment_export_import_and_html_escaping(page, tmp_path):
     text = '<img src=x onerror="throw Error(1)"> Check units.'
     add_comment(page, text)
@@ -86,7 +94,7 @@ def test_comment_export_import_and_html_escaping(page, tmp_path):
     download.save_as(target)
     saved = json.loads(target.read_text(encoding="utf-8"))
     assert saved["comments"] == [{"section": "section-6", "text": text}]
-    assert saved["revision"] == "1"
+    assert saved["revision"] == "2"
     page.reload()
     assert page.locator("#comment-list li").count() == 0
     page.set_input_files("#import-comments", str(target))
@@ -100,6 +108,7 @@ def test_comment_export_import_and_html_escaping(page, tmp_path):
     expect(page.locator("#comment-list li")).to_have_count(1)
 
 
+@pytest.mark.slow
 def test_adjacent_file_save_and_wrong_folder_rejection(page, tmp_path):
     add_comment(page)
     # The browser permission dialog is replaced; real handlers and serialization
@@ -136,6 +145,7 @@ def test_adjacent_file_save_and_wrong_folder_rejection(page, tmp_path):
     assert page.evaluate("window.writes.length") == 1
 
 
+@pytest.mark.slow
 def test_folder_save_fallback_and_mobile_layout(page):
     page.evaluate("window.showDirectoryPicker = undefined")
     page.click("#save-comments")

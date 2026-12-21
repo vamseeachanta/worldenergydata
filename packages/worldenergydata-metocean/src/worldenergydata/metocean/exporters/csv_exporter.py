@@ -8,6 +8,7 @@ Exports metocean observations to CSV format with configurable columns.
 """
 
 import csv
+import math
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +21,8 @@ from worldenergydata.metocean.processors.data_harmonizer import (
 )
 
 logger = get_logger(__name__)
+
+NOT_EVALUATED = "NOT_EVALUATED"
 
 
 class CSVExporter:
@@ -206,19 +209,24 @@ class CSVExporter:
             row: Dict[str, Any] = {"group": group_key, "count": len(group_obs)}
 
             for field in numeric_fields:
+                # None and NaN are missing. ``<field>_n`` states how many of the
+                # group's ``count`` observations the statistics cover; a field
+                # without values reads NOT_EVALUATED, not a blank cell or 'nan'.
                 values = [
-                    getattr(obs, field)
+                    value
                     for obs in group_obs
-                    if getattr(obs, field) is not None
+                    if (value := getattr(obs, field)) is not None
+                    and not (isinstance(value, float) and math.isnan(value))
                 ]
+                row[f"{field}_n"] = len(values)
                 if values:
                     row[f"{field}_mean"] = sum(values) / len(values)
                     row[f"{field}_min"] = min(values)
                     row[f"{field}_max"] = max(values)
                 else:
-                    row[f"{field}_mean"] = None
-                    row[f"{field}_min"] = None
-                    row[f"{field}_max"] = None
+                    row[f"{field}_mean"] = NOT_EVALUATED
+                    row[f"{field}_min"] = NOT_EVALUATED
+                    row[f"{field}_max"] = NOT_EVALUATED
 
             summary_rows.append(row)
 

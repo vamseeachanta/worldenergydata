@@ -1,15 +1,16 @@
 # ABOUTME: Link-graph gate (issue #850) — builds the public site in-process to a
 # ABOUTME: tmp dir, then asserts existence, resolution, exact trails, reachability.
 
-import csv
 import importlib.util
 import json
 import posixpath
 import re
-from collections import deque
+from collections import defaultdict, deque
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -71,6 +72,14 @@ def scoped_pages():
                     "slot": w["slot"],
                     "field_name": WELLS["fields"][w["field_id"]]["display_name"],
                 },
+            )
+        )
+    for fid, field in WELLS["fields"].items():
+        pages.append(
+            (
+                f"lifecycle/wells/{fid}_wells.html",
+                "field_wells",
+                {"field_id": fid, "field_name": field["display_name"]},
             )
         )
     for s in STAGES:
@@ -411,6 +420,95 @@ def test_landman_lease_panel(public):
                 "gwi_pct"
             ]
             assert row["operator_of_record_history"]
+
+
+@pytest.mark.parametrize("fid", ["anchor", "cascade_chinook", "jack_st_malo"])
+def test_published_onepagers_withhold_disputed_splits(public, fid):
+    page = (public / f"field-atlas/onepagers/field-{fid}.html").read_text()
+    assert "NOT_EVALUATED — field allocation not verified" in page
+    assert " &middot; WI " not in page
+    assert "Operator WI" not in page
+    assert "older" not in page
+    assert ">UNIT</td>" in page
+
+
+def test_onepager_does_not_restore_explicitly_withheld_split(public):
+    spec = importlib.util.spec_from_file_location(
+        "onepager_withholding", REPO / "scripts/capabilities/build_field_onepagers.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    field = deepcopy(_explorer(public)["fields"]["anchor"])
+    field["workingInterest"] = [{"name": "Unverified holder", "wi": 100}]
+    assert field["landman"]["working_interest"] == []
+    page = module.render_field_html("anchor", field)
+    assert "Unverified holder" not in page
+    assert "NOT_EVALUATED — field allocation not verified" in page
+
+
+# Explicit company-group aliases for the stored extract; unknown entities stay
+# distinct so a new or renamed holder cannot silently inherit another interest.
+_LEASE_PARENT = {
+    "Chevron U.S.A. Inc.": "Chevron",
+    "Equinor US Offshore EP LLC": "Equinor",
+    "ME Bigfoot, LLC": "Marubeni Oil & Gas",
+    "Exxon Mobil Corporation": "ExxonMobil",
+    "BP Exploration & Production Inc.": "BP",
+    "Shell Offshore Inc.": "Shell",
+    "Beacon II Exploration LLC": "Beacon Offshore Energy",
+    "Beacon Offshore Energy Development LLC": "Beacon Offshore Energy",
+    "ShenHai, LLC": "Navitas Petroleum",
+    "HEQ Blue Ridge, LLC": "HEQ Deepwater (Quantum Energy Partners)",
+}
+
+
+def _assert_split_matches_each_lease(field):
+    split = field["landman"]["working_interest"]
+    assert split, "An evaluated field must display a split"
+    expected = {owner["name"]: owner["wi"] for owner in split}
+    assert len(expected) == len(split)
+    leases = field["landman"]["leases"]
+    assert leases
+    for lease in leases:
+        grouped = defaultdict(float)
+        for owner in lease["current_owners"]:
+            name = _LEASE_PARENT.get(owner["owner_name"], owner["owner_name"])
+            grouped[name] += owner["ASSIGNMENT_PCT"]
+        assert dict(grouped) == pytest.approx(expected, abs=0.01, rel=0), lease[
+            "lease_num"
+        ]
+
+
+@pytest.mark.parametrize("fid", sorted(NAMES))
+def test_displayed_field_split_matches_each_lease(public, fid):
+    field = _explorer(public)["fields"][fid]
+    config = yaml.safe_load(
+        (REPO / f"config/analysis/lower_tertiary/fields/{fid}.yml").read_text()
+    )["field"]
+    if config.get("working_interest_status") in ("contradicted", "unverified"):
+        assert field["landman"]["working_interest"] == []
+        assert field["workingInterest"] == []
+    else:
+        _assert_split_matches_each_lease(field)
+
+
+@pytest.mark.parametrize("change", ["field-share", "second-lease", "holder-name"])
+def test_split_comparison_detects_unflagged_drift(public, change):
+    fields = _explorer(public)["fields"]
+    field = deepcopy(fields["big_foot" if change != "second-lease" else "kaskida"])
+    if change == "field-share":
+        # Keep the total unchanged: a total-only assertion cannot detect this.
+        split = field["landman"]["working_interest"]
+        split[0]["wi"] += 0.1
+        split[1]["wi"] -= 0.1
+    elif change == "second-lease":
+        field["landman"]["leases"][1]["current_owners"][0]["ASSIGNMENT_PCT"] -= 0.1
+    else:
+        field["landman"]["leases"][0]["current_owners"][0][
+            "owner_name"
+        ] = "Unknown holder"
+    with pytest.raises(AssertionError):
+        _assert_split_matches_each_lease(field)
 
 
 def test_every_well_has_a_page(public):

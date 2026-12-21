@@ -1,36 +1,47 @@
 # USWTDB offline turbine geometry
 
-`worldenergydata.wind.load_uswtdb_csv` reads local CSV bytes using the retained
-USWTDB release 3.2 contract, dated **14 October 2020**. This is a six-year-old
-snapshot as of November 2026, not a current inventory. It provides reported
-turbine geometry and location, without structural design qualification.
+The repo holds USWTDB **release 9.1, dated 28 September 2026**, with 77,839
+turbines. It replaced release 3.2 (14 October 2020, 65,548 turbines) on
+18 December 2026. The readers are in `worldenergydata.wind.uswtdb`. They provide
+reported turbine geometry and location, without structural design qualification.
+
+## Refresh
+
+```bash
+uv run python scripts/wind/refresh_uswtdb.py
+```
+
+The script downloads the current CSV archive, checks every record, and writes
+`uswtdbCSV.zip` and `uswtdb_source.json` (address, release, retrieval time and
+digests). A file that fails a check, or an older release, changes nothing.
+USGS publishes about every three months.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-11-22 | Define offline ingestion and validation for the retained release. |
+| 2 | 2026-12-18 | Move the CSV to release 9.1, read the release from the archive and add the refresh script. |
+| 3 | 2026-12-19 | Delete the release 3.2 map layers and codebook (#2347); take column meanings from the 9.1 metadata and build map layers from the CSV. |
 
 ## Retained source basis
 
-The inputs are already retained under `data/modules/wind/`. No source records
-are added by this change; test records are synthetic. No live service or
-redistribution terms have been verified. The codebook supplies the field types,
-units and non-missing counts; the CSV represents missing optional values with
-empty cells. The supported columns' observed non-empty counts match the
-codebook. No numeric sentinel meaning is inferred.
+The inputs are retained under `data/modules/wind/`. The metadata file inside the
+9.1 archive, `uswtdb_V9_1_20260928.xml`, gives use constraints as "None" and is
+the codebook: it defines all 28 columns and their units. Missing optional values
+are empty cells. No numeric sentinel meaning is inferred; release 9.1 has no
+negative measurement.
 
 | Input | SHA-256 |
 | --- | --- |
-| `uswtdbCSV.zip` | `e9c86fa246d4e86f84cba153aa596927e1598b6c2e1017e57cc70ad58bacc57a` |
-| CSV member `uswtdb_v3_2_20201014.csv` | `4f0c6f6956001aaa81a958dd141d3ead7ef6d28361a4511449a855531384961c` |
-| `uswtdb_v3_2_20201014_codebook.xlsx` | `72c37d22798d2041342f81248cf6e2014db81ea846d6df33428a9309a655b65e` |
+| `uswtdbCSV.zip` | `aabd87ee12357819d40128282b43edef3b8c6f2a6df06fe4b7e882b72c04bee6` |
+| CSV member `uswtdb_V9_1_20260928.csv` | `a77c72ca94e3882bd6995d6bb5a933c3f39b776b4afb127d2cd9ca591964c0ac` |
 
 ## Supported schema
 
 All headers below must occur exactly once. Their order may vary; additional
 columns are accepted but not exposed. Field names and units remain those of the
-codebook; no unit conversion or geometry inference occurs.
+9.1 metadata; no unit conversion or geometry inference occurs.
 
 | Field | Returned type | Meaning and unit | Empty cell |
 | --- | --- | --- | --- |
@@ -60,27 +71,45 @@ placeholder strings and negative sentinels are not treated as missing.
 
 ```python
 from pathlib import Path
-from zipfile import ZipFile
 
-from worldenergydata.wind import load_uswtdb_csv
+from worldenergydata.wind.uswtdb import load_uswtdb_archive
 
-with ZipFile(Path("data/modules/wind/uswtdbCSV.zip")) as archive:
-    data = load_uswtdb_csv(archive.read("uswtdb_v3_2_20201014.csv"))
+data = load_uswtdb_archive(Path("data/modules/wind/uswtdbCSV.zip").read_bytes())
 print(data.release, len(data.turbines), data.source_sha256)
 ```
 
-The retained CSV reads as **65,548 records**. The result contains immutable
-records in source order, the declared release contract and the SHA-256 of the
-exact supplied bytes (including a UTF-8 BOM if present). The release is a parser
-contract label, not automatic input-version detection or digest authentication;
-compare the digest above when reading the retained source.
+The retained CSV reads as **77,839 records**. The result contains immutable
+records in source order, the release and the SHA-256 of the exact CSV bytes
+(including a UTF-8 BOM if present). `load_uswtdb_archive` takes the release from
+the CSV's file name. `load_uswtdb_csv` reads bare CSV bytes and labels them with
+the release you pass, by default the retained one. Neither checks a digest;
+compare the one above when reading the retained source.
 
 Invalid UTF-8, missing or duplicate headers, inconsistent row widths, blank
 records, duplicate `case_id` values and invalid numeric values raise `ValueError`.
 Row errors identify the physical CSV line and affected field without echoing
 source values. No partial dataset is returned. Empty datasets are rejected.
 
-Live API access, dataset refresh, GIS exports, foundation and material
+## Map layer
+
+The release 3.2 GeoJSON and shapefile layers were deleted on 19 December 2026:
+they were six years behind the CSV and no code read them. Build a current layer
+from the CSV when one is needed, and do not commit the output:
+
+```bash
+uv run python scripts/wind/build_uswtdb_geojson.py turbines.geojson
+```
+
+The script reads the retained archive (or `--archive`) with the loader above,
+so a failed check writes nothing. Each turbine is a Point feature with
+`case_id` as its id and the other supported fields as properties; the
+collection carries the release and the CSV digest. Coordinates stay NAD83 as
+published, about a metre from the WGS 84 that GeoJSON assumes. Only the
+supported fields are included.
+
+## Limits
+
+Live API access, shapefile export, foundation and material
 properties, confidence filtering and structural qualification remain outside
 this reader. Other source fields, including confidence flags, are not exposed.
 The broader structural-data request remains open in #2.

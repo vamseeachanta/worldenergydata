@@ -190,8 +190,8 @@ class MetricsCache:
     def flush(self) -> None:
         """Clear all cache entries."""
         with self._lock:
-            self._cache.clear()
             self._stats["invalidations"] += len(self._cache)
+            self._cache.clear()
 
     def generate_key(self, *args, **kwargs) -> str:
         """

@@ -123,6 +123,8 @@ class TestFieldProductionAggregator:
 
         assert aggregator.get_field_summary(agg, "FIELD_A") == {
             "total_oil_bbl": 0.0,
+            "oil_months_reported": 1,
+            "oil_months_missing": 0,
             "avg_daily_rate": 0.0,
             "max_water_cut": 0.0,
             "total_months": 1,
@@ -148,6 +150,8 @@ class TestFieldProductionAggregator:
 
         assert aggregator.get_field_summary(agg, "FIELD_A") == {
             "total_oil_bbl": 12.0,
+            "oil_months_reported": 2,
+            "oil_months_missing": 0,
             "avg_daily_rate": 3.0,
             "max_water_cut": 0.5,
             "total_months": 2,

@@ -687,6 +687,36 @@ class WellProcessor:
 
         return [r for r in data if r.get("well_type", "").lower() in normalized_types]
 
+    def filter_by_district(
+        self,
+        data: Union[pd.DataFrame, List[Dict[str, Any]]],
+        districts: List[str],
+    ) -> Union[pd.DataFrame, List[Dict[str, Any]]]:
+        """
+        Filter processed wells by district.
+
+        Args:
+            data: Well data from :meth:`process`
+            districts: Districts to include, in any form the validator accepts
+
+        Returns:
+            Filtered data; a well without a district is left out
+
+        Raises:
+            ValueError: If a requested district does not exist
+        """
+        wanted = {d: self.validator.normalize_district(str(d)) for d in districts}
+        unknown = [d for d, code in wanted.items() if code is None]
+        if unknown:
+            raise ValueError(f"Unknown Texas district: {unknown}")
+
+        if isinstance(data, pd.DataFrame):
+            if "district" not in data.columns:
+                return data.iloc[0:0].copy()
+            return data[data["district"].isin(wanted.values())].copy()
+
+        return [r for r in data if r.get("district") in wanted.values()]
+
     def filter_sidetracks(
         self,
         data: Union[pd.DataFrame, List[Dict[str, Any]]],
@@ -725,7 +755,8 @@ class WellProcessor:
             data: Well data
 
         Returns:
-            DataFrame with district summaries
+            DataFrame with district summaries. A column is empty when the data
+            has nothing to work it out from.
         """
         if isinstance(data, list):
             df = pd.DataFrame(data)
@@ -735,28 +766,35 @@ class WellProcessor:
         if df.empty or "district" not in df.columns:
             return pd.DataFrame()
 
+        # Records, unlike tables, arrive without the horizontal flag.
+        if "is_horizontal" not in df.columns and (
+            {"wellbore_profile", "well_type_code"} & set(df.columns)
+        ):
+            df["is_horizontal"] = self._detect_horizontal_wells(df)
+        needs = {
+            "active_wells": "well_status",
+            "plugged_wells": "well_status",
+            "horizontal_wells": "is_horizontal",
+            "sidetrack_wells": "is_sidetrack",
+            "avg_depth": "total_depth",
+        }
+        absent = [name for name, column in needs.items() if column not in df.columns]
+        df = df.reindex(columns=[*df.columns, *(set(needs.values()) - set(df.columns))])
+
         summary = (
             df.groupby("district")
             .agg(
                 total_wells=("district", "size"),
                 active_wells=("well_status", lambda x: (x == "active").sum()),
                 plugged_wells=("well_status", lambda x: (x == "plugged").sum()),
-                horizontal_wells=(
-                    "is_horizontal",
-                    lambda x: x.sum() if "is_horizontal" in df.columns else 0,
-                ),
-                sidetrack_wells=(
-                    "is_sidetrack",
-                    lambda x: x.sum() if "is_sidetrack" in df.columns else 0,
-                ),
-                avg_depth=(
-                    "total_depth",
-                    lambda x: x.mean() if "total_depth" in df.columns else None,
-                ),
+                horizontal_wells=("is_horizontal", "sum"),
+                sidetrack_wells=("is_sidetrack", "sum"),
+                avg_depth=("total_depth", "mean"),
             )
             .reset_index()
         )
 
+        summary[absent] = None
         return summary
 
     def iter_processed(

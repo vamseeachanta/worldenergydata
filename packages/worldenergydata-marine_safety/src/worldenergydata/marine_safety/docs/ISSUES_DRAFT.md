@@ -1,11 +1,15 @@
 # Canonical marine safety issue drafts
 
-These texts are unfiled. Numbering preserves the canonical pack's open-item
+Drafts 1 to 8 were checked against main on 2026-12-19 and filed as the issues named
+under each heading. Draft 9 is finished. The issue holds the current text; the text
+below is the October 2026 record. Numbering preserves the canonical pack's open-item
 register (revision 1, 2026-10-15, section 10) and compatibility references.
 Counts and node causes are evidence in [BASELINE_RESULTS.md](BASELINE_RESULTS.md),
 not acceptance limits or verified acquisition results. Refs #1351 and #1239.
 
 ## Draft 1: Qualify canonical contracts, database fixtures and method inventory
+
+Filed as #2445.
 
 Responsible role: module maintainer.
 
@@ -23,6 +27,8 @@ No numerical calibration value is proposed without a source.
 
 ## Draft 2: Check knowledge-pack inclusion in built distributions
 
+Filed as #2446.
+
 Responsible role: package maintainer.
 
 The package metadata recursively includes Markdown. The pack's C3/U4 does not
@@ -31,6 +37,8 @@ wheel, inspect its manifest and decide the intended documentation payload; add
 a regression against that policy. No wheel was built for this audit.
 
 ## Draft 3: Reconcile scraper tests with the implemented API
+
+Filed as #2447.
 
 Responsible role: scraper maintainer.
 
@@ -47,6 +55,8 @@ a reason when absent. No live network test is requested here.
 
 ## Draft 4: Reconcile validator model construction and validation assertions
 
+Filed as #2448.
+
 Responsible role: validation maintainer.
 
 Thirteen tests construct `IncidentValidator()` or `VesselValidator()` without
@@ -59,6 +69,8 @@ fixtures for that contract, exercise each invalid case independently and remove
 the corresponding strict xfails. Do not replace validation with empty defaults.
 
 ## Draft 5: Replace the correlation test-local matching oracle
+
+Filed as #2449.
 
 Responsible role: analysis maintainer.
 
@@ -73,6 +85,8 @@ draft proposes no guessed confidence threshold or weight.
 
 ## Draft 6: Preserve per-source provenance and unknown-casualty semantics
 
+Filed as #2450.
+
 Responsible role: data-pipeline maintainer.
 
 Canonical pack C7 records that one successful importer labels mixed data `live`,
@@ -82,6 +96,8 @@ record counts, distinguish unknown from zero and test each fallback independentl
 No observed-source completeness is established by synthetic examples.
 
 ## Draft 7: Make classifier and integration tests reproducible offline
+
+Filed as #2451.
 
 Responsible role: test maintainer.
 
@@ -97,6 +113,8 @@ claim is made. Historical 35 FAIL / 28 ERROR counts are not a portable oracle.
 
 ## Draft 8: Align statistical-report logging and output assertions
 
+Filed as #2452.
+
 Responsible role: report maintainer.
 
 `TestStatisticalSummary::test_print_report` checks `capsys` stdout, while
@@ -106,6 +124,8 @@ output contract, test that destination and remove the strict xfail. Retain the
 report content assertions rather than silencing the test.
 
 ## Draft 9: Restore fixture imports and directory collection
+
+Not filed: the work is done and #1239 is closed.
 
 Responsible role: test maintainer.
 

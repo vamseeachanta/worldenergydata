@@ -23,6 +23,10 @@ from typing import Mapping, Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import PublicCase, cases_for
 from worldenergydata.safety_analysis.equipment.classify import EquipmentFailureRow
+from worldenergydata.safety_analysis.equipment.safety_alerts import (
+    SafetyAlert,
+    alerts_for,
+)
 from worldenergydata.safety_analysis.equipment.table import (
     SourceStats,
     query,
@@ -52,6 +56,8 @@ class HseSection:
     references: list[str]
     open_items: list[str] = field(default_factory=list)
     missing_data: str = ""
+    alerts: list[SafetyAlert] = field(default_factory=list)
+    left_out: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -65,6 +71,8 @@ class HseSection:
             "references": self.references,
             "open_items": self.open_items,
             "missing_data": self.missing_data,
+            "safety_alerts": [a.url for a in self.alerts],
+            "onshore_records_left_out": self.left_out,
         }
 
 
@@ -78,6 +86,8 @@ def build_section(
     case_ids: Optional[Sequence[str]] = None,
     letter: str = "F",
     missing_data: str = "",
+    alerts: Sequence[SafetyAlert] = (),
+    left_out: int = 0,
 ) -> HseSection:
     """Assemble the section for ``equipment_class``.
 
@@ -86,10 +96,19 @@ def build_section(
     established. ``missing_data`` names the data that is missing and the issue
     raised for it; it is printed at the end of the incident history.
 
+    ``alerts`` is the BSEE safety alert index; those whose title names the class
+    are listed after the references.
+
+    ``left_out`` is the number of onshore records of the class that an offshore
+    table leaves out; the text states it.
+
     ``design_links`` maps ``"<case id>#<lesson number>"`` to the report section
     that answers that lesson. A lesson without a link is listed in
     ``open_items``; the section is not ready to issue until that list is empty.
     """
+    if left_out < 0:
+        # The text would state a negative number of records left out.
+        raise ValueError(f"left_out must not be negative, got {left_out}")
     term = EQUIPMENT_CLASSES[equipment_class]
     picked = query(rows, equipment_class)
     used_sources = {r.source_id for r in picked} or {s.source_id for s in stats}
@@ -144,6 +163,8 @@ def build_section(
         references=references,
         open_items=open_items,
         missing_data=" ".join(missing_data.split()),
+        alerts=alerts_for(alerts, equipment_class),
+        left_out=left_out,
     )
 
 
@@ -203,7 +224,13 @@ def render_markdown(section: HseSection, *, max_records: int = 12) -> str:
     out += [
         "",
         "The records are matched to the equipment by rules on the source's own "
-        "fields. A cause is listed only where the source states it.",
+        "fields. A cause is listed only where the source states it."
+        + (
+            f" This appendix counts offshore records only; {section.left_out:,} "
+            "onshore records of the same sources are left out."
+            if section.left_out
+            else ""
+        ),
         "",
         f"### {L}.2 Incident history",
         "",
@@ -377,4 +404,12 @@ def _cases_lessons_references(section: HseSection, refs: dict) -> list[str]:
         out.append("Not established.")
     out += ["", f"### {L}.6 References for this appendix", ""]
     out += [f"- {tag} {text}" for text, tag in refs.items()]
+    if section.alerts:
+        out += [
+            "",
+            "BSEE safety alerts and bulletins whose title names this equipment: "
+            f"{len(section.alerts)}. They are not counted in the incident history.",
+            "",
+        ]
+        out += [f"- {alert.reference()}" for alert in section.alerts]
     return out

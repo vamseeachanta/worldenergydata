@@ -203,4 +203,12 @@ def test_runtime_reference_scale_parity():
             result = eng.calculate_royalty(
                 {"2025-01": revenue}, production_rate_bpd_monthly={"2025-01": rate}
             )
-            assert result["2025-01"] == calculate_royalties_concession(revenue, rate)
+            # PRO-106: Brazil now applies its bands marginally; an fdas
+            # sliding_scale deck keeps whole-revenue band rates, so parity
+            # holds only at rates inside the first band.
+            step = next(r for limit, r in ROYALTY_SCALE if rate <= limit)
+            assert result["2025-01"] == revenue * step
+            if rate <= ROYALTY_SCALE[0][0]:
+                assert result["2025-01"] == calculate_royalties_concession(
+                    revenue, rate
+                )

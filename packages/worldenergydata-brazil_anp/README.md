@@ -43,6 +43,8 @@ the statutory range alone does not establish a matching production band.
 
 Table 1. Every band is compared with the cited concession framework; a contract-specific rate is not established for this example.
 
+The bands are applied marginally since PRO-106: each slice of the daily rate carries its band rate, and the royalty uses the blended rate, so it has no step at a band edge.
+
 Sources examined on 2026-10-12:
 
 - Presidency of the Republic, [Lei 9.478, de 6 de agosto de 1997](https://www.planalto.gov.br/ccivil_03/leis/l9478.htm), art. 47, caput and §1: monthly royalties per field, with a 10% default and provision for reduction to a 5% minimum.

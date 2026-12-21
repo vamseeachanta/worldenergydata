@@ -1,5 +1,24 @@
 module: oil_price
-description: "Historical oil price data (no data files present \u2014 run 'make data'\
-  \ to populate)"
-datasets: []
+description: US average crude oil first purchase price, from the EIA open bulk file.
+  Refresh with scripts/eia/refresh_prices.py.
+datasets:
+- name: us_crude_oil_first_purchase_price.csv
+  path: data/modules/oil_price/us_crude_oil_first_purchase_price.csv
+  format: csv
+  columns:
+  - name: frequency
+    type: string
+    description: "Averaging period: annual or monthly"
+    unit: ''
+  - name: period
+    type: string
+    description: "YYYY for annual rows, YYYY-MM for monthly rows"
+    unit: ''
+  - name: usd_per_bbl
+    type: float
+    description: Domestic first purchase price, nominal
+    unit: USD/bbl
+  row_count: 800
+  size_bytes: 16793
+  last_modified: '2026-12-18T20:19:18+00:00'
 binary_stores: []

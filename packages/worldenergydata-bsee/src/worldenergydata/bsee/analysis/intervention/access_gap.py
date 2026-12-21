@@ -42,6 +42,7 @@ avoided).
 
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
@@ -157,7 +158,24 @@ def load_fleet_catalog(path: Optional[Path] = None) -> dict:
 # ---------------------------------------------------------------------------
 # Pure core
 # ---------------------------------------------------------------------------
+def _amount(name: str, value) -> float:
+    """Refuse a missing or negative count, rate, duration or cost.
+
+    A NaN compared false against every band edge and a negative entry
+    reversed a demand, supply or exposure figure.
+    """
+    value = float(value)
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+    return value
+
+
+def _amounts(name: str, values: dict, keys=("low", "central", "high")) -> dict:
+    return {k: _amount(f"{name}.{k}", values[k]) for k in keys}
+
+
 def _scaled(value: float, factors: dict[str, float]) -> dict[str, float]:
+    factors = _amounts("frequency", factors)
     return {k: value * factors[k] for k in ("low", "central", "high")}
 
 
@@ -172,7 +190,8 @@ def demand_rig_days(
     low/central/high of rig-days pairs frequency low/central/high with duration
     low/median/high respectively, so the range spans both uncertainties.
     """
-    interventions = _scaled(float(subsea_wells), frequency)
+    _amounts("eff_duration", eff_duration, ("low", "median", "high"))
+    interventions = _scaled(_amount("subsea_wells", subsea_wells), frequency)
     rig_days = {
         "low": round(interventions["low"] * float(eff_duration["low"]), 1),
         "central": round(interventions["central"] * float(eff_duration["median"]), 1),
@@ -186,6 +205,8 @@ def demand_rig_days(
 
 def supply_rig_days(fleet_count: int, utilization: dict[str, float]) -> dict:
     """SUPPLY rig-days/yr = eligible fleet x utilization x 365 (low/central/high)."""
+    _amount("fleet_count", fleet_count)
+    _amounts("utilization", utilization)
     return {
         k: round(float(fleet_count) * utilization[k] * DAYS_PER_YEAR, 1)
         for k in ("low", "central", "high")
@@ -204,6 +225,8 @@ def gap_metrics(demand_rig: dict, supply_rig: dict) -> dict:
     central = central-vs-central; conservative = high-demand vs low-supply (worst
     case); optimistic = low-demand vs high-supply (best case).
     """
+    _amounts("demand_rig", demand_rig)
+    _amounts("supply_rig", supply_rig)
     gap = {
         "central": round(demand_rig["central"] - supply_rig["central"], 1),
         "conservative": round(demand_rig["high"] - supply_rig["low"], 1),
@@ -226,6 +249,8 @@ def exposure_usd(
     """
     if not cost_usd or cost_usd.get("median") is None:
         return None
+    _amounts("interventions_per_yr", interventions_per_yr)
+    _amounts("cost_usd", cost_usd, ("low", "median", "high"))
     return {
         "low": round(interventions_per_yr["low"] * cost_usd["low"]),
         "central": round(interventions_per_yr["central"] * cost_usd["median"]),
@@ -262,6 +287,7 @@ def eligible_gom_resident(units: list[dict], band_lower_edge_ft: float) -> dict:
     deepwater classes; the light RLWI monohull is excluded from heavy supply.
     Depth rating (m) is converted to ft for the band comparison.
     """
+    _amount("band_lower_edge_ft", band_lower_edge_ft)
     names: list[str] = []
     for unit in units or []:
         is_heavy = (unit.get("intervention_class") == "heavy") or (
@@ -270,7 +296,11 @@ def eligible_gom_resident(units: list[dict], band_lower_edge_ft: float) -> dict:
         if not is_heavy:
             continue
         rating_m = unit.get("water_depth_rating_m")
-        rating_ft = float(rating_m) * FEET_PER_METRE if rating_m is not None else None
+        rating_ft = (
+            _amount("water_depth_rating_m", rating_m) * FEET_PER_METRE
+            if rating_m is not None
+            else None
+        )
         if rating_ft is not None and rating_ft >= band_lower_edge_ft:
             names.append(unit.get("name", "?"))
     return {"count": len(names), "units": names}

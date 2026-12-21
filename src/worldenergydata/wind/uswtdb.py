@@ -1,14 +1,18 @@
-"""Read the USWTDB 3.2 CSV geometry subset without network access."""
+"""Read the USWTDB CSV geometry subset without network access."""
 
 import csv
 import hashlib
 import io
 import math
 import re
+import zipfile
 from dataclasses import dataclass
 from typing import Optional, Tuple, Union
 
-RELEASE = "3.2 (2020-10-14)"
+# Release of the retained archive, used when only CSV bytes are supplied.
+RELEASE = "9.1 (2026-09-28)"
+MEMBER = re.compile(r"uswtdb_v(\d+)_(\d+)_(\d{4})(\d{2})(\d{2})\.csv", re.IGNORECASE)
+MAX_CSV_BYTES = 256 * 1024 * 1024
 IDENTIFIERS = ("case_id", "faa_ors", "faa_asn", "usgs_pr_id", "eia_id")
 MEASUREMENTS = ("t_cap", "t_hh", "t_rd", "t_rsa", "t_ttlh", "xlong", "ylat")
 INTEGER = re.compile(r"[0-9]+")
@@ -63,8 +67,34 @@ def _number(text: str, field: str, line: int) -> Optional[Union[int, float]]:
     return int(text) if field == "t_cap" else value
 
 
-def load_uswtdb_csv(source: bytes) -> USWTDBData:
-    """Load local UTF-8 CSV bytes matching the release 3.2 field contract.
+def release_key(release: str) -> Tuple[int, int]:
+    """Return (major, minor) from a label such as ``9.1 (2026-09-28)``."""
+    major, minor = release.split(" ", 1)[0].split(".")
+    return int(major), int(minor)
+
+
+def load_uswtdb_archive(source: bytes) -> USWTDBData:
+    """Load the CSV archive as published, taking the release from its member name."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(source)) as archive:
+            found = [(i, MEMBER.fullmatch(i.filename)) for i in archive.infolist()]
+            named = [(info, match) for info, match in found if match]
+            if len(named) != 1:
+                raise ValueError("archive must hold exactly one USWTDB CSV")
+            info, match = named[0]
+            if info.file_size > MAX_CSV_BYTES:
+                raise ValueError("CSV exceeds the size limit")
+            raw = archive.read(info)
+    except zipfile.BadZipFile as error:
+        raise ValueError("source is not a ZIP archive") from error
+    major, minor, year, month, day = match.groups()
+    return load_uswtdb_csv(raw, f"{int(major)}.{int(minor)} ({year}-{month}-{day})")
+
+
+def load_uswtdb_csv(source: bytes, release: str = RELEASE) -> USWTDBData:
+    """Load local UTF-8 CSV bytes with the USWTDB field contract.
+
+    ``release`` is a label and is not checked against the bytes.
 
     All supported headers are required; other columns are not exposed. Only
     empty optional cells mean missing. Invalid CSV, duplicate IDs, malformed
@@ -105,4 +135,4 @@ def load_uswtdb_csv(source: bytes) -> USWTDBData:
         raise ValueError(f"line {reader.line_num}: malformed CSV") from error
     if not turbines:
         raise ValueError("CSV contains no turbine records")
-    return USWTDBData(RELEASE, hashlib.sha256(source).hexdigest(), tuple(turbines))
+    return USWTDBData(release, hashlib.sha256(source).hexdigest(), tuple(turbines))

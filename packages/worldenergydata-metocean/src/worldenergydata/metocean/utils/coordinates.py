@@ -130,6 +130,9 @@ def bbox_expand(
     Returns:
         Expanded bounding box tuple
     """
+    # A negative margin shrank the box instead of expanding it.
+    if not (math.isfinite(margin_km) and margin_km >= 0):
+        raise ValueError(f"margin_km must be finite and nonnegative, got {margin_km}")
     bb = BoundingBox.from_tuple(bbox)
     expanded = bb.expand(margin_km)
     return expanded.to_tuple()
@@ -189,6 +192,9 @@ def create_grid_points(
         List of (lat, lon) tuples
     """
     lon_min, lon_max, lat_min, lat_max = bbox
+    # A NaN or non-positive step never advanced or gave no points.
+    if not (math.isfinite(resolution_km) and resolution_km > 0):
+        raise ValueError(f"resolution_km must be finite and positive, got {resolution_km}")
 
     # Calculate degrees per resolution
     lat_step = resolution_km / 111.0
@@ -250,6 +256,9 @@ def destination_point(
     Returns:
         (lat, lon) of destination
     """
+    # A negative distance reversed the bearing; a NaN gave no destination.
+    if not (math.isfinite(distance_km) and distance_km >= 0):
+        raise ValueError(f"distance_km must be finite and nonnegative, got {distance_km}")
     lat_rad = math.radians(lat)
     lon_rad = math.radians(lon)
     bearing_rad = math.radians(bearing_deg)

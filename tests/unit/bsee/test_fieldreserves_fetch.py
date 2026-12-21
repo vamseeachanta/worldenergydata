@@ -72,7 +72,7 @@ def test_fetch_pauses_and_stops_on_refusal(monkeypatch: pytest.MonkeyPatch) -> N
 def test_listing_renamed_member_fails() -> None:
     with pytest.raises(ValueError, match="missing"):
         fetch.validate_listing(
-            "<a href='/FieldReserves/Files/renamed.zip'>x</a>", ["2023 Hist.zip"]
+            "<a href='/FieldReserves/Files/renamed.zip'>x</a>", ["2024 Hist.zip"]
         )
 
 

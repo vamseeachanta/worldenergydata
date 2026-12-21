@@ -209,6 +209,8 @@ The free BOEM Reserves Inventory (Table 4, 31-Dec-2023 vintage) is now in the re
 | Big Foot / Cascade Chinook / Julia | 176.9 / 74.0 / 127.6 | — | new BOEM columns |
 | Kaskida / North Platte / Tiber / Shenandoah | not booked (pre-FID / FO 2025) | — | rows kept with vintage caveat |
 
+**Update, 18 December 2026.** BOEM has since published its 31-Dec-2024 vintage, and the curated file now holds it. The table above keeps the 2023 figures it was checked with. In the new vintage Anchor is booked at 329.9 MMBOE (−25.0% against 440), Jack St Malo rises to 724.5 (+44.9% against 500), Stones is 128.1 (−48.7%, unchanged) and Shenandoah is booked at 195.6. Kaskida, North Platte and Tiber are still not booked.
+
 Discovery + first-production dates now sourced from BSEE Deepwater Qualified Fields (weekly cadence), field-level first-prod preferred (per-lease dates can post-date field first oil — Buckskin 2019-06 vs a 2026 lease date).
 
 ## 6. Provenance and versioning
@@ -257,7 +259,7 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | wed [#846](https://github.com/vamseeachanta/worldenergydata/issues/846) | JSM D&C overshoot (+119) |
 | wed [#847](https://github.com/vamseeachanta/worldenergydata/issues/847) (closed) | BOEM reserves + discovery-date ingest |
 | wed [#855](https://github.com/vamseeachanta/worldenergydata/issues/855) | future BOEM source family (field monthly production, reserve history 1975–2023, older vintages) |
-| wshub [#3385](https://github.com/vamseeachanta/workspace-hub/issues/3385) | "Verified against references & baselines" section epic |
+| workspace-hub #3385 | "Verified against references & baselines" section epic |
 
 ## 8. Change log (session notes — the durable record)
 

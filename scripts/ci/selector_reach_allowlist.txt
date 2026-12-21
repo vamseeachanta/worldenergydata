@@ -241,7 +241,6 @@ tests/modules/hse/importers/test_bsee_statistics_importer_url.py # reason: test 
 tests/modules/marine_safety/analysis/test_cause_analyzer.py # reason: test path has no self route
 tests/modules/marine_safety/analysis/test_cause_report.py # reason: test path has no self route
 tests/modules/marine_safety/test_models.py # reason: test path has no self route
-tests/modules/marketing/test_hurricane_mooring_risk_infographic.py # reason: test path has no self route
 tests/modules/sodir-integration/test_analysis.py # reason: excluded by pytest at 254c0c1d; not ignored at 841cb7d4
 tests/modules/sodir-integration/test_api_client.py # reason: excluded by pytest at 254c0c1d; not ignored at 841cb7d4
 tests/modules/sodir-integration/test_cross_regional_validation.py # reason: excluded by pytest at 254c0c1d; not ignored at 841cb7d4
