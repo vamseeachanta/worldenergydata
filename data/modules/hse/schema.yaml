@@ -1,9 +1,9 @@
 module: hse
 description: >-
-  HSE holdings from BSEE, OSHA and EPA; source-neutral public offshore evidence
-  is a separate curated collection.
+  The incident database uses BSEE, OSHA and EPA sources. UK HSE annual
+  counts and curated public offshore evidence are separate collections.
 actual_authorities: [BSEE, OSHA, EPA]
-uk_hse_offshore_statistics_status: not_acquired
+uk_hse_offshore_statistics_status: acquired
 source_registry: offshore/source_registry.json
 datasets:
   - id: offshore_public_evidence

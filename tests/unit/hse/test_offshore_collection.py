@@ -502,7 +502,7 @@ def test_source_labels_are_truthful():
     )
     row = next(s for s in contract["sources"] if s["module_id"] == "hse")
     assert all(agency in row["source_authority"] for agency in ("BSEE", "OSHA", "EPA"))
-    assert row["uk_hse_offshore_statistics_status"] == "not_acquired"
+    assert row["uk_hse_offshore_statistics_status"] == "acquired"
     assert "offshore/statistics.htm" not in row["source_url_or_api"]
 
 

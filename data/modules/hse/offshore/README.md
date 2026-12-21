@@ -1,6 +1,6 @@
 # Public offshore evidence — issue #1325
 
-This source-neutral collection sits beside the existing Gulf-only HSE ORM. Existing holdings originate from BSEE, OSHA and EPA. UK HSE offshore statistics have **not** been acquired. The registry records licences, access restrictions and whether verification is current or carried from the earlier collection.
+This source-neutral collection sits beside the existing Gulf-only HSE ORM. The incident database draws on BSEE, OSHA and EPA. The [UK HSE annual counts](../uk_offshore/annual_counts.csv) are a separate table. The registry records licences, access restrictions and whether verification is current or carried from the earlier collection.
 
 Only public metadata, links and permitted original paraphrases belong in this collection. IOGP, NOPSEMA and CSB intake permits links and metadata only, with no summary. Do not retain report text, images, individual names or contact details. Public organisations and installations identify events. Unknown facts remain null; zero means an explicit count. A procedural notice must not be interpreted as a mechanical root-cause finding.
 

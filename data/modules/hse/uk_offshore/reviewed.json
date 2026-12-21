@@ -1,0 +1,54 @@
+{
+  "title": "Offshore Statistics and Regulatory Activity Report 2025",
+  "authority": "UK Health and Safety Executive",
+  "licence": "Open Government Licence v3.0",
+  "terms_url": "https://www.hse.gov.uk/help/copyright.htm",
+  "attribution": "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence.",
+  "url": "https://www.hse.gov.uk/offshore/assets/docs/hsr2025.pdf",
+  "retrieved_at_utc": "2026-12-21T13:11:23.446277Z",
+  "sha256": "a73c1da833b8acece35bba84c19eb0589b3b88b8eb239c959f164b3f1b447eae",
+  "listing": {
+    "url": "https://www.hse.gov.uk/offshore/statistics.htm",
+    "retrieved_at_utc": "2026-12-21T13:11:07.780112Z",
+    "sha256": "c2528d26780780c373f212a1230754956a9cb40eb9fccdb4422e910df9b5d2c6"
+  },
+  "method": "Manual transcription of the published count rows below each chart. Rate rows excluded.",
+  "years": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+  "provisional_years": [2025],
+  "tables": [
+    {
+      "figure": 8,
+      "page": 14,
+      "pdf_page": 16,
+      "series": "dangerous_occurrences",
+      "counts": {
+        "hydrocarbon_releases": [61, 67, 57, 61, 63, 63, 51, 60, 54, 53],
+        "wells": [30, 24, 17, 17, 6, 13, 11, 9, 11, 10],
+        "pipelines": [44, 19, 17, 18, 17, 17, 9, 3, 20, 21],
+        "other": [114, 107, 132, 113, 88, 143, 104, 102, 92, 100]
+      }
+    },
+    {
+      "figure": 9,
+      "page": 15,
+      "pdf_page": 17,
+      "series": "releases",
+      "counts": {
+        "non_process": [33, 32, 35, 47, 29, 22, 15, 24, 40, 17],
+        "minor": [37, 46, 39, 47, 41, 53, 41, 43, 32, 36],
+        "significant": [28, 29, 20, 31, 24, 15, 17, 18, 19, 14],
+        "major": [2, 1, 6, 3, 0, 1, 2, 0, 0, 0]
+      }
+    },
+    {
+      "figure": 10,
+      "page": 16,
+      "pdf_page": 18,
+      "series": "injuries",
+      "counts": {
+        "fatal": [1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+        "non_fatal": [97, 84, 106, 98, 58, 65, 72, 77, 108, 98]
+      }
+    }
+  ]
+}
