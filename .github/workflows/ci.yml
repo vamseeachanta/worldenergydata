@@ -16,7 +16,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    # Retargets arrive as edits. Only a first-attempt title/body edit skips CI.
+    # Retargets and title/body edits all run the full gate on every attempt.
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
@@ -41,14 +41,7 @@ env:
 jobs:
   mode:
     timeout-minutes: 15
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Gate mode
-    if: >-
-      ${{ !(github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) }}
+    name: Gate mode
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -60,18 +53,12 @@ jobs:
     outputs:
       replay: ${{ steps.mode.outputs.replay }}
       evidence: ${{ steps.lookup.outputs.evidence }}
+    # Keep the legacy replay lookup disabled. Edits need fresh check results.
+    env:
+      REPLAY_ENABLED: "false"
     steps:
-      # The first-attempt guard keeps the legacy replay path dormant.
-      - name: Check replay eligibility
-        id: candidate
-        env:
-          REPLAY: >-
-            ${{ github.event_name == 'pull_request' && github.event.action == 'edited' &&
-            github.run_attempt == '1' && github.event.changes.base == null &&
-            (github.event.changes.title != null || github.event.changes.body != null) }}
-        run: echo "replay=$REPLAY" >> "$GITHUB_OUTPUT"
       - name: Checkout replay lookup
-        if: steps.candidate.outputs.replay == 'true'
+        if: env.REPLAY_ENABLED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.base.ref }}
@@ -80,13 +67,13 @@ jobs:
           sparse-checkout: scripts/ci/replay_gate.py
           sparse-checkout-cone-mode: false
       - name: Set up replay interpreter
-        if: steps.candidate.outputs.replay == 'true'
+        if: env.REPLAY_ENABLED == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ env.PYTHON_VERSION_DEFAULT }}
       - name: Evaluate replay evidence
         id: lookup
-        if: steps.candidate.outputs.replay == 'true'
+        if: env.REPLAY_ENABLED == 'true'
         env:
           GH_TOKEN: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.token || '' }}
         run: |
@@ -146,17 +133,10 @@ jobs:
   # runner's shared uv cache (builds-v0/.tmp*), where other jobs can remove it
   # mid-run; tests that re-launch sys.executable then find no interpreter.
   domain-tests:
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}domain-tests
+    name: domain-tests
     # Discovery uses only the event and checkout. Start it alongside the
     # base-tip lookup. The required pr-gate still waits for both jobs.
-    if: >-
-      !cancelled() && github.event_name != 'workflow_dispatch' &&
-      !(github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null))
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/domain-matrix.yml
     with:
       # The test extra supplies the pytest plugins and flake8. The default dev
@@ -172,10 +152,7 @@ jobs:
         --timeout=60 --durations=50 -p no:dash -p no:faker
 
   lint:
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Lint (full)
+    name: Lint (full)
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -184,7 +161,7 @@ jobs:
     timeout-minutes: 30
     needs: [mode]
     if: &full-check >-
-      !cancelled() && needs.mode.result != 'skipped' &&
+      !cancelled() &&
       (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
 
     steps:
@@ -308,10 +285,7 @@ jobs:
             --exclude=__pycache__,*.egg-info,.git,.venv
 
   security:
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Security Scan (full)
+    name: Security Scan (full)
     # PR/push: secret scan only. Bandit runs in the daily Main full run.
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
@@ -434,15 +408,12 @@ jobs:
           "${scan_dir}/gitleaks" git . --config .gitleaks.toml \
             --log-opts="${BASE_SHA}..${HEAD_SHA}" --redact --no-banner
 
-  # Skipping mode also skips every result job, including the required checks.
+  # Run the required jobs even if a full check fails or is skipped.
   lint-gate:
     timeout-minutes: 15
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Lint
+    name: Lint
     needs: [mode, lint]
-    if: &result-check ${{ !cancelled() && needs.mode.result != 'skipped' }}
+    if: &result-check ${{ !cancelled() }}
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -469,10 +440,7 @@ jobs:
 
   security-gate:
     timeout-minutes: 15
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Security Scan
+    name: Security Scan
     needs: [mode, security]
     if: *result-check
     runs-on: >-
@@ -501,12 +469,9 @@ jobs:
 
   pr-gate:
     timeout-minutes: 15
-    name: >-
-      ${{ (github.event_name == 'pull_request' && github.event.action == 'edited' &&
-      github.run_attempt == '1' && github.event.changes.base == null &&
-      (github.event.changes.title != null || github.event.changes.body != null)) && 'Not run for a metadata edit - ' || '' }}Test (PR gate)
+    name: Test (PR gate)
     needs: [mode, domain-tests]
-    if: ${{ !cancelled() && needs.mode.result != 'skipped' && github.event_name != 'workflow_dispatch' }}
+    if: *result-check
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&

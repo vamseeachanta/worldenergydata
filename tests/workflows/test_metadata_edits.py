@@ -11,7 +11,7 @@ import yaml
 from tests.workflows.test_ci_triggers import _evaluate_expression, _render
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
-# Code-event check names at the introduction of metadata-only skips.
+# Compare literal names. GitHub can expose an unevaluated name on a skipped job.
 CHECKS = {
     "ci.yml": {
         "mode": "Gate mode",
@@ -30,13 +30,16 @@ CHECKS = {
     },
 }
 MARKER = {"from": ""}
-CODE_EVENTS = [
+EVENTS = [
     ("opened", {}, "1"),
     ("synchronize", {}, "1"),
     ("reopened", {}, "1"),
     ("edited", {"base": {"ref": {"from": "main"}}}, "1"),
     ("edited", {"base": MARKER, "title": MARKER, "body": MARKER}, "1"),
     ("edited", {}, "1"),  # Unrecognized edit: run the full gate.
+    ("edited", {"title": MARKER}, "1"),
+    ("edited", {"body": MARKER}, "1"),
+    ("edited", {"title": MARKER, "body": MARKER}, "1"),
     ("edited", {"title": MARKER}, None),  # Missing attempt: run checks.
     ("edited", {"title": MARKER}, "2"),
     ("edited", {"body": MARKER}, "2"),
@@ -90,19 +93,27 @@ def job_states(filename, context):
         runs = (explicit_status or dependencies_pass) and bool(
             evaluate(condition, context)
         )
-        states[job_id] = (_render(job.get("name", job_id), context), runs)
+        states[job_id] = (job.get("name", job_id), runs)
         context[f"needs.{job_id}.result"] = "success" if runs else "skipped"
         if job_id == "mode" and runs:
-            replay = job["steps"][0]["env"]["REPLAY"]
-            assert not evaluate(replay, context), "code run must execute current checks"
+            lookup = next(step for step in job["steps"] if step.get("id") == "lookup")
+            context.update({f"env.{k}": v for k, v in job["env"].items()})
+            assert not evaluate(lookup["if"], context), "must execute current checks"
             context["needs.mode.outputs.replay"] = "false"
     assert set(states) == set(jobs)
     return states
 
 
+def test_manual_runs_do_not_skip_required_jobs():
+    """A manual run on the PR head must also produce real check results."""
+    assert job_states("ci.yml", {"github.event_name": "workflow_dispatch"}) == {
+        job: (name, True) for job, name in CHECKS["ci.yml"].items()
+    }
+
+
 @pytest.mark.parametrize("filename", CHECKS)
-@pytest.mark.parametrize("action,changes,attempt", CODE_EVENTS)
-def test_code_events_keep_checks(filename, action, changes, attempt):
+@pytest.mark.parametrize("action,changes,attempt", EVENTS)
+def test_events_keep_checks(filename, action, changes, attempt):
     context = event_context(filename, action, changes, attempt)
     config = workflow(filename)
     triggers = config.get("on", config.get(True))
@@ -136,19 +147,14 @@ def test_code_events_keep_checks(filename, action, changes, attempt):
 
 @pytest.mark.parametrize("filename", CHECKS)
 @pytest.mark.parametrize("fields", [("title",), ("body",), ("title", "body")])
-def test_metadata_edit_only_runs_title_check(filename, fields):
+def test_metadata_edits_run_all_checks_without_cancelling_code(filename, fields):
     changes = {key: {"from": None} for key in fields}
     contexts = [
         event_context(filename, "edited", changes, run_id=n) for n in (101, 102)
     ]
-    states = job_states(filename, contexts[0])
-    for job, usual in CHECKS[filename].items():
-        expected = (
-            (usual, True)
-            if job == "pr-title"
-            else (f"Not run for a metadata edit - {usual}", False)
-        )
-        assert states[job] == expected, job
+    assert job_states(filename, contexts[0]) == {
+        job: (name, True) for job, name in CHECKS[filename].items()
+    }
     concurrency = workflow(filename)["concurrency"]
     groups = {_render(concurrency["group"], ctx) for ctx in contexts}
     assert all(
