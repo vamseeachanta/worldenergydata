@@ -37,7 +37,7 @@ WORKFLOWS = [
     ("brand-guard.yml", 1),
     ("wheel-ownership.yml", 1),
     ("pr-validation.yml", 4),
-    ("domain-matrix.yml", 3),
+    ("domain-matrix.yml", 4),
 ]
 X64_ONLY = {
     "full-suite",
@@ -46,7 +46,7 @@ X64_ONLY = {
     "dependency-audit",
     "performance-benchmark",
 }
-DOMAIN_X64_ONLY = {"test-domain", "aggregate"}
+DOMAIN_X64_ONLY = {"test-domain", "early", "aggregate"}
 LIGHTWEIGHT_PR_JOBS = [
     ("pr-validation.yml", "pr-title"),
     ("pr-validation.yml", "file-size"),
@@ -74,12 +74,12 @@ def _required_labels(selector):
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
 def test_linux_runner_routing(filename, job_count):
-    """Hand count: 6 + 1 + 1 + 1 + 4 + 3 = 16 local jobs.
+    """Hand count: 6 + 1 + 1 + 1 + 4 + 4 = 17 local jobs.
 
     Compatible jobs request Linux; frozen all-extras jobs retain Linux x64.
     The same-repository predicate sends fork PRs to ubuntu-latest; PR-path
     workflows also need WED_PR_RUNNER == 'self-hosted' for same-repo PRs.
-    The local reusable domain workflow owns three of these selectors.
+    The local reusable domain workflow owns four of these selectors.
     """
     jobs = _local_jobs(filename)
     assert len(jobs) == job_count

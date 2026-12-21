@@ -32,6 +32,10 @@ on:
         type: string
         required: false
         default: "uv run --with pytest-xdist pytest"
+      early-domains:
+        description: "Start the first two entries of a deterministic include-only matrix immediately."
+        type: boolean
+        default: false
       max-parallel:
         description: "Bound on the matrix fan-out (core changes can be many domains)."
         type: number
@@ -62,20 +66,26 @@ jobs:
           fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
-      matrix: ${{ steps.sel.outputs.matrix }}
+      matrix: ${{ steps.partition.outputs.matrix }}
+      remaining: ${{ steps.partition.outputs.remaining }}
+      parallel: ${{ steps.partition.outputs.parallel }}
+      plan: ${{ steps.partition.outputs.plan }}
       scope: ${{ steps.sel.outputs.scope }}
       matrix-size: ${{ steps.sel.outputs.matrix-size }}
     steps:
-      - name: Checkout repository
+      - &checkout-history
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           fetch-depth: 0 # need the base commit to diff changed files
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - &setup-selector
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
-      - name: Select domain matrix
+      - &select-domains
+        name: Select domain matrix
         id: sel
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -197,7 +207,7 @@ jobs:
           set -o pipefail
           if [ -n "$BASE_SHA" ]; then
             # --- PRIMARY (pull_request): unchanged from the original behavior ---
-            git diff --no-renames --name-only "$BASE_SHA"...HEAD > changed-files.txt
+            git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$RUNNER_TEMP/changed-files.txt"
           else
             echo "::notice::PR base SHA empty (non-PR event) — using fallback diff"
             DIFF_BASE=""
@@ -213,15 +223,15 @@ jobs:
             fi
             if [ -n "$DIFF_BASE" ]; then
               echo "Fallback diff base: $DIFF_BASE"
-              git diff --no-renames --name-only "${DIFF_BASE}" HEAD > changed-files.txt
+              git diff --no-renames --name-only "${DIFF_BASE}" HEAD > "$RUNNER_TEMP/changed-files.txt"
             else
               echo "::notice::no usable base commit — full fan-out via synthetic core path"
-              echo "pyproject.toml" > changed-files.txt
+              echo "pyproject.toml" > "$RUNNER_TEMP/changed-files.txt"
             fi
           fi
-          echo "Changed files:"; cat changed-files.txt
+          echo "Changed files:"; cat "$RUNNER_TEMP/changed-files.txt"
           python3 "$SELECTOR" \
-            --emit-matrix --files-from changed-files.txt >> "$GITHUB_OUTPUT"
+            --emit-matrix --files-from "$RUNNER_TEMP/changed-files.txt" >> "$GITHUB_OUTPUT"
           VALIDATION_FLAGS=()
           if [ "$ENFORCE_CONTRACT" != "true" ]; then
             VALIDATION_FLAGS=(--advisory)
@@ -231,11 +241,46 @@ jobs:
           echo "--- matrix ---"; grep '^matrix=' "$GITHUB_OUTPUT" || true
           echo "--- scope ---";  grep '^scope='  "$GITHUB_OUTPUT" || true
 
+      - &partition
+        name: Assign selected domains
+        id: partition
+        env:
+          EARLY: ${{ inputs.early-domains }}
+          SLOT: ${{ matrix.slot }}
+          MATRIX: ${{ steps.sel.outputs.matrix }}
+          LIMIT: ${{ inputs.max-parallel }}
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import hashlib
+          import json
+          import os
+
+          raw = os.environ["MATRIX"]
+          matrix = json.loads(raw)
+          slot = os.environ["SLOT"]
+          limit = int(os.environ["LIMIT"])
+          if os.environ["EARLY"] == "true":
+              if set(matrix) != {"include"} or not matrix["include"] or limit < 3:
+                  raise SystemExit("Early start requires a nonempty include list and at least three slots")
+              # Check both workers saw exactly the same ordered selection as discovery.
+              # Each matrix job writes a distinct output, even on a smoke-only PR.
+              print(f"plan{slot}={hashlib.sha256(raw.encode()).hexdigest()}")
+              entries = matrix["include"]
+              if slot and int(slot) < len(entries):
+                  print("entry=" + json.dumps(entries[int(slot)]))
+              matrix = {"include": entries[2:]}
+              limit -= 2
+          print("matrix=" + json.dumps(matrix))
+          print("remaining=" + ("true" if matrix["include"] else "false"))
+          print(f"parallel={limit}")
+          PYTHON
+
   # ------------------------------------------------------------ test-domain --
   test-domain:
     name: Domain ${{ matrix.name }}
     needs: discover
-    runs-on: >-
+    if: needs.discover.outputs.remaining == 'true'
+    runs-on: &test-runner >-
       ${{ (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
@@ -243,7 +288,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false # one red domain must not cancel the others
-      max-parallel: ${{ inputs.max-parallel }}
+      max-parallel: ${{ fromJSON(needs.discover.outputs.parallel) }}
       matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
       - name: Checkout repository
@@ -251,7 +296,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install uv
+      - &uv
+        name: Install uv
+        if: matrix.name != '' || steps.partition.outputs.entry != ''
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
@@ -270,12 +317,14 @@ jobs:
       #    Preserves the original behavior exactly for existing callers.
       #  * "setup-python" — actions/setup-python puts the interpreter ON PATH as
       #    the system python, which `uv pip install --system` requires.
-      - name: Set up Python (uv-managed)
-        if: ${{ inputs.python-setup == 'uv' }}
+      - &managed
+        name: Set up Python (uv-managed)
+        if: ${{ (matrix.name != '' || steps.partition.outputs.entry != '') && inputs.python-setup == 'uv' }}
         run: uv python install "3.12"
 
-      - name: Set up Python (setup-python)
-        if: ${{ inputs.python-setup == 'setup-python' }}
+      - &system
+        name: Set up Python (setup-python)
+        if: ${{ (matrix.name != '' || steps.partition.outputs.entry != '') && inputs.python-setup == 'setup-python' }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
@@ -284,16 +333,20 @@ jobs:
       # at install. Keep that: without it the xdist workers all compile the same
       # packages at startup, which takes as long, and third-party syntax warnings
       # then surface inside tests as errors.
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
+        if: matrix.name != '' || steps.partition.outputs.entry != ''
         env:
           UV_PYTHON: "3.12"
         run: ${{ inputs.install-cmd }}
 
-      - name: Run domain tests (${{ matrix.name }})
+      - &tests
+        name: Run domain tests (${{ matrix.name || fromJSON(steps.partition.outputs.entry || '{}').name }})
+        if: matrix.name != '' || steps.partition.outputs.entry != ''
         env:
-          TARGETS: ${{ matrix.targets }}
-          MODE: ${{ matrix.mode }}
-          SHARD: ${{ matrix.name }}
+          TARGETS: ${{ matrix.targets || fromJSON(steps.partition.outputs.entry || '{}').targets }}
+          MODE: ${{ matrix.mode || fromJSON(steps.partition.outputs.entry || '{}').mode }}
+          SHARD: ${{ matrix.name || fromJSON(steps.partition.outputs.entry || '{}').name }}
           TEST_RUNNER: ${{ inputs.test-runner }}
           QUARANTINE_FILE: ${{ inputs.quarantine-file }}
           UV_PYTHON: "3.12"
@@ -383,18 +436,45 @@ jobs:
           fi
           exit "$rc"
 
-      - name: Upload domain test results
+      - &upload
+        name: Upload domain test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: always() && (matrix.name != '' || steps.partition.outputs.entry != '')
         with:
-          name: test-results-${{ matrix.name }}
+          name: test-results-${{ matrix.name || fromJSON(steps.partition.outputs.entry || '{}').name }}
           path: test-results-*.xml
           if-no-files-found: ignore
+
+  # Run the identical selector on the same merge SHA without waiting for a
+  # job handoff. Slot 1 stops before setup when the PR only needs smoke tests.
+  early:
+    name: PR domain slot ${{ matrix.slot }}
+    if: inputs.early-domains
+    runs-on: *test-runner
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [0, 1]
+    outputs:
+      plan0: ${{ steps.partition.outputs.plan0 }}
+      plan1: ${{ steps.partition.outputs.plan1 }}
+    steps:
+      - *checkout-history
+      - *setup-selector
+      - *select-domains
+      - *partition
+      - *uv
+      - *managed
+      - *system
+      - *install
+      - *tests
+      - *upload
 
   # -------------------------------------------------------------- aggregate --
   aggregate:
     name: Aggregate domain results
-    needs: [discover, test-domain]
+    needs: [discover, early, test-domain]
     if: always()
     runs-on: >-
       ${{ (github.event_name != 'pull_request' ||
@@ -408,12 +488,30 @@ jobs:
           python-version: '3.12'
       - name: Aggregate domain results
         env:
+          EARLY: ${{ inputs.early-domains }}
+          EARLY_RESULT: ${{ needs.early.result }}
+          PLAN: ${{ needs.discover.outputs.plan }}
+          PLAN0: ${{ needs.early.outputs.plan0 }}
+          PLAN1: ${{ needs.early.outputs.plan1 }}
+          REMAINING: ${{ needs.discover.outputs.remaining }}
           DISCOVER_RESULT: ${{ needs.discover.result }}
           TEST_DOMAIN_RESULT: ${{ needs.test-domain.result }}
           SCOPE: ${{ needs.discover.outputs.scope }}
           MATRIX_SIZE: ${{ needs.discover.outputs.matrix-size }}
           ENFORCE_CONTRACT: ${{ inputs.enforce-contract }}
         run: |
+          if [ "$EARLY" = true ]; then
+            if [ "$EARLY_RESULT" != success ] || [ -z "$PLAN" ] ||
+               [ "$PLAN0" != "$PLAN" ] || [ "$PLAN1" != "$PLAN" ]; then
+              echo "::error::Early domain tests failed or selections disagree"
+              exit 1
+            fi
+            case "$MATRIX_SIZE:$REMAINING:$TEST_DOMAIN_RESULT" in
+              1:false:skipped|2:false:skipped) TEST_DOMAIN_RESULT="$EARLY_RESULT" ;;
+              *:true:success) test "$MATRIX_SIZE" -gt 2 ;;
+              *) echo "::error::Unexpected result for remaining domains"; exit 1 ;;
+            esac
+          fi
           # BEGIN GENERATED: domain_matrix_aggregate.py
           mkdir -p "$RUNNER_TEMP/domain-matrix-tools"
           cat > "$RUNNER_TEMP/domain-matrix-tools/domain_matrix_aggregate.py" <<'DOMAIN_MATRIX_SCRIPT'

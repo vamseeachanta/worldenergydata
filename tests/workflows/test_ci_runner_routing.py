@@ -393,6 +393,7 @@ def test_package_verification_uses_an_isolated_tool_environment():
     [
         ("domain-matrix.yml", "discover", 10),
         ("domain-matrix.yml", "test-domain", 60),
+        ("domain-matrix.yml", "early", 60),
         ("domain-matrix.yml", "aggregate", 10),
         ("ci.yml", "lint", 30),
         ("ci.yml", "security", 30),
@@ -441,7 +442,7 @@ def test_release_tools_ignore_reused_workspace(
         assert command[-3:] == ["python", "-c", "import worldenergydata"]
 
 
-def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
+def test_domain_gate_keeps_all_four_jobs_and_read_only_permissions() -> None:
     """Changing the runner route must retain the matrix and aggregate gate."""
     assert load_workflow("ci.yml")["jobs"]["domain-tests"]["uses"] == (
         "./.github/workflows/domain-matrix.yml"
@@ -467,13 +468,13 @@ def test_domain_gate_keeps_all_three_jobs_and_read_only_permissions() -> None:
     )
     assert workflow["permissions"] == {"contents": "read"}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"discover", "test-domain", "aggregate"}
+    assert set(jobs) == {"discover", "early", "test-domain", "aggregate"}
     assert jobs["test-domain"]["strategy"]["fail-fast"] is False
     assert jobs["test-domain"]["strategy"]["matrix"] == (
         "${{ fromJSON(needs.discover.outputs.matrix) }}"
     )
     assert jobs["aggregate"]["if"] == "always()"
-    assert jobs["aggregate"]["needs"] == ["discover", "test-domain"]
+    assert jobs["aggregate"]["needs"] == ["discover", "early", "test-domain"]
     for job in jobs.values():
         for step in job.get("steps", []):
             if "checkout@" in step.get("uses", ""):
@@ -648,7 +649,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 1)],
+    [("ci.yml", 1), ("domain-matrix.yml", 2)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int

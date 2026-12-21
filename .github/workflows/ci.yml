@@ -158,6 +158,8 @@ jobs:
       (github.event.changes.title != null || github.event.changes.body != null))
     uses: ./.github/workflows/domain-matrix.yml
     with:
+      # Start smoke and the first touched domain while discovery schedules the rest.
+      early-domains: ${{ github.event_name == 'pull_request' }}
       # The test extra supplies the pytest plugins and flake8. The default dev
       # group supplies mypy and numpy-financial. Lint runs its own formatters.
       install-cmd: uv sync --frozen --extra test
