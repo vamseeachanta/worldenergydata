@@ -11,6 +11,22 @@ filenames used by incremental ingestion and existing consumers.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-20 | Define shared output routing and retained run copies for issue #271. |
+| Verified | 2026-12-21 | Check the registered BSEE job against all five public archives. |
+
+## BSEE run on 21 December 2026
+
+The [registered run](../reports/2026-12-21/issue-271-output-readback.html)
+wrote all five tables to the relocated data directory. Their 2,043,404 rows
+matched a separate count of nonempty CSV records after each primary
+member's header in the [BSEE downloads](https://www.data.bsee.gov/Main/RawData.aspx).
+The [receipt](../reports/2026-12-21/issue-271-output-readback.json)
+records the exact URLs, counts and output hashes. The timestamped copy
+matched the live files, metadata and job manifest. Only the receipts are
+kept after temporary storage is cleared.
+
+The [November run](../reports/issue-271-output-readback.html) missed
+pipeline permits. The current catalogue reads the archive's segment table.
+This run establishes output routing for BSEE only.
 
 ## Path selection
 

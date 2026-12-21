@@ -1,0 +1,115 @@
+{
+  "schema": "scheduler-output-readback/1",
+  "criteria_version": 1,
+  "external_cap_required_minutes": 90,
+  "verification": "VERIFIED",
+  "classification": "full_catalog_readback",
+  "source_id": "bsee-data-center",
+  "owner": "worldenergydata",
+  "started_utc": "2026-12-21T14:24:14.984416+00:00",
+  "datasets": {
+    "platform": {
+      "file": "bsee_platform_structures.parquet",
+      "source_url": "https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip",
+      "disposition": "written",
+      "rows": 7091,
+      "sha256": "fe37d7787a4736e8a4975701f26692f5407c088cc4a74592552732fb92ac9269"
+    },
+    "pipeline_permit": {
+      "file": "bsee_pipeline_permits.parquet",
+      "source_url": "https://www.data.bsee.gov/Pipeline/Files/PipePermRawData.zip",
+      "disposition": "written",
+      "rows": 19615,
+      "sha256": "5f799ca0fa0302d96a4be42f8ba4f4b1f81ffaeb4551edec5477bee432db6be0"
+    },
+    "pipeline_location": {
+      "file": "bsee_pipeline_locations.parquet",
+      "source_url": "https://www.data.bsee.gov/Pipeline/Files/PipeLocRawData.zip",
+      "disposition": "written",
+      "rows": 2015937,
+      "sha256": "ea563ca68b145b8803934aebf836c18bf2c245805c62d5baac27089a7d38b42f"
+    },
+    "deepwater_structure": {
+      "file": "bsee_deepwater_structures.parquet",
+      "source_url": "https://www.data.bsee.gov/Other/Files/PermStrucRawData.zip",
+      "disposition": "written",
+      "rows": 57,
+      "sha256": "39d6e79db441156b37ae03a2bd96ee4c560ca34ec2d022a4febb73a870d5e8d2"
+    },
+    "deepqual": {
+      "file": "bsee_deepwater_qualified_fields.parquet",
+      "source_url": "https://www.data.bsee.gov/Other/Files/DeepQualRawData.zip",
+      "disposition": "written",
+      "rows": 704,
+      "sha256": "ce53ee7a53d9c9acb6e9c43f26764e7f508faaaa3f71ae8afec511c4a301ffd6"
+    }
+  },
+  "checks_failed": [],
+  "retention": "Runtime products and logs retained outside Git; no backup or publication established.",
+  "limits": "One registered BSEE observation; no live coverage claim for other adapters or engineering input qualification.",
+  "code_sha256": {
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/cli.py": "fa6ccefd3080f4970faf23c5c8bf37c3d1754d4116ab9627bb37cd4a56462493",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/scheduler.py": "9bdeb1b6686dc9bc347420821a7a94781af21218a4d68841683e67d8aaf1e479",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/output.py": "321e7bdd32d6e911f07a3a975895780ce40eb73386d888b2d8865ee8518aa2a1",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/config.py": "f2df895d585ff2df4e28abaceb500161a3d39b8b186a91dea3a0362d3c8ef62c",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/monitor.py": "7f5447feafdd919757ac8f0a96847eb4b28d95177c8046b418c1de77381afb9c",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/alerting.py": "7578a7431cad199ecc20184677582fb16bfaf40812f70f4160dde5e67e8a3f56",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/status_enricher.py": "d99503f918a42ccec51978fd2559d1e9d83e465dc24a740d02f00aa13f0149d1",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/staleness.py": "70c15426e802a884b9f73f2f0e196c6481f078c228f66fc15e4bf1d172cb5434",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/base.py": "4e0a2f07269861c35a68582751eb0aeb0351f4497ad28fea9577ea687f56ab69",
+    "packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/bsee_refresh.py": "12ed51f5b576373d1969528e71f4b54e2cd6038555024cb83cacb4c8fb6e899e",
+    "packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py": "0bbd5899c114743bb03ac45e71043eba6008ef73acd997e8cc3c36217b04b704",
+    "packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/payload.py": "ba4d5cc3dce909b47a820d5b07827cd33902eb850d6648a3282fd104846b6893",
+    "scripts/validation/verify_scheduler_output_run.py": "e138e7730814bdaab69f9ee209291b26b705df892e040702a9d813a51dfd936e",
+    "config/scheduler/scheduler_config.yml": "613fd3e94f0cb43906f833111763e67d571d48ae59525956e883d54a8c3413d5",
+    "config/bsee.yml": "949cbdc04bfa613e8346292d82d38c395abfa11b08a1e411fbda39eb28c1a995"
+  },
+  "base_commit": "b8df94d0b1b93bbc89c057d92c54b5eac4cf1b33",
+  "runtime_configuration": {
+    "jobs": [
+      {
+        "catalog_path": "REPO_ROOT/config/bsee.yml",
+        "enabled": true,
+        "interval": "weekly",
+        "name": "bsee_refresh",
+        "output_dir": "data/modules/bsee",
+        "time": "02:00"
+      }
+    ],
+    "monitoring": {
+      "log_dir": "RUN_ROOT/logs",
+      "retry_backoff_seconds": 0,
+      "retry_max": 1,
+      "status_file": "RUN_ROOT/status.json"
+    }
+  },
+  "runtime_configuration_sha256": "b84f29da61fb2538a9a55969adb396ff1136417af61e7e9a420b791e21fe5592",
+  "routing": {
+    "branch": "data-prefixed relative-path relocation",
+    "configured": "data/modules/bsee",
+    "override": "WORLDENERGYDATA_DATA_DIR",
+    "expected": "RUN_ROOT/data/modules/bsee",
+    "actual": "RUN_ROOT/data/modules/bsee",
+    "working_directory": "RUN_ROOT/cwd"
+  },
+  "result": {
+    "job_name": "bsee_refresh",
+    "start_time": "2026-12-21T14:24:15.043940+00:00",
+    "end_time": "2026-12-21T14:25:02.517058+00:00",
+    "status": "success",
+    "records_updated": 2043404,
+    "error_msg": null,
+    "retryable": true
+  },
+  "payload_sha256": {
+    "bsee_deepwater_structures.parquet": "39d6e79db441156b37ae03a2bd96ee4c560ca34ec2d022a4febb73a870d5e8d2",
+    "bsee_pipeline_locations.parquet": "ea563ca68b145b8803934aebf836c18bf2c245805c62d5baac27089a7d38b42f",
+    "bsee_deepwater_qualified_fields.parquet": "ce53ee7a53d9c9acb6e9c43f26764e7f508faaaa3f71ae8afec511c4a301ffd6",
+    "_metadata.json": "853e7b88249115eb1ac737567007348412463973a109b89c3ac20a2f1ac71847",
+    "bsee_platform_structures.parquet": "fe37d7787a4736e8a4975701f26692f5407c088cc4a74592552732fb92ac9269",
+    "bsee_pipeline_permits.parquet": "5f799ca0fa0302d96a4be42f8ba4f4b1f81ffaeb4551edec5477bee432db6be0"
+  },
+  "manifests_match": true,
+  "snapshot": "RUN_ROOT/data/modules/bsee/runs/20261221T142502.519576-037f39777015423a9fd881b551c53dadZ",
+  "ended_utc": "2026-12-21T14:25:09.101172+00:00"
+}

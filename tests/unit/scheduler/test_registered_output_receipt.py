@@ -495,3 +495,31 @@ def test_generated_report_summarizes_observed_result(
     assert "<first>" not in summary
     saved = page.split('<pre id="receipt">', 1)[1].split("</pre>", 1)[0]
     assert json.loads(unescape(saved)) == receipt
+
+
+def test_december_live_receipt_matches_source_row_counts():
+    """Count nonempty CSV records after each header in the five BSEE ZIPs."""
+    directory = REPO / "docs/reports/2026-12-21"
+    receipt = json.loads((directory / "issue-271-output-readback.json").read_bytes())
+    page = (directory / "issue-271-output-readback.html").read_text(encoding="utf-8")
+    embedded = page.split('<pre id="receipt">', 1)[1].split("</pre>", 1)[0]
+    assert json.loads(unescape(embedded)) == receipt
+    assert receipt["verification"] == "VERIFIED"
+    assert receipt["checks_failed"] == []
+    assert receipt["routing"]["actual"] == "RUN_ROOT/data/modules/bsee"
+    assert receipt["snapshot"].startswith("RUN_ROOT/data/modules/bsee/runs/")
+    assert receipt["manifests_match"] is True
+    expected = {
+        "platform": 7091,
+        "pipeline_permit": 19615,
+        "pipeline_location": 2015937,
+        "deepwater_structure": 57,
+        "deepqual": 704,
+    }
+    assert set(receipt["datasets"]) == set(expected)
+    for name, rows in expected.items():
+        dataset = receipt["datasets"][name]
+        assert dataset["rows"] == rows
+        assert dataset["disposition"] == "written"
+        assert dataset["sha256"] == receipt["payload_sha256"][dataset["file"]]
+    assert receipt["result"]["records_updated"] == sum(expected.values())
