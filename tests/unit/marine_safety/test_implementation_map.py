@@ -40,7 +40,9 @@ def inventory():
 
 
 def rows(inventory):
-    return [row for family in inventory["families"] for row in family["implementations"]]
+    return [
+        row for family in inventory["families"] for row in family["implementations"]
+    ]
 
 
 def test_pack_families_are_enrolled_and_not_counted(inventory):
@@ -50,7 +52,9 @@ def test_pack_families_are_enrolled_and_not_counted(inventory):
     for family in inventory["families"]:
         assert family["counted"] is False
         assert family["qualification"] == "NOT_EVALUATED"
-        implementing = [r for r in family["implementations"] if r["relation"] == "implements"]
+        implementing = [
+            r for r in family["implementations"] if r["relation"] == "implements"
+        ]
         assert family["implementing_rows"] == len(implementing) >= 1
 
 
@@ -72,12 +76,17 @@ def test_map_matches_the_curated_spec(inventory):
         for family in builder.FAMILIES
         for path, symbol, relation, _, _ in family["rows"]
     ]
-    assert [(r["path"], r["symbol"], r["relation"]) for r in rows(inventory)] == expected
+    assert [
+        (r["path"], r["symbol"], r["relation"]) for r in rows(inventory)
+    ] == expected
 
 
 def test_both_matching_routes_and_both_great_circle_routes_are_rows(inventory):
     symbols = {row["symbol"] for row in rows(inventory)}
-    assert {"IncidentMatcher.calculate_confidence", "IncidentCorrelator._compare"} <= symbols
+    assert {
+        "IncidentMatcher.calculate_confidence",
+        "IncidentCorrelator._compare",
+    } <= symbols
     assert {"IncidentMatcher._haversine_distance", "_haversine"} <= symbols
 
 
@@ -92,7 +101,10 @@ def test_identical_body_groups_match_the_code(inventory):
         for group in inventory["identical_body_groups"]
     )
     assert groups == recorded
-    assert ["ATSBImporter._calculate_severity", "NTSBImporter._calculate_severity"] in recorded
+    assert [
+        "ATSBImporter._calculate_severity",
+        "NTSBImporter._calculate_severity",
+    ] in recorded
 
 
 def test_body_digest_ignores_docstrings_but_not_code():
