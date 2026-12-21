@@ -92,3 +92,5 @@ docs/data/walker-ridge.geojson -text
 data/modules/vessel_hull_models/**/*.obj text eol=lf
 data/modules/vessel_hull_models/**/*.msh text eol=lf
 data/modules/vessel_hull_models/**/*.csv text eol=lf
+
+data/modules/vessel_hull_models/INVENTORY.md text eol=lf
