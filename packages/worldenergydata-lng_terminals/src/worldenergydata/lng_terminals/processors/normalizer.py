@@ -65,6 +65,7 @@ COUNTRY_ALIASES: dict[str, str] = {
     "POLAND": "POL",
     "LITHUANIA": "LTU",
     "CROATIA": "HRV",
+    "FINLAND": "FIN",
     "GREECE": "GRC",
     "PORTUGAL": "PRT",
     "SINGAPORE": "SGP",

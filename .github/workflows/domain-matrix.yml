@@ -301,8 +301,11 @@ jobs:
     name: Domain ${{ matrix.name }}
     needs: discover
     if: needs.discover.outputs.remaining == 'true'
+    # Concurrent merges stalled Python startup, imports and source reads on
+    # shared disks. Give each main push shard its own hosted x64 runner.
     runs-on: &test-runner >-
-      ${{ (github.event_name != 'pull_request' ||
+      ${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') &&
+          (github.event_name != 'pull_request' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
           vars.WED_PR_RUNNER == 'self-hosted')) &&
           fromJSON('["self-hosted","x64","linux"]') || 'ubuntu-latest' }}
@@ -350,16 +353,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      # UV_PYTHON pins uv to the requested interpreter. uv.toml compiles bytecode
-      # at install. Keep that: without it the xdist workers all compile the same
-      # packages at startup, which takes as long, and third-party syntax warnings
-      # then surface inside tests as errors.
+      # Most of the test environment is unused by a single PR shard. Keep
+      # uv.toml's full compilation on pushes and in the nightly suite.
       - &install
         name: Install dependencies
         if: matrix.name != '' || steps.partition.outputs.entry != ''
         env:
           UV_PYTHON: "3.12"
         run: ${{ inputs.install-cmd }}
+
+      - &precompile
+        name: Precompile dependencies with Python 3.12 invalid escapes
+        if: github.event_name == 'pull_request' && (matrix.name != '' || steps.partition.outputs.entry != '')
+        run: |
+          # Keep third-party SyntaxWarnings out of pytest without relaxing
+          # warning filters for this project's own source.
+          site=$(uv run --no-sync python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          uv run --no-sync python -m compileall -q "$site"/{metocean_stats,virocon}
 
       - &tests
         name: Run domain tests (${{ matrix.name || fromJSON(steps.partition.outputs.entry || '{}').name }})
@@ -489,5 +499,6 @@ jobs:
       - *managed
       - *system
       - *install
+      - *precompile
       - *tests
       - *upload

@@ -11,7 +11,8 @@ name: CI
 # Required checks: Lint, Security Scan, Test (PR gate) and Check Sensitive Files
 # (pr-validation.yml).
 # Runners: pull request jobs use ubuntu-latest unless the repository variable
-# WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md); push stays self-hosted.
+# WED_PR_RUNNER is "self-hosted" (docs/ci/linux-runners.md). On pushes only
+# the main branch's domain tests use ubuntu-latest.
 on:
   push:
     branches: [main, develop]
@@ -163,7 +164,9 @@ jobs:
       early-domains: ${{ github.event_name == 'pull_request' }}
       # The test extra supplies the pytest plugins and flake8. The default dev
       # group supplies mypy and numpy-financial. Lint runs its own formatters.
-      install-cmd: uv sync --frozen --extra test
+      # Override uv.toml explicitly. UV_COMPILE_BYTECODE=0 still compiles
+      # the full environment with this configuration.
+      install-cmd: uv sync --frozen --extra test${{ github.event_name == 'pull_request' && ' --no-compile-bytecode' || '' }}
       # --no-cov: coverage roughly triples test time; the nightly run measures it.
       # --timeout=60: a test that hangs (often on a network call) fails in a
       # minute instead of holding the job; the nightly run allows 300 s.

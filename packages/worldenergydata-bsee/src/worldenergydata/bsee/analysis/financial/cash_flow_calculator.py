@@ -126,18 +126,49 @@ class CashFlowCalculator:
         Returns:
             DataFrame with monthly cash flow components
         """
-        # Determine date range
+        # A wide well matrix carries one report per calendar month, either
+        # in the YearMonth column or on the index. Align before making the
+        # schedule so month-end observations do not disappear at month start.
+        if not production_df.empty:
+            if "YearMonth" in production_df:
+                production_df = production_df.set_index("YearMonth")
+            index = production_df.index
+            if (
+                not isinstance(index, (pd.DatetimeIndex, pd.PeriodIndex))
+                and index.name != "YearMonth"
+            ):
+                raise ValueError("production month not established: supply YearMonth")
+            if isinstance(index, pd.PeriodIndex):
+                months = index.asfreq("M")
+            else:
+                months = pd.PeriodIndex(index, freq="M")
+            if months.isna().any():
+                raise ValueError("missing production month")
+            if months.has_duplicates:
+                raise ValueError(
+                    f"duplicate production months: {months[months.duplicated()].tolist()}"
+                )
+            production_df = production_df.set_axis(
+                months.to_timestamp().rename("YearMonth")
+            )
+
         dates = self._get_date_range(production_df, drilling_data)
 
         # Initialize result dataframe
         result = pd.DataFrame(index=dates)
         result.index.name = "YearMonth"
 
-        # Add production data
+        # Drilling can extend the timeline beyond the production history.
+        # Only those added rows have no production component. A missing
+        # measurement or interior month invalidates the cash-flow stream.
         if not production_df.empty:
             oil_cols = [c for c in production_df.columns if c != "YearMonth"]
-            result = result.join(production_df[oil_cols], how="left")
-            result[oil_cols] = result[oil_cols].fillna(0.0)
+            history = production_df[oil_cols]
+            months = dates[
+                (dates >= history.index.min()) & (dates <= history.index.max())
+            ]
+            _require_complete(history.reindex(months), "production")
+            result = history.reindex(dates, fill_value=0.0)
         else:
             oil_cols = []
 
@@ -390,21 +421,22 @@ class CashFlowCalculator:
         Returns:
             Dictionary of financial metrics
         """
-        metrics = {}
-
-        # Production and revenue metrics
-        metrics["total_oil_bbls"] = float(cash_flow_df["Gross_Oil_bbls"].sum())
-        metrics["total_revenue"] = float(cash_flow_df["Revenue_Gross"].sum())
-        metrics["net_revenue"] = float(cash_flow_df["Revenue_Net"].sum())
-
-        # Cost metrics
-        metrics["total_opex"] = float(cash_flow_df["OPEX"].sum())
-        metrics["total_capex"] = float(cash_flow_df["CAPEX"].sum())
-        metrics["total_capex_drill"] = float(cash_flow_df["CAPEX_Drill"].sum())
-        metrics["total_capex_comp"] = float(cash_flow_df["CAPEX_Comp"].sum())
-        metrics["total_capex_facilities"] = float(
-            cash_flow_df["CAPEX_Facilities"].sum()
+        components = {
+            "total_oil_bbls": "Gross_Oil_bbls",
+            "total_revenue": "Revenue_Gross",
+            "net_revenue": "Revenue_Net",
+            "total_opex": "OPEX",
+            "total_capex": "CAPEX",
+            "total_capex_drill": "CAPEX_Drill",
+            "total_capex_comp": "CAPEX_Comp",
+            "total_capex_facilities": "CAPEX_Facilities",
+        }
+        _require_complete(
+            cash_flow_df[[*components.values(), "Net_Cash_Flow"]], "financial metrics"
         )
+        metrics = {
+            key: float(cash_flow_df[col].sum()) for key, col in components.items()
+        }
 
         # Calculate NPV
         cash_flows = cash_flow_df["Net_Cash_Flow"].values.astype(float)
@@ -424,6 +456,14 @@ class CashFlowCalculator:
             metrics["mirr_annual"] = np.nan
 
         return metrics
+
+
+def _require_complete(frame: pd.DataFrame, result: str) -> None:
+    missing = frame.isna()
+    if missing.any().any():
+        rows = frame.index[missing.any(axis=1)].astype(str).tolist()
+        columns = frame.columns[missing.any()].tolist()
+        raise ValueError(f"{result} not established: missing {columns} at {rows}")
 
 
 def calculate_npv(cash_flows: np.ndarray, monthly_rate: float) -> float:

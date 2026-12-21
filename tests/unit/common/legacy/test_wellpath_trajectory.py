@@ -124,18 +124,18 @@ class TestCalculateMinimumCurvature:
         assert result.east == 0
 
     def test_negative_course_length(self):
-        result = calculate_minimum_curvature(
-            depth1=200,
-            inc1=0,
-            azi1=0,
-            tvd1=200,
-            north1=0,
-            east1=0,
-            depth2=100,
-            inc2=0,
-            azi2=0,
-        )
-        assert result.tvd == 200
+        with pytest.raises(ValueError, match="must not be above depth1"):
+            calculate_minimum_curvature(
+                depth1=200,
+                inc1=0,
+                azi1=0,
+                tvd1=200,
+                north1=0,
+                east1=0,
+                depth2=100,
+                inc2=0,
+                azi2=0,
+            )
 
     def test_vertical_well(self):
         result = calculate_minimum_curvature(

@@ -71,7 +71,7 @@ class TestAllFieldsReport:
         report.generate_markdown(output)
 
         assert output.exists()
-        content = output.read_text()
+        content = output.read_text(encoding="utf-8")
         assert "# BSEE All-Fields Analysis" in content
         assert "Thunder Horse" in content
         assert "Mars" in content
@@ -82,7 +82,7 @@ class TestAllFieldsReport:
         output = tmp_path / "report.md"
         report.generate_markdown(output)
 
-        content = output.read_text()
+        content = output.read_text(encoding="utf-8")
         assert "Miocene" in content
         assert "Eocene" in content
         assert "Pliocene" in content
@@ -92,7 +92,7 @@ class TestAllFieldsReport:
         output = tmp_path / "report.md"
         report.generate_markdown(output)
 
-        content = output.read_text()
+        content = output.read_text(encoding="utf-8")
         assert "Summary" in content
         assert "4" in content  # total fields
 
@@ -122,7 +122,7 @@ class TestAllFieldsReport:
         report.generate_html(output)
 
         assert output.exists()
-        content = output.read_text()
+        content = output.read_text(encoding="utf-8")
         assert "<html" in content.lower() or "plotly" in content.lower()
 
     def test_get_era_summary(self, report):
@@ -166,7 +166,7 @@ class TestAllFieldsReport:
     def test_markdown_has_operator_section_and_columns(self, report, tmp_path):
         output = tmp_path / "report.md"
         report.generate_markdown(output)
-        content = output.read_text()
+        content = output.read_text(encoding="utf-8")
         assert "Operator Concentration" in content
         assert "Basin HHI" in content
         assert "Rec/Well" in content

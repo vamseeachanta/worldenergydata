@@ -184,14 +184,14 @@ def _render_architecture_panel(script, field):
     end = script.index("\n}", assignment) + len("\n}")
     # Execute the real panel renderer; only its DOM insertion target is replaced.
     program = (
-        "const FIELD = JSON.parse(process.argv[2]);\n"
+        "const FIELD = " + json.dumps(field) + ";\n"
         'const panel = {innerHTML: ""};\n'
         'const $ = id => { if (id !== "f-arch") throw Error(id); return panel; };\n'
         + script[start:end]
         + "\nprocess.stdout.write(panel.innerHTML);\n"
     )
     result = subprocess.run(
-        [node, "-", json.dumps(field)],
+        [node, "-"],
         input=program,
         capture_output=True,
         text=True,

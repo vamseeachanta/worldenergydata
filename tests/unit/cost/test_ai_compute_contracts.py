@@ -1,4 +1,4 @@
-"""Counts, hand-calculated prices and table shape for the AI campus evidence of 19 Dec 2026."""
+"""Counts, hand-calculated prices and table shape for the AI campus evidence of 19 and 20 Dec 2026."""
 
 from __future__ import annotations
 
@@ -68,15 +68,15 @@ def test_campus_counts(campuses):
     rows = list(campuses.values())
     assert len(rows) == 108
     assert sum(r["RECORD_TYPE"] == "campus" for r in rows) == 104
-    assert sum(bool(r["IT_MW"]) for r in rows) == 22
+    assert sum(bool(r["IT_MW"]) for r in rows) == 27
     assert sum(r["VERIFIED"] != "true" for r in rows) == 0
 
 
 def test_source_line_counts():
     lines = _read("megaprojects_data_center_campuses_sources.csv")
-    assert len(lines) == 345
-    assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 17
-    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 328
+    assert len(lines) == 372
+    assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 4
+    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 368
 
 
 def test_usd_cost_rows_without_a_basis(campuses):
@@ -86,7 +86,7 @@ def test_usd_cost_rows_without_a_basis(campuses):
         if r["COST_PER_MW_MM"] and r["CAPEX_CURRENCY"] == "USD"
     ]
     assert len(usd) == 23
-    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 11
+    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 6
 
 
 def test_capacity_basis_changes(campuses):
@@ -106,13 +106,37 @@ def test_capacity_basis_changes(campuses):
     assert (tesla["CAPACITY_BASIS"], tesla["IT_MW"]) == ("unspecified", "")
 
 
-@pytest.mark.parametrize(
-    "campus_id", ["reliance_jamnagar_ai", "microsoft_g42_kenya_olkaria"]
-)
-def test_withdrawn_capacity_is_blank_and_says_so(campuses, campus_id):
-    row = campuses[campus_id]
-    assert row["PLANNED_CAPACITY_MW"] == "" and row["CAPACITY_BASIS"] == ""
-    assert "WITHDRAWN" in row["NOTES"]
+def test_ten_december_17_exceptions_have_open_evidence(campuses):
+    # The ten unverified IDs from the December 17 register, before the first retry.
+    expected = {
+        "reliance_jamnagar_ai": "1000",
+        "microsoft_g42_kenya_olkaria": "100",
+        "stargate_lordstown": "42",
+        "stargate_uk": "",
+        "tesla_cortex_giga_texas": "400",
+        "microsoft_pecos_tx": "2000",
+        "gw_ranch_pecos": "7650",
+        "matrix_sulphur_springs_tx": "",
+        "nexus_hubbard_tx": "612.93",  # 30 gas engines at 20.431 MW
+        "firmus_dayone_batam": "360",
+    }
+    sources = _read("megaprojects_data_center_campuses_sources.csv")
+    for site, mw in expected.items():
+        row = campuses[site]
+        assert row["PLANNED_CAPACITY_MW"] == mw
+        field = "PLANNED_CAPACITY_MW" if mw else "NOTES"
+        assert any(
+            s["CAMPUS_ID"] == site
+            and field in s["SUPPORTS"].split(";")
+            and s["ACCESSED_DATE"] == "2026-12-20"
+            and s["ACCESS_RESULT"] == "opened"
+            and s["QUOTE"]
+            for s in sources
+        ), site
+    assert campuses["stargate_uk"]["CAPACITY_BASIS"] == ""
+    assert campuses["matrix_sulphur_springs_tx"]["COST_PER_MW_MM"] == ""
+    assert campuses["nexus_hubbard_tx"]["ANNOUNCED_CAPEX_MM"] == ""
+    assert campuses["firmus_dayone_batam"]["STATUS"] == "under_construction"
 
 
 def test_unavailable_lines_are_recorded_not_worked_around():
@@ -123,7 +147,7 @@ def test_unavailable_lines_are_recorded_not_worked_around():
 
 def test_contract_table_shape(contracts):
     assert _header("ai_compute_contracts.csv") == CONTRACT_COLUMNS
-    assert len(contracts) == 6
+    assert len(contracts) == 8
     assert {r["CONTRACT_TYPE"] for r in contracts.values()} == {
         "compute_rental",
         "building_lease",
@@ -131,7 +155,7 @@ def test_contract_table_shape(contracts):
     for row in contracts.values():
         assert row["SOURCE_TYPE"] in {"company", "secondary"}
         assert row["CAPACITY_BOUND"] in {"", "exact", "floor"}
-        assert row["PRICE_BOUND"] in {"", "range", "floor"}
+        assert row["PRICE_BOUND"] in {"", "range", "floor", "approximate"}
         assert row["CAPACITY_BASIS"] in {"", "IT"}
         date.fromisoformat(
             (row["CONTRACT_DATE"] + "-01")[:10]
@@ -146,12 +170,13 @@ def test_contract_table_shape(contracts):
 def test_contract_sources_shape(contracts):
     assert _header("ai_compute_contracts_sources.csv") == SOURCE_COLUMNS
     sources = {r["SOURCE_ID"]: r for r in _read("ai_compute_contracts_sources.csv")}
-    assert len(sources) == 4
+    assert len(sources) == 5
     assert {c["SOURCE_ID"] for c in contracts.values()} == set(sources)
     for source in sources.values():
         assert source["URL"].startswith("https://")
         assert source["ACCESS_RESULT"] == "opened"
-        assert source["ACCESSED_DATE"] == "2026-12-19"
+        expected_day = "20" if source["PUBLISHER"] == "Bitdeer" else "19"
+        assert source["ACCESSED_DATE"] == f"2026-12-{expected_day}"
         assert source["QUOTE"] and source["LICENCE_OR_TERMS"] and source["PUBLISHER"]
 
 
@@ -173,7 +198,7 @@ def test_building_lease_price_per_mw_year(contracts):
 
 def test_compute_rental_prices_are_stated_by_the_source(contracts):
     rentals = [c for c in contracts.values() if c["CONTRACT_TYPE"] == "compute_rental"]
-    assert {c["OPERATOR"] for c in rentals} == {"CoreWeave", "Nebius"}
+    assert {c["OPERATOR"] for c in rentals} == {"CoreWeave", "Nebius", "Bitdeer"}
     long = contracts["coreweave_long_contracts_2026q3"]
     # 4 to 5 year contracts: USD 20 to 25 million per MW a year; five years of the top price is 5 x 25 = 125.
     assert (long["PRICE_MM_PER_MW_YEAR_LOW"], long["PRICE_MM_PER_MW_YEAR_HIGH"]) == (
@@ -183,9 +208,34 @@ def test_compute_rental_prices_are_stated_by_the_source(contracts):
     assert 5 * float(long["PRICE_MM_PER_MW_YEAR_HIGH"]) == 125
     assert contracts["coreweave_short_contracts_2026q3"]["PRICE_BOUND"] == "floor"
     assert contracts["nebius_contracts_2026q3"]["SOURCE_TYPE"] == "company"
-    # Every rental price is far above any lease price per MW-year (about 1.9): chips are in the price.
+    # The original CoreWeave and Nebius rates exceed ten times the lease rate.
     lease = 7000 / (245 * 15)
-    assert all(float(c["PRICE_MM_PER_MW_YEAR_LOW"]) > 10 * lease for c in rentals)
+    assert all(
+        float(c["PRICE_MM_PER_MW_YEAR_LOW"]) > 10 * lease
+        for c in rentals
+        if c["OPERATOR"] in {"CoreWeave", "Nebius"}
+    )
+
+
+def test_bitdeer_company_averages_and_contracted_capacity(contracts):
+    # Bitdeer Q3 call p. 4, with IT loads from the September operations update.
+    a102 = contracts["bitdeer_a102"]
+    a201 = contracts["bitdeer_a201"]
+    for row in (a102, a201):
+        assert row["CONTRACT_TYPE"] == "compute_rental"
+        assert row["SOURCE_ID"] == "bitdeer_q3_2026_call"
+        assert row["TERM_YEARS_MIN"] == row["TERM_YEARS_MAX"] == "5"
+        assert row["PRICE_MM_PER_MW_YEAR_HIGH"] == ""
+        assert row["CAPACITY_BASIS"] == "IT"
+        assert row["PREPAYMENT"] == "not established"
+    assert (a102["PRICE_MM_PER_MW_YEAR_LOW"], a102["PRICE_BOUND"]) == (
+        "17",
+        "approximate",
+    )
+    assert (a201["PRICE_MM_PER_MW_YEAR_LOW"], a201["PRICE_BOUND"]) == ("21", "floor")
+    assert (a102["CAPACITY_MW"], a102["CAPACITY_BOUND"]) == ("9.5", "exact")
+    # More than 70% of 21.7 MW signed. The whole site is not the contract.
+    assert (a201["CAPACITY_MW"], a201["CAPACITY_BOUND"]) == ("15.19", "floor")
 
 
 def test_reference_class_subset_of_the_published_cost_comparison(campuses):
@@ -209,8 +259,15 @@ def test_reference_class_subset_of_the_published_cost_comparison(campuses):
         and r["CAPEX_INCLUDES_IT"].lower() != "true"
     ]
     assert len(kept) == 19
-    # 11 had no basis on 17 December; Saline and El Paso now state one.
-    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 9
+    # Google Visakhapatnam and Evanston account for two of the previous seven.
+    assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 5
+    it_load = sorted(
+        float(r["COST_PER_MW_MM"]) for r in kept if r["CAPACITY_BASIS"] == "IT"
+    )
+    # Seven campuses. The middle value is now Google, 15,000 / 1,000 = 15.00.
+    assert it_load == [6.67, 10.0, 13.39, 15.0, 16.63, 17.86, 40.82]
+    every = sorted(float(r["COST_PER_MW_MM"]) for r in kept)
+    assert every[9] == 11.57
 
 
 def test_equipment_price_table_shape():

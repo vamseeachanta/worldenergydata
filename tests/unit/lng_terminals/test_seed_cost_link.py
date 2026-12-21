@@ -1,10 +1,7 @@
 """The LNG terminal seed list and the cost-module LNG tables share ids (#2345).
 
-Export rows in ``terminals_seed.csv`` carry a ``terminal_id`` equal to a
-``PLANT_ID`` in ``data/modules/cost/curated/lng_operating_plants.csv`` or an
-``LNG_PROJECT_ID`` in ``megaprojects_lng_export_terminals.csv``. Rows marked
-``verified`` copy their figures from those checked tables; every other row is
-marked ``unverified``.
+Cost-linked rows carry a shared plant or project ID. Other verified fields
+must match a direct public reading in terminal_review.csv.
 """
 
 from __future__ import annotations
@@ -59,9 +56,28 @@ def test_verified_rows_cite_a_page_and_access_date(seed):
         assert row["verified_fields"], row["terminal_id"]
 
 
-def test_verified_rows_link_to_a_cost_table(seed, plants, projects):
+def test_verified_rows_link_to_cost_or_direct_evidence(seed, plants, projects):
+    reviewed = {
+        r["terminal_id"]: r for r in _rows(SEED.with_name("terminal_review.csv"))
+    }
     for row in (r for r in seed if r["verification_status"] == "verified"):
-        assert row["terminal_id"] in plants or row["terminal_id"] in projects
+        tid = row["terminal_id"]
+        if "cost/curated/" in row["source"]:
+            assert tid in plants or tid in projects
+            continue
+        evidence = reviewed[tid]
+        assert evidence["access"] == "page"
+        assert evidence["source_url"] == row["source_url"]
+        assert evidence["date_read"] == row["source_accessed_date"]
+        assert evidence["name_agreement"] == "agrees"
+        fields = row["verified_fields"].split(";")
+        assert "terminal_name" in fields
+        assert "capacity_mtpa" in fields or "status" in fields
+        if "capacity_mtpa" in fields:
+            assert evidence["source_unit"] == "MTPA"
+            assert float(evidence["source_capacity"]) == float(row["capacity_mtpa"])
+        if "status" in fields:
+            assert evidence["source_status"] == row["status"]
 
 
 def test_project_links_exist_in_megaprojects(seed, projects):
@@ -99,9 +115,15 @@ def test_loader_keeps_shared_id_and_field_level_sources():
     from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
 
     terminals = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
+    assert set(terminals) == {row["terminal_id"] for row in _rows(SEED)}
+    assert terminals["inkoo_fsru_finland"].country == "FIN"
+    assert terminals["chhara_lng_terminal_india"].capacity_mtpa == 5
     sabine = terminals["sabine_pass_lng"]
     citation = sabine.sources[0]
     assert citation.fields_sourced == ["capacity_mtpa", "latitude", "longitude"]
     assert citation.access_date.isoformat() == "2026-12-17"
-    unverified = terminals["ras_laffan_lng_qat"].sources[0]
+    dahej = terminals["dahej_lng_ind"].sources[0]
+    assert dahej.fields_sourced == ["terminal_name", "capacity_mtpa", "status"]
+    assert dahej.access_date.isoformat() == "2026-12-20"
+    unverified = terminals["venture_global_calcasieu_pass_train_2_usa"].sources[0]
     assert unverified.fields_sourced == []

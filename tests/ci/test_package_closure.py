@@ -194,3 +194,22 @@ def test_checkout_graph_shared_between_workers_but_not_mutable(tmp_path):
     # Other platforms use a fresh per-process scan without a file lock.
     next_scan = unexpected_scan if os.name == "posix" else scan
     assert checkout_graph(next_scan, tmp_path) == {"imports": {"alpha": ["beta"]}}
+
+
+def test_selector_fixture_reuses_scan_across_test_directories(
+    pytestconfig, tmp_path_factory, shared_selector_scan
+):
+    """CI and workflow conftests can both register the fixture in one worker."""
+    from contextlib import contextmanager
+
+    import package_closure
+
+    from tests.helpers import selector_graph
+
+    second_registration = contextmanager(
+        selector_graph.shared_selector_scan.__wrapped__
+    )
+    with second_registration(pytestconfig, tmp_path_factory) as second_scan:
+        assert second_scan is shared_selector_scan
+        assert package_closure.scan is shared_selector_scan
+    assert package_closure.scan is shared_selector_scan

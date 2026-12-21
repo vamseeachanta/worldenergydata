@@ -73,7 +73,9 @@ def _synthetic(root, dated, present=(), status="PROD", end=""):
         header = ",".join(f'"{c}"' for c in MEMBER_COLUMNS[member])
         path = root / member
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("\r\n".join([header, *rows]) + "\r\n", encoding="cp1252")
+        path.write_text(
+            "\r\n".join([header, *rows]) + "\r\n", encoding="cp1252", newline=""
+        )
     return BoemLeaseSource(root)
 
 

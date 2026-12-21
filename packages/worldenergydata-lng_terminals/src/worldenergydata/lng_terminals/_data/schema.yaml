@@ -1,13 +1,13 @@
 module: lng_terminals
-description: Global LNG terminal infrastructure data [31.5 KB]
+description: Global LNG terminal infrastructure data
 datasets:
 - name: terminals_seed.csv
-  path: data/modules/lng_terminals/curated/terminals_seed.csv
+  path: curated/terminals_seed.csv
   format: csv
   columns:
   - name: terminal_id
     type: string
-    description: 'Stable id. For export plants it equals PLANT_ID in cost/curated/lng_operating_plants.csv or LNG_PROJECT_ID in cost/curated/megaprojects_lng_export_terminals.csv'
+    description: 'Stable id. Where available the direct key equals PLANT_ID in cost/curated/lng_operating_plants.csv or LNG_PROJECT_ID in cost/curated/megaprojects_lng_export_terminals.csv'
     unit: ''
   - name: terminal_name
     type: string
@@ -110,6 +110,83 @@ datasets:
     description: 'How the row was sourced and what is not covered'
     unit: ''
   row_count: 227
-  size_bytes: 32265
-  last_modified: '2026-02-16T18:47:05.739990+00:00'
+  size_bytes: 107184
+- name: terminal_review.csv
+  path: curated/terminal_review.csv
+  format: csv
+  description: Field comparisons before corrections. Read access and source_unit with each observation.
+  columns:
+  - name: terminal_id
+    type: string
+  - name: old_name
+    type: string
+  - name: old_capacity_mtpa
+    type: string
+  - name: old_status
+    type: string
+  - name: source_name
+    type: string
+  - name: source_capacity
+    type: string
+  - name: source_unit
+    type: string
+  - name: source_status
+    type: string
+  - name: name_agreement
+    type: string
+  - name: capacity_agreement
+    type: string
+  - name: status_agreement
+    type: string
+  - name: new_capacity_mtpa
+    type: string
+  - name: change_mtpa
+    type: string
+  - name: new_status
+    type: string
+  - name: publisher
+    type: string
+  - name: source_url
+    type: string
+  - name: date_read
+    type: string
+  - name: access
+    type: string
+  - name: source_locator
+    type: string
+  - name: note
+    type: string
+  row_count: 227
+  size_bytes: 85435
+- name: terminal_cost_comparison.csv
+  path: curated/terminal_cost_comparison.csv
+  format: csv
+  description: Current seed minus cost by plant or project. Different scopes are left unscored.
+  columns:
+  - name: terminal_id
+    type: string
+  - name: cost_table
+    type: string
+  - name: cost_id
+    type: string
+  - name: scope
+    type: string
+  - name: seed_mtpa
+    type: string
+  - name: cost_mtpa
+    type: string
+  - name: seed_minus_cost_mtpa
+    type: string
+  - name: capacity_agreement
+    type: string
+  - name: old_status
+    type: string
+  - name: seed_status
+    type: string
+  - name: cost_status
+    type: string
+  - name: status_agreement
+    type: string
+  row_count: 122
+  size_bytes: 16848
 binary_stores: []

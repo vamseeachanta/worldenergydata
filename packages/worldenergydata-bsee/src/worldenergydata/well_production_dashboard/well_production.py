@@ -755,10 +755,6 @@ class WellProductionDashboard(DashboardBuilder):
         if well_subset.empty:
             return {}
 
-        # Calculate metrics
-        total_revenue = well_subset["revenue"].sum() if "revenue" in well_subset else 0
-        total_opex = well_subset["opex"].sum() if "opex" in well_subset else 0
-
         # The row period comes from the dates; a table of mixed periods is
         # refused. Without dates the rows are taken as months and the basis
         # says so (PRO-160).
@@ -773,22 +769,33 @@ class WellProductionDashboard(DashboardBuilder):
             period = "month"
             period_source = "assumed: no dates"
 
-        # Calculate NPV if cash flows available
-        if "revenue" in well_subset and "opex" in well_subset:
+        # Keep each reported total, but a missing input invalidates all
+        # measures that depend on the complete stream.
+        totals = {}
+        missing = []
+        for column in ("revenue", "opex"):
+            if column not in well_subset:
+                missing.append(f"{column} not supplied")
+                totals[column] = None
+            elif well_subset[column].isna().any():
+                rows = well_subset.loc[well_subset[column].isna()]
+                labels = (
+                    rows["date"].tolist() if "date" in rows else rows.index.tolist()
+                )
+                missing.append(f"{column} missing at {labels}")
+                totals[column] = None
+            else:
+                totals[column] = well_subset[column].sum()
+
+        if missing:
+            metrics = {"profit": None, "profit_margin": None}
+            npv = None
+        else:
             cash_flows = (well_subset["revenue"] - well_subset["opex"]).tolist()
-            # Discount at the row-period equivalent of the yearly rate, not
-            # 10 % a row (PRO-142).
             npv = WellMetrics.calculate_npv(
                 cash_flows, period_rate(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
             )
-        else:
-            npv = 0
-
-        metrics = WellMetrics.calculate_economic_indicators(
-            revenue=total_revenue,
-            opex=total_opex,
-            capex=0,  # Would need capex data
-        )
+            metrics = WellMetrics.calculate_economic_indicators(**totals, capex=0)
 
         # No CAPEX figure is supplied: payback and ROI computed against an
         # assumed zero CAPEX read as an immediate payback (0.0) and are not
@@ -802,8 +809,19 @@ class WellProductionDashboard(DashboardBuilder):
         metrics["npv"] = npv
         metrics["npv_basis"] = discount_basis(DEFAULT_ANNUAL_DISCOUNT_RATE, period)
         metrics["row_period"] = f"{period} ({period_source})"
-        metrics["total_revenue"] = total_revenue
-        metrics["total_opex"] = total_opex
+        for column, value in totals.items():
+            metrics[f"total_{column}"] = value
+        if missing:
+            reason = ", ".join(missing)
+            for key in (
+                "total_revenue",
+                "total_opex",
+                "npv",
+                "profit",
+                "profit_margin",
+            ):
+                if metrics[key] is None:
+                    metrics["not_evaluated"][key] = reason
 
         return metrics
 

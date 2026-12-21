@@ -155,7 +155,7 @@ def load_fields(path: Optional[Path] = None) -> FieldsRegistry:
     Raises ``ValueError`` on duplicate ids / alias collisions / lease collisions.
     """
     path = Path(path) if path is not None else _default_path()
-    return load_fields_text(path.read_text())
+    return load_fields_text(path.read_text(encoding="utf-8"))
 
 
 def load_fields_text(text: str) -> FieldsRegistry:

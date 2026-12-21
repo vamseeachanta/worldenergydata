@@ -35,7 +35,8 @@ flow and stable operating conditions. Fits with b>1 are empirical extensions,
 not evidence of that flow regime. Basin aggregates can include new wells and
 operating changes; fitting them does not establish well reserves or forecast
 accuracy. Inputs require consistent rate units and equally spaced monthly
-observations. No calendar normalization, flow-regime detection, economic
+slots. The fit assumes decline continues through gaps and shut-ins.
+No calendar normalization, flow-regime detection, economic
 limit, EUR or uncertainty qualification is performed here.
 """
 
@@ -85,8 +86,8 @@ def arps_hyperbolic(t: float, qi: float, di: float, b: float) -> float:
     if b == 0.0:
         # Limiting case: exponential
         return qi * np.exp(-di * t)
-    denominator = (1.0 + b * di * t) ** (1.0 / b)
-    return qi / denominator
+    # Forming 1 + b*di*t can round to 1 and erase the entire decline.
+    return qi * np.exp(-np.log1p(b * di * t) / b)
 
 
 # ── Model ──────────────────────────────────────────────────────────────────────
@@ -224,7 +225,10 @@ class ShaleDeclineAnalyzer:
         """Fit hyperbolic decline to observed production data.
 
         Args:
-            production: Array of monthly production rates (bopd or Mcfd).
+            production: One rate (bopd or Mcfd) per month from month zero.
+                Use NaN for missing months and zero for shut-ins. Both take
+                calendar time but contribute no residual to fit or diagnostics.
+                Forecasts describe producing rates and assume no future downtime.
             basin: Basin name for labelling the result.
             b_min: Minimum b-factor for fitting.
             b_max: Maximum b-factor for fitting.
@@ -233,24 +237,33 @@ class ShaleDeclineAnalyzer:
             ShaleDeclineResult with fitted parameters.
 
         Raises:
-            ValueError: If production has fewer than _MIN_DATA_POINTS or the
-                fitting bounds do not satisfy finite 0 <= b_min < b_max.
+            ValueError: For invalid rates, fewer than six producing months
+                or bounds that do not satisfy finite 0 <= b_min < b_max.
             DeclineFitError: If curve_fit raises RuntimeError or ValueError;
                 initial guesses are never returned as a fitted result.
         """
+        production = np.asarray(production, dtype=float)
+        if production.ndim != 1 or np.any(np.isinf(production) | (production < 0)):
+            raise ValueError("production must be a vector of nonnegative rates or NaN.")
+
+        # Keep the original month indices, including any lead-in to first flow.
+        producing = production > 0
+        t = np.flatnonzero(producing).astype(float)
+        production = production[producing]
         if len(production) < _MIN_DATA_POINTS:
             raise ValueError(
-                f"Insufficient data: need at least {_MIN_DATA_POINTS} months, "
+                f"Insufficient data: need at least {_MIN_DATA_POINTS} producing months, "
                 f"got {len(production)}."
             )
 
         if not (np.isfinite(b_min) and np.isfinite(b_max) and 0 <= b_min < b_max):
             raise ValueError("b_min and b_max must be finite with 0 <= b_min < b_max.")
 
-        t = np.arange(len(production), dtype=float)
-        qi_guess = float(production[0]) if production[0] > 0 else 1.0
+        qi_guess = float(production[0])
+        # A late first observation cannot supply the month-zero rate bound.
+        qi_max = qi_guess * 10 if t[0] == 0 else np.inf
         di_guess = 0.08
-        b_guess = 1.5
+        b_guess = 1.5 if b_min <= 1.5 <= b_max else b_min + (b_max - b_min) / 2
 
         try:
             popt, _ = curve_fit(
@@ -260,7 +273,7 @@ class ShaleDeclineAnalyzer:
                 p0=[qi_guess, di_guess, b_guess],
                 bounds=(
                     [0.0, 1e-6, b_min],
-                    [qi_guess * 10, 2.0, b_max],
+                    [qi_max, 2.0, b_max],
                 ),
                 maxfev=5000,
             )
