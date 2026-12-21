@@ -45,7 +45,7 @@ lng_canada_phase_1_2025,plants,lng_canada_phase_1_2025,same facility,14,14,0,agr
 altamira_lng_fast_lng_1,plants,altamira_lng_fast_lng_1,same facility,1.4,1.4,0,agrees,operational,operational,operating,agrees
 calcasieu_pass_lng,plants,calcasieu_pass_lng,same facility,11.34,11.34,0,agrees,operational,operational,operating,agrees
 ras_laffan_lng_qat,plants,qatar_lng_ras_laffan_ex_qatargas_and_ras,alias,77.0,77.1,-0.1,disagrees,operational,operational,operating,agrees
-kribi_flng_cmr,plants,cameroon_flng_hilli_episeyo_kribi,alias,2.4,2.4,0,agrees,operational,operational,operating,agrees
+kribi_flng_cmr,plants,cameroon_flng_hilli_episeyo_kribi,alias,2.4,2.4,0,agrees,operational,decommissioned,operating,disagrees
 not established,plants,marsa_el_brega_lng,cost only,not established,3.2,not established,not established,not established,not established,shut,not established
 not established,plants,brunei_lng_lumut,cost only,not established,7.2,not established,not established,not established,not established,operating,not established
 not established,plants,yemen_lng_balhaf,cost only,not established,6.7,not established,not established,not established,not established,idle,not established
