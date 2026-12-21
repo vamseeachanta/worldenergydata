@@ -131,4 +131,8 @@ def test_decision_per_file_follows_the_terms_found() -> None:
     assert s["vendor_derived"] == 183
     assert all(r["decision"] in {"KEEP", "LINK", "REMOVE"} for r in rows)
     assert all(r["licence_checked"].startswith("2026-12-21") for r in rows)
-    assert all("orcina.com" in r["licence_checked"] or "no source address" in r["licence_checked"] for r in rows)
+    assert all(
+        "orcina.com" in r["licence_checked"]
+        or "no source address" in r["licence_checked"]
+        for r in rows
+    )
