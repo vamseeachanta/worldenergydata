@@ -11,6 +11,7 @@ import json
 import math
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -595,26 +596,35 @@ def test_cli_success_and_failed_gate(tmp_path):
         {"well_key": "a", "known_good": True, "source": "Synthetic positive"},
         {"well_key": "b", "known_good": False, "source": "Synthetic control"},
     ]
-    source, output = tmp_path / "input.json", tmp_path / "output.json"
-    command = [
-        sys.executable,
-        "-m",
-        "worldenergydata.analysis.small_operator_screen",
-        "--input",
-        str(source),
-        "--output",
-        str(output),
-    ]
-    source.write_text(json.dumps(payload))
-    assert subprocess.run(command, capture_output=True, check=False).returncode == 0
-    assert json.loads(output.read_text())["validation"]["status"] == "PASS"
-    payload["data"]["validation_cases"][1]["known_good"] = True
-    source.write_text(json.dumps(payload))
-    assert subprocess.run(command, capture_output=True, check=False).returncode == 2
-    payload["data"]["validation_cases"][0]["known_good"] = False
-    source.write_text(json.dumps(payload))
-    assert subprocess.run(command, capture_output=True, check=False).returncode == 1
-    assert json.loads(output.read_text())["validation"]["status"] == "FAIL"
+    runs = []
+    for name in ("pass", "control_fails", "both_fail"):
+        if name == "control_fails":
+            payload["data"]["validation_cases"][1]["known_good"] = True
+        elif name == "both_fail":
+            payload["data"]["validation_cases"][0]["known_good"] = False
+        source, output = tmp_path / f"{name}.json", tmp_path / f"{name}-output.json"
+        source.write_text(json.dumps(payload))
+        runs.append((source, output))
+
+    def run(paths):
+        source, output = paths
+        command = [
+            sys.executable,
+            "-m",
+            "worldenergydata.analysis.small_operator_screen",
+            "--input",
+            str(source),
+            "--output",
+            str(output),
+        ]
+        return subprocess.run(command, capture_output=True, check=False).returncode
+
+    # Three independent runs, each with its own input and output file.
+    with ThreadPoolExecutor(max_workers=len(runs)) as pool:
+        codes = list(pool.map(run, runs))
+    assert codes == [0, 2, 1]
+    assert json.loads(runs[0][1].read_text())["validation"]["status"] == "PASS"
+    assert json.loads(runs[2][1].read_text())["validation"]["status"] == "FAIL"
 
 
 @pytest.mark.parametrize("citation", [" ", 42, False])
