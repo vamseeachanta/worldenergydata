@@ -14,5 +14,5 @@ tests/unit/scheduler/test_eia_adapter.py:generic-api-key:81
 tests/unit/scheduler/test_eia_adapter.py:generic-api-key:116
 # generic-api-key  tests/unit/scheduler/test_eia_adapter.py:140  synthetic-fixture
 tests/unit/scheduler/test_eia_adapter.py:generic-api-key:140
-# generic-api-key  docs/data-sources/bsee/analysis/survey/one_well_validation.json:116  sha256-digest-of-well_api12.py
+# generic-api-key  docs/data-sources/bsee/analysis/survey/one_well_validation.json:116  not-a-secret
 docs/data-sources/bsee/analysis/survey/one_well_validation.json:generic-api-key:116
