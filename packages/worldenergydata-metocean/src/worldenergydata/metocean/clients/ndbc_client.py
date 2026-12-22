@@ -13,6 +13,7 @@ Fetches buoy data from NDBC including:
 NDBC uses text file formats (not JSON), requiring custom parsing.
 """
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -28,6 +29,8 @@ from worldenergydata.metocean.constants import (
     StationType,
 )
 from worldenergydata.metocean.exceptions import ParsingError
+
+_DOCTYPE = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 
 
 @dataclass
@@ -164,6 +167,15 @@ class NDBCClient(BaseClient):
         """
         url = "/activestations.xml"
         response = self._get(url)
+
+        # bs4's "xml" builder is lxml, which expands entities declared in a
+        # DOCTYPE (local-file XXE, entity blow-up). The NDBC station list
+        # never carries one, so a document that does is refused unparsed.
+        if _DOCTYPE.search(response.text):
+            raise ParsingError(
+                source=self.source.value,
+                reason="Stations XML carries a DOCTYPE or ENTITY declaration; refused",
+            )
 
         try:
             soup = BeautifulSoup(response.text, "xml")
