@@ -83,6 +83,11 @@ onepager-ogor:
 	@test -n "$(POLICY)" -a -n "$(OGOR_CSV)" -a -n "$(OUT_DIR)" -a -n "$(OPERATOR)"
 	PYTHONPATH="src:packages/worldenergydata-bsee/src:$(PYTHONPATH)" $(PYTHON) -m worldenergydata.analysis.small_operator_screen.onepager --input "$(POLICY)" --ogor-csv $(OGOR_CSV) --operator "$(OPERATOR)" --out-dir "$(OUT_DIR)" --pdf $(if $(RETRIEVED),--retrieved "$(RETRIEVED)")
 
-.PHONY: fast-check
-fast-check:
-	@bash scripts/ci/fast_check.sh $(FAST_BASE)
+.PHONY: fast-check test-changed test-all
+# Before pushing: the tests the PR gate selects for this branch (pytest -n auto).
+test-changed:
+	@bash scripts/test_changed.sh $(if $(FAST_BASE),--base $(FAST_BASE))
+fast-check: test-changed
+# The full nightly set; for main and nightly runs, not for agent jobs.
+test-all:
+	@bash scripts/test_changed.sh --all
