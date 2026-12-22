@@ -66,7 +66,7 @@ from closure_catalog import (
 
 DEFAULT_OWNER_REPO = "vamseeachanta/worldenergydata"
 DEFAULT_SINCE_DAYS = 30
-DEFAULT_MAX_ISSUES = 40
+DEFAULT_COMMENT_ISSUE_LIMIT = 40
 REPORT_DIR = Path("reports/hygiene")
 
 # Unchecked / checked acceptance-criteria checkbox lines.
@@ -471,7 +471,7 @@ def make_repo_link_checker(repo_root: Path) -> Callable[[str], bool]:
 def fetch_recent_closed_issues(
     owner_repo: str,
     since_days: int,
-    max_issues: int,
+    max_issues: int | None,
     runner: Callable[[Sequence[str]], str] | None = None,
     now: datetime | None = None,
 ) -> list[IssueRef]:
@@ -480,8 +480,8 @@ def fetch_recent_closed_issues(
     Uses ``gh api repos/{owner}/{repo}/issues?state=closed&since=...``. The
     ``since`` filter is on the last update, so issues closed before the window
     are dropped by ``closed_at``, and pull requests (which the issues endpoint
-    also returns) are skipped. Pages of 100 are read until ``max_issues``
-    issues are collected or a short page ends the listing.
+    also returns) are skipped. Read to the last page unless the caller
+    supplies a limit on the number of eligible issues.
     ``runner`` is injectable for testing; by default it shells out to ``gh``.
     """
     run = runner or _default_gh_runner
@@ -491,7 +491,7 @@ def fetch_recent_closed_issues(
     per_page = 100
     issues: list[IssueRef] = []
     page = 1
-    while len(issues) < max_issues:
+    while max_issues is None or len(issues) < max_issues:
         cmd = [
             "gh",
             "api",
@@ -528,7 +528,7 @@ def fetch_recent_closed_issues(
                     url=str(item.get("html_url") or item.get("url") or ""),
                 )
             )
-            if len(issues) >= max_issues:
+            if max_issues is not None and len(issues) >= max_issues:
                 break
         if len(data) < per_page:
             break
@@ -741,7 +741,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=DEFAULT_OWNER_REPO)
     parser.add_argument("--since-days", type=int, default=DEFAULT_SINCE_DAYS)
-    parser.add_argument("--max-issues", type=int, default=DEFAULT_MAX_ISSUES)
+    parser.add_argument(
+        "--max-issues",
+        type=int,
+        help="Limit issues scanned (default: full window, 40 with --comment).",
+    )
     parser.add_argument(
         "--repo-root",
         default=".",
@@ -772,6 +776,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Post one comment per drifted issue (skips unchanged findings).",
     )
     args = parser.parse_args(argv)
+    if args.max_issues is not None and args.max_issues < 1:
+        parser.error("--max-issues must be positive")
+    if args.comment and args.max_issues is None:
+        # Keep the existing bound on dispatches that can post to GitHub.
+        args.max_issues = DEFAULT_COMMENT_ISSUE_LIMIT
 
     repo_root = Path(args.repo_root).resolve()
     path_exists = make_repo_path_checker(repo_root)

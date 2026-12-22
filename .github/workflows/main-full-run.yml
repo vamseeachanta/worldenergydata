@@ -569,7 +569,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.comment_on_drift && 'true' || 'false' }}
         run: |
-          args=(--repo "$GITHUB_REPOSITORY" --cli --report-dir "$RUNNER_TEMP/closure-check")
+          args=(--repo "$GITHUB_REPOSITORY" --cli --catalog data/catalog/data-catalog.yml
+                --report-dir "$RUNNER_TEMP/closure-check")
           [ "$COMMENT" = true ] && args+=(--comment)
           set +e
           uv run --no-sync python scripts/hygiene/verify_recent_closures.py "${args[@]}" > "$RUNNER_TEMP/closure-check.md"
