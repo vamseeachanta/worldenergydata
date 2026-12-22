@@ -8,14 +8,17 @@ numbers, skipped and duplicate counts, and the first and last incident date.
 
 It makes no network call. It never changes the input, and rejects anything
 that is not a UTF-8 CSV/TSV text file whose header has a recognised case-number
-and incident-date column before creating output. The delimiter is chosen from
-that header with ``MISLEImporter.detect_delimiter``, the importer's own rule.
+and incident-date column before creating output. The whole file is parsed first
+with the importer's own strict reader (``MISLEImporter.read_header`` and
+``iter_rows``): a repeated mapped heading, malformed quoting or a row whose
+field count differs from the header's is refused (exit 2) with no output.
 
 Each output is written in full to a private temporary file beside it, closed,
 and only then published under its name by an operation that never replaces an
 existing file (``os.link``; ``os.rename`` on Windows). An existing file, or one
 another process creates meanwhile, is refused and left untouched (exit 2).
 Output bytes are written in binary mode, so Windows adds no carriage returns.
+Outputs keep ``mkstemp``'s owner-only mode (0600); the caller may widen it.
 
 Coverage is reported as ``unknown`` unless the caller states the expected row
 count; no count is assumed. Exit status is 0 only when the importer reports no
@@ -127,7 +130,6 @@ class PrivateFile:
 
     def publish(self) -> None:
         """Give the closed private file its destination name, or ReceiptError."""
-        os.chmod(self.path, 0o644)
         ident = _identity(self.path)
         try:
             if os.name == "nt":
@@ -167,13 +169,17 @@ def stage_destinations(database: Path, summary: Path) -> tuple[PrivateFile, Priv
         raise
 
 
-def detect_delimiter(path: Path) -> str:
-    """The importer's delimiter for this file, or ReceiptError if no header fits."""
+def read_table(path: Path) -> tuple[str, int]:
+    """The importer's delimiter and data-row count, or ReceiptError.
+
+    The whole file is parsed with the importer's own strict reader before any
+    output exists: the header is the full first CSV record (a quoted newline
+    stays inside its heading), a repeated mapped heading, malformed quoting or
+    a row whose field count differs from the header's is refused.
+    """
     from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
 
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        header = handle.readline()
-    delimiter = MISLEImporter.detect_delimiter(header)
+    delimiter, _ = MISLEImporter.read_header(path)
     if delimiter is None:
         raise ReceiptError(
             "header has no recognised case-number column "
@@ -181,20 +187,11 @@ def detect_delimiter(path: Path) -> str:
             f"column ({', '.join(sorted(MISLEImporter.DATE_COLUMNS))}) "
             "separated by comma or tab"
         )
-    repeated = MISLEImporter.repeated_headings(header, delimiter)
-    if repeated:
-        raise ReceiptError(
-            f"header names {', '.join(repeated)} more than once; a repeated "
-            "heading would let one value silently replace another"
-        )
-    return delimiter
-
-
-def _count_rows(path: Path, delimiter: str) -> int:
-    import csv
-
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        return sum(1 for _ in csv.DictReader(handle, delimiter=delimiter))
+    try:
+        rows = sum(1 for _ in MISLEImporter.iter_rows(path, delimiter))
+    except ValueError as exc:
+        raise ReceiptError(f"input refused: {exc}") from None
+    return delimiter, rows
 
 
 def _iso(value: Any) -> str | None:
@@ -228,11 +225,13 @@ def validate_receipt(
     if expected_rows is not None and expected_rows < 0:
         raise ReceiptError("--expected-rows must be zero or more")
     check_input(input_path)
-    delimiter = detect_delimiter(input_path)
+    delimiter, input_rows = read_table(input_path)
     check_destinations(database, summary_path, input_path)
     db_file, summary_file = stage_destinations(database, summary_path)
     try:
-        summary = _import_and_check(input_path, source, db_file, delimiter, expected_rows)
+        summary = _import_and_check(
+            input_path, source, db_file, delimiter, input_rows, expected_rows
+        )
         payload = json.dumps(summary, indent=2, sort_keys=True) + "\n"
         summary_file.write_bytes(payload.encode("utf-8"))
         try:
@@ -252,6 +251,7 @@ def _import_and_check(
     source: str,
     db_file: PrivateFile,
     delimiter: str,
+    input_rows: int,
     expected_rows: int | None,
 ) -> dict[str, Any]:
     from sqlalchemy import create_engine
@@ -286,7 +286,7 @@ def _import_and_check(
         "input_sha256": before,
         "source": source.strip(),
         "delimiter": "tab" if delimiter == "\t" else "comma",
-        "input_rows": _count_rows(input_path, delimiter),
+        "input_rows": input_rows,
         "expected_rows": expected_rows,
         "status": "fail",
         "problems": [],

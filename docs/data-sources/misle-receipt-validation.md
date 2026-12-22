@@ -26,11 +26,16 @@ pairs the importer accepted, captured before they were inserted. Otherwise it
 exits 1 and the summary still records `"status": "fail"` and the problems.
 Exit 2 means the input or a destination was refused.
 
-The delimiter (comma or tab) is the one that splits the header into a known
-case-number column and a known incident-date column; `MISLEImporter` uses the
-same rule, so a comma inside a TSV value cannot change it. A file whose header
-has neither is refused before any output exists, and so is a header that
-names a mapped column (for example `CASE_NUMBER`) more than once. A row whose
+The header is the whole first CSV record, so a quoted newline inside a
+heading stays in that heading. The delimiter (comma or tab) is the one that
+splits it into a known case-number column and a known incident-date column;
+`MISLEImporter` uses the same rule, so a comma inside a TSV value cannot
+change it. Before any output exists the whole file is parsed with the
+importer's strict reader, and the command refuses (exit 2) a header with
+neither column, a header that names a mapped column (for example
+`CASE_NUMBER`) more than once, malformed quoting (such as an unclosed quote
+that would swallow the next row) and any row whose field count differs from
+the header's. Properly quoted multi-line values and blank lines are kept. A row whose
 aliases of one field disagree (for example `INCIDENT_DATE` and `DATE`) fails
 the import, as does any unexpected parsing error; only a missing case number,
 a missing date or an unparseable date is counted as skipped.
@@ -40,7 +45,8 @@ beside it and closed; only then is it published under its name with an
 operation that never replaces an existing file (`os.link`, or `os.rename` on
 Windows). Nothing appears at either path until it is complete. A file that
 already exists, or that another process creates at either path during the
-run, is refused and left as it is (exit 2). If only the summary is refused,
+run, is refused and left as it is (exit 2). Both outputs keep the temporary
+file's owner-only mode (0600) whatever the umask. If only the summary is refused,
 the database has already been written in full and the message says so.
 
 The command makes no network call and never changes the input. It reads

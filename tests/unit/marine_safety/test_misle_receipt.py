@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import socket
 from pathlib import Path
 
@@ -475,3 +476,95 @@ def test_unexpected_parse_failure_fails(receipt, tmp_path, monkeypatch):
     assert summary["status"] == "fail"
     assert summary["importer"]["skipped"] == 0
     assert any("cleaner failed" in p for p in summary["problems"])
+
+
+# --- Review round 4 (Codex, 22 Dec 2026) -----------------------------------
+
+
+def _crlf(tmp_path, lines):
+    path = tmp_path / "in.csv"
+    path.write_bytes("\r\n".join(lines).encode("utf-8") + b"\r\n")
+    return path
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ['CASE_NUMBER,INCIDENT_DATE,"extra', 'note",CASE_NUMBER', "MC1001,2015-03-04,x,"],
+        [
+            'CASE_NUMBER,INCIDENT_DATE,"extra',
+            'note",INCIDENT_DATE',
+            "MC1001,2015-03-04,x,2018-03-03",
+        ],
+    ],
+)
+def test_repeated_heading_after_quoted_newline_is_refused(receipt, tmp_path, lines):
+    """Point 4.1: the header is the full first record, not the first line."""
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    path = _crlf(tmp_path, lines)
+    with pytest.raises(receipt.ReceiptError, match="more than once"):
+        _run(receipt, path, tmp_path, expected_rows=1)
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(ValueError, match="more than once"):
+        list(MISLEImporter(path, session=None).read_source())
+
+
+@pytest.mark.parametrize(
+    "lines, match",
+    [
+        (["VESSEL_NAME,CASE_NUMBER,INCIDENT_DATE", "ALPHA, INC,MC1001,2015-03-04"], "4 fields"),
+        (["CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME", "MC1001,2015-03-04"], "2 fields"),
+        (
+            [
+                "CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME",
+                'MC1001,2015-03-04,"ALPHA',
+                "MC1002,2016-07-19,BRAVO",
+            ],
+            "malformed CSV",
+        ),
+        (["CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME", 'MC1001,2015-03-04,"ALPHA"X'], "malformed"),
+    ],
+)
+def test_malformed_csv_is_refused(receipt, tmp_path, lines, match):
+    """Point 4.2: a surplus, short or unclosed record is refused, not skipped."""
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    path = _crlf(tmp_path, lines)
+    with pytest.raises(receipt.ReceiptError, match=match):
+        _run(receipt, path, tmp_path)
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(ValueError, match=match):
+        list(MISLEImporter(path, session=None).read_source())
+
+
+def test_quoted_multiline_value_and_blank_line_still_pass(receipt, tmp_path):
+    path = _crlf(
+        tmp_path,
+        [
+            "CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME",
+            'MC1001,2015-03-04,"ALPHA',
+            'INC"',
+            "",
+            "MC1002,2016-07-19,BRAVO",
+            ",2016-01-01,",
+        ],
+    )
+    summary = _run(receipt, path, tmp_path, expected_rows=3)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["accepted_ids"] == ["MC1001", "MC1002"]
+    assert summary["importer"]["skipped"] == 1
+    assert _vessels(tmp_path / "out" / "misle.db") == ["ALPHA\r\nINC", "BRAVO"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_outputs_keep_owner_only_mode_under_umask_077(receipt, tmp_path):
+    """Point 4.3: publishing must not widen the private files to 0644."""
+    old = os.umask(0o077)
+    try:
+        _run(receipt, _one_row(tmp_path), tmp_path, expected_rows=1)
+    finally:
+        os.umask(old)
+    for name in ("misle.db", "summary.json"):
+        mode = (tmp_path / "out" / name).stat().st_mode & 0o777
+        assert mode == 0o600, (name, oct(mode))

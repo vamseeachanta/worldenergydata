@@ -9,7 +9,7 @@ import csv
 import logging
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional
+from typing import Any, Dict, Generator, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -87,40 +87,79 @@ class MISLEImporter(BaseImporter):
     DELIMITERS = (",", "\t")
 
     @classmethod
-    def detect_delimiter(cls, header_line: str) -> Optional[str]:
-        """Return the delimiter that splits the header into a known ID and date.
+    def read_header(cls, path: Path) -> Tuple[Optional[str], List[str]]:
+        """Return the delimiter and heading cells that give a known ID and date.
 
-        Only the header line is read, so a comma inside a data value (for
-        example a vessel name ``ALPHA, INC`` in a TSV) cannot change the
-        choice. Returns None when no delimiter yields both a case-number and
-        an incident-date column. When both do, the one recognising more
-        mapped columns wins; comma wins a tie.
+        The whole first CSV record is parsed for each candidate delimiter, so a
+        quoted newline inside a heading (RFC 4180) is read as part of that
+        heading, and a comma inside a TSV data value cannot change the choice.
+        Returns (None, []) when no delimiter yields both a case-number and an
+        incident-date column. When both do, the one recognising more mapped
+        columns wins; comma wins a tie.
         """
         best: Optional[str] = None
+        best_cells: List[str] = []
         best_score = 0
         for delimiter in cls.DELIMITERS:
-            cells = next(csv.reader([header_line], delimiter=delimiter), [])
+            with open(path, "r", encoding="utf-8-sig", newline="") as f:
+                try:
+                    cells = next(csv.reader(f, delimiter=delimiter, strict=True), [])
+                except csv.Error:
+                    continue
             columns = {c.upper().strip() for c in cells}
             if not (columns & cls.ID_COLUMNS and columns & cls.DATE_COLUMNS):
                 continue
             score = len(columns & cls.FIELD_MAPPINGS.keys())
             if score > best_score:
-                best, best_score = delimiter, score
-        return best
+                best, best_cells, best_score = delimiter, cells, score
+        return best, best_cells
 
     @classmethod
-    def repeated_headings(cls, header_line: str, delimiter: str) -> List[str]:
+    def repeated_headings(cls, cells: List[str]) -> List[str]:
         """Mapped headings that occur more than once (case and spaces ignored).
 
-        ``csv.DictReader`` keeps only the last value of a repeated heading, so
-        a repeated case-number or date column could silently empty or replace
-        the value the file states. Such a header must be refused.
+        A row becomes a dictionary keyed by heading, so a repeated case-number
+        or date heading would let one value silently replace another. Such a
+        header must be refused.
         """
-        cells = next(csv.reader([header_line], delimiter=delimiter), [])
         names = [c.upper().strip() for c in cells]
         return sorted(
             {n for n in names if n in cls.FIELD_MAPPINGS and names.count(n) > 1}
         )
+
+    @classmethod
+    def iter_rows(cls, path: Path, delimiter: str) -> Generator[Dict[str, str], None, None]:
+        """Yield each data record as {UPPER HEADING: value}, strictly parsed.
+
+        Raises ValueError for a repeated mapped heading, malformed quoting (for
+        example an unclosed quote that would swallow the next incident) or a
+        record whose field count differs from the header's (which would shift
+        values under the wrong heading). Blank lines are skipped; a properly
+        quoted multi-line value is one field.
+        """
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.reader(f, delimiter=delimiter, strict=True)
+            try:
+                header = next(reader, [])
+                repeated = cls.repeated_headings(header)
+                if repeated:
+                    raise ValueError(
+                        f"heading(s) {', '.join(repeated)} appear more than once"
+                    )
+                keys = [c.upper().strip() for c in header]
+                for record in reader:
+                    if not record:
+                        continue
+                    if len(record) != len(keys):
+                        raise ValueError(
+                            f"record ending on line {reader.line_num} has "
+                            f"{len(record)} fields, header has {len(keys)}"
+                        )
+                    yield dict(zip(keys, record))
+            except csv.Error as exc:
+                raise ValueError(
+                    f"malformed CSV near line {reader.line_num}: {exc}"
+                ) from None
 
     def __init__(
         self,
@@ -162,33 +201,16 @@ class MISLEImporter(BaseImporter):
             raise NotImplementedError(f"Format '{self.file_format}' not yet supported")
 
     def _read_csv(self) -> Generator[Dict[str, Any], None, None]:
-        """Read CSV file."""
+        """Read CSV file (strict parsing; see ``iter_rows``)."""
         try:
-            with open(self.source_path, "r", encoding="utf-8-sig") as f:
-                # Choose the delimiter from the header's ID and date columns;
-                # fall back to the old sample rule for an unrecognised header.
-                header = f.readline()
-                f.seek(0)
-                delimiter = self.detect_delimiter(header)
-                if delimiter is None:
+            # Choose the delimiter from the header's ID and date columns;
+            # fall back to the old sample rule for an unrecognised header.
+            delimiter, _ = self.read_header(self.source_path)
+            if delimiter is None:
+                with open(self.source_path, "r", encoding="utf-8-sig") as f:
                     sample = f.read(4096)
-                    f.seek(0)
-                    delimiter = "," if "," in sample else "\t"
-                repeated = self.repeated_headings(header, delimiter)
-                if repeated:
-                    raise ValueError(
-                        f"heading(s) {', '.join(repeated)} appear more than once"
-                    )
-
-                reader = csv.DictReader(f, delimiter=delimiter)
-
-                for row in reader:
-                    # Convert to uppercase keys for mapping, skip None keys
-                    normalized_row = {
-                        k.upper().strip(): v for k, v in row.items() if k is not None
-                    }
-                    yield normalized_row
-
+                delimiter = "," if "," in sample else "\t"
+            yield from self.iter_rows(self.source_path, delimiter)
         except Exception as e:
             logger.error(f"Error reading CSV: {e}")
             raise
