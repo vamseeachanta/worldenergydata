@@ -18,6 +18,7 @@ source permissions.
 | Initial | 2026-10-21 | Record inspected coverage, correct observed identity and budget defects, and provide reproducible synthetic cases. |
 | 1 | 2026-10-25 | Pair imported values with their own origins, reject orphan evidence, and define the shared-source limit for partial enrichment. |
 | 2 | 2026-11-06 | Align synthetic fixtures and expectations with merged main: nullable reservoir measurements, Canada depth provenance and required SODIR attributes. |
+| 3 | 2026-12-21 | Check caller-supplied SODIR terms before each bounded FeatureServer read. |
 
 ## Scope and method
 
@@ -33,7 +34,7 @@ identities and distinguishable values; no regulator rows are downloaded.
 | Australia `metadata/nopta_wells.py` | Full terms-byte digest checked before queries; a retained licence sentence with an appended automation ban stops queries. Later requests receive the remaining data-byte budget; exhaustion stops requests. | Access preflight responses have separate existing response caps; the aggregate budget covers query responses only. Current terms and redistribution rights are NOT_EVALUATED. |
 | Brazil ANP `field_concept.py` | Existing null-name guards and deterministic metadata reduction; supplied measured depth and source survive repeated concept conversion. | The reducer returns source metadata without an origin map. New provenance inference is outside scope. |
 | SODIR `datasets.py` | Both wellbore and production joins exclude null/blank source identities, reject conflicting supplemental rows, and preserve existing observation columns. Repetition retains source evidence. | No unit conversion or physical eligibility is inferred by the join. |
-| SODIR `feature_service.py` | Remaining-byte transport caps, exact-budget terminal pages, and no request after aggregate exhaustion. | There is no reviewed-terms digest preflight in this connector; changed-access-policy coverage is NOT_EVALUATED. |
+| SODIR `feature_service.py` | Remaining-byte transport caps, exact-budget terminal pages, and no request after aggregate exhaustion. | Optional full-document check before metadata and every data page. The caller supplies the reviewed digest and current bytes. Live terms remain unverified. |
 | SODIR, Canada, Spain and UKCS `field_concept.py` | Repeated conversion of supplied metadata preserves depth and source evidence without mutating input. Canada appends `; water_depth=provided` to the supplied source; SODIR, Spain and UKCS retain the exact source string. | These are sparse converters, not re-enrichment functions. Arbitrary origin dictionaries are not mapped into FieldConcept. |
 | Brazil ANP `production/anp_client.py`; UKCS `production/nsta_client.py` | Download paths inspected: response bodies are consumed without an aggregate byte cap or reviewed-terms comparison. | Policy-change and remaining-byte safeguards are NOT_EVALUATED; separate connector changes need reviewed policy evidence and explicit budgets. |
 | Canada `production/cnloer_loader.py` | Inspected loader consumes local or injected content; runtime downloading is documented as a follow-on. | Network policy checks are not applicable to this loader. |
@@ -44,6 +45,22 @@ BSEE, EIA, service-specific Canadian clients, legacy SODIR transport, Spain's
 `production/cores_live.py` oil/gas merge, and non-country enrichment engines
 remain unexamined. Discovery is not a claim of complete connector coverage.
 A NOT_EVALUATED entry is not permission to fetch.
+
+## SODIR access checks
+
+For bounded FeatureServer reads, pass
+`feature_terms=FeatureTerms(reviewed_sha256, current_path.read_bytes)` to
+`SodirAPIClient`. Import `FeatureTerms` from `worldenergydata.sodir.feature_service`.
+The digest must come from an independently reviewed document. The caller must
+keep the local file current. A stale copy cannot detect a change on the website.
+
+The client reads the document again before each metadata request and each
+query page. Missing, blank or changed bytes stop the request, even if a licence
+sentence remains intact. Completed pages retain `terms_sha256` in
+`feature_observations`. A failed continuation returns no partial result.
+The existing response budget applies to the data pages. Without a configured
+check the client records no terms evidence. Legacy API methods remain outside
+this check. A digest match alone cannot establish permission to collect data.
 
 ## Identity and observation policy
 

@@ -8,6 +8,8 @@ import hashlib
 import json
 import math
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,6 +32,23 @@ DEFAULT_FIELDS = {
     ],
 }
 SCHEMAS = json.loads(Path(__file__).with_name("feature_schemas.json").read_text())
+
+
+@dataclass(frozen=True)
+class FeatureTerms:
+    """Compare the full, current terms supplied by the caller with a reviewed copy."""
+
+    reviewed_sha256: str
+    read_current: Callable[[], bytes]
+
+    def verify(self) -> str:
+        current = self.read_current()
+        if not isinstance(current, bytes) or not current.strip():
+            raise ValueError("current feature service terms unavailable")
+        digest = hashlib.sha256(current).hexdigest()
+        if digest != self.reviewed_sha256:
+            raise ValueError("feature service terms changed; review required")
+        return digest
 
 
 def parse_metadata(metadata: dict[str, Any]) -> dict[str, str]:
@@ -221,6 +240,8 @@ def _read_response(
     delay = 2 - (time.monotonic() - getattr(client, "_feature_last_request", 0))
     if delay > 0:
         time.sleep(delay)
+    terms = getattr(client, "feature_terms", None)
+    terms_evidence = {"terms_sha256": terms.verify()} if terms is not None else {}
     client._feature_last_request = time.monotonic()
     with client.session.get(
         url,
@@ -240,6 +261,7 @@ def _read_response(
         client._feature_last_request = time.monotonic()
         client.feature_observations.append(
             {
+                **terms_evidence,
                 "source_url": response.url,
                 "status": response.status_code,
                 "size_bytes": len(raw),
