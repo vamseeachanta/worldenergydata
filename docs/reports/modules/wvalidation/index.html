@@ -112,7 +112,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
 <p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
-<p>The alternate schema enumeration can bypass numeric dispatch in the record validator. Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
+<p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
 <ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Unify the schema enumeration before documenting the two interfaces as interchangeable [3].</li>
@@ -141,8 +141,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li><code>src/worldenergydata/validation/exceptions.py</code>: <code>9676536386c4d0fe6026c2785f62b63921cc64997c67b9a377c5f0215e0be621</code>.</li>
 <li><code>src/worldenergydata/validation/rules.py</code>: <code>002310f00beaf73d9d9c8bd906609e1862b3fbc740fb7cca897eabff6437d132</code>.</li>
 <li><code>src/worldenergydata/validation/schema.py</code>: <code>61aade825d7c8a2f4103bd79c67f70089a7e415183f46bc67d967149efa42dea</code>.</li>
-<li><code>src/worldenergydata/validation/schemas.py</code>: <code>392e575ed7210141f909326db98ccb62d18ea4194786869443437d535d6e52a4</code>.</li>
-<li><code>src/worldenergydata/validation/validators.py</code>: <code>7d04f3f87b864b39e4c88b090a103e00b936e5d04cd8069f42ff7db148ebb7ff</code>.</li></ul></details>
+<li><code>src/worldenergydata/validation/schemas.py</code>: <code>24d370b47bc021849f1816d8902a10b6c046cba0f5630744809c2b5b1922b86d</code>.</li>
+<li><code>src/worldenergydata/validation/validators.py</code>: <code>2192409f6859f93f8e009367f42803e074c2e6a83e379bebd8ceeaef1d247bde</code>.</li></ul></details>
 </section>
 <section class="report-section" id="appendix"><h2>10 Appendix</h2>
 <p>The data register and quality evidence are recorded here to bound the conclusions. Counts describe the recorded focused execution, rather than an estimate of repository-wide test coverage.</p>
