@@ -91,7 +91,9 @@ def check(record: dict) -> None:
         operators = set(s.get("operator_fields", []))
         missing = REQUIRED_OPERATOR_FIELDS[family] - operators
         if missing:
-            raise ValueError(f"{family}: operator fields not recorded: {sorted(missing)}")
+            raise ValueError(
+                f"{family}: operator fields not recorded: {sorted(missing)}"
+            )
         for name in s["contractor"]["native_fields"]:
             if name in operators:
                 raise ValueError("an operator field is not a contractor field")

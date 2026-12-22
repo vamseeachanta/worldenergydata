@@ -227,12 +227,17 @@ def test_importer_reads_tsv_with_comma_in_a_value(tmp_path):
     )
     rows = list(MISLEImporter(tsv, session=None).read_source())
     assert rows == [
-        {"CASE_NUMBER": "MC1001", "INCIDENT_DATE": "2015-03-04", "VESSEL_NAME": "ALPHA, INC"}
+        {
+            "CASE_NUMBER": "MC1001",
+            "INCIDENT_DATE": "2015-03-04",
+            "VESSEL_NAME": "ALPHA, INC",
+        }
     ]
 
 
 @pytest.mark.parametrize(
-    "text", ["NOT MISLE\nabc\n", "ID,WHEN\nMC1,2015-01-01\n", "CASE_NUMBER,NAME\nMC1,X\n"]
+    "text",
+    ["NOT MISLE\nabc\n", "ID,WHEN\nMC1,2015-01-01\n", "CASE_NUMBER,NAME\nMC1,X\n"],
 )
 def test_unrecognised_header_creates_no_output(receipt, tmp_path, text):
     path = tmp_path / "misle.csv"
@@ -267,9 +272,13 @@ def test_altered_insert_fails_readback(receipt, tmp_path):
                 parameters = {k: swap.get(v, v) for k, v in parameters.items()}
             elif parameters and isinstance(parameters[0], (list, tuple, dict)):
                 parameters = [
-                    {k: swap.get(v, v) for k, v in p.items()}
-                    if isinstance(p, dict)
-                    else type(p)(swap.get(v, v) if isinstance(v, str) else v for v in p)
+                    (
+                        {k: swap.get(v, v) for k, v in p.items()}
+                        if isinstance(p, dict)
+                        else type(p)(
+                            swap.get(v, v) if isinstance(v, str) else v for v in p
+                        )
+                    )
                     for p in parameters
                 ]
             else:
@@ -379,9 +388,9 @@ def test_competitor_created_just_before_publish_survives(
         from contextlib import closing
 
         with closing(sqlite3.connect(database)) as db:
-            assert db.execute("SELECT source_incident_id FROM incidents").fetchall() == [
-                ("MC1001",)
-            ]
+            assert db.execute(
+                "SELECT source_incident_id FROM incidents"
+            ).fetchall() == [("MC1001",)]
     # No private staging file is left behind.
     assert sorted(p.name for p in database.parent.iterdir()) == sorted(
         {database.name} | ({summary.name} if which == "summary" else set())
@@ -446,7 +455,8 @@ def test_conflicting_date_aliases_fail(receipt, tmp_path):
     """Point 3: INCIDENT_DATE and DATE disagree; neither may silently win."""
     path = tmp_path / "misle.csv"
     path.write_text(
-        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2018-03-03\n", encoding="utf-8"
+        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2018-03-03\n",
+        encoding="utf-8",
     )
     summary = _run(receipt, path, tmp_path, expected_rows=1)
     assert summary["status"] == "fail"
@@ -457,7 +467,8 @@ def test_conflicting_date_aliases_fail(receipt, tmp_path):
 def test_agreeing_aliases_pass(receipt, tmp_path):
     path = tmp_path / "misle.csv"
     path.write_text(
-        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2015-03-04\n", encoding="utf-8"
+        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2015-03-04\n",
+        encoding="utf-8",
     )
     summary = _run(receipt, path, tmp_path, expected_rows=1)
     assert summary["status"] == "pass", summary["problems"]
@@ -490,7 +501,11 @@ def _crlf(tmp_path, lines):
 @pytest.mark.parametrize(
     "lines",
     [
-        ['CASE_NUMBER,INCIDENT_DATE,"extra', 'note",CASE_NUMBER', "MC1001,2015-03-04,x,"],
+        [
+            'CASE_NUMBER,INCIDENT_DATE,"extra',
+            'note",CASE_NUMBER',
+            "MC1001,2015-03-04,x,",
+        ],
         [
             'CASE_NUMBER,INCIDENT_DATE,"extra',
             'note",INCIDENT_DATE',
@@ -513,7 +528,10 @@ def test_repeated_heading_after_quoted_newline_is_refused(receipt, tmp_path, lin
 @pytest.mark.parametrize(
     "lines, match",
     [
-        (["VESSEL_NAME,CASE_NUMBER,INCIDENT_DATE", "ALPHA, INC,MC1001,2015-03-04"], "4 fields"),
+        (
+            ["VESSEL_NAME,CASE_NUMBER,INCIDENT_DATE", "ALPHA, INC,MC1001,2015-03-04"],
+            "4 fields",
+        ),
         (["CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME", "MC1001,2015-03-04"], "2 fields"),
         (
             [
@@ -523,7 +541,10 @@ def test_repeated_heading_after_quoted_newline_is_refused(receipt, tmp_path, lin
             ],
             "malformed CSV",
         ),
-        (["CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME", 'MC1001,2015-03-04,"ALPHA"X'], "malformed"),
+        (
+            ["CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME", 'MC1001,2015-03-04,"ALPHA"X'],
+            "malformed",
+        ),
     ],
 )
 def test_malformed_csv_is_refused(receipt, tmp_path, lines, match):
@@ -640,16 +661,24 @@ def test_input_replaced_after_checks_fails_and_certifies_original(
     assert summary["accepted_ids"] == ["MC1001"]
 
 
-def test_windows_run_warns_outputs_inherit_folder_access(receipt, tmp_path, monkeypatch, capsys):
+def test_windows_run_warns_outputs_inherit_folder_access(
+    receipt, tmp_path, monkeypatch, capsys
+):
     """Point 5.3: owner-only is a POSIX guarantee; Windows users are told so."""
     monkeypatch.setattr(receipt, "WINDOWS", True)
     path = _one_row(tmp_path)
     code = receipt.main(
         [
-            "--input", str(path), "--source", "test",
-            "--database", str(tmp_path / "out" / "misle.db"),
-            "--summary", str(tmp_path / "out" / "summary.json"),
-            "--expected-rows", "1",
+            "--input",
+            str(path),
+            "--source",
+            "test",
+            "--database",
+            str(tmp_path / "out" / "misle.db"),
+            "--summary",
+            str(tmp_path / "out" / "summary.json"),
+            "--expected-rows",
+            "1",
         ]
     )
     assert code == 0
@@ -658,9 +687,14 @@ def test_windows_run_warns_outputs_inherit_folder_access(receipt, tmp_path, monk
     capsys.readouterr()
     receipt.main(
         [
-            "--input", str(path), "--source", "test",
-            "--database", str(tmp_path / "out2" / "misle.db"),
-            "--summary", str(tmp_path / "out2" / "summary.json"),
+            "--input",
+            str(path),
+            "--source",
+            "test",
+            "--database",
+            str(tmp_path / "out2" / "misle.db"),
+            "--summary",
+            str(tmp_path / "out2" / "summary.json"),
         ]
     )
     assert "private output directory" not in capsys.readouterr().err
