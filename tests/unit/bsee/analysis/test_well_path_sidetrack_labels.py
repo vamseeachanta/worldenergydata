@@ -26,7 +26,9 @@ def pipe():
             "Sidetrack and Bypass": ["ST00BP00", "ST01BP00", "ST00BP00", "ST00BP01"],
         }
     )
-    path = pd.DataFrame({"x_coor": [0.0, 1.0], "y_coor": [0.0, 1.0], "z_coor": [0.0, 100.0]})
+    path = pd.DataFrame(
+        {"x_coor": [0.0, 1.0], "y_coor": [0.0, 1.0], "z_coor": [0.0, 100.0]}
+    )
     p.output_data_well_path = {API12_ST00: path, API12_ST01: path}
     return p
 
