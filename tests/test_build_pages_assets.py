@@ -152,3 +152,43 @@ def test_revision_comparison_refuses_missing_assumptions_log(
 
     with pytest.raises(FileNotFoundError):
         builder.build_lower_tertiary({})
+
+
+def test_stones_overview_links_to_verified_component_inventory(lifecycle_builder):
+    builder, lifecycle = lifecycle_builder
+    assets = lifecycle / "assets"
+    assets.mkdir()
+    name = "stones_assets.html"
+    original = (
+        builder.ROOT / "reports/lower_tertiary/lifecycle/assets" / name
+    ).read_bytes()
+    (assets / name).write_bytes(original)
+    bundle = builder.REPORTS / "bsee/field_infrastructure/stones"
+    bundle.mkdir(parents=True)
+    for stem in ("field_context", "engineering_summary"):
+        (bundle / f"{stem}.json").write_text('{"field_name":"Stones"}')
+    (bundle / "structures.csv").write_text("asset_type,structure_name\nhost,Demo\n")
+    (bundle / "documents.csv").write_text("document_id\n")
+    (bundle / "pipeline_segments.csv").write_text("segment_number\n123\n")
+    (bundle / "appurtenances.csv").write_text(
+        "segment_number,appurtenance_type\n123,RISER\n404,WELL\n"
+    )
+
+    builder.build_lower_tertiary({})
+
+    published = builder.PUBLIC / "lifecycle/assets"
+    assert (
+        b'href="stones_register.html#pipeline-components"'
+        in (published / name).read_bytes()
+    )
+    register = (published / "stones_register.html").read_text()
+    assert 'href="stones_assets.html"' in register
+    assert 'id="pipeline-components"' in register
+    assert "Demo" in register and "Segment 123" in register
+    assert "Component 1: RISER" in register
+    assert "No matching segment inventory" in register
+    assert (assets / name).read_bytes() == original
+
+    (bundle / "field_context.json").write_text('{"field_name":"Julia"}')
+    with pytest.raises(ValueError, match="field name"):
+        builder.build_lower_tertiary({})
