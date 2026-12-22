@@ -58,7 +58,12 @@ MASTER_COLUMNS = [
     "GAS_WELL_GAS_MCF",
     "CASINGHEAD_GAS_MCF",
     "CUMULATIVE_GAS_MCF",
-    "WATER_SOURCE_UNITS",
+    # BOEM's definition page gives no water unit. The values are barrels: for
+    # 1,433 single-field leases the column equals the sum of BSEE lease monthly
+    # LEASE_WTR_PROD (OGOR-A water, reported in bbl on form ONRR-4054) as
+    # closely as oil matches LEASE_OIL_PROD + LEASE_CONDN_PROD in STB (median
+    # ratio 1.000; 1,193 within 0.5 %). Check run 22 Dec 2026, issue #855.
+    "WATER_BBL",
     "FIRST_PRODUCTION_DATE",
 ]
 
