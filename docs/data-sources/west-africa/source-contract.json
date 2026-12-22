@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": "#919",
-  "title": "Nigeria source register and storage contract (first slice)",
-  "status": "draft: repository evidence only; publisher evidence not established",
-  "checked_on": "2026-12-19",
+  "title": "Nigeria source register and storage contract",
+  "status": "Public reports reviewed. Client routes and redistribution rights remain unconfirmed.",
+  "checked_on": "2026-12-22",
   "base_revision": "origin/main 489a91a",
-  "scope": "Characterises the Nigeria source families the West Africa package uses or would need. It does not download, schedule or extract any source, and it does not qualify any value.",
+  "scope": "The register separates the assumptions in the repository clients from evidence in specific public editions. No report values are redistributed.",
   "vocabulary": {
     "url_status": {
       "candidate": "route string taken from repository code; not confirmed by publisher documentation",
@@ -16,7 +16,7 @@
       "automation_ready": "rights established and route confirmed; may be registered for scheduled capture after review",
       "candidate": "route known from code; rights or route not established",
       "blocked": "a named missing item stops capture",
-      "gap": "no source identified for this family"
+      "gap": "no client route for the requested feed. A cited publication may cover only part of the need."
     },
     "not_established": "the value is unknown; the named evidence is missing"
   },
@@ -28,7 +28,7 @@
       "url": "https://www.nuprc.gov.ng/oil-production-status-report/",
       "url_status": "candidate",
       "data_type": "crude oil and condensate production status report (report index page plus linked report files)",
-      "format": "PDF according to the client and parser; publisher format not confirmed in this run",
+      "format": "PDF confirmed for the February 2026 example. The client index route remains unconfirmed.",
       "native_grain": {
         "level": "blend",
         "period": "month",
@@ -37,7 +37,7 @@
       "units": "kbd (thousand barrels per day, monthly average) when the value column is labelled kbd; other layouts are refused by the parser",
       "cadence": {
         "publisher_declared": "not_established",
-        "observed": "not_established",
+        "observed": "January and February columns in one report. Release schedule unverified.",
         "publication_lag": "not_established",
         "repository_assumption": "monthly (config/source_freshness_register.yml repo_cadence)"
       },
@@ -49,7 +49,7 @@
         "redistribution": "not_established",
         "note": "No terms of use or licence statement has been read. Redistribution of report files and extracted tables is not established."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_code",
@@ -70,6 +70,19 @@
           "kind": "access_attempt",
           "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
           "establishes": "nothing about the source"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://www.nuprc.gov.ng/wp-content/uploads/2026/03/FEB-2026-PRODUCTION.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NUPRC, pp. 1–2",
+          "format": "PDF",
+          "grain": "terminal or stream by liquid type and month",
+          "period": "January–February 2026",
+          "establishes": "The PDF separates monthly volumes in barrels from daily averages in barrels per day.",
+          "limit": "The month headings do not establish the kbd input required by the client. Do not combine blend totals with their components.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "NUPRC"
         }
       ],
       "supported_uses": [
@@ -104,8 +117,8 @@
       "units": "barrels per year as read from the volume_bbl key; the live key name and unit are not established",
       "cadence": {
         "publisher_declared": "not_established",
-        "observed": "not_established",
-        "publication_lag": "18 to 24 months according to the client docstring; not verified against publisher evidence"
+        "observed": "FY 2023 annual report",
+        "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
       },
       "access": "public JSON API according to the client design; not verified in this run",
       "rights": {
@@ -115,7 +128,7 @@
         "redistribution": "not_established",
         "note": "No EITI licence text has been read in this run."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_code",
@@ -131,6 +144,32 @@
           "kind": "access_attempt",
           "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
           "establishes": "nothing about the source"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NEITI, tables 26 and 32",
+          "format": "PDF",
+          "grain": "crude by company and gas by company and asset",
+          "period": "FY 2023",
+          "establishes": "The annual report distinguishes crude and gas and identifies their reporting entities.",
+          "limit": "An asset label alone cannot establish a field or a monthly series.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "EITI"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/documents/nigeria-2023-eiti-report-oil-gas",
+          "retrieved_on": "2026-12-22",
+          "locator": "EITI publication page",
+          "format": "HTML",
+          "grain": "annual sector report",
+          "period": "FY 2023",
+          "establishes": "Published in September 2024.",
+          "limit": "This edition does not establish an API release schedule.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "EITI"
         }
       ],
       "supported_uses": [
@@ -161,8 +200,8 @@
       "units": "USD as read from the amount_usd key; the live key name and currency basis are not established",
       "cadence": {
         "publisher_declared": "not_established",
-        "observed": "not_established",
-        "publication_lag": "18 to 24 months according to the client docstring; not verified against publisher evidence"
+        "observed": "FY 2023 annual report",
+        "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
       },
       "access": "public JSON API according to the client design; not verified in this run",
       "rights": {
@@ -172,7 +211,7 @@
         "redistribution": "not_established",
         "note": "No EITI licence text has been read in this run."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_code",
@@ -188,6 +227,32 @@
           "kind": "access_attempt",
           "locator": "2026-12-19T23:25Z: host refused by this run's network policy (www.nuprc.gov.ng, data.eiti.org, eiti.org); no publisher bytes read",
           "establishes": "nothing about the source"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NEITI, tables 51–52 and Appendix 8 reference",
+          "format": "PDF",
+          "grain": "annual revenue stream and reconciliation",
+          "period": "FY 2023",
+          "establishes": "Table 51 reports flows in thousands of US dollars. The report points to separate project payment detail.",
+          "limit": "Check the table scale before mapping to USD. The report does not confirm the client API schema.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "EITI"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/documents/nigeria-2023-eiti-report-oil-gas",
+          "retrieved_on": "2026-12-22",
+          "locator": "EITI publication page",
+          "format": "HTML",
+          "grain": "annual sector report",
+          "period": "FY 2023",
+          "establishes": "Published in September 2024.",
+          "limit": "This edition does not establish an API release schedule.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "EITI"
         }
       ],
       "supported_uses": [
@@ -213,7 +278,7 @@
       "native_grain": {
         "level": "not_established",
         "period": "not_established",
-        "note": "No source identified."
+        "note": "No configured client feed. The public example under evidence has narrower coverage."
       },
       "units": "not_established",
       "cadence": {
@@ -227,14 +292,27 @@
         "licence": "not_established",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No source identified."
+        "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_search",
           "locator": "git grep -i 'well' in the West Africa package: no well client or loader",
           "establishes": "absence in the repository only"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://br2025.nuprc.gov.ng/media/kwkj1f34/ppl700-nigeria-2025-license-round.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NUPRC, PPL 700, p. 3",
+          "format": "PDF",
+          "grain": "block narrative",
+          "period": "2025 licensing round",
+          "establishes": "The prospect description discusses drilling history for one block.",
+          "limit": "No national well identifiers, spud dates or completion history in this example.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "NUPRC"
         }
       ],
       "supported_uses": [],
@@ -245,7 +323,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "No Nigeria well source is referenced in the repository. Per-country well timelines are tracked under #783."
+      "note": "The prospect description discusses drilling history for one block. No national well identifiers, spud dates or completion history in this example."
     },
     {
       "source_id": "nigeria-reserves",
@@ -258,7 +336,7 @@
       "native_grain": {
         "level": "not_established",
         "period": "not_established",
-        "note": "No source identified."
+        "note": "No configured client feed. The public example under evidence has narrower coverage."
       },
       "units": "not_established",
       "cadence": {
@@ -272,14 +350,27 @@
         "licence": "not_established",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No source identified."
+        "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_search",
           "locator": "git grep -i 'reserve' in the West Africa package: no reserves client or loader",
           "establishes": "absence in the repository only"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://www.nuprc.gov.ng/media/news/5fa3f1a3c8223aa7c4dc4a39",
+          "retrieved_on": "2026-12-22",
+          "locator": "NUPRC, national reserves declaration",
+          "format": "HTML",
+          "grain": "country by hydrocarbon category",
+          "period": "1 January 2026",
+          "establishes": "The annual announcement gives national oil and condensate in billion barrels and gas in trillion cubic feet.",
+          "limit": "No field allocation. The separate reserves account portal requires sign-in.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "NUPRC"
         }
       ],
       "supported_uses": [],
@@ -290,7 +381,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "No reserves source is referenced in the repository. A production report does not establish reserves."
+      "note": "The annual announcement gives national oil and condensate in billion barrels and gas in trillion cubic feet. No field allocation. The separate reserves account portal requires sign-in."
     },
     {
       "source_id": "nigeria-licensing",
@@ -303,7 +394,7 @@
       "native_grain": {
         "level": "not_established",
         "period": "not_established",
-        "note": "No source identified."
+        "note": "No configured client feed. The public example under evidence has narrower coverage."
       },
       "units": "not_established",
       "cadence": {
@@ -317,14 +408,27 @@
         "licence": "not_established",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No source identified."
+        "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_search",
           "locator": "git grep -i 'licen' in the West Africa package: no licence or block client",
           "establishes": "absence in the repository only"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://br2025.nuprc.gov.ng/media/kwkj1f34/ppl700-nigeria-2025-license-round.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NUPRC, block information table and map, p. 2",
+          "format": "PDF",
+          "grain": "offered block",
+          "period": "2025 licensing round",
+          "establishes": "The round lists prospecting licence identifiers, terrain and available seismic information.",
+          "limit": "A round offering cannot establish an award, current lease interest or surveyed boundary.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "NUPRC"
         }
       ],
       "supported_uses": [],
@@ -335,7 +439,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "No licence or block source is referenced in the repository."
+      "note": "The round lists prospecting licence identifiers, terrain and available seismic information. A round offering cannot establish an award, current lease interest or surveyed boundary."
     },
     {
       "source_id": "nigeria-fiscal-terms",
@@ -348,7 +452,7 @@
       "native_grain": {
         "level": "not_established",
         "period": "not_established",
-        "note": "No source identified."
+        "note": "No configured client feed. The public example under evidence has narrower coverage."
       },
       "units": "not_established",
       "cadence": {
@@ -362,14 +466,27 @@
         "licence": "not_established",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No source identified."
+        "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-19",
+      "checked_on": "2026-12-22",
       "evidence": [
         {
           "kind": "repository_doc",
           "locator": "packages/worldenergydata-west_africa/src/worldenergydata/west_africa/docs/agent-pack.md (section 3, PSC composition)",
           "establishes": "the fiscal parameters are unverified"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf",
+          "retrieved_on": "2026-12-22",
+          "locator": "NEITI, table 7 and section 2",
+          "format": "PDF",
+          "grain": "sector revenue streams and licence context",
+          "period": "FY 2023",
+          "establishes": "The report identifies payment categories under the Petroleum Industry Act and discusses licence allocation.",
+          "limit": "Neither payment categories nor reconciled amounts establish applicable contract clauses or PSC rates.",
+          "access": "Public document read without sign-in. Redistribution rights not verified.",
+          "publisher": "EITI"
         }
       ],
       "supported_uses": [],
@@ -380,7 +497,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "analysis/field_economics.py computes PSC arithmetic with built-in parameters that carry no clause-level citation (agent-pack.md section 3). Contract terms and statutory applicability are not established."
+      "note": "The report identifies payment categories under the Petroleum Industry Act and discusses licence allocation. Neither payment categories nor reconciled amounts establish applicable contract clauses or PSC rates."
     }
   ],
   "storage": {
@@ -447,20 +564,21 @@
     "psc_applicability": "NOT_EVALUATED",
     "economics_emitted": false,
     "sequence": [
-      "1. Publisher review of NUPRC and EITI: licence, cadence, newest period (this register, next revision)",
+      "1. Confirm client routes, parser units, current releases and reuse terms before scheduling.",
       "2. One bounded capture per source whose rights are established, recorded in the manifest",
       "3. A field-level production source, if one exists; without it the FDAS chain stops at step 2",
       "4. Checklist steps (a) to (f): production adapter, FieldMetaMapping, transform check, refresh job, source-refresh contract, conformance fixture",
       "5. PSC terms from a cited contract or statute, with clause references, before any economics result"
-    ]
+    ],
+    "production_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"
   },
   "answers": {
-    "field_level_production": "not established: NUPRC reports are blend-level; EITI is company-year",
-    "wells": "no source identified",
-    "reserves": "no source identified",
-    "licensing_blocks": "no source identified",
-    "fiscal_terms": "no source identified; the built-in PSC parameters are uncited",
-    "aggregate_reporting": "NUPRC blend-month production and EITI company-year production and payments (routes from code, not yet confirmed)",
+    "field_level_production": "No verified field-month production in the reviewed publications.",
+    "wells": "No national well identifiers, spud dates or completion history in this example.",
+    "reserves": "National annual declaration only in the reviewed NUPRC release.",
+    "licensing_blocks": "Round block descriptions only. No current lease register verified.",
+    "fiscal_terms": "Revenue categories available. Applicable PSC terms remain unknown.",
+    "aggregate_reporting": "NUPRC terminal and stream months, NEITI company and asset years and revenue reconciliation.",
     "next_to_advance": "nuprc-production-status-report, because the parser and its unit rules exist; it advances only after its licence and terms are read"
   }
 }

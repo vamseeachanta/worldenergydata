@@ -194,3 +194,45 @@ def test_absent_values_stay_empty():
 def test_a_record_without_a_lease_number_is_refused():
     with pytest.raises(ValueError, match="no lease number"):
         blm.normalize_leases({"features": [{"attributes": {"OBJECTID": 7}}]})
+
+
+def test_capture_persists_normalized_rows_bound_to_response(tmp_path):
+    raw = body(LEASE, {"CSE_NR": "X1"})
+    folder = blm.write_capture(tmp_path, raw, URL, 2, WHEN)
+    manifest, _ = blm.read_capture(folder)
+    normalized = (folder / "leases.json").read_bytes()
+    assert manifest["normalized"] == {
+        "file": "leases.json",
+        "size_bytes": len(normalized),
+        "sha256": hashlib.sha256(normalized).hexdigest(),
+    }
+    export = json.loads(normalized)
+    assert export["response_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert export["partial"] is True
+    first, second = export["leases"]
+    assert first["effective_date"] == "1990-06-01"
+    assert first["acreage"] == 26.67
+    assert second["lease_number"] == "X1"
+    assert second["acreage"] is None
+    assert second["lessee"] is None
+    (folder / "leases.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="normalized"):
+        blm.read_capture(folder)
+
+
+@pytest.mark.parametrize("number", [None, "  "])
+def test_unusable_lease_never_publishes_a_capture(tmp_path, number):
+    with pytest.raises(ValueError, match="lease number"):
+        blm.write_capture(tmp_path, body({"CSE_NR": number}), URL, 1, WHEN)
+    assert not (tmp_path / blm.RAW_DIR).exists()
+
+
+def test_previous_raw_only_capture_still_reads(tmp_path):
+    raw = body(LEASE)
+    manifest = {
+        "schema_version": "blm-lease-capture-v1",
+        "response": {"size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
+    }
+    (tmp_path / "response.json").write_bytes(raw)
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    assert blm.read_capture(tmp_path) == (manifest, json.loads(raw))

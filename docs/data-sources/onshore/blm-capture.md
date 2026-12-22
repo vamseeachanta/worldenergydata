@@ -35,11 +35,14 @@ Each run adds one folder under the data root. An existing folder is never change
 ```
 <data root>/landman/blm/raw/<UTC time>-<first 12 characters of the hash>/
     response.json    the response, byte for byte
+    leases.json      normalized leases in source order, partial flag and response SHA-256
     manifest.json    publisher, terms, request address, time, size, SHA-256 and coverage
 ```
 
 - `coverage.partial` is true when more records exist, or when the page is full. A capture is a sample unless it is false.
-- Reading a capture checks its size and hash first.
+- Version 2 verifies the size and hash of both files and the link from the normalized leases to the response.
+  Dates use YYYY-MM-DD and absent values use JSON null. A missing or blank lease number stops publication of the
+  entire page. Version 1 captures with only the raw response remain readable.
 - An error reply, a reply that is not JSON, or one above 1 MB raises an error, and nothing is stored.
 
 The canonical data root is the `data/modules` folder of the shared data store. The caller supplies it, so no machine path

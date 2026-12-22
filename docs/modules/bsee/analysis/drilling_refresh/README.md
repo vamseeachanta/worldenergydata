@@ -229,3 +229,47 @@ Run `tests/unit/bsee/analysis/test_drilling_refresh.py` with the existing
 data, start no browser and use no licensed solver. The historical receipt keeps
 its original workflow digest; the current retained receipt is checked against
 the normalized source digest and names the rebuild command on mismatch.
+
+## Annual well charts
+
+Call `worldenergydata.bsee.analysis.annual_well_charts.export_well_charts(
+folder, extra, output, min_cell_size=...)` with paths to a passing refresh,
+the supplemental public tables and a fresh destination. Choose a positive
+reporting threshold. The WAR export alone cannot identify completion events.
+
+Use the [normalized manifest convention](../../../../hse/public-refresh.md#annual-enforcement-charts)
+in `extra` for these two CSVs, restricted to the same selected API12 population.
+
+* `boreholes.csv` has one row per API12 with `api12`, `water_depth_ft`
+  and `planning_area`. Leave missing observations blank. Bottom area does
+  not identify planning area.
+* `completions.csv` has one row per distinct completion with `api12`,
+  `completion_id`, ISO `completion_date` and optional measured `completion_days`.
+  Reconcile repeated listings before assigning IDs. Keep leading zeros.
+
+The counts show each API10 once per event. The spud cohort requires evaluated
+milestones for all selected siblings. Its elapsed time spans the earliest
+selected spud to the last TD, including gaps. The completion cohort uses
+the first observed completion date. WAR DRL and COM durations use the
+corresponding full-well union across selected bores, credited to the event
+year even when work crosses years. Neither measure allocates days to calendar
+years. Inconsistent sibling bands remain unknown. Events before 2004 are
+excluded and weekly WAR coding limits time resolution.
+
+Read the counts, days and flags together with the passing QA receipt, which
+records all contributing sources, coverage and measured sample sizes.
+Each pair identifies the primary WAR archive. Small samples have flag 1,
+including samples with no measured days. Blank cells denote missing evidence.
+
+## Annual completion charts
+
+Use the same refresh and supplemental inputs with
+`worldenergydata.bsee.analysis.completion_intervention.annual_completions.export_completion_charts(
+folder, extra, output, min_cell_size=...)` in a separate destination.
+Each completion ID contributes once in its event year, including later
+completions on the same bore. Planning area and water depth join on API12.
+Missing areas and unusable depths appear as unknown. Counts cover all dated
+events in the supplied population. Durations use only measured event days
+and linearly interpolated quartiles. A blank duration stays unmeasured.
+The count and duration samples have separate small-cell flags. No WAR
+duration is split among completions.

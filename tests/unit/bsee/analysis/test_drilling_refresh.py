@@ -1083,3 +1083,125 @@ def test_retained_yearly_table_matches_the_retained_receipt():
         {key: "" if value is None else str(value) for key, value in row.items()}
         for row in yearly["rows"]
     ]
+
+
+@pytest.fixture
+def annual_inputs(setup_run, tmp_path):
+    analyse(setup_run)
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    files = []
+    for name, text in {
+        "boreholes.csv": (
+            "api12,water_depth_ft,planning_area\n"
+            "990000000100,1000,East\n990000000101,1000,East\n"
+        ),
+        "completions.csv": (
+            "api12,completion_id,completion_date,completion_days\n"
+            "990000000100,c1,2021-01-01,4\n990000000101,c2,2021-01-02,8\n"
+            "990000000101,c3,2021-01-03,\n990000000101,c4,2022-01-03,\n"
+        ),
+    }.items():
+        data = text.encode()
+        (extra / name).write_bytes(data)
+        files.append(
+            dict(
+                file=name,
+                sha256=hashlib.sha256(data).hexdigest(),
+                size_bytes=len(data),
+                downloaded_at="2026-01-02T00:00:00Z",
+                url="https://example.org/" + name,
+                http_status=200,
+            )
+        )
+    (extra / "manifest.json").write_text(
+        json.dumps(dict(source_kind="synthetic", files=files))
+    )
+    return Path(setup_run["output_dir"]), extra, tmp_path / "annual"
+
+
+def test_annual_well_charts_count_wells_once_on_each_event_basis(annual_inputs):
+    from worldenergydata.bsee.analysis.annual_well_charts import export_well_charts
+    from worldenergydata.reporting.chart_bundle import validate_chart_bundle
+
+    refresh_dir, extra, out = annual_inputs
+    export_well_charts(refresh_dir, extra, out, min_cell_size=2)
+    counts = validate_chart_bundle(out / "well_counts.json")
+    assert counts.x_values == ("2020 | 1000-3000 ft", "2021 | 1000-3000 ft")
+    assert [s.values for s in counts.series] == [(1, None), (None, 1)]
+    days = validate_chart_bundle(out / "well_days.json")
+    metrics = {s.name: s.values for s in days.series}
+    # Two siblings, same API10. Overlap must not turn 14 rig days into 21.
+    assert metrics["spud calendar median [day]"] == (13, None)
+    assert metrics["spud DRL median [day]"] == (14, None)
+    assert metrics["completion COM median [day]"] == (None, 7)
+    qa = json.loads((out / "qa.json").read_text())
+    assert qa["year_floor"] == 2004 and "weekly" in qa["quantization_caveat"]
+    assert all(c["small_cell"] for c in qa["cells"])
+
+
+@pytest.mark.parametrize("damage", ["failed", "wrong_population", "mixed_vintages"])
+def test_annual_well_charts_refuse_unqualified_exports(annual_inputs, damage):
+    from worldenergydata.bsee.analysis.annual_well_charts import export_well_charts
+
+    folder, extra, out = annual_inputs
+    if damage == "wrong_population":
+        path = folder / "calendar.csv"
+        path.write_text(path.read_text().replace("990000000101", "990000000100"))
+    else:
+        path = folder / ("qa.json" if damage == "failed" else "rig_day_basis.json")
+        data = json.loads(path.read_text())
+        data.update(
+            {"status": "not-evaluated"}
+            if damage == "failed"
+            else {"population_sha256": "0" * 64}
+        )
+        path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        export_well_charts(folder, extra, out, min_cell_size=1)
+    assert not out.exists()
+
+
+def test_area_charts_count_events_and_only_measured_durations(annual_inputs):
+    from worldenergydata.bsee.analysis.completion_intervention.annual_completions import (
+        export_completion_charts,
+    )
+    from worldenergydata.reporting.chart_bundle import validate_chart_bundle
+
+    folder, extra, out = annual_inputs
+    export_completion_charts(folder, extra, out, min_cell_size=3)
+    counts = validate_chart_bundle(out / "completion_counts.json")
+    assert counts.x_values == (
+        "2021 | East | 1000-3000 ft",
+        "2022 | East | 1000-3000 ft",
+    )
+    assert [s.values for s in counts.series] == [(3, 1), (2, 0)]
+    days = validate_chart_bundle(out / "completion_days.json")
+    # Interpolate between 4 and 8. No duration in 2022 remains missing.
+    assert [s.values for s in days.series] == [(5, None), (6, None), (7, None)]
+    flags = validate_chart_bundle(out / "completion_flags.json")
+    assert [s.values for s in flags.series] == [(0, 1), (1, 1)]
+    assert (
+        counts.input_sha256
+        == hashlib.sha256((extra / "completions.csv").read_bytes()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize("invalid", ["-2", "nan", "inf", "unmeasured"])
+def test_bad_completion_duration_stops_release(annual_inputs, invalid):
+    from worldenergydata.bsee.analysis.completion_intervention.annual_completions import (
+        export_completion_charts,
+    )
+
+    folder, extra, out = annual_inputs
+    path = extra / "completions.csv"
+    data = path.read_bytes().replace(b",4\n", f",{invalid}\n".encode())
+    path.write_bytes(data)
+    manifest = json.loads((extra / "manifest.json").read_text())
+    manifest["files"][1].update(
+        size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
+    )
+    (extra / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="completion_days"):
+        export_completion_charts(folder, extra, out, min_cell_size=1)
+    assert not out.exists()

@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
-from typing import Any, Dict, Mapping, Optional, Protocol
+from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Protocol
 from urllib.parse import urlencode
 
 try:
@@ -25,6 +25,9 @@ except ImportError:
 
 from .cache import SodirCache
 from .errors import SodirAPIError, SodirRateLimitError
+
+if TYPE_CHECKING:
+    from .feature_service import FeatureTerms
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +70,8 @@ class SodirTransport:
         retry_delay: float = 1.0,
         timeout: float = 30,
         headers: Optional[Dict[str, str]] = None,
+        *,
+        feature_terms: FeatureTerms | None = None,
     ) -> None:
         """
         Initialize SODIR API client.
@@ -79,7 +84,9 @@ class SodirTransport:
             retry_delay: Base delay between retries (exponential backoff)
             timeout: Request timeout in seconds
             headers: Optional custom HTTP headers
+            feature_terms: Optional reviewed terms check for bounded ArcGIS reads.
         """
+        self.feature_terms = feature_terms
         self.base_url = base_url.rstrip("/")
         self.rate_limit = rate_limit
         self.cache_ttl = cache_ttl

@@ -41,7 +41,7 @@ SOURCE = {
 DISPOSITIONS = ("Authorized", "Closed", "Interim", "Pending")
 MAX_RECORDS = 10
 MAX_BYTES = 1_000_000
-SCHEMA_VERSION = "blm-lease-capture-v1"
+SCHEMA_VERSION = "blm-lease-capture-v2"
 RAW_DIR = Path("landman/blm/raw")
 
 
@@ -83,6 +83,14 @@ def write_capture(
     stamp = retrieved_at.astimezone(timezone.utc)
     digest = hashlib.sha256(body).hexdigest()
     count = len(data["features"])
+    export = {
+        "response_sha256": digest,
+        "partial": bool(data.get("exceededTransferLimit")) or count >= limit,
+        "leases": normalize_leases(data),
+    }
+    normalized = (
+        json.dumps(export, indent=2, default=date.isoformat, allow_nan=False) + "\n"
+    ).encode()
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "source": SOURCE,
@@ -96,8 +104,12 @@ def write_capture(
         "coverage": {
             "records": count,
             "record_limit": limit,
-            # A full page counts as partial even if the service sets no flag.
-            "partial": bool(data.get("exceededTransferLimit")) or count >= limit,
+            "partial": export["partial"],
+        },
+        "normalized": {
+            "file": "leases.json",
+            "size_bytes": len(normalized),
+            "sha256": hashlib.sha256(normalized).hexdigest(),
         },
     }
     parent = Path(output_root) / RAW_DIR
@@ -109,6 +121,7 @@ def write_capture(
         staged = Path(scratch) / "capture"
         staged.mkdir()
         (staged / "response.json").write_bytes(body)
+        (staged / "leases.json").write_bytes(normalized)
         (staged / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
@@ -121,13 +134,22 @@ def read_capture(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return the source record and the response after checking size and hash."""
     folder = Path(folder)
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != SCHEMA_VERSION:
+    if manifest.get("schema_version") not in ("blm-lease-capture-v1", SCHEMA_VERSION):
         raise ValueError(f"unknown capture version: {manifest.get('schema_version')}")
     body = (folder / "response.json").read_bytes()
     expected = manifest["response"]
     actual = (len(body), hashlib.sha256(body).hexdigest())
     if actual != (expected["size_bytes"], expected["sha256"]):
         raise ValueError("stored response does not match its recorded size and hash")
+    if manifest["schema_version"] == SCHEMA_VERSION:
+        normalized = (folder / "leases.json").read_bytes()
+        expected = manifest["normalized"]
+        if (
+            len(normalized) != expected["size_bytes"]
+            or hashlib.sha256(normalized).hexdigest() != expected["sha256"]
+            or json.loads(normalized)["response_sha256"] != actual[1]
+        ):
+            raise ValueError("normalized leases do not match the capture")
     return manifest, _payload(body)
 
 
@@ -191,7 +213,7 @@ def normalize_leases(payload: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for feature in payload["features"]:
         item = feature["attributes"]
-        if not item.get("CSE_NR"):
+        if not isinstance(item.get("CSE_NR"), str) or not item["CSE_NR"].strip():
             raise ValueError(f"record {item.get('OBJECTID')} has no lease number")
         legal = item["CSE_META"].split("|") if item.get("CSE_META") else []
         rows.append(
