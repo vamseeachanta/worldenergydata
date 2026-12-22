@@ -9,13 +9,22 @@ workspace is installed (`uv sync --all-extras`). Depends on
 `worldenergydata-vessel_fleet` for the curated drilling-rig dataset that the
 rig-hull loader enriches.
 
-## Data relocation choice — option (ii) (data stays at a shared root)
+## Data: fetched, not committed
 
-The curated geometry dataset (hull `.obj` meshes, marine components) is ~38 MB
-of binary data. Shipping that inside the wheel is unreasonable, so — unlike the
-`vessel_fleet` / `lng_terminals` members (option (i)) — the data is NOT moved
-into the package. It stays at the workspace-root
-`data/modules/vessel_hull_models/` and is resolved at runtime via
+No hull file is committed (desk decision 22 Dec 2026, #2496): none had a stated
+right to redistribute. The shapes converted from Orcina's OrcaFlex and OrcaWave
+examples are rebuilt on your machine from Orcina's own archives:
+
+```bash
+python -m worldenergydata.vessel_hull_models.orcina_fetch fetch
+```
+
+This downloads the archives, converts each named GDF with this package's
+converter, checks every OBJ and MSH against the SHA-256 in
+`_data/orcina_manifest.csv`, writes them under
+`data/modules/vessel_hull_models/` (ignored by Git) and renders the previews
+(matplotlib needed). The register `data/modules/vessel_hull_models/provenance.csv`
+keeps one row per file, with its decision (LINK or REMOVE) and source address;
+see `INVENTORY.md` there. The data folder is resolved at runtime via
 `worldenergydata.common.data_resolver` (`WED_DATA_ROOT`, or the workspace-root
-`data/` directory). No unit test depends on the 38 MB data — they all inject
-temporary fixtures — so the test suite passes without it present.
+`data/` directory). No unit test needs the fetched files.

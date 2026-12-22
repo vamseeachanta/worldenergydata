@@ -1,0 +1,6 @@
+# Rebuilt on the user's machine by
+#   python -m worldenergydata.vessel_hull_models.orcina_fetch fetch
+# from Orcina's published archives; never committed (desk decision 22 Dec 2026, #2496).
+hulls/converted_gdf/data/
+hulls/converted_gdf/docs/
+hulls/converted_gdf/previews/

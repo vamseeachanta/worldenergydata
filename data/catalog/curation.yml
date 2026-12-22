@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-21'
 total_modules: 20
-total_datasets: 232
+total_datasets: 229
 modules:
   bsee:
     module: bsee
@@ -2462,46 +2462,17 @@ modules:
     update_frequency: static
     license: Unverified
     datasets:
-    - name: sample_rigs
-      path: data/modules/vessel_hull_models/csv/rig_hulls/sample_rigs.csv
-      format: csv
-      description: Rig hull examples
-      row_count: 5
-      source: SOURCE_CITATION
-      last_refreshed: null
-      status: draft
-      availability: tracked
-      known_gaps: Sample only.
     - name: converted_gdf
       path: data/modules/vessel_hull_models/hulls/converted_gdf
       format: mesh
-      description: Converted hull meshes
+      description: Hull meshes converted from Orcina's examples
       row_count: 168
-      source: INVENTORY.md and file paths
-      last_refreshed: null
+      source: https://www.orcina.com/resources/examples/ and https://www.orcina.com/resources/validation/
+      owner_job: python -m worldenergydata.vessel_hull_models.orcina_fetch fetch
+      last_refreshed: '2026-12-21'
       status: draft
-      availability: tracked
-      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
-    - name: sea_cypress
-      path: data/modules/vessel_hull_models/hulls/sea_cypress.obj
-      format: obj
-      description: Single hull mesh
-      row_count: 1
-      source: INVENTORY.md and file paths
-      last_refreshed: null
-      status: draft
-      availability: tracked
-      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
-    - name: marine_components
-      path: data/modules/vessel_hull_models/marine_components
-      format: mesh
-      description: Component meshes
-      row_count: 5
-      source: INVENTORY.md and file paths
-      last_refreshed: null
-      status: draft
-      availability: tracked
-      known_gaps: Counts are mesh files. Formats and paths can duplicate geometry. Rights unverified.
+      availability: external
+      known_gaps: Not committed; rebuilt locally from Orcina's archives and checked against a SHA-256 manifest. Counts are mesh files, including 93 exact copies. No redistribution right.
     - name: provenance
       path: data/modules/vessel_hull_models/provenance.csv
       format: csv

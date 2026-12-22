@@ -80,6 +80,9 @@ The hull inventory reference resolves within the `worldenergydata` repository at
 `data/modules/vessel_hull_models/INVENTORY.md`; its LF-normalized digest is
 recorded and tested. The inventory is not included in the installable package.
 
+After an edit to the hull inventory, re-pin its digest through the builder with
+`--hull-inventory data/modules/vessel_hull_models/INVENTORY.md`.
+
 Reviewed evidence can be ingested offline with
 `python -m worldenergydata.vessel_fleet.construction_evidence <bundle.json> <output-directory>`.
 Ingest validates roster coverage and provenance before writing the JSON, crane

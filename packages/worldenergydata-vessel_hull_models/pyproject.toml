@@ -55,8 +55,9 @@ dependencies = [
 # remains the SOLE owner of the namespace root.
 #
 # DATA RELOCATION CHOICE — option (ii) (data stays at a shared root):
-# The vessel_hull_models curated dataset (hull .obj meshes, marine components)
-# is ~38 MB of binary geometry. Shipping that in a wheel is unreasonable
+# The vessel_hull_models geometry is no longer committed (#2496): orcina_fetch
+# rebuilds the Orcina-derived meshes locally; only the register stays in data/.
+# Originally ~38 MB of binary geometry. Shipping that in a wheel is unreasonable
 # (bloated downloads, slow installs, source-dist churn), so unlike the
 # vessel_fleet / lng_terminals members it is NOT moved into the package.
 # Instead the data stays at the workspace-root ``data/modules/vessel_hull_models/``

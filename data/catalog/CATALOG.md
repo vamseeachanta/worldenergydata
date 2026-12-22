@@ -215,10 +215,7 @@ Historical counts come from earlier inventories.
 | `subsea/curated/manifold_suppliers.parquet` | 10 | draft | current 2026-06-21 |
 | `subsea/curated/mooring_components.csv` | 360 | draft | unknown |
 | `subsea/curated/rigid_jumper_specs.csv` | 0 | draft | unknown |
-| `vessel_hull_models/csv/rig_hulls/sample_rigs.csv` | 5 | draft | unknown |
-| `vessel_hull_models/hulls/converted_gdf` | 168 | draft | unknown |
-| `vessel_hull_models/hulls/sea_cypress.obj` | 1 | draft | unknown |
-| `vessel_hull_models/marine_components` | 5 | draft | unknown |
+| `vessel_hull_models/hulls/converted_gdf` | 168 | draft / external | static 2026-12-21 |
 | `vessel_hull_models/provenance.csv` | 190 | draft | unknown |
 | `wind/irena_offshore_installed_cost_2010_2024.csv` | 15 | draft | unknown |
 | `wind/irena_offshore_installed_cost_2010_2025_usd2025.csv` | 16 | draft | current 2026-12-19 |

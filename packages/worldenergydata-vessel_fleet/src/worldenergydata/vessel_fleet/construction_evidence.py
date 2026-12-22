@@ -489,13 +489,32 @@ def find_pipelay(method, minimum_tension_t, *, rating_basis=None, bundle=None):
     return result
 
 
-def main():
+def refresh_inventory_digest(bundle: dict, inventory: Path) -> dict:
+    """Return a copy of ``bundle`` whose hull-inventory digest is that of ``inventory``.
+
+    The digest is SHA-256 of the file read as UTF-8 with LF line endings, the
+    encoding ``hull_review.digest_encoding`` names.
+    """
+    out = copy.deepcopy(bundle)
+    raw = Path(inventory).read_text(encoding="utf-8").encode("utf-8")
+    out["hull_review"]["inventory_sha256"] = hashlib.sha256(raw).hexdigest()
+    return out
+
+
+def main(argv=None):
     """Offline ingest: python -m worldenergydata.vessel_fleet.construction_evidence."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path, help="Reviewed evidence JSON")
     parser.add_argument("output_dir", type=Path)
-    args = parser.parse_args()
+    parser.add_argument(
+        "--hull-inventory",
+        type=Path,
+        help="Re-pin hull_review.inventory_sha256 to this file (the INVENTORY.md the bundle names)",
+    )
+    args = parser.parse_args(argv)
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
+    if args.hull_inventory:
+        bundle = refresh_inventory_digest(bundle, args.hull_inventory)
     manifest = ingest_evidence(bundle, args.output_dir)
     load_evidence(args.output_dir)
     print(json.dumps(manifest, indent=2))
