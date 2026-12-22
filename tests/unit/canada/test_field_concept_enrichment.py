@@ -199,3 +199,63 @@ def test_numeric_explicit_depth_has_provided_provenance(depth, expected):
     assert concept.water_depth_m == expected
     assert "water_depth=provided" in concept.data_source
     assert meta["water_depth_m"] == depth
+
+
+def _re_enrich(concept, wells):
+    """Feed an enriched concept back through the enricher (#1164)."""
+    return canada_field_to_concept(
+        {
+            "field_name": concept.name,
+            "water_depth_m": concept.water_depth_m,
+            "num_wells": concept.num_wells,
+            "source": concept.data_source,
+        },
+        development_wells=wells,
+    )
+
+
+def test_repeated_enrichment_keeps_measured_origin_and_is_idempotent():
+    """A median of [1, 3, 5] = 3 m stays labelled as a well median (#1164)."""
+    wells = [well("example-a", 1), well("example-b", 3), well("example-c", 5)]
+    first = canada_field_to_concept({"field_name": "Example"}, development_wells=wells)
+    second = _re_enrich(first, wells)
+    third = _re_enrich(second, wells)
+    assert second.water_depth_m == 3.0
+    assert second.data_source == first.data_source == third.data_source
+    assert second.data_source.count("water_depth=") == 1
+    assert "water_depth=provided" not in second.data_source
+    assert second.data_source.count("development_wells_inventory=") == 1
+
+
+def test_repeated_enrichment_keeps_legacy_default_label():
+    """An assumed legacy depth must not become 'provided' on a second pass."""
+    first = canada_field_to_concept({"field_name": "Hibernia"})
+    second = _re_enrich(first, [])
+    assert second.water_depth_m == CANADA_WATER_DEPTH_M["hibernia"]
+    assert "water_depth=legacy_default" in second.data_source
+    assert "water_depth=provided" not in second.data_source
+
+
+def test_repeated_enrichment_merges_new_inventory_sources():
+    """A later pass with another source adds it once, sorted, to the inventory."""
+    first = canada_field_to_concept(
+        {"field_name": "Example"}, development_wells=[well("example-a", 3)]
+    )
+    other = DevelopmentWell("example-b", "Example", 5, None, None, "later-wells")
+    second = _re_enrich(first, [other])
+    assert "development_wells_inventory=later-wells,synthetic-wells" in (
+        second.data_source
+    )
+    assert second.data_source.count("development_wells_inventory=") == 1
+
+
+def test_unknown_origin_with_supplied_depth_is_provided():
+    """A depth supplied after an 'unknown' pass is labelled as supplied."""
+    concept = canada_field_to_concept(
+        {
+            "field_name": "Example",
+            "water_depth_m": 40,
+            "source": "synthetic; water_depth=unknown",
+        }
+    )
+    assert concept.data_source == "synthetic; water_depth=provided"

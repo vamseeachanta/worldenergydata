@@ -283,9 +283,9 @@ def render(result: dict) -> str:
         module_status = "Accepted" if case["accepted"] else "Rejected"
         reference_status = "Accepted" if case["reference_accepted"] else "Rejected"
         rows.append(
-            f'<tr><td>{n(prefix + "-case")}</td><td>{n(prefix + "-value")}</td>'
+            f"<tr><td>{n(prefix + '-case')}</td><td>{n(prefix + '-value')}</td>"
             f"<td>{module_status}</td><td>{reference_status}</td>"
-            f'<td>{n(prefix + "-errors")}</td><td>[1]; module call</td></tr>'
+            f"<td>{n(prefix + '-errors')}</td><td>[1]; module call</td></tr>"
         )
     case_rows = "\n".join(rows)
     tests = basis["existing_tests"]
@@ -300,19 +300,19 @@ def render(result: dict) -> str:
         "tests/unit/validation/test_validators.py": "Record validators",
     }
     evidence_rows = "\n".join(
-        f'<tr><td>{evidence_labels[item["path"]]}</td><td>{item["passed"]}</td>'
-        f'<td><code>{item["sha256"]}</code></td></tr>'
+        f"<tr><td>{evidence_labels[item['path']]}</td><td>{item['passed']}</td>"
+        f"<td><code>{item['sha256']}</code></td></tr>"
         for item in tests["files"]
     )
     evidence_locators = "".join(
-        f'<li>{evidence_labels[item["path"]]}: <code>{item["path"]}</code>.</li>'
+        f"<li>{evidence_labels[item['path']]}: <code>{item['path']}</code>.</li>"
         for item in tests["files"]
     )
     sources = "\n".join(
         f'<li id="ref-{index}"><a href="{source["url"]}">{escape(source["title"])}</a>. '
-        f'{escape(source["edition"])}; {escape(source["clauses"])}. '
-        f'Accessed {source["retrieved_at"]}; HTTP {source["http_status"]}. '
-        f'Response digest: <code>{source["response_sha256"]}</code>.</li>'
+        f"{escape(source['edition'])}; {escape(source['clauses'])}. "
+        f"Accessed {source['retrieved_at']}; HTTP {source['http_status']}. "
+        f"Response digest: <code>{source['response_sha256']}</code>.</li>"
         for index, source in enumerate(basis["sources"], start=1)
     )
     fingerprints = "\n".join(
@@ -351,8 +351,8 @@ def render(result: dict) -> str:
 <section class="report-section" id="summary"><h2>1 Executive summary</h2>
 <p>The validation module is a schema and rule framework for screening energy records. Analysis is performed to determine the behaviour of its numeric range workflow; key results are summarized below.</p>
 <ul><li>The inclusive range workflow is available for bounded finite numeric records.
-<ul><li>{n('summary-accepted')} of {n('summary-records')} public-example records are accepted by the module.</li>
-<li>{n('summary-disagreements')} acceptance differs from the public example at its exclusive upper limit; the module supports only inclusive limits. An exclusive contract bound requires a separate strict check (Section 8.2).</li></ul></li>
+<ul><li>{n("summary-accepted")} of {n("summary-records")} public-example records are accepted by the module.</li>
+<li>{n("summary-disagreements")} acceptance differs from the public example at its exclusive upper limit; the module supports only inclusive limits. An exclusive contract bound requires a separate strict check (Section 8.2).</li></ul></li>
 <li>Use beyond this workflow requires a stated data contract.
 <ul><li>Application checks are required for schema imports, null handling and cross-field execution before a dataset is accepted.</li>
 <li>Engineering acceptance is NOT_EVALUATED; schema acceptance establishes only the checks actually executed.</li></ul></li></ul>
@@ -379,7 +379,7 @@ def render(result: dict) -> str:
 </section>
 <section class="report-section" id="basis"><h2>3 Basis and criteria</h2>
 <p>The numeric example is taken from the public schema documentation [1]. The inclusion and exclusion criteria are defined by the validation specification draft [2]; the module is not presented as an implementation of that specification.</p>
-<p>The reference lower bound is {n('input-minimum')} and its exclusive upper bound is {n('input-maximum')}, both dimensionless. The same magnitudes are assigned to the module's inclusive bounds so that the semantic difference is exposed. The example is software data, with no physical operating limit inferred.</p>
+<p>The reference lower bound is {n("input-minimum")} and its exclusive upper bound is {n("input-maximum")}, both dimensionless. The same magnitudes are assigned to the module's inclusive bounds so that the semantic difference is exposed. The example is software data, with no physical operating limit inferred.</p>
 <p>Each input and each expected reference outcome is recorded in the data register [3]. No fitted coefficient, material constant, engineering threshold or assumed physical value is used. A physical acceptance criterion remains NOT_EVALUATED until a cited application basis is supplied.</p>
 </section>
 <section class="report-section" id="interfaces"><h2>4 Inputs and outputs</h2>
@@ -410,13 +410,13 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="results"><h2>6 Worked example</h2>
 <p>The public example is evaluated using the module's inclusive range fields. The source-case order and reference outcomes are preserved; the upper-bound disagreement is exposed in the table and chart [1, 3].</p>
 <table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
-<tr><td>Input records</td><td>{n('result-records')}</td><td>records</td><td>Module calls [3]</td></tr>
-<tr><td>Module accepted</td><td>{n('result-accepted')}</td><td>records</td><td>Module calls [3]</td></tr>
-<tr><td>Module rejected</td><td>{n('result-rejected')}</td><td>records</td><td>Module calls [3]</td></tr>
-<tr><td>Reference accepted</td><td>{n('result-reference')}</td><td>records</td><td>Public example [1]</td></tr>
-<tr><td>Different acceptance flags</td><td>{n('result-disagreements')}</td><td>records</td><td>Flag comparison [3]</td></tr>
-<tr><td>Different acceptance flags</td><td>{n('result-percent')}</td><td>% of reference cases</td><td>Flag comparison [3]</td></tr>
-<tr><td>Batch errors</td><td>{n('result-errors')}</td><td>issues</td><td>Module batch call [3]</td></tr>
+<tr><td>Input records</td><td>{n("result-records")}</td><td>records</td><td>Module calls [3]</td></tr>
+<tr><td>Module accepted</td><td>{n("result-accepted")}</td><td>records</td><td>Module calls [3]</td></tr>
+<tr><td>Module rejected</td><td>{n("result-rejected")}</td><td>records</td><td>Module calls [3]</td></tr>
+<tr><td>Reference accepted</td><td>{n("result-reference")}</td><td>records</td><td>Public example [1]</td></tr>
+<tr><td>Different acceptance flags</td><td>{n("result-disagreements")}</td><td>records</td><td>Flag comparison [3]</td></tr>
+<tr><td>Different acceptance flags</td><td>{n("result-percent")}</td><td>% of reference cases</td><td>Flag comparison [3]</td></tr>
+<tr><td>Batch errors</td><td>{n("result-errors")}</td><td>issues</td><td>Module batch call [3]</td></tr>
 </tbody></table><p>Table 6.1. Counts describe this finite numeric example only.</p>
 {chart(result)}
 <p>Figure 6.1. Value against case order. Green: the case is accepted. Red: the case is rejected. Amber: the boundary differs. Dashed lines show both inclusive module limits; the public upper limit is exclusive.</p>
@@ -425,7 +425,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>For the differing case, an explicit exclusive-boundary check is required before acceptance under the public example's contract [2]. The module result is left unchanged in this analysis.</p>
 </section>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
-<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed {tests['passed']} tests with {tests['failed']} failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
+<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed {tests["passed"]} tests with {tests["failed"]} failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
 <p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
@@ -435,7 +435,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
 <p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
-<p>The alternate schema enumeration can bypass numeric dispatch in the record validator. Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
+<p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
 <ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Unify the schema enumeration before documenting the two interfaces as interchangeable [3].</li>
@@ -457,7 +457,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <pre>PYTHONPATH=src uv run --no-project --with pandas --with PyYAML python scripts/build_validation_module_report.py</pre>
 <p>The source receipts record the responses used to transcribe the public example; network access is not required to rebuild this report.</p>
 <details><summary>Existing-test source locators</summary><ul>{evidence_locators}</ul></details>
-<details><summary>Recorded existing-test command</summary><pre>{escape(tests['command'])}</pre></details>
+<details><summary>Recorded existing-test command</summary><pre>{escape(tests["command"])}</pre></details>
 <details><summary>Calculation-source fingerprints</summary><ul>{fingerprints}</ul></details>
 </section>
 <section class="report-section" id="appendix"><h2>10 Appendix</h2>
