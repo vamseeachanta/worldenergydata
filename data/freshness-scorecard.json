@@ -135,10 +135,10 @@
     },
     "lng_terminals": {
       "module": "lng_terminals",
-      "catalog_status": "full",
-      "freshness_status": "full",
+      "catalog_status": "sample",
+      "freshness_status": "sample",
       "fixture_readiness": "none",
-      "in_scheduler": true,
+      "in_scheduler": false,
       "public_cli": true,
       "dataset_count": 1,
       "record_count": 227,
