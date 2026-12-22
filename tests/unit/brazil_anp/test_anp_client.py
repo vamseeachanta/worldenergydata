@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+import pytest
 
 from worldenergydata.brazil_anp.production.anp_client import ANPClient
 
@@ -172,3 +173,66 @@ class TestANPClientDownloadMonth:
         assert len(tupi) == 1
         assert tupi.iloc[0]["location_source"] == "presal"
         assert len(df) == 2
+
+
+class TestANPClientRetry:
+    """Issue 431: named client, retries on 5xx/429/network, none on 404."""
+
+    @staticmethod
+    def _response(status, content=b""):
+        response = MagicMock()
+        response.status_code = status
+        response.content = content
+        if status >= 400:
+            response.raise_for_status.side_effect = RuntimeError(f"HTTP {status}")
+        return response
+
+    @patch("worldenergydata.brazil_anp.production.anp_client.time.sleep")
+    @patch("worldenergydata.brazil_anp.production.anp_client.requests")
+    def test_sends_client_name(self, mock_requests, _sleep, tmp_path):
+        mock_requests.get.return_value = self._response(200, _partition_zip())
+        ANPClient(cache_dir=str(tmp_path)).download_month(year=2023, month=1)
+        headers = mock_requests.get.call_args.kwargs["headers"]
+        assert "WorldEnergyData" in headers["User-Agent"]
+
+    @patch("worldenergydata.brazil_anp.production.anp_client.time.sleep")
+    @patch("worldenergydata.brazil_anp.production.anp_client.requests")
+    def test_retries_server_error_then_succeeds(self, mock_requests, sleep, tmp_path):
+        mock_requests.get.side_effect = [
+            self._response(503),
+            self._response(429),
+            self._response(200, _partition_zip()),
+        ]
+        client = ANPClient(cache_dir=str(tmp_path), retry_delay=1.0)
+        df = client.download_month(year=2023, month=1)
+        assert len(df) == 3
+        assert mock_requests.get.call_count == 3
+        assert [c.args[0] for c in sleep.call_args_list] == [1.0, 2.0]
+
+    @patch("worldenergydata.brazil_anp.production.anp_client.time.sleep")
+    @patch("worldenergydata.brazil_anp.production.anp_client.requests")
+    def test_retries_network_error(self, mock_requests, _sleep, tmp_path):
+        mock_requests.get.side_effect = [
+            ConnectionError("reset"),
+            self._response(200, _partition_zip()),
+        ]
+        df = ANPClient(cache_dir=str(tmp_path)).download_month(year=2023, month=1)
+        assert len(df) == 3
+
+    @patch("worldenergydata.brazil_anp.production.anp_client.time.sleep")
+    @patch("worldenergydata.brazil_anp.production.anp_client.requests")
+    def test_gives_up_after_max_retries(self, mock_requests, _sleep, tmp_path):
+        mock_requests.get.return_value = self._response(502)
+        client = ANPClient(cache_dir=str(tmp_path), max_retries=2)
+        with pytest.raises(RuntimeError, match="HTTP 502"):
+            client.download_month(year=2023, month=1)
+        assert mock_requests.get.call_count == 3
+        assert not (tmp_path / "anp_production_2023_01.zip").exists()
+
+    @patch("worldenergydata.brazil_anp.production.anp_client.time.sleep")
+    @patch("worldenergydata.brazil_anp.production.anp_client.requests")
+    def test_does_not_retry_not_found(self, mock_requests, _sleep, tmp_path):
+        mock_requests.get.return_value = self._response(404)
+        with pytest.raises(RuntimeError, match="HTTP 404"):
+            ANPClient(cache_dir=str(tmp_path)).download_month(year=2023, month=1)
+        assert mock_requests.get.call_count == 1

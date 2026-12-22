@@ -2,6 +2,7 @@
 
 import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -176,21 +177,114 @@ def test_split_charts_use_exact_original_series():
             assert all(cell["row"]["group"] in selected for cell in bullet["cells"])
 
 
+ARTICLE_WIDTH_PX = 860
+# Inline appendix drawings of the article (COMP Appendix E), by figure id.
+INLINE_FIGURES = ("figure-e1", "figure-e2")
+
+
+def article_width_failures(root):
+    """List the marks of one SVG drawing below the article minimums.
+
+    The drawing is scaled from its viewBox width to the 860 CSS px article
+    column. Minimums in CSS px: title text 18, other text 15, marker diameter
+    9, yearly line 2 and moving-average line 4.
+
+    Text is measured by its font-size (the em size), which does not depend on
+    the face the renderer finds, so no font file is read. Every drawing must
+    end its font-family list with the generic ``sans-serif``. The fallback
+    font is then the renderer's default sans-serif: on the Linux check
+    machines (fontconfig), DejaVu Sans when no named face is installed. The
+    main figures and the article's inline E1 and E2 name 'DejaVu Sans' first;
+    the standalone E1 and E2 charts name 'Segoe UI', Helvetica and Arial.
+    """
+    failures = []
+    family = root.get("font-family") or root.get("style") or ""
+    if not family.rstrip(" ;").endswith("sans-serif"):
+        failures.append(f"font-family without generic sans-serif fallback: {family}")
+    scale = ARTICLE_WIDTH_PX / float(root.get("viewBox").split()[2])
+    title = root.findtext("{*}title")
+    for label in root.findall(".//{*}text"):
+        minimum = 18 if label.text == title else 15
+        if scale * float(label.get("font-size")) < minimum:
+            failures.append(f"text {label.text!r} below {minimum} px")
+    for marker in root.findall(".//{*}circle"):
+        if 2 * scale * float(marker.get("r")) < 9:
+            failures.append(f"marker r={marker.get('r')} below 9 px diameter")
+    for line in root.findall(".//{*}path"):
+        minimum = 4 if line.get("class") == "average" else 2
+        if scale * float(line.get("stroke-width")) < minimum:
+            failures.append(f"line stroke {line.get('stroke-width')} below {minimum}")
+    return failures
+
+
+def inline_figure_svgs(html, ids=INLINE_FIGURES):
+    """Return {figure id: parsed inline <svg>} from the article HTML."""
+    drawings = {}
+    for figure_id in ids:
+        found = re.search(rf'<figure\b[^>]*\bid="{re.escape(figure_id)}"', html)
+        assert found, f"no <figure id={figure_id!r}> in the article"
+        end = html.index("</figure>", found.end())
+        start = html.find("<svg", found.end(), end)
+        assert start >= 0, f"{figure_id} has no inline <svg>"
+        stop = html.index("</svg>", start) + len("</svg>")
+        drawings[figure_id] = ET.fromstring(html[start:stop])
+    return drawings
+
+
 def test_all_completion_charts_meet_article_width_minimums():
     figures = json.loads((OUTPUT / "figures.json").read_text())
     files = [f["svg"] for f in figures]
     files.extend(["02_bores_first_completed.svg", "03_fluid_by_year.svg"])
     for name in files:
         root = ET.parse(OUTPUT / name).getroot()
-        scale = 860 / float(root.get("viewBox").split()[2])
-        for label in root.findall(".//{*}text"):
-            minimum = 18 if label.text == root.findtext("{*}title") else 15
-            assert scale * float(label.get("font-size")) >= minimum, name
-        for marker in root.findall(".//{*}circle"):
-            assert 2 * scale * float(marker.get("r")) >= 9, name
-        for line in root.findall(".//{*}path"):
-            minimum = 4 if line.get("class") == "average" else 2
-            assert scale * float(line.get("stroke-width")) >= minimum, name
+        assert article_width_failures(root) == [], name
+
+
+def _article_with_inline_drawings(radius="5.5", font_size="17"):
+    # The standalone E1 and E2 charts, inlined the way the article holds them.
+    parts = ["<html><body><h2>Appendix E</h2>"]
+    for figure_id, name in zip(
+        INLINE_FIGURES, ["02_bores_first_completed.svg", "03_fluid_by_year.svg"]
+    ):
+        svg = (OUTPUT / name).read_text(encoding="utf-8")
+        svg = svg.replace('r="5.5"', f'r="{radius}"')
+        svg = svg.replace('font-size="17"', f'font-size="{font_size}"')
+        parts.append(
+            f'<figure class="fg" id="{figure_id}"><ol class="fn"><li>Note</li></ol>'
+            f"{svg}<figcaption>Figure</figcaption></figure>"
+        )
+    return "".join(parts) + "</body></html>"
+
+
+def test_inline_drawing_check_reads_e1_and_e2_from_article_html():
+    drawings = inline_figure_svgs(_article_with_inline_drawings())
+    assert list(drawings) == list(INLINE_FIGURES)
+    assert drawings["figure-e1"].findall(".//{*}circle")
+    for figure_id, root in drawings.items():
+        assert article_width_failures(root) == [], figure_id
+
+
+@pytest.mark.parametrize(
+    "change", [dict(radius="4.5"), dict(font_size="15")], ids=["marker", "font"]
+)
+def test_inline_drawing_check_catches_a_smaller_marker_or_font(change):
+    drawings = inline_figure_svgs(_article_with_inline_drawings(**change))
+    assert article_width_failures(drawings["figure-e1"])
+
+
+ARTICLE_HTML = os.environ.get("COMP_ARTICLE_HTML")
+
+
+@pytest.mark.skipif(
+    not ARTICLE_HTML,
+    reason="set COMP_ARTICLE_HTML to the article HTML to check its inline E1 and E2",
+)
+def test_article_inline_e1_and_e2_meet_article_width_minimums():
+    # The article source is kept outside this repository; the check runs on the
+    # file named by COMP_ARTICLE_HTML (issue #2184).
+    html = Path(ARTICLE_HTML).read_text(encoding="utf-8")
+    for figure_id, root in inline_figure_svgs(html).items():
+        assert article_width_failures(root) == [], figure_id
 
 
 @pytest.mark.parametrize("index", range(5))

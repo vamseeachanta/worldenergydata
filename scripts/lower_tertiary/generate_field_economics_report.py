@@ -544,11 +544,12 @@ def build_report(
     if slug == "julia":
         lines.append("")
         lines.append(
-            "_Julia status: the current demo render (`scripts/bsee/"
-            "demo_well_path_julia.py`) selects wells by `WELL_NAME` prefix and "
-            "picks up unrelated shelf wells, with an API collision on "
-            "`608124009400` (DC101 here vs. JU101 in the well catalog). Tracked "
-            "in worldenergydata#493 — re-select by lease G20351, then embed._"
+            "_Julia status: the demo render (`scripts/bsee/"
+            "demo_well_path_julia.py`) now selects the nine boreholes on lease "
+            "G20351, the same set as the stackup above (worldenergydata#493). "
+            "API `608124009400` is DC101 in both sources since the well catalog "
+            "was rebuilt from BSEE's borehole file. The paths are not rendered "
+            "yet: that needs the BSEE survey archive and a reviewed SHA-256 pin._"
         )
     lines.append("")
     lines.append("---")
