@@ -1,14 +1,14 @@
 # ABOUTME: IMO GISIS (Global Integrated Shipping Information System) marine casualty data importer.
 # ABOUTME: Imports marine casualties and incidents from IMO GISIS CSV
-# exports per MSC-MEPC.3/Circ.4/Rev.1.
+# exports. See docs/source-formats.md for reporting guidance.
 
 """
 IMO GISIS Data Importer
 
 Imports marine casualty and incident data from the International Maritime Organization's
 Global Integrated Shipping Information System (GISIS). Handles CSV exports from the
-Marine Casualties and Incidents (MCI) module following the MSC-MEPC.3/Circ.4/Rev.1
-reporting format.
+Marine Casualties and Incidents (MCI) module. MSC-MEPC.3/Circ.4/Rev.1 describes
+reporting procedures. Export editions are not inferred.
 
 Data available from 2005 onwards at gisis.imo.org (registration required).
 
@@ -116,7 +116,7 @@ class IMOGISISImporter(BaseImporter):
     Imports IMO GISIS Marine Casualties and Incidents (MCI) data.
 
     Expected source format: CSV export from GISIS MCI module
-    Data fields follow MSC-MEPC.3/Circ.4/Rev.1 reporting format.
+    Reporting reference: MSC-MEPC.3/Circ.4/Rev.1, paragraphs 4-5 and 9-10.
 
     Key features:
     - IMO number validation with checksum verification
