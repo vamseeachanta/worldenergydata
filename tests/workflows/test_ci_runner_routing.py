@@ -779,7 +779,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 2)],
+    [("ci.yml", 1), ("domain-matrix.yml", 4)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int
@@ -804,6 +804,9 @@ def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
             context = {"runner.environment": environment}
             for key in ("restore-cache", "save-cache"):
                 expression = options[key].removeprefix("${{").removesuffix("}}")
+                # Without the venv cache (its default) every step keeps the
+                # original routing; with it, see the venv-cache contract tests.
+                expression = expression.replace("!inputs.venv-cache", "True")
                 assert _evaluate_expression(expression, context) is expected
 
 

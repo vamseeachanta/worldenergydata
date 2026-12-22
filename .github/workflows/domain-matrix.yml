@@ -353,8 +353,9 @@ jobs:
         with:
           enable-cache: true
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
-          restore-cache: ${{ runner.environment != 'self-hosted' }}
-          save-cache: ${{ runner.environment != 'self-hosted' }}
+          # With the venv cache, "Restore the uv cache" fetches it only on a miss.
+          restore-cache: ${{ runner.environment != 'self-hosted' && !inputs.venv-cache }}
+          save-cache: ${{ runner.environment != 'self-hosted' && !inputs.venv-cache }}
           # Match warm-pr-cache, including Python before uv installs it.
           # The default CI prune removes downloaded wheels even on a key hit.
           python-version: "3.12"
@@ -420,6 +421,21 @@ jobs:
         with:
           path: .venv
           key: ${{ steps.venv-key.outputs.key }}
+
+      # A missed environment installs as before, from the uv cache that
+      # "Install uv" would otherwise have restored (same key and settings).
+      - &uv-cache
+        name: Restore the uv cache
+        if: steps.venv-key.outputs.key != '' && steps.venv.outputs.cache-hit != 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          restore-cache: ${{ runner.environment != 'self-hosted' }}
+          save-cache: ${{ runner.environment != 'self-hosted' }}
+          python-version: "3.12"
+          cache-dependency-glob: "uv.lock"
+          cache-suffix: test
+          prune-cache: false
 
       # Most of the test environment is unused by a single PR shard. Keep
       # uv.toml's full compilation on pushes and in the nightly suite.
@@ -597,6 +613,7 @@ jobs:
       - *system
       - *venv-key
       - *venv-restore
+      - *uv-cache
       - *install
       - *precompile
       - *tests

@@ -135,8 +135,48 @@ def test_ci_enables_the_venv_cache_and_both_test_jobs_share_it():
         ids = [s.get("id") for s in DOMAIN["jobs"][job]["steps"]]
         assert ids.index("venv-key") < ids.index("venv") < ids.index("install")
         names = [s.get("name") for s in DOMAIN["jobs"][job]["steps"]]
+        assert names.index("Restore the uv cache") == ids.index("venv") + 1
+        names = [s.get("name") for s in DOMAIN["jobs"][job]["steps"]]
         assert names[-1] == "Save the test environment"
     assert _step("early", "venv") == _step("test-domain", "venv")
+
+
+def _setup_uv(name: str) -> dict:
+    return next(
+        s for s in DOMAIN["jobs"]["test-domain"]["steps"] if s.get("name") == name
+    )
+
+
+@pytest.mark.parametrize("venv_cache", [True, False])
+@pytest.mark.parametrize("hit", ["true", "false", ""])
+@pytest.mark.parametrize("environment", ["github-hosted", "self-hosted"])
+def test_uv_cache_is_fetched_once_and_only_when_needed(venv_cache, hit, environment):
+    """A venv hit skips the uv cache; every other case restores it as before."""
+    first, second = _setup_uv("Install uv"), _setup_uv("Restore the uv cache")
+    assert {k: v for k, v in first["with"].items() if "cache" not in k} == {
+        k: v for k, v in second["with"].items() if "cache" not in k
+    }
+    assert first["with"]["cache-suffix"] == second["with"]["cache-suffix"] == "test"
+    context = {"runner.environment": environment}
+    key = "k" if venv_cache and environment != "self-hosted" else ""
+    flag = "True" if venv_cache else "False"
+
+    def value(step, option):
+        return _evaluate_expression(
+            _strip(step["with"][option]).replace("inputs.venv-cache", flag), context
+        )
+
+    second_runs = _evaluate_expression(
+        second["if"],
+        {"steps.venv-key.outputs.key": key, "steps.venv.outputs.cache-hit": hit},
+    )
+    restores = [value(first, "restore-cache")]
+    if second_runs:
+        restores.append(value(second, "restore-cache"))
+    hosted = environment != "self-hosted"
+    expected = 1 if hosted and not (key and hit == "true") else 0
+    assert sum(map(bool, restores)) == expected
+    assert value(first, "save-cache") == value(first, "restore-cache")
 
 
 def test_venv_key_runs_only_on_hosted_runners_with_a_shard():
