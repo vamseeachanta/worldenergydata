@@ -163,3 +163,66 @@ def test_snapshot_refuses_unrecorded_archive(tmp_path):
     archive.write_bytes(history_archive())
     with pytest.raises(ValueError, match="not in"):
         _build_module().build(archive, _manifest(tmp_path, b"other"), tmp_path / "o")
+
+
+def _previous_outputs(out):
+    names = ("field_reserves_history.csv", "field_reserves_history.json")
+    out.mkdir()
+    for name in names:
+        (out / name).write_bytes(b"previous " + name.encode() + b"\n")
+    return {name: (out / name).read_bytes() for name in names}
+
+
+def test_snapshot_refuses_archive_changed_mid_build(tmp_path, monkeypatch):
+    """Issue 1048: a source change between render and publication fails the build."""
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    body = history_archive()
+    archive = tmp_path / "Hist.zip"
+    archive.write_bytes(body)
+    manifest = _manifest(tmp_path, body)
+    out = tmp_path / "snap"
+    before = _previous_outputs(out)
+    module = _build_module()
+    real_write = module.write_field_reserves_snapshot
+
+    def write_then_mutate(history):
+        raw = real_write(history)
+        manifest.write_text(manifest.read_text() + " ")
+        return raw
+
+    monkeypatch.setattr(module, "write_field_reserves_snapshot", write_then_mutate)
+    with pytest.raises(InputIntegrityError) as error:
+        module.build(archive, manifest, out)
+    assert (error.value.reason, error.value.identity) == ("changed", "manifest")
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_snapshot_checks_the_manifest_before_parsing(tmp_path, monkeypatch):
+    """Issue 1048: an unrecorded archive is refused before parsing; outputs kept."""
+    archive = tmp_path / "Hist.zip"
+    archive.write_bytes(history_archive())
+    out = tmp_path / "snap"
+    before = _previous_outputs(out)
+    module = _build_module()
+
+    def must_not_parse(*_, **__):
+        raise AssertionError("archive parsed before its digest was checked")
+
+    monkeypatch.setattr(module, "load_history", must_not_parse)
+    with pytest.raises(ValueError, match="not in manifest.json"):
+        module.build(archive, _manifest(tmp_path, b"other"), out)
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_snapshot_publishes_the_digests_of_the_parsed_bytes(tmp_path):
+    body = history_archive()
+    archive = tmp_path / "Hist.zip"
+    archive.write_bytes(body)
+    out = tmp_path / "snap"
+    sidecar = _build_module().build(archive, _manifest(tmp_path, body), out)
+    raw = (out / "field_reserves_history.csv").read_bytes()
+    assert sidecar["csv_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert sidecar["source"]["archive_sha256"] == hashlib.sha256(body).hexdigest()
+    saved = (out / "field_reserves_history.json").read_text(encoding="utf-8")
+    assert json.loads(saved) == json.loads(json.dumps(sidecar))
