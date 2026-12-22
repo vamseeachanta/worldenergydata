@@ -207,7 +207,10 @@ def _previous_outputs(out):
     out.mkdir()
     (out / "well_status.csv").write_bytes(b"previous csv\n")
     (out / "well_status.json").write_bytes(b"previous json\n")
-    return {name: (out / name).read_bytes() for name in ("well_status.csv", "well_status.json")}
+    return {
+        name: (out / name).read_bytes()
+        for name in ("well_status.csv", "well_status.json")
+    }
 
 
 def test_build_script_refuses_archive_changed_mid_build(tmp_path, monkeypatch):
@@ -232,7 +235,9 @@ def test_build_script_refuses_archive_changed_mid_build(tmp_path, monkeypatch):
     assert {name: (out / name).read_bytes() for name in before} == before
 
 
-def test_build_script_checks_the_manifest_before_opening_the_archive(tmp_path, monkeypatch):
+def test_build_script_checks_the_manifest_before_opening_the_archive(
+    tmp_path, monkeypatch
+):
     """Issue 1048: an unrecorded archive is refused before extraction; outputs kept."""
     archive, _ = _recorded_archive(tmp_path)
     manifest = tmp_path / "m.json"
@@ -256,5 +261,8 @@ def test_build_script_publishes_the_digests_of_the_parsed_bytes(tmp_path):
     sidecar = _build_module().build(archive, manifest, out)
     raw = (out / "well_status.csv").read_bytes()
     assert sidecar["csv_sha256"] == hashlib.sha256(raw).hexdigest()
-    assert sidecar["source"]["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert (
+        sidecar["source"]["archive_sha256"]
+        == hashlib.sha256(archive.read_bytes()).hexdigest()
+    )
     assert json.loads((out / "well_status.json").read_text(encoding="utf-8")) == sidecar
