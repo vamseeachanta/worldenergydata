@@ -735,7 +735,7 @@ modules:
       path: data/modules/cost/curated/cost_component_timeseries.csv
       format: csv
       description: Rates, indices and component prices
-      row_count: 407
+      row_count: 441
       source: SOURCE_URL
       last_refreshed: '2026-12-18'
       status: draft
