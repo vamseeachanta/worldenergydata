@@ -74,7 +74,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `bsee/directional_survey_validation/` | BSEE; US public domain | Fixed evidence, Nov 2026 | 108 stations, 1 well | None | Digests and criteria held | Yes | A | None |
 | `bsee/series_basis/` | BSEE and company filings | Fixed snapshot, 23 Nov 2026 | 46 sources | Not applicable | Digests held | Yes | A | None |
 | BSEE manifests for activity, rig fleet, surveys, boreholes (data kept outside the repository) | BSEE; US public domain | 13 Nov 2026; source daily | 13 tables | Not checked: files are not in the repository | Manifests with digests | Yes | B | Refresh |
-| `bsee` well-sample manifest (`pub61121024711`) | BSEE; US public domain | 26 Nov 2026 | Manifest only | Not checked | Manifest | No | B | Add a test |
+| `bsee` well-sample manifest (`pub61121024711`) | BSEE; US public domain | 26 Nov 2026 | Manifest only | Not checked | Manifest | Yes (`tests/unit/bsee/test_pub61121024711_manifest.py`, #1089) | B | None |
 
 ### Field economics and prices, held
 
