@@ -179,3 +179,48 @@ def test_sodir_production_dataset_keeps_the_refusal_without_a_unit():
     # which no code or source in the repository records for these inputs.
     assert math.isnan(dataset.loc[0, "boe_production"])
     assert dataset.attrs["boe_status"] == BOE_NOT_EVALUATED
+
+
+@pytest.mark.parametrize(
+    "volumes, expected",
+    [
+        ({"GAS_MCF": "600"}, 100),
+        ({"CASINGHEAD_GAS_MCF": "60"}, 10),
+        (
+            {
+                "OIL_BBL": "20",
+                "GAS_MCF": "60",
+                "CASINGHEAD_GAS_MCF": "30",
+                "COND_BBL": "5",
+            },
+            40,
+        ),
+    ],
+)
+def test_processor_routes_agree_on_each_reported_stream(volumes, expected):
+    # The mixed row is 20 + 5 barrels of liquids plus (60 + 30) / 6 BOE.
+    processor = ProductionProcessor()
+    rows = [{"DISTRICT_NAME": "08", **volumes}]
+    frame = processor.process(pd.DataFrame(rows), validate=False)
+    records = processor.process(rows, validate=False)
+    for result in (frame, records):
+        district = processor.aggregate_by_district(result)
+        assert district["boe_total"].tolist() == [expected]
+        assert district["boe_basis"].tolist() == [BASIS]
+
+
+def test_lease_streams_match_the_normalized_atlas_and_carry_basis():
+    row = {
+        "DISTRICT_NAME": "08",
+        "LEASE_OIL_PROD_VOL": "20",
+        "LEASE_COND_PROD_VOL": "5",
+        "LEASE_GAS_PROD_VOL": "60",
+        "LEASE_CSGD_PROD_VOL": "30",
+    }
+    data = pd.DataFrame([row])
+    normalized = normalize_production_frame(data)
+    assert normalized.loc[0, "boe"] == 40
+    processor = ProductionProcessor()
+    assert processor.process(data, validate=False).loc[0, "boe_total"] == 40
+    assert processor.process([row], validate=False)[0]["boe_total"] == 40
+    assert normalized.loc[0, "boe_basis"] == BASIS
