@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Texas RRC rig and contractor source assessment (#127)</title>
+<style>body{font-family:system-ui,Arial,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.4rem;vertical-align:top;font-size:.9rem}code{font-size:.85em}</style>
+</head>
+<body>
+<h1>Texas RRC rig and contractor source assessment</h1>
+<p><strong>Conclusion: <span id="conclusion">coverage_gap_with_partial_contractor_field</span>.</strong> The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig name or rig number. The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.</p>
+<p>Assessed 2026-12-22 from the official layout documents only. No data file was read and no raw bytes are committed. Machine-readable record: <code>rig-source-assessment.json</code>.</p>
+<table>
+  <tr><th>Source family</th><th>Layout document</th><th>Rig identity</th><th>Drilling contractor</th><th>Disposition</th></tr>
+  <tr>
+    <td><code>drilling_permits</code></td>
+    <td><a href="https://www.rrc.texas.gov/media/zgccdjpi/drillingpermitmasterpluslatitudeslongitudes_oga049m_july1.pdf">Drilling Permit Master plus Latitudes and Longitudes, Magnetic Tape User&#x27;s Guide (OGA049M)</a><br>First Edition, July 14, 2004; retrieved 2026-12-22T18:51:45Z; 162000 bytes; SHA-256 <code>760a25367df8fb3bd7b240a41d9471953e2ee1eab1878d5367c673548adec874</code></td>
+    <td>absent: No field or definition containing RIG or CONTRACTOR in the 108-page layout. The organisation fields are DA-OPERATOR-NUMBER and DA-OPERATOR-NAME, defined as the operator reported on Form W-1.</td>
+    <td>absent: Only the operator (P-5 organisation) is named; an operator is not a drilling contractor.</td>
+    <td><strong>unqualified</strong></td>
+  </tr>
+  <tr>
+    <td><code>completion_data</code></td>
+    <td><a href="https://www.rrc.texas.gov/media/ltudbyql/cmpldatasubscriptions_usermanual_20171101.pdf">Completion Data Subscriptions</a><br>Revised November 1, 2017; retrieved 2026-12-22T18:51:46Z; 408177 bytes; SHA-256 <code>ff7a8086c0e98ac76c7042c4f6c6a139a6db5ee59d5f78b6dddf74aaf8b0bb61</code></td>
+    <td>absent: The G-1 and W-2 column tables list no rig name or rig number.</td>
+    <td>present_unverified (<code>DRILLING_CONTRACTOR_NM</code>): G-1 Data table (printed page 7, PDF page 9) and W-2 Data table (printed page 11, PDF page 13) both list DRILLING_CONTRACTOR_NM, type String, no definition given.</td>
+    <td><strong>qualified_for_contractor_only</strong></td>
+  </tr>
+</table>
+<h2>Next parser slice</h2>
+<p>Source <code>completion_data</code>, tables W-2, G-1; fields <code>DRILLING_CONTRACTOR_NM</code>, <code>WORK_COMMENCED_DT</code>, <code>WORK_COMPLETED_DT</code>, <code>MEASURED_DEPTH</code>, <code>VERTICAL_DEPTH</code>, <code>INTERVALS_DRILLED_BY_CODE</code>. Keep TRACKING_NO; PACKET_ID; API number from the packet header. Rig identity. Do not fill rig_name or rig_id from the contractor name. Do not run scripts/vessel_fleet/fuse_and_deduplicate.py on onshore records: it applies offshore hull enrichment.</p>
+<h2>Still open</h2>
+<ul>
+<li>Rig identity per well: not in either RRC family; needs another public source.</li>
+<li>Fill rate and name normalisation of DRILLING_CONTRACTOR_NM, from a real daily completion file.</li>
+<li>Reuse terms for RRC completion data before any raw bytes are committed.</li>
+<li>Ingest, provenance-preserving dedup and other states and industry sources.</li>
+</ul>
+</body>
+</html>
