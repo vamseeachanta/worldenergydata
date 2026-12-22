@@ -77,6 +77,37 @@ class MISLEImporter(BaseImporter):
         "PROPERTY_DAMAGE": "estimated_damage_usd",
     }
 
+    # Header columns that carry the case number and the incident date.
+    ID_COLUMNS = frozenset(
+        k for k, v in FIELD_MAPPINGS.items() if v == "source_incident_id"
+    )
+    DATE_COLUMNS = frozenset(
+        k for k, v in FIELD_MAPPINGS.items() if v == "incident_date"
+    )
+    DELIMITERS = (",", "\t")
+
+    @classmethod
+    def detect_delimiter(cls, header_line: str) -> Optional[str]:
+        """Return the delimiter that splits the header into a known ID and date.
+
+        Only the header line is read, so a comma inside a data value (for
+        example a vessel name ``ALPHA, INC`` in a TSV) cannot change the
+        choice. Returns None when no delimiter yields both a case-number and
+        an incident-date column. When both do, the one recognising more
+        mapped columns wins; comma wins a tie.
+        """
+        best: Optional[str] = None
+        best_score = 0
+        for delimiter in cls.DELIMITERS:
+            cells = next(csv.reader([header_line], delimiter=delimiter), [])
+            columns = {c.upper().strip() for c in cells}
+            if not (columns & cls.ID_COLUMNS and columns & cls.DATE_COLUMNS):
+                continue
+            score = len(columns & cls.FIELD_MAPPINGS.keys())
+            if score > best_score:
+                best, best_score = delimiter, score
+        return best
+
     def __init__(
         self,
         source_path: Path,
@@ -120,11 +151,15 @@ class MISLEImporter(BaseImporter):
         """Read CSV file."""
         try:
             with open(self.source_path, "r", encoding="utf-8-sig") as f:
-                # Try comma first, then tab
-                sample = f.read(4096)
+                # Choose the delimiter from the header's ID and date columns;
+                # fall back to the old sample rule for an unrecognised header.
+                header = f.readline()
                 f.seek(0)
-
-                delimiter = "," if "," in sample else "\t"
+                delimiter = self.detect_delimiter(header)
+                if delimiter is None:
+                    sample = f.read(4096)
+                    f.seek(0)
+                    delimiter = "," if "," in sample else "\t"
 
                 reader = csv.DictReader(f, delimiter=delimiter)
 
@@ -317,6 +352,29 @@ class MISLEImporter(BaseImporter):
 
     # is_duplicate comes from BaseImporter: it also rejects a case number
     # repeated within one file, which the database cannot see before commit.
+
+    def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
+        """Reject a repeated case number before map_to_model creates a vessel.
+
+        The key is the one ``map_to_model`` gives the incident: source agency
+        (default USCG) and case number, checked against this run and the
+        database.
+        """
+        incident_id = parsed_record.get("source_incident_id")
+        if not incident_id:
+            return False
+        agency = parsed_record.get("source_agency", "USCG")
+        if (str(agency), str(incident_id)) in self._seen_keys:
+            return True
+        existing = (
+            self.session.query(Incident.source_incident_id)
+            .filter(
+                Incident.source_agency == agency,
+                Incident.source_incident_id == incident_id,
+            )
+            .first()
+        )
+        return existing is not None
 
     def preview_data(self, num_records: int = 5) -> List[Dict[str, Any]]:
         """

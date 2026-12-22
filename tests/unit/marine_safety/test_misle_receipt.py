@@ -139,3 +139,180 @@ def test_cli_exit_codes(receipt, csv_file, tmp_path):
     )
     assert (ok, short, refused) == (0, 1, 2)
     assert json.loads((out / "b.json").read_text())["status"] == "fail"
+
+
+# --- Review round 2 (Codex, 22 Dec 2026) -----------------------------------
+
+HEADER = CSV_TEXT.splitlines()[0]
+ROW1 = CSV_TEXT.splitlines()[1]
+
+
+def _keep_me(path):
+    import sqlite3
+
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE keep_me(x)")
+        db.execute("INSERT INTO keep_me VALUES (42)")
+    db.close()
+
+
+def _kept(path):
+    import sqlite3
+
+    with sqlite3.connect(path) as db:
+        rows = db.execute("SELECT x FROM keep_me").fetchall()
+    db.close()
+    return rows == [(42,)]
+
+
+@pytest.mark.parametrize("when", ["after_check", "into_reservation", "swap"])
+def test_competing_database_survives(receipt, tmp_path, monkeypatch, when):
+    """Point 1: another process creates the database while the run is going."""
+    one_row = tmp_path / "one.csv"
+    one_row.write_text(f"{HEADER}\n{ROW1}\n", encoding="utf-8")
+    database = tmp_path / "out" / "misle.db"
+    summary = tmp_path / "out" / "summary.json"
+
+    if when == "after_check":
+        original = receipt.check_destinations
+
+        def wrapped(*args):
+            original(*args)
+            database.parent.mkdir(parents=True, exist_ok=True)
+            _keep_me(database)
+
+        monkeypatch.setattr(receipt, "check_destinations", wrapped)
+    else:
+        original = receipt.reserve_destinations
+
+        def wrapped(*args):
+            slots = original(*args)
+            if when == "swap":
+                database.unlink()
+            _keep_me(database)
+            return slots
+
+        monkeypatch.setattr(receipt, "reserve_destinations", wrapped)
+
+    with pytest.raises(receipt.ReceiptError):
+        receipt.validate_receipt(one_row, "synthetic", database, summary, 1)
+    assert _kept(database)
+    assert not summary.exists()
+    assert list(database.parent.glob("*.tmp")) == []
+
+
+def test_tsv_with_comma_in_a_value_stores_the_incident(receipt, tmp_path):
+    """Point 2: a comma in a TSV value must not switch the delimiter."""
+    tsv = tmp_path / "misle.tsv"
+    tsv.write_text(
+        "CASE_NUMBER\tINCIDENT_DATE\tVESSEL_NAME\nMC1001\t2015-03-04\tALPHA, INC\n",
+        encoding="utf-8",
+    )
+    summary = _run(receipt, tsv, tmp_path, expected_rows=1)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["delimiter"] == "tab"
+    assert summary["accepted_ids"] == ["MC1001"]
+    assert summary["importer"]["imported"] == 1
+    assert summary["importer"]["skipped"] == 0
+
+
+def test_importer_reads_tsv_with_comma_in_a_value(tmp_path):
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    tsv = tmp_path / "misle.tsv"
+    tsv.write_text(
+        "CASE_NUMBER\tINCIDENT_DATE\tVESSEL_NAME\nMC1001\t2015-03-04\tALPHA, INC\n",
+        encoding="utf-8",
+    )
+    rows = list(MISLEImporter(tsv, session=None).read_source())
+    assert rows == [
+        {"CASE_NUMBER": "MC1001", "INCIDENT_DATE": "2015-03-04", "VESSEL_NAME": "ALPHA, INC"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "text", ["NOT MISLE\nabc\n", "ID,WHEN\nMC1,2015-01-01\n", "CASE_NUMBER,NAME\nMC1,X\n"]
+)
+def test_unrecognised_header_creates_no_output(receipt, tmp_path, text):
+    path = tmp_path / "misle.csv"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(receipt.ReceiptError, match="header"):
+        _run(receipt, path, tmp_path, expected_rows=1)
+    assert not (tmp_path / "out").exists()
+
+
+def test_mapping_error_fails(receipt, tmp_path, monkeypatch):
+    """Point 3: an importer error is a failed receipt, not a pass."""
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    one_row = tmp_path / "one.csv"
+    one_row.write_text(f"{HEADER}\n{ROW1}\n", encoding="utf-8")
+    monkeypatch.setattr(MISLEImporter, "map_to_model", lambda self, rec: None)
+    summary = _run(receipt, one_row, tmp_path, expected_rows=1)
+    assert summary["importer"]["errors"] == 1
+    assert summary["status"] == "fail"
+    assert any("errors" in p for p in summary["problems"])
+
+
+def test_altered_insert_fails_readback(receipt, tmp_path):
+    """Point 3: the file must hold the ID/date pairs the importer accepted."""
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    def tamper(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("INSERT INTO INCIDENTS"):
+            swap = {"MC1001": "WRONG", "2015-03-04": "2000-01-01"}
+            if isinstance(parameters, dict):
+                parameters = {k: swap.get(v, v) for k, v in parameters.items()}
+            elif parameters and isinstance(parameters[0], (list, tuple, dict)):
+                parameters = [
+                    {k: swap.get(v, v) for k, v in p.items()}
+                    if isinstance(p, dict)
+                    else type(p)(swap.get(v, v) if isinstance(v, str) else v for v in p)
+                    for p in parameters
+                ]
+            else:
+                parameters = type(parameters)(
+                    swap.get(v, v) if isinstance(v, str) else v for v in parameters
+                )
+        return statement, parameters
+
+    one_row = tmp_path / "one.csv"
+    one_row.write_text(f"{HEADER}\n{ROW1}\n", encoding="utf-8")
+    event.listen(Engine, "before_cursor_execute", tamper, retval=True)
+    try:
+        summary = _run(receipt, one_row, tmp_path, expected_rows=1)
+    finally:
+        event.remove(Engine, "before_cursor_execute", tamper)
+    assert summary["accepted_ids"] == ["WRONG"]  # the hook did alter the file
+    assert summary["status"] == "fail"
+    assert any("readback differs" in p for p in summary["problems"])
+
+
+def _vessels(db_path):
+    import sqlite3
+
+    with sqlite3.connect(db_path) as db:
+        rows = db.execute("SELECT vessel_name FROM vessels ORDER BY 1").fetchall()
+    db.close()
+    return [r[0] for r in rows]
+
+
+def test_rejected_duplicate_creates_no_vessel(receipt, tmp_path):
+    """Point 4: a repeated case number is rejected before its vessel is made."""
+    twice = tmp_path / "twice.csv"
+    twice.write_text(f"{HEADER}\n{ROW1}\n{ROW1}\n", encoding="utf-8")
+    summary = _run(receipt, twice, tmp_path, expected_rows=2)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["importer"]["imported"] == 1
+    assert summary["importer"]["duplicates"] == 1
+    assert summary["duplicate_ids"] == ["MC1001"]
+    assert _vessels(tmp_path / "out" / "misle.db") == ["ALPHA"]
+
+
+def test_full_fixture_has_one_vessel_per_accepted_incident(receipt, csv_file, tmp_path):
+    summary = _run(receipt, csv_file, tmp_path, expected_rows=5)
+    assert summary["status"] == "pass", summary["problems"]
+    # 2 accepted + 1 duplicate + 2 skipped = 5 rows; CHARLIE's row is skipped
+    # at parse (bad date), before any vessel is created.
+    assert _vessels(tmp_path / "out" / "misle.db") == ["ALPHA", "BRAVO"]

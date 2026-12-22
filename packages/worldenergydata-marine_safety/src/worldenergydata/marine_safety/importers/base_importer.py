@@ -140,6 +140,12 @@ class BaseImporter(ABC):
                     self.stats["skipped"] += 1
                     continue
 
+                # A repeat must be caught before mapping: map_to_model may
+                # create related rows (vessels, locations) for it.
+                if skip_duplicates and self.is_duplicate_parsed(parsed):
+                    self.stats["duplicates"] += 1
+                    continue
+
                 # Map to model
                 model_instance = self.map_to_model(parsed)
                 if not model_instance:
@@ -255,6 +261,15 @@ class BaseImporter(ABC):
             .first()
         )
         return existing is not None
+
+    def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
+        """Check a parsed record for a repeat before it is mapped.
+
+        The default returns False and leaves the check to ``is_duplicate``
+        after mapping. Importers whose ``map_to_model`` creates related rows
+        override this so a rejected repeat creates nothing.
+        """
+        return False
 
     def get_stats(self) -> Dict[str, int]:
         """
