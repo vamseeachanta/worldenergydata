@@ -106,6 +106,9 @@ def test_marker_prices_reach_combined_gas_cashflow_and_wrapper():
                 "HOST_CAPEX_MM": [0],
                 "MODU_LOADED_DAYRATE_MM": [0],
                 "VARIABLE_OPEX_$/BBL": [0],
+                # Stated, not implied: an absent assumption now raises (c126).
+                "SURF_PER_WELL_MM": [0],
+                "FIXED_OPEX_MM_PER_YEAR": [0],
             }
         )
     )

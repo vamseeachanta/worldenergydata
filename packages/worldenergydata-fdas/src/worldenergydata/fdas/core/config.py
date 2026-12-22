@@ -27,6 +27,8 @@ class ConfigurationError(ConfigError):
     default_code = "FDAS_CONFIG_ERROR"
 
 
+_REQUIRED: Any = object()  # sentinel: AssumptionsManager.get has no default
+
 # Default assumptions for development systems
 DEFAULT_ASSUMPTIONS = {
     "DEV_SYSTEM": ["dry", "subsea15", "subsea20", "default"],
@@ -239,7 +241,9 @@ class AssumptionsManager:
         df = pd.DataFrame(assumptions_dict)
         return cls(df)
 
-    def get(self, system_name: str, parameter: str, default: float = 0.0) -> float:
+    def get(
+        self, system_name: str, parameter: str, default: Any = _REQUIRED
+    ) -> float:
         """
         Get assumption value for development system and parameter.
 
@@ -249,10 +253,15 @@ class AssumptionsManager:
         Args:
             system_name: Development system (dry, subsea15, subsea20)
             parameter: Parameter name (case-insensitive)
-            default: Default value if not found
+            default: Value returned when the parameter is absent or blank.
+                With no default, an absent or blank parameter raises
+                ``ConfigurationError`` instead of reading as 0.
 
         Returns:
             Parameter value for system
+
+        Raises:
+            ConfigurationError: parameter absent or blank and no default given.
 
         Examples:
             >>> mgr = AssumptionsManager()
@@ -277,7 +286,9 @@ class AssumptionsManager:
             # Return value if found
             if mask.any():
                 value = self.assumptions.loc[mask, param_upper].iloc[0]
-                return float(value) if pd.notna(value) else default
+                return float(value) if pd.notna(value) else self._missing(
+                    system, param_upper, default
+                )
 
         # Try alternate formats (/ replaced with _ in cleaning)
         for alt_param in [
@@ -291,8 +302,20 @@ class AssumptionsManager:
 
                 if mask.any():
                     value = self.assumptions.loc[mask, alt_param].iloc[0]
-                    return float(value) if pd.notna(value) else default
+                    return float(value) if pd.notna(value) else self._missing(
+                        system, param_upper, default
+                    )
 
+        return self._missing(system, param_upper, default)
+
+    @staticmethod
+    def _missing(system: str, parameter: str, default: Any) -> Any:
+        """Return the caller's default, or raise when none was given."""
+        if default is _REQUIRED:
+            raise ConfigurationError(
+                f"assumption {parameter} is missing or blank for development "
+                f"system {system!r} (and its 'default' row); refusing to read it as 0"
+            )
         return default
 
     def get_all_for_system(self, system_name: str) -> Dict[str, float]:

@@ -130,6 +130,22 @@ class TestAssumptionsManager:
         value = mgr.get("subsea15", "NONEXISTENT_PARAM", default=99.0)
         assert value == 99.0
 
+    def test_get_missing_parameter_without_default_raises(self):
+        """c126: an absent parameter read as 0.0, so a table without fixed OPEX
+        or a rig rate costed both at $0 and overstated NPV."""
+        mgr = AssumptionsManager()
+        with pytest.raises(ConfigurationError, match="NONEXISTENT_PARAM"):
+            mgr.get("subsea15", "NONEXISTENT_PARAM")
+
+    def test_get_blank_parameter_without_default_raises(self):
+        """c126: a blank (NaN) cell read as 0.0."""
+        table = {k: list(v) for k, v in DEFAULT_ASSUMPTIONS.items()}
+        table["FIXED_OPEX_MM_PER_YEAR"][1] = np.nan  # subsea15
+        mgr = AssumptionsManager(pd.DataFrame(table))
+        with pytest.raises(ConfigurationError, match="FIXED_OPEX_MM_PER_YEAR"):
+            mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR")
+        assert mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR", default=None) is None
+
     def test_get_all_for_system(self):
         """Test retrieving all parameters for a system"""
         mgr = AssumptionsManager()

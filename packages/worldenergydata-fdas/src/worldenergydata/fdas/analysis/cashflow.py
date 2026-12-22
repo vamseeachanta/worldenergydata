@@ -529,7 +529,7 @@ class CashflowEngine:
         """
         if opex_per_bbl is None:
             opex_per_bbl = self.assumptions.get(
-                self.dev_system, "VARIABLE_OPEX_$/BBL", 12.0
+                self.dev_system, "VARIABLE_OPEX_$/BBL"
             )
 
         opex = {}
@@ -561,7 +561,7 @@ class CashflowEngine:
         """
         if annual_fixed_opex_mm is None:
             annual_fixed_opex_mm = self.assumptions.get(
-                self.dev_system, "FIXED_OPEX_MM_PER_YEAR", 25.0
+                self.dev_system, "FIXED_OPEX_MM_PER_YEAR"
             )
 
         monthly_fixed = annual_fixed_opex_mm / 12.0
