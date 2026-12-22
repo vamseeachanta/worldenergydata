@@ -174,6 +174,34 @@ class TestLFSStubFallback:
         assert result.confidence == ConfidenceLevel.LOW
 
 
+    def test_unknown_region_raises_instead_of_generic_rate(self, engine):
+        """c126: an unknown region priced the stub at an invented $200,000/day."""
+        with pytest.raises(KeyError, match="unknown_region"):
+            engine.estimate_with_confidence(
+                well_data={
+                    "region": "atlantis",
+                    "water_depth_m": 1500.0,
+                    "well_depth_m": 8000.0,
+                    "drilling_days": 0.0,
+                    "year": 2022,
+                }
+            )
+
+    @pytest.mark.parametrize("missing", ["region", "water_depth_m", "year"])
+    def test_missing_selector_raises(self, engine, missing):
+        """c126: missing keys defaulted to gom, 0 m water depth and 2022."""
+        well_data = {
+            "region": "gom",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "drilling_days": 40.0,
+            "year": 2022,
+        }
+        del well_data[missing]
+        with pytest.raises(ValueError, match=f"no {missing}"):
+            engine.estimate_with_confidence(well_data=well_data)
+
+
 # ---------------------------------------------------------------------------
 # TestCalibrationOverride
 # ---------------------------------------------------------------------------

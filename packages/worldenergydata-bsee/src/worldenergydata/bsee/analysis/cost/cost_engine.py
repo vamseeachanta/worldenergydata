@@ -249,8 +249,10 @@ class CostEngine:
     def estimate_with_confidence(self, well_data: dict) -> CostEstimate:
         """Estimate total well cost from a well data dict.
 
-        Handles LFS stub inputs: if drilling_days == 0, returns a LOW-confidence
-        benchmark estimate using typical durations for the depth.
+        Handles LFS stub inputs: if drilling_days is 0 or missing, returns a
+        LOW-confidence benchmark estimate using typical durations for the depth.
+        Missing ``region``, ``water_depth_m``, ``well_depth_m`` or ``year``
+        raises ``ValueError``; an unknown region raises ``KeyError``.
 
         Args:
             well_data: Dict with keys: ``region``, ``water_depth_m``,
@@ -259,25 +261,37 @@ class CostEngine:
         Returns:
             CostEstimate representing combined drilling cost.
         """
-        region = str(well_data.get("region", "gom"))
-        water_depth_m = float(well_data.get("water_depth_m", 0.0))
-        well_depth_m = float(well_data.get("well_depth_m", 0.0))
-        drilling_days = float(well_data.get("drilling_days", 0.0))
-        year = int(well_data.get("year", 2022))
+        # Region, depths and year select the rate; a missing one is not
+        # replaced by "gom", 0 m (the shallow band) or 2022. Only the
+        # duration may be absent: that is the labelled LOW-confidence stub.
+        missing = [
+            key
+            for key in ("region", "water_depth_m", "well_depth_m", "year")
+            if well_data.get(key) is None
+        ]
+        if missing:
+            raise ValueError(
+                f"well_data has no {', '.join(missing)}; "
+                "a cost cannot be estimated without them"
+            )
+        region = str(well_data["region"])
+        water_depth_m = float(well_data["water_depth_m"])
+        well_depth_m = float(well_data["well_depth_m"])
+        drilling_days = float(well_data.get("drilling_days") or 0.0)
+        year = int(well_data["year"])
 
         # LFS stub — no real duration data
         if drilling_days == 0.0:
             water_band = classify_water_depth_band(water_depth_m)
             well_band = classify_well_depth_band(well_depth_m)
-            try:
-                day_rate = self._loader.get_day_rate(
-                    region=region,
-                    water_depth_band=water_band,
-                    activity_type=ActivityType.DRILLING,
-                    year=year,
-                )
-            except KeyError:
-                day_rate = 200_000.0  # generic fallback
+            # An unknown region raises KeyError from the loader; no invented
+            # generic day rate stands in for a region with no benchmark.
+            day_rate = self._loader.get_day_rate(
+                region=region,
+                water_depth_band=water_band,
+                activity_type=ActivityType.DRILLING,
+                year=year,
+            )
             logger.warning(
                 "LFS stub: drilling_days=0 for region=%s depth=%.0fm. "
                 "Using benchmark estimate.",
