@@ -159,7 +159,16 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     # Check for negative production
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     for col in numeric_cols:
-        if col != "YearMonth" and (df[col] < 0).any():
+        if col == "YearMonth":
+            continue
+        # A comparison with a missing value is missing, and any() skips it,
+        # so missing volumes are counted separately (issue #1873).
+        missing = int(df[col].isna().sum())
+        if missing:
+            errors.append(
+                f"Column '{col}' contains {missing} missing production values"
+            )
+        if df[col].lt(0).fillna(False).any():
             errors.append(f"Column '{col}' contains negative production values")
 
     # Check date validity
@@ -184,18 +193,18 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     """
     errors = []
 
-    # Check for negative days
-    if (
-        "DRILL_DAYS" in df.columns
-        and (pd.to_numeric(df["DRILL_DAYS"], errors="coerce") < 0).any()
-    ):
-        errors.append("DRILL_DAYS contains negative values")
-
-    if (
-        "COMP_DAYS" in df.columns
-        and (pd.to_numeric(df["COMP_DAYS"], errors="coerce") < 0).any()
-    ):
-        errors.append("COMP_DAYS contains negative values")
+    # Check for unreadable and negative days. A blank day count is unknown
+    # and stays allowed; text that is not a number is reported, not coerced
+    # silently to missing (issue #1873).
+    for col in ("DRILL_DAYS", "COMP_DAYS"):
+        if col not in df.columns:
+            continue
+        days = pd.to_numeric(df[col], errors="coerce")
+        unreadable = int((days.isna() & df[col].notna()).sum())
+        if unreadable:
+            errors.append(f"{col} contains {unreadable} values that are not numbers")
+        if days.lt(0).fillna(False).any():
+            errors.append(f"{col} contains negative values")
 
     # Check date consistency
     if "WELL_SPUD_DATE" in df.columns and "TOTAL_DEPTH_DATE" in df.columns:
@@ -335,6 +344,28 @@ class DataValidator:
             self._validation_report["errors"].extend(errors)
 
         return is_valid, errors
+
+    def validate_results(self, results: Dict[str, Any]) -> bool:
+        """Return False when a development failed or has a non-finite NPV.
+
+        The analyzer logs a warning on False; the summary totals already
+        name developments without an NPV as not evaluated.
+        """
+        ok = True
+        for name, result in results.items():
+            if "error" in result:
+                self._validation_report["warnings"].append(
+                    f"Development {name} failed: {result['error']}"
+                )
+                ok = False
+                continue
+            npv = (result.get("metrics") or {}).get("npv")
+            if npv is None or not np.isfinite(npv):
+                self._validation_report["warnings"].append(
+                    f"Development {name} has no finite NPV"
+                )
+                ok = False
+        return ok
 
     def validate_financial_assumptions(
         self, assumptions: Dict[str, Any]

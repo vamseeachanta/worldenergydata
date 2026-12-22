@@ -17,6 +17,7 @@ missing comparison. Two required columns had no value check at all.
 | BSEE `SanctionedProjectDataset.validate_schema` | Tests cost and depth columns for missing values before accepting their ranges. |
 | Metocean `JointProbabilityModel.fit` | Rejects missing Hs and Tp before the pandas finite and positive reductions. |
 | Cost `calibration.capex_estimator.conformal_radius` | Tests the NumPy float array of residuals for non-finite and negative values. |
+| BSEE `financial.validators.validate_production_data` and `validate_drilling_data` | Count missing production volumes and day counts that are not numbers; a blank day count stays allowed as unknown. `FinancialAnalyzer.run_analysis` now stops on a failed check. Before 22 Dec 2026 it tested the returned `(is_valid, errors)` tuple, which is always true, and then called a missing `validate_results`, so every run ended in an error after the calculation. |
 
 The regression cases in `tests/unit/fdas/core/test_config.py` supply a
 complete column first, then change a single cell and check the diagnostic.

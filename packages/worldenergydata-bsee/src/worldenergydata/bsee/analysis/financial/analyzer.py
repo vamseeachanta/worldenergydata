@@ -162,13 +162,20 @@ class FinancialAnalyzer:
             production_data, drilling_data = self.load_data()
 
             # Validate input data
-            if not self.validator.validate_production_data(production_data):
-                raise ValueError("Production data validation failed")
+            # Each validator returns (is_valid, errors); the tuple itself is
+            # always truthy, so test the flag (issue #1873).
+            valid, errors = self.validator.validate_production_data(production_data)
+            if not valid:
+                raise ValueError(
+                    "Production data validation failed: " + "; ".join(errors)
+                )
 
-            if drilling_data is not None and not self.validator.validate_drilling_data(
-                drilling_data
-            ):
-                raise ValueError("Drilling data validation failed")
+            if drilling_data is not None:
+                valid, errors = self.validator.validate_drilling_data(drilling_data)
+                if not valid:
+                    raise ValueError(
+                        "Drilling data validation failed: " + "; ".join(errors)
+                    )
 
             # Process developments
             development_results = self.process_developments(
