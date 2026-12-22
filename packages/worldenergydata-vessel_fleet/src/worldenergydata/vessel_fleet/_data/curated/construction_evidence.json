@@ -5,7 +5,7 @@
   "basis": "Primary publisher pages and brochures only. Existing construction CSV is used solely as the coverage roster.",
   "hull_review": {
     "inventory": "data/modules/vessel_hull_models/INVENTORY.md",
-    "inventory_sha256": "d79bdfcd7101c25b7d4ce37e1a2c5ee3e7aab64d0e38de9577eb78c617834e6f",
+    "inventory_sha256": "2e5b9c0624e38e58358f2d4028d7ed98c7942aad761a85728455e85a7b1ec677",
     "digest_encoding": "UTF-8 with LF line endings",
     "conclusion": "No named vessel in this roster has a confirmed matching hull model in the available inventory; generic meshes are not assigned.",
     "inventory_repository": "worldenergydata",

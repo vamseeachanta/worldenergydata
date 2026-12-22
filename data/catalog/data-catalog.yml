@@ -3,7 +3,7 @@ version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
 total_modules: 12
 total_datasets: 236
-total_size_bytes: 8547632983
+total_size_bytes: 8547863668
 modules:
   bsee:
     name: bsee
@@ -5419,35 +5419,31 @@ modules:
     domains:
     - general
     datasets:
-    - name: sample_rigs
-      path: data/modules/vessel_hull_models/csv/rig_hulls/sample_rigs.csv
+    - name: provenance
+      path: data/modules/vessel_hull_models/provenance.csv
       format: csv
       domain: general
-      size_bytes: 1024
-      row_count: 5
+      size_bytes: 231709
+      row_count: 190
       columns:
-      - VESSEL_NAME
-      - RIG_TYPE
-      - HULL_FORM_TYPE
-      - LOA_M
-      - BEAM_M
-      - DRAFT_M
-      - DISPLACEMENT_TONNES
-      - WATER_DEPTH_RATING_FT
-      - RIG_DESIGN
-      - YEAR_BUILT
-      - DP_CLASS
-      - PONTOON_LENGTH_M
-      - PONTOON_WIDTH_M
-      - PONTOON_HEIGHT_M
-      - COLUMN_DIAMETER_M
-      - COLUMN_SPACING_M
-      - COLUMN_COUNT
-      - DIMENSION_CONFIDENCE
-      - SOURCE_CITATION
+      - path
+      - bytes
+      - sha256
+      - kind
+      - source_set
+      - source_evidence
+      - licence
+      - licence_checked
+      - decision
+      - source_url
+      - units
+      - date
+      - copy_group
+      - copy_status
+      column_schemas: null
       update_frequency: static
       source_url: null
-      last_modified: '2026-02-13'
+      last_modified: '2026-12-22'
       description: null
       last_refreshed: null
       is_lfs_stub: false

@@ -326,6 +326,23 @@ def test_hull_inventory_reference_resolves_and_matches_digest(bundle):
     assert hashlib.sha256(raw).hexdigest() == bundle["hull_review"]["inventory_sha256"]
 
 
+def test_builder_repins_the_inventory_digest(bundle, tmp_path):
+    inventory = tmp_path / "INVENTORY.md"
+    inventory.write_bytes(b"# Inventory\r\nline\r\n")
+    refreshed = ce.refresh_inventory_digest(bundle, inventory)
+    assert refreshed["hull_review"]["inventory_sha256"] == hashlib.sha256(
+        b"# Inventory\nline\n"
+    ).hexdigest()
+    assert bundle["hull_review"]["inventory_sha256"] != refreshed["hull_review"][
+        "inventory_sha256"
+    ]
+    source = tmp_path / "bundle.json"
+    source.write_text(json.dumps(bundle), encoding="utf-8")
+    ce.main([str(source), str(tmp_path / "out"), "--hull-inventory", str(inventory)])
+    written = json.loads((tmp_path / "out" / ce.EVIDENCE_NAME).read_text("utf-8"))
+    assert written["hull_review"] == refreshed["hull_review"]
+
+
 def test_manifest_source_metadata_is_read_back(bundle, tmp_path):
     ce.ingest_evidence(bundle, tmp_path)
     path = tmp_path / ce.MANIFEST_NAME

@@ -1,5 +1,5 @@
 # ABOUTME: Provenance register of data/modules/vessel_hull_models: source, licence, units, date and copies per file.
-# ABOUTME: Builds and checks provenance.csv; deletes nothing (worldenergydata #2346).
+# ABOUTME: Builds and checks provenance.csv; rows of removed or linked files stay in the register (#2346, #2496).
 
 """Provenance register for the hull-shape files (issue #2346).
 
@@ -8,7 +8,16 @@ data file (the repository-authored descriptions in ``NOT_DATA`` are left out): S
 the licence status, units, the date recorded for it, and its copy group. A copy
 group is the set of files with identical bytes; one member is named as the copy
 to keep (paths without ``%20`` first, then the first path in sorted order) and
-the others are marked as copies of it. Nothing is deleted.
+the others are marked as copies of it.
+
+Decisions (desk decision 22 Dec 2026, #2496): a public repository keeps only
+files it may redistribute. No file has a stated redistribution right, so none
+is KEEP. A file that ``orcina_fetch`` can rebuild from Orcina's published
+archives (listed in its manifest) is LINK, with the archive address in
+``source_url``; it is no longer committed and ``orcina_fetch fetch`` rebuilds it
+on the user's machine. Every other file is REMOVE. Rows of files that are no
+longer on disk are carried forward from the committed register, so the record
+of what was removed or linked stays. A fetched copy on disk is not re-read.
 
 Source sets are read from repository evidence only: folder names, the
 ``Converted from GDF`` header and GDF title line that the converter writes into
@@ -38,11 +47,14 @@ from pathlib import Path
 MODULE_DIR = Path("data/modules/vessel_hull_models")
 REGISTER = "provenance.csv"
 #: Repository-authored descriptions; they change with every edit and are not data.
-NOT_DATA = ("INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER, "hulls/converted_gdf/specs/README.md")
+NOT_DATA = (
+    "INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER, ".gitignore",
+    "hulls/converted_gdf/specs/README.md",
+)
 GEOMETRY = (".obj", ".msh")
 COLUMNS = (
     "path", "bytes", "sha256", "kind", "source_set", "source_evidence", "licence",
-    "licence_checked", "decision", "units", "date", "copy_group", "copy_status",
+    "licence_checked", "decision", "source_url", "units", "date", "copy_group", "copy_status",
 )
 
 VENDOR_LICENCE = (
@@ -66,6 +78,15 @@ GEOMETRY_UNITS = (
 _K = re.compile(r"/K_renewables/(K\d\d)(?: |%20)(.+?)/")
 _L = re.compile(r"/(?:L_diffraction|orcawave/examples)/(L\d\d)[ _%](?:20)?(.+?)/")
 _L00 = re.compile(r"/L00_validation_wamit/(\d\.\d)/(.*?)/?([^/]+)$")
+#: Previews of shapes that are not Orcina's: none of Orcina's archives holds them.
+OTHER_PREVIEWS = {
+    "Body_1.png": "AQWA-to-OrcaWave multibody test output (_metadata.json of 15 May 2026, in Git history: "
+                  "docs/modules/orcaflex/aqwa/to_orcawave/multibody_test1/output/Body_1.obj)",
+    "Body_2.png": "AQWA-to-OrcaWave multibody test output (_metadata.json of 15 May 2026, in Git history: "
+                  "docs/modules/orcaflex/aqwa/to_orcawave/multibody_test1/output/Body_2.obj)",
+    "barge.png": "shape named 'barge'; source not recorded",
+    "simple_semisub.png": "shape named 'simple_semisub'; source not recorded",
+}
 
 
 @dataclass(frozen=True)
@@ -106,6 +127,12 @@ def classify(rel: str, head: str) -> Source:
         return Source(f"OrcaWave validation against WAMIT, case {m.group(1)} (Orcina; WAMIT input set)",
                       f"folder name L00_validation_wamit/{m.group(1)}/{sub}{header}",
                       VENDOR_LICENCE, GEOMETRY_UNITS)
+    name = rel.rsplit("/", 1)[-1]
+    if rel.startswith("hulls/converted_gdf/previews/") and name in OTHER_PREVIEWS:
+        return Source("rendered preview of a shape that is neither in the repository nor in Orcina's archives",
+                      f"{OTHER_PREVIEWS[name]}; no GDF of this name in Orcina's example or validation "
+                      "archives (checked 21 Dec 2026)",
+                      NO_LICENCE, "not applicable (image)")
     if rel.startswith("hulls/converted_gdf/previews/"):
         return Source("rendered preview of the converted shapes (derived from the vendor files above)",
                       "file names match converted shapes; renderer and date not recorded",
@@ -137,14 +164,48 @@ def _metadata_dates(root: Path) -> dict[str, str]:
     return {f["path"]: f.get("modified", "") for f in data.get("files", [])}
 
 
-def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
+def is_orcina(row: dict[str, str]) -> bool:
+    """True for a row derived from Orcina's example or validation files."""
+    return row["licence"].startswith(VENDOR_LICENCE)
+
+
+def _links(manifest: Path | None) -> dict[str, str]:
+    """Register path -> source address, for every file ``orcina_fetch`` rebuilds."""
+    from .orcina_fetch import MANIFEST, load_manifest
+
+    path = MANIFEST if manifest is None else Path(manifest)
+    if not path.is_file():
+        return {}
+    return {e.path: e.archive_url for e in load_manifest(path)}
+
+
+def _committed(root: Path) -> dict[str, dict[str, str]]:
+    path = root / REGISTER
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8", newline="") as f:
+        return {r["path"]: r for r in csv.DictReader(f)}
+
+
+def build_rows(root: Path = MODULE_DIR, manifest: Path | None = None) -> list[dict[str, str]]:
+    """Rows for the files on disk, plus the committed rows of files no longer on disk.
+
+    ``manifest`` defaults to the package's Orcina manifest; pass a path to use another.
+    """
     root = Path(root)
     dates = _metadata_dates(root)
+    links = _links(manifest)
+    committed = _committed(root)
     files = sorted(p for p in root.rglob("*") if p.is_file())
     rows = []
+    seen = set()
     for path in files:
         rel = path.relative_to(root).as_posix()
         if rel in NOT_DATA:
+            continue
+        seen.add(rel)
+        if rel in links and rel in committed:
+            rows.append(dict(committed[rel]))  # a fetched copy: the register keeps the removed file's record
             continue
         data = path.read_bytes()
         src = classify(rel, data[:400].decode("latin-1"))
@@ -159,13 +220,19 @@ def build_rows(root: Path = MODULE_DIR) -> list[dict[str, str]]:
             "source_evidence": src.evidence,
             "licence": src.licence,
             "licence_checked": VENDOR_CHECKED if vendor else OTHER_CHECKED,
-            # KEEP needs a stated right to redistribute; LINK needs one for the pointer
-            # and a public fetch address. Neither is found, so every file is a REMOVE candidate.
-            "decision": "REMOVE",
+            "decision": "",
+            "source_url": "",
             "units": src.units,
             "date": (f"modified {date} per _metadata.json; " if date else "")
                     + "entered current history 2026-11-23 (earlier history archived outside the repository)",
         })
+    rows += [dict(r) for p, r in committed.items() if p not in seen]
+    rows.sort(key=lambda r: r["path"])
+    for row in rows:
+        # KEEP needs a stated right to redistribute; none is found. LINK needs a public
+        # address from which orcina_fetch rebuilds the file; everything else is REMOVE.
+        row["decision"] = "LINK" if row["path"] in links else "REMOVE"
+        row["source_url"] = links.get(row["path"], "")
     groups: dict[str, list[dict[str, str]]] = defaultdict(list)
     for row in rows:
         groups[row["sha256"]].append(row)
@@ -201,7 +268,7 @@ def summary(rows: list[dict[str, str]]) -> dict[str, int]:
         "geometry_copies": len(copies),
         "geometry_copy_bytes": sum(int(r["bytes"]) for r in copies),
         "files_under_pct20_folders": sum("%20" in r["path"] for r in rows),
-        "vendor_derived": sum(r["licence"].startswith(VENDOR_LICENCE) for r in rows),
+        "vendor_derived": sum(is_orcina(r) for r in rows),
         "decision_keep": sum(r["decision"] == "KEEP" for r in rows),
         "decision_link": sum(r["decision"] == "LINK" for r in rows),
         "decision_remove": sum(r["decision"] == "REMOVE" for r in rows),
@@ -209,12 +276,12 @@ def summary(rows: list[dict[str, str]]) -> dict[str, int]:
     }
 
 
-def check(root: Path = MODULE_DIR) -> list[str]:
+def check(root: Path = MODULE_DIR, manifest: Path | None = None) -> list[str]:
     """Differences between the committed register and the files on disk."""
     path = Path(root) / REGISTER
     if not path.is_file():
         return [f"{path} is missing"]
-    expected = to_csv(build_rows(root))
+    expected = to_csv(build_rows(root, manifest))
     actual = path.read_text(encoding="utf-8")
     if actual == expected:
         return []

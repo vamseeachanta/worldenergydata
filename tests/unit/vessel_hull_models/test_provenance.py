@@ -1,9 +1,11 @@
-"""Provenance register of the hull-shape files (#2346): one row per data file, copies listed, nothing deleted."""
+"""Provenance register of the hull-shape files (#2346, #2496): one row per file, kept after removal."""
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -112,27 +114,81 @@ def test_to_csv_is_stable() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER]
+    "name", ["INVENTORY.md", "_metadata.json", "schema.yaml", REGISTER, ".gitignore"]
 )
 def test_descriptions_are_not_listed_as_data(name: str) -> None:
     assert name not in {r["path"] for r in build_rows(DATA)}
 
 
 def test_decision_per_file_follows_the_terms_found() -> None:
-    # Hand count (#2496): Orcina sets 62 + 82 + 24 = 168, plus 15 previews
-    # derived from them = 183; plus sea_cypress 1, marine_components 5,
-    # sample_rigs 1 = 7 others; 183 + 7 = 190. Orcina's pages (checked
-    # 21 Dec 2026) state no redistribution right, so none is KEEP or LINK.
+    # Desk decision 22 Dec 2026 (#2496): a public repository keeps only files it may
+    # redistribute. Orcina's pages (checked 21 Dec 2026) state no redistribution right.
+    # The 168 Orcina shapes and the 11 previews rendered from them are LINK (rebuilt by
+    # orcina_fetch from Orcina's archives); sea_cypress 1, marine_components 5,
+    # sample_rigs 1 and 4 previews of shapes that are not Orcina's are REMOVE.
     rows = build_rows(DATA)
     s = summary(rows)
     assert s["decision_keep"] == 0
-    assert s["decision_link"] == 0
-    assert s["decision_remove"] == 190
-    assert s["vendor_derived"] == 183
+    assert s["decision_link"] == 179
+    assert s["decision_remove"] == 11
+    assert s["vendor_derived"] == 179
     assert all(r["decision"] in {"KEEP", "LINK", "REMOVE"} for r in rows)
     assert all(r["licence_checked"].startswith("2026-12-21") for r in rows)
-    assert all(
-        "orcina.com" in r["licence_checked"]
-        or "no source address" in r["licence_checked"]
+    for r in rows:
+        if r["decision"] == "LINK":
+            assert r["source_url"].startswith("https://www.orcina.com/wp-content/uploads/")
+            assert "orcina.com" in r["licence_checked"]
+        else:
+            assert r["source_url"] == ""
+    removed_previews = {
+        r["path"].rsplit("/", 1)[-1]
         for r in rows
+        if r["kind"] == "png" and r["decision"] == "REMOVE"
+    }
+    assert removed_previews == {"Body_1.png", "Body_2.png", "barge.png", "simple_semisub.png"}
+
+
+def test_no_listed_file_is_committed_any_more() -> None:
+    # Every register row is LINK or REMOVE, so none of the files may sit in Git.
+    tracked = set(
+        subprocess.check_output(
+            ["git", "ls-files", str(MODULE_DIR)], cwd=ROOT, text=True
+        ).split("\n")
     )
+    for row in build_rows(DATA):
+        assert f"{MODULE_DIR.as_posix()}/{row['path']}" not in tracked, row["path"]
+
+
+def test_rows_of_removed_files_stay_and_fetched_copies_are_not_reread(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "module"
+    (root / "marine_components").mkdir(parents=True)
+    a = root / "marine_components" / "a.obj"
+    a.write_text("# A\nv 0 0 0\n", encoding="utf-8")
+    assert main(["build", "--root", str(root)]) == 0
+    a.unlink()
+    assert check(root) == []  # the row is carried forward, marked REMOVE
+    (row,) = build_rows(root)
+    assert (row["path"], row["decision"], row["source_url"]) == (
+        "marine_components/a.obj",
+        "REMOVE",
+        "",
+    )
+    # A file the manifest links keeps its committed row even when a fetched copy differs.
+    manifest = tmp_path / "m.csv"
+    manifest.write_text(
+        "path,kind,archive_url,archive_sha256,member,member_sha256,method,sha256,"
+        "committed_sha256,note\n"
+        "marine_components/a.obj,obj,https://example.org/a.zip,,a.gdf,,gdf>obj,,,\n",
+        encoding="utf-8",
+    )
+    (root / REGISTER).write_text(
+        to_csv(build_rows(root, manifest)), encoding="utf-8"
+    )
+    a.write_text("# fetched\n", encoding="utf-8")
+    (row,) = build_rows(root, manifest)
+    assert row["decision"] == "LINK"
+    assert row["source_url"] == "https://example.org/a.zip"
+    assert row["sha256"] != hashlib.sha256(a.read_bytes()).hexdigest()
+    assert check(root, manifest) == []
