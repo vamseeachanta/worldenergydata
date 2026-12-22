@@ -40,6 +40,7 @@ except ImportError:
     pd = None
 
 from worldenergydata.canada.cache import CanadaCache, FileDownloadCache
+from worldenergydata.canada.common.web_page import refuse_web_page
 from worldenergydata.canada.endpoints import (
     AER_API_DEFAULTS,
 )
@@ -82,7 +83,12 @@ class AERClient:
     PETRINEX_BASE_URL = "https://www.petrinex.gov.ab.ca"
     PETRINEX_PUBLIC_DATA_URL = "https://www.petrinex.gov.ab.ca/publicdata"
 
-    # Known Petrinex public data CSV endpoints
+    # Petrinex public data CSV endpoints. Checked 18 Dec 2026 (issue 2340):
+    # /PublicData/WellInfrastructure returns 404; the others follow the same
+    # pattern and were not tested. The portal page PETRINEX_PUBLIC_DATA_URL
+    # works and offers one conventional volumetric download, so these methods
+    # are likely to change when the client is rebuilt. A web page served in
+    # place of a file is refused by download_file.
     PETRINEX_CSV_ENDPOINTS = {
         "well_infrastructure": "/PublicData/WellInfrastructure",
         "volumetric_oil": "/PublicData/OilVolumetricData",
@@ -478,17 +484,24 @@ class AERClient:
             # Ensure output directory exists
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
-            # Download with progress
+            # Download to a side file so a refused reply leaves any earlier
+            # file in place (issue 2340, as the Texas client does in #2339).
             downloaded = 0
-            with open(output_path, "wb") as f:
+            partial = output_path.with_name(f"{output_path.name}.part")
+            with open(partial, "wb") as f:
                 for chunk in response.iter_content(chunk_size=chunk_size):
                     if chunk:
+                        if downloaded == 0:
+                            refuse_web_page(chunk, url)
                         f.write(chunk)
                         downloaded += len(chunk)
                         if total_size > 0:
                             progress = (downloaded / total_size) * 100
                             logger.debug(f"Download progress: {progress:.1f}%")
 
+            if downloaded == 0:
+                raise ValueError(f"{url} returned an empty file")
+            partial.replace(output_path)
             logger.info(f"Downloaded {downloaded} bytes to {output_path}")
 
             # Update file cache
@@ -502,6 +515,7 @@ class AERClient:
             return output_path
 
         except Exception as e:
+            output_path.with_name(f"{output_path.name}.part").unlink(missing_ok=True)
             raise CanadaAERError(
                 f"Failed to download file from {url}: {e}",
                 code="AER_DOWNLOAD_FAILED",
