@@ -138,7 +138,9 @@ class MISLEImporter(BaseImporter):
         quoted multi-line value is one field.
         """
         with open(path, "r", encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(f, delimiter=delimiter, strict=True)
+            reader = csv.reader(
+                cls._refuse_bare_quotes(f, delimiter), delimiter=delimiter, strict=True
+            )
             try:
                 header = next(reader, [])
                 repeated = cls.repeated_headings(header)
@@ -160,6 +162,41 @@ class MISLEImporter(BaseImporter):
                 raise ValueError(
                     f"malformed CSV near line {reader.line_num}: {exc}"
                 ) from None
+
+    @staticmethod
+    def _refuse_bare_quotes(lines, delimiter: str) -> Generator[str, None, None]:
+        """Pass lines through, raising ValueError at a quote in an unquoted field.
+
+        RFC 4180 section 2 item 5: a field that does not start with a quote may
+        not contain one. Python's csv reader keeps such a quote as data even in
+        strict mode, so ``MC1001",2015-03-04`` would store the ID ``MC1001"``.
+        Quoted fields (doubled quotes, quoted newlines) are untouched; what may
+        follow a closing quote is left to the strict reader.
+        """
+        quoted = False  # inside a quoted field, carried across lines
+        for number, line in enumerate(lines, start=1):
+            if not quoted and '"' not in line:
+                yield line
+                continue
+            start = True  # at the first character of a field
+            unquoted = False  # inside a field that did not start with a quote
+            for ch in line:
+                if quoted:
+                    if ch == '"':
+                        quoted = False  # closing, or first of a doubled quote
+                    continue
+                if ch == '"':
+                    if unquoted:
+                        raise ValueError(
+                            f"bare quote inside an unquoted field on line {number}"
+                        )
+                    quoted = True  # opening quote, or second of a doubled quote
+                    start = False
+                elif ch == delimiter or ch in "\r\n":
+                    start, unquoted = True, False
+                elif start:
+                    start, unquoted = False, True
+            yield line
 
     def __init__(
         self,

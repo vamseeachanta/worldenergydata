@@ -6,19 +6,27 @@ the existing ``MISLEImporter``, reads the stored incidents back and writes a
 JSON summary: input SHA-256, the declared source, input rows, accepted case
 numbers, skipped and duplicate counts, and the first and last incident date.
 
-It makes no network call. It never changes the input, and rejects anything
+It makes no network call and never changes the input. It first copies the
+input once into a private snapshot, hashing it as it copies; every check, the
+row count, the delimiter, the import and the reported SHA-256 use that one
+snapshot. If the input on disk differs from it at the end, the receipt fails.
+It rejects anything
 that is not a UTF-8 CSV/TSV text file whose header has a recognised case-number
 and incident-date column before creating output. The whole file is parsed first
 with the importer's own strict reader (``MISLEImporter.read_header`` and
-``iter_rows``): a repeated mapped heading, malformed quoting or a row whose
-field count differs from the header's is refused (exit 2) with no output.
+``iter_rows``): a repeated mapped heading, malformed quoting (including a bare
+quote inside an unquoted field) or a row whose field count differs from the
+header's is refused (exit 2) with no output.
 
 Each output is written in full to a private temporary file beside it, closed,
 and only then published under its name by an operation that never replaces an
 existing file (``os.link``; ``os.rename`` on Windows). An existing file, or one
 another process creates meanwhile, is refused and left untouched (exit 2).
 Output bytes are written in binary mode, so Windows adds no carriage returns.
-Outputs keep ``mkstemp``'s owner-only mode (0600); the caller may widen it.
+On POSIX, outputs keep ``mkstemp``'s mode: at most 0600 (owner only). On
+Windows that mode bit does not restrict other users: both files inherit the
+output folder's access list, so the command warns there, and real receipts
+need a private output directory.
 
 Coverage is reported as ``unknown`` unless the caller states the expected row
 count; no count is assumed. Exit status is 0 only when the importer reports no
@@ -50,6 +58,11 @@ from pathlib import Path
 from typing import Any
 
 ACCEPTED_SUFFIXES = {".csv", ".tsv", ".txt"}
+WINDOWS = os.name == "nt"
+WINDOWS_NOTE = (
+    "note: on Windows the outputs inherit the output folder's access list and "
+    "are not owner-only; use a private output directory for real receipts"
+)
 
 
 class ReceiptError(ValueError):
@@ -64,8 +77,12 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def check_input(path: Path) -> None:
-    """Reject a missing, binary or non-delimited input before any output exists."""
+def snapshot_input(path: Path, folder: Path) -> tuple[Path, str]:
+    """Copy the input once into ``folder``; return the copy and its SHA-256.
+
+    Every later check and the import read this copy, so the hash, row count
+    and delimiter in the summary all describe the bytes that were imported.
+    """
     if not path.is_file():
         raise ReceiptError(f"input not found: {path}")
     if path.suffix.lower() not in ACCEPTED_SUFFIXES:
@@ -73,6 +90,17 @@ def check_input(path: Path) -> None:
             f"unsupported format {path.suffix or '(none)'}: export the MISLE "
             "tables to CSV first (Access and Excel files are not read)"
         )
+    copy = folder / f"input{path.suffix.lower()}"
+    digest = hashlib.sha256()
+    with path.open("rb") as src, copy.open("xb") as dst:
+        for block in iter(lambda: src.read(1 << 20), b""):
+            digest.update(block)
+            dst.write(block)
+    return copy, digest.hexdigest()
+
+
+def check_input(path: Path) -> None:
+    """Reject a binary or non-UTF-8 snapshot before any output exists."""
     head = path.read_bytes()[:4096]
     if not head.strip():
         raise ReceiptError("input is empty")
@@ -224,14 +252,41 @@ def validate_receipt(
         raise ReceiptError("--source must name where the file came from")
     if expected_rows is not None and expected_rows < 0:
         raise ReceiptError("--expected-rows must be zero or more")
-    check_input(input_path)
-    delimiter, input_rows = read_table(input_path)
-    check_destinations(database, summary_path, input_path)
+    with tempfile.TemporaryDirectory(prefix="misle-receipt-") as folder:
+        snapshot, digest = snapshot_input(input_path, Path(folder))
+        check_input(snapshot)
+        delimiter, input_rows = read_table(snapshot)
+        check_destinations(database, summary_path, input_path)
+        return _validate_snapshot(
+            input_path, snapshot, digest, source, database, summary_path,
+            delimiter, input_rows, expected_rows,
+        )
+
+
+def _validate_snapshot(
+    input_path: Path,
+    snapshot: Path,
+    digest: str,
+    source: str,
+    database: Path,
+    summary_path: Path,
+    delimiter: str,
+    input_rows: int,
+    expected_rows: int | None,
+) -> dict[str, Any]:
     db_file, summary_file = stage_destinations(database, summary_path)
     try:
         summary = _import_and_check(
-            input_path, source, db_file, delimiter, input_rows, expected_rows
+            snapshot, source, db_file, delimiter, input_rows, expected_rows
         )
+        summary["input"] = input_path.name
+        try:
+            unchanged = sha256_file(input_path) == digest
+        except OSError:  # removed or locked meanwhile
+            unchanged = False
+        if not unchanged:
+            summary["problems"].append("input changed during validation")
+            summary["status"] = "fail"
         payload = json.dumps(summary, indent=2, sort_keys=True) + "\n"
         summary_file.write_bytes(payload.encode("utf-8"))
         try:
@@ -280,7 +335,7 @@ def _import_and_check(
             super()._commit_batch(batch)
             self.accepted_pairs.extend(pairs)
 
-    before = sha256_file(input_path)
+    before = sha256_file(input_path)  # the private snapshot: cannot change
     summary: dict[str, Any] = {
         "input": input_path.name,
         "input_sha256": before,
@@ -373,8 +428,6 @@ def _import_and_check(
     else:
         summary["coverage"] = "incomplete"
         problems.append(f"file has {summary['input_rows']} rows, expected {expected_rows}")
-    if sha256_file(input_path) != before:
-        problems.append("input changed during validation")
     if not problems:
         summary["status"] = "pass"
     return summary
@@ -388,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary", type=Path, required=True, help="new JSON file")
     parser.add_argument("--expected-rows", type=int, default=None)
     args = parser.parse_args(argv)
+    if WINDOWS:
+        print(f"validate_misle_receipt: {WINDOWS_NOTE}", file=sys.stderr)
     try:
         summary = validate_receipt(
             args.input, args.source, args.database, args.summary, args.expected_rows

@@ -568,3 +568,99 @@ def test_outputs_keep_owner_only_mode_under_umask_077(receipt, tmp_path):
     for name in ("misle.db", "summary.json"):
         mode = (tmp_path / "out" / name).stat().st_mode & 0o777
         assert mode == 0o600, (name, oct(mode))
+
+
+# --- Review round 5 (Codex, 22 Dec 2026) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    "row",
+    ['MC1001,2015-03-04"', 'MC1001",2015-03-04', 'MC"1001,2015-03-04'],
+)
+def test_bare_quote_in_unquoted_field_is_refused(receipt, tmp_path, row):
+    """Point 5.1: RFC 4180 2.5 - a quote inside an unquoted field is malformed."""
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    path = _crlf(tmp_path, ["CASE_NUMBER,INCIDENT_DATE", row])
+    with pytest.raises(receipt.ReceiptError, match="bare quote"):
+        _run(receipt, path, tmp_path, expected_rows=1)
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(ValueError, match="bare quote"):
+        list(MISLEImporter(path, session=None).read_source())
+
+
+def test_valid_quoting_still_passes(receipt, tmp_path):
+    """Point 5.1 controls: quoted date, doubled quotes, quoted CRLF."""
+    path = _crlf(
+        tmp_path,
+        [
+            "CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME",
+            'MC1001,"2015-03-04","THE ""ALPHA"""',
+            'MC1002,2016-07-19,"BRAVO',
+            'INC"',
+        ],
+    )
+    summary = _run(receipt, path, tmp_path, expected_rows=2)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["accepted_ids"] == ["MC1001", "MC1002"]
+    assert summary["first_incident_date"] == "2015-03-04"
+    assert _vessels(tmp_path / "out" / "misle.db") == ["BRAVO\r\nINC", 'THE "ALPHA"']
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [b"x,y\r\nfoo,bar\r\n", b"CASE_NUMBER\tINCIDENT_DATE\r\nMC1002\t2016-07-19\r\n"],
+)
+def test_input_replaced_after_checks_fails_and_certifies_original(
+    receipt, tmp_path, monkeypatch, replacement
+):
+    """Point 5.2: checks, hash and import all use one snapshot of the input."""
+    import hashlib
+    import sqlite3
+
+    path = _crlf(tmp_path, ["CASE_NUMBER,INCIDENT_DATE", "MC1001,2015-03-04"])
+    original_bytes = path.read_bytes()
+    original = receipt.stage_destinations
+
+    def swap(*args):
+        path.write_bytes(replacement)
+        return original(*args)
+
+    monkeypatch.setattr(receipt, "stage_destinations", swap)
+    summary = _run(receipt, path, tmp_path, expected_rows=1)
+    assert summary["status"] == "fail"
+    assert "input changed during validation" in summary["problems"]
+    assert summary["input_sha256"] == hashlib.sha256(original_bytes).hexdigest()
+    assert summary["delimiter"] == "comma"
+    # What was stored is the snapshot that was checked, not the replacement.
+    with sqlite3.connect(tmp_path / "out" / "misle.db") as db:
+        ids = db.execute("SELECT source_incident_id FROM incidents").fetchall()
+    db.close()
+    assert ids == [("MC1001",)]
+    assert summary["accepted_ids"] == ["MC1001"]
+
+
+def test_windows_run_warns_outputs_inherit_folder_access(receipt, tmp_path, monkeypatch, capsys):
+    """Point 5.3: owner-only is a POSIX guarantee; Windows users are told so."""
+    monkeypatch.setattr(receipt, "WINDOWS", True)
+    path = _one_row(tmp_path)
+    code = receipt.main(
+        [
+            "--input", str(path), "--source", "test",
+            "--database", str(tmp_path / "out" / "misle.db"),
+            "--summary", str(tmp_path / "out" / "summary.json"),
+            "--expected-rows", "1",
+        ]
+    )
+    assert code == 0
+    assert "private output directory" in capsys.readouterr().err
+    monkeypatch.setattr(receipt, "WINDOWS", False)
+    capsys.readouterr()
+    receipt.main(
+        [
+            "--input", str(path), "--source", "test",
+            "--database", str(tmp_path / "out2" / "misle.db"),
+            "--summary", str(tmp_path / "out2" / "summary.json"),
+        ]
+    )
+    assert "private output directory" not in capsys.readouterr().err
