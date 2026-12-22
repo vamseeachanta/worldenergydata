@@ -3,7 +3,7 @@ version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
 total_modules: 12
 total_datasets: 236
-total_size_bytes: 8547863668
+total_size_bytes: 8547871470
 modules:
   bsee:
     name: bsee
@@ -154,16 +154,16 @@ modules:
       path: data/modules/bsee/current/wells/well_directional_surveys.csv
       format: csv
       domain: drilling
-      size_bytes: 129
-      row_count: null
+      size_bytes: 7931
+      row_count: 100
       columns: null
       update_frequency: quarterly
       source_url: https://www.data.bsee.gov
       last_modified: '2025-07-31'
       description: null
       last_refreshed: null
-      is_lfs_stub: true
-      data_status: lfs_stub
+      is_lfs_stub: false
+      data_status: real
     - name: Paleowells
       path: data/modules/bsee/paleowells/Paleowells.csv
       format: csv

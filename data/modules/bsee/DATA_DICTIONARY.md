@@ -96,7 +96,7 @@ definitions for them are on <https://www.data.bsee.gov>.
 
 ## `wells/well_directional_surveys.csv`
 
-Committed as a Git LFS pointer. The real file has 100 rows and these columns.
+100 rows of two wells, committed as plain CSV since #2342 (it was a Git LFS pointer).
 
 | Column | Meaning | Unit | Blank rows |
 | --- | --- | --- | ---: |

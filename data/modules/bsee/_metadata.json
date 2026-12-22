@@ -4,7 +4,7 @@
   "last_refresh": "2026-05-15",
   "record_count": 0,
   "file_count": 190,
-  "total_size_bytes": 2833425588,
+  "total_size_bytes": 2833433390,
   "total_size_human": "2.6 GB",
   "source_url": null,
   "format": "(no ext),.bin,.csv,.json,.md,.txt,.yaml,.zip",
@@ -96,7 +96,7 @@
     {
       "name": "well_directional_surveys.csv",
       "path": "current/wells/well_directional_surveys.csv",
-      "size_bytes": 129,
+      "size_bytes": 7931,
       "modified": "2025-07-31"
     },
     {
