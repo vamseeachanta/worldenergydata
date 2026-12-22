@@ -1,11 +1,26 @@
-# wedissues2 (worldenergydata)
+# wed2578: second-review CHANGES addressed
 
-Five issues have commits on `desk/wedissues2-feed-3`. The 5 handled by wedissues (#2506, #2512, #2340, #1605, #2569) were skipped. Combined run of the touched tests: 3,252 passed, 6 skipped.
+All three review items are done. They are in commit 6c4b897b on `desk/wedissues2-feed-3`, which already contained main, so no merge was needed. The PR body is updated and the PR is still a draft. Nothing was deleted. summary.md is not committed.
 
-| Issue | Commit | Outcome |
-|---|---|---|
-| #493 | f5ac6fd3 | The Julia 3D demo now selects wells by surface lease G20351, not by the "JU" name prefix. That gives the nine boreholes of the economics report. 608124009400 is DC101 in both sources since #2386. The status note is updated in the report, the portfolio page and the generator. No number changes. **Open:** rendering and embedding the paths, which needs the BSEE survey archive and a reviewed SHA-256 pin. |
-| #1338 | 545cfc5d | Closes. PR #2560 had already decided to ship the pack. New fast offline tests pin the package data to exactly `agent-pack.md` and `implementation-map.json`, and check that no runtime code reads them. The slow build test is tightened, and the pack records the 2026-12-22 build (wheel 10 entries, sdist 15 files). |
-| #431 | e96c1590 | Five client fixes: NUPRC retries 5xx and 429; the Canada router keeps the caller's `canada` settings; metocean backs off exponentially with jitter; Brazil ANP gets retries and a User-Agent; the Mexico CNH download wait no longer misses an early file. There are 12 new tests that fail on HEAD. **Open:** PHMSA adds intentional and unintentional releases together, and splitting them would change every stored HL/LNG release figure, so it needs a decision. Also still open: the shared HTTP client, BSEE `api.py`, XML parser safety and the NUPRC number format. |
-| #2345 | 542dc1f7 | **Published data changes:** tianjin_nangang_lng_china is verified from a TEDA page (16 Jan 2025). Operator changes from CNOOC to Beijing Gas, status from under_construction to operational, and capacity from blank to 5 Mtpa. That makes 221 of 227 rows verified. The other 6 were rechecked and are still unverified. lng_terminals is marked `sample` in the manifest and scorecard (was `full`), and scorecard `in_scheduler` goes from true to false to match the manifest. Two new tests fail on HEAD. **Open:** the 6 rows, and 10 cost-table rows with no `source_locator`. |
-| #2184 | 1f42c21c | `appendix_evidence.csv` traces 203/246, 369/1,584, 3,043 matched bores and the 35-day median to file, row and column, and a test recomputes them. The E1/E2 inline drawing size check runs on synthetic article HTML, plus a live check when `COMP_ARTICLE_HTML` is set. The fallback font is stated. No count changes. **Open:** the link from the article's own Appendix D, since the article is kept outside this repo. |
+1. **Before/after table in the PR body: done.** The table is in the PR body. It covers:
+   - the Nangang seed and review fields, including source_name and the name, capacity and status agreement fields
+   - change_mtpa, which stays "not established" because the old capacity was blank, so the change is unknown rather than +5
+   - the access date, 2026-12-20 → 2026-12-22, on both files
+   - the manifest, the scorecard JSON and Markdown catalog and freshness status (full → sample), and JSON in_scheduler (true → false)
+
+   The counts come from the full head seed:
+   - 221 of 227 rows verified and 6 unverified (main had 220 and 7).
+   - 10 verified rows have no source_locator, all of them cost-table rows. The body lists their IDs.
+   - With the one unverified row (shenzhen_yingde), 11 rows in all have no locator.
+   - The other 6 unverified rows changed only in their notes.
+
+   The body also notes that the 111-line summary.md was replaced by an 11-line desk report.
+2. **GTA Phase 2 note: done.** In both CSVs the 2.5–3.0 MTPA gravity-based concept is now dated to the 2023 Kosmos Q1 10-Q and the 2023 bp release. The note says these do not establish the design or any sanction as of 2026-12-22. It also says the recheck, including the Kosmos Q3 2026 10-Q, found no confirming floating rating and no Phase 2 decision. That last point repeats the reviewer's finding; I did not open the Q3 filing myself. The row is still unverified, and a test pins the wording.
+3. **Tests and claims: done.**
+   - **Sinopec:** the test now checks capacity 10.8, and that capacity_mtpa is a verified field, as well as the operator.
+   - **Python 3.10:** `test_packaging.py` now uses `tomli` when `tomllib` is missing, the same way other tests in the repo do. I did not run it under 3.10.
+   - **Static read check:** it now scans nested modules too. Besides the two document names, it looks for the ways a module could find files beside its own code (`__file__`, `importlib.resources`, `pkgutil`, `pkg_resources`).
+   - **Runtime read check (new test):** it imports every module and records every file opened, and fails if anything under `docs/` is read. When I added a real read of the pack to loader.py, both checks failed; loader.py is restored.
+   - **Pack wording:** sections 10 and 17 now claim only what these tests show and say that loader calls are not run.
+
+Tests: tests/unit/baker_hughes, lng_terminals and audit: 1,653 passed, 1 skipped. I ran only these selected suites, not the full suite.
