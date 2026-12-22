@@ -6,7 +6,6 @@ No network and no OCR tools are used.
 import importlib.util
 import io
 import json
-import sqlite3
 import sys
 import zipfile
 from collections import namedtuple
@@ -17,6 +16,8 @@ from urllib.response import addinfourl
 
 import pytest
 
+from tests.helpers.sqlite_engine import UnsyncedSqlite
+
 _PATH = Path(__file__).resolve().parents[3] / "scripts" / "bsee" / "row_scan_ocr.py"
 _spec = importlib.util.spec_from_file_location("row_scan_ocr", _PATH)
 rso = importlib.util.module_from_spec(_spec)
@@ -26,28 +27,10 @@ _spec.loader.exec_module(rso)
 PDF = b"%PDF-1.4\n fake scan body\n"
 
 
-class _UnsyncedSqlite:
-    """The sqlite3 module, but connections skip the fsync on each commit.
-
-    A job commits after every queue change, and each commit waited for the
-    disk (about 20 ms); this file spent 25 of 28 s there. ``PRAGMA
-    synchronous=OFF`` changes only that wait: transactions, rollback after an
-    error and the stored rows are the same.
-    """
-
-    def __getattr__(self, name):
-        return getattr(sqlite3, name)
-
-    @staticmethod
-    def connect(*args, **kwargs):
-        db = sqlite3.connect(*args, **kwargs)
-        db.execute("PRAGMA synchronous=OFF")
-        return db
-
-
 @pytest.fixture(autouse=True)
 def _state_database_without_fsync(monkeypatch):
-    monkeypatch.setattr(rso, "sqlite3", _UnsyncedSqlite())
+    """The job commits after each queue change; skip the disk wait each time."""
+    monkeypatch.setattr(rso, "sqlite3", UnsyncedSqlite())
 
 
 Usage = namedtuple("Usage", "total used free")
