@@ -611,11 +611,14 @@ class SIHScraper:
                     except NoSuchElementException:
                         continue
 
+            # Snapshot before the click so a fast download is not missed
+            initial_files = set(self.download_dir.glob("*"))
+
             # Click export
             self._click_export_button()
 
             # Wait for download
-            return self.wait_for_download()
+            return self.wait_for_download(initial_files=initial_files)
 
         except DownloadTimeoutError:
             raise
@@ -659,6 +662,9 @@ class SIHScraper:
             # Set field filter
             self._set_field_filter(field)
 
+            # Snapshot before the click so a fast download is not missed
+            initial_files = set(self.download_dir.glob("*"))
+
             # Click export
             well_export_selectors = self.SELECTORS["well_export_button"].split(", ")
             exported = False
@@ -681,7 +687,7 @@ class SIHScraper:
                 self._click_export_button()
 
             # Wait for download
-            return self.wait_for_download()
+            return self.wait_for_download(initial_files=initial_files)
 
         except DownloadTimeoutError:
             raise
@@ -689,12 +695,17 @@ class SIHScraper:
             self.take_screenshot("export_well_error")
             raise ExportError("well", str(e))
 
-    def wait_for_download(self, timeout: int = 60) -> Path:
+    def wait_for_download(
+        self, timeout: int = 60, initial_files: Optional[set] = None
+    ) -> Path:
         """
         Wait for download to complete.
 
         Args:
             timeout: Maximum wait time in seconds
+            initial_files: Files present before the download was triggered.
+                Take this snapshot before clicking export; otherwise a file
+                that finishes before this method starts is treated as old.
 
         Returns:
             Path to the downloaded file
@@ -708,8 +719,9 @@ class SIHScraper:
         download_complete = False
         downloaded_file: Optional[Path] = None
 
-        # Get initial files in download directory
-        initial_files = set(self.download_dir.glob("*"))
+        # Files present before the download (snapshot now if none given)
+        if initial_files is None:
+            initial_files = set(self.download_dir.glob("*"))
 
         while time.time() - start_time < timeout:
             current_files = set(self.download_dir.glob("*"))
