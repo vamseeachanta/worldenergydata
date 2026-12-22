@@ -39,7 +39,6 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy import stats as scipy_stats
 from sqlalchemy import Integer, and_, extract, func, or_
 from sqlalchemy.orm import Session
 
@@ -193,6 +192,8 @@ class CrossTabulation:
         Returns:
             Dictionary with chi2 statistic, p-value, degrees of freedom
         """
+        from scipy import stats as scipy_stats  # lazy: about 0.7 s to import
+
         chi2, p_value, dof, expected = scipy_stats.chi2_contingency(self.data.values)
         return {
             "chi2_statistic": float(chi2),
@@ -428,6 +429,8 @@ class CauseStatistics:
 
         # Calculate confidence intervals if requested
         if include_confidence_intervals:
+            from scipy import stats as scipy_stats  # lazy: about 0.7 s to import
+
             z_score = scipy_stats.norm.ppf((1 + confidence_level) / 2)
 
             def wilson_ci(count, total):

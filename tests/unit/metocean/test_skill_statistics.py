@@ -485,7 +485,7 @@ class TestExtremeValueAnalysis:
         assert "Lower 95% CI (m)" in results.columns
         assert "Upper 95% CI (m)" in results.columns
 
-    @pytest.mark.slow
+    @pytest.mark.nightly_only  # 5.0 to 5.2 s (c129); bootstrap on synthetic data
     def test_confidence_intervals_ordering(self):
         """Test that confidence intervals are properly ordered."""
         df = generate_synthetic_wave_data(n_years=10, seed=42)
