@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import pandas as pd
+
+from worldenergydata.bsee.analysis.drilling_intensity import below_mudline_days_per_10k
 from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,13 +30,19 @@ for _, r in jd.iterrows():
     td = pd.to_datetime(r["TOTAL_DEPTH_DATE"], errors="coerce")
     drill = float(pd.to_numeric(r["DRILLING_DAYS"], errors="coerce") or 0)
     comp = float(pd.to_numeric(r["COMPLETION_DAYS"], errors="coerce") or 0)
-    md = float(pd.to_numeric(r["MAX_BH_TOTAL_MD"], errors="coerce") or 0)
-    tvd = float(pd.to_numeric(r["MAX_WELL_BORE_TVD"], errors="coerce") or 0)
+    # Missing depths stay null: NaN is not valid JSON and is not a depth.
+    md = pd.to_numeric(r["MAX_BH_TOTAL_MD"], errors="coerce")
+    md = float(md) if pd.notna(md) else None
+    tvd = pd.to_numeric(r["MAX_WELL_BORE_TVD"], errors="coerce")
+    tvd = float(tvd) if pd.notna(tvd) else None
     # drilled footage below mudline and normalized rate
-    footage = max(md - WATER_DEPTH_FT, 1.0)
-    days_per_10k = round(drill / footage * 10000, 2) if drill else None
+    days_per_10k = below_mudline_days_per_10k(drill, md, WATER_DEPTH_FT)
     # horizontal displacement (indicative geometry from MD/TVD, no survey available)
-    horiz = round((max(md ** 2 - tvd ** 2, 0.0)) ** 0.5, 0)
+    horiz = (
+        round((max(md ** 2 - tvd ** 2, 0.0)) ** 0.5, 0)
+        if md is not None and tvd is not None
+        else None
+    )
     wells.append({
         "api": api,
         "well_name": str(r["WELL_NAME"]).strip(),
@@ -67,4 +75,4 @@ print("WELLS:", summary["wellbores"], "producers:", summary["producers"],
       "rig_days:", summary["total_rig_days"], "campaign:", summary["campaign_start"], "->", summary["campaign_end"])
 for w in wells:
     print(f"  {w['well_name']:7} {w['spud']}->{w['td']} drill={w['drilling_days']:.0f} comp={w['completion_days']:.0f} "
-          f"MD={w['md_ft']:.0f} TVD={w['tvd_ft']:.0f} d/10k={w['days_per_10k_ft']} prod={w['producing']}")
+          f"MD={w['md_ft']} TVD={w['tvd_ft']} d/10k={w['days_per_10k_ft']} prod={w['producing']}")

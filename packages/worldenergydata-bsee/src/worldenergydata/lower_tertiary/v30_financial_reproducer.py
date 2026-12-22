@@ -472,6 +472,11 @@ def _build_monthly_facilities(
 
     Mirrors V30 generator: host CAPEX spread over HOST_PREFO_MONTHS before
     first oil; SURF + pumps + WI + dry well systems as lump sum at first oil.
+
+    Raises:
+        ValueError: if the host spread or the first-oil month starts before
+            ``date_range``. The V30 script dropped those months silently,
+            understating CAPEX and overstating NPV (#875 B7).
     """
     result = pd.Series(0.0, index=date_range)
     has_fo = first_oil is not None and pd.notna(first_oil)
@@ -484,6 +489,17 @@ def _build_monthly_facilities(
 
     host_mm = _get_assumption(assumptions, sys_norm, "HOST_CAPEX_MM", 0.0)
     host_pre_m = int(_get_assumption(assumptions, sys_norm, "HOST_PREFO_MONTHS", 0))
+
+    if len(date_range):
+        earliest = _month_floor(first_oil)
+        if host_mm > 0 and host_pre_m > 0:
+            earliest = earliest - pd.DateOffset(months=host_pre_m)
+        if earliest < date_range[0]:
+            raise ValueError(
+                f"{dev_system}: facilities spend starts {earliest:%Y-%m}, before "
+                f"the cash-flow window start {date_range[0]:%Y-%m}; extend the "
+                "window so no CAPEX month is dropped"
+            )
 
     # Host CAPEX spread over pre-FO months
     if host_mm > 0 and host_pre_m > 0:
