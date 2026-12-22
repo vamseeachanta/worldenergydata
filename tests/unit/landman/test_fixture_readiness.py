@@ -84,3 +84,27 @@ def test_cli_does_not_count_a_link_to_an_external_fixture(tmp_path, monkeypatch)
     assert "Synthetic fixture" in output
     assert "packaged" not in output and "1 record" not in output
     assert "not established" in output
+
+
+def test_cli_does_not_count_a_fixture_through_a_junction(tmp_path, monkeypatch):
+    # Windows junction to a folder outside the package (#928). is_symlink()
+    # is False for a junction, so simulate Path.is_junction (Python 3.12+).
+    from worldenergydata.landman import fixtures
+
+    packaged = tmp_path / "fixtures"
+    packaged.mkdir()
+    (packaged / "county_records_v1.json").write_text(
+        '{"mode": "fixture-only", "records": [{}]}'
+    )
+    monkeypatch.setattr(
+        Path, "is_junction", lambda self: self == packaged, raising=False
+    )
+    monkeypatch.setattr(fixtures, "files", lambda package: packaged)
+    assert fixtures.county_fixture_count() is None
+
+    result = CliRunner().invoke(app, ["status", "--data-path", str(tmp_path)])
+    assert result.exit_code == 0
+    output = " ".join(result.output.split())
+    assert "Synthetic fixture" in output
+    assert "packaged" not in output and "1 record" not in output
+    assert "not established" in output
