@@ -6,6 +6,7 @@ No network and no OCR tools are used.
 import importlib.util
 import io
 import json
+import sqlite3
 import sys
 import zipfile
 from collections import namedtuple
@@ -23,6 +24,32 @@ sys.modules["row_scan_ocr"] = rso  # dataclasses look the module up
 _spec.loader.exec_module(rso)
 
 PDF = b"%PDF-1.4\n fake scan body\n"
+
+
+class _UnsyncedSqlite:
+    """The sqlite3 module, but connections skip the fsync on each commit.
+
+    A job commits after every queue change, and each commit waited for the
+    disk (about 20 ms); this file spent 25 of 28 s there. ``PRAGMA
+    synchronous=OFF`` changes only that wait: transactions, rollback after an
+    error and the stored rows are the same.
+    """
+
+    def __getattr__(self, name):
+        return getattr(sqlite3, name)
+
+    @staticmethod
+    def connect(*args, **kwargs):
+        db = sqlite3.connect(*args, **kwargs)
+        db.execute("PRAGMA synchronous=OFF")
+        return db
+
+
+@pytest.fixture(autouse=True)
+def _state_database_without_fsync(monkeypatch):
+    monkeypatch.setattr(rso, "sqlite3", _UnsyncedSqlite())
+
+
 Usage = namedtuple("Usage", "total used free")
 NIGHT = datetime(2026, 11, 22, 2, 0, tzinfo=timezone.utc)
 DAY = datetime(2026, 11, 22, 15, 0, tzinfo=timezone.utc)
