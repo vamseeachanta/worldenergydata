@@ -68,6 +68,7 @@ def cli(monkeypatch, tmp_path):
         registry=registry,
         constructor_calls=[],
         refresh_calls=[],
+        digest_paths=[],
         summary_calls=[],
         results=[],
     )
@@ -78,7 +79,8 @@ def cli(monkeypatch, tmp_path):
         def __init__(self, **kwargs):
             state.constructor_calls.append(kwargs)
 
-        def refresh_all(self, specs):
+        def refresh_all(self, specs, *, digest_path=None):
+            state.digest_paths.append(digest_path)
             state.refresh_calls.append(specs)
             return state.results
 
@@ -102,7 +104,10 @@ def cli(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def _assert_dispatch(cli, expected_specs, *, dry_run=False, force=False, workers=4):
+def _assert_dispatch(
+    cli, expected_specs, *, dry_run=False, force=False, workers=4, digest_path=None
+):
+    assert cli.digest_paths == [digest_path]
     assert cli.constructor_calls == [
         {
             "project_root": cli.root,
@@ -115,6 +120,13 @@ def _assert_dispatch(cli, expected_specs, *, dry_run=False, force=False, workers
     assert cli.summary_calls == [cli.results]
     (summarized_results,) = cli.summary_calls
     assert summarized_results is cli.results
+
+
+def test_digest_file_reaches_refresh(cli):
+    assert cli.invoke("--dir", "yearly", "--write-digests", "audit.json") is None
+    _assert_dispatch(
+        cli, [sentinel.ogor_b, sentinel.ogor_a], digest_path=Path("audit.json")
+    )
 
 
 def test_dir_precedes_skip_ogor(cli):

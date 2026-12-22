@@ -468,3 +468,64 @@ class TestRefreshResultSummary:
         assert success_count == 2
         assert failed_count == 1
         assert total_bins == 5
+
+
+def test_refresh_digest_audits_only_registered_tables_written_this_run(
+    tmp_path, monkeypatch
+):
+    from scripts.bsee.audit_registry_cache import audit
+
+    folder = _make_project_tree(tmp_path, "sample")
+    _make_real_bin(folder / "old.bin")
+    spec = DatasetSpec("sample", "https://example.com/test.zip", ["new.bin", "old.bin"])
+    orch = BSEERefreshOrchestrator(tmp_path)
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zf:
+        for name in ("old", "new", "extra"):
+            zf.writestr(f"{name}.csv", "id,value\n1,2\n")
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: archive.getvalue())
+    output = tmp_path / "digests.json"
+    orch.refresh_all([spec], digest_path=output)
+    report = audit([spec], orch.bin_root, output)
+    assert [(row["path"], row["state"]) for row in report["files"]] == [
+        ("sample/new.bin", "MATCH"),
+        ("sample/old.bin", "UNVERIFIED"),
+    ]
+    (folder / "new.bin").write_bytes(b"changed")
+    assert audit([spec], orch.bin_root, output)["states"]["MISMATCH"] == 1
+    with pytest.raises(FileExistsError):
+        orch.refresh_all([spec], digest_path=output)
+
+
+@pytest.mark.parametrize("mode", ["dry", "failed", "skipped", "changed"])
+def test_no_digest_for_incomplete_or_changed_refresh(tmp_path, monkeypatch, mode):
+    folder = _make_project_tree(tmp_path, "sample")
+    spec = DatasetSpec("sample", "https://example.com/test.zip", ["new.bin"])
+    orch = BSEERefreshOrchestrator(tmp_path, dry_run=mode == "dry")
+    if mode == "skipped":
+        _make_real_bin(folder / "new.bin")
+    archive = _make_csv_zip("new.csv", "id,value\n1,2\n")
+    monkeypatch.setattr(
+        orch, "_download_zip", lambda *_: None if mode == "failed" else archive
+    )
+    output = tmp_path / "digests.json"
+    if mode == "changed":
+        original = orch.refresh_single
+
+        def change_after_write(spec):
+            result = original(spec)
+            (folder / "new.bin").write_bytes(b"changed")
+            return result
+
+        monkeypatch.setattr(orch, "refresh_single", change_after_write)
+        with pytest.raises(ValueError, match="changed"):
+            orch.refresh_all([spec], digest_path=output)
+    else:
+        orch.refresh_all([spec], digest_path=output)
+    assert not output.exists()
+
+
+def test_refuse_digest_inside_the_cache_before_download(tmp_path):
+    orch = BSEERefreshOrchestrator(tmp_path)
+    with pytest.raises(ValueError, match="outside the cache"):
+        orch.refresh_all([], digest_path=orch.bin_root / "digests.json")

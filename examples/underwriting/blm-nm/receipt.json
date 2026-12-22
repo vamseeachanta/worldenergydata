@@ -1,0 +1,21 @@
+{
+  "schema": "worldenergydata.underwriting.evidence-receipt/1",
+  "bundle_sha256": "185d5f6d6032f3407475b7183458eb074cce42718e94fa8d3f80bc6df11f6dae",
+  "bundle_bytes": 3359,
+  "normalized_input": "input.json",
+  "normalized_input_sha256": "82dfa671153fdc6758e3c16d7cb9f3be823a5eb5197572ce510b5e2b2823d6cd",
+  "normalized_input_bytes": 3834,
+  "observation_count": 4,
+  "sources": [
+    {
+      "id": "BLM",
+      "artifact": "extract.json",
+      "sha256": "a52c0d757e80c6f7d0fccb3ceeada35d854a2834a6c29b236eae5b630f99e76b",
+      "bytes": 866,
+      "verified": true,
+      "records_in_extract": 4,
+      "records_used": 4
+    }
+  ],
+  "scope": "Byte integrity of the listed extracts and record-level derivation of each observation only. Extraction accuracy, source rights, publication clearance and coverage are not certified."
+}

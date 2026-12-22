@@ -17,7 +17,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
+import json
 import logging
 import pickle
 import sys
@@ -81,6 +83,15 @@ class RefreshResult:
     bytes_downloaded: int = 0
     error: str = ""
     duration_s: float = 0.0
+    digests: dict[str, str] = field(default_factory=dict)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 # ── Helpers ───────────────────────────────────────────────────────
@@ -137,6 +148,7 @@ class BSEERefreshOrchestrator:
         self.bin_root = project_root / self.BIN_ROOT
         self.workers = workers
         self.dry_run = dry_run
+        self._record_digests = False
         # When force=True, overwrite real data instead of skipping it, moving
         # each replaced bin aside to <name>.bak-<run_tag> first.
         self.force = force
@@ -226,6 +238,7 @@ class BSEERefreshOrchestrator:
         bins_written = 0
         rows_total = 0
         written_bins: set[str] = set()
+        digests: dict[str, str] = {}
         errors: list[str] = []
 
         try:
@@ -291,6 +304,9 @@ class BSEERefreshOrchestrator:
                             ) as fh:
                                 temporary = Path(fh.name)
                                 pickle.dump(df, fh)
+                            if self._record_digests and bin_name in spec.expected_bins:
+                                key = f"{spec.bin_dir}/{bin_name}"
+                                digests[key] = _sha256(temporary)
                             if target.exists() and not is_lfs_stub(target):
                                 bak = backup_bin(target, self.run_tag)
                                 if bak is not None:
@@ -339,6 +355,7 @@ class BSEERefreshOrchestrator:
             bin_dir=spec.bin_dir,
             status="failed" if errors else "success",
             bins_written=bins_written,
+            digests=digests if not errors else {},
             rows_total=rows_total,
             bytes_downloaded=len(zip_bytes),
             error="; ".join(errors),
@@ -499,8 +516,20 @@ class BSEERefreshOrchestrator:
     def refresh_all(
         self,
         specs: list["DatasetSpec"],
+        *,
+        digest_path: Path | None = None,
     ) -> list[RefreshResult]:
         """Run refresh in two phases: regular first, then OGOR-A."""
+        if self.dry_run:
+            digest_path = None
+        self._record_digests = digest_path is not None
+        if digest_path is not None:
+            if digest_path.exists():
+                raise FileExistsError(digest_path)
+            if digest_path.resolve().is_relative_to(self.bin_root.resolve()):
+                raise ValueError("store refresh digests outside the cache")
+            if not digest_path.parent.is_dir():
+                raise FileNotFoundError(digest_path.parent)
         regular = [s for s in specs if not s.is_ogor_a]
         ogor_a = [s for s in specs if s.is_ogor_a]
 
@@ -526,7 +555,27 @@ class BSEERefreshOrchestrator:
             results.extend(self._run_pool(ogor_a, ogor_workers))
 
         self.results = results
+        if digest_path is not None and not any(r.status == "failed" for r in results):
+            self._write_digests(digest_path, results)
         return results
+
+    def _write_digests(self, path: Path, results: list[RefreshResult]) -> None:
+        """Only attest to bytes staged by this refresh and still present."""
+        verified = {}
+        for result in results:
+            for name, expected in result.digests.items():
+                if name in verified:
+                    raise ValueError(f"duplicate refresh output: {name}")
+                if _sha256(self.bin_root / name) != expected:
+                    raise ValueError(f"refresh output changed before audit: {name}")
+                verified[name] = expected
+        if not verified:
+            log.warning("No registered tables rewritten. No digest file created.")
+            return
+        with path.open("x", encoding="utf-8") as stream:
+            json.dump(verified, stream, sort_keys=True, indent=2)
+            stream.write("\n")
+        log.info("Recorded %d refresh digests in %s", len(verified), path)
 
     def _run_pool(
         self,
@@ -640,6 +689,12 @@ def main() -> None:
         "url_registry.py; ogoradelimit is the year in progress.  For the "
         "recent years only, use scripts/refresh_bsee_ogor_recent.py.",
     )
+    parser.add_argument(
+        "--write-digests",
+        type=Path,
+        metavar="FILE",
+        help="New audit JSON outside the cache for registered bins written this run.",
+    )
     args = parser.parse_args()
 
     project_root = _find_project_root()
@@ -680,7 +735,10 @@ def main() -> None:
     if args.force and not args.dry_run:
         log.info("FORCE mode: existing bins backed up to .bak-%s", orchestrator.run_tag)
 
-    results = orchestrator.refresh_all(specs)
+    try:
+        results = orchestrator.refresh_all(specs, digest_path=args.write_digests)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     orchestrator.print_summary(results)
 
     if any(r.status == "failed" for r in results):

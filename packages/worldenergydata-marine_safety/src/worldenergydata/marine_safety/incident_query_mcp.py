@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Mapping
 
 TOOL_NAME = "marine_incident_query"
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.2.0"
 FUNCTION = "worldenergydata.marine_safety.cross_database.CrossDatabaseAnalyzer.query"
 MAX_RECORDS = 50
 SNAPSHOT_CSV = Path("data/modules/marine_safety/mcp/marine_incident_snapshot.csv")
@@ -139,7 +139,7 @@ MCP_INPUT_SCHEMA: dict = {
             "type": "string",
             "enum": list(SOURCES),
             "description": (
-                "Investigating authority: maib (UK), ntsb (US), uscg (US) or "
+                "Investigating authority (code, no unit): maib (UK), ntsb (US), uscg (US) or "
                 "tsb (Canada). A source not held in the snapshot is refused."
             ),
         },
@@ -273,6 +273,13 @@ def load_snapshot(csv_path: Path) -> tuple[list[dict], dict]:
             )
         row["year"] = int(row["year"])
     for source, entry in meta.get("sources", {}).items():
+        if source not in SOURCE_LICENCES or not isinstance(entry, dict):
+            raise SnapshotUnavailableError(f"invalid snapshot source {source!r}")
+        for field in ("licence", "attribution"):
+            if entry.get(field) != SOURCE_LICENCES[source][field]:
+                raise SnapshotUnavailableError(
+                    f"snapshot {field} does not match {source}; rebuild it"
+                )
         expected = entry.get("records_held")
         if expected is not None and per_source[source] != int(expected):
             raise SnapshotUnavailableError(
@@ -381,6 +388,8 @@ def mcp_tool(payload: dict, *, snapshot_path: Path | None = None) -> dict:
                 incident_type=row["incident_type"],
                 region=row["region"] or None,
                 source_address=held["address"],
+                licence=held["licence"],
+                attribution=held["attribution"],
             )
             for row in newest[:MAX_RECORDS]
         ],

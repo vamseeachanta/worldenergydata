@@ -22,16 +22,32 @@
 </head>
 <body>
 <h1>Nigeria source contract</h1>
-<p><strong>Answer.</strong> No Nigeria source in this repository supports field-level production, wells, reserves,
-licences or fiscal terms. The two known routes are aggregate: NUPRC blend-month production reports and EITI
-company-year production and payments. Neither route is ready for scheduled capture, because the publisher's licence,
-cadence and current schema are <span class="warn">not established</span>: the publisher hosts were refused by this
-run's network policy on 19 Dec 2026, so every publisher-side fact below comes from repository code and is labelled a
-candidate. The FDAS field chain therefore stops before the production adapter, and no economics result is emitted.</p>
-<p>Issue #919, first slice. Machine-readable register: <code>source-contract.json</code> in this folder; tests:
-<code>tests/unit/west_africa/test_source_contract.py</code>. Checked against <code>origin/main</code> 489a91a on 19 Dec 2026.</p>
-
-<h2>1. Source register</h2>
+<p>The reviewed reports support comparisons by terminal, company and country. None supplies the monthly field
+production needed for FDAS. Keep scheduled collection and field economics disabled until the source, unit and
+reuse checks below pass.</p>
+<p>Reviewed 22 December 2026 for #919. See the <a href="source-contract.json">machine-readable register</a>.</p>
+<h2>Publications checked</h2>
+<p>These examples were publicly readable without sign-in on the review date. Each link identifies a particular
+edition. The <a href="https://eiti.org/documents/nigeria-2023-eiti-report-oil-gas">EITI publication record</a>
+dates the FY 2023 report to September 2024. The delay for one report cannot predict the next release.
+The <a href="https://reserves.nuprc.gov.ng/">reserves portal</a> requires an account for its services.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>Source ID</th><th>Publication</th><th>Period</th><th>Detail</th><th>Use and limits</th></tr></thead>
+<tbody>
+<tr><td>nuprc-production-status-report</td><td><a href="https://www.nuprc.gov.ng/wp-content/uploads/2026/03/FEB-2026-PRODUCTION.pdf">NUPRC, pp. 1–2</a> (PDF)</td><td>January–February 2026</td><td>terminal or stream by liquid type and month</td><td>The PDF separates monthly volumes in barrels from daily averages in barrels per day. The month headings do not establish the kbd input required by the client. Do not combine blend totals with their components.</td></tr>
+<tr><td>eiti-production</td><td><a href="https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf">NEITI, tables 26 and 32</a> (PDF)</td><td>FY 2023</td><td>crude by company and gas by company and asset</td><td>The annual report distinguishes crude and gas and identifies their reporting entities. An asset label alone cannot establish a field or a monthly series.</td></tr>
+<tr><td>eiti-payments</td><td><a href="https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf">NEITI, tables 51–52 and Appendix 8 reference</a> (PDF)</td><td>FY 2023</td><td>annual revenue stream and reconciliation</td><td>Table 51 reports flows in thousands of US dollars. The report points to separate project payment detail. Check the table scale before mapping to USD. The report does not confirm the client API schema.</td></tr>
+<tr><td>nigeria-wells</td><td><a href="https://br2025.nuprc.gov.ng/media/kwkj1f34/ppl700-nigeria-2025-license-round.pdf">NUPRC, PPL 700, p. 3</a> (PDF)</td><td>2025 licensing round</td><td>block narrative</td><td>The prospect description discusses drilling history for one block. No national well identifiers, spud dates or completion history in this example.</td></tr>
+<tr><td>nigeria-reserves</td><td><a href="https://www.nuprc.gov.ng/media/news/5fa3f1a3c8223aa7c4dc4a39">NUPRC, national reserves declaration</a> (HTML)</td><td>1 January 2026</td><td>country by hydrocarbon category</td><td>The annual announcement gives national oil and condensate in billion barrels and gas in trillion cubic feet. No field allocation. The separate reserves account portal requires sign-in.</td></tr>
+<tr><td>nigeria-licensing</td><td><a href="https://br2025.nuprc.gov.ng/media/kwkj1f34/ppl700-nigeria-2025-license-round.pdf">NUPRC, block information table and map, p. 2</a> (PDF)</td><td>2025 licensing round</td><td>offered block</td><td>The round lists prospecting licence identifiers, terrain and available seismic information. A round offering cannot establish an award, current lease interest or surveyed boundary.</td></tr>
+<tr><td>nigeria-fiscal-terms</td><td><a href="https://eiti.org/sites/default/files/2024-09/Final%20Report_NEITI_OGA_2023_Final_26_Sept_2024.pdf">NEITI, table 7 and section 2</a> (PDF)</td><td>FY 2023</td><td>sector revenue streams and licence context</td><td>The report identifies payment categories under the Petroleum Industry Act and discusses licence allocation. Neither payment categories nor reconciled amounts establish applicable contract clauses or PSC rates.</td></tr>
+</tbody>
+</table>
+</div>
+<h2>1. Client assumptions</h2>
+<p>The following table describes what the existing software expects. A public PDF cannot confirm a client
+endpoint or its response format. A gap here means there is no configured feed for that purpose.</p>
 <div class="wrap">
 <table>
 <thead><tr><th>Source ID</th><th>Publisher</th><th>Route status</th><th>Data and native grain</th><th>Units</th><th>Cadence and lag</th><th>Rights</th><th>Readiness</th></tr></thead>
@@ -41,19 +57,19 @@ candidate. The FDAS field chain therefore stops before the production adapter, a
 <td>kbd, only where the value column is labelled kbd (parser contract)</td><td>Publisher cadence not established; the repository assumes monthly</td><td>not established</td><td>candidate</td></tr>
 <tr><td><code>eiti-production</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/production</code></td>
 <td>Reported production by country, year and company (JSON per the client)</td>
-<td>bbl per year from the <code>volume_bbl</code> key; live key and unit not established</td><td>Lag of 18 to 24 months per the client docstring, not verified</td><td>not established</td><td>candidate</td></tr>
+<td>bbl per year from the <code>volume_bbl</code> key; live key and unit not established</td><td>Annual coverage in the example above. No verified API cadence</td><td>not established</td><td>candidate</td></tr>
 <tr><td><code>eiti-payments</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/payments</code></td>
 <td>Company payments to government by payment type and year</td>
 <td>USD from the <code>amount_usd</code> key; live key and currency basis not established</td><td>As eiti-production</td><td>not established</td><td>candidate</td></tr>
 <tr><td><code>nigeria-wells</code></td><td>-</td><td>none</td><td>Well headers, spud and completion dates</td><td>-</td><td>-</td><td>-</td><td>gap (see #783)</td></tr>
-<tr><td><code>nigeria-reserves</code></td><td>-</td><td>none</td><td>Field or country reserves</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
+<tr><td><code>nigeria-reserves</code></td><td>-</td><td>none</td><td>Field reserves</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
 <tr><td><code>nigeria-licensing</code></td><td>-</td><td>none</td><td>Oil mining leases, prospecting licences, block boundaries</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
 <tr><td><code>nigeria-fiscal-terms</code></td><td>-</td><td>none</td><td>Contract PSC terms, royalty and tax parameters</td><td>-</td><td>-</td><td>-</td><td>gap; built-in PSC parameters are uncited</td></tr>
 </tbody>
 </table>
 </div>
 <p class="caption">Table 1. Nigeria source families. "Candidate" means the route is taken from the client code and is not
-confirmed by publisher documentation; "-" means no source is identified, so the attribute does not apply.</p>
+confirmed by publisher documentation; "-" means no client route is identified, so the attribute does not apply.</p>
 
 <h2>2. Rules the register enforces</h2>
 <ul>
@@ -85,11 +101,13 @@ confirmed by publisher documentation; "-" means no source is identified, so the 
 cadence are kept as separate fields.</p>
 
 <h2>4. Path into FDAS</h2>
-<p>The integration follows <code>docs/modules/fdas/country-adapter-checklist.md</code> (#713, #715) and does not define a new
-economics schema. FDAS entry requires verified monthly field production, field metadata and established rights. None of
-the three exists for Nigeria.</p>
+<p>The integration follows the <a href="../../modules/fdas/country-adapter-checklist.md">country adapter checklist</a> (#713, #715) and does not define a new
+economics schema. FDAS entry requires verified monthly field production, field metadata and established rights. The reviewed sources do not meet those requirements.
+Only after those checks should a unified field-month frame enter
+<a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"><code>to_fdas_production</code></a>.
+Use the existing <code>FDAS_PRODUCTION_COLUMNS</code> and preserve missing volumes.</p>
 <ol>
-<li>Publisher review of NUPRC and EITI: licence, cadence, newest period (next revision of this register).</li>
+<li>Confirm client routes, current publications, parser units and reuse terms.</li>
 <li>One bounded capture per source whose rights are established, recorded in the manifest.</li>
 <li>A field-level production source, if one exists. Without it the chain stops at step 2.</li>
 <li>Checklist steps (a) to (f): production adapter, <code>FieldMetaMapping</code>, transform check, refresh job, source-refresh contract, conformance fixture.</li>
@@ -101,14 +119,15 @@ volumes together; filling a missing period with zero. PSC applicability is <code
 
 <h2>5. Caveats on provenance and publication</h2>
 <ul>
-<li>NUPRC reports are PDF files according to the client. Redistribution of the files or of extracted tables is not established; raw files stay out of this public repository until it is.</li>
-<li>EITI figures are lagged; the 18 to 24 month figure is from a code docstring and is not verified.</li>
+<li>The reviewed NUPRC production report is a PDF. Redistribution of the files or of extracted tables is not established; raw files stay out of this public repository until it is.</li>
+<li>Record fiscal year and publication date separately for each EITI release.</li>
 <li>EITI payments are amounts reported by companies and governments. They are not contract terms and do not establish PSC parameters.</li>
 <li>The PSC calculation in <code>analysis/field_economics.py</code> uses parameters without clause-level citations (knowledge pack, section 3). Its results are arithmetic checks only.</li>
 </ul>
 
-<h2>6. What remains open on #919</h2>
-<p>Publisher evidence for licence, cadence, format and newest period; scheduled acquisition; a field-level source; the
-FDAS chain; cited PSC terms. This slice does not close the issue.</p>
+<h2>6. Before collection</h2>
+<p>Verify current index and API addresses, release dates, permitted reuse and table units. Preserve the original
+publication locator and page for every extraction. Check the February report layout before adapting the parser.
+Keep PSC applicability unevaluated until the relevant contract and clauses can be cited.</p>
 </body>
 </html>
