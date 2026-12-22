@@ -53,6 +53,9 @@ from worldenergydata.canada.errors import (
 
 logger = logging.getLogger(__name__)
 
+# Bytes of a download read before deciding whether it is a web page.
+_WEB_PAGE_PREFIX = 1024
+
 
 class AERClient:
     """
@@ -486,19 +489,28 @@ class AERClient:
 
             # Download to a side file so a refused reply leaves any earlier
             # file in place (issue 2340, as the Texas client does in #2339).
+            # The web-page check reads a prefix gathered across chunks, so a
+            # small chunk_size cannot split the signature past the check.
             downloaded = 0
+            head = b""
+            head_checked = False
             partial = output_path.with_name(f"{output_path.name}.part")
             with open(partial, "wb") as f:
                 for chunk in response.iter_content(chunk_size=chunk_size):
                     if chunk:
-                        if downloaded == 0:
-                            refuse_web_page(chunk, url)
+                        if not head_checked:
+                            head += chunk[: _WEB_PAGE_PREFIX - len(head)]
+                            if len(head) >= _WEB_PAGE_PREFIX:
+                                refuse_web_page(head, url)
+                                head_checked = True
                         f.write(chunk)
                         downloaded += len(chunk)
                         if total_size > 0:
                             progress = (downloaded / total_size) * 100
                             logger.debug(f"Download progress: {progress:.1f}%")
 
+            if not head_checked:
+                refuse_web_page(head, url)
             if downloaded == 0:
                 raise ValueError(f"{url} returned an empty file")
             partial.replace(output_path)

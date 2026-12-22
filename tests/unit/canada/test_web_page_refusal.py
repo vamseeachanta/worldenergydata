@@ -99,6 +99,35 @@ def test_aer_download_refuses_web_page(aer_client, monkeypatch, tmp_path):
     assert list(tmp_path.glob("*.part")) == []
 
 
+@pytest.mark.parametrize("chunk_size", [1, 3, 16])
+def test_aer_download_refuses_web_page_split_across_chunks(
+    aer_client, monkeypatch, tmp_path, chunk_size
+):
+    # A small chunk_size must not split the HTML signature past the check.
+    output = tmp_path / "wells.csv"
+    output.write_bytes(CSV_FILE)
+    _stub_aer(monkeypatch, aer_client, HTML_PAGE)
+
+    with pytest.raises(CanadaAERError, match="HTML page"):
+        aer_client.download_file(
+            "https://example.org/x", output, use_cache=False, chunk_size=chunk_size
+        )
+
+    assert output.read_bytes() == CSV_FILE
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_aer_download_keeps_csv_in_small_chunks(aer_client, monkeypatch, tmp_path):
+    output = tmp_path / "wells.csv"
+    _stub_aer(monkeypatch, aer_client, CSV_FILE)
+
+    aer_client.download_file(
+        "https://example.org/x", output, use_cache=False, chunk_size=1
+    )
+
+    assert output.read_bytes() == CSV_FILE
+
+
 def test_aer_download_keeps_earlier_file(aer_client, monkeypatch, tmp_path):
     output = tmp_path / "wells.csv"
     output.write_bytes(CSV_FILE)
