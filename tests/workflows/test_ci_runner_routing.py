@@ -147,8 +147,14 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
         }, "Unsupported workflow trigger requires a routing policy review"
         for job_id, job in workflow["jobs"].items():
             if "uses" in job:
-                assert job["uses"] == "./.github/workflows/domain-matrix.yml"
-                assert (WORKFLOWS / "domain-matrix.yml").is_file()
+                # pr-retarget.yml calls the two PR gates (batch c146).
+                called = {
+                    "ci.yml": {"domain-matrix.yml"},
+                    "pr-retarget.yml": {"ci.yml", "pr-validation.yml"},
+                }[path.name]
+                target = job["uses"].removeprefix("./.github/workflows/")
+                assert target in called, (path.name, job_id)
+                assert (WORKFLOWS / target).is_file()
                 continue
             if path.name == "release.yml" and job_id in {
                 "publish-testpypi",
@@ -172,14 +178,22 @@ def test_every_job_routes_trusted_events_and_isolates_forks(
                     job["runs-on"]
                 ), "Trusted runners require self-hosted Linux"
                 continue
-            if event not in events and "workflow_call" not in events:
+            # pr-retarget.yml (a pull_request workflow) is the only caller of
+            # ci.yml and pr-validation.yml, so a call adds no new event there.
+            pr_called = path.name in {"ci.yml", "pr-validation.yml"}
+            if event not in events and ("workflow_call" not in events or pr_called):
                 continue
             if event == "schedule" and "workflow_call" in events:
                 # This reusable workflow only accepts pool jobs from trusted pushes.
                 assert runner_labels(job["runs-on"], context) == "ubuntu-latest"
                 continue
             if job["runs-on"] == "ubuntu-latest":
-                assert set(events) == {"pull_request"}, (path.name, job_id)
+                # pr-validation.yml is also called, but only by pr-retarget.yml
+                # on a pull_request event (batch c146).
+                assert set(events) in (
+                    {"pull_request"},
+                    {"pull_request", "workflow_call"},
+                ), (path.name, job_id)
                 continue
             labels = runner_labels(job["runs-on"], context)
             if (
@@ -220,6 +234,7 @@ def test_no_repository_variable_can_move_pr_jobs_to_the_pool(event):
         "brand-guard.yml",
         "ci.yml",
         "domain-matrix.yml",
+        "pr-retarget.yml",
         "pr-validation.yml",
         "wheel-ownership.yml",
     }
@@ -318,12 +333,13 @@ def test_workflow_tokens_default_to_read_only(name):
         }
 
 
-def test_pr_title_has_only_read_access_to_pull_requests():
+def test_pr_validation_reads_no_pull_request_data():
+    """The title job (batch c146: removed) was the only reader of PR data."""
     workflow = load_workflow("pr-validation.yml")
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["jobs"]["pr-title"]["permissions"] == {"pull-requests": "read"}
+    assert "pr-title" not in workflow["jobs"]
     assert all(
-        job.get("permissions", {}).get("pull-requests") != "write"
+        "pull-requests" not in job.get("permissions", {})
         for job in workflow["jobs"].values()
     )
 

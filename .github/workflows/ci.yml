@@ -17,20 +17,17 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    # Retargets and title/body edits all run the full gate on every attempt.
-    types: [opened, synchronize, reopened, edited]
+    # Title and body edits do not run CI (batch c146, 22 Dec 2026). A
+    # base-branch change reruns this workflow through pr-retarget.yml.
+    types: [opened, synchronize, reopened]
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  # Even a full rerun of an older metadata edit must leave current code checks running.
+  # A newer pull request run cancels the older one; pushes and dispatches never share a group.
   group: >-
-    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
-    !(github.event.action == 'edited' && github.event.changes.base == null &&
-    (github.event.changes.title != null || github.event.changes.body != null)) && github.ref || github.run_id }}
-  cancel-in-progress: >-
-    ${{ github.event_name == 'pull_request' &&
-    !(github.event.action == 'edited' && github.event.changes.base == null &&
-    (github.event.changes.title != null || github.event.changes.body != null)) }}
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

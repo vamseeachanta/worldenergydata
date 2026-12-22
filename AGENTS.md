@@ -1,7 +1,7 @@
 ---
 purpose: Public energy data library and CLI — BSEE, EIA, SODIR, UKCS, cost, economics, safety
 entry_points: [src/worldenergydata/cli/, packages/]
-test_command: "bash scripts/test_changed.sh"
+test_command: "bash scripts/ci/fast_check.sh"
 depends_on: [assetutilities]
 maturity: beta
 ---
@@ -20,7 +20,7 @@ Every value carries its source and retrieval date; nothing is invented to fill a
 1. Take the highest-priority open issue labelled `agent-ready` (`priority:high`, then medium, then low)
    that no open PR and no `pump/*` or `desk/*` branch references. Issues labelled `mcp-candidate` count too.
 2. One issue per PR. Say `Closes #N` only when every acceptance item is met; otherwise `Refs #N`.
-3. Write the test first; run `bash scripts/test_changed.sh` (see How to test).
+3. Write the test first; run `bash scripts/ci/fast_check.sh` (see How to test).
 4. Never merge, never force-push, never close an owner-decision issue. Stop and comment on the issue
    if the work needs credentials, paid data, a new install or an owner decision.
 
@@ -28,10 +28,12 @@ Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds on
 
 ## How to test
 
-Run `bash scripts/test_changed.sh` before pushing (the PR gate's own selection for your branch, `pytest -n auto`);
-never run the whole suite in a job. Main and the nightly run cover the rest (`--all` runs it locally).
+Run `bash scripts/ci/fast_check.sh` before pushing: Black and isort on your changed files at the versions CI pins,
+then `scripts/test_changed.sh` (the PR gate's own selection for your branch, `pytest -n auto`);
+never run the whole suite in a job. Main and the nightly run cover the rest (`bash scripts/test_changed.sh --all` runs it locally).
 Mark a test over 1 s `slow`, over 5 s `nightly_only`, and one that calls an outside host `network`.
-Never skip or weaken a check to save time.
+Never skip or weaken a check to save time. A test already red on main goes in `scripts/ci/quarantine.txt`
+with `# issue #N` for its fix (see `scripts/ci/check_quarantine.py`); the fix PR removes the line.
 
 ## Layout
 

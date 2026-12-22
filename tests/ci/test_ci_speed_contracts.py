@@ -1,5 +1,6 @@
 """Contracts for the PR-speed changes (batch c132): lint targets, the domain
-venv cache, shard overlap, shallow checkouts and the PR title limit."""
+venv cache, shard overlap and shallow checkouts. The PR title limit
+went with the title check (batch c146)."""
 
 from __future__ import annotations
 
@@ -352,23 +353,6 @@ def test_sensitive_files_job_also_reports_large_files():
     large = next(s for s in steps if s.get("name") == "Check for large files")
     assert "::warning::" in large["run"] and "exit 1" not in large["run"]
     assert "HEAD^1 HEAD" in large["run"]
-
-
-# ----------------------------------------------------------- PR title limit --
-
-
-@pytest.mark.parametrize("length,ok", [(1, True), (100, True), (101, False)])
-def test_pr_title_subject_limit_is_100(length, ok):
-    steps = _workflow("pr-validation.yml")["jobs"]["pr-title"]["steps"]
-    action = steps[0]["with"]["subjectPattern"]
-    assert (re.fullmatch(action, "s" * length) is not None) is ok
-    fork = re.search(r"pattern='([^']+)'", steps[1]["run"])[1]
-    title = "feat: " + "s" * length
-    result = subprocess.run(
-        ["bash", "-c", f"pattern='{fork}'; [[ \"$TITLE\" =~ $pattern ]]"],
-        env={"TITLE": title},
-    )
-    assert (result.returncode == 0) is ok
 
 
 # ------------------------------------------------- no test runs in 2 shards --
