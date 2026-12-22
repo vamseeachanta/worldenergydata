@@ -88,6 +88,14 @@ dependencies = [
     "psutil>=7.2.1,<8.0",
 ]
 
+[project.optional-dependencies]
+# Frame-level schema checks at the BSEE loader boundary (#2598). pandera is MIT,
+# https://github.com/pandera-dev/pandera; pre-1.0, so the major is pinned.
+validate = ["pandera>=0.24,<1"]
+# Run the shipped bsee/sql queries without a Postgres server (#2597). DuckDB is
+# MIT, https://github.com/duckdb/duckdb; it releases often, so the major is capped.
+sql = ["duckdb>=1.1,<3"]
+
 [project.urls]
 "Homepage" = "https://github.com/vamseeachanta/worldenergydata"
 "Bug Tracker" = "https://github.com/vamseeachanta/worldenergydata/issues"
