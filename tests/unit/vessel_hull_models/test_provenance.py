@@ -136,7 +136,9 @@ def test_decision_per_file_follows_the_terms_found() -> None:
     assert all(r["licence_checked"].startswith("2026-12-21") for r in rows)
     for r in rows:
         if r["decision"] == "LINK":
-            assert r["source_url"].startswith("https://www.orcina.com/wp-content/uploads/")
+            assert r["source_url"].startswith(
+                "https://www.orcina.com/wp-content/uploads/"
+            )
             assert "orcina.com" in r["licence_checked"]
         else:
             assert r["source_url"] == ""
@@ -145,7 +147,12 @@ def test_decision_per_file_follows_the_terms_found() -> None:
         for r in rows
         if r["kind"] == "png" and r["decision"] == "REMOVE"
     }
-    assert removed_previews == {"Body_1.png", "Body_2.png", "barge.png", "simple_semisub.png"}
+    assert removed_previews == {
+        "Body_1.png",
+        "Body_2.png",
+        "barge.png",
+        "simple_semisub.png",
+    }
 
 
 def test_no_listed_file_is_committed_any_more() -> None:
@@ -183,9 +190,7 @@ def test_rows_of_removed_files_stay_and_fetched_copies_are_not_reread(
         "marine_components/a.obj,obj,https://example.org/a.zip,,a.gdf,,gdf>obj,,,\n",
         encoding="utf-8",
     )
-    (root / REGISTER).write_text(
-        to_csv(build_rows(root, manifest)), encoding="utf-8"
-    )
+    (root / REGISTER).write_text(to_csv(build_rows(root, manifest)), encoding="utf-8")
     a.write_text("# fetched\n", encoding="utf-8")
     (row,) = build_rows(root, manifest)
     assert row["decision"] == "LINK"

@@ -37,10 +37,22 @@ def _manifest(tmp_path: Path) -> Path:
     work.mkdir()
     with zipfile.ZipFile(zpath) as zf:
         gdf, member_sha = of._member(zf, "L01 Vessel mesh.gdf", work)
-    base = "hulls/converted_gdf/data/orcaflex_examples/L_diffraction/L01 Default vessel/"
+    base = (
+        "hulls/converted_gdf/data/orcaflex_examples/L_diffraction/L01 Default vessel/"
+    )
     entries = [
-        of.Entry(base + "L01 Vessel mesh." + kind, kind, URL, "", "L01 Vessel mesh.gdf",
-                 member_sha, method, of.sha256(of._convert(gdf, work, method)), "", "")
+        of.Entry(
+            base + "L01 Vessel mesh." + kind,
+            kind,
+            URL,
+            "",
+            "L01 Vessel mesh.gdf",
+            member_sha,
+            method,
+            of.sha256(of._convert(gdf, work, method)),
+            "",
+            "",
+        )
         for kind, method in (("obj", "gdf>obj"), ("msh", "gdf>obj>msh"))
     ]
     path = tmp_path / "manifest.csv"
@@ -55,8 +67,14 @@ def _no_download(url: str, cache: Path) -> Path:
 def test_fetch_rebuilds_and_checks_each_file(tmp_path: Path) -> None:
     manifest = _manifest(tmp_path)
     dest = tmp_path / "dest"
-    out = of.fetch(dest, manifest, tmp_path / "cache", previews=False,
-                   download_fn=_no_download, log=lambda _m: None)
+    out = of.fetch(
+        dest,
+        manifest,
+        tmp_path / "cache",
+        previews=False,
+        download_fn=_no_download,
+        log=lambda _m: None,
+    )
     assert sorted(p.suffix for p in out) == [".msh", ".obj"]
     for e in of.load_manifest(manifest):
         assert of.sha256((dest / e.path).read_bytes()) == e.sha256
@@ -66,8 +84,14 @@ def test_fetch_stops_when_orcina_changed_the_source(tmp_path: Path) -> None:
     manifest = _manifest(tmp_path)
     _archive(tmp_path, GDF.replace("1 1 -1", "1 2 -1"))
     with pytest.raises(of.FetchError, match="changed"):
-        of.fetch(tmp_path / "dest", manifest, tmp_path / "cache", previews=False,
-                 download_fn=_no_download, log=lambda _m: None)
+        of.fetch(
+            tmp_path / "dest",
+            manifest,
+            tmp_path / "cache",
+            previews=False,
+            download_fn=_no_download,
+            log=lambda _m: None,
+        )
     assert not (tmp_path / "dest").exists()
 
 
@@ -77,8 +101,14 @@ def test_fetch_stops_when_the_rebuilt_file_differs(tmp_path: Path) -> None:
     rows[0]["sha256"] = "0" * 64
     manifest.write_text(of.to_csv(of.Entry(**r) for r in rows), encoding="utf-8")
     with pytest.raises(of.FetchError, match="does not match the manifest"):
-        of.fetch(tmp_path / "dest", manifest, tmp_path / "cache", previews=False,
-                 download_fn=_no_download, log=lambda _m: None)
+        of.fetch(
+            tmp_path / "dest",
+            manifest,
+            tmp_path / "cache",
+            previews=False,
+            download_fn=_no_download,
+            log=lambda _m: None,
+        )
 
 
 def test_main_reports_a_failed_check(tmp_path: Path, monkeypatch, capsys) -> None:

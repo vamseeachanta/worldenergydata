@@ -330,12 +330,14 @@ def test_builder_repins_the_inventory_digest(bundle, tmp_path):
     inventory = tmp_path / "INVENTORY.md"
     inventory.write_bytes(b"# Inventory\r\nline\r\n")
     refreshed = ce.refresh_inventory_digest(bundle, inventory)
-    assert refreshed["hull_review"]["inventory_sha256"] == hashlib.sha256(
-        b"# Inventory\nline\n"
-    ).hexdigest()
-    assert bundle["hull_review"]["inventory_sha256"] != refreshed["hull_review"][
-        "inventory_sha256"
-    ]
+    assert (
+        refreshed["hull_review"]["inventory_sha256"]
+        == hashlib.sha256(b"# Inventory\nline\n").hexdigest()
+    )
+    assert (
+        bundle["hull_review"]["inventory_sha256"]
+        != refreshed["hull_review"]["inventory_sha256"]
+    )
     source = tmp_path / "bundle.json"
     source.write_text(json.dumps(bundle), encoding="utf-8")
     ce.main([str(source), str(tmp_path / "out"), "--hull-inventory", str(inventory)])
