@@ -21,6 +21,14 @@ on:
         value: ${{ jobs.early.outputs.plan0 }}
       plan1:
         value: ${{ jobs.early.outputs.plan1 }}
+      plan2:
+        value: ${{ jobs.early.outputs.plan2 }}
+      plan3:
+        value: ${{ jobs.early.outputs.plan3 }}
+      plan4:
+        value: ${{ jobs.early.outputs.plan4 }}
+      plan5:
+        value: ${{ jobs.early.outputs.plan5 }}
       remaining:
         value: ${{ jobs.discover.outputs.remaining }}
       matrix-size:
@@ -54,7 +62,15 @@ on:
         required: false
         default: "uv run --with pytest-xdist pytest"
       early-domains:
-        description: "Start the first two entries of a deterministic include-only matrix immediately."
+        description: "Start the first six entries of a deterministic include-only matrix immediately."
+        type: boolean
+        default: false
+      venv-cache:
+        description: >-
+          Restore the resolved .venv (with bytecode) keyed on uv.lock, the build
+          configuration and the source package layout; on a hit, install-cmd runs
+          as a no-op frozen check with --no-install-workspace --inexact. Only for a
+          `uv sync` install-cmd.
         type: boolean
         default: false
       max-parallel:
@@ -97,7 +113,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 0 # need the base commit to diff changed files
+          # Pull requests fetch only the base commit (see Select domain matrix).
+          # Pushes and dispatches keep full history for their fallback diff bases.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
 
       - &setup-selector
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -225,8 +243,17 @@ jobs:
           # every repo's selector classifies as core -> scope=full.
           set -o pipefail
           if [ -n "$BASE_SHA" ]; then
-            # --- PRIMARY (pull_request): unchanged from the original behavior ---
-            git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$RUNNER_TEMP/changed-files.txt"
+            # --- PRIMARY (pull_request) ---
+            # The checkout is the merge commit at depth 1. BASE_SHA is normally an
+            # ancestor of it, so the two-dot diff equals the original three-dot
+            # diff; if the merge ref is older than BASE_SHA it lists more files,
+            # never fewer. A full-history checkout keeps the three-dot form.
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch --no-tags --quiet --depth=1 origin "$BASE_SHA"
+              git diff --no-renames --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-files.txt"
+            else
+              git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$RUNNER_TEMP/changed-files.txt"
+            fi
           else
             echo "::notice::PR base SHA empty (non-PR event) — using fallback diff"
             DIFF_BASE=""
@@ -265,6 +292,8 @@ jobs:
         id: partition
         env:
           EARLY: ${{ inputs.early-domains }}
+          # Must equal the number of `early` matrix slots.
+          EARLY_SLOTS: "6"
           SLOT: ${{ matrix.slot }}
           MATRIX: ${{ steps.sel.outputs.matrix }}
           LIMIT: ${{ inputs.max-parallel }}
@@ -278,17 +307,18 @@ jobs:
           matrix = json.loads(raw)
           slot = os.environ["SLOT"]
           limit = int(os.environ["LIMIT"])
+          slots = int(os.environ["EARLY_SLOTS"])
           if os.environ["EARLY"] == "true":
-              if set(matrix) != {"include"} or not matrix["include"] or limit < 3:
-                  raise SystemExit("Early start requires a nonempty include list and at least three slots")
+              if set(matrix) != {"include"} or not matrix["include"] or limit <= slots:
+                  raise SystemExit("Early start requires a nonempty include list and a parallel limit above the early slots")
               # Check both workers saw exactly the same ordered selection as discovery.
               # Each matrix job writes a distinct output, even on a smoke-only PR.
               print(f"plan{slot}={hashlib.sha256(raw.encode()).hexdigest()}")
               entries = matrix["include"]
               if slot and int(slot) < len(entries):
                   print("entry=" + json.dumps(entries[int(slot)]))
-              matrix = {"include": entries[2:]}
-              limit -= 2
+              matrix = {"include": entries[slots:]}
+              limit -= slots
           print("matrix=" + json.dumps(matrix))
           print("remaining=" + ("true" if matrix["include"] else "false"))
           print(f"parallel={limit}")
@@ -349,17 +379,64 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Restore the resolved test environment, bytecode included. Most of a
+      # cold install is uv rebuilding the editable workspace members (their
+      # build inputs carry fresh ctimes in every checkout), and most of a cold
+      # pytest start is compiling third-party bytecode in every worker. The
+      # key covers what an editable install records: the lockfile, uv and
+      # build configuration, every pyproject/setup file, the top-level source
+      # package names (setuptools' editable finder maps those) and the exact
+      # interpreter. Any change misses and installs as before.
+      - &venv-key
+        name: Key the test environment
+        id: venv-key
+        if: inputs.venv-cache && runner.environment != 'self-hosted' && (matrix.name != '' || steps.partition.outputs.entry != '')
+        env:
+          UV_PYTHON: "3.12"
+          INSTALL_CMD: ${{ inputs.install-cmd }}
+        run: |
+          set -euo pipefail
+          python=$(uv python find "$UV_PYTHON")
+          version=$("$python" -c 'import sys; print(sys.version.split()[0])')
+          inputs=$(
+            {
+              printf 'python %s %s\n' "$python" "$version"
+              # The compile flag changes only bytecode, never the package set.
+              printf 'install %s\n' "${INSTALL_CMD/ --no-compile-bytecode/}"
+              git ls-files -s -- uv.lock uv.toml ':(glob)**/pyproject.toml' \
+                ':(glob)**/setup.py' ':(glob)**/setup.cfg' ':(glob)**/MANIFEST.in'
+              git ls-files -- src/worldenergydata ':(glob)packages/*/src/worldenergydata/**' \
+                | sed -nE 's#^((packages/[^/]+/)?src/worldenergydata/[^/]+)(/.*)?$#layout \1#p' \
+                | sort -u
+            } | sha256sum | cut -c1-32
+          )
+          echo "key=domain-venv-v1-${RUNNER_OS}-${RUNNER_ARCH}-py${version}-${inputs}" >> "$GITHUB_OUTPUT"
+
+      - &venv-restore
+        name: Restore the test environment
+        id: venv
+        if: steps.venv-key.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .venv
+          key: ${{ steps.venv-key.outputs.key }}
+
       # Most of the test environment is unused by a single PR shard. Keep
       # uv.toml's full compilation on pushes and in the nightly suite.
       - &install
         name: Install dependencies
+        id: install
         if: matrix.name != '' || steps.partition.outputs.entry != ''
         env:
           UV_PYTHON: "3.12"
           # uv also uses this pool to start Python bytecode workers. Match
           # xdist's per-job cap so concurrent jobs share the runner.
           UV_CONCURRENT_INSTALLS: "4"
-        run: ${{ inputs.install-cmd }}
+        # On a restored environment the editable members are already installed
+        # for this exact layout; the frozen sync checks the third-party set only.
+        run: >-
+          ${{ inputs.install-cmd }}${{ steps.venv.outputs.cache-hit == 'true'
+          && ' --no-install-workspace --inexact' || '' }}
 
       - &precompile
         name: Precompile dependencies with Python 3.12 invalid escapes
@@ -475,8 +552,25 @@ jobs:
           path: test-results-*.xml
           if-no-files-found: ignore
 
+      # One job per run saves a missed environment, after the tests so the
+      # imported modules' bytecode goes with it: the first shard of a push
+      # (main's cache serves every pull request) or PR slot 0 (that PR's reruns).
+      - &venv-save
+        name: Save the test environment
+        if: >-
+          !cancelled() && steps.install.outcome == 'success' &&
+          steps.venv-key.outputs.key != '' && steps.venv.outputs.cache-hit != 'true' &&
+          (format('{0}', matrix.slot) == '0' ||
+          (github.event_name == 'push' && strategy.job-index == 0))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .venv
+          key: ${{ steps.venv-key.outputs.key }}
+
   # Run the identical selector on the same merge SHA without waiting for a
-  # job handoff. Slot 1 stops before setup when the PR only needs smoke tests.
+  # job handoff. Six slots start the first six shards at once, which covers
+  # most pull requests; a slot without a shard stops before setup. Only shards
+  # beyond the sixth wait for discovery.
   early:
     name: PR domain slot ${{ matrix.slot }}
     if: inputs.early-domains
@@ -485,10 +579,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slot: [0, 1]
+        slot: [0, 1, 2, 3, 4, 5]
     outputs:
       plan0: ${{ steps.partition.outputs.plan0 }}
       plan1: ${{ steps.partition.outputs.plan1 }}
+      plan2: ${{ steps.partition.outputs.plan2 }}
+      plan3: ${{ steps.partition.outputs.plan3 }}
+      plan4: ${{ steps.partition.outputs.plan4 }}
+      plan5: ${{ steps.partition.outputs.plan5 }}
     steps:
       - *checkout-history
       - *setup-selector
@@ -497,7 +595,10 @@ jobs:
       - *uv
       - *managed
       - *system
+      - *venv-key
+      - *venv-restore
       - *install
       - *precompile
       - *tests
       - *upload
+      - *venv-save

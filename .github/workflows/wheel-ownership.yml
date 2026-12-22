@@ -2,6 +2,19 @@ name: Wheel ownership
 
 on:
   pull_request:
+    # Wheels are built from these paths only; other changes cannot alter them.
+    paths:
+      - 'src/**'
+      - 'packages/**'
+      - 'pyproject.toml'
+      - 'setup.py'
+      - 'setup.cfg'
+      - 'MANIFEST.in'
+      - 'uv.lock'
+      - 'uv.toml'
+      - 'scripts/ci/check_wheel_*.py'
+      - 'tests/unit/packaging/**'
+      - '.github/workflows/wheel-ownership.yml'
   workflow_dispatch:
 
 permissions:

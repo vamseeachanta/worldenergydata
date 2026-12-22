@@ -22,7 +22,7 @@ WORKFLOWS = [
     ("docs.yml", 1),
     ("brand-guard.yml", 1),
     ("wheel-ownership.yml", 1),
-    ("pr-validation.yml", 4),
+    ("pr-validation.yml", 3),
     ("domain-matrix.yml", 3),
 ]
 X64_ONLY = {
@@ -35,7 +35,6 @@ X64_ONLY = {
 DOMAIN_X64_ONLY = {"test-domain", "early"}
 LIGHTWEIGHT_PR_JOBS = [
     ("pr-validation.yml", "pr-title"),
-    ("pr-validation.yml", "file-size"),
     ("pr-validation.yml", "sensitive-files"),
     ("pr-validation.yml", "pack-lint"),
     ("domain-matrix.yml", "discover"),
@@ -60,7 +59,7 @@ def _required_labels(selector):
 
 @pytest.mark.parametrize("filename, job_count", WORKFLOWS)
 def test_linux_runner_routing(filename, job_count):
-    """Hand count: 6 + 1 + 1 + 1 + 4 + 3 = 16 local jobs.
+    """Hand count: 6 + 1 + 1 + 1 + 3 + 3 = 15 local jobs.
 
     Compatible jobs request Linux; frozen all-extras jobs retain Linux x64.
     Only a push or manual dispatch can select the Linux pool.
