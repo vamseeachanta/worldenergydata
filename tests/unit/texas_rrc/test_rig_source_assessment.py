@@ -22,6 +22,24 @@ PAGE = FOLDER / "rig-source-assessment.html"
 
 DISPOSITIONS = {"unqualified", "qualified_for_contractor_only", "qualified"}
 FIELD_STATUS = {"absent", "present_unverified", "present_verified"}
+# Written here from the Completion Data Subscriptions manual (revised
+# 2017-11-01), not read from the record: G-1 Data (PDF page 9) and W-2 Data
+# (PDF page 13) list DRILLING_CONTRACTOR_NM. The permit master (OGA049M) has
+# no contractor field. A record naming any other field fails.
+PERMITTED_CONTRACTOR_FIELDS = {
+    "drilling_permits": {},
+    "completion_data": {
+        "G-1": "DRILLING_CONTRACTOR_NM",
+        "W-2": "DRILLING_CONTRACTOR_NM",
+    },
+}
+# Operator fields each layout defines; the record must list them so none can
+# pass as the contractor. OPERATOR_NO is the filing operator (Packet Data,
+# PDF page 5); FRMR_OPERATOR_NAME is on PDF page 6.
+REQUIRED_OPERATOR_FIELDS = {
+    "drilling_permits": {"DA-OPERATOR-NUMBER", "DA-OPERATOR-NAME"},
+    "completion_data": {"OPERATOR_NO", "FRMR_OPERATOR_NAME"},
+}
 CATALOG = (
     ROOT
     / "packages/worldenergydata-texas_rrc/src/worldenergydata/texas_rrc/data"
@@ -67,9 +85,54 @@ def check(record: dict) -> None:
         )
         if s["disposition"] != expected:
             raise ValueError(f"{s['source_family']}: disposition must be {expected}")
-        for name in s.get("operator_fields", []):
-            if name in s["contractor"]["native_fields"]:
+        family = s["source_family"]
+        if family not in PERMITTED_CONTRACTOR_FIELDS:
+            raise ValueError(f"no permitted contractor fields known for {family}")
+        operators = set(s.get("operator_fields", []))
+        missing = REQUIRED_OPERATOR_FIELDS[family] - operators
+        if missing:
+            raise ValueError(f"{family}: operator fields not recorded: {sorted(missing)}")
+        for name in s["contractor"]["native_fields"]:
+            if name in operators:
                 raise ValueError("an operator field is not a contractor field")
+        permitted = PERMITTED_CONTRACTOR_FIELDS[family]
+        per_table = {
+            table: entry["field"]
+            for table, entry in s["contractor"].get("per_table", {}).items()
+        }
+        if s["contractor"]["status"] == "absent":
+            per_table_expected: dict = {}
+        else:
+            per_table_expected = permitted
+        if per_table != per_table_expected:
+            raise ValueError(
+                f"{family}: contractor fields {per_table} are not the layout's "
+                f"{per_table_expected}"
+            )
+        if set(s["contractor"]["native_fields"]) != set(per_table.values()):
+            raise ValueError(f"{family}: native_fields differ from per_table")
+
+
+def check_page(page: str, record: dict) -> None:
+    """Raise ValueError when the HTML contractor cell differs from the layout."""
+    page = html.unescape(page)
+    for s in record["sources"]:
+        family = s["source_family"]
+        permitted = PERMITTED_CONTRACTOR_FIELDS.get(family, {})
+        cell = re.search(
+            rf'<span class="contractor-fields" data-source="{family}">(.*?)</span>',
+            page,
+            re.S,
+        )
+        if not permitted:
+            if cell:
+                raise ValueError(f"{family}: page names a contractor field")
+            continue
+        if cell is None:
+            raise ValueError(f"{family}: page has no contractor field cell")
+        shown = dict(re.findall(r"([A-Z]-\d+) <code>([A-Z0-9_\-]+)</code>", cell[1]))
+        if shown != permitted:
+            raise ValueError(f"{family}: page shows {shown}, layout has {permitted}")
 
 
 @pytest.fixture(scope="module")
@@ -134,7 +197,34 @@ def test_operator_cannot_stand_in_for_contractor(record):
         check(broken)
 
 
+@pytest.mark.parametrize("keep_operator_list", [True, False])
+def test_filing_operator_cannot_replace_contractor(record, keep_operator_list):
+    """Review round 2, point 5: OPERATOR_NO swapped in for the contractor."""
+    text = json.dumps(record).replace("DRILLING_CONTRACTOR_NM", "OPERATOR_NO")
+    broken = json.loads(text)
+    if not keep_operator_list:
+        for s in broken["sources"]:
+            s["operator_fields"] = list(REQUIRED_OPERATOR_FIELDS[s["source_family"]])
+    with pytest.raises(ValueError):
+        check(broken)
+    page = PAGE.read_text(encoding="utf-8").replace(
+        "DRILLING_CONTRACTOR_NM", "OPERATOR_NO"
+    )
+    with pytest.raises(ValueError, match="layout has"):
+        check_page(page, record)
+
+
+def test_completion_operator_fields_are_recorded(record):
+    completion = {s["source_family"]: s for s in record["sources"]}["completion_data"]
+    assert {"OPERATOR_NO", "FRMR_OPERATOR_NAME"} <= set(completion["operator_fields"])
+    broken = copy.deepcopy(record)
+    broken["sources"][1]["operator_fields"] = []
+    with pytest.raises(ValueError, match="operator fields not recorded"):
+        check(broken)
+
+
 def test_html_matches_record(record):
+    check_page(PAGE.read_text(encoding="utf-8"), record)
     page = html.unescape(PAGE.read_text(encoding="utf-8"))
     assert f'<span id="conclusion">{record["conclusion"]}</span>' in page
     for s in record["sources"]:

@@ -69,9 +69,14 @@
         "status": "present_unverified",
         "native_fields": ["DRILLING_CONTRACTOR_NM"],
         "type": "String (free text)",
-        "evidence": "G-1 Data table (printed page 7, PDF page 9) and W-2 Data table (printed page 11, PDF page 13) both list DRILLING_CONTRACTOR_NM, type String, no definition given."
+        "evidence": "G-1 Data table (printed page 7, PDF page 9) and W-2 Data table (printed page 11, PDF page 13) both list DRILLING_CONTRACTOR_NM, type String, no definition given.",
+        "per_table": {
+          "G-1": {"field": "DRILLING_CONTRACTOR_NM", "pdf_page": 9},
+          "W-2": {"field": "DRILLING_CONTRACTOR_NM", "pdf_page": 13}
+        }
       },
-      "operator_fields": [],
+      "operator_fields": ["OPERATOR_NO", "FRMR_OPERATOR_NAME", "OPERATOR_NAME"],
+      "operator_field_evidence": "Packet Data: OPERATOR_NO, 6 digit, defined as the filing operator (PDF page 5); FRMR_OPERATOR_NAME, String (PDF page 6). P-4 Gas and Oil Gatherer tables: OPERATOR_NAME and OPERATOR_NO name the gatherer or purchaser (PDF pages 18 and 19). None of these is the drilling contractor.",
       "rights": "Public RRC data set; reuse terms not recorded in this assessment. No raw bytes are committed.",
       "freshness": "Data refreshed nightly per the RRC page; layout manual revised 2017-11-01.",
       "disposition": "qualified_for_contractor_only"
