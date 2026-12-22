@@ -221,6 +221,14 @@ a total depth date, with 365.25 days per year. The underlying tables give
 [attributes at all depths](output/bore_attributes_all_depths.csv),
 [fracturing](output/fracturing_by_band.csv) and [timing](output/timing_by_band.csv).
 
+The [appendix evidence](output/appendix_evidence.csv) names the file, row,
+column and value behind three readings: the Part 2 comparison (203 of 246
+spuds of 2021 to 2025 at 500 m of water or more, against 369 of 1,584 in 2005
+to 2009, from the r12 map table), the 3,043 of 3,216 first-approved bores with
+a completion report, and the median 0.10 years (35 days) from total depth to
+the completion status date. `appendix_evidence.py` writes it from the
+committed tables, and the run writes it again after a recount.
+
 Table D2 gives [drilled wells and wells with an initial approval by year](output/04_drilled_to_completed.csv).
 The [half decade table](output/appendix_04_drilled_to_completed.csv) retains the
 original 40 cohort cells. Both include wells first drilled in partial 2026.
