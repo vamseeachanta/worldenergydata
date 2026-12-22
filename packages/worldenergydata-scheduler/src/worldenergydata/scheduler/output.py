@@ -7,6 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+# Staging folders for manifest publication. One may remain if its cleanup
+# fails after the manifest is published; it is never payload.
+MANIFEST_STAGING_PREFIX = ".manifest-"
+
 
 def validate_output_dir(value: object) -> None:
     """Reject ambiguous destinations instead of writing into the working directory."""
@@ -43,7 +47,11 @@ def current_output_files(output_dir: Path) -> Iterator[Path]:
     """Iterate live payloads without descending into historical snapshots."""
     for directory, subdirs, filenames in os.walk(output_dir, followlinks=False):
         if Path(directory) == output_dir:
-            subdirs[:] = [name for name in subdirs if name != "runs"]
+            subdirs[:] = [
+                name
+                for name in subdirs
+                if name != "runs" and not name.startswith(MANIFEST_STAGING_PREFIX)
+            ]
         for name in filenames:
             path = Path(directory) / name
             if not path.is_symlink():
@@ -68,7 +76,9 @@ def snapshot_outputs(output_dir: Path) -> Path:
     snapshot = runs / f"{timestamp}-{uuid4().hex}Z"
     snapshot.mkdir()
     for entry in output_dir.iterdir():
-        if entry.name in {"runs", "manifest.json"}:
+        if entry.name in {"runs", "manifest.json"} or entry.name.startswith(
+            MANIFEST_STAGING_PREFIX
+        ):
             continue
         if entry.is_symlink():
             raise ValueError("Snapshot payload must not contain symlinks")

@@ -2,6 +2,7 @@
 
 import json
 import logging
+import shutil
 import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -9,7 +10,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from worldenergydata.scheduler.output import current_output_files
+from worldenergydata.scheduler.output import (
+    MANIFEST_STAGING_PREFIX,
+    current_output_files,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -164,8 +168,29 @@ def write_success_manifest(
     manifest_path = output_dir / "manifest.json"
     # Stage on the destination volume so a short write cannot truncate the
     # previous health record. Let the scheduler record any publication error.
-    with tempfile.TemporaryDirectory(dir=output_dir, prefix=".manifest-") as work:
-        staged = Path(work) / "manifest.json"
+    work = Path(tempfile.mkdtemp(dir=output_dir, prefix=MANIFEST_STAGING_PREFIX))
+    try:
+        staged = work / "manifest.json"
         staged.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         staged.replace(manifest_path)
+    finally:
+        _remove_staging(work, manifest_path)
     logger.info("Wrote %s", manifest_path)
+
+
+def _remove_staging(work: Path, manifest_path: Path) -> None:
+    """Remove the staging folder; a leftover never changes the run result.
+
+    Once the manifest is replaced, live health already reports the new run,
+    so a cleanup error here is logged rather than raised (#271). Errors
+    before the replacement still propagate from the caller's ``try``.
+    """
+    try:
+        shutil.rmtree(work)
+    except OSError as exc:
+        logger.warning(
+            "Could not remove manifest staging folder %s beside %s: %s",
+            work.name,
+            manifest_path,
+            exc,
+        )

@@ -462,3 +462,72 @@ def test_manifest_io_failure_does_not_publish_success(root, monkeypatch, destina
     assert "synthetic manifest failure" in result.error_msg
     assert scheduler.status()["jobs"][job.name]["last_result"] == "failure"
     assert live.read_text() == "previous"
+
+
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_cleanup_failure_after_publication_keeps_success(
+    root, monkeypatch, caplog, destination
+):
+    # The staging folder cannot be removed after the manifest is replaced.
+    # Live health already shows the new run, so the result must agree (#271).
+    from worldenergydata.scheduler.jobs import base
+
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = base.shutil.rmtree
+
+    def fail_cleanup(path, *args, **kwargs):
+        path = Path(path)
+        beside_live = path.parent.name == output.name
+        if path.name.startswith(".manifest-") and beside_live == (
+            destination == "live"
+        ):
+            raise OSError("synthetic cleanup failure")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(base.shutil, "rmtree", fail_cleanup)
+    with caplog.at_level("WARNING", logger=base.__name__):
+        result = scheduler.run_once(job.name)
+    assert result.status == "success", result.error_msg
+    assert scheduler.status()["jobs"][job.name]["last_result"] == "success"
+    health = json.loads(live.read_text())
+    assert health["status"] == "success"
+    assert (
+        health["last_success_ts"]
+        == result.end_time.astimezone(timezone.utc).isoformat()
+    )
+    assert "synthetic cleanup failure" in caplog.text
+    # The leftover staging folder is never copied as payload.
+    monkeypatch.setattr(base.shutil, "rmtree", original)
+    second = scheduler.run_once(job.name)
+    assert second.status == "success"
+    latest = max((output / "runs").iterdir())
+    assert not any(
+        p.name.startswith(".manifest-") for p in latest.iterdir() if p.is_dir()
+    )
+
+
+def test_staging_write_failure_before_publication_still_fails(root, monkeypatch):
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = Path.write_text
+
+    def fail_staging(path, *args, **kwargs):
+        if path.parent.name.startswith(".manifest-"):
+            raise OSError("synthetic staging failure")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_staging)
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure"
+    assert "synthetic staging failure" in result.error_msg
+    assert live.read_text() == "previous"
+    assert not [p for p in output.iterdir() if p.name.startswith(".manifest-")]
