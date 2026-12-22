@@ -109,3 +109,15 @@ DONE #2432 | PR #2530 documents 27 IT loads.
 | #768 | [Component links](tests/unit/bsee/pipeline/test_field_component_details.py) |
 
 Outstanding at `53605a4f` — #2340, [#18](docs/data-sources/onshore/texas-rrc/source-catalog.md#full-wellbore-review-18) (implemented here).
+
+## PR conflict review, 21 December 2026
+
+All five PRs were already closed. Their changes are on `main`, so no merge or data change was needed.
+
+| PR | Result | Tests |
+| --- | --- | --- |
+| [#2560](https://github.com/vamseeachanta/worldenergydata/pull/2560) | Skipped. [#2567](https://github.com/vamseeachanta/worldenergydata/pull/2567) included the issue audit and Baker Hughes archive checks. | Skipped (closed) |
+| [#2553](https://github.com/vamseeachanta/worldenergydata/pull/2553) | Skipped. [#2567](https://github.com/vamseeachanta/worldenergydata/pull/2567) included the recent issue audit and Texas wellbore review. | Skipped (closed) |
+| [#2537](https://github.com/vamseeachanta/worldenergydata/pull/2537) | Skipped. [#2567](https://github.com/vamseeachanta/worldenergydata/pull/2567) included the PR and nightly runner changes. | Skipped (closed) |
+| [#2462](https://github.com/vamseeachanta/worldenergydata/pull/2462) | Skipped. [#2530](https://github.com/vamseeachanta/worldenergydata/pull/2530) already covered the campus capacity corrections and tests. | Skipped (closed) |
+| [#2257](https://github.com/vamseeachanta/worldenergydata/pull/2257) | Skipped. [#2567](https://github.com/vamseeachanta/worldenergydata/pull/2567) included the article catalog and offshore support fleet sample. | Skipped (closed) |
