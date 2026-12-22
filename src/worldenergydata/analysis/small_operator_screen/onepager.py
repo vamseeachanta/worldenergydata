@@ -20,9 +20,11 @@ import argparse
 import calendar
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
+from contextlib import ExitStack
 from html import escape
 from pathlib import Path
 from statistics import median
@@ -781,7 +783,19 @@ def render_pdf(html_path: Path, pdf_path: Path, chrome: str | None = None) -> in
     chrome = chrome or find_chrome()
     if chrome is None:
         raise FileNotFoundError("no Chrome or Chromium executable on PATH")
-    with tempfile.TemporaryDirectory() as profile:
+    with ExitStack() as stack:
+        profile = stack.enter_context(tempfile.TemporaryDirectory())
+        env = None
+        # Chrome binds SingletonSocket below TMPDIR. A long runner path can
+        # exceed Linux's 108-byte sockaddr_un.sun_path and abort the browser.
+        # Keep the same private scratch space reachable by a short name for
+        # the lifetime of this print, including Chrome's child processes.
+        socket_name = ".com.google.Chrome.scoped_dir.XXXXXX/SingletonSocket"
+        socket_path = Path(profile).parent / socket_name
+        if len(os.fsencode(socket_path)) >= 108 and Path("/proc/self/fd").is_dir():
+            fd = os.open(profile, os.O_RDONLY | os.O_DIRECTORY)
+            stack.callback(os.close, fd)
+            env = dict(os.environ, TMPDIR=f"/proc/{os.getpid()}/fd/{fd}")
         subprocess.run(
             [
                 chrome,
@@ -794,7 +808,8 @@ def render_pdf(html_path: Path, pdf_path: Path, chrome: str | None = None) -> in
                 html_path.resolve().as_uri(),
             ],
             check=True,
-            capture_output=True,
+            env=env,
+            stdout=subprocess.PIPE,
             timeout=120,
         )
     import pdfplumber

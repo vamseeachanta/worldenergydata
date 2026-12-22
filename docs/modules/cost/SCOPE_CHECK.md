@@ -44,10 +44,12 @@ produces `range: null` and
 If no metric yields a range and at least one metric has equally close competing
 groups, the reason is instead `"ambiguous comparable groups"`.
 
-`examples/cost_check_invented_scope.json` contains an **invented** scope and quote,
-not a bid or an engineering reference. All test benchmark prices and identifiers
-are invented. The demonstration requires a supplied benchmark table; this change
-does not produce or publish benchmark prices.
+The demo uses an **invented** two-well scope and quote. Its grouping labels
+match the deep Green Canyon TLP entry in the [shipped benchmark
+table](../../../reports/cost/unit_cost_benchmarks.csv). Only Shenzi contributes
+to the per-well comparison, so P10, P50 and P90 coincide. The quote falls below
+P10. Treat this as an indicative comparison with one project. The other scope
+elements appear in `unbenchmarked_elements` and the demo applies no escalation.
 
 Input: [scope_check_input.schema.json](scope_check_input.schema.json).
 Success output: [scope_check_output.schema.json](scope_check_output.schema.json).

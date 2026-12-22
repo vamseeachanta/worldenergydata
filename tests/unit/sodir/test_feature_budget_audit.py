@@ -6,6 +6,7 @@ No engineering constant or source access permission is inferred by these tests.
 """
 
 import json
+from hashlib import sha256
 
 import pytest
 import requests
@@ -84,3 +85,54 @@ def test_exact_budget_completes_without_continuation(client, monkeypatch):
     monkeypatch.setattr(client.session, "get", lambda *a, **k: Response())
     assert client.query_entity("fields", max_bytes=len(raw)) == []
     assert client.feature_observations[0]["size_bytes"] == len(raw)
+
+
+@pytest.mark.parametrize("method", ["get_entity_metadata", "query_entity"])
+@pytest.mark.parametrize("current", [b"Open data. No automated collection.", b"", None])
+def test_changed_or_absent_terms_stop_before_data_request(monkeypatch, method, current):
+    policy = fs.FeatureTerms(sha256(b"Open data.").hexdigest(), lambda: current)
+    reader = SodirAPIClient(
+        "https://factmaps.sodir.no/api/rest", max_retries=0, feature_terms=policy
+    )
+    monkeypatch.setattr(
+        reader.session, "get", lambda *a, **k: pytest.fail("unexpected data request")
+    )
+    with pytest.raises(ValueError, match="terms"):
+        getattr(reader, method)("fields", max_bytes=1024)
+    assert reader.feature_observations == []
+
+
+def test_recheck_terms_before_continuation_preserves_first_page_evidence(monkeypatch):
+    reviewed = b"Open data."
+    digest = sha256(reviewed).hexdigest()
+    copies = iter([reviewed, reviewed + b" No automated collection."])
+    reader = SodirAPIClient(
+        "https://factmaps.sodir.no/api/rest",
+        max_retries=0,
+        feature_terms=fs.FeatureTerms(digest, lambda: next(copies)),
+    )
+    monkeypatch.setattr(fs.time, "sleep", lambda _: None)
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        result = requests.Response()
+        result.status_code = 200
+        result.url = url
+        result._content = (
+            b'{"features":[{"attributes":{"OBJECTID":1}}],'
+            b'"exceededTransferLimit":true}'
+        )
+        result._content_consumed = True
+        return result
+
+    monkeypatch.setattr(reader.session, "get", get)
+    with pytest.raises(ValueError, match="terms"):
+        reader.query_entity("fields", select=["OBJECTID"], max_pages=2)
+    assert len(calls) == 1
+    assert reader.feature_observations[0]["terms_sha256"] == digest
+
+
+def test_empty_terms_cannot_be_approved_by_hashing_empty_input():
+    with pytest.raises(ValueError, match="terms"):
+        fs.FeatureTerms(sha256(b"").hexdigest(), lambda: b"").verify()
