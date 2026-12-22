@@ -215,3 +215,36 @@ def test_the_page_names_every_source(sources):
     page = PAGE.read_text(encoding="utf-8")
     for row in sources:
         assert row["source_id"] in page, row["source_id"]
+
+
+def test_publisher_examples_cover_each_family_without_approving_client_routes(sources):
+    page = PAGE.read_text(encoding="utf-8")
+    for row in sources:
+        examples = [
+            e for e in row["evidence"] if e["kind"] == "publisher_documentation"
+        ]
+        assert examples, row["source_id"]
+        for example in examples:
+            assert example["url"].startswith("https://")
+            assert example["url"] in page
+            assert date.fromisoformat(example["retrieved_on"]) <= date.fromisoformat(
+                row["checked_on"]
+            )
+            for key in ("locator", "format", "grain", "period", "establishes", "limit"):
+                assert example[key].strip()
+        # A readable report does not confirm a different API or permit scheduling.
+        if row["url_status"] == "confirmed":
+            assert any(e["url"] == row["url"] for e in examples)
+        assert not row["scheduler_eligible"]
+
+
+def test_field_chain_links_to_existing_fdas_contract(register):
+    integration = register["integration"]
+    contract = REPO_ROOT / integration["production_contract"]
+    assert contract.is_file()
+    code = contract.read_text(encoding="utf-8")
+    assert "def to_fdas_production(" in code
+    assert "FDAS_PRODUCTION_COLUMNS" in code
+    page = PAGE.read_text(encoding="utf-8")
+    assert integration["production_contract"] in page
+    assert "to_fdas_production" in page
