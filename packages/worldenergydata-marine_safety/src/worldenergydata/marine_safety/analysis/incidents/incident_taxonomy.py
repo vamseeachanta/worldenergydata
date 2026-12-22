@@ -302,12 +302,21 @@ class IncidentDataFrameNormaliser:
         result = df.rename(columns=rename).copy()
         result["source"] = source.lower()
 
-        # Coerce numeric fields
         for col in ("fatality_count", "injury_count"):
-            if col in result.columns:
-                result[col] = (
-                    pd.to_numeric(result[col], errors="coerce").fillna(0).astype(int)
-                )
+            if col not in result.columns:
+                continue
+            if not result.columns.is_unique and list(result.columns).count(col) > 1:
+                raise ValueError(f"duplicate casualty column: {col}")
+            # Validate grouping before removing commas. A decimal suffix
+            # of zero is common when a CSV reader inferred a float column.
+            text = result[col].astype("string").str.strip()
+            valid = text.str.fullmatch(
+                r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.0+)?", na=False
+            )
+            if not valid.all():
+                raise ValueError(f"{col}: {int((~valid).sum())} missing or invalid counts")
+            integers = text.str.replace(",", "", regex=False).str.split(".").str[0]
+            result[col] = integers.astype("int64")
 
         # Coerce coordinate fields
         for col in ("latitude", "longitude"):
