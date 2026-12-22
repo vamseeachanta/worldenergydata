@@ -241,9 +241,7 @@ class AssumptionsManager:
         df = pd.DataFrame(assumptions_dict)
         return cls(df)
 
-    def get(
-        self, system_name: str, parameter: str, default: Any = _REQUIRED
-    ) -> float:
+    def get(self, system_name: str, parameter: str, default: Any = _REQUIRED) -> float:
         """
         Get assumption value for development system and parameter.
 
@@ -286,8 +284,10 @@ class AssumptionsManager:
             # Return value if found
             if mask.any():
                 value = self.assumptions.loc[mask, param_upper].iloc[0]
-                return float(value) if pd.notna(value) else self._missing(
-                    system, param_upper, default
+                return (
+                    float(value)
+                    if pd.notna(value)
+                    else self._missing(system, param_upper, default)
                 )
 
         # Try alternate formats (/ replaced with _ in cleaning)
@@ -302,8 +302,10 @@ class AssumptionsManager:
 
                 if mask.any():
                     value = self.assumptions.loc[mask, alt_param].iloc[0]
-                    return float(value) if pd.notna(value) else self._missing(
-                        system, param_upper, default
+                    return (
+                        float(value)
+                        if pd.notna(value)
+                        else self._missing(system, param_upper, default)
                     )
 
         return self._missing(system, param_upper, default)

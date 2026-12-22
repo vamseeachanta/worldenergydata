@@ -173,7 +173,6 @@ class TestLFSStubFallback:
         assert isinstance(result, CostEstimate)
         assert result.confidence == ConfidenceLevel.LOW
 
-
     def test_unknown_region_raises_instead_of_generic_rate(self, engine):
         """c126: an unknown region priced the stub at an invented $200,000/day."""
         with pytest.raises(KeyError, match="unknown_region"):

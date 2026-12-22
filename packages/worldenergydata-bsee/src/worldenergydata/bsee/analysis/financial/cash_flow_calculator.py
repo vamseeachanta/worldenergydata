@@ -186,9 +186,7 @@ class CashFlowCalculator:
         result["WTI_Price"] = result.index.map(
             lambda m: self.wti_prices.get(m, self.params.wti_base_price)
         )
-        result["WTI_Price_Basis"] = np.where(
-            in_deck, WTI_BASIS_DECK, WTI_BASIS_ASSUMED
-        )
+        result["WTI_Price_Basis"] = np.where(in_deck, WTI_BASIS_DECK, WTI_BASIS_ASSUMED)
         assumed = [m.strftime("%Y-%m") for m in result.index[~in_deck]]
         result.attrs["wti_months_assumed"] = assumed
         if self.wti_prices and assumed:

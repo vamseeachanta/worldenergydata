@@ -528,9 +528,7 @@ class CashflowEngine:
             >>> opex = engine.calculate_variable_opex({'2024-01': 100000}, 12.0)
         """
         if opex_per_bbl is None:
-            opex_per_bbl = self.assumptions.get(
-                self.dev_system, "VARIABLE_OPEX_$/BBL"
-            )
+            opex_per_bbl = self.assumptions.get(self.dev_system, "VARIABLE_OPEX_$/BBL")
 
         opex = {}
         for month, production in oil_production_monthly.items():
