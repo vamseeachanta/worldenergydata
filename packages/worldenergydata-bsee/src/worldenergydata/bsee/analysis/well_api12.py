@@ -608,20 +608,7 @@ class WellAPI12:
             survey_for_db["y"] = survey_xyz_wh_adjusted["y_coor"]
             survey_for_db["z"] = survey_xyz_wh_adjusted["z_coor"]
             survey_for_db = survey_for_db.round(decimals=1)
-            try:
-                api10_value = self.get_API10_from_well_API(api12)
-                label = (
-                    self.output_data_api12_df[
-                        self.output_data_api12_df.API10 == api10_value
-                    ]["Well Name"].values[0]
-                    + "-"
-                    + self.output_data_api12_df[
-                        self.output_data_api12_df.API10 == api10_value
-                    ]["Sidetrack and Bypass"].values[0]
-                )
-                label = label.strip()
-            except Exception:
-                label = str(api12)
+            label = self._well_path_label(api12)
             output_well_path_for_db = {
                 "data": survey_for_db.to_dict(orient="records"),
                 "label": label,
@@ -819,6 +806,27 @@ class WellAPI12:
 
         return survey_xyz_wh_adjusted
 
+    def _well_path_label(self, api12):
+        """Return "<Well Name>-<Sidetrack and Bypass>" for one borehole.
+
+        Sidetracks and bypasses share an API10, so the row is matched on the
+        full API12 first (#493: every Julia sidetrack was labelled ST00BP00).
+        The API10 match stays as a fallback for tables without an API12 row,
+        and the bare API12 is used when no row is found.
+        """
+        df = self.output_data_api12_df
+        try:
+            rows = df[df.API12 == api12]
+            if rows.empty:
+                rows = df[df.API10 == self.get_API10_from_well_API(api12)]
+            return (
+                rows["Well Name"].values[0]
+                + "-"
+                + rows["Sidetrack and Bypass"].values[0]
+            ).strip()
+        except Exception:
+            return str(api12)
+
     def export_well_paths(self, output_path=None, field_name=""):
         """Export computed well paths as a renderer-agnostic JSON payload.
 
@@ -835,20 +843,9 @@ class WellAPI12:
         if not getattr(self, "output_data_well_path", None):
             return None
 
-        labels = {}
-        for api12 in self.output_data_well_path:
-            try:
-                api10 = self.get_API10_from_well_API(api12)
-                rows = self.output_data_api12_df[
-                    self.output_data_api12_df.API10 == api10
-                ]
-                labels[api12] = (
-                    rows["Well Name"].values[0]
-                    + "-"
-                    + rows["Sidetrack and Bypass"].values[0]
-                ).strip()
-            except Exception:
-                labels[api12] = str(api12)
+        labels = {
+            api12: self._well_path_label(api12) for api12 in self.output_data_well_path
+        }
 
         payload = build_well_paths_payload(
             self.output_data_well_path, labels, field_name=field_name
