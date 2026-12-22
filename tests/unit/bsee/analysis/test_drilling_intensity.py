@@ -303,3 +303,50 @@ def test_unhashable_basis_member_refuses_rollup():
     )[0]
     assert result["days_per_10k_ft"] is None
     assert result["intensity_status"] == "missing_basis"
+
+
+# --- below_mudline_days_per_10k (legacy report-JSON convention, issue 1080) ---
+
+
+@pytest.mark.parametrize(
+    "days, md, wd, expected",
+    [
+        (50.0, 27335.0, 7335.0, 25.0),
+        (1.0, 17335.0, 7335.0, 1.0),
+        (40.0, 10000.0, 0.0, 40.0),
+    ],
+)
+def test_below_mudline_days_per_10k_values(days, md, wd, expected):
+    from worldenergydata.bsee.analysis.drilling_intensity import (
+        below_mudline_days_per_10k,
+    )
+
+    assert below_mudline_days_per_10k(days, md, wd) == expected
+
+
+@pytest.mark.parametrize(
+    "days, md, wd",
+    [
+        # The old 1 ft floor turned these into days * 10,000.
+        (50.0, 0.0, 7335.0),
+        (50.0, 7000.0, 7335.0),
+        (50.0, 7335.0, 7335.0),
+        (50.0, float("nan"), 7335.0),
+        (50.0, None, 7335.0),
+        (float("nan"), 27335.0, 7335.0),
+        (None, 27335.0, 7335.0),
+        (0.0, 27335.0, 7335.0),
+        (-1.0, 27335.0, 7335.0),
+        (50.0, 27335.0, None),
+        (50.0, 27335.0, -1.0),
+        (True, 27335.0, 7335.0),
+        ("50", 27335.0, 7335.0),
+        (50.0, float("inf"), 7335.0),
+    ],
+)
+def test_below_mudline_days_per_10k_is_null_without_valid_inputs(days, md, wd):
+    from worldenergydata.bsee.analysis.drilling_intensity import (
+        below_mudline_days_per_10k,
+    )
+
+    assert below_mudline_days_per_10k(days, md, wd) is None

@@ -44,7 +44,13 @@ The master grain is **field and lease**, with cumulative production and a
 first-production month. It is not a monthly field production time series.
 Oil/condensate are labelled STB and gas MCF on the
 [master definition page](https://www.data.boem.gov/Main/HtmlPage.aspx?page=fieldNames2).
-Water units are not stated there. The sheet the history loader reads has no
+Water units are not stated there. They are barrels: the master column
+`WATER_BBL` equals the sum of BSEE lease monthly water (`LEASE_WTR_PROD` in
+[ProductionRawData.zip](https://www.data.bsee.gov/Production/Files/ProductionRawData.zip),
+OGOR-A water reported in bbl on form ONRR-4054) as closely as master oil equals
+lease oil plus condensate in STB. Of 1,433 single-field leases with water, the
+median ratio is 1.000 and 1,193 agree within 0.5 % (check run 22 December 2026).
+The sheet the history loader reads has no
 units. The formatted `Sheet1` of the same 2024 workbook holds the same values in
 every row and states oil and BOE in bbl and gas in Mcf. Source values are
 retained without conversion.
@@ -98,8 +104,7 @@ none are excerpts of downloaded records. `synthetic_manifest.json` is regenerate
 from their bytes and fixed retrieval metadata, and compared in an offline test.
 
 Remaining scope: Access decoding and monthly schema qualification; vintages
-2001–2023; consumers in issue 844; water unit qualification for the production
-master. Appendix B classification is
+2001–2023; consumers in issue 844. Appendix B classification is
 settled and typed curation is supported; downstream joins remain separate work.
 
 ## Field lookup and MCP tool `bsee_field_reserves`

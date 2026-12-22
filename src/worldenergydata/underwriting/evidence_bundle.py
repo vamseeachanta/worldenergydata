@@ -154,7 +154,8 @@ def _normalize(bundle: dict, frozen, artifacts: dict[str, str]) -> tuple[dict, l
         source_id: _records(frozen.bytes[_key(source_id)], source_id)
         for source_id in artifacts
     }
-    used: dict[str, set] = {source_id: set() for source_id in artifacts}
+    used = dict.fromkeys(artifacts, 0)
+    mapped_records: set[tuple[str, str]] = set()
     sources_by_id = {s["id"]: s for s in bundle["sources"]}
     observations = []
     for mapping in bundle["observations"]:
@@ -175,11 +176,14 @@ def _normalize(bundle: dict, frozen, artifacts: dict[str, str]) -> tuple[dict, l
         record = records_by_source[source_id].get(record_id)
         if record is None:
             raise EvidenceBundleError(f"source {source_id} has no record {record_id}")
-        if record_id in used[source_id]:
+        # An alias or copied extract must not turn one observation into two.
+        identity = (frozen.sha256[_key(source_id)], record_id)
+        if identity in mapped_records:
             raise EvidenceBundleError(
                 f"record {record_id} of source {source_id} is mapped twice"
             )
-        used[source_id].add(record_id)
+        mapped_records.add(identity)
+        used[source_id] += 1
         for field in RESTATED_FIELDS & mapping.keys():
             if not _same(mapping[field], record[field]):
                 raise EvidenceBundleError(
@@ -216,7 +220,7 @@ def _normalize(bundle: dict, frozen, artifacts: dict[str, str]) -> tuple[dict, l
                     "bytes": frozen.size[_key(source_id)],
                     "verified": True,
                     "records_in_extract": len(records_by_source[source_id]),
-                    "records_used": len(used[source_id]),
+                    "records_used": used[source_id],
                 }
             )
         else:

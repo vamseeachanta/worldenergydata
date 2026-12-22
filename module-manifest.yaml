@@ -493,7 +493,7 @@ modules:
     notes: "Global LNG terminal dataset with engineering design data — terminal locations, capacities, and infrastructure specifications queryable by region and operator."
     in_scheduler: false   # lng_terminals_refresh is disabled in scheduler_config.yml (#458)
     public_cli: true
-    catalog_status: full
+    catalog_status: sample   # full only once every seed row is source-verified (#2345)
     capability_source: manifest
     related_wrk: [WRK-050, WRK-246, WRK-255]
 

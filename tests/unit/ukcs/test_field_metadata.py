@@ -243,3 +243,22 @@ def test_truncated_arcgis_page_is_refused():
     ).encode()
     with pytest.raises(ValueError, match="truncated"):
         _read(raw)
+
+
+@pytest.mark.parametrize(
+    ("meta", "fields_meta"),
+    [
+        ({"field_name": ""}, {"field_name": "", "operator": "X"}),
+        ({"field_name": "  "}, {"operator": "X"}),
+        ({"field_name": "Brae"}, {"field_name": None, "operator": "X"}),
+        ({}, {"operator": "X"}),
+    ],
+)
+def test_absent_field_links_do_not_compare_equal(meta, fields_meta):
+    """Blank or missing names on either side raise before any join (#1164)."""
+    from worldenergydata.ukcs.field_concept import (
+        ukcs_field_to_concept_with_metadata,
+    )
+
+    with pytest.raises(ValueError, match="field name"):
+        ukcs_field_to_concept_with_metadata(meta, fields_meta)

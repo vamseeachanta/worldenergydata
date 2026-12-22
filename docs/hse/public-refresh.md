@@ -201,3 +201,18 @@ Only use pairs with a passing output QA receipt. The output manifest lists
 their SHA-256 digests. No operator rows are exported. Counts below five and
 their dollar totals are withheld, and INC tables apply complementary suppression.
 Blank values also include absent observations. A partial year may be present.
+
+## Chart files
+
+Each populated `drilling-{phase,severity,year,area}-values.csv` has a sibling
+JSON file. Run `worldenergydata.reporting.chart_bundle.validate_chart_bundle`
+on the JSON path to check both files. The source date identifies the download
+vintage. The digest identifies the extracted investigation file. No limits
+are drawn. The [drilling and completion exports](../modules/bsee/analysis/drilling_refresh/README.md)
+use the same contract.
+
+The refresh checks every pair before publishing the headlines. A failed run
+marks the chart JSON as `not_evaluated` and leaves only the CSV header. With
+no drilling records, the year series still shows zero counts across the
+observed interval. Empty category tables carry `no_data` instead of invented
+categories. Only evaluated, populated charts go to the bundle validator.

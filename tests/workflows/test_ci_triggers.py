@@ -111,19 +111,17 @@ def _concurrency(
     ref: str,
     run_id: int,
     action: str = "opened",
-    base_change: object = None,
+    workflow: str = "CI",
 ) -> tuple[str, bool]:
     """Render the configured group and cancellation expression for a run."""
     concurrency = _load_workflow()["concurrency"]
     context = {
-        "github.workflow": "CI",
+        "github.workflow": workflow,
         "github.event_name": event,
         "github.ref": ref,
         "github.run_id": run_id,
         "github.event.action": action,
         "github.run_attempt": "1",
-        "github.event.changes.title": {"from": "previous"},
-        "github.event.changes.base": base_change,
     }
     group = _render(concurrency["group"], context)
     cancel = concurrency["cancel-in-progress"]
@@ -136,27 +134,16 @@ def _concurrency(
 
 
 def test_concurrency_expression_contract() -> None:
-    """Only pull request runs share a ref group and cancel earlier runs."""
+    """Edits no longer arrive here, so the group ignores edit fields (c146)."""
     concurrency = _load_workflow()["concurrency"]
-    assert "github.event.changes.base" in concurrency["group"]
-    assert _concurrency("pull_request", "refs/pull/1/merge", 101, "edited") == (
-        "CI-101",
-        False,
+    assert "github.event.changes" not in str(concurrency)
+    # A retarget reruns CI through pr-retarget.yml, whose name keeps it apart
+    # from the code run of the same pull request.
+    retarget = _concurrency(
+        "pull_request", "refs/pull/1/merge", 102, "edited", "PR retarget"
     )
-    assert _concurrency("pull_request", "refs/pull/1/merge", 102, "edited", True) == (
-        "CI-refs/pull/1/merge",
-        True,
-    )
-
-
-@pytest.mark.parametrize("base_change", [None, {"ref": {"from": "main"}}])
-def test_concurrency_cancellation_is_boolean(base_change: object) -> None:
-    """Actual absent/object event fields cannot become a non-Boolean setting."""
-    group, cancel = _concurrency(
-        "pull_request", "refs/pull/1/merge", 103, "edited", base_change
-    )
-    assert cancel is (base_change is not None)
-    assert group == ("CI-103" if base_change is None else "CI-refs/pull/1/merge")
+    assert retarget == ("PR retarget-refs/pull/1/merge", True)
+    assert retarget[0] != _concurrency("pull_request", "refs/pull/1/merge", 103)[0]
 
 
 def test_concurrency_event_behavior() -> None:
@@ -184,20 +171,16 @@ def test_concurrency_event_behavior() -> None:
 
 
 def test_pull_request_activity_types() -> None:
-    """Retargeting starts fresh gates while preserving the default events."""
+    """Title and body edits start no CI run; retargets come via pr-retarget.yml."""
     workflow = _load_workflow()
     events = workflow["on"] if "on" in workflow else workflow[True]
     pull_request = events["pull_request"] or {}
-    assert pull_request.get("types") == [
-        "opened",
-        "synchronize",
-        "reopened",
-        "edited",
-    ]
+    assert pull_request.get("types") == ["opened", "synchronize", "reopened"]
+    assert "workflow_call" in events
 
 
 def test_jobs_and_steps_do_not_filter_edit_events() -> None:
-    """Jobs and steps must run the same checks on every edit and attempt."""
+    """Jobs and steps must run the same checks on every event and attempt."""
     for job_id, job in _load_workflow()["jobs"].items():
         conditions = [job.get("if", "")]
         conditions.extend(step.get("if", "") for step in job.get("steps", []))
@@ -374,9 +357,11 @@ def test_full_jobs_honor_cancellation() -> None:
         condition = jobs[key]["if"]
         assert "always()" not in condition, key
         assert "!cancelled()" in condition, key
-        assert "needs.mode.outputs.replay != 'true'" in condition, key
-        assert "needs.mode.result != 'success'" in condition, key
-        assert "mode" in jobs[key]["needs"]
+        # Full checks start without waiting for Gate mode (batch c132); with
+        # replay disabled the gates always take their result.
+        assert "needs" not in jobs[key], key
+        assert "needs.mode" not in condition, key
+    assert jobs["mode"]["env"]["REPLAY_ENABLED"] == "false"
     assert jobs["mode"]["permissions"] == {"contents": "read", "actions": "read"}
     artifact = jobs["mode"]["steps"][-1]
     assert artifact["with"]["retention-days"] == 14

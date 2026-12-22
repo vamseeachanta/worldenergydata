@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ _PROJECT_ROOT = _SCRIPT_DIR.parent.parent
 sys.path.insert(0, str(_PROJECT_ROOT / "src"))
 
 from worldenergydata.vessel_fleet.dedup.deduplicator import deduplicate_fleet
+from worldenergydata.vessel_fleet.dedup.normalizer import normalize_vessel_name
 from worldenergydata.vessel_fleet.ownership import apply_ownership
 from worldenergydata.vessel_fleet.quality.validator import validate_fleet
 from worldenergydata.vessel_fleet.quality.completeness import fleet_completeness_report
@@ -28,12 +30,46 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
+def _row_names(row: dict) -> set[str]:
+    names = set()
+    for col in ("VESSEL_NAME", "RIG_NAME"):
+        name = normalize_vessel_name(row.get(col))
+        if name:
+            names.add(name)
+    return names
+
+
+def dropped_named_rigs(existing_csv: Path, new_records: list[dict]) -> list[str]:
+    """Return names in the existing curated CSV that the new output lacks.
+
+    A row counts as kept when either its VESSEL_NAME or RIG_NAME matches a
+    name in the new records after normalisation. A missing file drops nothing.
+    """
+    if not existing_csv.exists():
+        return []
+    kept: set[str] = set()
+    for record in new_records:
+        kept |= _row_names(record)
+    dropped: list[str] = []
+    with existing_csv.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            names = _row_names(row)
+            if names and not names & kept:
+                dropped.append(row.get("RIG_NAME") or row.get("VESSEL_NAME") or "")
+    return sorted(set(dropped))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fuse and deduplicate vessel fleet")
     parser.add_argument(
         "--data-dir",
         default=str(_PROJECT_ROOT / "data/modules/vessel_fleet"),
         help="Base data directory",
+    )
+    parser.add_argument(
+        "--allow-drop",
+        action="store_true",
+        help="Write the curated rig table even if it loses rigs named in the current one",
     )
     args = parser.parse_args()
     data_dir = Path(args.data_dir)
@@ -90,6 +126,19 @@ def main() -> int:
     # Save curated output
     curated_dir = data_dir / "curated"
     curated_store = ParquetStore(base_dir=curated_dir)
+
+    if drilling and not args.allow_drop:
+        # #407: a vendor-only run once replaced 2,211 rigs with 48.
+        dropped = dropped_named_rigs(curated_dir / "drilling_rigs.csv", drilling)
+        if dropped:
+            logger.error(
+                "Refusing to write drilling_rigs: %d named rigs in the current "
+                "table are missing from the new output (first: %s). Add their "
+                "source to raw/ or pass --allow-drop.",
+                len(dropped),
+                ", ".join(dropped[:10]),
+            )
+            return 1
 
     if drilling:
         curated_store.save(drilling, "drilling_rigs.parquet")

@@ -174,3 +174,29 @@ def intensity_rollups(
         {group_by: label, **_intensity(rows, denominator)}
         for label, rows in groups.items()
     ]
+
+
+def below_mudline_days_per_10k(
+    drilling_days: object, md_ft: object, water_depth_ft: object
+) -> float | None:
+    """Days per 10,000 ft drilled below the mudline (MD minus water depth).
+
+    This is the legacy report-JSON convention of the Lower Tertiary extract
+    scripts, not the MD/TVD ratio above. Return null, never a number, unless
+    days are finite and positive, MD and water depth are finite, and MD
+    exceeds water depth. The earlier ``max(md - wd, 1.0)`` floor turned a
+    missing or too-short MD into a 1 ft denominator (issue 1080, see #1073).
+    """
+    values = []
+    for value in (drilling_days, md_ft, water_depth_ft):
+        if isinstance(value, bool) or not isinstance(value, Real):
+            return None
+        number = float(value)
+        if not isfinite(number):
+            return None
+        values.append(number)
+    days, md, water_depth = values
+    footage = md - water_depth
+    if days <= 0 or water_depth < 0 or footage <= 0:
+        return None
+    return round(days / footage * 10000, 2)

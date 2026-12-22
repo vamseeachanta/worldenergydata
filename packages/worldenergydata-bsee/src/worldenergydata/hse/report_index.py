@@ -474,8 +474,6 @@ def parse_incidents(data: bytes, name: str) -> list[Incident]:
     for rec in reader:
         rec = {(k or "").strip().upper(): (v or "") for k, v in rec.items()}
         date = iso_date(rec.get("DATE_OCCURRED", ""))
-        if not date:
-            continue
         out.append(
             Incident(
                 key=incident_key(rec),
@@ -580,7 +578,7 @@ def match(index: Iterable[IndexRow], incidents: Sequence[Incident]) -> MatchResu
             )
     result.matches.sort(key=lambda m: (m["incident_key"], m["report_url"]))
     for inc in sorted(incidents, key=lambda i: i.key):
-        if inc.key not in matched_keys and inc.panel_district in {"DISTRICT", "PANEL"}:
+        if inc.key not in matched_keys:
             result.unmatched_incidents.append(
                 {
                     "incident_key": inc.key,
@@ -598,6 +596,8 @@ def counts_by_year(incidents: Sequence[Incident], result: MatchResult) -> list[d
     linked = {m["incident_key"] for m in result.matches}
     total, with_link = Counter(), Counter()
     for inc in incidents:
+        if not inc.year:
+            continue
         total[inc.year] += 1
         with_link[inc.year] += inc.key in linked
     return [
@@ -697,7 +697,12 @@ def run(sources_root: Path, incidents_path: Path, out_dir: Path) -> dict:
                 "matches_by_confidence": dict(
                     Counter(m["confidence"] for m in result.matches)
                 ),
-                "unmatched_investigated_incidents": len(result.unmatched_incidents),
+                "unmatched_incidents": len(result.unmatched_incidents),
+                "unmatched_investigated_incidents": sum(
+                    row["panel_district"] in {"DISTRICT", "PANEL"}
+                    for row in result.unmatched_incidents
+                ),
+                "undated_incidents": sum(not inc.date for inc in incidents),
                 "by_year": counts_by_year(incidents, result),
             }
         )

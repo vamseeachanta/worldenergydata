@@ -68,21 +68,25 @@ def _payload(body: bytes) -> dict[str, Any]:
     return data
 
 
-def write_capture(
-    output_root: Path, body: bytes, request_url: str, limit: int, retrieved_at: datetime
-) -> Path:
-    """Store the response bytes and their source record in a new folder."""
-    if retrieved_at.utcoffset() is None:
-        raise ValueError("retrieved_at must have a time zone")
-    data = _payload(body)
+def _check_request(request_url: str, limit: int) -> None:
+    """Verify the layer and any explicit page size in the captured URL."""
     url = httpx.URL(request_url)
-    if not str(url.copy_with(query=None)).startswith(LAYER_URL) or url.userinfo:
+    if str(url.copy_with(query=None)) != f"{LAYER_URL}/query" or url.userinfo:
         raise ValueError("request_url must be the public BLM lease layer")
     if {name.lower() for name in url.params} & {"token", "key", "apikey"}:
         raise ValueError("request_url must not hold a credential")
-    stamp = retrieved_at.astimezone(timezone.utc)
-    digest = hashlib.sha256(body).hexdigest()
+    sizes = url.params.get_list("resultRecordCount")
+    if sizes and sizes != [str(limit)]:
+        raise ValueError("request_url does not match the record limit")
+
+
+def _derive_page(data: dict, digest: str, limit: int) -> tuple[dict, bytes]:
+    """Derive the v2 coverage and lease file from the source page alone."""
+    if type(limit) is not int or not 1 <= limit <= MAX_RECORDS:
+        raise ValueError("invalid coverage record limit")
     count = len(data["features"])
+    if count > limit:
+        raise ValueError("response exceeds the record limit")
     export = {
         "response_sha256": digest,
         "partial": bool(data.get("exceededTransferLimit")) or count >= limit,
@@ -91,6 +95,24 @@ def write_capture(
     normalized = (
         json.dumps(export, indent=2, default=date.isoformat, allow_nan=False) + "\n"
     ).encode()
+    return {
+        "records": count,
+        "record_limit": limit,
+        "partial": export["partial"],
+    }, normalized
+
+
+def write_capture(
+    output_root: Path, body: bytes, request_url: str, limit: int, retrieved_at: datetime
+) -> Path:
+    """Store the response bytes and their source record in a new folder."""
+    if retrieved_at.utcoffset() is None:
+        raise ValueError("retrieved_at must have a time zone")
+    data = _payload(body)
+    _check_request(request_url, limit)
+    stamp = retrieved_at.astimezone(timezone.utc)
+    digest = hashlib.sha256(body).hexdigest()
+    coverage, normalized = _derive_page(data, digest, limit)
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "source": SOURCE,
@@ -101,11 +123,7 @@ def write_capture(
             "size_bytes": len(body),
             "sha256": digest,
         },
-        "coverage": {
-            "records": count,
-            "record_limit": limit,
-            "partial": export["partial"],
-        },
+        "coverage": coverage,
         "normalized": {
             "file": "leases.json",
             "size_bytes": len(normalized),
@@ -141,16 +159,28 @@ def read_capture(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     actual = (len(body), hashlib.sha256(body).hexdigest())
     if actual != (expected["size_bytes"], expected["sha256"]):
         raise ValueError("stored response does not match its recorded size and hash")
+    payload = _payload(body)
     if manifest["schema_version"] == SCHEMA_VERSION:
+        limit = manifest["coverage"]["record_limit"]
+        _check_request(manifest["request_url"], limit)
+        coverage, derived = _derive_page(payload, actual[1], limit)
+        stored = manifest["coverage"]
+        # Python equality treats true, 1 and 1.0 alike. JSON types must match.
+        if (
+            type(stored.get("records")) is not int
+            or type(stored.get("partial")) is not bool
+            or stored != coverage
+        ):
+            raise ValueError("recorded coverage does not match the response")
         normalized = (folder / "leases.json").read_bytes()
         expected = manifest["normalized"]
         if (
             len(normalized) != expected["size_bytes"]
             or hashlib.sha256(normalized).hexdigest() != expected["sha256"]
-            or json.loads(normalized)["response_sha256"] != actual[1]
+            or normalized != derived
         ):
             raise ValueError("normalized leases do not match the capture")
-    return manifest, _payload(body)
+    return manifest, payload
 
 
 def fetch_leases(
