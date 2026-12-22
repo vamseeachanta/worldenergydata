@@ -116,6 +116,62 @@ class TestConstructionVesselLoaderQueries:
         assert loader.get_by_imo("0000000") is None
 
 
+class TestImoCheckDigit:
+    """IMO numbers that fail their check digit are reported (#1215)."""
+
+    def test_reports_numbers_failing_the_check_digit(self, sample_construction_fleet):
+        loader = ConstructionVesselLoader(data_dir=sample_construction_fleet)
+        failures = loader.imo_check_failures()
+        assert failures.to_dict("records") == [
+            {"VESSEL_NAME": "THIALF", "IMO_NUMBER": "8803300"},
+            {"VESSEL_NAME": "TEST WTIV (SYNTHETIC)", "IMO_NUMBER": "0000001"},
+        ]
+
+    def test_blank_imo_is_not_a_failure(self, tmp_path):
+        frame = pd.DataFrame(
+            {"VESSEL_NAME": ["A", "B", "C"], "IMO_NUMBER": ["9781425", "", None]}
+        )
+        frame.to_parquet(tmp_path / "construction_vessels.parquet")
+        loader = ConstructionVesselLoader(data_dir=tmp_path)
+        assert loader.imo_check_failures().empty
+
+    def test_missing_data_gives_empty_report(self, tmp_path):
+        loader = ConstructionVesselLoader(data_dir=tmp_path / "nonexistent")
+        failures = loader.imo_check_failures()
+        assert failures.empty
+        assert list(failures.columns) == ["VESSEL_NAME", "IMO_NUMBER"]
+
+
+# The ten numbers the curation review of 18 Dec 2026 (#2348) found wrong as
+# written. Each stays until a public source gives the right number; then it
+# leaves this list. A new failing number fails the test below.
+KNOWN_IMO_FAILURES = {
+    "THIALF": "8803300",
+    "BALDER": "7381086",
+    "SAIPEM FDS": "9271448",
+    "SAIPEM FDS2": "9661423",
+    "SEVEN BOREALIS": "9558081",
+    "SEVEN VEGA": "9749137",
+    "SEVEN ARCTIC": "9763990",
+    "AMAZON": "9275234",
+    "NORTH OCEAN 105": "9476748",
+    "DEEP ENERGY": "9376951",
+}
+
+
+def test_curated_fleet_has_no_new_imo_check_digit_failures():
+    failures = ConstructionVesselLoader().imo_check_failures()
+    found = dict(zip(failures["VESSEL_NAME"], failures["IMO_NUMBER"]))
+    assert found == KNOWN_IMO_FAILURES
+
+
+def test_curated_fleet_imo_numbers_are_unique():
+    df = ConstructionVesselLoader().load()
+    numbers = df["IMO_NUMBER"].fillna("").astype(str).str.strip()
+    numbers = numbers[numbers != ""]
+    assert not numbers.duplicated().any()
+
+
 class TestConstructionVesselLoaderCapabilityFilters:
     def test_filter_by_crane_capacity(self, sample_construction_fleet):
         loader = ConstructionVesselLoader(data_dir=sample_construction_fleet)

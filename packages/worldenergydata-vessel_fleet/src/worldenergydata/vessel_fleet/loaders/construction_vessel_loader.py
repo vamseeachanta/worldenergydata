@@ -13,6 +13,8 @@ from typing import Optional
 
 import pandas as pd
 
+from worldenergydata.vessel_fleet.rig_hulls import imo_is_valid
+
 logger = logging.getLogger(__name__)
 
 # Curated data ships INSIDE this member as package data (ADR 0001 Phase 2,
@@ -105,6 +107,23 @@ class ConstructionVesselLoader:
             return None
 
         return matches.iloc[0].to_dict()
+
+    def imo_check_failures(self) -> pd.DataFrame:
+        """Rows whose IMO number fails the IMO check digit (#1215).
+
+        Blank IMO numbers are not failures. A failing number is wrong as
+        written; it stays in the table until a public source gives the
+        correct one, but it must not be used to identify the vessel.
+
+        Returns:
+            DataFrame with ``VESSEL_NAME`` and ``IMO_NUMBER`` of each failure.
+        """
+        df = self.load()
+        if df.empty or "IMO_NUMBER" not in df.columns:
+            return pd.DataFrame(columns=["VESSEL_NAME", "IMO_NUMBER"])
+        numbers = df["IMO_NUMBER"].fillna("").astype(str).str.strip()
+        failed = (numbers != "") & ~numbers.map(imo_is_valid)
+        return df.loc[failed, ["VESSEL_NAME", "IMO_NUMBER"]].reset_index(drop=True)
 
     def get_by_vessel_type(self, vessel_type: str) -> pd.DataFrame:
         """Get all vessels of a specific type.
