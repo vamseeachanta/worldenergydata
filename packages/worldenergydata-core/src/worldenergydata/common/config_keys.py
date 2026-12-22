@@ -58,6 +58,24 @@ def refuse_file_management_flag(cfg: Mapping[str, Any] | None) -> None:
         )
 
 
+def refuse_analysis_flag_false(
+    analysis: Mapping[str, Any] | None,
+    where: str,
+) -> None:
+    """Refuse ``analysis.flag: false`` where the analysis is the only step (#2506).
+
+    The pipeline_safety and marine_safety routers wrote every output whatever
+    the flag said. A workflow whose only step is the analysis cannot honour
+    ``false``, so it is refused; ``true`` or no flag runs the analysis.
+    """
+    if isinstance(analysis, Mapping) and "flag" in analysis and not analysis["flag"]:
+        raise ValueError(
+            f"{where}: analysis.flag is false, but the analysis is this workflow's "
+            "only step and would still write its outputs; set analysis.flag to "
+            "true or remove it"
+        )
+
+
 def refuse_unknown_common_keys(
     cfg: Mapping[str, Any] | None,
     where: str,
