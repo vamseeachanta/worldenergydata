@@ -3,9 +3,10 @@
 from datetime import datetime
 
 import pytest
-from sqlalchemy import create_engine, event
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
+from tests.helpers.sqlite_engine import unsynced_sqlite_engine
 from worldenergydata.hse.database.models import Base, HSEIncident
 from worldenergydata.hse.importers import osha_importer
 from worldenergydata.hse.importers.osha_importer import OSHAImporter
@@ -28,7 +29,7 @@ INJURIES = """SUMMARY_NR,REL_INSP_NR,AGE,SEX,EVENT_DATE,DEGREE_OF_INJ
 
 @pytest.fixture
 def database(tmp_path):
-    engine = create_engine(f"sqlite:///{(tmp_path / 'hse.db').as_posix()}")
+    engine = unsynced_sqlite_engine(f"sqlite:///{(tmp_path / 'hse.db').as_posix()}")
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()

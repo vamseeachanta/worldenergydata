@@ -8,6 +8,7 @@ from click.testing import CliRunner
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from tests.helpers.sqlite_engine import unsynced_sqlite_engine
 from worldenergydata.marine_safety.analysis.correlation import (
     IncidentDeduplicator,
     IncidentMatcher,
@@ -86,7 +87,7 @@ def seeded_database(tmp_path_factory):
     """Create the schema and three synthetic incidents once per worker."""
     path = tmp_path_factory.mktemp("seed") / "marine.db"
     url = f"sqlite:///{path.as_posix()}"
-    engine = create_engine(url)
+    engine = unsynced_sqlite_engine(url)
     Base.metadata.create_all(engine)
     with Session(engine) as session:
         ship = Vessel(
