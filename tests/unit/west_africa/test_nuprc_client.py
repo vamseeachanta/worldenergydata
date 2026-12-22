@@ -204,7 +204,9 @@ class TestVolumeNumberFormat:
     def test_reads_both_forms(self, raw, expected):
         assert self._parse(raw) == pytest.approx(expected)
 
-    @pytest.mark.parametrize("raw", ["1,234,56", "1,23,456", "1.2.3,4,5", "abc", "-5", "nan"])
+    @pytest.mark.parametrize(
+        "raw", ["1,234,56", "1,23,456", "1.2.3,4,5", "abc", "-5", "nan"]
+    )
     def test_refuses_malformed_numbers(self, raw):
         with pytest.raises(NuprcAPIError, match="Invalid blend production value"):
             self._parse(raw)
