@@ -213,6 +213,38 @@ class TestAssumptionsManagerValidate:
         assert result["valid"] is True
         assert len(result["errors"]) == 0
 
+    @pytest.mark.parametrize(
+        "parameter",
+        [
+            "HOST_CAPEX_MM",
+            "SURF_PER_WELL_MM",
+            "ROYALTY_RATE",
+            "VARIABLE_OPEX_$/BBL",
+            "DISCOUNT_RATE_ANNUAL",
+        ],
+    )
+    @pytest.mark.parametrize("dtype", ["Float64", "Int64"])
+    def test_required_parameter_must_be_complete(self, parameter, dtype):
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
+        table[parameter] = pd.Series([0, 1, 1, 0], dtype=dtype)
+        assert AssumptionsManager(table).validate()["valid"]
+        table.loc[1, parameter] = pd.NA
+        result = AssumptionsManager(table).validate()
+        assert result["valid"] is False
+        assert any(
+            parameter in error and "subsea15" in error for error in result["errors"]
+        )
+        assert result["warnings"] == []
+
+    @pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf, "unreadable"])
+    def test_nonfinite_or_unreadable_cost_is_reported(self, bad):
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
+        table["HOST_CAPEX_MM"] = table["HOST_CAPEX_MM"].astype(object)
+        table.loc[0, "HOST_CAPEX_MM"] = bad
+        result = AssumptionsManager(table).validate()
+        assert result["valid"] is False
+        assert any("HOST_CAPEX_MM" in error for error in result["errors"])
+
     def test_systems_found(self):
         mgr = AssumptionsManager()
         result = mgr.validate()
