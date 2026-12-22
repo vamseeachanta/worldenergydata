@@ -253,6 +253,15 @@ class TestCalculateMonthlyFinancials:
         )
         assert result.empty
 
+    @pytest.mark.parametrize("missing", ["gas_mcf", "oil_bbl"])
+    def test_missing_volume_column_raises(self, missing):
+        """c126: a missing gas column priced gas at $0 and left it out of BOE."""
+        df = pd.DataFrame({"oil_bbl": [10000.0], "gas_mcf": [60000.0]}).drop(
+            columns=missing
+        )
+        with pytest.raises(ValueError, match=f"no {missing} column"):
+            calculate_monthly_financials(df, self._make_econ_config(), 18.0)
+
     def test_boe_calculation(self):
         df = pd.DataFrame({"oil_bbl": [6000], "gas_mcf": [36000]})
         result = calculate_monthly_financials(df, self._make_econ_config(), 18.0)
