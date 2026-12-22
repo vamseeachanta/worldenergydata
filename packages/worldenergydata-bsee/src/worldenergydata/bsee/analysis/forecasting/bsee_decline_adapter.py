@@ -139,6 +139,9 @@ class BseeDeclineAdapter:
         # producing days do not. Summing DAYS_ON_PROD divided the field rate by
         # the number of completions (two completions at 30 days -> 60 days).
         # The period's producing days are the most any completion reported.
+        # Modelling choice: completions that produced in different parts of
+        # the same month (e.g. days 1-15 and 16-30) are read at the longest
+        # single completion's days, so such a period's rate is an upper bound.
         agg_dict = {vol_col: "sum"}
         if days_col:
             agg_dict[days_col] = "max"
