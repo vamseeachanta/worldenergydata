@@ -164,7 +164,13 @@ def read_capture(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         limit = manifest["coverage"]["record_limit"]
         _check_request(manifest["request_url"], limit)
         coverage, derived = _derive_page(payload, actual[1], limit)
-        if manifest["coverage"] != coverage:
+        stored = manifest["coverage"]
+        # Python equality treats true, 1 and 1.0 alike. JSON types must match.
+        if (
+            type(stored.get("records")) is not int
+            or type(stored.get("partial")) is not bool
+            or stored != coverage
+        ):
             raise ValueError("recorded coverage does not match the response")
         normalized = (folder / "leases.json").read_bytes()
         expected = manifest["normalized"]

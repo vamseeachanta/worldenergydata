@@ -91,6 +91,25 @@ def test_a_bad_response_is_never_stored(tmp_path, raw):
 
 
 @pytest.mark.parametrize(
+    "field,value", [("records", True), ("records", 1.0), ("partial", 1)]
+)
+def test_readback_requires_json_types_for_coverage(tmp_path, field, value):
+    # One lease with the transfer flag: records 1 and partial true. Each
+    # substitute compares equal in Python but is a different JSON type.
+    folder = blm.write_capture(
+        tmp_path, body(LEASE, exceededTransferLimit=True), URL, 2, WHEN
+    )
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    assert manifest["coverage"] == {"records": 1, "record_limit": 2, "partial": True}
+    assert manifest["coverage"][field] == value
+    manifest["coverage"][field] = value
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="coverage"):
+        blm.read_capture(folder)
+
+
+@pytest.mark.parametrize(
     "url",
     [
         "https://example.com/query?f=json",
