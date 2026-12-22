@@ -99,7 +99,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `cost/curated/` cost map identity, requirement, statement and link tables (seven tables) | Company pages; facts with links | Nov 2026 | 1 to 19 each | No repeats; three columns empty in the identity tables | Digest manifest; one code digest out of date | Yes | B | Refresh the manifest |
 | `cost/curated/` project and field crosswalks (two tables) | Derived | 18 Dec 2026 | 227 and 23 | None | Input digests | Yes | A | None |
 | `cost/curated/` LNG export megaprojects, with sources and sites | Company and press pages; facts with links | 17 Dec 2026 | 66 projects, 230 sources | 48 sources could not be opened; 21 of 66 sites not confirmed | Links and access dates | Yes | B | Confirm the sites |
-| `cost/curated/lng_operating_plants.csv` | Company and agency pages | 17 Dec 2026 | 54 | None | Every row confirmed from its source | No | B | Add a test |
+| `cost/curated/lng_operating_plants.csv` | Company and agency pages | 17 Dec 2026 | 54 | None | Every row confirmed from its source | Yes (`tests/unit/cost/test_lng_operating_plants.py`, #1092) | B | None |
 | `cost/curated/lng_pre_fid_projects.csv` | Company pages | 17 Dec 2026 | 20 | 8 rows only partly confirmed | Links held | Yes | B | Confirm 8 rows |
 | `cost/curated/` LNG trade and sources | EIA and cited publications; mixed | 17 Dec 2026 | 126 and 22 | No figure without a source | Links held | Yes | A | None |
 | `cost/curated/` data centre campuses and sources | Company and press pages | 16 Dec 2026 | 47 and 81 | 15 sources could not be opened; 25% blank | Links held | Yes | B | #2261 |
