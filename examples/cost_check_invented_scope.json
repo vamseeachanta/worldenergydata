@@ -7,9 +7,9 @@
   "umbilical_km": 3,
   "risers": 1,
   "water_depth_m": 1500,
-  "region": "invented_region",
-  "development_type": "subsea",
-  "host_type": "floating",
+  "region": "US GOM - Green Canyon",
+  "development_type": "new_host_tlp",
+  "host_type": "TLP",
   "fid_year": 2026,
   "quote": 40000000,
   "quote_cost_basis": "USD_2026"

@@ -297,6 +297,8 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `underwriting/evidence_bundle.py` | `freeze_inputs`; writes into a fresh directory after the closing check |
 | `hse/report_index.py` `run` | Migrated in #1048 follow-up: `build_artifacts` + `publish_artifacts`; listing month rechecked against frozen bytes |
 | `safety_analysis/equipment/table.py` `build_outputs` (CLI `build`) | Migrated in #1048 follow-up: recorded digests checked before any parse; table and summary staged |
+| `scripts/bsee/build_well_status_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; archive digest matched to the manifest before the archive is opened; CSV and sidecar staged and published together |
+| `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -326,7 +328,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
 - `scripts/bsee/`: `build_dca_sample.py` (sources.json), `build_lease_history_snapshot.py`,
-  `build_pipeline_screening.py`, `build_well_status_snapshot.py`, `fetch_borehole_status.py`,
+  `build_pipeline_screening.py`, `fetch_borehole_status.py`,
   `fetch_leases.py --from-saved`, `fetch_sands_atlas.py`
 - `scripts/economics/bp_gulf/extract.py`; `scripts/eda/report.py`; `scripts/eia/build_weekly_snapshot.py`
 - `scripts/hf_export/publish_explorer_refresh_to_hf.py`
@@ -341,8 +343,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `cost/timeseries/portfolio_trace.py` with `publication_evidence.py`
 - `texas_rrc/operator_screen/` (hashes the parsed bundle, not the file bytes)
 - `energy_mix/irena.py`; `field_development/atl24_metadata.py`; `underwriting/diligence.py`
-- `scripts/audit/check_capability_inventory.py`; `scripts/bsee/build_field_reserves_snapshot.py`;
-  `scripts/bsee/rebuild_well_data.py`; `scripts/cost/build_capex_estimator_report.py`;
+- `scripts/audit/check_capability_inventory.py`; `scripts/bsee/rebuild_well_data.py`; `scripts/cost/build_capex_estimator_report.py`;
   `scripts/demo/_riser_config.py`, `_riser_results.py`; `scripts/field_atlas/build_leases_sidecar.py`;
   `scripts/field_development/integrate_angola_catalog.py`;
   `scripts/hf_export/build_explorer_results_bundle.py`, `build_field_development_dataset.py`;

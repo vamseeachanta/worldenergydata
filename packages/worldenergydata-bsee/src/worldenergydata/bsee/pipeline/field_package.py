@@ -60,9 +60,23 @@ def build_field_package(
     return paths
 
 
+def render_lifecycle_register(bundle_dir: Path, field: str) -> str:
+    """Bind the package to its field overview before exposing component links."""
+    if not field.replace("_", "").isalnum():
+        raise FieldPackageError("Invalid field name")
+    bundle = _load_bundle(bundle_dir)
+    for record in (bundle["context"], bundle["summary"]):
+        name = "_".join(_text(record.get("field_name")).casefold().split())
+        if not name or name != field:
+            raise FieldPackageError("Bundle field name does not match asset overview")
+    return render_field_package_html(bundle, overview_href=f"{field}_assets.html")
+
+
 def render_field_package_html(
     bundle: dict[str, Any],
     document_queue: pd.DataFrame | None = None,
+    *,
+    overview_href: str | None = None,
 ) -> str:
     """Render a static HTML field package from loaded bundle data."""
     document_queue = (
@@ -75,6 +89,11 @@ def render_field_package_html(
     field_name = _text(context.get("field_name") or summary.get("field_name"))
     field_code = _text(context.get("field_code") or summary.get("field_code"))
 
+    navigation = (
+        f'<nav><a href="{_esc(overview_href)}">Back to field assets</a></nav>'
+        if overview_href
+        else ""
+    )
     sections = [
         _hero_section(context, summary),
         _summary_section(context, summary),
@@ -96,6 +115,7 @@ def render_field_package_html(
         "</head>\n"
         "<body>\n"
         '<main class="page">\n'
+        f"{navigation}"
         f'  <p class="contract">{FIELD_PACKAGE_CONTRACT_VERSION}</p>\n'
         f"  <h1>{_esc(field_name)}</h1>\n"
         f'  <p class="subtitle">BSEE field code {_esc(field_code)}</p>\n'

@@ -12,6 +12,7 @@ Source: Ported from FDAS load_assumptions_fixed()
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.exceptions import ConfigError
@@ -368,12 +369,25 @@ class AssumptionsManager:
             )
             validation["valid"] = False
 
-        # Check for negative values where inappropriate
-        for param in ["HOST_CAPEX_MM", "SURF_PER_WELL_MM", "DISCOUNT_RATE_ANNUAL"]:
-            if param in self.assumptions.columns:
-                if (self.assumptions[param] < 0).any():
-                    validation["errors"].append(f"Negative values found in {param}")
-                    validation["valid"] = False
+        # Nullable pandas comparisons skip pd.NA during any()/all(). Check
+        # completeness before applying the existing parameter-specific bounds.
+        nonnegative = {"HOST_CAPEX_MM", "SURF_PER_WELL_MM", "DISCOUNT_RATE_ANNUAL"}
+        for param in sorted(required_params & found_params):
+            values = pd.to_numeric(self.assumptions[param], errors="coerce").to_numpy(
+                dtype=float, na_value=np.nan
+            )
+            invalid = ~np.isfinite(values)
+            if invalid.any():
+                rows = self.assumptions.loc[invalid]
+                systems = rows["DEV_SYSTEM"] if "DEV_SYSTEM" in rows else rows.index
+                validation["errors"].append(
+                    f"Missing or non-finite values in {param} for "
+                    + ", ".join(map(str, systems))
+                )
+                validation["valid"] = False
+            if param in nonnegative and (values < 0).any():
+                validation["errors"].append(f"Negative values found in {param}")
+                validation["valid"] = False
 
         return validation
 

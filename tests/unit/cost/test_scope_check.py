@@ -1,4 +1,4 @@
-"""Scope checks against invented benchmarks; no values are engineering inputs."""
+"""Scope checks with synthetic inputs and a smoke test of the shipped benchmarks."""
 
 import csv
 import importlib
@@ -294,7 +294,7 @@ def test_schema_and_invented_demo_are_shipped(table):
             encoding="utf-8"
         )
     )
-    result = check(demo, table())
+    result = check(demo, table(invented_row(host_type=demo["host_type"])))
     assert set(output_schema["required"]) <= result.keys()
     Draft202012Validator.check_schema(output_schema)
     Draft202012Validator(output_schema).validate(result)
@@ -675,3 +675,25 @@ def test_duplicate_sampled_unknown_rows_are_rejected(table, scope):
 def test_invalid_table_depth_band_is_rejected(table, scope):
     with pytest.raises(ValueError, match="benchmark water_depth_band"):
         check(scope, table(invented_row(water_depth_band="Deep")))
+
+
+def test_documented_demo_matches_shipped_table(monkeypatch):
+    from worldenergydata.cli.main import app
+
+    monkeypatch.chdir(ROOT)
+    result = CliRunner().invoke(
+        app, ["cost-check", "examples/cost_check_invented_scope.json"]
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert data["comparables"] == ["PROJECT:Shenzi"]
+    assert data["cost_basis"] == "USD_2026"
+    assert data["escalation_basis"]["conversion_applied"] is False
+    assert data["indicative_only"] is True
+    assert data["matched_group"]["capex_per_well"]["dropped_keys"] == []
+    interval = data["range"]["capex_per_well"]
+    assert interval["n"] == 1
+    # The only TLP row quotes millions of 2026 USD per well.
+    for key in ("p10", "p50", "p90"):
+        assert interval[key] == pytest.approx(2 * 442.102994573863 * 1_000_000)
+    assert data["quote_position"] == {"capex_per_well": "below p10"}

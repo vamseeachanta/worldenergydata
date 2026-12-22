@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from worldenergydata.bsee.data.production_duplicates import check_production_duplicates
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.common.logging import get_logger
 from worldenergydata.private_data import fdas_v30_dir
@@ -148,25 +149,40 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
         if not zip_path.exists():
             continue
         with zipfile.ZipFile(zip_path, "r") as archive:
-            inner_name = f"ogora{year}delimit.txt"
-            if inner_name not in archive.namelist():
-                inner_name = "ogoradelimit.txt"
-            if inner_name not in archive.namelist():
-                continue
-            with archive.open(inner_name) as handle:
-                frame = pd.read_csv(
-                    handle,
-                    sep=",",
-                    names=column_names,
-                    low_memory=False,
-                    quotechar='"',
+            parts = []
+            for member in archive.infolist():
+                if member.is_dir() or not member.filename.lower().endswith(".txt"):
+                    continue
+                with archive.open(member) as handle:
+                    frame = pd.read_csv(
+                        handle,
+                        names=column_names,
+                        low_memory=False,
+                        dtype={
+                            "COMPLETION_NAME": str,
+                            "UNIT_AGT_NUMBER": str,
+                            "UNIT_ALOC_SUFFIX": str,
+                        },
+                    )
+                logger.info(
+                    "%s / %s: %d rows", zip_path.name, member.filename, len(frame)
                 )
-                frames.append(frame)
+                if not frame.empty:
+                    parts.append(frame)
+            if not parts:
+                logger.warning("No OGOR-A text records in %s", zip_path.name)
+                continue
+            # Check one archive at a time to bound memory over a multi-year run.
+            yearly = pd.concat(parts, ignore_index=True)
+            frames.append(check_production_duplicates(yearly, source=zip_path.name))
 
     if not frames:
         raise FileNotFoundError("No OGOR production files loaded")
 
     df = pd.concat(frames, ignore_index=True)
+    df.attrs["duplicate_rows_dropped"] = sum(
+        frame.attrs["duplicate_rows_dropped"] for frame in frames
+    )
 
     # Normalise lease numbers: strip whitespace, remove quotes, uppercase
     df["LEASE_NUMBER"] = (
@@ -209,7 +225,8 @@ def aggregate_production_by_development(
 
     Uses the LEASE_NUM -> DEV_NAME mapping from leases.xlsx to group
     raw OGOR lease-level production into development-level monthly
-    totals.
+    oil-column totals. The historical basis includes all product codes.
+    Flag nonzero volumes on other codes for review before changing that basis.
     """
     # Build lease -> development mapping
     lease_to_dev = dict(zip(leases_df["LEASE_NUM"], leases_df["DEV_NAME"]))
@@ -222,6 +239,16 @@ def aggregate_production_by_development(
     # Aggregate by development and month
     result: dict[str, pd.DataFrame] = {}
     for dev_name, group in ogor_filtered.groupby("development"):
+        other = ~group["PRODUCT_CODE"].eq("O").fillna(False)
+        flagged = group.loc[other & group["MON_O_PROD_VOL"].ne(0), "MON_O_PROD_VOL"]
+        if not flagged.empty:
+            logger.warning(
+                "%s: historical oil total includes %s bbl from %d rows "
+                "without product code O",
+                dev_name,
+                flagged.sum(),
+                len(flagged),
+            )
         monthly = (
             group.groupby("date", as_index=False)["MON_O_PROD_VOL"]
             .sum()

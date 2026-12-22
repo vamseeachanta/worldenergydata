@@ -423,6 +423,29 @@ def build_shared_assets() -> dict[str, bool]:
 # ---------------------------------------------------------------------------
 
 
+def _publish_field_assets(page: Path, destination: Path) -> None:
+    """Only opted-in overviews with a matching BSEE bundle get a register."""
+    field = page.name.removesuffix("_assets.html")
+    bundle = REPORTS / "bsee" / "field_infrastructure" / field
+    marker = b"<!-- field-register -->"
+    overview = page.read_bytes()
+    if marker not in overview or not bundle.is_dir():
+        shutil.copy2(page, destination / page.name)
+        return
+    if not re.fullmatch(r"[a-z0-9_]+", field):
+        raise ValueError("Invalid field slug")
+    from worldenergydata.bsee.pipeline.field_package import render_lifecycle_register
+
+    register = render_lifecycle_register(bundle, field)
+    filename = f"{field}_register.html"
+    link = (
+        f'<p><a href="{filename}#pipeline-components">'
+        "Browse BSEE segments and components →</a></p>"
+    )
+    (destination / filename).write_text(register, encoding="utf-8")
+    (destination / page.name).write_bytes(overview.replace(marker, link.encode()))
+
+
 def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
     """Render the Lower-Tertiary surface: per-field economics, benchmark,
     portfolio summary, and the Julia 3D well-path page. Returns the list of
@@ -461,7 +484,7 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
             assets_dst = lifecycle_dst / "assets"
             assets_dst.mkdir(parents=True, exist_ok=True)
             for html in sorted(assets_src.glob("*_assets.html")):
-                shutil.copy2(html, assets_dst / html.name)
+                _publish_field_assets(html, assets_dst)
         # Phase-norm stage pages + machine contract (issue #848) nest under norms/.
         norms_src = lifecycle_src / "norms"
         if norms_src.exists():
