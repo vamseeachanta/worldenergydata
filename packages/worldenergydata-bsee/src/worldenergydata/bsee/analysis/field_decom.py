@@ -92,7 +92,9 @@ def load_decom_totals(data_dir: Optional[Path] = None) -> pd.DataFrame:
     -------
     pd.DataFrame
         Columns ``AUTH_NUMBER``, ``TYPE``, ``P50_COST``, ``P70_COST``,
-        ``P90_COST`` (costs coerced numeric, NaN->0).  Empty (correctly-typed)
+        ``P90_COST``.  Blank costs stay ``NaN`` (unknown, counted in
+        ``attrs["blank_cost_values"]``); non-numeric text raises ``ValueError``.
+        Empty (correctly-typed)
         when the file is an LFS stub, missing, unreadable, or not a DataFrame.
     """
     if data_dir is None:
@@ -134,13 +136,38 @@ def load_decom_totals(data_dir: Optional[Path] = None) -> pd.DataFrame:
             "TYPE": obj["TYPE"],
         }
     )
+    blank_counts: Dict[str, int] = {}
     for col in ("P50_COST", "P70_COST", "P90_COST"):
-        out[col] = pd.to_numeric(
-            obj[col].astype(str).str.replace('"', "", regex=False).str.strip(),
-            errors="coerce",
-        ).fillna(0.0)
+        out[col], blank_counts[col] = _parse_cost_column(obj[col], col, path)
+    out.attrs["blank_cost_values"] = blank_counts
+    if any(blank_counts.values()):
+        logger.warning(
+            "Decom totals %s: blank cost values kept as unknown (NaN), not 0: %s",
+            path,
+            blank_counts,
+        )
     logger.info("Loaded %d decom cost rows from %s", len(out), path)
     return out[_LOADED_COLUMNS]
+
+
+def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series, int]:
+    """Parse one BSEE cost column: blank -> NaN (unknown), malformed -> error.
+
+    A blank or missing cost is an unknown estimate, never a zero liability.
+    Non-blank text that is not a number is malformed source data and raises,
+    naming the column, the count and up to three examples.
+    """
+    text = raw.astype("string").str.replace('"', "", regex=False).str.strip()
+    blank = text.isna() | (text == "") | text.str.lower().isin(["nan", "none"])
+    values = pd.to_numeric(text.where(~blank), errors="coerce")
+    malformed = values.isna() & ~blank
+    if malformed.any():
+        examples = text[malformed].head(3).tolist()
+        raise ValueError(
+            f"Decom totals {path}: {int(malformed.sum())} {col} value(s) are not "
+            f"numbers (e.g. {examples}); refusing to read them as 0"
+        )
+    return values.astype(float), int(blank.sum())
 
 
 def build_lease_to_field(
@@ -260,9 +287,10 @@ def build_field_decom_liability(
     # Sum each lease across its cost-category TYPE rows.
     decom = decom.copy()
     decom["LEASE"] = _normalize_lease(decom["AUTH_NUMBER"])
+    # min_count=1: a lease whose every row is blank stays unknown (NaN), not 0.
     per_lease = decom.groupby("LEASE", as_index=False)[
         ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum()
+    ].sum(min_count=1)
 
     crosswalk = build_lease_to_field(
         data_dir=ogor_dir, start_year=start_year, end_year=end_year
@@ -287,7 +315,7 @@ def build_field_decom_liability(
 
     by_field = mapped.groupby("FIELD_NAME_CODE", as_index=False)[
         ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum()
+    ].sum(min_count=1)
     out = pd.DataFrame(
         {
             "FIELD_NAME_CODE": by_field["FIELD_NAME_CODE"],
@@ -303,7 +331,9 @@ def build_field_decom_liability(
         float(out["DECOM_P50_MM_USD"].sum()),
         float(out["DECOM_P90_MM_USD"].sum()),
     )
-    return out[_DECOM_OUT_COLUMNS]
+    out = out[_DECOM_OUT_COLUMNS]
+    out.attrs["blank_cost_values"] = dict(decom.attrs.get("blank_cost_values", {}))
+    return out
 
 
 def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.DataFrame:
