@@ -536,3 +536,23 @@ def test_module_with_committed_data_is_not_missing(tmp_path: Path):
 
     assert before["freshness_status"] == "missing"
     assert after["freshness_status"] == "full"
+
+
+@pytest.mark.parametrize("declaration", ["links/synthetic.json", "links", ".", "loop"])
+def test_landman_readiness_cannot_come_from_outside_the_package(tmp_path, declaration):
+    root = tmp_path / "repository"
+    _write_synthetic_landman_project(root, {"fixture_catalog": declaration})
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "synthetic.json").write_text('{"synthetic": true}')
+    if declaration != ".":
+        try:
+            (root / "links").symlink_to(external, target_is_directory=True)
+            (root / "loop").symlink_to("loop")
+        except OSError as exc:
+            pytest.skip(f"Cannot create test symlinks: {exc}")
+
+    row = build_scorecard(root)["modules"]["landman"]
+    assert row["fixture_readiness"] == "none"
+    assert row["freshness_status"] == "missing"
+    assert row["dataset_count"] == row["record_count"] == 0

@@ -88,9 +88,14 @@ def _fixture_readiness(project_root: Path, manifest_entry: dict[str, Any]) -> st
     if not isinstance(declaration, str) or not declaration:
         return "none"
     relative_path = Path(declaration)
-    if relative_path.is_absolute() or ".." in relative_path.parts:
+    if not relative_path.parts or relative_path.anchor or ".." in relative_path.parts:
         return "none"
-    fixture_path = project_root / relative_path
+    # A checkout may link into a local data mount. Such data is not packaged.
+    fixture_path = project_root
+    for part in relative_path.parts:
+        fixture_path = fixture_path / part
+        if fixture_path.is_symlink():
+            return "none"
     if fixture_path.is_file() and fixture_path.stat().st_size > 0:
         return "packaged"
     if fixture_path.is_dir() and any(fixture_path.iterdir()):

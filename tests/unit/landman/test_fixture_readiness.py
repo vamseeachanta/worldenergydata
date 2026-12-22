@@ -4,6 +4,7 @@ import json
 from importlib.resources import files
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -60,3 +61,18 @@ def test_missing_county_fixture_does_not_claim_readiness(tmp_path, monkeypatch):
     output = " ".join(result.output.split())
     assert "Synthetic fixture" in output and "packaged" not in output
     assert "not established" in output
+
+
+def test_cli_does_not_count_a_link_to_an_external_fixture(tmp_path, monkeypatch):
+    from worldenergydata.landman import fixtures
+
+    packaged = tmp_path / "fixtures"
+    packaged.mkdir()
+    outside = tmp_path / "external.json"
+    outside.write_text('{"mode": "fixture-only", "records": [{}]}')
+    try:
+        (packaged / "county_records_v1.json").symlink_to(outside)
+    except OSError as exc:
+        pytest.skip(f"Cannot create test symlink: {exc}")
+    monkeypatch.setattr(fixtures, "files", lambda package: packaged)
+    assert fixtures.county_fixture_count() is None
