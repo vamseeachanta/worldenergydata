@@ -802,6 +802,11 @@ class EMSAImporter(BaseImporter):
         Returns:
             True if duplicate exists, False otherwise
         """
+        # A case repeated inside one file is not in the database until its
+        # batch commits; the in-run keys catch it (as in BaseImporter).
+        key = self._record_key(model_instance)
+        if key is not None and key in self._seen_keys:
+            return True
         from worldenergydata.marine_safety.database.models import Incident
 
         existing = (
