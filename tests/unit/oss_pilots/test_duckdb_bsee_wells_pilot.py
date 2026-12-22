@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-duckdb = pytest.importorskip("duckdb")
+from worldenergydata.field_development.phase_norms import compute_abandon_context
 
-from worldenergydata.field_development.phase_norms import compute_abandon_context  # noqa: E402
+duckdb = pytest.importorskip("duckdb")
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PILOT = REPO_ROOT / "scripts" / "oss_pilots" / "duckdb_bsee_wells.py"

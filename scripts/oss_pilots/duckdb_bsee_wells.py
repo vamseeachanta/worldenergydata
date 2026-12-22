@@ -31,7 +31,9 @@ from pathlib import Path
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WELL_CSV = REPO_ROOT / "data" / "modules" / "bsee" / "current" / "wells" / "well_data.csv"
+WELL_CSV = (
+    REPO_ROOT / "data" / "modules" / "bsee" / "current" / "wells" / "well_data.csv"
+)
 PA_CODES = ("PA", "TA")  # config/phase_norms.yml -> abandon.pa_codes
 
 
@@ -90,14 +92,20 @@ def run(csv_path: Path = WELL_CSV, repeat: int = 3) -> dict:
     con = duckdb.connect()
     cfg = {"abandon": {"pa_codes": list(PA_CODES)}}
 
-    ours_ab, t_ours_ab = _best_of(lambda: compute_abandon_context(csv_path, cfg), repeat)
+    ours_ab, t_ours_ab = _best_of(
+        lambda: compute_abandon_context(csv_path, cfg), repeat
+    )
     duck_ab, t_duck_ab = _best_of(lambda: duckdb_abandon_context(con, csv_path), repeat)
     ours_sc, t_ours_sc = _best_of(lambda: pandas_status_counts(csv_path), repeat)
     duck_sc, t_duck_sc = _best_of(lambda: duckdb_status_counts(con, csv_path), repeat)
 
     return {
         "duckdb_version": duckdb.__version__,
-        "input": str(csv_path.relative_to(REPO_ROOT)) if csv_path.is_relative_to(REPO_ROOT) else csv_path.name,
+        "input": (
+            str(csv_path.relative_to(REPO_ROOT))
+            if csv_path.is_relative_to(REPO_ROOT)
+            else csv_path.name
+        ),
         "abandon_context": {
             "ours": {k: ours_ab[k] for k in ("share_pct", "n", "pa_n")},
             "duckdb": duck_ab,
