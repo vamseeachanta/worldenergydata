@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
+from math import isfinite
+from pathlib import Path
+
+from ..annual_duration_summary import duration_metric
+from ..annual_well_charts import refresh_inputs
+from ..public_charts import chart, publish
 
 from .activity import UNKNOWN, Parameters, depth_band
 
@@ -79,18 +85,7 @@ def annual_completion_counts(
         if identifier in seen:
             raise ValueError("duplicate completion_id")
         seen.add(identifier)
-        year = _completion_year(row.get("completion_date"))
-        area = row.get("planning_area")
-        if area is not None and not isinstance(area, str):
-            raise ValueError("planning_area must be a label or None")
-        area = area.strip() if isinstance(area, str) else ""
-        if area.casefold() == UNKNOWN:
-            raise ValueError(
-                "planning_area label unknown is reserved for missing areas"
-            )
-        depth = row.get("water_depth_ft")
-        band = UNKNOWN if isinstance(depth, bool) else depth_band(depth, parameters)
-        validated.append((year, area or UNKNOWN, band))
+        validated.append(_cell(row, parameters))
 
     counts = Counter(validated)
     band_order = {
@@ -121,3 +116,117 @@ def annual_completion_counts(
             )
         ],
     }
+
+
+def _cell(row, parameters):
+    year = _completion_year(row.get("completion_date"))
+    area = row.get("planning_area")
+    if area is not None and not isinstance(area, str):
+        raise ValueError("planning_area must be a label or None")
+    area = area.strip() if isinstance(area, str) else ""
+    if area.casefold() == UNKNOWN:
+        raise ValueError("planning_area label unknown is reserved for missing areas")
+    depth = row.get("water_depth_ft")
+    band = UNKNOWN if isinstance(depth, bool) else depth_band(depth, parameters)
+    return year, area or UNKNOWN, band
+
+
+def export_completion_charts(
+    folder: Path,
+    extra: Path,
+    output: Path,
+    *,
+    min_cell_size: int,
+    parameters=Parameters(),
+) -> None:
+    """Group actual completion events. Never apportion a bore's WAR union."""
+    if type(min_cell_size) is not int or min_cell_size < 1:
+        raise ValueError("min_cell_size must be a positive integer")
+    _, _, attributes, events, receipt = refresh_inputs(folder, extra)
+    rows = []
+    for event in events:
+        bore = attributes[event["api12"]]
+        rows.append(
+            {
+                **event,
+                "planning_area": bore["planning_area"],
+                "water_depth_ft": bore["water_depth_ft"],
+            }
+        )
+    source = receipt["sources"][-1]
+    counts = annual_completion_counts(
+        rows, grain="completion", source=source["url"], parameters=parameters
+    )
+    observations = defaultdict(list)
+    for row in rows:
+        raw = row.get("completion_days", "").strip()
+        if raw:
+            try:
+                days = float(raw)
+            except ValueError as exc:
+                raise ValueError("Invalid completion_days") from exc
+            if not isfinite(days) or days < 0:
+                raise ValueError("Invalid completion_days")
+            observations[_cell(row, parameters)].append(days)
+
+    labels, totals, measured, durations = [], [], [], []
+    for cell in counts["counts"]:
+        key = (cell["year"], cell["planning_area"], cell["water_depth_band"])
+        if "|" in cell["planning_area"]:
+            raise ValueError("Ambiguous planning_area separator")
+        labels.append(" | ".join(map(str, key)))
+        totals.append(cell["count"])
+        stats = duration_metric(observations[key])
+        measured.append(stats["valid_count"])
+        durations.append(stats)
+    kind = receipt["source_kind"]
+    axis = "completion year | planning area | water depth [ft]"
+    bundles = [
+        chart(
+            source,
+            kind,
+            "completion_counts",
+            "Completions by planning area and depth",
+            "completions",
+            axis,
+            labels,
+            {"all [count]": totals, "measured [count]": measured},
+        ),
+        chart(
+            source,
+            kind,
+            "completion_days",
+            "Measured completion duration quartiles",
+            "day",
+            axis,
+            labels,
+            {f"{q} [day]": [s[q] for s in durations] for q in ("q1", "median", "q3")},
+        ),
+        chart(
+            source,
+            kind,
+            "completion_flags",
+            f"Samples below {min_cell_size} completions",
+            "flag",
+            axis,
+            labels,
+            {
+                "small cell [flag]": [int(n < min_cell_size) for n in totals],
+                "small measured sample [flag]": [
+                    int(n < min_cell_size) for n in measured
+                ],
+            },
+        ),
+    ]
+    publish(
+        output,
+        bundles,
+        {
+            **receipt,
+            "min_cell_size": min_cell_size,
+            "events": len(events),
+            "depth_edges_ft": counts["depth_edges_ft"],
+            "measured": sum(measured),
+            "basis": "Distinct completion IDs by event year. Linear quartiles on reported durations only.",
+        },
+    )
