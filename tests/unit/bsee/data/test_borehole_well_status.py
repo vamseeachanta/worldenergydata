@@ -177,3 +177,84 @@ def test_build_script_refuses_unrecorded_archive(tmp_path):
     manifest.write_text(json.dumps({"files": []}))
     with pytest.raises(ValueError, match="not in"):
         _build_module().build(archive, manifest, tmp_path / "o")
+
+
+def _recorded_archive(tmp_path):
+    archive = tmp_path / "5010delimit.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("5010.txt", SAMPLE.read_text())
+    manifest = tmp_path / "source_manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "files": [
+                    {
+                        "file": "5010delimit.zip",
+                        "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+                        "source_url": "https://www.data.bsee.gov/Well/Files/5010delimit.zip",
+                        "retrieved_at_utc": "2026-12-18T20:00:52+00:00",
+                        "terms": "Working database",
+                        "terms_url": "https://www.data.bsee.gov/x",
+                    }
+                ]
+            }
+        )
+    )
+    return archive, manifest
+
+
+def _previous_outputs(out):
+    out.mkdir()
+    (out / "well_status.csv").write_bytes(b"previous csv\n")
+    (out / "well_status.json").write_bytes(b"previous json\n")
+    return {name: (out / name).read_bytes() for name in ("well_status.csv", "well_status.json")}
+
+
+def test_build_script_refuses_archive_changed_mid_build(tmp_path, monkeypatch):
+    """Issue 1048: a source change between render and publication fails the build."""
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    archive, manifest = _recorded_archive(tmp_path)
+    out = tmp_path / "snap"
+    before = _previous_outputs(out)
+    module = _build_module()
+    real_write = module.write_well_status_snapshot
+
+    def write_then_mutate(rows, stream):
+        count = real_write(rows, stream)
+        archive.write_bytes(archive.read_bytes() + b"changed")
+        return count
+
+    monkeypatch.setattr(module, "write_well_status_snapshot", write_then_mutate)
+    with pytest.raises(InputIntegrityError) as error:
+        module.build(archive, manifest, out)
+    assert (error.value.reason, error.value.identity) == ("changed", "archive")
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_build_script_checks_the_manifest_before_opening_the_archive(tmp_path, monkeypatch):
+    """Issue 1048: an unrecorded archive is refused before extraction; outputs kept."""
+    archive, _ = _recorded_archive(tmp_path)
+    manifest = tmp_path / "m.json"
+    manifest.write_text(json.dumps({"files": []}))
+    out = tmp_path / "snap"
+    before = _previous_outputs(out)
+    module = _build_module()
+
+    def must_not_open(_):
+        raise AssertionError("archive opened before its digest was checked")
+
+    monkeypatch.setattr(module, "load_archive", must_not_open)
+    with pytest.raises(ValueError, match="5010delimit.zip sha256 .* is not in m.json"):
+        module.build(archive, manifest, out)
+    assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_build_script_publishes_the_digests_of_the_parsed_bytes(tmp_path):
+    archive, manifest = _recorded_archive(tmp_path)
+    out = tmp_path / "snap"
+    sidecar = _build_module().build(archive, manifest, out)
+    raw = (out / "well_status.csv").read_bytes()
+    assert sidecar["csv_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert sidecar["source"]["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert json.loads((out / "well_status.json").read_text(encoding="utf-8")) == sidecar
