@@ -157,6 +157,8 @@ test = [
     "responses>=0.26.3",
     "hypothesis>=6.168.5",
     "tabulate>=0.10.0",
+    # Optional BSEE frame checks (#2598) run in the gate, not only where installed.
+    "pandera>=0.24,<1",
 ]
 docs = [
     "sphinx>=6.0",
