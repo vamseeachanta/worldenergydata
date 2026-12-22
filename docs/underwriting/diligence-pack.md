@@ -217,7 +217,23 @@ supplies the HTML report, separate summary and offline command. Slice 3 supplies
 the synthetic worked answer and regression tests. Slice 4 supplies the
 evidence-bundle verifier, which binds observations to verified extract records.
 
-Checklist for the first real-source pack (not yet issued):
+## Public lease example
+
+The [New Mexico report](../../examples/underwriting/blm-nm/index.html) uses the
+[archived BLM lease record](../../tests/unit/landman/test_blm_capture.py) for
+NMNM105504584. The state, case disposition, acreage and production status come
+directly from the record. No well or production volumes have been linked.
+See the [field definitions and BLM terms](../data-sources/onshore/blm-capture.md).
+
+To reproduce it, run the evidence-bundle command above with
+`examples/underwriting/blm-nm/bundle.json` and a new output folder. Run the
+report command on the resulting input with another new folder and
+`--repository-url https://github.com/vamseeachanta/worldenergydata/blob/main/`.
+The [receipt](../../examples/underwriting/blm-nm/receipt.json) links the
+extract to the [summary](../../examples/underwriting/blm-nm/summary.json).
+The regression test also compares the four values with the archived fields.
+
+Checklist for further real-source packs:
 
 - reviewed public extracts, each with its source URL, licence and retrieval date;
 - extract bytes verified by the evidence-bundle step, receipt kept with the pack;
@@ -226,8 +242,7 @@ Checklist for the first real-source pack (not yet issued):
 - every missing domain left visible as a gap;
 - independent secret and publication checks before the pack leaves the repository.
 
-Materializing a real asset
-pack remains dependent on reviewed inventory/matrix artifacts and qualified
+Extending coverage to well and production records remains dependent on reviewed inventory/matrix artifacts and qualified
 public source extracts from #910--#915. Native raw-data adapters, engineering
 depletion calculations, legal opinions and automatic source-rights decisions
 remain later work.
