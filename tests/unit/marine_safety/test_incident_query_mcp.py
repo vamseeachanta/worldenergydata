@@ -512,3 +512,26 @@ def test_missing_vessel_file_is_refused(tmp_path: Path):
     inputs["tsb"]["vessels"] = tmp_path / "absent.csv"
     with pytest.raises(ValueError, match="vessel file"):
         BUILDER.build_snapshot(inputs, tmp_path / "out")
+
+
+@pytest.mark.parametrize("source", ["maib", "tsb"])
+def test_detached_incident_records_keep_the_source_attribution(snapshot, source):
+    query = {"source": source, "start_year": 2020, "end_year": 2022}
+    result = mcp_tool(query, snapshot_path=snapshot)
+    assert result["records"]
+    for row in result["records"]:
+        assert row["attribution"] == result["source"]["attribution"]
+        assert row["licence"] == result["source"]["licence"]
+
+
+@pytest.mark.parametrize("field", ["attribution", "licence"])
+def test_missing_or_wrong_licence_information_refuses_snapshot(snapshot, field):
+    path = sidecar_path(snapshot)
+    meta = json.loads(path.read_bytes())
+    meta["sources"]["maib"][field] = meta["sources"]["tsb"][field]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(SnapshotUnavailableError, match=field):
+        mcp_tool(
+            {"source": "maib", "start_year": 2020, "end_year": 2022},
+            snapshot_path=snapshot,
+        )

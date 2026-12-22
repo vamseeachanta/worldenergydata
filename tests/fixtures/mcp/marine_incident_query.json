@@ -66,56 +66,70 @@
     ],
     "records": [
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2022-10-30",
         "incident_type": "collision",
+        "licence": "Open Government Licence - Canada",
         "region": "atlantic",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2022-002",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2022-04-14",
         "incident_type": "grounding",
+        "licence": "Open Government Licence - Canada",
         "region": "arctic",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2022-001",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2021-07-08",
         "incident_type": "capsizing",
+        "licence": "Open Government Licence - Canada",
         "region": "atlantic",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2021-002",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2021-03-22",
         "incident_type": "fire",
+        "licence": "Open Government Licence - Canada",
         "region": "pacific",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2021-001",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2020-09-18",
         "incident_type": "flooding",
+        "licence": "Open Government Licence - Canada",
         "region": "atlantic",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2020-003",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2020-06-03",
         "incident_type": "collision",
+        "licence": "Open Government Licence - Canada",
         "region": "pacific",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2020-002",
         "vessel_type": "other"
       },
       {
+        "attribution": "Contains information licensed under the Open Government Licence - Canada.",
         "date": "2020-02-15",
         "incident_type": "grounding",
+        "licence": "Open Government Licence - Canada",
         "region": "pacific",
         "source_address": "test fixture tsb_occurrence_sample.csv",
         "source_id": "M2020-001",
@@ -146,7 +160,7 @@
       }
     },
     "tool": "marine_incident_query",
-    "tool_version": "1.1.0",
+    "tool_version": "1.2.0",
     "total": 7
   },
   "input": {

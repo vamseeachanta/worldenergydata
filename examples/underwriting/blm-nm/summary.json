@@ -1,0 +1,190 @@
+{
+  "asset": "New Mexico federal lease NMNM105504584",
+  "as_of": "2026-12-22",
+  "revision": "initial",
+  "revision_note": "BLM lists the case as closed. Check county records and well identifiers before further diligence.",
+  "revision_history": [
+    {
+      "revision": "initial",
+      "date": "2026-12-22",
+      "change": "BLM lists the case as closed. Check county records and well identifiers before further diligence."
+    }
+  ],
+  "synthetic": false,
+  "observation_count": 4,
+  "sections": {
+    "asset_location": {
+      "title": "Asset/location",
+      "observations": [
+        {
+          "section": "asset_location",
+          "subject": "NMNM105504584",
+          "label": "State",
+          "value": "NM",
+          "unit": "identifier",
+          "source_id": "BLM",
+          "locator": "extract.json#record=GEO_STATE",
+          "observed_on": "2026-12-19"
+        }
+      ],
+      "gaps": [],
+      "caution": "Location observations do not establish a legal tract boundary.",
+      "observation_count": 1,
+      "status": "OBSERVATIONS_ONLY"
+    },
+    "wells": {
+      "title": "Wells",
+      "observations": [],
+      "gaps": [
+        "No verified link between this case and a well identifier.",
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "Observation counts are not a complete or deduplicated well census.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "production": {
+      "title": "Production",
+      "observations": [],
+      "gaps": [
+        "The BLM status supplies no production volumes.",
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "Production is reported at its supplied scope and period; no well allocation is inferred.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "pressure": {
+      "title": "Pressure/depletion",
+      "observations": [],
+      "gaps": [
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "No depletion estimate: pressure basis, datum, test type and comparability need review.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "permits_completions": {
+      "title": "Permits/completions",
+      "observations": [],
+      "gaps": [
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "A permit or completion record does not establish current authorization.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "infrastructure": {
+      "title": "Infrastructure",
+      "observations": [],
+      "gaps": [
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "Mapped infrastructure does not establish capacity, access rights or tie-in feasibility.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "hse": {
+      "title": "HSE/environmental overlays",
+      "observations": [],
+      "gaps": [
+        "No admissible observations supplied; obtain source evidence."
+      ],
+      "caution": "Missing overlay records are not evidence of environmental clearance.",
+      "observation_count": 0,
+      "status": "NOT_EVALUATED"
+    },
+    "lease_title_mineral": {
+      "title": "Lease/title/mineral availability",
+      "observations": [
+        {
+          "section": "lease_title_mineral",
+          "subject": "NMNM105504584",
+          "label": "BLM disposition",
+          "value": "Closed",
+          "unit": "text",
+          "source_id": "BLM",
+          "locator": "extract.json#record=CSE_DISP",
+          "observed_on": "2026-12-19"
+        },
+        {
+          "section": "lease_title_mineral",
+          "subject": "NMNM105504584",
+          "label": "Recorded case acreage",
+          "value": 26.67,
+          "unit": "acres",
+          "source_id": "BLM",
+          "locator": "extract.json#record=RCRD_ACRS",
+          "observed_on": "2026-12-19"
+        },
+        {
+          "section": "lease_title_mineral",
+          "subject": "NMNM105504584",
+          "label": "BLM production status",
+          "value": "Non-Producing",
+          "unit": "text",
+          "source_id": "BLM",
+          "locator": "extract.json#record=PRDCNG",
+          "observed_on": "2026-12-19"
+        }
+      ],
+      "gaps": [
+        "No lessee, operator, royalty, rental, mineral ownership or county title history supplied."
+      ],
+      "caution": "No ownership or title conclusion is inferred from regulator or production data.",
+      "observation_count": 3,
+      "status": "OBSERVATIONS_ONLY"
+    }
+  },
+  "sources": [
+    {
+      "id": "BLM",
+      "kind": "lease",
+      "status": "derived",
+      "publication": "public-approved",
+      "citation": "Bureau of Land Management, National MLRS Oil and Gas Leases, OBJECTID 7473, read 19 December 2026",
+      "url": "https://nlsdbpubgis.blm.gov/arcgishub/rest/services/HUB/BLM_Natl_MLRS_Oil_and_Gas_Leases/FeatureServer/0",
+      "retrieved_at": "2026-12-22T06:30:02+00:00",
+      "sha256": "a52c0d757e80c6f7d0fccb3ceeada35d854a2834a6c29b236eae5b630f99e76b",
+      "license": "BLM attribution and modification notice. Provided as is, without endorsement. See BLM field mapping and terms below.",
+      "coverage": "Selected fields from a single closed case. Field labels expanded and values preserved.",
+      "caveats": [
+        "Retrieval timestamp records access to the archived extract. The original BLM retrieval is known only to the day.",
+        "The administrative record cannot establish title or survey boundaries."
+      ]
+    }
+  ],
+  "references": [
+    {
+      "label": "Data inventory",
+      "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/config/us_onshore_readiness.json",
+      "status": "AVAILABLE",
+      "note": "Reported onshore inventory only. See #910 for wider coverage."
+    },
+    {
+      "label": "U.S. onshore matrix",
+      "url": "docs/data-sources/onshore/source-readiness-matrix.md",
+      "status": "AVAILABLE",
+      "note": "Source availability by state (#911)."
+    },
+    {
+      "label": "Source modules/issues",
+      "url": "docs/data-sources/onshore/blm-capture.md",
+      "status": "AVAILABLE",
+      "note": "BLM field mapping and limits (#913)."
+    },
+    {
+      "label": "Archived source row",
+      "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/tests/unit/landman/test_blm_capture.py",
+      "status": "AVAILABLE",
+      "note": "LEASE in test_blm_capture.py contains the trimmed BLM record."
+    },
+    {
+      "label": "County records",
+      "url": "docs/data-sources/onshore/county-recorder-coverage.md",
+      "status": "AVAILABLE",
+      "note": "Title research requires separate records (#914)."
+    }
+  ],
+  "input_sha256": "82dfa671153fdc6758e3c16d7cb9f3be823a5eb5197572ce510b5e2b2823d6cd"
+}
