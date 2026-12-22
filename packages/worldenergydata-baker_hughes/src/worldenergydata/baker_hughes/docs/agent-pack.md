@@ -196,7 +196,7 @@ downloads fail but the platform export succeeds.
 | Schema and completeness | F7–F10, F13–F19; empty-filter, missing/extra-column and missing-dimension/report cases lack detection checks | #1335 |
 | Independent evidence | UNVERIFIED: Source workbook revision, depth units, independent counts and signed fingerprinted QA evidence are not established | #1336 |
 | Map coverage | Section 9 records the separate loader, report and fleet paths in local map revision 1. | #1337 |
-| Distribution boundary | Closed 2026-12-22: the pack and its implementation map ship in the wheel and source archive by decision; no runtime code reads them. Section 17 gives the archive inventory and tests. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
+| Distribution boundary | Closed 2026-12-22: the pack and its implementation map ship in the wheel and source archive by decision; no module names them or locates files from its own directory, and importing the package opens neither. Section 17 gives the archive inventory and tests. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
 | Documentation discovery | Read the member README and all three package Python files; module-naming documentation found in 6 repository discovery documents, including 1 discovery file with identifying names; individual identifying paths are withheld | #1336 |
 | Testing coverage | Read all 15 test definitions across the loader tests and smoke tests; 3 regression cases are listed in section 4. [tests/test_baker_hughes_loader.py:L13-L135] [tests/unit/baker_hughes/test_smoke.py:L8-L14] | #1336 |
 | Governance | Deputy role and QA evidence indexing still require maintainer action; draft references are filed | #1336 |
@@ -614,18 +614,24 @@ the table above.
 The implementation map (#1337) ships through the `**/*.json` rule. It was
 missing from the Markdown-only table above.
 
-Decision: the pack and the map are developer documents, and no module of
-the member reads them at run time. They still ship, so anyone with an
+Decision: the pack and the map are developer documents. No module of the
+member names either one or builds a path from its own installed location,
+and importing every module opens neither; loader calls are not exercised. They still ship, so anyone with an
 installed version can read the input rules and limits for that version.
 Because they sit inside the package, they also match its exact code. The
 member's top-level `docs/` folder never ships.
 
 The archive test now also checks that the wheel carries the map
 byte-for-byte, and that no `docs/` path is in the source archive. It is
-marked slow and runs in the nightly run and the PR gate. Two fast tests
+marked slow and runs in the nightly run and the PR gate. Three fast tests
 run without a build in every default run.
 `test_package_data_ships_exactly_the_pack_documents` reads the
 package-data rules from `pyproject.toml` and requires them to select exactly
 the pack and the map. If the `**/*.md` rule is dropped, it fails.
-`test_runtime_code_does_not_read_the_pack` fails if a module starts loading
-either document. In that case, the documents become runtime data.
+`test_no_module_names_the_pack_or_locates_its_own_files` scans every
+module, nested ones included, for either document name and for `__file__`,
+`importlib.resources`, `pkgutil` or `pkg_resources`, the ways a module can
+reach files shipped inside it. `test_importing_every_module_opens_no_pack_document`
+imports and reloads every module with `open` recorded and fails if any path
+under `docs/` is opened. If either fails, the documents have become runtime
+data and this decision must be revisited.

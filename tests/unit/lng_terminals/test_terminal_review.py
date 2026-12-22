@@ -290,7 +290,10 @@ def test_source_scope_for_jaigarh_yokkaichi_and_nangang(review):
         "operator",
     }
     # Sinopec's separate Nangang terminal keeps its own 10.8 MTPA rating.
-    assert seed["tianjin_lng_sinopec_china"]["operator"] == "Sinopec"
+    sinopec = seed["tianjin_lng_sinopec_china"]
+    assert sinopec["operator"] == "Sinopec"
+    assert sinopec["capacity_mtpa"] == "10.8"
+    assert "capacity_mtpa" in sinopec["verified_fields"].split(";")
 
 
 def test_unresolved_rows_are_explicit_and_claim_no_fields(review):
@@ -348,6 +351,17 @@ def test_unresolved_source_scopes(review):
         row = review[tid]
         assert (row["source_capacity"], row["source_unit"]) == (value, unit)
         assert row["name_agreement"] == UNKNOWN
+
+    # The 2.5-3.0 MTPA range comes from 2023 releases. The note dates it to
+    # them and records that the 2026-12-22 recheck found no floating rating.
+    seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
+    gta = seed["gta_phase_2_flng_mrt"]
+    assert gta["verification_status"] == "unverified"
+    for note in (gta["source_note"], review["gta_phase_2_flng_mrt"]["note"]):
+        assert "2023 sources do not establish" in note
+        assert "Q3 2026 Form 10-Q" in note
+        assert "No confirming floating rating" in note
+        assert "still a fixed" not in note
 
 
 def test_follow_up_direct_readings(review):

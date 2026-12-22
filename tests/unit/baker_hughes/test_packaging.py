@@ -4,11 +4,15 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tomllib
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+
+try:  # Python 3.11+
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10, the declared minimum
+    import tomli as tomllib
 
 MEMBER = Path(__file__).resolve().parents[3] / "packages/worldenergydata-baker_hughes"
 PACK = "worldenergydata/baker_hughes/docs/agent-pack.md"
@@ -36,11 +40,48 @@ def test_package_data_ships_exactly_the_pack_documents():
     assert selected_package_data() == {PACK, MAP}
 
 
-def test_runtime_code_does_not_read_the_pack():
-    """The pack ships for readers of an installed version; no loader depends on it."""
-    for module in PACKAGE.glob("*.py"):
+# A module can only reach a file shipped inside the package by naming it or by
+# building a path from its own location: these are the ways to do the latter.
+OWN_LOCATION = ("__file__", "importlib.resources", "importlib_resources", "pkgutil", "pkg_resources")
+
+
+def test_no_module_names_the_pack_or_locates_its_own_files():
+    """Static check over every module, nested ones included.
+
+    No source names either document, and none builds a path from its own
+    installed location, so a constructed filename cannot reach docs/ either.
+    """
+    modules = sorted(PACKAGE.rglob("*.py"))
+    assert modules
+    for module in modules:
         source = module.read_text("utf-8")
-        assert "agent-pack" not in source and "implementation-map" not in source, module
+        for token in ("agent-pack", "implementation-map", *OWN_LOCATION):
+            assert token not in source, (module, token)
+
+
+def test_importing_every_module_opens_no_pack_document(monkeypatch):
+    """Runtime check: importing each module does not open anything under docs/."""
+    import builtins
+    import importlib
+    import io
+    import pkgutil
+
+    docs = (PACKAGE / "docs").resolve()
+    opened = []
+    real_open = builtins.open
+
+    def recording_open(file, *args, **kwargs):
+        if isinstance(file, (str, Path)):
+            opened.append(Path(file).resolve())
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", recording_open)
+    monkeypatch.setattr(io, "open", recording_open)
+    package = importlib.import_module("worldenergydata.baker_hughes")
+    for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+        importlib.reload(importlib.import_module(info.name))
+    importlib.reload(package)
+    assert not [p for p in opened if docs in p.parents]
 
 
 @pytest.mark.slow
