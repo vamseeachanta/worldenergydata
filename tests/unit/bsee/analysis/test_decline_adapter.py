@@ -207,3 +207,20 @@ class TestProductionTimeSeries:
         assert hasattr(ts, "n_after_filter")
         assert hasattr(ts, "shut_in_periods")
         assert ts.n_original == 20
+
+
+def test_field_rate_not_divided_by_completion_count(adapter):
+    """c126: summed DAYS_ON_PROD halved the rate of a two-completion field."""
+    rows = [
+        {
+            "PRODUCTION_DATE": f"2020-{m:02d}-01",
+            "DAYS_ON_PROD": 30,
+            "MON_O_PROD_VOL": 30000.0,
+            "BOEM_FIELD": "X",
+        }
+        for m in range(1, 7)
+        for _ in (1, 2)
+    ]
+    ts = adapter.extract_field_production(pd.DataFrame(rows), "X")
+    # 2 x 30,000 bbl in 30 producing days = 2,000 bbl/d, not 1,000.
+    np.testing.assert_allclose(ts.rates, 2000.0)

@@ -135,10 +135,13 @@ class BseeDeclineAdapter:
                 f"No date column found. Expected one of: {_DATE_CANDIDATES}"
             )
 
-        # Aggregate by date period (sum across wells/completions)
+        # Aggregate by date period: volumes add across wells/completions, but
+        # producing days do not. Summing DAYS_ON_PROD divided the field rate by
+        # the number of completions (two completions at 30 days -> 60 days).
+        # The period's producing days are the most any completion reported.
         agg_dict = {vol_col: "sum"}
         if days_col:
-            agg_dict[days_col] = "sum"
+            agg_dict[days_col] = "max"
 
         grouped = df.groupby(date_col).agg(agg_dict).reset_index()
         grouped = grouped.sort_values(date_col)
