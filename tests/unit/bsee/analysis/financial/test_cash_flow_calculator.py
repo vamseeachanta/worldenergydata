@@ -314,6 +314,28 @@ class TestCalculateMonthlyCashFlow:
         assert result["Gross_Oil_bbls"].sum() == 600.0
         assert result["Revenue_Gross"].sum() > 0
 
+    def test_months_outside_wti_deck_are_marked_assumed(self, caplog):
+        """c126: months missing from the deck took $75 with no mark or message."""
+        import pandas as pd
+
+        calc = CashFlowCalculator(params=FinancialParameters(wti_base_price=75.0))
+        calc.set_wti_prices({pd.Timestamp("2024-01-01"): 70.0})
+        idx = pd.date_range("2024-01-01", periods=2, freq="MS")
+        prod_df = pd.DataFrame({"well1": [100.0, 100.0]}, index=idx)
+        prod_df.index.name = "YearMonth"
+
+        with caplog.at_level("WARNING"):
+            result = calc.calculate_monthly_cash_flow(
+                prod_df, {}, DevelopmentType.DRY_TREE
+            )
+        assert result["WTI_Price"].tolist() == [70.0, 75.0]
+        assert result["WTI_Price_Basis"].tolist() == [
+            "price_deck",
+            "assumed_base_price",
+        ]
+        assert result.attrs["wti_months_assumed"] == ["2024-02"]
+        assert "not in the WTI price deck" in caplog.text
+
     def test_subsea_vs_dry_opex(self):
         import pandas as pd
 

@@ -20,6 +20,10 @@ from worldenergydata.common.finance import net_present_value
 logger = logging.getLogger(__name__)
 
 
+WTI_BASIS_DECK = "price_deck"
+WTI_BASIS_ASSUMED = "assumed_base_price"
+
+
 class DevelopmentType(Enum):
     """Development type enumeration"""
 
@@ -176,9 +180,26 @@ class CashFlowCalculator:
         result["Gross_Oil_bbls"] = result[oil_cols].sum(axis=1) if oil_cols else 0.0
 
         # Calculate WTI price for each month
+        # A month missing from the deck takes the flat base price. Mark it so
+        # an assumed price is never read as an observed one.
+        in_deck = result.index.isin(list(self.wti_prices))
         result["WTI_Price"] = result.index.map(
             lambda m: self.wti_prices.get(m, self.params.wti_base_price)
         )
+        result["WTI_Price_Basis"] = np.where(
+            in_deck, WTI_BASIS_DECK, WTI_BASIS_ASSUMED
+        )
+        assumed = [m.strftime("%Y-%m") for m in result.index[~in_deck]]
+        result.attrs["wti_months_assumed"] = assumed
+        if self.wti_prices and assumed:
+            logger.warning(
+                "%d month(s) not in the WTI price deck were priced at the flat "
+                "base price $%.2f/bbl (WTI_Price_Basis=%s): %s",
+                len(assumed),
+                self.params.wti_base_price,
+                WTI_BASIS_ASSUMED,
+                ", ".join(assumed[:6]) + (" ..." if len(assumed) > 6 else ""),
+            )
 
         # Calculate revenue
         result["Revenue_Gross"] = result["Gross_Oil_bbls"] * result["WTI_Price"]
