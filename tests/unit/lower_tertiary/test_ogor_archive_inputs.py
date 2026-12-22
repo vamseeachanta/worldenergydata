@@ -5,7 +5,8 @@ from zipfile import ZipFile
 import pandas as pd
 import pytest
 
-from worldenergydata.lower_tertiary import ops_timeline, v30_reproducer as v30
+from worldenergydata.lower_tertiary import ops_timeline
+from worldenergydata.lower_tertiary import v30_reproducer as v30
 
 
 def row(period, oil, product="O", interval="S01"):
