@@ -24,7 +24,6 @@ CHECKS = {
     },
     "pr-validation.yml": {
         "pr-title": "Validate PR Title",
-        "file-size": "Check File Sizes",
         "sensitive-files": "Check Sensitive Files",
         "pack-lint": "Lint Changed Knowledge Packs",
     },

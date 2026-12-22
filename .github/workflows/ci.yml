@@ -138,8 +138,10 @@ jobs:
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/domain-matrix.yml
     with:
-      # Start smoke and the first touched domain while discovery schedules the rest.
+      # Start the first six shards while discovery schedules the rest.
       early-domains: ${{ github.event_name == 'pull_request' }}
+      # Restore main's resolved .venv (bytecode included) keyed on uv.lock.
+      venv-cache: true
       # The test extra supplies the pytest plugins and flake8. The default dev
       # group supplies mypy and numpy-financial. Lint runs its own formatters.
       # Override uv.toml explicitly. UV_COMPILE_BYTECODE=0 still compiles
@@ -160,10 +162,10 @@ jobs:
       ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
           && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
-    needs: [mode]
-    if: &full-check >-
-      !cancelled() &&
-      (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
+    # Full checks start at once instead of queueing behind Gate mode. Replay is
+    # disabled (mode's REPLAY_ENABLED); were it enabled, the gates would still
+    # choose between replayed evidence and this result.
+    if: &full-check ${{ !cancelled() }}
 
     steps:
       - name: Checkout repository
@@ -265,6 +267,8 @@ jobs:
             examples/typed_common.py
 
       - name: Run Black, isort and flake8 (versions pinned by uv.lock)
+        env:
+          MERGE_TIP: ${{ steps.local_merge.outputs.tip }}
         # No project install: the formatters run from uv's tool cache at the
         # exact versions recorded in uv.lock. The lockfile currency check
         # (`uv lock --check`) runs in the daily Main full run, not on PRs.
@@ -278,12 +282,37 @@ jobs:
           read -r black isort flake8 <<< "$versions"
           echo "black $black, isort $isort, flake8 $flake8"
           py=(--python "$PYTHON_VERSION_DEFAULT")
-          uvx "${py[@]}" "black==$black" --check --diff src/ tests/
-          uvx "${py[@]}" "isort==$isort" --check-only --diff src/ tests/
-          uvx "${py[@]}" "flake8==$flake8" src/ \
-            --max-line-length=100 \
-            --extend-ignore=E203,W503 \
-            --exclude=__pycache__,*.egg-info,.git,.venv
+          flake8_opts=(--max-line-length=100 --extend-ignore=E203,W503
+            --exclude=__pycache__,*.egg-info,.git,.venv)
+          # Pull requests lint the changed Python files: each tool judges a
+          # file on its own, so that is the whole tree's verdict for them.
+          # Pushes, lint version/config changes and very wide changes lint
+          # the full tree (scripts/ci/select_lint_targets.py).
+          mode=full
+          if [ -n "$MERGE_TIP" ]; then
+            lists="$RUNNER_TEMP/lint-targets"
+            git diff --name-only --no-renames --diff-filter=d "$MERGE_TIP" HEAD > "$RUNNER_TEMP/lint-changed.txt"
+            git ls-files -ci --exclude-standard -- src tests > "$RUNNER_TEMP/lint-ignored.txt"
+            selection=$(python3 scripts/ci/select_lint_targets.py \
+              --files-from "$RUNNER_TEMP/lint-changed.txt" \
+              --ignored-from "$RUNNER_TEMP/lint-ignored.txt" --out-dir "$lists")
+            echo "$selection"
+            mode=$(sed -n 's/^mode=//p' <<< "$selection")
+          fi
+          case "$mode" in
+            full)
+              uvx "${py[@]}" "black==$black" --check --diff src/ tests/
+              uvx "${py[@]}" "isort==$isort" --check-only --diff src/ tests/
+              uvx "${py[@]}" "flake8==$flake8" src/ "${flake8_opts[@]}"
+              ;;
+            changed)
+              xargs -0 -r uvx "${py[@]}" "black==$black" --check --diff < "$lists/format.lst"
+              xargs -0 -r uvx "${py[@]}" "isort==$isort" --check-only --diff --filter-files < "$lists/format.lst"
+              xargs -0 -r uvx "${py[@]}" "flake8==$flake8" "${flake8_opts[@]}" < "$lists/flake8.lst"
+              ;;
+            none) echo "No changed Python files under src/ or tests/." ;;
+            *) echo "::error::Unknown lint mode: $mode"; exit 1 ;;
+          esac
 
   security:
     name: Security Scan (full)
@@ -292,7 +321,6 @@ jobs:
       ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
           && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
-    needs: [mode]
     if: *full-check
 
     steps:
@@ -488,6 +516,10 @@ jobs:
           PLAN: ${{ needs.domain-tests.outputs.plan }}
           PLAN0: ${{ needs.domain-tests.outputs.plan0 }}
           PLAN1: ${{ needs.domain-tests.outputs.plan1 }}
+          PLAN2: ${{ needs.domain-tests.outputs.plan2 }}
+          PLAN3: ${{ needs.domain-tests.outputs.plan3 }}
+          PLAN4: ${{ needs.domain-tests.outputs.plan4 }}
+          PLAN5: ${{ needs.domain-tests.outputs.plan5 }}
           REMAINING: ${{ needs.domain-tests.outputs.remaining }}
           DISCOVER_RESULT: ${{ needs.domain-tests.outputs.discover-result }}
           TEST_DOMAIN_RESULT: ${{ needs.domain-tests.outputs.test-domain-result }}
@@ -497,16 +529,28 @@ jobs:
         run: |
           echo "Discovery=$DISCOVER_RESULT domains=$TEST_DOMAIN_RESULT workflow=$FULL_RESULT matrix=${MATRIX_SIZE:-0}"
           if [[ "$EARLY" == true ]]; then
-            if [[ "$EARLY_RESULT" != success || -z "$PLAN" || "$PLAN0" != "$PLAN" || "$PLAN1" != "$PLAN" ]]; then
+            # Must equal the early slot count in domain-matrix.yml (EARLY_SLOTS).
+            slots=6
+            if [[ "$EARLY_RESULT" != success || -z "$PLAN" ]]; then
               echo "::error::Early domain tests failed or selections disagree"
               exit 1
             fi
+            for plan in "$PLAN0" "$PLAN1" "$PLAN2" "$PLAN3" "$PLAN4" "$PLAN5"; do
+              if [[ "$plan" != "$PLAN" ]]; then
+                echo "::error::Early domain tests failed or selections disagree"
+                exit 1
+              fi
+            done
             # A skipped matrix is expected only when the early workers ran every domain.
-            case "$MATRIX_SIZE:$REMAINING:$TEST_DOMAIN_RESULT" in
-              1:false:skipped|2:false:skipped) TEST_DOMAIN_RESULT="$EARLY_RESULT" ;;
-              *:true:success) test "$MATRIX_SIZE" -gt 2 ;;
-              *) echo "::error::Unexpected result for remaining domains"; exit 1 ;;
-            esac
+            if [[ ! "$MATRIX_SIZE" =~ ^[1-9][0-9]{0,3}$ ]]; then
+              echo "::error::Unexpected result for remaining domains"
+              exit 1
+            elif [[ "$REMAINING:$TEST_DOMAIN_RESULT" == false:skipped && "$MATRIX_SIZE" -le "$slots" ]]; then
+              TEST_DOMAIN_RESULT="$EARLY_RESULT"
+            elif [[ "$REMAINING:$TEST_DOMAIN_RESULT" != true:success || "$MATRIX_SIZE" -le "$slots" ]]; then
+              echo "::error::Unexpected result for remaining domains"
+              exit 1
+            fi
           fi
           if [[ "$DISCOVER_RESULT" != success || "$TEST_DOMAIN_RESULT" != success || "$FULL_RESULT" != success ]]; then
             echo "::error::Discovery, domain tests and the full workflow must all succeed"

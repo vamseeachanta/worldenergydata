@@ -374,9 +374,11 @@ def test_full_jobs_honor_cancellation() -> None:
         condition = jobs[key]["if"]
         assert "always()" not in condition, key
         assert "!cancelled()" in condition, key
-        assert "needs.mode.outputs.replay != 'true'" in condition, key
-        assert "needs.mode.result != 'success'" in condition, key
-        assert "mode" in jobs[key]["needs"]
+        # Full checks start without waiting for Gate mode (batch c132); with
+        # replay disabled the gates always take their result.
+        assert "needs" not in jobs[key], key
+        assert "needs.mode" not in condition, key
+    assert jobs["mode"]["env"]["REPLAY_ENABLED"] == "false"
     assert jobs["mode"]["permissions"] == {"contents": "read", "actions": "read"}
     artifact = jobs["mode"]["steps"][-1]
     assert artifact["with"]["retention-days"] == 14

@@ -556,6 +556,10 @@ def test_domain_gate_has_one_summary_and_read_only_permissions() -> None:
         "plan": "jobs.discover.outputs.plan",
         "plan0": "jobs.early.outputs.plan0",
         "plan1": "jobs.early.outputs.plan1",
+        "plan2": "jobs.early.outputs.plan2",
+        "plan3": "jobs.early.outputs.plan3",
+        "plan4": "jobs.early.outputs.plan4",
+        "plan5": "jobs.early.outputs.plan5",
         "remaining": "jobs.discover.outputs.remaining",
         "matrix-size": "jobs.discover.outputs.matrix-size",
         "enforce-contract": "inputs.enforce-contract",
@@ -775,7 +779,7 @@ def test_pr_validation_keeps_main_advisory_job_removals() -> None:
 
 @pytest.mark.parametrize(
     "filename,steps",
-    [("ci.yml", 1), ("domain-matrix.yml", 2)],
+    [("ci.yml", 1), ("domain-matrix.yml", 4)],
 )
 def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
     filename: str, steps: int
@@ -800,6 +804,9 @@ def test_self_hosted_jobs_keep_the_uv_cache_on_the_host(
             context = {"runner.environment": environment}
             for key in ("restore-cache", "save-cache"):
                 expression = options[key].removeprefix("${{").removesuffix("}}")
+                # Without the venv cache (its default) every step keeps the
+                # original routing; with it, see the venv-cache contract tests.
+                expression = expression.replace("!inputs.venv-cache", "True")
                 assert _evaluate_expression(expression, context) is expected
 
 
