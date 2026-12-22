@@ -179,6 +179,15 @@ class MISLEImporter(BaseImporter):
             # Normalize the data
             parsed = self.normalizer.process(parsed)
 
+            # incident_date is NOT NULL: a date the cleaner cannot parse would
+            # fail the whole batch at commit, so skip the record here instead.
+            if not parsed.get("incident_date"):
+                logger.warning(
+                    f"Record {parsed.get('source_incident_id')} has an "
+                    "unparseable date, skipping"
+                )
+                return None
+
             return parsed
 
         except Exception as e:
@@ -306,26 +315,8 @@ class MISLEImporter(BaseImporter):
 
         return vessel.vessel_id
 
-    def is_duplicate(self, incident: Incident) -> bool:
-        """
-        Check if incident already exists.
-
-        Args:
-            incident: Incident model instance
-
-        Returns:
-            True if duplicate, False otherwise
-        """
-        existing = (
-            self.session.query(Incident)
-            .filter(
-                Incident.source_agency == incident.source_agency,
-                Incident.source_incident_id == incident.source_incident_id,
-            )
-            .first()
-        )
-
-        return existing is not None
+    # is_duplicate comes from BaseImporter: it also rejects a case number
+    # repeated within one file, which the database cannot see before commit.
 
     def preview_data(self, num_records: int = 5) -> List[Dict[str, Any]]:
         """
