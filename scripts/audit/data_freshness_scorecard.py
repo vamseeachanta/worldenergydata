@@ -94,13 +94,30 @@ def _fixture_readiness(project_root: Path, manifest_entry: dict[str, Any]) -> st
     fixture_path = project_root
     for part in relative_path.parts:
         fixture_path = fixture_path / part
-        if fixture_path.is_symlink():
+        if _is_link(fixture_path):
             return "none"
-    if fixture_path.is_file() and fixture_path.stat().st_size > 0:
-        return "packaged"
-    if fixture_path.is_dir() and any(fixture_path.iterdir()):
-        return "packaged"
-    return "none"
+    return "packaged" if _has_regular_fixture(fixture_path) else "none"
+
+
+def _is_link(path: Path) -> bool:
+    """Treat symbolic links and Windows junctions (Python 3.12+) alike."""
+    is_junction = getattr(path, "is_junction", None)
+    return path.is_symlink() or bool(is_junction and is_junction())
+
+
+def _has_regular_fixture(path: Path) -> bool:
+    """Find a nonempty regular file reachable without following any link.
+
+    A directory counts only through such a file, so a directory that holds
+    only links to data outside the checkout is not packaged (#928).
+    """
+    if _is_link(path):
+        return False
+    if path.is_file():
+        return path.stat().st_size > 0
+    if path.is_dir():
+        return any(_has_regular_fixture(child) for child in sorted(path.iterdir()))
+    return False
 
 
 def _snapshots(project_root: Path) -> dict[str, Any]:

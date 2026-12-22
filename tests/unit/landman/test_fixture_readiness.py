@@ -76,3 +76,11 @@ def test_cli_does_not_count_a_link_to_an_external_fixture(tmp_path, monkeypatch)
         pytest.skip(f"Cannot create test symlink: {exc}")
     monkeypatch.setattr(fixtures, "files", lambda package: packaged)
     assert fixtures.county_fixture_count() is None
+
+    # The status command must not show the linked record as packaged.
+    result = CliRunner().invoke(app, ["status", "--data-path", str(tmp_path)])
+    assert result.exit_code == 0
+    output = " ".join(result.output.split())
+    assert "Synthetic fixture" in output
+    assert "packaged" not in output and "1 record" not in output
+    assert "not established" in output

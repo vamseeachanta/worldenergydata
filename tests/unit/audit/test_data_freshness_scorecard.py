@@ -556,3 +556,43 @@ def test_landman_readiness_cannot_come_from_outside_the_package(tmp_path, declar
     assert row["fixture_readiness"] == "none"
     assert row["freshness_status"] == "missing"
     assert row["dataset_count"] == row["record_count"] == 0
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_fixture_directory_needs_a_regular_file_of_its_own(tmp_path, linked):
+    # A real fixtures/ directory whose only entry links outside the package
+    # is not packaged. The same directory with a regular file is (#928).
+    root = tmp_path / "repository"
+    _write_synthetic_landman_project(root, {"fixture_catalog": "fixtures"})
+    fixture = root / "fixtures" / "synthetic.json"
+    if linked:
+        external = tmp_path / "external.json"
+        external.write_text('{"synthetic": true}\n')
+        fixture.unlink()
+        try:
+            fixture.symlink_to(external)
+        except OSError as exc:
+            pytest.skip(f"Cannot create test symlink: {exc}")
+        assert not fixture.parent.is_symlink() and fixture.is_symlink()
+
+    row = build_scorecard(root)["modules"]["landman"]
+    assert row["fixture_readiness"] == ("none" if linked else "packaged")
+    assert row["dataset_count"] == row["record_count"] == 0
+
+
+def test_fixture_directory_with_only_empty_or_nested_links_is_not_packaged(tmp_path):
+    root = tmp_path / "repository"
+    _write_synthetic_landman_project(root, {"fixture_catalog": "fixtures"})
+    (root / "fixtures" / "synthetic.json").write_text("")
+    nested = root / "fixtures" / "nested"
+    nested.mkdir()
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "synthetic.json").write_text('{"synthetic": true}\n')
+    try:
+        (nested / "data").symlink_to(external, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create test symlink: {exc}")
+
+    row = build_scorecard(root)["modules"]["landman"]
+    assert row["fixture_readiness"] == "none"
