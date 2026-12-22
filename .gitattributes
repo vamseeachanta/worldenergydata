@@ -87,3 +87,6 @@ examples/underwriting/evidence-bundle/** text eol=lf
 
 # Retain the original BOEM response bytes for offline digest verification.
 docs/data/walker-ridge.geojson -text
+
+# The public BLM pack verifies extract bytes and reproduces the report exactly.
+examples/underwriting/blm-nm/** text eol=lf

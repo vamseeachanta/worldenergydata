@@ -1,0 +1,37 @@
+{
+  "schema": "worldenergydata.underwriting.evidence-extract/1",
+  "records": [
+    {
+      "record_id": "GEO_STATE",
+      "subject": "NMNM105504584",
+      "label": "State",
+      "unit": "identifier",
+      "value": "NM",
+      "observed_on": "2026-12-19"
+    },
+    {
+      "record_id": "CSE_DISP",
+      "subject": "NMNM105504584",
+      "label": "BLM disposition",
+      "unit": "text",
+      "value": "Closed",
+      "observed_on": "2026-12-19"
+    },
+    {
+      "record_id": "RCRD_ACRS",
+      "subject": "NMNM105504584",
+      "label": "Recorded case acreage",
+      "unit": "acres",
+      "value": 26.67,
+      "observed_on": "2026-12-19"
+    },
+    {
+      "record_id": "PRDCNG",
+      "subject": "NMNM105504584",
+      "label": "BLM production status",
+      "unit": "text",
+      "value": "Non-Producing",
+      "observed_on": "2026-12-19"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "schema": "worldenergydata.underwriting.evidence-bundle/1",
+  "pack": {
+    "asset": "New Mexico federal lease NMNM105504584",
+    "as_of": "2026-12-22",
+    "revision": "initial",
+    "revision_note": "BLM lists the case as closed. Check county records and well identifiers before further diligence.",
+    "gaps": {
+      "wells": [
+        "No verified link between this case and a well identifier."
+      ],
+      "production": [
+        "The BLM status supplies no production volumes."
+      ],
+      "lease_title_mineral": [
+        "No lessee, operator, royalty, rental, mineral ownership or county title history supplied."
+      ]
+    },
+    "references": [
+      {
+        "label": "Data inventory",
+        "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/config/us_onshore_readiness.json",
+        "status": "AVAILABLE",
+        "note": "Reported onshore inventory only. See #910 for wider coverage."
+      },
+      {
+        "label": "U.S. onshore matrix",
+        "url": "docs/data-sources/onshore/source-readiness-matrix.md",
+        "status": "AVAILABLE",
+        "note": "Source availability by state (#911)."
+      },
+      {
+        "label": "Source modules/issues",
+        "url": "docs/data-sources/onshore/blm-capture.md",
+        "status": "AVAILABLE",
+        "note": "BLM field mapping and limits (#913)."
+      },
+      {
+        "label": "Archived source row",
+        "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/tests/unit/landman/test_blm_capture.py",
+        "status": "AVAILABLE",
+        "note": "LEASE in test_blm_capture.py contains the trimmed BLM record."
+      },
+      {
+        "label": "County records",
+        "url": "docs/data-sources/onshore/county-recorder-coverage.md",
+        "status": "AVAILABLE",
+        "note": "Title research requires separate records (#914)."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "BLM",
+      "kind": "lease",
+      "status": "derived",
+      "publication": "public-approved",
+      "citation": "Bureau of Land Management, National MLRS Oil and Gas Leases, OBJECTID 7473, read 19 December 2026",
+      "url": "https://nlsdbpubgis.blm.gov/arcgishub/rest/services/HUB/BLM_Natl_MLRS_Oil_and_Gas_Leases/FeatureServer/0",
+      "retrieved_at": "2026-12-22T06:30:02+00:00",
+      "sha256": "a52c0d757e80c6f7d0fccb3ceeada35d854a2834a6c29b236eae5b630f99e76b",
+      "license": "BLM attribution and modification notice. Provided as is, without endorsement. See BLM field mapping and terms below.",
+      "coverage": "Selected fields from a single closed case. Field labels expanded and values preserved.",
+      "caveats": [
+        "Retrieval timestamp records access to the archived extract. The original BLM retrieval is known only to the day.",
+        "The administrative record cannot establish title or survey boundaries."
+      ],
+      "artifact": "extract.json"
+    }
+  ],
+  "observations": [
+    {
+      "section": "asset_location",
+      "source_id": "BLM",
+      "record_id": "GEO_STATE"
+    },
+    {
+      "section": "lease_title_mineral",
+      "source_id": "BLM",
+      "record_id": "CSE_DISP"
+    },
+    {
+      "section": "lease_title_mineral",
+      "source_id": "BLM",
+      "record_id": "RCRD_ACRS"
+    },
+    {
+      "section": "lease_title_mineral",
+      "source_id": "BLM",
+      "record_id": "PRDCNG"
+    }
+  ]
+}

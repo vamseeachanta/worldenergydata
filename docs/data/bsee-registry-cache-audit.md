@@ -36,15 +36,27 @@ Table 2. Exit status.
 `--digests` takes a JSON object of relative path to lowercase SHA-256, for example
 `{"war/mv_war_main.bin": "<64 hex digits>"}`. Record the digests when a verified
 refresh writes the files, and keep them apart from the cache. Digests taken from the
-cache being checked prove nothing. No trusted list exists yet, so a full cache reports
-`UNVERIFIED` and exit status 1.
+cache being checked prove nothing.
+
+To write a new baseline during a refresh and check it later, use the same directory
+selection in both commands. The example uses `--force` to refresh even existing WAR
+tables, which the refresh script backs up before replacement.
+
+```bash
+uv run scripts/refresh_bsee_all.py --dir war --force --write-digests war-refresh.json
+uv run python scripts/bsee/audit_registry_cache.py --cache-root data/modules/bsee/bin --dir war --digests war-refresh.json
+```
+
+Use a new filename outside the cache. The refresh hashes each registered table
+before installation and checks the installed bytes again after all workers finish.
+Skipped tables remain `UNVERIFIED`. Extra files from the archive are excluded.
+Dry runs, failed downloads, changed files and runs with no new registered tables
+produce no baseline. Keep a verified copy of the JSON separate from the data.
 
 `MATCH` covers the bytes only. It does not show that the data is current, has the
 right columns or units, or is safe to unpickle.
 
 ## Not covered yet
 
-- Writing digests during a refresh.
-- Checking table content.
-- Correcting the OGOR-A year list.
+- Checking table content beyond the required row and column checks during refresh.
 - A recorded full live refresh.
