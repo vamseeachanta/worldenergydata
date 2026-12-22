@@ -76,12 +76,16 @@ def snapshot_outputs(output_dir: Path) -> Path:
     snapshot = runs / f"{timestamp}-{uuid4().hex}Z"
     snapshot.mkdir()
     for entry in output_dir.iterdir():
-        if entry.name in {"runs", "manifest.json"} or entry.name.startswith(
-            MANIFEST_STAGING_PREFIX
-        ):
+        if entry.name in {"runs", "manifest.json"}:
             continue
+        # Reject links before any name-based exclusion, so a link named like
+        # a staging folder is not silently skipped.
         if entry.is_symlink():
             raise ValueError("Snapshot payload must not contain symlinks")
+        # Only a leftover staging directory is excluded. A regular file
+        # whose name starts with the prefix is payload (#271).
+        if entry.is_dir() and entry.name.startswith(MANIFEST_STAGING_PREFIX):
+            continue
         if entry.is_dir():
             # copytree's default dereferences links; reject nested links first.
             if any(path.is_symlink() for path in entry.rglob("*")):

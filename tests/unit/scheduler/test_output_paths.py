@@ -511,7 +511,13 @@ def test_cleanup_failure_after_publication_keeps_success(
     )
 
 
-def test_staging_write_failure_before_publication_still_fails(root, monkeypatch):
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_staging_write_failure_before_publication_still_fails(
+    root, monkeypatch, destination
+):
+    # The snapshot manifest is staged under runs/<id>/ first, then the live
+    # one beside the payload. A failed staged write at either destination
+    # must fail the run and leave no staging folder anywhere (#271).
     job = WritingJob()
     scheduler = make_scheduler(root, job)
     output = root / "data/modules/example"
@@ -519,9 +525,13 @@ def test_staging_write_failure_before_publication_still_fails(root, monkeypatch)
     live = output / "manifest.json"
     live.write_text("previous")
     original = Path.write_text
+    failed = []
 
     def fail_staging(path, *args, **kwargs):
-        if path.parent.name.startswith(".manifest-"):
+        staging = path.parent
+        location = "live" if staging.parent == output else "snapshot"
+        if staging.name.startswith(".manifest-") and location == destination:
+            failed.append(staging)
             raise OSError("synthetic staging failure")
         return original(path, *args, **kwargs)
 
@@ -530,4 +540,46 @@ def test_staging_write_failure_before_publication_still_fails(root, monkeypatch)
     assert result.status == "failure"
     assert "synthetic staging failure" in result.error_msg
     assert live.read_text() == "previous"
-    assert not [p for p in output.iterdir() if p.name.startswith(".manifest-")]
+    assert len(failed) == 1
+    assert (failed[0].parent == output) == (destination == "live")
+    assert not failed[0].exists()
+    assert not list(output.rglob(".manifest-*"))
+
+
+def test_snapshot_keeps_a_regular_file_with_the_staging_prefix(tmp_path):
+    # Only a leftover staging directory is excluded (#271). A regular
+    # payload file whose name starts with the prefix is still copied.
+    from worldenergydata.scheduler.output import (
+        current_output_files,
+        snapshot_outputs,
+    )
+
+    output = tmp_path / "example"
+    output.mkdir()
+    (output / ".manifest-summary.csv").write_text("value\n1\n")
+    (output / "other.csv").write_text("value\n2\n")
+    leftover = output / ".manifest-abc123"
+    leftover.mkdir()
+    (leftover / "manifest.json").write_text("{}")
+
+    live = sorted(p.name for p in current_output_files(output))
+    snapshot = snapshot_outputs(output)
+    copied = sorted(p.name for p in snapshot.iterdir())
+    assert live == copied == [".manifest-summary.csv", "other.csv"]
+    assert (snapshot / ".manifest-summary.csv").read_text() == "value\n1\n"
+
+
+def test_snapshot_rejects_a_link_named_like_a_staging_folder(tmp_path):
+    from worldenergydata.scheduler.output import snapshot_outputs
+
+    output = tmp_path / "example"
+    output.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "external.csv").write_text("value\n3\n")
+    try:
+        (output / ".manifest-link").symlink_to(outside, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create test symlink: {exc}")
+    with pytest.raises(ValueError, match="symlinks"):
+        snapshot_outputs(output)
