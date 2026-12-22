@@ -19,6 +19,7 @@ from ..constants import (
     TerminalStatus,
     TerminalType,
 )
+from ..cost_comparison import PLANT_ALIASES
 from ..models.data_quality import SourceCitation
 from ..models.design import MarineInfrastructure, StorageSpec
 from ..models.terminal import LNGTerminal
@@ -80,6 +81,7 @@ class TerminalLoader:
             )
 
         self.logger.info("Loaded %d records from %s", len(df), self.file_path)
+        df = self._drop_alias_rows(df)
 
         # Convert DataFrame rows to LNGTerminal instances
         terminals = []
@@ -106,6 +108,31 @@ class TerminalLoader:
         )
 
         return terminals
+
+    def _drop_alias_rows(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Drop seed rows that repeat a facility another row already carries.
+
+        PLANT_ALIASES maps a second seed ID to the cost-linked ID of the same
+        plant (#2345). Loading both would count the plant's capacity twice,
+        so the alias row is dropped when its target is present, and the drop
+        is logged by ID.
+        """
+        if "terminal_id" not in df.columns:
+            return df
+        present = set(df["terminal_id"].dropna())
+        repeats = [
+            alias
+            for alias, target in PLANT_ALIASES.items()
+            if alias in present and target in present
+        ]
+        if not repeats:
+            return df
+        self.logger.warning(
+            "Dropped %d seed rows that repeat another row's facility: %s",
+            len(repeats),
+            ", ".join(f"{a} (same as {PLANT_ALIASES[a]})" for a in repeats),
+        )
+        return df[~df["terminal_id"].isin(repeats)].reset_index(drop=True)
 
     def _row_to_terminal(self, row: pd.Series) -> LNGTerminal:
         """Convert a DataFrame row to an LNGTerminal instance.
