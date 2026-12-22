@@ -386,3 +386,114 @@ class TestNSTAClientDownload:
         with patch("worldenergydata.ukcs.production.nsta_client.requests", None):
             with pytest.raises(RuntimeError, match="requests"):
                 client.download(year=2022, force_refresh=True)
+
+
+# --- aggregate download budget (#1164) ---------------------------------------
+
+
+def _streamed(payload) -> MagicMock:
+    """A streamed reply whose body is ``payload`` as JSON (or raw bytes)."""
+    import json as _json
+
+    body = payload if isinstance(payload, bytes) else _json.dumps(payload).encode()
+    response = MagicMock()
+    response.raise_for_status = MagicMock()
+    response.iter_content.side_effect = lambda chunk_size: iter(
+        [body[i : i + 7] for i in range(0, len(body), 7)]
+    )
+    response.body = body
+    return response
+
+
+def _page(rows, more):
+    return {
+        "features": [{"attributes": {"FIELDNAME": name}} for name in rows],
+        "exceededTransferLimit": more,
+    }
+
+
+class TestNSTAClientByteBudget:
+    """remaining = max_bytes - bytes of earlier pages; 0 left stops requests."""
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_terminal_page_of_exactly_the_budget_succeeds(
+        self, mock_requests, tmp_path
+    ):
+        reply = _streamed(_page(["A"], more=False))
+        mock_requests.get.return_value = reply
+        client = NSTAClient(cache_dir=str(tmp_path))
+        df = client.download(year=2022, max_bytes=len(reply.body))
+        assert df["FIELDNAME"].tolist() == ["A"]
+        assert mock_requests.get.call_args.kwargs["stream"] is True
+        reply.close.assert_called_once()
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_second_page_may_read_only_what_is_left(self, mock_requests, tmp_path):
+        from worldenergydata.ukcs.production.nsta_client import (
+            DownloadBudgetExceeded,
+        )
+
+        first = _streamed(_page(["A"], more=True))
+        second = _streamed(_page(["B"], more=False))
+        mock_requests.get.side_effect = [first, second]
+        client = NSTAClient(cache_dir=str(tmp_path))
+        budget = len(first.body) + len(second.body) - 1
+        with pytest.raises(DownloadBudgetExceeded):
+            client.download(year=2022, max_bytes=budget)
+        assert mock_requests.get.call_count == 2
+        assert not client.is_cached(2022)
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_no_request_starts_once_the_budget_is_spent(self, mock_requests, tmp_path):
+        from worldenergydata.ukcs.production.nsta_client import (
+            DownloadBudgetExceeded,
+        )
+
+        first = _streamed(_page(["A"], more=True))
+        mock_requests.get.side_effect = [first]
+        client = NSTAClient(cache_dir=str(tmp_path))
+        with pytest.raises(DownloadBudgetExceeded, match="spent"):
+            client.download(year=2022, max_bytes=len(first.body))
+        assert mock_requests.get.call_count == 1
+        assert not client.is_cached(2022)
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_both_pages_within_budget_are_combined(self, mock_requests, tmp_path):
+        first = _streamed(_page(["A"], more=True))
+        second = _streamed(_page(["B"], more=False))
+        mock_requests.get.side_effect = [first, second]
+        client = NSTAClient(cache_dir=str(tmp_path))
+        df = client.download(year=2022, max_bytes=len(first.body) + len(second.body))
+        assert df["FIELDNAME"].tolist() == ["A", "B"]
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_csv_url_is_capped_too(self, mock_requests, tmp_path):
+        from worldenergydata.ukcs.production.nsta_client import (
+            DownloadBudgetExceeded,
+        )
+
+        body = MOCK_PRODUCTION_CSV.encode()
+        mock_requests.get.return_value = _streamed(body)
+        client = NSTAClient(
+            cache_dir=str(tmp_path), base_url="https://example.org/{year}.csv"
+        )
+        with pytest.raises(DownloadBudgetExceeded):
+            client.download(year=2022, max_bytes=len(body) - 1)
+        assert not client.is_cached(2022)
+        mock_requests.get.return_value = _streamed(body)
+        df = client.download(year=2022, max_bytes=len(body))
+        assert len(df) == 3
+
+    @pytest.mark.parametrize("bad", [-1, 1.5, True, "10"])
+    def test_rejects_a_budget_that_is_not_a_byte_count(self, tmp_path, bad):
+        client = NSTAClient(cache_dir=str(tmp_path))
+        with pytest.raises((TypeError, ValueError)):
+            client.download(year=2022, max_bytes=bad)
+
+    @patch("worldenergydata.ukcs.production.nsta_client.requests")
+    def test_no_budget_keeps_the_unstreamed_request(self, mock_requests, tmp_path):
+        response = MagicMock()
+        response.json.return_value = _page(["A"], more=False)
+        mock_requests.get.return_value = response
+        NSTAClient(cache_dir=str(tmp_path)).download(year=2022)
+        assert "stream" not in mock_requests.get.call_args.kwargs
