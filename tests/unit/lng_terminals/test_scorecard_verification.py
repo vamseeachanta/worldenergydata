@@ -59,7 +59,8 @@ def test_scorecard_markdown_row_matches_json():
     report = ROOT / "docs" / "reports" / "data-freshness-scorecard-2026-12-18.md"
     entry = _scorecard_entry()
     row = next(
-        line for line in report.read_text().splitlines()
+        line
+        for line in report.read_text().splitlines()
         if line.startswith("| lng_terminals |")
     )
     cells = [c.strip() for c in row.strip("|").split("|")]

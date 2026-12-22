@@ -50,9 +50,25 @@ def test_prefix_match_on_another_lease_is_not_selected(demo, tmp_path):
         tmp_path,
         [
             ["177134000100", "JU101", "ST00BP00", "G01234", "G01234", "28.5", "-91.0"],
-            ["608124009400", "DC101", "ST00BP00", "G20351", "G20351", "26.38", "-91.37"],
+            [
+                "608124009400",
+                "DC101",
+                "ST00BP00",
+                "G20351",
+                "G20351",
+                "26.38",
+                "-91.37",
+            ],
             # Sidetrack bottomed in another lease, drilled from the Julia surface.
-            ["608124011101", "JU105", "ST01BP00", "G25251", " G20351", "26.38", "-91.37"],
+            [
+                "608124011101",
+                "JU105",
+                "ST01BP00",
+                "G25251",
+                " G20351",
+                "26.38",
+                "-91.37",
+            ],
         ],
     )
     selected = demo.julia_well_metadata(path)
@@ -63,8 +79,24 @@ def test_duplicate_api_rows_are_refused(demo, tmp_path):
     path = _write(
         tmp_path,
         [
-            ["608124009400", "DC101", "ST00BP00", "G20351", "G20351", "26.38", "-91.37"],
-            ["608124009400", "JU101", "ST00BP00", "G20351", "G20351", "26.38", "-91.37"],
+            [
+                "608124009400",
+                "DC101",
+                "ST00BP00",
+                "G20351",
+                "G20351",
+                "26.38",
+                "-91.37",
+            ],
+            [
+                "608124009400",
+                "JU101",
+                "ST00BP00",
+                "G20351",
+                "G20351",
+                "26.38",
+                "-91.37",
+            ],
         ],
     )
     with pytest.raises(ValueError, match="more than one row"):

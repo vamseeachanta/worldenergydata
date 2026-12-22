@@ -42,7 +42,13 @@ def test_package_data_ships_exactly_the_pack_documents():
 
 # A module can only reach a file shipped inside the package by naming it or by
 # building a path from its own location: these are the ways to do the latter.
-OWN_LOCATION = ("__file__", "importlib.resources", "importlib_resources", "pkgutil", "pkg_resources")
+OWN_LOCATION = (
+    "__file__",
+    "importlib.resources",
+    "importlib_resources",
+    "pkgutil",
+    "pkg_resources",
+)
 
 
 def test_no_module_names_the_pack_or_locates_its_own_files():
