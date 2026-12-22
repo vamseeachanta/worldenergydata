@@ -165,7 +165,7 @@ def _kept(path):
     return rows == [(42,)]
 
 
-@pytest.mark.parametrize("when", ["after_check", "into_reservation", "swap"])
+@pytest.mark.parametrize("when", ["after_check", "after_staging"])
 def test_competing_database_survives(receipt, tmp_path, monkeypatch, when):
     """Point 1: another process creates the database while the run is going."""
     one_row = tmp_path / "one.csv"
@@ -183,16 +183,16 @@ def test_competing_database_survives(receipt, tmp_path, monkeypatch, when):
 
         monkeypatch.setattr(receipt, "check_destinations", wrapped)
     else:
-        original = receipt.reserve_destinations
+        # Round 3: nothing is reserved at the destination any more; the
+        # competitor appears after the private files are staged.
+        original = receipt.stage_destinations
 
         def wrapped(*args):
-            slots = original(*args)
-            if when == "swap":
-                database.unlink()
+            staged = original(*args)
             _keep_me(database)
-            return slots
+            return staged
 
-        monkeypatch.setattr(receipt, "reserve_destinations", wrapped)
+        monkeypatch.setattr(receipt, "stage_destinations", wrapped)
 
     with pytest.raises(receipt.ReceiptError):
         receipt.validate_receipt(one_row, "synthetic", database, summary, 1)
@@ -316,3 +316,162 @@ def test_full_fixture_has_one_vessel_per_accepted_incident(receipt, csv_file, tm
     # 2 accepted + 1 duplicate + 2 skipped = 5 rows; CHARLIE's row is skipped
     # at parse (bad date), before any vessel is created.
     assert _vessels(tmp_path / "out" / "misle.db") == ["ALPHA", "BRAVO"]
+
+
+# --- Review round 3 (Codex, 22 Dec 2026) -----------------------------------
+
+
+def _one_row(tmp_path):
+    path = tmp_path / "one.csv"
+    path.write_text(f"{HEADER}\n{ROW1}\n", encoding="utf-8")
+    return path
+
+
+def test_outputs_are_byte_exact(receipt, tmp_path):
+    """Point 1: an output must hold exactly the bytes written (no CRLF on Windows)."""
+    tmp_path.joinpath("out").mkdir()
+    staged = receipt.PrivateFile(tmp_path / "out" / "bytes.bin")
+    try:
+        staged.write_bytes(b"A\nB\r\nC\n")
+        staged.publish()
+    finally:
+        staged.discard()
+    assert (tmp_path / "out" / "bytes.bin").read_bytes() == b"A\nB\r\nC\n"
+    assert list((tmp_path / "out").iterdir()) == [tmp_path / "out" / "bytes.bin"]
+
+
+def test_summary_file_is_byte_exact(receipt, tmp_path):
+    summary = _run(receipt, _one_row(tmp_path), tmp_path, expected_rows=1)
+    payload = (json.dumps(summary, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    assert (tmp_path / "out" / "summary.json").read_bytes() == payload
+
+
+@pytest.mark.parametrize("which", ["database", "summary"])
+def test_competitor_created_just_before_publish_survives(
+    receipt, tmp_path, monkeypatch, which
+):
+    """Point 2: another writer commits a file at the destination at the last moment."""
+    database = tmp_path / "out" / "misle.db"
+    summary = tmp_path / "out" / "summary.json"
+    target = database if which == "database" else summary
+    original = receipt.PrivateFile.publish
+
+    def interleave(staged):
+        if staged.dest == target:
+            if which == "database":
+                _keep_me(database)
+                assert _kept(database)
+            else:
+                summary.write_bytes(b"keep me")
+        original(staged)
+
+    monkeypatch.setattr(receipt.PrivateFile, "publish", interleave)
+    with pytest.raises(receipt.ReceiptError, match="another process"):
+        receipt.validate_receipt(_one_row(tmp_path), "synthetic", database, summary, 1)
+    if which == "database":
+        assert _kept(database)
+        assert not summary.exists()
+    else:
+        assert summary.read_bytes() == b"keep me"
+        # The database was published, complete, before the summary was refused.
+        import sqlite3
+        from contextlib import closing
+
+        with closing(sqlite3.connect(database)) as db:
+            assert db.execute("SELECT source_incident_id FROM incidents").fetchall() == [
+                ("MC1001",)
+            ]
+    # No private staging file is left behind.
+    assert sorted(p.name for p in database.parent.iterdir()) == sorted(
+        {database.name} | ({summary.name} if which == "summary" else set())
+    )
+
+
+def test_cli_refusal_at_publish_exits_2(receipt, tmp_path, monkeypatch):
+    database = tmp_path / "out" / "misle.db"
+    original = receipt.PrivateFile.publish
+
+    def interleave(staged):
+        if staged.dest == database:
+            _keep_me(database)
+        original(staged)
+
+    monkeypatch.setattr(receipt.PrivateFile, "publish", interleave)
+    code = receipt.main(
+        ["--input", str(_one_row(tmp_path)), "--source", "synthetic"]
+        + ["--database", str(database), "--summary", str(tmp_path / "out" / "s.json")]
+    )
+    assert code == 2
+    assert _kept(database)
+    assert not (tmp_path / "out" / "s.json").exists()
+
+
+def test_nothing_appears_at_destinations_until_complete(receipt, tmp_path, monkeypatch):
+    """Point 2: no empty, writable file is exposed at a destination mid-run."""
+    database = tmp_path / "out" / "misle.db"
+    summary = tmp_path / "out" / "summary.json"
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    seen = []
+    original = MISLEImporter.import_data
+
+    def spy(self, *args, **kwargs):
+        seen.append((database.exists(), summary.exists()))
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(MISLEImporter, "import_data", spy)
+    receipt.validate_receipt(_one_row(tmp_path), "synthetic", database, summary, 1)
+    assert seen == [(False, False)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "CASE_NUMBER,INCIDENT_DATE,CASE_NUMBER\nMC1001,2015-03-04,\n",
+        "CASE_NUMBER,INCIDENT_DATE,case_number \nMC1001,2015-03-04,MC1001\n",
+        "CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME,VESSEL_NAME\nMC1001,2015-03-04,A,B\n",
+    ],
+)
+def test_duplicate_heading_is_refused(receipt, tmp_path, text):
+    """Point 3: a repeated mapped heading would let DictReader drop a value."""
+    path = tmp_path / "misle.csv"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(receipt.ReceiptError, match="more than once"):
+        _run(receipt, path, tmp_path, expected_rows=1)
+    assert not (tmp_path / "out").exists()
+
+
+def test_conflicting_date_aliases_fail(receipt, tmp_path):
+    """Point 3: INCIDENT_DATE and DATE disagree; neither may silently win."""
+    path = tmp_path / "misle.csv"
+    path.write_text(
+        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2018-03-03\n", encoding="utf-8"
+    )
+    summary = _run(receipt, path, tmp_path, expected_rows=1)
+    assert summary["status"] == "fail"
+    assert any("conflicting" in p for p in summary["problems"])
+    assert summary["accepted_ids"] == []
+
+
+def test_agreeing_aliases_pass(receipt, tmp_path):
+    path = tmp_path / "misle.csv"
+    path.write_text(
+        "CASE_NUMBER,INCIDENT_DATE,DATE\nMC1001,2015-03-04,2015-03-04\n", encoding="utf-8"
+    )
+    summary = _run(receipt, path, tmp_path, expected_rows=1)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["first_incident_date"] == "2015-03-04"
+
+
+def test_unexpected_parse_failure_fails(receipt, tmp_path, monkeypatch):
+    """Point 4: a cleaner crash is not a deliberate skip."""
+    from worldenergydata.marine_safety.processors.data_cleaner import DataCleaner
+
+    def crash(self, data):
+        raise RuntimeError("cleaner failed")
+
+    monkeypatch.setattr(DataCleaner, "process", crash)
+    summary = _run(receipt, _one_row(tmp_path), tmp_path, expected_rows=1)
+    assert summary["status"] == "fail"
+    assert summary["importer"]["skipped"] == 0
+    assert any("cleaner failed" in p for p in summary["problems"])

@@ -108,6 +108,20 @@ class MISLEImporter(BaseImporter):
                 best, best_score = delimiter, score
         return best
 
+    @classmethod
+    def repeated_headings(cls, header_line: str, delimiter: str) -> List[str]:
+        """Mapped headings that occur more than once (case and spaces ignored).
+
+        ``csv.DictReader`` keeps only the last value of a repeated heading, so
+        a repeated case-number or date column could silently empty or replace
+        the value the file states. Such a header must be refused.
+        """
+        cells = next(csv.reader([header_line], delimiter=delimiter), [])
+        names = [c.upper().strip() for c in cells]
+        return sorted(
+            {n for n in names if n in cls.FIELD_MAPPINGS and names.count(n) > 1}
+        )
+
     def __init__(
         self,
         source_path: Path,
@@ -160,6 +174,11 @@ class MISLEImporter(BaseImporter):
                     sample = f.read(4096)
                     f.seek(0)
                     delimiter = "," if "," in sample else "\t"
+                repeated = self.repeated_headings(header, delimiter)
+                if repeated:
+                    raise ValueError(
+                        f"heading(s) {', '.join(repeated)} appear more than once"
+                    )
 
                 reader = csv.DictReader(f, delimiter=delimiter)
 
@@ -182,52 +201,63 @@ class MISLEImporter(BaseImporter):
             raw_record: Raw record from MISLE file
 
         Returns:
-            Parsed record dictionary or None
+            Parsed record dictionary, or None for the deliberate skips (no
+            case number, no date, unparseable date)
+
+        Raises:
+            ValueError: two aliases of one field carry different values.
+            Any unexpected error (for example from the cleaner) propagates:
+            it is not a deliberate skip and must not be counted as one.
         """
-        try:
-            parsed = {}
+        parsed = {}
+        sources: Dict[str, str] = {}
 
-            # Map fields using field mappings
-            for misle_field, our_field in self.FIELD_MAPPINGS.items():
-                if misle_field in raw_record:
-                    value = raw_record[misle_field]
-                    if value and str(value).strip():  # Not empty
-                        parsed[our_field] = value
+        # Map fields using field mappings; aliases of one field must agree.
+        for misle_field, our_field in self.FIELD_MAPPINGS.items():
+            if misle_field in raw_record:
+                value = raw_record[misle_field]
+                if value and str(value).strip():  # Not empty
+                    if our_field in parsed and str(parsed[our_field]).strip() != str(
+                        value
+                    ).strip():
+                        raise ValueError(
+                            f"conflicting values for {our_field}: "
+                            f"{sources[our_field]}={parsed[our_field]!r}, "
+                            f"{misle_field}={value!r}"
+                        )
+                    parsed.setdefault(our_field, value)
+                    sources.setdefault(our_field, misle_field)
 
-            # Ensure we have minimum required fields
-            if "source_incident_id" not in parsed:
-                logger.warning("Record missing incident ID, skipping")
-                return None
-
-            if "incident_date" not in parsed:
-                logger.warning(
-                    f"Record {parsed.get('source_incident_id')} missing date, skipping"
-                )
-                return None
-
-            # Add source agency
-            parsed["source_agency"] = "USCG"
-
-            # Clean the data
-            parsed = self.cleaner.process(parsed)
-
-            # Normalize the data
-            parsed = self.normalizer.process(parsed)
-
-            # incident_date is NOT NULL: a date the cleaner cannot parse would
-            # fail the whole batch at commit, so skip the record here instead.
-            if not parsed.get("incident_date"):
-                logger.warning(
-                    f"Record {parsed.get('source_incident_id')} has an "
-                    "unparseable date, skipping"
-                )
-                return None
-
-            return parsed
-
-        except Exception as e:
-            logger.error(f"Error parsing record: {e}")
+        # Ensure we have minimum required fields
+        if "source_incident_id" not in parsed:
+            logger.warning("Record missing incident ID, skipping")
             return None
+
+        if "incident_date" not in parsed:
+            logger.warning(
+                f"Record {parsed.get('source_incident_id')} missing date, skipping"
+            )
+            return None
+
+        # Add source agency
+        parsed["source_agency"] = "USCG"
+
+        # Clean the data
+        parsed = self.cleaner.process(parsed)
+
+        # Normalize the data
+        parsed = self.normalizer.process(parsed)
+
+        # incident_date is NOT NULL: a date the cleaner cannot parse would
+        # fail the whole batch at commit, so skip the record here instead.
+        if not parsed.get("incident_date"):
+            logger.warning(
+                f"Record {parsed.get('source_incident_id')} has an "
+                "unparseable date, skipping"
+            )
+            return None
+
+        return parsed
 
     def map_to_model(self, parsed_record: Dict[str, Any]) -> Optional[Incident]:
         """

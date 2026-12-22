@@ -11,9 +11,11 @@ that is not a UTF-8 CSV/TSV text file whose header has a recognised case-number
 and incident-date column before creating output. The delimiter is chosen from
 that header with ``MISLEImporter.detect_delimiter``, the importer's own rule.
 
-Both outputs are reserved with an exclusive create before the import starts
-and written only through those reservations: an existing file, or one another
-process creates or swaps in meanwhile, is refused and left untouched (exit 2).
+Each output is written in full to a private temporary file beside it, closed,
+and only then published under its name by an operation that never replaces an
+existing file (``os.link``; ``os.rename`` on Windows). An existing file, or one
+another process creates meanwhile, is refused and left untouched (exit 2).
+Output bytes are written in binary mode, so Windows adds no carriage returns.
 
 Coverage is reported as ``unknown`` unless the caller states the expected row
 count; no count is assumed. Exit status is 0 only when the importer reports no
@@ -35,12 +37,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -92,67 +94,76 @@ def check_destinations(database: Path, summary: Path, source: Path) -> None:
         raise ReceiptError("database and summary must be different files")
 
 
-class Reservation:
-    """An output file created exclusively by this run and written via its fd.
+def _identity(path: Path) -> tuple[int, int]:
+    info = os.stat(path)
+    return info.st_dev, info.st_ino
 
-    The path is never reopened for writing. Before writing, the path must
-    still name the reserved file and that file must still be empty; otherwise
-    another process has created, swapped or written it, and it is refused.
+
+class PrivateFile:
+    """A complete output written under a private name, then published once.
+
+    The private file comes from ``tempfile.mkstemp`` beside the destination:
+    created exclusively, mode 0600 and, on Windows, opened with ``O_BINARY``
+    (so no newline translation). It is written and closed in full before
+    ``publish`` gives it the destination name with an operation that never
+    replaces an existing file: ``os.link`` on POSIX, ``os.rename`` on Windows
+    (which refuses an existing destination). Nothing appears at the
+    destination until the content is complete, and whatever another process
+    put there first is left untouched.
     """
 
-    def __init__(self, path: Path):
-        try:
-            self.fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o644)
-        except FileExistsError:
-            raise ReceiptError(f"refusing to overwrite existing file: {path}") from None
-        self.path = path
-        info = os.fstat(self.fd)
-        self.ident = (info.st_dev, info.st_ino)
-        self.written = False
+    def __init__(self, dest: Path):
+        fd, name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
+        os.close(fd)
+        self.path = Path(name)
+        self.dest = dest
+        self.published = False
 
-    def still_ours(self) -> bool:
+    def write_bytes(self, data: bytes) -> None:
+        with open(self.path, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    def publish(self) -> None:
+        """Give the closed private file its destination name, or ReceiptError."""
+        os.chmod(self.path, 0o644)
+        ident = _identity(self.path)
         try:
-            info = os.stat(self.path)
+            if os.name == "nt":
+                os.rename(self.path, self.dest)
+            else:
+                os.link(self.path, self.dest)
+        except FileExistsError:
+            raise ReceiptError(
+                f"{self.dest} was created by another process during this run; "
+                "it was left untouched"
+            ) from None
+        self.published = True
+        self.ident = ident
+        self.discard()
+        if not self.still_published():
+            raise ReceiptError(f"{self.dest} was replaced by another process after publishing")
+
+    def still_published(self) -> bool:
+        try:
+            return self.published and _identity(self.dest) == self.ident
         except FileNotFoundError:
             return False
-        return (info.st_dev, info.st_ino) == self.ident
 
-    def _check_untouched(self) -> None:
-        if not self.still_ours() or os.fstat(self.fd).st_size != 0:
-            raise ReceiptError(
-                f"{self.path} was created or changed by another process after "
-                "this run reserved it; nothing was written to it"
-            )
-
-    def write_bytes_from(self, handle) -> None:
-        self._check_untouched()
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            view = memoryview(block)
-            while view:
-                view = view[os.write(self.fd, view) :]
-        os.fsync(self.fd)
-        self.written = True
-
-    def close(self) -> None:
-        """Close; an unwritten reservation that is still ours and empty is removed."""
-        if self.fd < 0:
-            return
-        try:
-            if not self.written and self.still_ours() and os.fstat(self.fd).st_size == 0:
-                self.path.unlink()
-        finally:
-            os.close(self.fd)
-            self.fd = -1
+    def discard(self) -> None:
+        """Remove the private name; every handle on it is already closed."""
+        self.path.unlink(missing_ok=True)
 
 
-def reserve_destinations(database: Path, summary: Path) -> tuple[Reservation, Reservation]:
+def stage_destinations(database: Path, summary: Path) -> tuple[PrivateFile, PrivateFile]:
     for dest in (database, summary):
         dest.parent.mkdir(parents=True, exist_ok=True)
-    db = Reservation(database)
+    db = PrivateFile(database)
     try:
-        return db, Reservation(summary)
+        return db, PrivateFile(summary)
     except BaseException:
-        db.close()
+        db.discard()
         raise
 
 
@@ -169,6 +180,12 @@ def detect_delimiter(path: Path) -> str:
             f"({', '.join(sorted(MISLEImporter.ID_COLUMNS))}) and incident-date "
             f"column ({', '.join(sorted(MISLEImporter.DATE_COLUMNS))}) "
             "separated by comma or tab"
+        )
+    repeated = MISLEImporter.repeated_headings(header, delimiter)
+    if repeated:
+        raise ReceiptError(
+            f"header names {', '.join(repeated)} more than once; a repeated "
+            "heading would let one value silently replace another"
         )
     return delimiter
 
@@ -189,7 +206,7 @@ def _iso(value: Any) -> str | None:
 def _read_back(database: Path) -> tuple[list[tuple[str, str | None]], int]:
     """USCG (case number, date) pairs and the total incident count from the file."""
     uri = f"{database.resolve().as_uri()}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as db:
+    with closing(sqlite3.connect(uri, uri=True)) as db:
         pairs = db.execute(
             "SELECT source_incident_id, incident_date FROM incidents "
             "WHERE source_agency = 'USCG'"
@@ -213,24 +230,27 @@ def validate_receipt(
     check_input(input_path)
     delimiter = detect_delimiter(input_path)
     check_destinations(database, summary_path, input_path)
-    db_slot, summary_slot = reserve_destinations(database, summary_path)
+    db_file, summary_file = stage_destinations(database, summary_path)
     try:
-        summary = _import_and_check(
-            input_path, source, database, db_slot, delimiter, expected_rows
-        )
+        summary = _import_and_check(input_path, source, db_file, delimiter, expected_rows)
         payload = json.dumps(summary, indent=2, sort_keys=True) + "\n"
-        summary_slot.write_bytes_from(io.BytesIO(payload.encode("utf-8")))
+        summary_file.write_bytes(payload.encode("utf-8"))
+        try:
+            summary_file.publish()
+        except ReceiptError as exc:
+            raise ReceiptError(
+                f"{exc}; the database {database} was already written in full"
+            ) from None
         return summary
     finally:
-        db_slot.close()
-        summary_slot.close()
+        db_file.discard()
+        summary_file.discard()
 
 
 def _import_and_check(
     input_path: Path,
     source: str,
-    database: Path,
-    db_slot: Reservation,
+    db_file: PrivateFile,
     delimiter: str,
     expected_rows: int | None,
 ) -> dict[str, Any]:
@@ -273,8 +293,9 @@ def _import_and_check(
     }
     problems = summary["problems"]
 
-    # Import into memory, back it up to a private temporary file, then copy
-    # that file into the reserved database through its descriptor.
+    # Import into memory, back it up to the private file, close every handle,
+    # publish it without replacing anything, then read the published file back.
+    database = db_file.dest
     engine = create_engine("sqlite://", poolclass=StaticPool)
     try:
         Base.metadata.create_all(engine)
@@ -286,32 +307,19 @@ def _import_and_check(
                 stats = importer.get_stats()
                 problems.append(f"import failed: {exc}")
             summary["importer"] = dict(stats)
-        fd, temp_name = tempfile.mkstemp(
-            prefix=f".{database.name}.", suffix=".tmp", dir=database.parent
-        )
-        os.close(fd)
-        temp = Path(temp_name)
+        source_db = engine.raw_connection()
         try:
-            source_db = engine.raw_connection()
-            try:
-                target = sqlite3.connect(temp)
-                try:
-                    source_db.driver_connection.backup(target)
-                finally:
-                    target.close()
-            finally:
-                source_db.close()
-            with temp.open("rb") as handle:
-                db_slot.write_bytes_from(handle)
+            with closing(sqlite3.connect(db_file.path)) as target:
+                source_db.driver_connection.backup(target)
         finally:
-            temp.unlink(missing_ok=True)
+            source_db.close()
     finally:
         engine.dispose()
+    # The backup commits (and syncs) the file before the connection closes.
+    db_file.publish()
 
-    if not db_slot.still_ours():
-        raise ReceiptError(f"{database} was replaced by another process after writing")
     stored_pairs, stored_total = _read_back(database)
-    if not db_slot.still_ours():
+    if not db_file.still_published():
         raise ReceiptError(f"{database} was replaced by another process during readback")
     accepted_pairs = sorted(importer.accepted_pairs)
     ids = [i for i, _ in stored_pairs]
