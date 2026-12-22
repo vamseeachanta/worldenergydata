@@ -162,10 +162,10 @@ jobs:
       ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
           && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
-    needs: [mode]
-    if: &full-check >-
-      !cancelled() &&
-      (needs.mode.result != 'success' || needs.mode.outputs.replay != 'true')
+    # Full checks start at once instead of queueing behind Gate mode. Replay is
+    # disabled (mode's REPLAY_ENABLED); were it enabled, the gates would still
+    # choose between replayed evidence and this result.
+    if: &full-check ${{ !cancelled() }}
 
     steps:
       - name: Checkout repository
@@ -321,7 +321,6 @@ jobs:
       ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
           && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
-    needs: [mode]
     if: *full-check
 
     steps:
