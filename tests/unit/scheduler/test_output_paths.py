@@ -437,3 +437,28 @@ def test_worked_example_answer(root):
         "records_updated": 2,
         "snapshot_matches_live": True,
     }
+
+
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_manifest_io_failure_does_not_publish_success(root, monkeypatch, destination):
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = Path.replace
+
+    def fail_manifest(path, target):
+        location = "live" if target == live else "snapshot"
+        if target.name == "manifest.json" and location == destination:
+            raise OSError("synthetic manifest failure")
+        return original(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure"
+    assert not result.retryable
+    assert "synthetic manifest failure" in result.error_msg
+    assert scheduler.status()["jobs"][job.name]["last_result"] == "failure"
+    assert live.read_text() == "previous"

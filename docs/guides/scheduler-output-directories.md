@@ -72,7 +72,10 @@ honor `output_dir`, with `data_root` retained for direct legacy calls.
 
 Failed, skipped and disabled runs do not create successful run snapshots.
 A copy failure makes the scheduler result fail without advancing its successful
-health manifest. An incomplete run directory may remain without a manifest.
+health manifest. The scheduler writes the run manifest first, then replaces the live health
+manifest. If either write fails, the scheduler reports failure and the previous
+health manifest stays in place. A completed snapshot can remain if only the
+health update failed. An incomplete run directory may lack a manifest.
 Payload symlinks and a redirected `runs` directory are rejected.
 
 Each successful execution copies the complete current payload, including raw

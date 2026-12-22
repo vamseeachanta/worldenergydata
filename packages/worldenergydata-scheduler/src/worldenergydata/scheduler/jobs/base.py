@@ -2,6 +2,7 @@
 
 import json
 import logging
+import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -149,20 +150,22 @@ def write_success_manifest(
     if result.status != "success":
         return
 
-    try:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        manifest = {
-            "job_name": job_name,
-            "status": result.status,
-            "last_success_ts": result.end_time.astimezone(timezone.utc).isoformat(),
-            "refresh_interval_days": INTERVAL_DAYS.get(interval, 7),
-            "records_updated": result.records_updated,
-            "start_time": result.start_time.astimezone(timezone.utc).isoformat(),
-            "end_time": result.end_time.astimezone(timezone.utc).isoformat(),
-            "error_msg": result.error_msg,
-        }
-        manifest_path = output_dir / "manifest.json"
-        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-        logger.info("Wrote %s", manifest_path)
-    except Exception as exc:
-        logger.warning("Failed to write manifest.json for %s: %s", job_name, exc)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "job_name": job_name,
+        "status": result.status,
+        "last_success_ts": result.end_time.astimezone(timezone.utc).isoformat(),
+        "refresh_interval_days": INTERVAL_DAYS.get(interval, 7),
+        "records_updated": result.records_updated,
+        "start_time": result.start_time.astimezone(timezone.utc).isoformat(),
+        "end_time": result.end_time.astimezone(timezone.utc).isoformat(),
+        "error_msg": result.error_msg,
+    }
+    manifest_path = output_dir / "manifest.json"
+    # Stage on the destination volume so a short write cannot truncate the
+    # previous health record. Let the scheduler record any publication error.
+    with tempfile.TemporaryDirectory(dir=output_dir, prefix=".manifest-") as work:
+        staged = Path(work) / "manifest.json"
+        staged.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        staged.replace(manifest_path)
+    logger.info("Wrote %s", manifest_path)

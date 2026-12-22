@@ -147,20 +147,19 @@ class DataScheduler:
             return job.run(config=job_cfg)
 
         result = self._retry_manager.run_with_retry(_run)
-        snapshot = None
         if result.status == "success":
             try:
-                snapshot = snapshot_outputs(Path(job_cfg["output_dir"]))
+                output_dir = Path(job_cfg["output_dir"])
+                snapshot = snapshot_outputs(output_dir)
+                interval = job_cfg.get("interval", "weekly")
+                # Advance live health only after the retained run is complete.
+                write_success_manifest(job.name, snapshot, result, interval)
+                write_success_manifest(job.name, output_dir, result, interval)
             except (OSError, ValueError) as exc:
                 result.status = "failure"
                 result.error_msg = f"Output snapshot failed: {exc}"
                 result.retryable = False
         self._record_result(job_name, result)
-        self._write_success_manifest(job, job_cfg, result)
-        if snapshot is not None:
-            write_success_manifest(
-                job.name, snapshot, result, job_cfg.get("interval", "weekly")
-            )
         self._job_logger.log_result(result)
         # Trigger alerting and enriched status write
         self._status_reporter.check_and_alert([result], self._alert_sender)
@@ -176,17 +175,6 @@ class DataScheduler:
         """Update in-memory state with job result."""
         self._job_state[job_name]["last_run"] = result.start_time.isoformat()
         self._job_state[job_name]["last_result"] = result.status
-
-    def _write_success_manifest(
-        self, job: AbstractJob, job_cfg: dict, result: JobResult
-    ) -> None:
-        """Persist the successful-run manifest consumed by scheduler health."""
-        if result.status != "success":
-            return
-
-        output_dir = job.resolve_output_dir(job_cfg)
-        interval = job_cfg.get("interval", "weekly")
-        write_success_manifest(job.name, output_dir, result, interval)
 
     def status(self) -> dict:
         """Return per-job status summary enriched with staleness details.
