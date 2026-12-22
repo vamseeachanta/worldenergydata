@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import pandas as pd
 
+from worldenergydata.bsee.analysis.drilling_intensity import below_mudline_days_per_10k
+
 from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[1]
@@ -40,17 +42,23 @@ for fid, reg in REG.items():
         td = pd.to_datetime(r["TOTAL_DEPTH_DATE"], errors="coerce")
         drill = float(pd.to_numeric(r["DRILLING_DAYS"], errors="coerce") or 0)
         comp = float(pd.to_numeric(r["COMPLETION_DAYS"], errors="coerce") or 0)
-        md = float(pd.to_numeric(r["MAX_BH_TOTAL_MD"], errors="coerce") or 0)
-        tvd = float(pd.to_numeric(r["MAX_WELL_BORE_TVD"], errors="coerce") or 0)
-        footage = max(md - wd, 1.0)
+        # Missing depths stay null: NaN is not valid JSON and is not a depth.
+        md = pd.to_numeric(r["MAX_BH_TOTAL_MD"], errors="coerce")
+        md = float(md) if pd.notna(md) else None
+        tvd = pd.to_numeric(r["MAX_WELL_BORE_TVD"], errors="coerce")
+        tvd = float(tvd) if pd.notna(tvd) else None
         wells.append({
             "api": api, "well_name": str(r["WELL_NAME"]).strip(),
             "spud": spud.strftime("%Y-%m-%d") if pd.notna(spud) else None,
             "td": td.strftime("%Y-%m-%d") if pd.notna(td) else None,
             "drilling_days": drill, "completion_days": comp, "rig_days": drill + comp,
             "md_ft": md, "tvd_ft": tvd,
-            "horiz_disp_ft": round((max(md ** 2 - tvd ** 2, 0.0)) ** 0.5, 0),
-            "days_per_10k_ft": round(drill / footage * 10000, 2) if drill else None,
+            "horiz_disp_ft": (
+                round((max(md ** 2 - tvd ** 2, 0.0)) ** 0.5, 0)
+                if md is not None and tvd is not None
+                else None
+            ),
+            "days_per_10k_ft": below_mudline_days_per_10k(drill, md, wd),
             "producing": api in prod_apis,
         })
     wells.sort(key=lambda w: (w["spud"] or "9999"))

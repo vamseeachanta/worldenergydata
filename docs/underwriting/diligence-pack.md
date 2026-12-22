@@ -150,7 +150,8 @@ An extract has `schema` `worldenergydata.underwriting.evidence-extract/1` and a
 
 The step refuses, and writes nothing, when: an extract's bytes differ from the
 declared digest; a JSON object repeats a member; a source or record ID repeats;
-a record is mapped twice; a mapping names an unknown source or record; a
+a record is mapped twice (same extract digest and record ID, even under
+different source names); a mapping names an unknown source or record; a
 restated field differs; a schema version is unknown; an artifact path is
 absolute, contains `.`/`..` or a backslash, or resolves (after symlinks)
 outside the evidence root; the output directory exists; or an input changes

@@ -2,11 +2,21 @@
 
 import json
 from importlib.resources import files
+from pathlib import Path
+
+
+def _is_link(path: Path) -> bool:
+    """Treat symbolic links and Windows junctions (Python 3.12+) alike."""
+    is_junction = getattr(path, "is_junction", None)
+    return path.is_symlink() or bool(is_junction and is_junction())
 
 
 def county_fixture_count() -> int | None:
     """Return the packaged example size, or None if the resource is absent."""
     path = files(__package__).joinpath("county_records_v1.json")
+    # A file linked from a checkout would not travel with the package (#928).
+    if isinstance(path, Path) and (_is_link(path) or _is_link(path.parent)):
+        return None
     if not path.is_file():
         return None
     example = json.loads(path.read_bytes())

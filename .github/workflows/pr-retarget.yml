@@ -1,0 +1,40 @@
+name: PR retarget
+
+# Batch c146 (22 Dec 2026): CI and PR Validation no longer subscribe to
+# pull_request "edited", so a title or body edit starts no checks. GitHub
+# reports a base-branch change only as an "edited" event, so this workflow
+# keeps the full gate for retargets: its jobs call ci.yml and
+# pr-validation.yml when the base changed and are skipped for any other edit.
+#
+# A skipped job here uses no runner, and its check names ("Retarget CI / ...",
+# "Retarget validation / ...") are not required checks, so a skipped run can
+# never stand in for a required result. On a retarget the required checks keep
+# the result of the last code push; the retarget results appear beside them.
+# Any GitHub-documented edit field other than title and body is a retarget for
+# safety: only an edit that changed nothing but the title or body is skipped.
+on:
+  pull_request:
+    types: [edited]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Retarget CI
+    if: >-
+      ${{ github.event.changes.base != null ||
+      (github.event.changes.title == null && github.event.changes.body == null) }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/ci.yml
+
+  validation:
+    name: Retarget validation
+    if: >-
+      ${{ github.event.changes.base != null ||
+      (github.event.changes.title == null && github.event.changes.body == null) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pr-validation.yml

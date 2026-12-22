@@ -183,14 +183,17 @@ class DataValidator:
         self, value: Any, field_name: str, field_schema: FieldSchema
     ) -> None:
         """Apply type-specific validations using dispatch pattern."""
-        # Dispatch table for type-specific validations
+        # Dispatch on the enum value, not the member: schema.DataType and
+        # schemas.DataType are separate enums with the same values, and keying on
+        # members skipped range checks for the exported ValidationSchema (#1093).
         type_validators = {
-            DataType.INTEGER: self._validate_numeric_range,
-            DataType.FLOAT: self._validate_numeric_range,
-            DataType.DECIMAL: self._validate_numeric_range,
-            DataType.STRING: self._validate_string_length,
+            DataType.INTEGER.value: self._validate_numeric_range,
+            DataType.FLOAT.value: self._validate_numeric_range,
+            DataType.DECIMAL.value: self._validate_numeric_range,
+            DataType.STRING.value: self._validate_string_length,
         }
-        validator = type_validators.get(field_schema.data_type)
+        data_type = field_schema.data_type
+        validator = type_validators.get(getattr(data_type, "value", data_type))
         if validator:
             validator(value, field_name, field_schema)
 

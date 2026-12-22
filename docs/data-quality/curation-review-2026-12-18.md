@@ -74,7 +74,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `bsee/directional_survey_validation/` | BSEE; US public domain | Fixed evidence, Nov 2026 | 108 stations, 1 well | None | Digests and criteria held | Yes | A | None |
 | `bsee/series_basis/` | BSEE and company filings | Fixed snapshot, 23 Nov 2026 | 46 sources | Not applicable | Digests held | Yes | A | None |
 | BSEE manifests for activity, rig fleet, surveys, boreholes (data kept outside the repository) | BSEE; US public domain | 13 Nov 2026; source daily | 13 tables | Not checked: files are not in the repository | Manifests with digests | Yes | B | Refresh |
-| `bsee` well-sample manifest (`pub61121024711`) | BSEE; US public domain | 26 Nov 2026 | Manifest only | Not checked | Manifest | No | B | Add a test |
+| `bsee` well-sample manifest (`pub61121024711`) | BSEE; US public domain | 26 Nov 2026 | Manifest only | Not checked | Manifest | Yes (`tests/unit/bsee/test_pub61121024711_manifest.py`, #1089) | B | None |
 
 ### Field economics and prices, held
 
@@ -96,10 +96,10 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `cost/curated/sanctioned_projects.csv` and cost years | Company and press pages; facts with links | 15 Jul 2026; quarterly, so overdue | 80 and 10 | No repeats; 19% blank | Links and access dates | Yes | B | #1897 |
 | `cost/curated/sanctioned_projects_2026.csv` | Derived from the row above | 18 Dec 2026 | 83 | No repeats | Input digests and method on each row | Yes | A | None |
 | `cost/curated/contract_awards.csv` | Company pages; facts with links | 15 Jul 2026; quarterly, so overdue | 110 | No repeats | Links held | Yes | B | #1897 |
-| `cost/curated/` cost map identity, requirement, statement and link tables (seven tables) | Company pages; facts with links | Nov 2026 | 1 to 19 each | No repeats; three columns empty in the identity tables | Digest manifest; one code digest out of date | Yes | B | Refresh the manifest |
+| `cost/curated/` cost map identity, requirement, statement and link tables (seven tables) | Company pages; facts with links | Nov 2026 | 1 to 19 each | No repeats; three columns empty in the identity tables | Digest manifest; digests refreshed (#1038) | Yes | B | None |
 | `cost/curated/` project and field crosswalks (two tables) | Derived | 18 Dec 2026 | 227 and 23 | None | Input digests | Yes | A | None |
 | `cost/curated/` LNG export megaprojects, with sources and sites | Company and press pages; facts with links | 17 Dec 2026 | 66 projects, 230 sources | 48 sources could not be opened; 21 of 66 sites not confirmed | Links and access dates | Yes | B | Confirm the sites |
-| `cost/curated/lng_operating_plants.csv` | Company and agency pages | 17 Dec 2026 | 54 | None | Every row confirmed from its source | No | B | Add a test |
+| `cost/curated/lng_operating_plants.csv` | Company and agency pages | 17 Dec 2026 | 54 | None | Every row confirmed from its source | Yes (`tests/unit/cost/test_lng_operating_plants.py`, #1092) | B | None |
 | `cost/curated/lng_pre_fid_projects.csv` | Company pages | 17 Dec 2026 | 20 | 8 rows only partly confirmed | Links held | Yes | B | Confirm 8 rows |
 | `cost/curated/` LNG trade and sources | EIA and cited publications; mixed | 17 Dec 2026 | 126 and 22 | No figure without a source | Links held | Yes | A | None |
 | `cost/curated/` data centre campuses and sources | Company and press pages | 16 Dec 2026 | 47 and 81 | 15 sources could not be opened; 25% blank | Links held | Yes | B | #2261 |

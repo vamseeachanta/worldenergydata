@@ -267,6 +267,14 @@ def test_existing_named_readers_and_derived_composite_key():
         observation.component.value.startswith(
             ("index_", "rig_", "vessel_", "surf_", "oil_")
         )
+        or observation.component.value
+        in {
+            "steel_plate",
+            "line_pipe_welded",
+            "installation_per_km",
+            "subsea_package_per_tree",
+            "floating_production_unit",
+        }
         for observation in observations
     )
     with (CURATED / "sanctioned_projects_2026.csv").open(

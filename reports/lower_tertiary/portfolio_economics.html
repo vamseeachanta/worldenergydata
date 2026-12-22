@@ -381,7 +381,7 @@ JU106       -89.0 M  ▓▓▓▓▓▓▓▓▓▓▓▓▓
 <li><code>reports/bsee/julia_well_path_threejs.html</code></li>
 </ul>
 <p><em>They are intentionally <strong>not linked yet</strong>: the geometry render must first be confirmed to cover the same lease-resolved producers shown in the NPV stackup above (same APIs, same field), so the economics and the well paths never describe different wells.</em></p>
-<p><em>Julia status: the current demo render (<code>scripts/bsee/demo_well_path_julia.py</code>) selects wells by <code>WELL_NAME</code> prefix and picks up unrelated shelf wells, with an API collision on <code>608124009400</code> (DC101 here vs. JU101 in the well catalog). Tracked in worldenergydata#493 — re-select by lease G20351, then embed.</em></p>
+<p><em>Julia status: the demo render (<code>scripts/bsee/demo_well_path_julia.py</code>) now selects the nine boreholes on lease G20351, the same set as the stackup above (worldenergydata#493). API <code>608124009400</code> is DC101 in both sources since the well catalog was rebuilt from BSEE's borehole file. The paths are not rendered yet: that needs the BSEE survey archive and a reviewed SHA-256 pin.</em></p>
 <hr />
 <h2>Financial Summary</h2>
 <p><strong>Latest window (2000-09 -&gt; 2026-04) vs frozen V30 reference.</strong> D&amp;C and facilities are one-time capital already incurred, so they are unchanged from V30; revenue, royalty and opex scale with the additional production.</p>
@@ -847,7 +847,7 @@ JU106       -95.9 M  ▓▓▓▓▓▓▓▓▓▓▓▓▓
 <li><code>reports/bsee/julia_well_path_threejs.html</code></li>
 </ul>
 <p><em>They are intentionally <strong>not linked yet</strong>: the geometry render must first be confirmed to cover the same lease-resolved producers shown in the NPV stackup above (same APIs, same field), so the economics and the well paths never describe different wells.</em></p>
-<p><em>Julia status: the current demo render (<code>scripts/bsee/demo_well_path_julia.py</code>) selects wells by <code>WELL_NAME</code> prefix and picks up unrelated shelf wells, with an API collision on <code>608124009400</code> (DC101 here vs. JU101 in the well catalog). Tracked in worldenergydata#493 — re-select by lease G20351, then embed.</em></p>
+<p><em>Julia status: the demo render (<code>scripts/bsee/demo_well_path_julia.py</code>) now selects the nine boreholes on lease G20351, the same set as the stackup above (worldenergydata#493). API <code>608124009400</code> is DC101 in both sources since the well catalog was rebuilt from BSEE's borehole file. The paths are not rendered yet: that needs the BSEE survey archive and a reviewed SHA-256 pin.</em></p>
 <hr />
 <h2>Financial Summary (V30 sanctioned model)</h2>
 <table>

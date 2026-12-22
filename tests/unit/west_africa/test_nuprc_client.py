@@ -58,6 +58,35 @@ class TestNuprcClientDownload:
             client.download_pdf("https://example.com/missing.pdf")
 
     @patch("worldenergydata.west_africa.nigeria.nuprc_client.requests")
+    def test_download_retries_http_5xx(self, mock_requests):
+        bad = MagicMock(status_code=503)
+        good = MagicMock(status_code=200, content=b"%PDF-1.4 ok")
+        mock_requests.get.side_effect = [bad, good]
+
+        client = NuprcClient(cache_enabled=False, max_retries=2)
+        assert client.download_pdf("https://example.com/r.pdf") == b"%PDF-1.4 ok"
+        assert mock_requests.get.call_count == 2
+
+    @patch("worldenergydata.west_africa.nigeria.nuprc_client.requests")
+    def test_download_5xx_gives_up_with_status(self, mock_requests):
+        mock_requests.get.return_value = MagicMock(status_code=502)
+
+        client = NuprcClient(cache_enabled=False, max_retries=2)
+        with pytest.raises(NuprcAPIError) as exc:
+            client.download_pdf("https://example.com/r.pdf")
+        assert exc.value.status_code == 502
+        assert mock_requests.get.call_count == 3
+
+    @patch("worldenergydata.west_africa.nigeria.nuprc_client.requests")
+    def test_download_does_not_retry_404(self, mock_requests):
+        mock_requests.get.return_value = MagicMock(status_code=404)
+
+        client = NuprcClient(cache_enabled=False, max_retries=2)
+        with pytest.raises(NuprcAPIError):
+            client.download_pdf("https://example.com/r.pdf")
+        assert mock_requests.get.call_count == 1
+
+    @patch("worldenergydata.west_africa.nigeria.nuprc_client.requests")
     def test_download_raises_on_network_error(self, mock_requests):
         mock_requests.get.side_effect = Exception("Connection refused")
         mock_requests.exceptions.RequestException = Exception

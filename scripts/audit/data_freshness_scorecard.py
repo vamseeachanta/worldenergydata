@@ -88,14 +88,36 @@ def _fixture_readiness(project_root: Path, manifest_entry: dict[str, Any]) -> st
     if not isinstance(declaration, str) or not declaration:
         return "none"
     relative_path = Path(declaration)
-    if relative_path.is_absolute() or ".." in relative_path.parts:
+    if not relative_path.parts or relative_path.anchor or ".." in relative_path.parts:
         return "none"
-    fixture_path = project_root / relative_path
-    if fixture_path.is_file() and fixture_path.stat().st_size > 0:
-        return "packaged"
-    if fixture_path.is_dir() and any(fixture_path.iterdir()):
-        return "packaged"
-    return "none"
+    # A checkout may link into a local data mount. Such data is not packaged.
+    fixture_path = project_root
+    for part in relative_path.parts:
+        fixture_path = fixture_path / part
+        if _is_link(fixture_path):
+            return "none"
+    return "packaged" if _has_regular_fixture(fixture_path) else "none"
+
+
+def _is_link(path: Path) -> bool:
+    """Treat symbolic links and Windows junctions (Python 3.12+) alike."""
+    is_junction = getattr(path, "is_junction", None)
+    return path.is_symlink() or bool(is_junction and is_junction())
+
+
+def _has_regular_fixture(path: Path) -> bool:
+    """Find a nonempty regular file reachable without following any link.
+
+    A directory counts only through such a file, so a directory that holds
+    only links to data outside the checkout is not packaged (#928).
+    """
+    if _is_link(path):
+        return False
+    if path.is_file():
+        return path.stat().st_size > 0
+    if path.is_dir():
+        return any(_has_regular_fixture(child) for child in sorted(path.iterdir()))
+    return False
 
 
 def _snapshots(project_root: Path) -> dict[str, Any]:

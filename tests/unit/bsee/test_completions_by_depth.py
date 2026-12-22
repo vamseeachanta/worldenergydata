@@ -648,6 +648,49 @@ def test_delivered_status_counts_reconcile_with_all_reports():
     assert {int(r["all_reports_in_window"]) for r in rows} == {sum(counts.values())}
 
 
+def test_delivered_appendix_evidence_names_cells_that_hold_its_values():
+    # Each evidence row names a published file, a unique row and a column;
+    # the cell there holds the value stated (issue #2184).
+    rows = table("appendix_evidence")
+    assert rows
+    for row in rows:
+        path = ROOT / row["file"]
+        assert path.is_file(), row["file"]
+        key = dict(part.split("=", 1) for part in row["row"].split("; "))
+        matching = [
+            r for r in table(path.stem, path.parent) if r.items() >= key.items()
+        ]
+        assert len(matching) == 1, row
+        assert matching[0][row["column"]] == row["value"], row
+
+
+def test_delivered_appendix_evidence_matches_the_committed_tables():
+    import appendix_evidence
+
+    assert appendix_evidence.evidence_rows(OUT, ROOT) == table("appendix_evidence")
+
+
+def test_appendix_readings_recompute_from_the_evidence_rows():
+    import appendix_evidence
+
+    readings = appendix_evidence.readings(table("appendix_evidence"))
+    assert readings == {
+        # Part 2 map, borehole file of 12 Nov 2026: 500 m of water or more.
+        "part2_500m_or_more_2021_2025": dict(count=203, of=246, percent=83),
+        "part2_500m_or_more_2005_2009": dict(count=369, of=1584, percent=23),
+        "matched_bores": dict(count=3043, of=3216, percent=95),
+        "median_td_to_status_date": dict(bores=3043, days=35.0, years=0.10),
+    }
+    for row in table("appendix_evidence"):
+        texts = {
+            "part2_500m_or_more_2021_2025": ["203 of 246", "(83 %)"],
+            "part2_500m_or_more_2005_2009": ["369 of 1,584", "(23 %)"],
+            "matched_bores": ["3,043 of the 3,216", "(95 %)"],
+            "median_td_to_status_date": ["0.10 years (35 days)", "3,043 bores"],
+        }[row["reading"]]
+        assert all(text in row["article_text"] for text in texts)
+
+
 def test_delivered_shares_follow_their_counts():
     for r in table("drilled_to_completed"):
         wells = int(r["wells_first_drilled"])

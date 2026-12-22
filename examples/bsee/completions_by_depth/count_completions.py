@@ -39,6 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parents[2] / "packages/worldenergydata-bsee/src"))
+import appendix_evidence  # noqa: E402
 from comp_yearly import write_annual_trends  # noqa: E402
 
 from worldenergydata.bsee.half_decade import PERIODS, summarize  # noqa: E402
@@ -1380,6 +1381,8 @@ def run(data_dir, out):
         inventory, types, initial, file_date, include_unknown_depth=True
     )
     write_annual_trends(out, all_drilled)
+    # Source cells of three Appendix D readings (match, timing, Part 2 map).
+    appendix_evidence.write(out)
     return summary
 
 

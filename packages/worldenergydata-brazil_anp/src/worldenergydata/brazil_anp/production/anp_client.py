@@ -2,6 +2,7 @@
 
 import io
 import logging
+import time
 import zipfile
 from pathlib import Path
 
@@ -20,6 +21,9 @@ DEFAULT_BASE_URL = (
     "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/"
     "arquivos/arquivos-producao-de-petroleo-e-gas-natural-por-poco"
 )
+USER_AGENT = (
+    "WorldEnergyData ANP client (+https://github.com/vamseeachanta/worldenergydata)"
+)
 
 
 class ANPIngestionError(ValueError):
@@ -33,12 +37,16 @@ class ANPClient:
         self,
         cache_dir: str | None = None,
         base_url: str = DEFAULT_BASE_URL,
+        max_retries: int = 3,
+        retry_delay: float = 2.0,
     ):
         if cache_dir is None:
             cache_dir = str(Path(__file__).resolve().parents[1] / "data")
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.base_url = base_url
+        self.max_retries = max_retries
+        self.retry_delay = retry_delay
 
     def _cache_key(self, year: int, month: int) -> str:
         return f"anp_production_{year}_{month:02d}.zip"
@@ -73,13 +81,40 @@ class ANPClient:
         url = self._build_month_url(year, month)
         logger.info("Downloading ANP data from %s", url)
 
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
+        response = self._get_with_retry(url)
 
         cache_path = self.cache_dir / self._cache_key(year, month)
         frame = self._read_zip(response.content, encoding=encoding)
         cache_path.write_bytes(response.content)
         return frame
+
+    def _get_with_retry(self, url: str):
+        """GET with a client name; retry network errors, 429 and 5xx.
+
+        Waits double on each retry. 4xx answers other than 429 are raised
+        at once.
+        """
+        for attempt in range(self.max_retries + 1):
+            last = attempt >= self.max_retries
+            try:
+                response = requests.get(
+                    url, timeout=60, headers={"User-Agent": USER_AGENT}
+                )
+            except OSError as exc:  # requests network errors subclass OSError
+                if last:
+                    raise
+                logger.warning("ANP download failed (%s); retrying", exc)
+            else:
+                status = getattr(response, "status_code", None)
+                transient = isinstance(status, int) and (
+                    status == 429 or status >= 500
+                )
+                if not transient or last:
+                    response.raise_for_status()
+                    return response
+                logger.warning("ANP download got HTTP %d; retrying", status)
+            time.sleep(self.retry_delay * (2**attempt))
+        raise RuntimeError("unreachable")  # pragma: no cover
 
     def download(
         self,

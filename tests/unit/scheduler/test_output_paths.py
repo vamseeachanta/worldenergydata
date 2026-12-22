@@ -437,3 +437,149 @@ def test_worked_example_answer(root):
         "records_updated": 2,
         "snapshot_matches_live": True,
     }
+
+
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_manifest_io_failure_does_not_publish_success(root, monkeypatch, destination):
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = Path.replace
+
+    def fail_manifest(path, target):
+        location = "live" if target == live else "snapshot"
+        if target.name == "manifest.json" and location == destination:
+            raise OSError("synthetic manifest failure")
+        return original(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure"
+    assert not result.retryable
+    assert "synthetic manifest failure" in result.error_msg
+    assert scheduler.status()["jobs"][job.name]["last_result"] == "failure"
+    assert live.read_text() == "previous"
+
+
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_cleanup_failure_after_publication_keeps_success(
+    root, monkeypatch, caplog, destination
+):
+    # The staging folder cannot be removed after the manifest is replaced.
+    # Live health already shows the new run, so the result must agree (#271).
+    from worldenergydata.scheduler.jobs import base
+
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = base.shutil.rmtree
+
+    def fail_cleanup(path, *args, **kwargs):
+        path = Path(path)
+        beside_live = path.parent.name == output.name
+        if path.name.startswith(".manifest-") and beside_live == (
+            destination == "live"
+        ):
+            raise OSError("synthetic cleanup failure")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(base.shutil, "rmtree", fail_cleanup)
+    with caplog.at_level("WARNING", logger=base.__name__):
+        result = scheduler.run_once(job.name)
+    assert result.status == "success", result.error_msg
+    assert scheduler.status()["jobs"][job.name]["last_result"] == "success"
+    health = json.loads(live.read_text())
+    assert health["status"] == "success"
+    assert (
+        health["last_success_ts"]
+        == result.end_time.astimezone(timezone.utc).isoformat()
+    )
+    assert "synthetic cleanup failure" in caplog.text
+    # The leftover staging folder is never copied as payload.
+    monkeypatch.setattr(base.shutil, "rmtree", original)
+    second = scheduler.run_once(job.name)
+    assert second.status == "success"
+    latest = max((output / "runs").iterdir())
+    assert not any(
+        p.name.startswith(".manifest-") for p in latest.iterdir() if p.is_dir()
+    )
+
+
+@pytest.mark.parametrize("destination", ["snapshot", "live"])
+def test_staging_write_failure_before_publication_still_fails(
+    root, monkeypatch, destination
+):
+    # The snapshot manifest is staged under runs/<id>/ first, then the live
+    # one beside the payload. A failed staged write at either destination
+    # must fail the run and leave no staging folder anywhere (#271).
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    output.mkdir(parents=True)
+    live = output / "manifest.json"
+    live.write_text("previous")
+    original = Path.write_text
+    failed = []
+
+    def fail_staging(path, *args, **kwargs):
+        staging = path.parent
+        location = "live" if staging.parent == output else "snapshot"
+        if staging.name.startswith(".manifest-") and location == destination:
+            failed.append(staging)
+            raise OSError("synthetic staging failure")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_staging)
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure"
+    assert "synthetic staging failure" in result.error_msg
+    assert live.read_text() == "previous"
+    assert len(failed) == 1
+    assert (failed[0].parent == output) == (destination == "live")
+    assert not failed[0].exists()
+    assert not list(output.rglob(".manifest-*"))
+
+
+def test_snapshot_keeps_a_regular_file_with_the_staging_prefix(tmp_path):
+    # Only a leftover staging directory is excluded (#271). A regular
+    # payload file whose name starts with the prefix is still copied.
+    from worldenergydata.scheduler.output import (
+        current_output_files,
+        snapshot_outputs,
+    )
+
+    output = tmp_path / "example"
+    output.mkdir()
+    (output / ".manifest-summary.csv").write_text("value\n1\n")
+    (output / "other.csv").write_text("value\n2\n")
+    leftover = output / ".manifest-abc123"
+    leftover.mkdir()
+    (leftover / "manifest.json").write_text("{}")
+
+    live = sorted(p.name for p in current_output_files(output))
+    snapshot = snapshot_outputs(output)
+    copied = sorted(p.name for p in snapshot.iterdir())
+    assert live == copied == [".manifest-summary.csv", "other.csv"]
+    assert (snapshot / ".manifest-summary.csv").read_text() == "value\n1\n"
+
+
+def test_snapshot_rejects_a_link_named_like_a_staging_folder(tmp_path):
+    from worldenergydata.scheduler.output import snapshot_outputs
+
+    output = tmp_path / "example"
+    output.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "external.csv").write_text("value\n3\n")
+    try:
+        (output / ".manifest-link").symlink_to(outside, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create test symlink: {exc}")
+    with pytest.raises(ValueError, match="symlinks"):
+        snapshot_outputs(output)

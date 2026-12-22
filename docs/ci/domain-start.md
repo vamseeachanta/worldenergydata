@@ -1,4 +1,6 @@
-# Starting the first two PR test jobs early
+# Starting the first PR test jobs early
+
+Update (22 December 2026, batch c132): six slots now start the first six shards, up from two; only shards beyond the sixth wait for discovery. The rest of this page records the original two-slot change.
 
 The projected median is **104 s** for the four heads based on `dccd403b` and **131 s** across the 22 heads sampled. The measured median after this change is not established.
 

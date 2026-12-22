@@ -32,7 +32,6 @@ UNRESOLVED = {
     "dongguan_hongmei_lng_china",
     "gta_phase_2_flng_mrt",
     "shenzhen_yingde_lng_china",
-    "tianjin_nangang_lng_china",
 }
 
 
@@ -119,6 +118,8 @@ def test_all_capacity_edits_against_published_ratings(review):
         "longkou_nanshan_lng_china": 500,
         "yantai_lng_china": 590,
         "ningbo_lng_phase_iii_china": 600,
+        # TEDA, 16 January 2025: Beijing Gas Nangang unloads 500 per year.
+        "tianjin_nangang_lng_china": 500,
     }
     mtpa = {
         "south_hook_lng_gbr": "19.5",
@@ -265,13 +266,34 @@ def test_source_scope_for_jaigarh_yokkaichi_and_nangang(review):
     assert "operator" in works["verified_fields"].split(";")
     assert seed["yokkaichi_lng_center_japan"]["operator"] == "JERA"
 
-    # TEDA reports 500 x 10,000 tonnes/year for Beijing Gas, not CNOOC.
+    # TEDA, 16 January 2025, names the Beijing Gas Tianjin Nangang project as
+    # fully operational with 500 x 10,000 tonnes/year. CNOOC is not at Nangang.
     nangang = review["tianjin_nangang_lng_china"]
     assert nangang["source_capacity"] == "5"
     assert nangang["source_unit"] == "MTPA"
-    assert nangang["name_agreement"] == UNKNOWN
-    assert nangang["new_capacity_mtpa"] == UNKNOWN
-    assert not seed["tianjin_nangang_lng_china"]["capacity_mtpa"]
+    assert nangang["name_agreement"] == "agrees"
+    assert nangang["status_agreement"] == "disagrees"
+    assert (nangang["old_status"], nangang["new_status"]) == (
+        "under_construction",
+        "operational",
+    )
+    assert nangang["new_capacity_mtpa"] == "5"
+    assert nangang["change_mtpa"] == UNKNOWN
+    row = seed["tianjin_nangang_lng_china"]
+    assert row["verification_status"] == "verified"
+    assert row["operator"] == "Beijing Gas"
+    assert row["capacity_mtpa"] == "5"
+    assert set(row["verified_fields"].split(";")) == {
+        "terminal_name",
+        "capacity_mtpa",
+        "status",
+        "operator",
+    }
+    # Sinopec's separate Nangang terminal keeps its own 10.8 MTPA rating.
+    sinopec = seed["tianjin_lng_sinopec_china"]
+    assert sinopec["operator"] == "Sinopec"
+    assert sinopec["capacity_mtpa"] == "10.8"
+    assert "capacity_mtpa" in sinopec["verified_fields"].split(";")
 
 
 def test_unresolved_rows_are_explicit_and_claim_no_fields(review):
@@ -298,7 +320,7 @@ def test_changes_in_service(review):
 
 def test_final_source_coverage_and_search_notes(review):
     seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
-    assert sum(r["verification_status"] == "verified" for r in seed.values()) == 220
+    assert sum(r["verification_status"] == "verified" for r in seed.values()) == 221
     assert {
         k for k, r in seed.items() if r["verification_status"] == "unverified"
     } == UNRESOLVED
@@ -318,12 +340,10 @@ def test_final_source_coverage_and_search_notes(review):
 
 def test_unresolved_source_scopes(review):
     # Vopak and BW report gas volume. Kosmos gives a range for a fixed structure.
-    # TEDA's 500 ten-thousand tonnes per year belongs to Beijing Gas.
     for tid, value, unit in [
         ("altamira_lng_fsru_mex", "5.7", "bcm/year"),
         ("bw_singapore_fsru_sgp", "5", "bcm/year"),
         ("gta_phase_2_flng_mrt", "2.5–3.0", "MTPA range"),
-        ("tianjin_nangang_lng_china", "5", "MTPA"),
         ("binhai_lng_china", UNKNOWN, UNKNOWN),
         ("dongguan_hongmei_lng_china", UNKNOWN, UNKNOWN),
         ("shenzhen_yingde_lng_china", UNKNOWN, UNKNOWN),
@@ -331,6 +351,17 @@ def test_unresolved_source_scopes(review):
         row = review[tid]
         assert (row["source_capacity"], row["source_unit"]) == (value, unit)
         assert row["name_agreement"] == UNKNOWN
+
+    # The 2.5-3.0 MTPA range comes from 2023 releases. The note dates it to
+    # them and records that the 2026-12-22 recheck found no floating rating.
+    seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
+    gta = seed["gta_phase_2_flng_mrt"]
+    assert gta["verification_status"] == "unverified"
+    for note in (gta["source_note"], review["gta_phase_2_flng_mrt"]["note"]):
+        assert "2023 sources do not establish" in note
+        assert "Q3 2026 Form 10-Q" in note
+        assert "No confirming floating rating" in note
+        assert "still a fixed" not in note
 
 
 def test_follow_up_direct_readings(review):
