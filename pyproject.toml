@@ -159,6 +159,8 @@ test = [
     "tabulate>=0.10.0",
     # Optional BSEE frame checks (#2598) run in the gate, not only where installed.
     "pandera>=0.24,<1",
+    # DuckDB parity tests for the bsee/sql adapter (#2597).
+    "duckdb>=1.1,<3",
 ]
 docs = [
     "sphinx>=6.0",
