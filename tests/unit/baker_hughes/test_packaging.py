@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -11,6 +12,35 @@ import pytest
 
 MEMBER = Path(__file__).resolve().parents[3] / "packages/worldenergydata-baker_hughes"
 PACK = "worldenergydata/baker_hughes/docs/agent-pack.md"
+MAP = "worldenergydata/baker_hughes/docs/implementation-map.json"
+PACKAGE = MEMBER / "src/worldenergydata/baker_hughes"
+
+
+def selected_package_data(member=MEMBER):
+    """Non-Python files the member's package-data globs select, without building."""
+    config = tomllib.loads((member / "pyproject.toml").read_text("utf-8"))
+    patterns = config["tool"]["setuptools"]["package-data"][
+        "worldenergydata.baker_hughes"
+    ]
+    package = member / "src/worldenergydata/baker_hughes"
+    return {
+        path.relative_to(member / "src").as_posix()
+        for pattern in patterns
+        for path in package.glob(pattern)
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+
+
+def test_package_data_ships_exactly_the_pack_documents():
+    """Fast offline form of the #1338 policy: the pack and its map ship, nothing else."""
+    assert selected_package_data() == {PACK, MAP}
+
+
+def test_runtime_code_does_not_read_the_pack():
+    """The pack ships for readers of an installed version; no loader depends on it."""
+    for module in PACKAGE.glob("*.py"):
+        source = module.read_text("utf-8")
+        assert "agent-pack" not in source and "implementation-map" not in source, module
 
 
 @pytest.mark.slow
@@ -40,6 +70,13 @@ def test_distributed_documentation(tmp_path):
     with ZipFile(wheel) as archive:
         assert [p for p in archive.namelist() if p.endswith(".md")] == [PACK]
         assert archive.read(PACK) == pack
+        package_data = {
+            p
+            for p in archive.namelist()
+            if p.startswith("worldenergydata/") and not p.endswith(".py")
+        }
+        assert package_data == {PACK, MAP}
+        assert archive.read(MAP) == (MEMBER / "src" / MAP).read_bytes()
         (metadata,) = [
             p for p in archive.namelist() if p.endswith(".dist-info/METADATA")
         ]
@@ -54,3 +91,6 @@ def test_distributed_documentation(tmp_path):
             if entry.isfile() and entry.name.endswith(".md")
         }
         assert docs == {"README.md": readme, f"src/{PACK}": pack}
+        names = {entry.name.split("/", 1)[1] for entry in archive if entry.isfile()}
+        assert f"src/{MAP}" in names
+        assert not any(name.startswith("docs/") for name in names)

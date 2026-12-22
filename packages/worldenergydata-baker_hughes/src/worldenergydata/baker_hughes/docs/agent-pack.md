@@ -9,7 +9,7 @@ contract for F1–F6 and F11–F12. Section 11 retains the date completeness
 contract. Section 15 adds count-token and integer-allocation resource budgets
 for #1859 and retains row diagnostics when integer string conversion is refused.
 Section 16 defines calendar-date and text-label rules and the limits of summary
-row identity for #1863. Section 17 records the distribution check for #1338.
+row identity for #1863. Section 17 records the distribution check and decision for #1338.
 Sections 1–10 remain historical evidence at the code revision below;
 source qualification remains unestablished.
 
@@ -26,14 +26,15 @@ source qualification remains unestablished.
 | 9 | 2026-11-15 | Retained count and row diagnostics when integer string conversion is refused; added regressions for both signs and refreshed loader evidence. |
 | 10 | 2026-12-18 | Defined calendar dates, text labels and retained summary rows so a date format or label type is never inferred (#1863). |
 | 11 | 2026-12-21 | Verified which documents ship in the wheel and source archive (#1338). |
+| 12 | 2026-12-22 | Rebuilt both archives, recorded that the implementation map also ships, and added build-free checks of the shipping rule (#1338). |
 
 | Header | Value |
 | --- | --- |
 | Module | baker_hughes |
 | Repository | worldenergydata |
 | Path | packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes |
-| Pack revision | 11 |
-| Pack date | 2026-12-21 |
+| Pack revision | 12 |
+| Pack date | 2026-12-22 |
 | Code revision (historical sections 1–10) | b1394197a66f95d78615425b4e1ad4ff78bd9de2 |
 | Analysis family | EC; data pipeline; AQG r0 Python calculations gate set |
 | Quality role | Calculations quality manager; deputy: to be appointed |
@@ -195,7 +196,7 @@ downloads fail but the platform export succeeds.
 | Schema and completeness | F7–F10, F13–F19; empty-filter, missing/extra-column and missing-dimension/report cases lack detection checks | #1335 |
 | Independent evidence | UNVERIFIED: Source workbook revision, depth units, independent counts and signed fingerprinted QA evidence are not established | #1336 |
 | Map coverage | Section 9 records the separate loader, report and fleet paths in local map revision 1. | #1337 |
-| Distribution boundary | The historical review identified the `**/*.md` pattern. Section 17 confirms inclusion in both archives. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
+| Distribution boundary | Closed 2026-12-22: the pack and its implementation map ship in the wheel and source archive by decision; no runtime code reads them. Section 17 gives the archive inventory and tests. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
 | Documentation discovery | Read the member README and all three package Python files; module-naming documentation found in 6 repository discovery documents, including 1 discovery file with identifying names; individual identifying paths are withheld | #1336 |
 | Testing coverage | Read all 15 test definitions across the loader tests and smoke tests; 3 regression cases are listed in section 4. [tests/test_baker_hughes_loader.py:L13-L135] [tests/unit/baker_hughes/test_smoke.py:L8-L14] | #1336 |
 | Governance | Deputy role and QA evidence indexing still require maintainer action; draft references are filed | #1336 |
@@ -600,3 +601,31 @@ package rules already implement this policy.
 builds both archives, checks the Markdown inventory and compares the shipped
 pack bytes with the source. This check leaves the independent workbook
 review in #1336 open.
+
+On 2026-12-22 the member was rebuilt with `uv build` 0.13.10 (isolated
+setuptools 84.2.1) from a copy in a temporary directory. The results match
+the table above.
+
+| Archive | File | Entries | Package documents |
+| --- | --- | --- | --- |
+| Wheel | `worldenergydata_baker_hughes-0.1.0-py3-none-any.whl` | 10: 4 Python modules, 2 documents, 4 `dist-info` files | `docs/agent-pack.md`, `docs/implementation-map.json` |
+| Source | `worldenergydata_baker_hughes-0.1.0.tar.gz` | 15 files: the same 6 package files, `README.md`, `pyproject.toml`, `setup.cfg`, `PKG-INFO` and 5 `egg-info` files | the same 2 documents |
+
+The implementation map (#1337) ships through the `**/*.json` rule. It was
+missing from the Markdown-only table above.
+
+Decision: the pack and the map are developer documents, and no module of
+the member reads them at run time. They still ship, so anyone with an
+installed version can read the input rules and limits for that version.
+Because they sit inside the package, they also match its exact code. The
+member's top-level `docs/` folder never ships.
+
+The archive test now also checks that the wheel carries the map
+byte-for-byte, and that no `docs/` path is in the source archive. It is
+marked slow and runs in the nightly run and the PR gate. Two fast tests
+run without a build in every default run.
+`test_package_data_ships_exactly_the_pack_documents` reads the
+package-data rules from `pyproject.toml` and requires them to select exactly
+the pack and the map. If the `**/*.md` rule is dropped, it fails.
+`test_runtime_code_does_not_read_the_pack` fails if a module starts loading
+either document. In that case, the documents become runtime data.
