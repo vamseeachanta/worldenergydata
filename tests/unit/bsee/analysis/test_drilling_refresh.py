@@ -1160,3 +1160,48 @@ def test_annual_well_charts_refuse_unqualified_exports(annual_inputs, damage):
     with pytest.raises(ValueError):
         export_well_charts(folder, extra, out, min_cell_size=1)
     assert not out.exists()
+
+
+def test_area_charts_count_events_and_only_measured_durations(annual_inputs):
+    from worldenergydata.bsee.analysis.completion_intervention.annual_completions import (
+        export_completion_charts,
+    )
+    from worldenergydata.reporting.chart_bundle import validate_chart_bundle
+
+    folder, extra, out = annual_inputs
+    export_completion_charts(folder, extra, out, min_cell_size=3)
+    counts = validate_chart_bundle(out / "completion_counts.json")
+    assert counts.x_values == (
+        "2021 | East | 1000-3000 ft",
+        "2022 | East | 1000-3000 ft",
+    )
+    assert [s.values for s in counts.series] == [(3, 1), (2, 0)]
+    days = validate_chart_bundle(out / "completion_days.json")
+    # Interpolate between 4 and 8. No duration in 2022 remains missing.
+    assert [s.values for s in days.series] == [(5, None), (6, None), (7, None)]
+    flags = validate_chart_bundle(out / "completion_flags.json")
+    assert [s.values for s in flags.series] == [(0, 1), (1, 1)]
+    assert (
+        counts.input_sha256
+        == hashlib.sha256((extra / "completions.csv").read_bytes()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize("invalid", ["-2", "nan", "inf", "unmeasured"])
+def test_bad_completion_duration_stops_release(annual_inputs, invalid):
+    from worldenergydata.bsee.analysis.completion_intervention.annual_completions import (
+        export_completion_charts,
+    )
+
+    folder, extra, out = annual_inputs
+    path = extra / "completions.csv"
+    data = path.read_bytes().replace(b",4\n", f",{invalid}\n".encode())
+    path.write_bytes(data)
+    manifest = json.loads((extra / "manifest.json").read_text())
+    manifest["files"][1].update(
+        size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
+    )
+    (extra / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="completion_days"):
+        export_completion_charts(folder, extra, out, min_cell_size=1)
+    assert not out.exists()

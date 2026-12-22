@@ -260,3 +260,16 @@ Read the counts, days and flags together with the passing QA receipt, which
 records all contributing sources, coverage and measured sample sizes.
 Each pair identifies the primary WAR archive. Small samples have flag 1,
 including samples with no measured days. Blank cells denote missing evidence.
+
+## Annual completion charts
+
+Use the same refresh and supplemental inputs with
+`worldenergydata.bsee.analysis.completion_intervention.annual_completions.export_completion_charts(
+folder, extra, output, min_cell_size=...)` in a separate destination.
+Each completion ID contributes once in its event year, including later
+completions on the same bore. Planning area and water depth join on API12.
+Missing areas and unusable depths appear as unknown. Counts cover all dated
+events in the supplied population. Durations use only measured event days
+and linearly interpolated quartiles. A blank duration stays unmeasured.
+The count and duration samples have separate small-cell flags. No WAR
+duration is split among completions.
