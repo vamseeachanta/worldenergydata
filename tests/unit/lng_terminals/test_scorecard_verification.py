@@ -65,3 +65,40 @@ def test_scorecard_markdown_row_matches_json():
     )
     cells = [c.strip() for c in row.strip("|").split("|")]
     assert cells[1:3] == [entry["catalog_status"], entry["freshness_status"]]
+
+
+# The cited page refused an automated read (HTTP 403) on 2026-12-22; its note
+# says so. Remove the id once a quote is recorded.
+LOCATOR_PENDING = {"delfin_flng_1"}
+
+
+def test_every_verified_row_says_where_on_the_page_its_figure_is():
+    missing = {
+        row["terminal_id"]
+        for row in _seed()
+        if row["verification_status"] == "verified"
+        and not row["source_locator"].strip()
+    }
+    assert missing == LOCATOR_PENDING
+
+
+def test_capacity_quotes_state_the_seed_capacity():
+    # The nine rows whose locator was added on 2026-12-22 quote the page; the
+    # quoted figure must be the seed capacity.
+    quoted = {
+        "golden_pass_lng": "18",
+        "rio_grande_lng_p1": "17.6",
+        "port_arthur_lng_p1": "13.5",
+        "nfe_qatar": "32",
+        "coral_north": "3.6",
+        "cap_lopez": "0.7",
+        "woodfibre_lng": "2.1",
+        "cedar_lng": "3.3",
+        "ksi_lisims": "12",
+    }
+    rows = {row["terminal_id"]: row for row in _seed()}
+    for tid, figure in quoted.items():
+        row = rows[tid]
+        assert row["source_locator"].startswith('Quote: "'), tid
+        assert figure in row["source_locator"], tid
+        assert float(row["capacity_mtpa"]) == float(figure), tid
