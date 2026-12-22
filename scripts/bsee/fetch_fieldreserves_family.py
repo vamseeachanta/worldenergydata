@@ -68,7 +68,9 @@ def curate_cache(root: Path) -> dict:
             "Oil/BOE: bbl; gas: Mcf (stated on the workbook's Sheet1); "
             "source values retained without conversion"
         ),
-        "production_master": "Oil/condensate: STB; gas: MCF; water unit not stated by source",
+        "production_master": (
+            "Oil/condensate: STB; gas: MCF; water: bbl (matches BSEE OGOR-A lease water)"
+        ),
         "appendix": "Identifiers only; no physical quantities",
     }
     (root / "schema.json").write_text(

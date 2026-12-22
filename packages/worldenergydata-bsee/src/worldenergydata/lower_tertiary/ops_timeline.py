@@ -25,6 +25,7 @@ Two responsibilities live here:
 from __future__ import annotations
 
 import functools
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -32,6 +33,8 @@ import pandas as pd
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.lower_tertiary import v30_reproducer
+
+logger = logging.getLogger(__name__)
 
 # Column schema for headerless OGOR-A files (identical to the zip loader's).
 OGOR_COLUMNS = [
@@ -137,22 +140,11 @@ def _load_ogor_from_bin_uncached(
         p = bin_dir / f"ogora{year}delimit.bin"
         if p.exists():
             bin_paths.append(p)
-    # Un-suffixed current-year file (e.g. 2026). Include it when its year is in
-    # range; detect the year from its first PRODUCTION_DATE period (YYYYMM).
     current = bin_dir / "ogoradelimit.bin"
     if current.exists():
-        try:
-            cur_raw = pd.read_pickle(current)
-            periods = pd.to_numeric(
-                pd.Series([cur_raw.columns[2]] + list(cur_raw.iloc[:, 2])),
-                errors="coerce",
-            ).dropna()
-            cur_year = int(periods.min()) // 100 if len(periods) else None
-        except Exception:
-            cur_year = None
-        if cur_year is not None and start_year <= cur_year <= end_year:
-            bin_paths.append(current)
+        bin_paths.append(current)
 
+    historical_months: set[int] = set()
     frames: list[pd.DataFrame] = []
     for bin_path in bin_paths:
         raw = pd.read_pickle(bin_path)
@@ -164,6 +156,22 @@ def _load_ogor_from_bin_uncached(
         body = raw.copy()
         body.columns = OGOR_COLUMNS[: raw.shape[1]]
         frame = pd.concat([header_as_row, body], ignore_index=True)
+        periods = pd.to_numeric(frame["PRODUCTION_DATE"], errors="coerce")
+        if bin_path == current:
+            # The rolling file can span a year boundary. Keep new months only.
+            in_range = (periods // 100).between(start_year, end_year)
+            overlap = in_range & periods.isin(historical_months)
+            if overlap.any():
+                logger.warning(
+                    "Using yearly OGOR-A rows instead of %s for months %s",
+                    current.name,
+                    sorted(set(periods[overlap])),
+                )
+            frame = frame.loc[in_range & ~overlap]
+            if frame.empty:
+                continue
+        else:
+            historical_months.update(periods.dropna().unique().tolist())
         frames.append(frame)
 
     if not frames:

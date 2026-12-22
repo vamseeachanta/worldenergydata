@@ -120,9 +120,29 @@ class TestGetSystemsByType:
         result = get_systems_by_type("nonexistent_type")
         assert result == []
 
-    def test_cbhp_entries_all_have_correct_type(self):
+    def test_cbhp_entries_all_support_cbhp(self):
         for entry in get_systems_by_type("CBHP"):
-            assert entry.mpd_type == "CBHP"
+            assert entry.mpd_type == "CBHP" or "CBHP" in entry.operating_modes
+
+    def test_multi_mode_system_returned_for_each_of_its_modes(self):
+        # #1290: the dual-mode Safekick entry was dropped from every type query.
+        for mode in ("CBHP", "PMCD", "multi_mode"):
+            ids = {s.system_id for s in get_systems_by_type(mode)}
+            assert "safekick_mpd" in ids, mode
+
+    def test_multi_mode_system_not_returned_for_unlisted_mode(self):
+        for mode in ("dual_gradient", "RFC"):
+            ids = {s.system_id for s in get_systems_by_type(mode)}
+            assert "safekick_mpd" not in ids, mode
+
+    def test_every_multi_mode_system_lists_its_modes(self):
+        from worldenergydata.drilling_pressure_management.mpd_systems import (
+            MPD_SYSTEMS,
+        )
+
+        for entry in MPD_SYSTEMS:
+            if entry.mpd_type == "multi_mode":
+                assert len(entry.operating_modes) >= 2, entry.system_id
 
 
 class TestGetSystemsByRigType:

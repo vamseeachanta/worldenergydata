@@ -7,6 +7,11 @@ committed FieldReserves manifest, types it with ``load_history``, and writes
 sorted by field and year) and ``field_reserves_history.json`` (sha256, rows,
 source address, retrieval date, terms). No network access.
 
+The archive and the manifest are read once, before any parsing
+(``freeze_inputs``, issue #1048). Both outputs are rendered from the frozen
+bytes into a private stage, the inputs are re-hashed, and only then are the two
+files published together. On any failure the previous outputs stay unchanged.
+
     uv run python scripts/bsee/build_field_reserves_snapshot.py \
         --archive "<cache>/2024 Hist.zip" --output-dir <snapshot directory>
 """
@@ -30,6 +35,7 @@ from worldenergydata.bsee.fieldreserves_loader import (
     load_history,
     write_field_reserves_snapshot,
 )
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "data/modules/bsee/fieldreserves/manifest.json"
@@ -39,9 +45,13 @@ LICENCE = (
 )
 
 
-def source_record(archive: bytes, manifest_path: Path) -> dict[str, Any]:
-    digest = hashlib.sha256(archive).hexdigest()
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+OUTPUTS = (SNAPSHOT_CSV, SNAPSHOT_SIDECAR)
+
+
+def source_record(
+    digest: str, manifest_raw: bytes, manifest_name: str
+) -> dict[str, Any]:
+    manifest = json.loads(manifest_raw.decode("utf-8"))
     for record in manifest["records"]:
         if record["sha256"] == digest:
             return {
@@ -54,37 +64,50 @@ def source_record(archive: bytes, manifest_path: Path) -> dict[str, Any]:
                 "licence": LICENCE + manifest["terms_quote"],
                 "terms_url": manifest["terms_url"],
             }
-    raise ValueError(f"Archive sha256 {digest} is not in {manifest_path.name}")
+    raise ValueError(f"Archive sha256 {digest} is not in {manifest_name}")
 
 
 def build(archive_path: Path, manifest: Path, output_dir: Path) -> dict[str, Any]:
-    archive = archive_path.read_bytes()
-    source = source_record(archive, manifest)
-    history = load_history(archive, retrieved_utc=source["retrieved_utc"])
-    pattern = FIELD_RESERVES_INPUT_SCHEMA["properties"]["field"]["pattern"]
-    odd = sorted(
-        c for c in set(history["FIELD_NAME_CODE"]) if not re.fullmatch(pattern, c)
-    )
-    if odd:
-        raise ValueError(f"Field codes outside the input pattern: {odd[:10]}")
-    raw = write_field_reserves_snapshot(history)
-    sidecar = {
-        "tool": FIELD_RESERVES_TOOL,
-        "csv": SNAPSHOT_CSV,
-        "csv_sha256": hashlib.sha256(raw).hexdigest(),
-        "rows": len(history),
-        "fields": int(history["FIELD_NAME_CODE"].nunique()),
-        "columns": SNAPSHOT_COLUMNS,
-        "archive_file": FILES[1],
-        "transformation": "History sheet typed by load_history; values unchanged.",
-        "source": source,
-    }
-    output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / SNAPSHOT_CSV).write_bytes(raw)
-    (output_dir / SNAPSHOT_SIDECAR).write_text(
-        json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-    return sidecar
+    inputs = {"archive": Path(archive_path), "manifest": Path(manifest)}
+    result: dict[str, Any] = {}
+
+    def render(frozen, stage) -> None:
+        # The digest is checked against the manifest before the archive is parsed.
+        source = source_record(
+            frozen.sha256["archive"], frozen.bytes["manifest"], Path(manifest).name
+        )
+        history = load_history(
+            frozen.bytes["archive"], retrieved_utc=source["retrieved_utc"]
+        )
+        pattern = FIELD_RESERVES_INPUT_SCHEMA["properties"]["field"]["pattern"]
+        odd = sorted(
+            c for c in set(history["FIELD_NAME_CODE"]) if not re.fullmatch(pattern, c)
+        )
+        if odd:
+            raise ValueError(f"Field codes outside the input pattern: {odd[:10]}")
+        raw = write_field_reserves_snapshot(history)
+        sidecar = {
+            "tool": FIELD_RESERVES_TOOL,
+            "csv": SNAPSHOT_CSV,
+            "csv_sha256": hashlib.sha256(raw).hexdigest(),
+            "rows": len(history),
+            "fields": int(history["FIELD_NAME_CODE"].nunique()),
+            "columns": SNAPSHOT_COLUMNS,
+            "archive_file": FILES[1],
+            "transformation": "History sheet typed by load_history; values unchanged.",
+            "source": source,
+        }
+        stage.write(SNAPSHOT_CSV, raw)
+        stage.write(
+            SNAPSHOT_SIDECAR,
+            (json.dumps(sidecar, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        result.update(sidecar)
+
+    snapshot = build_artifacts(inputs, OUTPUTS, render)
+    output_dir = Path(output_dir)
+    publish_artifacts(snapshot, {name: output_dir / name for name in OUTPUTS})
+    return result
 
 
 def main() -> None:

@@ -729,3 +729,70 @@ def test_unverified_source_clears_the_earlier_quality_table(case):
     rows, payload = read_table(cfg, refresh.QUALITY)
     assert rows == [list(refresh.QUALITY_COLUMNS)]
     assert payload["status"] == "not_evaluated"
+
+
+def test_chart_pairs_use_verified_member_and_fail_closed(public_case):
+    from worldenergydata.reporting.chart_bundle import validate_chart_bundle
+
+    cfg, raw, manifest = public_case
+    result = refresh.analyze(cfg)
+    out = Path(cfg["output_dir"])
+    entry = manifest["files"][1]
+    for name, field in refresh.CHARTS.items():
+        bundle = validate_chart_bundle(out / f"{name}.json")
+        assert bundle.chart_id == name
+        assert bundle.quantity == "investigation records" and bundle.unit == "count"
+        assert bundle.input_sha256 == entry["sha256"]
+        assert bundle.source.url == URL and bundle.source.date == "2026-10-01"
+        assert bundle.retrieved_at == entry["downloaded_at"]
+        assert dict(zip(bundle.x_values, bundle.series[0].values)) == result[field]
+
+    raw.write_bytes(b"changed")
+    with pytest.raises(refresh.QAError):
+        refresh.analyze(cfg)
+    for name in refresh.CHARTS:
+        assert (
+            json.loads((out / f"{name}.json").read_text())["status"] == "not_evaluated"
+        )
+        assert len((out / f"{name}.csv").read_text().splitlines()) == 1
+
+
+def test_empty_drilling_categories_do_not_fabricate_chart_points(case):
+    from worldenergydata.reporting.chart_bundle import validate_chart_bundle
+
+    cfg, raw, manifest = case
+    refresh.analyze(cfg)
+    edit_rows(cfg, raw, manifest, lambda rows: rows.__setitem__(slice(None), rows[1:2]))
+    result = refresh.analyze(cfg)
+    assert result["drill_total"] == 0
+    out = Path(cfg["output_dir"])
+    yearly = validate_chart_bundle(out / "drilling-year-values.json")
+    assert yearly.x_values == ("2021",) and yearly.series[0].values == (0,)
+    for category in ("area", "severity", "phase"):
+        path = out / f"drilling-{category}-values.json"
+        assert json.loads(path.read_text())["status"] == "no_data"
+        assert len(path.with_suffix(".csv").read_text().splitlines()) == 1
+
+
+def test_mismatched_chart_blocks_publication(case, monkeypatch):
+    cfg, _, _ = case
+    load = refresh._load_file
+
+    def corrupt_chart(path):
+        module = load(path)
+        if path.stem == "chart_bundle":
+            write = module.write_chart_bundle
+
+            def corrupt(bundle, target):
+                _, csv_path = write(bundle, target)
+                csv_path.write_text("wrong header\n")
+
+            module.write_chart_bundle = corrupt
+        return module
+
+    monkeypatch.setattr(refresh, "_load_file", corrupt_chart)
+    with pytest.raises(refresh.QAError, match="chart validation"):
+        refresh.analyze(cfg)
+    out = Path(cfg["output_dir"])
+    for path in ("incinv-qa.json", refresh.HEADLINES, "drilling-phase-values.json"):
+        assert json.loads((out / path).read_text())["status"] == "not_evaluated"

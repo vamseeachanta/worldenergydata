@@ -193,3 +193,21 @@ def test_router_success_remains_completed(monkeypatch):
     assert result["status"] == "completed"
     assert result["data_collected"] == {"aer_wells": 1}
     assert result["errors"] == {}
+
+
+def test_router_keeps_caller_canada_settings(monkeypatch):
+    """Issue 431: the router merges into, not overwrites, cfg["canada"]."""
+    monkeypatch.setattr(
+        Canada, "_collect_aer_data", lambda self, cfg: {"wells": [{"id": "well"}]}
+    )
+    caller_cfg = {"provinces": ["ab"], "canada": {"output_dir": "out", "flag": 1}}
+    result = Canada().router(caller_cfg)
+
+    assert result["canada"]["output_dir"] == "out"
+    assert result["canada"]["flag"] == 1
+    assert result["canada"]["status"] == "completed"
+    # The caller's dict is left as it was.
+    assert caller_cfg == {
+        "provinces": ["ab"],
+        "canada": {"output_dir": "out", "flag": 1},
+    }

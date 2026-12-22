@@ -214,12 +214,8 @@ def test_chart_contains_constant_cases_and_external_limits(
     assert all(65 <= float(value) <= 265 for value in ordinates)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known alternate-schema enumeration bypasses numeric range dispatch",
-)
 def test_alternate_schema_rejects_out_of_range_values():
+    """Fixed in #1093: range dispatch keys on the DataType value."""
     from worldenergydata.validation import DataValidator
     from worldenergydata.validation.schema import DataType as AlternateType
     from worldenergydata.validation.schema import FieldSchema as AlternateField
@@ -230,19 +226,18 @@ def test_alternate_schema_rejects_out_of_range_values():
         AlternateField(name="value", data_type=AlternateType.FLOAT, max_value=100)
     )
     assert not DataValidator(alternate, strict=False).validate({"value": 101})[0]
+    assert DataValidator(alternate, strict=False).validate({"value": 100})[0]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known generic schema validate method returns without executing field checks",
-)
 def test_generic_schema_rejects_out_of_range_values():
+    """Fixed in #1093: the base validate runs the field checks."""
     from worldenergydata.validation.schemas import ValidationSchema
 
     generic = ValidationSchema(name="Generic")
     generic.add_field(builder.make_schema().fields["value"])
     assert not generic.validate({"value": 101}).is_valid
+    assert generic.validate({"value": 100}).is_valid
+    assert not generic.validate([{"value": 1}, {"value": 101}]).is_valid
 
 
 def test_demonstrated_schema_rejects_out_of_range_values():

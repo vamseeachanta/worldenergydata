@@ -84,8 +84,14 @@ equipment failure table uses: `date|military time|lease|area block`.
 | `report_index.csv` | `report_id` (first 12 hex of the URL's SHA-256), `report_kind` (`district` or `panel`), `incident_date`, `date_basis` (`url`, `link_text` or blank), `area_block`, `lease`, `incident_type`, `url`, `source_id`, `listing_retrieved_utc` |
 | `report_matches.csv` | `incident_key`, `incident_year`, `incident_type` (the agency `ACCIDENT_TYPE`), `report_id`, `report_kind`, `report_url`, `match_basis`, `confidence` |
 | `unmatched_reports.csv` | `report_id`, `report_kind`, `incident_date`, `area_block`, `lease`, `url`, `reason`, `candidates` |
-| `unmatched_incidents.csv` | Records with PANEL_DISTRICT `DISTRICT` or `PANEL` that no report matched: `incident_key`, `incident_year`, `panel_district`, `incident_type`, `status` |
+| `unmatched_incidents.csv` | All records that no report matched, including those without a district or panel designation: `incident_key`, `incident_year`, `panel_district`, `incident_type`, `status` |
 | `report_counts.json` | Listing provenance (month, listing URLs, retrieval time, `links.json` SHA-256), incident file digest, match counts by basis and reason, and by incident year: incidents, incidents with a report and the share |
+
+The summary counts every unlinked record in `unmatched_incidents`. The
+`unmatched_investigated_incidents` subset has a district or panel designation.
+A missing or unreadable date leaves the year blank in the unmatched table.
+These records count toward `undated_incidents` and the input total. The annual
+shares use only dated records.
 
 ## Limits
 

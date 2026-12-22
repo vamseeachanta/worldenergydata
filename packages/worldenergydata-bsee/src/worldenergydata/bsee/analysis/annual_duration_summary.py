@@ -70,7 +70,8 @@ def _exact_duration(value: Real | None) -> Fraction | None:
     return Fraction(*value.as_integer_ratio())
 
 
-def _metric(values: Iterable[float | None]) -> dict[str, int | float | None]:
+def duration_metric(values: Iterable[float | None]) -> dict[str, int | float | None]:
+    """Interpolate quartiles of validated durations, excluding unmeasured values."""
     ordered = sorted(value for value in values if value is not None)
 
     def quantile(probability: float) -> float | None:
@@ -176,8 +177,10 @@ def annual_duration_summary(
                 "basis": basis,
                 "well_count": len(observations),
                 "small_cell": len(observations) < threshold,
-                "calendar_days": _metric(calendar for calendar, _ in observations),
-                "rig_days": _metric(rig for _, rig in observations),
+                "calendar_days": duration_metric(
+                    calendar for calendar, _ in observations
+                ),
+                "rig_days": duration_metric(rig for _, rig in observations),
             }
         )
     return {

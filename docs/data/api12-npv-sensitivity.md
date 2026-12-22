@@ -10,6 +10,7 @@ Existing scalar callers are unchanged; the wider issue remains open.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-11-16 | Document explicit sensitivity inputs, output basis and deferred scope. |
+| 2 | 2026-12-22 | Add the monthly cash-flow export (#46). |
 
 ## Usage
 
@@ -101,3 +102,21 @@ charts and executive dashboards are deferred. Workflow flags, external benchmark
 validation, real-field qualification and multi-field performance qualification
 are also deferred. The exporter supplies neither cited royalty support nor a
 new recommended valuation convention.
+
+## Monthly cash-flow export
+
+`export_monthly_cashflow` takes the same inputs with one `rate` and writes the
+cash flow behind that NPV, one row per period: period 0 carries CAPEX, then
+one row per operating month with oil (bbl), revenue, OPEX and net cash flow
+(USD), the discount factor, the discounted cash flow and the running total.
+The last `cumulative_discounted_usd` equals the NPV `export_npv_sensitivity`
+reports at the same rate. Values are after OPEX and before royalty.
+
+```python
+from worldenergydata.bsee.analysis.npv_sensitivity_export import export_monthly_cashflow
+
+export_monthly_cashflow(
+    cfg, revenue, Path("cashflow.csv"),
+    field_id="synthetic-field", api12="000000000001", rate=0.10,
+)
+```

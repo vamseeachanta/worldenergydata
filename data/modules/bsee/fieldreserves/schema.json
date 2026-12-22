@@ -48,11 +48,11 @@
     "SOURCE_MEMBER": "string",
     "SOURCE_SHA256": "string",
     "SOURCE_URL": "string",
-    "WATER_SOURCE_UNITS": "Float64"
+    "WATER_BBL": "Float64"
   },
   "units": {
     "appendix": "Identifiers only; no physical quantities",
     "history": "Oil/BOE: bbl; gas: Mcf (stated on the workbook's Sheet1); source values retained without conversion",
-    "production_master": "Oil/condensate: STB; gas: MCF; water unit not stated by source"
+    "production_master": "Oil/condensate: STB; gas: MCF; water: bbl (matches BSEE OGOR-A lease water)"
   }
 }

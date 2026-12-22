@@ -107,3 +107,57 @@ def test_chrome_prefs_keep_language_and_downloads(monkeypatch, tmp_path):
     prefs = scraper._create_chrome_options().experimental["prefs"]
     assert prefs["intl.accept_languages"] == "es-MX,es,en"
     assert prefs["download.default_directory"] == str(tmp_path.absolute())
+
+
+# ---------------------------------------------------------------------------
+# Download wait (issue 431): a file that finishes before the wait starts
+# ---------------------------------------------------------------------------
+
+
+class _FakeClock:
+    """Deterministic time: sleep advances the clock instantly."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def _bare_scraper(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from worldenergydata.mexico_cnh.scrapers import sih_scraper
+
+    monkeypatch.setattr(sih_scraper, "time", _FakeClock())
+    scraper = SIHScraper.__new__(SIHScraper)
+    scraper.download_dir = tmp_path
+    scraper.driver = MagicMock(current_url=SIHScraper.PRODUCTION_URL + "#x")
+    scraper._ensure_driver = lambda: None
+    scraper._set_date_filter = lambda *a: None
+    scraper._set_field_filter = lambda *a: None
+    scraper.take_screenshot = lambda name: None
+    return scraper
+
+
+def test_export_finds_download_that_finished_before_wait(tmp_path, monkeypatch):
+    scraper = _bare_scraper(tmp_path, monkeypatch)
+    (tmp_path / "old.xlsx").write_bytes(b"old")
+    done = tmp_path / "produccion.xlsx"
+
+    # The click completes the download at once, before the wait begins.
+    scraper._click_export_button = lambda: done.write_bytes(b"data")
+
+    assert scraper.export_production_data() == done
+
+
+def test_wait_ignores_files_present_before_snapshot(tmp_path, monkeypatch):
+    scraper = _bare_scraper(tmp_path, monkeypatch)
+    old = tmp_path / "old.xlsx"
+    old.write_bytes(b"old")
+
+    with pytest.raises(DownloadTimeoutError):
+        scraper.wait_for_download(timeout=5, initial_files={old})

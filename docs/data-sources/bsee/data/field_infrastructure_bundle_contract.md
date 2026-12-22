@@ -68,3 +68,22 @@ Evidence confidence values:
 - Treat `documents.csv` as a retrieval queue. Do not treat scanned-document
   index rows as final design evidence until the source map, plan, or ROW
   file has been reviewed.
+
+### Lifecycle asset navigation
+
+Build the Stones bundle at the location above before running the site builder.
+The published Stones pipeline card then links to a field register with structure
+records, expandable segments, component evidence and a link back. Both the
+context and summary must name the same field as the overview. An incomplete or
+mismatched bundle stops the build. With no local bundle the overview stands alone.
+Only overviews with the `<!-- field-register -->` marker opt in. A segment key
+does not establish ownership by a host or a connection to a particular well.
+
+The package also lists each structure with the segments whose published endpoint
+(`origin_*` or `destination_*`) carries the structure's name, area code and block
+number, linked to that segment's component details. Rows of one complex share
+their links; an endpoint that matches more than one complex, or structures with no
+complex ID, is listed as unresolved. Such a link is `inferred` evidence: it does
+not establish ownership, flow direction or a connection to a particular well. The
+scanned pipeline-map index publishes no endpoint names, so its rows are never
+placed under a structure.

@@ -176,3 +176,43 @@ uv run --no-project --with pytest --with pytest-cov python -m pytest \
 For a constrained environment, direct coverage and pytest temporary output to an
 external scratch directory. The broader repository suite is separate from these
 stdlib workflow tests.
+
+## Annual enforcement charts
+
+Use a separate input directory for the normalized BSEE enforcement extracts.
+The INCINV investigation archive cannot supply these observations. Call
+`worldenergydata.hse.enforcement_charts.export_enforcement(folder, output)`
+with two paths and a fresh output directory.
+
+* `incs.csv` has one row per normalized category with a unique
+  `bsee_incident_id`, ISO `incident_date`, `violation_type` (warning,
+  comp_shutin or fac_shutin) and integer `inc_count`. The chart sums INCs.
+* `penalties.csv` has one row per assessed penalty, with unique `incident_id`,
+  ISO `incident_date` and `penalty_amount` in dollars to at most two decimals.
+  Supply assessments only. Exclude proposals and payment history. The year
+  is the incident year and amounts are nominal USD with no inflation adjustment.
+* `manifest.json` follows the refresh convention with `source_kind` public
+  and a `files` list. Record each normalized file's basename in `file`,
+  `size_bytes`, `sha256` and the original BSEE download's `url`, `http_status`
+  and UTC `downloaded_at`. Retain the raw download and transformation record
+  separately. The chart date identifies the retrieval vintage.
+
+Only use pairs with a passing output QA receipt. The output manifest lists
+their SHA-256 digests. No operator rows are exported. Counts below five and
+their dollar totals are withheld, and INC tables apply complementary suppression.
+Blank values also include absent observations. A partial year may be present.
+
+## Chart files
+
+Each populated `drilling-{phase,severity,year,area}-values.csv` has a sibling
+JSON file. Run `worldenergydata.reporting.chart_bundle.validate_chart_bundle`
+on the JSON path to check both files. The source date identifies the download
+vintage. The digest identifies the extracted investigation file. No limits
+are drawn. The [drilling and completion exports](../modules/bsee/analysis/drilling_refresh/README.md)
+use the same contract.
+
+The refresh checks every pair before publishing the headlines. A failed run
+marks the chart JSON as `not_evaluated` and leaves only the CSV header. With
+no drilling records, the year series still shows zero counts across the
+observed interval. Empty category tables carry `no_data` instead of invented
+categories. Only evaluated, populated charts go to the bundle validator.

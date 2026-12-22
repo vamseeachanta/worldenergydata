@@ -117,6 +117,22 @@ class NuprcClient:
                         self._cache[cache_key] = data
                     return data
 
+                # Server errors and rate limits are transient: try again.
+                if (
+                    resp.status_code >= 500 or resp.status_code == 429
+                ) and attempt < self.max_retries:
+                    last_error = NuprcAPIError(
+                        f"HTTP {resp.status_code} downloading {url}",
+                        status_code=resp.status_code,
+                    )
+                    logger.warning(
+                        "Download attempt %d/%d failed: HTTP %d",
+                        attempt + 1,
+                        self.max_retries + 1,
+                        resp.status_code,
+                    )
+                    continue
+
                 raise NuprcAPIError(
                     f"HTTP {resp.status_code} downloading {url}",
                     status_code=resp.status_code,

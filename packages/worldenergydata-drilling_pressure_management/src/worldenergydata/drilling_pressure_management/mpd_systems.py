@@ -5,7 +5,7 @@ ABOUTME: MPDSystemEntry for 5+ commercial systems with technical specs.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -27,6 +27,13 @@ class MPDSystemEntry:
     key_features: list[str]
     reference_wells: list[str]
     notes: str = ""
+    # Modes a ``multi_mode`` system can run in; single-mode entries leave it
+    # empty and are matched on ``mpd_type`` alone.
+    operating_modes: list[str] = field(default_factory=list)
+
+    def supports(self, mode: str) -> bool:
+        """Return True when the system can run in the given MPD mode."""
+        return self.mpd_type == mode or mode in self.operating_modes
 
 
 MPD_SYSTEMS: list[MPDSystemEntry] = [
@@ -50,6 +57,8 @@ MPD_SYSTEMS: list[MPDSystemEntry] = [
         ],
         reference_wells=["GOM Keathley Canyon KC-20", "GOM Walker Ridge WR-758"],
         notes="Primary system on Valaris DS-12; widely deployed in US Gulf of Mexico",
+        # From the catalog's own key feature "Dual-mode CBHP/PMCD operation".
+        operating_modes=["CBHP", "PMCD"],
     ),
     MPDSystemEntry(
         system_id="ec_drill",
@@ -172,8 +181,13 @@ def get_system(system_id: str) -> MPDSystemEntry:
 
 
 def get_systems_by_type(mpd_type: str) -> list[MPDSystemEntry]:
-    """Return all systems matching the given mpd_type."""
-    return [s for s in MPD_SYSTEMS if s.mpd_type == mpd_type]
+    """Return all systems that can run in the given MPD mode.
+
+    A ``multi_mode`` system is returned for each mode it lists in
+    ``operating_modes`` as well as for ``"multi_mode"`` itself, so a
+    query for CBHP or PMCD no longer drops it (#1290).
+    """
+    return [s for s in MPD_SYSTEMS if s.supports(mpd_type)]
 
 
 def get_systems_by_rig_type(rig_type: str) -> list[MPDSystemEntry]:

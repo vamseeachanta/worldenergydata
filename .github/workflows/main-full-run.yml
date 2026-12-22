@@ -52,6 +52,9 @@ jobs:
           && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     # A healthy run takes well under an hour; this leaves room for slow days.
     timeout-minutes: 150
+    permissions:
+      contents: read
+      issues: read  # check_quarantine.py --closed reads the fix issues
     strategy:
       fail-fast: false
       # Python 3.12 only (owner, 17 Dec 2026: "Let us progress forward").
@@ -164,6 +167,15 @@ jobs:
             --cov-append \
             --cov-report=xml:coverage.xml \
             --junitxml=reports/coverage/test-results-sequential.xml
+
+      # Batch c146: a quarantine line whose fix issue is closed has outlived
+      # the fix, and pull requests still skip that test. Fail so the health
+      # issue says which line to remove (scripts/ci/check_quarantine.py).
+      - name: Check quarantined tests against their fix issues
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project --python 3.12 python scripts/ci/check_quarantine.py --closed
 
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

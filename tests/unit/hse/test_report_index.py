@@ -279,7 +279,10 @@ def test_run_outputs(sources_root, incidents_file, tmp_path):
         "2022-07-02|11:00|G06666|SS 50",
         "2022-07-02|12:00|G07777|SS 50",
         "2023-09-09|06:00|G09999|VK 1",
-    }  # the record with no PANEL_DISTRICT is not an investigation and is not listed
+        "2023-09-09|07:00|G09998|VK 2",
+    }
+    assert summary["unmatched_investigated_incidents"] == 4
+    assert summary["unmatched_incidents"] == len(lonely) == 5
 
     counts = json.loads((out / "report_counts.json").read_text(encoding="utf-8"))
     assert counts == summary
@@ -430,3 +433,22 @@ def test_published_hashes_are_of_the_bytes_parsed(
         by_source[ri.DISTRICT_SOURCE]["links_sha256"]
         == hashlib.sha256(links.read_bytes()).hexdigest()
     )
+
+
+def test_unreadable_dates_stay_unmatched_outside_annual_counts(
+    sources_root, incidents_file, tmp_path
+):
+    with incidents_file.open("a") as f:
+        f.write("unknown\t10:30\tG10000\tMC 437\tFire\tPANEL\tComplete\n")
+    out = tmp_path / "out"
+    summary = ri.run(sources_root, incidents_file, out)
+    unmatched = _csv(out / "unmatched_incidents.csv")
+    assert any(
+        row["incident_key"] == "|10:30|G10000|MC 437" and row["incident_year"] == ""
+        for row in unmatched
+    )
+    dated = sum(row["incidents"] for row in summary["by_year"])
+    assert summary["undated_incidents"] == 1
+    assert dated + 1 == summary["incident_file"]["records"] == len(INCIDENTS) + 1
+    assert len(unmatched) == summary["unmatched_incidents"] == 6
+    assert summary["unmatched_investigated_incidents"] == 5

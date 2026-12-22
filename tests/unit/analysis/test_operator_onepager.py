@@ -334,3 +334,45 @@ def test_command_line_writes_markdown_and_html(tmp_path):
     html = (tmp_path / "out" / "operator-00001.html").read_text()
     assert "OPERATOR ALPHA SYNTHETIC" in html
     assert (tmp_path / "out" / "operator-00001.md").exists()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux Unix-domain socket limit")
+def test_print_under_long_runner_temp_path(tmp_path, monkeypatch):
+    """Exercise Chrome's temporary socket constraint without requiring Chrome."""
+    root = tmp_path / ("runner-" + "x" * 80)
+    root.mkdir()
+    monkeypatch.setenv("TMPDIR", str(root))
+    monkeypatch.setattr(onepager.tempfile, "tempdir", str(root))
+    printer = tmp_path / "print-stub"
+    printer.write_text(
+        f"#!{sys.executable}\n"
+        """
+import os
+import sys
+from pathlib import Path
+from reportlab.pdfgen.canvas import Canvas
+
+def option(prefix):
+    return next(arg.split("=", 1)[1] for arg in sys.argv if arg.startswith(prefix))
+
+profile = Path(option("--user-data-dir="))
+scratch = Path(os.environ["TMPDIR"])
+assert scratch.resolve().is_relative_to(profile.parent)
+assert "--no-pdf-header-footer" in sys.argv
+directory = scratch / ".com.google.Chrome.scoped_dir.123456"
+directory.mkdir()
+socket_path = directory / "SingletonSocket"
+assert len(os.fsencode(socket_path)) < 108
+socket_path.touch()
+pdf = Canvas(option("--print-to-pdf="))
+pdf.drawString(20, 20, "Synthetic print")
+pdf.showPage()
+pdf.save()
+""",
+        encoding="utf-8",
+    )
+    printer.chmod(0o700)
+    html = tmp_path / "page.html"
+    html.write_text("Synthetic", encoding="utf-8")
+    assert onepager.render_pdf(html, tmp_path / "page.pdf", str(printer)) == 1
+    assert os.environ["TMPDIR"] == str(root)

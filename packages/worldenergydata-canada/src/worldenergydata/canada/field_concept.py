@@ -140,6 +140,36 @@ def resolve_canada_dev_system(field_name: str, water_depth_m: Any) -> tuple[str,
     return dev_system, "depth_classifier"
 
 
+_DEPTH_MARKER = "water_depth="
+_INVENTORY_MARKER = "development_wells_inventory="
+
+
+def _split_provenance(source: Any) -> tuple[str, str | None, tuple[str, ...]]:
+    """Split a source label into its base text and markers this module wrote.
+
+    Returns the base label, the first recorded depth origin (the earliest
+    enrichment saw the original input) and the inventory source identities.
+    """
+    if source is None or not str(source).strip():
+        return "cnloer", None, ()
+    base: list[str] = []
+    origin: str | None = None
+    inventory: list[str] = []
+    for part in (item.strip() for item in str(source).split(";")):
+        if not part:
+            continue
+        if part.startswith(_DEPTH_MARKER):
+            if origin is None:
+                origin = part[len(_DEPTH_MARKER) :] or None
+        elif part.startswith(_INVENTORY_MARKER):
+            inventory.extend(
+                item for item in part[len(_INVENTORY_MARKER) :].split(",") if item
+            )
+        else:
+            base.append(part)
+    return "; ".join(base) or "cnloer", origin, tuple(inventory)
+
+
 def canada_field_to_concept(
     field_meta: dict[str, Any], *, development_wells: Iterable[DevelopmentWell] = ()
 ):
@@ -156,6 +186,11 @@ def canada_field_to_concept(
         meta["field_name"] = meta["field"]
     meta["region"] = "canada"
     meta.setdefault("source", "cnloer")
+    # Repeated enrichment (#1164): a record that already carries our markers
+    # keeps its recorded depth origin and inventory sources; markers are not
+    # appended twice and a measured median is not relabelled "provided".
+    base_source, prior_origin, prior_inventory = _split_provenance(meta.get("source"))
+    meta["source"] = base_source
     summary = summarize_field_wells(meta.get("field_name", ""), development_wells)
     raw_depth = meta.get("water_depth_m")
     if isinstance(raw_depth, str) and not raw_depth.strip():
@@ -164,7 +199,8 @@ def canada_field_to_concept(
     if raw_depth is not None and (depth is None or not math.isfinite(depth)):
         raise ValueError("water_depth_m must be a finite number or blank")
     meta["water_depth_m"] = depth
-    depth_source = "provided"
+    # "unknown" described a missing depth; a depth present now was supplied.
+    depth_source = prior_origin if prior_origin not in (None, "unknown") else "provided"
     if meta.get("water_depth_m") is None:
         meta["water_depth_m"] = summary.water_depth_m
         depth_source = (
@@ -180,8 +216,9 @@ def canada_field_to_concept(
     if meta.get("num_wells") is None and summary.num_wells:
         meta["num_wells"] = summary.num_wells
     provenance = [str(meta.get("source") or "cnloer"), f"water_depth={depth_source}"]
-    if summary.sources:
-        provenance.append("development_wells_inventory=" + ",".join(summary.sources))
+    inventory = sorted(set(prior_inventory) | set(summary.sources))
+    if inventory:
+        provenance.append("development_wells_inventory=" + ",".join(inventory))
     meta["source"] = "; ".join(provenance)
     return to_field_concept(meta, _CANADA_MAPPING)
 
