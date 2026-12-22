@@ -224,3 +224,18 @@ def test_lease_streams_match_the_normalized_atlas_and_carry_basis():
     assert processor.process(data, validate=False).loc[0, "boe_total"] == 40
     assert processor.process([row], validate=False)[0]["boe_total"] == 40
     assert normalized.loc[0, "boe_basis"] == BASIS
+
+
+def test_og_stream_fields_count_on_both_routes():
+    # PDQ OG_* spellings: 20 bbl oil + 5 bbl condensate + 60 Mcf / 6 = 35 BOE.
+    row = {
+        "DISTRICT_NAME": "08",
+        "OG_OIL_PROD": "20",
+        "OG_COND_PROD": "5",
+        "OG_GAS_PROD": "60",
+    }
+    processor = ProductionProcessor()
+    assert processor.process(pd.DataFrame([row]), validate=False).loc[
+        0, "boe_total"
+    ] == 35
+    assert processor.process([row], validate=False)[0]["boe_total"] == 35
