@@ -70,15 +70,20 @@ class SpecPdfCollector(BaseCollector):
     def _fetch_pdf(self, url: str) -> bytes:
         """Return the PDF bytes, from a fresh cache entry when one exists.
 
-        Only a non-empty download is cached. An entry older than the TTL is
-        downloaded again; a failed download raises and leaves no entry.
+        Only a non-empty download is cached. An entry is reused while its
+        age is at most the TTL (equality included) and downloaded again once
+        it is older. A failed download raises and leaves no entry. An empty
+        file in the cache is treated as absent, so empty bytes never reach
+        extraction.
         """
         path = self._cache_path(url) if self.cache_dir is not None else None
         if path is not None and path.is_file():
             age_s = time.time() - path.stat().st_mtime
             if age_s <= self.cache_ttl_days * 86400:
-                logger.info("Using cached spec PDF %s", path.name)
-                return path.read_bytes()
+                cached = path.read_bytes()
+                if cached:
+                    logger.info("Using cached spec PDF %s", path.name)
+                    return cached
         pdf_bytes = self.get_bytes(url)
         if not pdf_bytes:
             raise ValueError("empty PDF download")

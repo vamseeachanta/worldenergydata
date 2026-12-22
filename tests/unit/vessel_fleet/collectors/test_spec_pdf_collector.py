@@ -278,12 +278,24 @@ def test_real_pdf_mapping_handles_expanded_key_spacing(
 
 
 # --- On-disk spec PDF cache (issue #1102: 30-day TTL) -----------------------
+#
+# Time basis: 1 day = 24 x 60 x 60 = 86,400 s (Python datetime docs), so the
+# 30-day TTL is 2,592,000 s. An entry is reused while its age is at most the
+# TTL, equality included, and downloaded again once it is older.
+
+TTL_S = 30 * 86_400  # 2,592,000 s
 
 
 @pytest.fixture
 def cached(module, tmp_path, monkeypatch):
-    """A cached collector whose downloads are counted; bytes are synthetic."""
+    """A cached collector whose downloads and extractions are counted.
+
+    The bytes are synthetic. Time is frozen: ``clock[0]`` is the current time
+    the collector sees, in seconds since the epoch.
+    """
     downloads = []
+    extracted = []
+    clock = [1_700_000_000.0]
     cache = module.SpecPdfCollector(
         name="synthetic",
         owner="synthetic",
@@ -295,9 +307,27 @@ def cached(module, tmp_path, monkeypatch):
         downloads.append(url)
         return b"%PDF synthetic " + str(len(downloads)).encode()
 
+    def extract(path, **kwargs):
+        extracted.append(Path(path).read_bytes())
+        return TEXT
+
     monkeypatch.setattr(cache, "get_bytes", download)
-    monkeypatch.setattr(module, "extract_text_from_pdf", lambda path, **kw: TEXT)
-    return cache, downloads
+    monkeypatch.setattr(module, "extract_text_from_pdf", extract)
+    monkeypatch.setattr(module.time, "time", lambda: clock[0])
+    return cache, downloads, extracted, clock
+
+
+def _entry_name(url):
+    import hashlib
+
+    return hashlib.sha256(url.encode("utf-8")).hexdigest() + ".pdf"
+
+
+def _set_age(entry, clock, age_s):
+    import os
+
+    written = clock[0] - age_s
+    os.utime(entry, (written, written))
 
 
 def test_default_ttl_is_thirty_days(module):
@@ -307,59 +337,91 @@ def test_default_ttl_is_thirty_days(module):
     )
 
 
-def test_no_cache_dir_keeps_downloading(collector, stub_pdf, tmp_path):
-    collector.collect_from_urls({"synthetic": URL})
-    assert collector.cache_dir is None
-    assert not any(tmp_path.iterdir())
-
-
-def test_fresh_cache_entry_is_reused(cached):
-    collector, downloads = cached
+def test_no_cache_dir_downloads_every_call(module, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    collector = module.SpecPdfCollector(name="s", owner="s", rate_limit=0)
+    downloads = []
+    monkeypatch.setattr(
+        collector, "get_bytes", lambda url: downloads.append(url) or b"%PDF x"
+    )
+    monkeypatch.setattr(module, "extract_text_from_pdf", lambda path, **kw: TEXT)
     first = collector.collect_from_urls({"synthetic": URL})
     second = collector.collect_from_urls({"synthetic": URL})
+    assert collector.cache_dir is None
     assert first == second
-    assert downloads == [URL]
-    [entry] = collector.cache_dir.glob("*.pdf")
-    assert entry.read_bytes() == b"%PDF synthetic 1"
-
-
-def test_entry_older_than_ttl_is_downloaded_again(cached, module):
-    import os
-    import time
-
-    collector, downloads = cached
-    collector.collect_from_urls({"synthetic": URL})
-    [entry] = collector.cache_dir.glob("*.pdf")
-    # 30 days and one second old: one second past the 30-day TTL.
-    stale = time.time() - module.SPEC_CACHE_TTL_DAYS * 86400 - 1
-    os.utime(entry, (stale, stale))
-
-    collector.collect_from_urls({"synthetic": URL})
     assert downloads == [URL, URL]
-    assert entry.read_bytes() == b"%PDF synthetic 2"
+    assert not any(tmp_path.rglob("*.pdf"))
+
+
+def test_entry_is_named_by_the_url_digest(cached):
+    collector, downloads, extracted, _ = cached
+    collector.collect_from_urls({"synthetic": URL})
+    entries = sorted(p.name for p in collector.cache_dir.iterdir())
+    assert entries == [_entry_name(URL)]
+    assert (collector.cache_dir / _entry_name(URL)).read_bytes() == b"%PDF synthetic 1"
+    assert extracted == [b"%PDF synthetic 1"]
+
+
+@pytest.mark.parametrize(
+    "age_s, reused",
+    [
+        (TTL_S - 1, True),  # 2,591,999 s: just before expiry
+        (TTL_S, True),  # 2,592,000 s: exactly 30 days, still reused
+        (TTL_S + 1, False),  # 2,592,001 s: refreshed
+    ],
+)
+def test_ttl_boundary(cached, age_s, reused):
+    collector, downloads, extracted, clock = cached
+    first = collector.collect_from_urls({"synthetic": URL})
+    entry = collector.cache_dir / _entry_name(URL)
+    _set_age(entry, clock, age_s)
+
+    second = collector.collect_from_urls({"synthetic": URL})
+    assert first == second
+    if reused:
+        assert downloads == [URL]
+        assert entry.read_bytes() == b"%PDF synthetic 1"
+        assert extracted == [b"%PDF synthetic 1", b"%PDF synthetic 1"]
+    else:
+        assert downloads == [URL, URL]
+        assert entry.read_bytes() == b"%PDF synthetic 2"
+        assert extracted == [b"%PDF synthetic 1", b"%PDF synthetic 2"]
 
 
 def test_entries_are_keyed_by_url(cached):
-    collector, downloads = cached
+    collector, downloads, _, _ = cached
     other = "https://example.org/other.pdf"
     collector.collect_from_urls({"a": URL, "b": other, "c": URL})
     assert downloads == [URL, other]
-    assert len(list(collector.cache_dir.glob("*.pdf"))) == 2
+    assert sorted(p.name for p in collector.cache_dir.iterdir()) == sorted(
+        [_entry_name(URL), _entry_name(other)]
+    )
 
 
 def test_failed_or_empty_download_is_not_cached(cached, monkeypatch, caplog):
-    collector, _ = cached
+    collector, _, extracted, _ = cached
     monkeypatch.setattr(collector, "get_bytes", lambda url: b"")
     assert collector.collect_from_urls({"synthetic": URL}) == []
-    assert not list(collector.cache_dir.glob("*"))
+    assert not collector.cache_dir.exists() or not any(collector.cache_dir.iterdir())
 
     def fail(url):
         raise OSError("synthetic download failure")
 
     monkeypatch.setattr(collector, "get_bytes", fail)
     assert collector.collect_from_urls({"synthetic": URL}) == []
-    assert not list(collector.cache_dir.glob("*"))
+    assert not collector.cache_dir.exists() or not any(collector.cache_dir.iterdir())
     assert "synthetic download failure" in caplog.text
+    assert extracted == []
+
+
+def test_empty_cache_file_is_downloaded_again(cached):
+    collector, downloads, extracted, _ = cached
+    collector.cache_dir.mkdir(parents=True)
+    (collector.cache_dir / _entry_name(URL)).write_bytes(b"")
+    collector.collect_from_urls({"synthetic": URL})
+    assert downloads == [URL]
+    assert extracted == [b"%PDF synthetic 1"]
+    assert (collector.cache_dir / _entry_name(URL)).read_bytes() == b"%PDF synthetic 1"
 
 
 def test_nonpositive_ttl_is_refused(module, tmp_path):

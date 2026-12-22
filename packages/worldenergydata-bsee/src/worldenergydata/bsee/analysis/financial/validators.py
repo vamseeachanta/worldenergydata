@@ -139,6 +139,87 @@ def validate_lease_numbers(
     return result
 
 
+# Named production volume columns: BSEE OGOR monthly volumes and the
+# financial loader's monthly barrels (issue #1873).
+PRODUCTION_VOLUME_COLUMNS = (
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "OIL_BBL",
+    "GAS_MCF",
+    "WTR_STB",
+)
+
+# Identifier, date and other non-volume fields of a production table. In a
+# wide table (one column per well, no named volume column) every other
+# column is a volume.
+PRODUCTION_METADATA_COLUMNS = frozenset(
+    {
+        "YearMonth",
+        "PRODUCTION_DATE",
+        "FIRST_PROD_DATE",
+        "LEASE_NUM",
+        "LEASE_NUMBER",
+        "API_WELL_NUMBER",
+        "WELL_NAME",
+        "COMPLETION_NAME",
+        "DEVELOPMENT",
+        "DAYS_ON_PROD",
+        "PRODUCT_CODE",
+        "WELL_STAT_CD",
+        "AREA_CODE_BLOCK_NUM",
+        "OPERATOR_NUM",
+        "SORT_NAME",
+        "BOEM_FIELD",
+        "INJECTION_VOLUME",
+        "PROD_INTERVAL_CD",
+        "UNIT_AGT_NUMBER",
+        "UNIT_ALOC_SUFFIX",
+    }
+)
+
+
+def production_volume_columns(df: pd.DataFrame) -> List[str]:
+    """Return the production volume columns of a long or wide table."""
+    named = [col for col in PRODUCTION_VOLUME_COLUMNS if col in df.columns]
+    if named:
+        return named
+    return [col for col in df.columns if col not in PRODUCTION_METADATA_COLUMNS]
+
+
+def _is_blank(value: Any) -> bool:
+    if isinstance(value, str):
+        return not value.strip()
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _parse_numbers(series: pd.Series) -> Tuple[pd.Series, pd.Series, pd.Series]:
+    """Convert explicitly: return (float values, blank mask, unreadable mask).
+
+    None, NaN, pd.NA, "" and whitespace are blank. Any other value that does
+    not convert to a number is unreadable. Blank and unreadable cells are NaN
+    in the values.
+    """
+    blank = series.map(_is_blank).astype(bool)
+    text = series.map(lambda v: v.strip() if isinstance(v, str) else v)
+    values = pd.to_numeric(text.mask(blank), errors="coerce").astype("float64")
+    unreadable = values.isna() & ~blank
+    return values, blank, unreadable
+
+
+def _is_finite_number(value: Any) -> bool:
+    """True for a finite real number; False for None, pd.NA, NaN or text."""
+    if value is None or isinstance(value, (str, bool)) or _is_blank(value):
+        return False
+    try:
+        return bool(np.isfinite(float(value)))
+    except (TypeError, ValueError):
+        return False
+
+
 def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     """
     Validate production data
@@ -156,19 +237,23 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         errors.append("Missing required column: YearMonth")
         return False, errors
 
-    # Check for negative production
-    numeric_cols = df.select_dtypes(include=[np.number]).columns
-    for col in numeric_cols:
-        if col == "YearMonth":
-            continue
-        # A comparison with a missing value is missing, and any() skips it,
-        # so missing volumes are counted separately (issue #1873).
-        missing = int(df[col].isna().sum())
-        if missing:
+    # Volume columns come from the schema, not the dtype: an object column of
+    # volumes read as text must be checked too, and a numeric metadata field
+    # is not production (issue #1873). Every volume must be present, readable
+    # and not negative. A comparison with a missing value is missing, and
+    # any() skips it, so missing and unreadable volumes are counted apart.
+    for col in production_volume_columns(df):
+        values, blank, unreadable = _parse_numbers(df[col])
+        if blank.any():
             errors.append(
-                f"Column '{col}' contains {missing} missing production values"
+                f"Column '{col}' contains {int(blank.sum())} missing production values"
             )
-        if df[col].lt(0).fillna(False).any():
+        if unreadable.any():
+            errors.append(
+                f"Column '{col}' contains {int(unreadable.sum())} production "
+                "values that are not numbers"
+            )
+        if values.lt(0).any():
             errors.append(f"Column '{col}' contains negative production values")
 
     # Check date validity
@@ -199,11 +284,13 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     for col in ("DRILL_DAYS", "COMP_DAYS"):
         if col not in df.columns:
             continue
-        days = pd.to_numeric(df[col], errors="coerce")
-        unreadable = int((days.isna() & df[col].notna()).sum())
-        if unreadable:
-            errors.append(f"{col} contains {unreadable} values that are not numbers")
-        if days.lt(0).fillna(False).any():
+        # "" and whitespace are blank, like None and NaN.
+        days, _, unreadable = _parse_numbers(df[col])
+        if unreadable.any():
+            errors.append(
+                f"{col} contains {int(unreadable.sum())} values that are not numbers"
+            )
+        if days.lt(0).any():
             errors.append(f"{col} contains negative values")
 
     # Check date consistency
@@ -360,7 +447,7 @@ class DataValidator:
                 ok = False
                 continue
             npv = (result.get("metrics") or {}).get("npv")
-            if npv is None or not np.isfinite(npv):
+            if not _is_finite_number(npv):
                 self._validation_report["warnings"].append(
                     f"Development {name} has no finite NPV"
                 )

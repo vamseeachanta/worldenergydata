@@ -80,11 +80,15 @@ The regression tests select that extraction by its manifest digest and check
 its preservation through schema serialization and ingestion; the value does
 not establish draft in an operating condition.
 
-`SpecPdfCollector(cache_dir=DEFAULT_SPEC_CACHE_DIR)` keeps each downloaded
-spec PDF under `data/modules/vessel_fleet/.local/spec_cache/` (ignored by git),
-named by the SHA-256 of its URL, and reuses it for 30 days
-(`SPEC_CACHE_TTL_DAYS`). An older entry is downloaded again. Empty or failed
-downloads are not cached. Without `cache_dir` every call downloads, as before.
+`SpecPdfCollector(name="...", owner="...", cache_dir=DEFAULT_SPEC_CACHE_DIR)`
+keeps each downloaded spec PDF under
+`data/modules/vessel_fleet/.local/spec_cache/` (ignored by git; the path is
+relative to the working directory, so run from the repository root), named by
+the SHA-256 of its URL. An entry is reused while it is at most 30 days old
+(`SPEC_CACHE_TTL_DAYS`, 2,592,000 s, equality included) and downloaded again
+once it is older. Empty or failed downloads are not cached, raise, and are
+logged and skipped by `collect_from_urls`. Without `cache_dir` every call
+downloads, as before.
 
 ## Liftboats and public incidents
 

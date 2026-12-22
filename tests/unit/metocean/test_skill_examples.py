@@ -2,8 +2,12 @@
 
 Each ``python`` block of a metocean skill is read as text. Every
 ``from worldenergydata... import name`` must resolve, and every method called
-on an object built from an imported class (``x = Cls(...)`` or
-``with Cls(...) as x``) must exist on that class. Nothing is executed.
+on an object built from an imported class must exist on that class.
+Nothing is executed. Supported syntax: single-line ``from worldenergydata...
+import`` statements, ``x = Cls(...)`` with or without spaces around ``=``,
+``with Cls(...) as x`` and calls ``x.method(...)``. Other forms (``import
+worldenergydata...``, attribute chains, ``Cls.method`` without an instance)
+are not checked.
 """
 
 from __future__ import annotations
@@ -19,9 +23,9 @@ SKILLS = sorted((REPO / ".claude/skills").glob("metocean-*/SKILL.md"))
 
 BLOCK = re.compile(r"```python\n(.*?)```", re.S)
 IMPORT = re.compile(r"^\s*from (worldenergydata[\w.]*) import ([^\n#]+)", re.M)
-ASSIGN = re.compile(r"\b(\w+) = (\w+)\(")
-WITH = re.compile(r"\bwith (\w+)\([^)]*\) as (\w+)")
-CALL = re.compile(r"\b(\w+)\.(\w+)\(")
+ASSIGN = re.compile(r"\b(\w+)\s*=\s*(\w+)\(")
+WITH = re.compile(r"\bwith\s+(\w+)\([^)]*\)\s+as\s+(\w+)")
+CALL = re.compile(r"\b(\w+)\.(\w+)\s*\(")
 
 
 def missing_names(text: str) -> list[str]:
@@ -74,3 +78,18 @@ def test_checker_reports_a_missing_module_and_method():
         "block 0: worldenergydata.metocean.visualize.ChartBuilder",
         "block 0: NDBCClient.fetch_everything",
     ]
+
+
+@pytest.mark.parametrize(
+    "assignment", ["x=NDBCClient()", "x = NDBCClient()", "x  =  NDBCClient()"]
+)
+def test_checker_reports_a_missing_method_after_any_assignment_spacing(assignment):
+    text = (
+        "```python\n"
+        "from worldenergydata.metocean.clients.ndbc_client import NDBCClient\n"
+        f"{assignment}\n"
+        "x.missing()\n"
+        "x.fetch_realtime(station_id='1')\n"
+        "```\n"
+    )
+    assert missing_names(text) == ["block 0: NDBCClient.missing"]
