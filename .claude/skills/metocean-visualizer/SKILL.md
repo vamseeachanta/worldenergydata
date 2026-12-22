@@ -492,8 +492,11 @@ def generate_metocean_report(
 
 ## Usage Examples
 
+The library has no `worldenergydata.metocean.visualize` module.
+`MetoceanChartBuilder` and `generate_metocean_report` are the templates defined
+in the sections above; copy them into your script before running this example.
+
 ```python
-from worldenergydata.metocean.visualize import MetoceanChartBuilder
 import pandas as pd
 
 # Load data
