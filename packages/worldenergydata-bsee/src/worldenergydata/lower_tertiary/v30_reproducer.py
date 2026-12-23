@@ -9,6 +9,7 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -194,11 +195,19 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
         .str.upper()
     )
 
-    # Parse oil volume
-    df["MON_O_PROD_VOL"] = pd.to_numeric(
-        df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False).str.strip(),
-        errors="coerce",
-    ).fillna(0.0)
+    # Parse oil volume. A blank field means no oil reported (0 bbl); any other
+    # text that is not a finite number is refused rather than counted as 0.
+    raw_oil = df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False)
+    raw_oil = raw_oil.str.strip()
+    supplied = ~raw_oil.str.lower().isin(["", "nan", "none", "<na>"])
+    oil = pd.to_numeric(raw_oil.where(supplied), errors="coerce")
+    bad = supplied & ~np.isfinite(oil.astype(float))
+    if bad.any():
+        examples = raw_oil[bad].unique()[:3].tolist()
+        raise ValueError(
+            f"MON_O_PROD_VOL has {int(bad.sum())} unreadable values, e.g. {examples}"
+        )
+    df["MON_O_PROD_VOL"] = oil.fillna(0.0)
 
     # Clean OGOR code columns for downstream classification
     for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
@@ -217,6 +226,32 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
     return df
 
 
+def _lease_to_development(leases_df: pd.DataFrame) -> dict[str, str]:
+    """Return LEASE_NUM -> DEV_NAME, refusing blank or conflicting names.
+
+    A lease under two developments would otherwise go to whichever row came
+    last, and a lease without a development would lose its production.
+    """
+    missing = [c for c in ("LEASE_NUM", "DEV_NAME") if c not in leases_df.columns]
+    if missing:
+        raise ValueError(f"lease table has no {', '.join(missing)} column")
+    names = leases_df["DEV_NAME"].astype("string").str.strip()
+    blank = names.isna() | names.eq("")
+    if blank.any():
+        leases = leases_df.loc[blank, "LEASE_NUM"].astype(str).tolist()
+        raise ValueError(f"leases without a development name: {leases}")
+    pairs = pd.DataFrame({"lease": leases_df["LEASE_NUM"], "dev": names})
+    pairs = pairs.drop_duplicates()
+    conflicts = pairs[pairs["lease"].duplicated(keep=False)]
+    if not conflicts.empty:
+        detail = "; ".join(
+            f"{lease}: {', '.join(sorted(group['dev']))}"
+            for lease, group in conflicts.groupby("lease")
+        )
+        raise ValueError(f"leases under more than one development: {detail}")
+    return dict(zip(pairs["lease"], pairs["dev"].astype(str)))
+
+
 def aggregate_production_by_development(
     ogor_df: pd.DataFrame,
     leases_df: pd.DataFrame,
@@ -228,8 +263,7 @@ def aggregate_production_by_development(
     oil-column totals. The historical basis includes all product codes.
     Flag nonzero volumes on other codes for review before changing that basis.
     """
-    # Build lease -> development mapping
-    lease_to_dev = dict(zip(leases_df["LEASE_NUM"], leases_df["DEV_NAME"]))
+    lease_to_dev = _lease_to_development(leases_df)
 
     # Filter OGOR for V30 leases only
     v30_leases = set(lease_to_dev.keys())
