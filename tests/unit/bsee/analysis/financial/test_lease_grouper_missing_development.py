@@ -82,3 +82,55 @@ def test_repeated_index_labels_keep_each_row_once():
     leases = _leases(["DEV_1", None, "DEV_1"]).set_axis([0, 0, 1])
     groups = group_leases_by_development(leases)
     assert len(groups["DEV_1"]) == 2 and len(groups[UNASSIGNED_DEVELOPMENT]) == 1
+
+
+# After-merge read of #2629: the wells lookup must use the same key as the
+# grouping, or a lease grouped under a key loses its linked wells.
+
+
+@pytest.mark.parametrize("missing", ["", "  ", None, np.nan, pd.NA])
+def test_unassigned_key_returns_linked_well_once(missing):
+    leases = pd.DataFrame({"LEASE_NUM": ["G00000"], "DEV_NAME": [missing]})
+    wells = pd.DataFrame({"LEASE_NUM": ["G00000"], "WELL": ["A"]})
+    grouper = LeaseGrouper()
+    (key,) = grouper.group_by_development(leases, normalize=False)
+    assert key == UNASSIGNED_DEVELOPMENT
+    assert grouper.group_development_wells(key, wells, leases)["WELL"].tolist() == ["A"]
+
+
+def test_every_group_key_returns_its_wells():
+    names = pd.Series(["DEV_1", None, np.int64(7), "  ", 7, np.int32(8)], dtype=object)
+    leases = _leases(names)
+    wells = pd.DataFrame(
+        {"LEASE_NUM": leases["LEASE_NUM"], "WELL": list("ABCDEF")}
+    )
+    grouper = LeaseGrouper()
+    groups = grouper.group_by_development(leases, normalize=False)
+    found = {
+        key: grouper.group_development_wells(key, wells, leases)["WELL"].tolist()
+        for key in groups
+    }
+    # 6 wells = 1 (DEV_1) + 2 (blank, None) + 2 (7, int64 7) + 1 (int32 8)
+    assert found == {
+        "DEV_1": ["A"],
+        UNASSIGNED_DEVELOPMENT: ["B", "D"],
+        "7": ["C", "E"],
+        "8": ["F"],
+    }
+    assert sum(map(len, found.values())) == len(wells)
+
+
+def test_raw_names_still_select_their_wells():
+    leases = _leases(["DEV_1", 7, ""])
+    wells = pd.DataFrame({"LEASE_NUM": leases["LEASE_NUM"], "WELL": list("ABC")})
+    grouper = LeaseGrouper()
+    assert grouper.group_development_wells(7, wells, leases)["WELL"].tolist() == ["B"]
+    assert grouper.group_development_wells("", wells, leases)["WELL"].tolist() == ["C"]
+    assert grouper.group_development_wells("DEV_1", wells, leases)["WELL"].tolist() == ["A"]
+
+
+def test_wells_lookup_without_dev_name_column_raises():
+    leases = pd.DataFrame({"LEASE_NUM": ["G00000"]})
+    wells = pd.DataFrame({"LEASE_NUM": ["G00000"], "WELL": ["A"]})
+    with pytest.raises(KeyError, match="DEV_NAME"):
+        LeaseGrouper().group_development_wells("DEV_1", wells, leases)

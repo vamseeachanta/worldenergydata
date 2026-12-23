@@ -42,13 +42,7 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
         return {}
 
     names = leases_df["DEV_NAME"].to_numpy(dtype=object)
-    blank = pd.isna(names) | np.array(
-        [isinstance(v, str) and not v.strip() for v in names], dtype=bool
-    )
-    keys = np.array(
-        [UNASSIGNED_DEVELOPMENT if b else str(v) for v, b in zip(names, blank)],
-        dtype=object,
-    )
+    keys, blank = _development_keys(names)
     if blank.any():
         logger.warning(
             "%d lease row(s) have no development name; grouped under %s",
@@ -76,6 +70,23 @@ UNMAPPED_LEASE = "UNMAPPED"
 
 # Development key for leases with a missing or blank DEV_NAME (#2511).
 UNASSIGNED_DEVELOPMENT = "UNASSIGNED"
+
+
+def _development_keys(names):
+    """Return the group key of each ``DEV_NAME`` value and its blank mask.
+
+    Grouping and well selection both use this, so a key returned by
+    ``group_leases_by_development`` always selects the same leases.
+    """
+    names = np.asarray(names, dtype=object).reshape(-1)
+    blank = pd.isna(names) | np.array(
+        [isinstance(v, str) and not v.strip() for v in names], dtype=bool
+    )
+    keys = np.array(
+        [UNASSIGNED_DEVELOPMENT if b else str(v) for v, b in zip(names, blank)],
+        dtype=object,
+    )
+    return keys, blank
 
 
 def _lease_lookup(wells_df, columns):
@@ -298,7 +309,8 @@ class LeaseGrouper:
         Get wells for a specific development
 
         Args:
-            dev_name: Development name
+            dev_name: Development key from ``group_by_development`` (a raw
+                name such as ``7`` or ``""`` maps to the same key)
             wells_df: Well data
             leases_df: Lease data
 
@@ -307,9 +319,13 @@ class LeaseGrouper:
         """
         if wells_df.empty or leases_df.empty:
             return pd.DataFrame()
+        if "DEV_NAME" not in leases_df.columns:
+            raise KeyError("DEV_NAME")
 
-        # Get leases for development
-        dev_leases = leases_df[leases_df["DEV_NAME"] == dev_name]["LEASE_NUM"].tolist()
+        # Same key as the grouping, so blank and numeric names keep their wells
+        keys, _ = _development_keys(leases_df["DEV_NAME"].to_numpy(dtype=object))
+        (want,), _ = _development_keys([dev_name])
+        dev_leases = leases_df["LEASE_NUM"][keys == want].tolist()
 
         # Filter wells by lease
         if "LEASE_NUM" in wells_df.columns:
