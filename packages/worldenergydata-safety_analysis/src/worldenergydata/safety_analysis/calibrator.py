@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from numbers import Number
 from typing import Optional
 
 import numpy as np
 import pandas as pd
+from dateutil import parser as _dateutil_parser
 
 from worldenergydata.safety_analysis.skill import (
     _ASSET_MODIFIER,
@@ -161,13 +164,18 @@ class SafetyCalibrator:
     def fit(self, hse_df: pd.DataFrame) -> "SafetyCalibrator":
         """Fit calibration from HSE incident DataFrame."""
         if hse_df.empty:
+            # No rows, or rows without columns: rule-based scores, and no
+            # observed span, so no rate (#2633 follow-up). Every row lacks a
+            # date when the column is absent.
+            dates_missing = 0 if "incident_date" in hse_df.columns else len(hse_df)
             self._fitted = True
             self._report = CalibrationReport(
                 total_incidents_used=0,
                 date_range=("", ""),
-                years_covered=0.0,
+                years_covered=float("nan"),
                 records=self._build_fallback_records({}),
                 coverage_pct=0.0,
+                dates_missing=dates_missing,
             )
             return self
 
@@ -458,7 +466,8 @@ class SafetyCalibrator:
                         asset_type=asset_type,
                         scenario=scenario,
                         incident_count=count,
-                        incidents_per_year=0.0,
+                        # Fallback means no observed span, so no rate.
+                        incidents_per_year=float("nan"),
                         calibrated_score=round(score, 4),
                         confidence="low",
                         data_driven=False,
@@ -490,7 +499,8 @@ class SafetyCalibrator:
         Rows without a readable date are left out of the span and counted;
         ``years_covered`` is NaN when no row has one. Numeric values are
         refused: integer years would otherwise be read as nanoseconds after
-        1970.
+        1970. Text must state a year: a clock time such as ``12:00`` is
+        unreadable, not today's date.
         """
         if "incident_date" not in hse_df.columns:
             logger.warning(
@@ -506,16 +516,14 @@ class SafetyCalibrator:
             or (not isinstance(v, str) and bool(pd.isna(v)))
         )
         numbers = [
-            v
-            for v in values[~blank]
-            if isinstance(v, (bool, int, float, np.number, np.bool_))
+            v for v in values[~blank] if isinstance(v, (Number, np.number, np.bool_))
         ]
         if numbers:
             raise ValueError(
                 f"incident_date must hold dates, not numbers: {len(numbers)} "
                 f"numeric values such as {numbers[0]!r}"
             )
-        dates = pd.to_datetime(values.where(~blank, None), errors="coerce")
+        dates = self._read_dates(values, blank)
         dates_missing = int(blank.sum())
         dates_unreadable = int((dates.isna() & ~blank).sum())
         if dates_missing or dates_unreadable:
@@ -538,3 +546,54 @@ class SafetyCalibrator:
             dates_missing,
             dates_unreadable,
         )
+
+    @staticmethod
+    def _read_dates(values: pd.Series, blank: pd.Series) -> pd.Series:
+        """Read each non-blank value as a date; NaT where it is not one.
+
+        ISO 8601 first, for the whole column at once: any mix of date-only and
+        date-time forms, so the result does not depend on which value comes
+        first (pandas otherwise infers one format from the first value and
+        rejects the rest). Other text is then read one value at a time, and
+        only if it states a year. Values with a time zone are moved to UTC and
+        compared as plain UTC times, so they can sit beside values without one.
+        """
+        dates = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
+        present = values[~blank]
+        if present.empty:
+            return dates
+        parsed = pd.to_datetime(
+            present, format="ISO8601", errors="coerce", utc=True
+        ).dt.tz_localize(None)
+        parsed = pd.Series(parsed.to_numpy(), index=present.index)
+        retry = np.flatnonzero(
+            parsed.isna().to_numpy()
+            & present.map(lambda v: isinstance(v, str)).to_numpy(dtype=bool)
+        )
+        texts = present.to_numpy()
+        for pos in retry:
+            parsed.iloc[pos] = SafetyCalibrator._read_free_text_date(texts[pos])
+        dates[~blank] = parsed.to_numpy()
+        return dates
+
+    @staticmethod
+    def _read_free_text_date(text: str) -> pd.Timestamp:
+        """Read one non-ISO date string; NaT unless it states a year.
+
+        The parser fills missing parts from a default date (pandas uses today),
+        so a clock time would become today's date. Parsing against two
+        defaults a year apart shows whether the year came from the text.
+        """
+        try:
+            first = _dateutil_parser.parse(text, default=datetime(2000, 1, 1))
+            second = _dateutil_parser.parse(text, default=datetime(2001, 1, 1))
+        except (ValueError, OverflowError):
+            return pd.NaT
+        if first.year != second.year:
+            return pd.NaT
+        if first.tzinfo is not None:
+            first = first.astimezone(timezone.utc).replace(tzinfo=None)
+        try:
+            return pd.Timestamp(first)
+        except (ValueError, OverflowError):
+            return pd.NaT
