@@ -400,8 +400,9 @@ def test_aligned_short_operator_and_wide_gas_still_load(tmp_path, monkeypatch, c
     assert _total_a(data) == {"A": 2355.0}
 
 
-# The five widths of #2645 r1, set explicitly so this test does not depend on
-# which other widths the table holds.
+# The five widths added in a9a6c760 to fix the #2645 r1 points (first seen by
+# the second reader in the r2 diff), set explicitly so this test does not
+# depend on which other widths the table holds.
 _R1_WIDTHS = {
     2: ("PRODUCTION_DATE", 6),
     3: ("DAYS_ON_PROD", 2),
@@ -527,4 +528,20 @@ def test_nonnumeric_injection_volume_raises(tmp_path, monkeypatch, value):
     quoted = f'"{value}"' if "," in value else value
     _rewrite(tmp_path, lambda s: s.replace(",AA001,0,", f",AA001,{quoted},"))
     with pytest.raises(ValueError, match="line 1: INJECTION_VOLUME"):
+        v30.load_ogor_production(2024, 2024)
+
+
+@pytest.mark.parametrize(
+    ("column", "old"), [("MON_G_PROD_VOL", ",O,10,0,"), ("MON_WTR_PROD_VOL", ",0,0,1")]
+)
+@pytest.mark.parametrize("value", ["MC807", "NaN"])
+def test_text_gas_or_water_volume_raises(tmp_path, monkeypatch, column, old, value):
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    if column == "MON_G_PROD_VOL":
+        new = f",O,10,{value},"
+    else:
+        new = f",0,{value},1"
+    _rewrite(tmp_path, lambda s: s.replace(old, new, 1))
+    with pytest.raises(ValueError, match=f"line 1: {column} '{value}' is not a number"):
         v30.load_ogor_production(2024, 2024)

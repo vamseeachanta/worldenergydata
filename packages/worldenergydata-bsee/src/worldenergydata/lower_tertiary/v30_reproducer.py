@@ -181,11 +181,15 @@ _OGOR_QUOTE_FREE_FIELDS = {
     9: "WELL_STAT_CD",
 }
 
-# Numeric BSEE OGOR-A fields checked here for a number or a blank. A shifted
-# record can keep every width (block MC807 fits OPERATOR_NUM) and still put
-# text where BSEE expects a number. Oil has its own check in
-# _parse_oil_volume.
-_OGOR_NUMERIC_FIELDS = {14: "INJECTION_VOLUME"}
+# Volume fields, numeric in the BSEE OGOR-A layout, checked here for a number
+# or a blank. A shifted record can keep every width (block MC807 fits
+# OPERATOR_NUM) and still put text where BSEE expects a volume (field code
+# AA001 in INJECTION_VOLUME). Oil has its own check in _parse_oil_volume.
+_OGOR_NUMERIC_FIELDS = {
+    6: "MON_G_PROD_VOL",
+    7: "MON_WTR_PROD_VOL",
+    14: "INJECTION_VOLUME",
+}
 _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 
 
