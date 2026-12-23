@@ -7,6 +7,7 @@ EPA TRI) into per-activity metrics suitable for risk scoring.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -677,6 +678,79 @@ class TestComplianceMetrics:
         )
         inc_rate = assembler.compute_inc_rate(bsee_incs_df, empty_inspections)
         assert inc_rate == 0.0
+
+    @pytest.mark.parametrize("missing", [None, np.nan, pd.NA])
+    def test_inc_rate_refuses_a_blank_count(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+        missing,
+    ):
+        """A blank count is unknown; summing it as 0 understates the rate (#2511)."""
+        incs = bsee_incs_df.astype({"WARNING_INCS": object})
+        incs.loc[4, "WARNING_INCS"] = missing
+        with pytest.raises(ValueError, match="WARNING_INCS: 1 of 5 counts are blank"):
+            assembler.compute_inc_rate(incs, bsee_inspections_df)
+
+    def test_inc_rate_refuses_text_counts(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+    ):
+        """Text counts were concatenated by sum: "0","1","1","0","2" read as 1,102."""
+        incs = bsee_incs_df.assign(
+            WARNING_INCS=bsee_incs_df["WARNING_INCS"].astype(str)
+        )
+        incs.loc[4, "WARNING_INCS"] = "1,234"
+        with pytest.raises(ValueError, match="WARNING_INCS: 1 of 5 values"):
+            assembler.compute_inc_rate(incs, bsee_inspections_df)
+
+    def test_inc_rate_reads_numeric_text_as_numbers(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+    ):
+        """Digit text is summed as numbers, not joined as strings: 8 / 10."""
+        incs = bsee_incs_df.astype({"WARNING_INCS": str, "COMP_SHUTIN_INCS": str})
+        assert assembler.compute_inc_rate(incs, bsee_inspections_df) == 0.8
+
+    def test_inc_rate_refuses_fractional_and_negative_counts(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+    ):
+        """int() truncated 4.5 warnings to 4; a negative count cancelled others."""
+        for bad in (0.5, -1):
+            incs = bsee_incs_df.astype({"WARNING_INCS": float})
+            incs.loc[4, "WARNING_INCS"] = bad
+            with pytest.raises(ValueError, match="whole numbers of zero or more"):
+                assembler.compute_inc_rate(incs, bsee_inspections_df)
+
+    def test_inc_rate_names_a_missing_column(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+    ):
+        incs = bsee_incs_df.drop(columns=["COMP_SHUTIN_INCS"])
+        with pytest.raises(ValueError, match="COMP_SHUTIN_INCS"):
+            assembler.compute_inc_rate(incs, bsee_inspections_df)
+
+    def test_inc_rate_accepts_int32_counts(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+    ):
+        incs = bsee_incs_df.astype(
+            {"WARNING_INCS": np.int32, "COMP_SHUTIN_INCS": "Int32"}
+        )
+        rate = assembler.compute_inc_rate(incs, bsee_inspections_df)
+        assert rate == 0.8 and type(rate) is float
 
 
 class TestSourceWeighting:
