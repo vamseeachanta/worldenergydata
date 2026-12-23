@@ -18,7 +18,12 @@ import yaml
 from worldenergydata.bsee.reports._verdicts import fmt_money
 from worldenergydata.common import get_logger
 
-from .analyzer import AnalysisConfig, AnalysisResult, FinancialAnalyzer
+from .analyzer import (
+    AnalysisConfig,
+    AnalysisResult,
+    FinancialAnalyzer,
+    development_names,
+)
 from .config_loader import SMEConfigLoader
 
 # CLI utilities will be defined locally
@@ -371,14 +376,9 @@ def list_developments(config: AnalysisConfig):
     # Load production data to detect developments
     prod_data, _ = analyzer.load_data()
 
-    # Get unique development names from data
-    if "development" in prod_data.columns:
-        developments = prod_data["development"].unique().tolist()
-    elif "lease" in prod_data.columns:
-        # Group by lease patterns
-        developments = ["Development1", "Development2"]  # Placeholder
-    else:
-        developments = []
+    # The developments --developments can select: DEV_NAME, compared as the
+    # selection compares it (r6: the list read other columns and placeholders).
+    developments = development_names(prod_data)
 
     logger.info("\n📋 Available Developments:")
     for i, dev in enumerate(developments, 1):
@@ -508,7 +508,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         # Run analysis
         if args.dry_run:
             logger.info("\n🔄 Dry run mode - no files will be generated")
-            result = analyzer.run_analysis(output_path=None)
+            result = analyzer.run_analysis(write_report=False)
         else:
             output_path = (
                 args.output_file

@@ -24,7 +24,14 @@ from .cash_flow_calculator import (
     DevelopmentType,
     FinancialParameters,
 )
-from .data_loader import SMEDataLoader, parse_months, pick_column, well_column
+from .data_loader import (
+    SMEDataLoader,
+    parse_months,
+    pick_column,
+    production_files,
+    well_column,
+    well_ids,
+)
 from .drilling_completion import DrillingCompletionProcessor
 from .lease_grouper import LeaseGrouper
 from .report_generator import ReportGenerator
@@ -87,22 +94,32 @@ class AnalysisConfig:
         if self.start_date > self.end_date:
             raise ValueError("Start date must be before end date")
 
-        if not 0 <= self.discount_rate <= 1:
-            raise ValueError("Discount rate must be between 0 and 1")
+        check_economics(self)
 
-        if not 0 <= self.tax_rate <= 1:
-            raise ValueError("Tax rate must be between 0 and 1")
 
-        # Revenue is taken at the net revenue interest, but OPEX and CAPEX
-        # are charged in full: a smaller working interest would report an
-        # NPV with the full costs against a share of the revenue (r5).
-        if self.working_interest != 1:
-            raise ValueError(
-                "a working interest other than 1 is not supported: "
-                "costs are charged at 100 %"
-            )
-        if not 0 <= self.net_revenue_interest <= 1:
-            raise ValueError("Net revenue interest must be between 0 and 1")
+def check_economics(config: "AnalysisConfig") -> None:
+    """Refuse rates and interests the calculation cannot use.
+
+    Called at construction and again whenever the analyzer reads the
+    economics, so a value changed on the config afterwards is checked too
+    (r6: WI 0.5 set after construction was run with full costs).
+    """
+    if not 0 <= config.discount_rate <= 1:
+        raise ValueError("Discount rate must be between 0 and 1")
+
+    if not 0 <= config.tax_rate <= 1:
+        raise ValueError("Tax rate must be between 0 and 1")
+
+    # Revenue is taken at the net revenue interest, but OPEX and CAPEX
+    # are charged in full: a smaller working interest would report an
+    # NPV with the full costs against a share of the revenue (r5).
+    if config.working_interest != 1:
+        raise ValueError(
+            "a working interest other than 1 is not supported: "
+            "costs are charged at 100 %"
+        )
+    if not 0 <= config.net_revenue_interest <= 1:
+        raise ValueError("Net revenue interest must be between 0 and 1")
 
 
 @dataclass
@@ -148,6 +165,7 @@ class FinancialAnalyzer:
 
     def _init_economics(self):
         """Initialize economic parameters from comprehensive reports"""
+        check_economics(self.config)
         # Create price deck based on scenario
         self.price_deck = PriceDeck()
         if self.config.oil_price_scenario == "low":
@@ -171,12 +189,15 @@ class FinancialAnalyzer:
         # The calculator prices, discounts and taxes with these parameters.
         self.cash_flow_calculator.params = self.financial_params
 
-    def run_analysis(self, output_path: Optional[str] = None) -> AnalysisResult:
+    def run_analysis(
+        self, output_path: Optional[str] = None, write_report: bool = True
+    ) -> AnalysisResult:
         """
         Run complete financial analysis pipeline
 
         Args:
             output_path: Path for output Excel file
+            write_report: False for a dry run: nothing is written (r6)
 
         Returns:
             AnalysisResult with status and output information
@@ -193,6 +214,16 @@ class FinancialAnalyzer:
             # used (r4: a rate changed after construction was used for the
             # label but not for the NPV).
             self._init_economics()
+
+            # The report may not replace an input file: openpyxl overwrites
+            # the path it saves to (r6: the production workbook was lost).
+            if output_path is None and write_report:
+                output_path = (
+                    Path(self.config.output_path)
+                    / f"financial_analysis_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
+                )
+            if write_report:
+                self._refuse_input_as_output(output_path)
 
             # Load data
             production_data, drilling_data = self.load_data()
@@ -241,14 +272,12 @@ class FinancialAnalyzer:
                     + "; ".join(f"{name}: {error}" for name, error in failed.items())
                 )
 
-            # Generate report
-            if output_path is None:
-                output_path = (
-                    Path(self.config.output_path)
-                    / f"financial_analysis_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
+            # Generate report (not in a dry run)
+            report_path = None
+            if write_report:
+                report_path = self.generate_report(
+                    development_results, str(output_path)
                 )
-
-            report_path = self.generate_report(development_results, str(output_path))
 
             # Calculate summary metrics
             metrics_summary = self._calculate_summary_metrics(development_results)
@@ -279,6 +308,21 @@ class FinancialAnalyzer:
                 success=False,
                 error_message=str(e),
                 execution_time=time.time() - start_time,
+            )
+
+    def _refuse_input_as_output(self, output_path) -> None:
+        """Fail when the report would be saved over a file the run reads."""
+        try:
+            inputs = list(production_files(Path(self.config.input_path)))
+        except FileNotFoundError:  # loading reports it
+            inputs = []
+        if self.config.drilling_path:
+            inputs.append(Path(self.config.drilling_path))
+        target = Path(output_path).resolve()
+        if any(target == Path(path).resolve() for path in inputs):
+            raise ValueError(
+                f"output file {output_path} is an input of this analysis: "
+                "choose another output file"
             )
 
     def load_data(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -390,6 +434,15 @@ class FinancialAnalyzer:
                 raise ValueError(
                     f"All_Leases mixes development types ({', '.join(kinds)}): "
                     "request the developments separately"
+                )
+            # A dry-tree rig is charged at the MODU rate before first oil, and
+            # each development has its own first oil; one aggregate has one
+            # (r6: B's day before its first oil was charged the dry rate).
+            if kinds == ["dry_tree"] and len(names) > 1:
+                raise ValueError(
+                    "All_Leases combines dry-tree developments "
+                    f"({', '.join(sorted(names))}) that each have their own "
+                    "first oil: request them separately"
                 )
             return {"All_Leases": (production_data, None, kinds[0])}
         if "DEV_NAME" not in production_data.columns:
@@ -641,6 +694,22 @@ class FinancialAnalyzer:
         return (1.0 + rate) ** months
 
 
+def development_names(production_data: pd.DataFrame) -> List[str]:
+    """Distinct DEV_NAMEs as the selection matches them.
+
+    Trimmed and case-folded, so "A" and " a " are one development, shown in
+    their first trimmed spelling. Blank names and a table without DEV_NAME
+    give none.
+    """
+    if "DEV_NAME" not in production_data.columns:
+        return []
+    names: Dict[str, str] = {}
+    for name in production_data["DEV_NAME"].dropna().astype(str).str.strip():
+        if name:
+            names.setdefault(_dev_key(name), name)
+    return list(names.values())
+
+
 def _first_month(result: Dict) -> Optional[pd.Timestamp]:
     """First month of a development's cash flow, or None without one."""
     cash_flow = result.get("cash_flow")
@@ -676,9 +745,19 @@ def _dev_keys(names: pd.Series) -> pd.Series:
 
 
 def _development_types(types: Dict[str, str]) -> Dict[str, str]:
-    """Development types by normalized name; conflicting spellings fail."""
+    """Development types by normalized name.
+
+    Conflicting spellings and a type the calculator does not know fail here,
+    in the check --validate-only shares (r6: "dry-tree" failed only in the
+    run).
+    """
+    known = [kind.value for kind in DevelopmentType]
     by_key: Dict[str, str] = {}
     for name, kind in types.items():
+        if kind not in known:
+            raise ValueError(
+                f"development {name} has type {kind!r}; expected " + " or ".join(known)
+            )
         if by_key.setdefault(_dev_key(name), kind) != kind:
             raise ValueError(f"development {name} is configured with two types")
     return by_key
@@ -721,7 +800,8 @@ def _producer_count(production_data: pd.DataFrame):
     if well is None:
         return None
     producing = _numbers(production_data[oil_volume_column(production_data)]) > 0
-    return int(production_data.loc[producing, well].nunique())
+    # Compared as text: a CSV and a workbook give one API different types (r6).
+    return int(well_ids(production_data.loc[producing, well]).nunique())
 
 
 def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], key: Optional[str]):
@@ -753,7 +833,7 @@ def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], key: Optional[str]
         if column not in frame.columns:
             continue
         days = _numbers(frame[column])
-        keys = [frame[well].to_numpy(), months.to_numpy()]
+        keys = [well_ids(frame[well]).to_numpy(), months.to_numpy()]
         by_month = days.groupby(keys).agg(lambda d: d.sum(skipna=False))
         for (well_id, month_start), value in by_month.items():
             maps.setdefault(well_id, {}).setdefault(key, {})[month_start] = value

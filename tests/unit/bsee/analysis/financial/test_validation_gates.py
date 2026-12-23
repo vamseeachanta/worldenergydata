@@ -1256,3 +1256,218 @@ def test_r5_8_a_numpy_boolean_is_not_an_npv(writer, monkeypatch):
     assert result.metrics_summary["total_npv"] is None
     assert "Development A has no finite NPV" in result.warnings
     assert _summary_row(result.output_file)["NPV10 afterTax"] == "not evaluated"
+
+
+# --- r6 review points. Same set-up as r5: default economics, real loader,
+# --- real CLI where named. MODU 250,000 USD/day, dry tree 150,000 USD/day.
+
+
+def _xlsx(path, rows, columns=("YearMonth", "DEV_NAME", "OIL_BBL")):
+    pd.DataFrame(rows, columns=list(columns), dtype=object).to_excel(path, index=False)
+    return path
+
+
+@pytest.mark.parametrize("name", ["production.xlsx", "production.csv"])
+def test_r6_1_the_report_never_overwrites_its_input(tmp_path, recorder, name):
+    source = tmp_path / name
+    if name.endswith(".csv"):
+        _csv(tmp_path, name, "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n")
+    else:
+        _xlsx(source, [[202401, "A", 10]])
+    before = source.read_bytes()
+    argv = ["--input-directory", str(tmp_path), "--output-file", str(source)]
+    assert cli_interface.main(argv) == 1
+    assert source.read_bytes() == before
+    assert any("is an input" in line for line in recorder.lines("error"))
+
+
+def test_r6_1_the_report_never_overwrites_the_drilling_workbook(tmp_path, recorder):
+    _a_jan_feb(tmp_path)
+    path = _sheets(tmp_path / "dc.xlsx", [202312, "X", 2, 1, "A"])
+    before = (tmp_path / "dc.xlsx").read_bytes()
+    result = analyzer_module.FinancialAnalyzer(
+        _r5_config(tmp_path, drilling_path=path)
+    ).run_analysis(output_path=path)
+    assert result.success is False
+    assert "is an input" in result.error_message
+    assert (tmp_path / "dc.xlsx").read_bytes() == before
+
+
+def test_r6_2_a_dry_run_writes_no_file(tmp_path, recorder):
+    _xlsx(tmp_path / "production.xlsx", [[202401, "A", 10]])
+    before = sorted(p.name for p in tmp_path.iterdir())
+    argv = ["--input-directory", str(tmp_path), "--dry-run"]
+    assert cli_interface.main(argv + ["--output-file", str(tmp_path / "o.xlsx")]) == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+def test_r6_3_dry_tree_developments_with_two_first_oils_are_not_combined(
+    tmp_path, recorder
+):
+    # B's January day precedes B's February first oil: MODU, 250,000 USD.
+    # Combined with A's January first oil it was charged 150,000 USD, an NPV
+    # (250,000 - 150,000) x 0.65 = 65,000 USD too high.
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n202402,B,20\n",
+    )
+    path = _sheets(tmp_path / "dc.xlsx", [202401, "X", 1, 0, "B"])
+    types = {"A": "dry_tree", "B": "dry_tree"}
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, drilling_path=path, development_types=types)
+    )
+    assert status == 1
+    assert result.success is False
+    assert "request them separately" in result.error_message
+    status, result = _validate_and_run(
+        _r5_config(
+            tmp_path,
+            drilling_path=path,
+            development_types=types,
+            developments=["A", "B"],
+        )
+    )
+    # 556.25 + 1,112.50 / v - 250,000 x 0.65 = 1,659.95 - 162,500.
+    assert status == 0
+    assert result.metrics_summary["total_capex"] == pytest.approx(250_000)
+    assert result.metrics_summary["total_npv"] == pytest.approx(
+        556.25 + 1112.5 / V - 162_500
+    )
+    assert result.metrics_summary["total_npv"] == pytest.approx(-160840.05, abs=0.01)
+
+
+def test_r6_4_interests_changed_after_construction_are_refused(tmp_path, recorder):
+    # 750 x 0.4375 - 160 = 168.125 USD charged the full OPEX.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n")
+    config = _r5_config(tmp_path)
+    built = analyzer_module.FinancialAnalyzer(config)
+    config.working_interest = 0.5
+    config.net_revenue_interest = 0.4375
+    assert cli_interface.validate_data(config) == 1
+    assert "working interest other than 1" in recorder.lines("error")[-1]
+    with pytest.raises(ValueError, match="working interest other than 1"):
+        analyzer_module.FinancialAnalyzer(config)
+    # An analyzer built before the change reads the config again at run time.
+    result = built.run_analysis()
+    assert result.success is False
+    assert "working interest other than 1" in result.error_message
+    config.working_interest = 1.0
+    config.net_revenue_interest = 1.5
+    assert cli_interface.validate_data(config) == 1
+    assert built.run_analysis().success is False
+
+
+def _two_header_sheets(path, first, second):
+    with pd.ExcelWriter(path) as excel:
+        for number, (columns, row) in enumerate((first, second), 1):
+            pd.DataFrame([row], columns=columns).to_excel(
+                excel, sheet_name=f"Well {number}", index=False
+            )
+    return str(path)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        # r6.5: mixed-case day headers.
+        (
+            ["YearMonth", "API", "Drill_Days", "Comp_Days", "DEV_NAME"],
+            [202312, "X", 0, 1, "A"],
+        ),
+        # r6.6b: another well, identified by WELL instead of API.
+        (
+            ["YearMonth", "WELL", "DRILL_DAYS", "COMP_DAYS", "DEV_NAME"],
+            [202312, "Y", 0, 1, "A"],
+        ),
+    ],
+)
+def test_r6_5_and_6_every_sheet_spelling_keeps_its_days(tmp_path, recorder, second):
+    # (2 + 1 + 0 + 1) x 250,000 = 1,000,000 USD; NPV -648,530.82 USD. The
+    # skipped sheet gave 750,000 USD and -486,030.82 USD.
+    _a_jan_feb(tmp_path)
+    path = _two_header_sheets(
+        tmp_path / "dc.xlsx", (R5_DRILL, [202312, "X", 2, 1, "A"]), second
+    )
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], drilling_path=path)
+    )
+    assert status == 0
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_capex"] == pytest.approx(1_000_000)
+    assert result.metrics_summary["total_npv"] == pytest.approx(-648530.82, abs=0.01)
+
+
+def test_r6_6_an_invalid_development_type_fails_validation(tmp_path, recorder):
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n")
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], development_types={"A": "dry-tree"})
+    )
+    assert status == 1
+    assert result.success is False
+    assert "development A has type 'dry-tree'" in result.error_message
+
+
+@pytest.mark.parametrize("month", ["12:00", "Jan", "15", "3pm"])
+def test_r6_7_a_month_without_a_year_is_refused(tmp_path, recorder, month):
+    from worldenergydata.bsee.analysis.financial.data_loader import parse_months
+
+    assert parse_months(pd.Series([month], dtype=object)).isna().all()
+    _csv(
+        tmp_path,
+        "production.csv",
+        f"YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n{month},A,20\n",
+    )
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 1
+    assert result.success is False
+    assert "YearMonth is missing or not a date at 1 rows" in result.error_message
+
+
+@pytest.mark.parametrize("month", ["Jan 2024", "January 2024", "2024/01/15"])
+def test_r6_7_written_dates_with_a_year_still_read(month):
+    from worldenergydata.bsee.analysis.financial.data_loader import parse_months
+
+    months = parse_months(pd.Series([month], dtype=object))
+    assert months.tolist() == [pd.Timestamp("2024-01-01")]
+
+
+def _api_files(directory):
+    _csv(
+        directory,
+        "production.csv",
+        "YearMonth,DEV_NAME,API,OIL_BBL\n202401,A,608124003300,10\n",
+    )
+    _xlsx(
+        directory / "production2.xlsx",
+        [[202402, "A", 608124003300, 20]],
+        columns=("YearMonth", "DEV_NAME", "API", "OIL_BBL"),
+    )
+
+
+def test_r6_8_one_api_in_csv_and_excel_is_one_well(tmp_path, recorder):
+    _api_files(tmp_path)
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 0
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_oil_bbls"] == pytest.approx(30)
+    assert result.development_results["All_Leases"]["producer_count"] == 1
+
+
+def test_r6_8_well_identifiers_keep_leading_zeros():
+    from worldenergydata.bsee.analysis.financial.data_loader import well_ids
+
+    ids = pd.Series(["0608124003300", " 608124003300 ", 608124003300, 608124003300.0])
+    assert well_ids(ids).tolist() == ["0608124003300"] + ["608124003300"] * 3
+
+
+def test_r6_9_list_developments_reads_dev_name(tmp_path, recorder):
+    _api_files(tmp_path)
+    _csv(
+        tmp_path, "production3.csv", "YearMonth,DEV_NAME,API,OIL_BBL\n202403, a ,1,5\n"
+    )
+    argv = ["--input-directory", str(tmp_path), "--list-developments", "-v"]
+    assert cli_interface.main(argv) == 0
+    info = recorder.lines("info")
+    assert "   1. A" in info
+    assert "\nTotal: 1 developments found" in info
