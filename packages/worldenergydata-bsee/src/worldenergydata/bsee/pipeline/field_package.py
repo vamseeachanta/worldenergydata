@@ -12,6 +12,9 @@ import pandas as pd
 from worldenergydata.bsee.pipeline.field_component_details import (
     render_component_details,
 )
+from worldenergydata.bsee.pipeline.field_facility_details import (
+    render_facility_details,
+)
 
 FIELD_PACKAGE_CONTRACT_VERSION = "field-infrastructure-package-v1"
 BSEE_SCANNED_DOCUMENTS = {
@@ -99,6 +102,7 @@ def render_field_package_html(
         _summary_section(context, summary),
         _asset_inventory_section(bundle["structures"]),
         _pipeline_section(bundle["pipeline_segments"], bundle["appurtenances"]),
+        render_facility_details(bundle["structures"], bundle["pipeline_segments"]),
         render_component_details(bundle["pipeline_segments"], bundle["appurtenances"]),
         _document_queue_section(document_queue),
         _evidence_section(),

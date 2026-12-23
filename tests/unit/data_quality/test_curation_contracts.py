@@ -163,11 +163,8 @@ def test_a_per_row_unit_names_a_listed_column():
     assert wrong == []
 
 
-# --- known faults -------------------------------------------------------------
-
-
-@pytest.mark.xfail(strict=True, reason="survey sample is a Git LFS pointer")
 def test_no_committed_table_is_a_git_lfs_pointer():
+    # The survey sample was the last pointer; its real bytes are committed (#2342).
     tables = [*MODULES.rglob("*.csv"), *MEMBERS.glob("*/src/**/*.csv")]
     assert tables
     pointers = [

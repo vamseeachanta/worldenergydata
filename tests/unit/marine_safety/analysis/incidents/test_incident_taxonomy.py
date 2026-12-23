@@ -997,3 +997,16 @@ class TestMISLEColumnMap:
         result = normaliser.normalise(df, source="uscg")
         # Must not raise; operation_phase column should be present or mappable
         assert "report_id" in result.columns
+
+
+@pytest.mark.parametrize("field", ["fatality_count", "injury_count"])
+def test_grouped_counts_preserve_total(normaliser, field):
+    df = pd.DataFrame({field: ["1,234", "6", "0"]})
+    # 1234 + 6 + 0 = 1240. Coercion used to leave only 6.
+    assert normaliser.normalise(df, "maib")[field].sum() == 1240
+
+
+@pytest.mark.parametrize("value", ["1,23", "unknown", -1, 1.5, True, float("inf")])
+def test_invalid_casualty_count_raises(normaliser, value):
+    with pytest.raises(ValueError, match="injury_count"):
+        normaliser.normalise(pd.DataFrame({"injury_count": [value]}), "maib")

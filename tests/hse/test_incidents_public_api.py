@@ -1,6 +1,7 @@
 """Regression coverage for the incident entry point named in the approved plan."""
 
 import asyncio
+import shutil
 from datetime import datetime
 
 import pandas as pd
@@ -8,14 +9,19 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from tests.helpers.sqlite_engine import unsynced_sqlite_engine
 from worldenergydata.hse.database.models import Base, HSEIncident
 
 
-@pytest.fixture
-def incident_database(tmp_path):
-    """Invented records: one OSHA row followed by 101 BSEE rows in key order."""
-    path = tmp_path / "incidents.sqlite"
-    engine = create_engine(f"sqlite:///{path}")
+@pytest.fixture(scope="module")
+def incident_database_template(tmp_path_factory):
+    """Invented records: one OSHA row followed by 101 BSEE rows in key order.
+
+    Built once per module (creating the schema takes about a second); each
+    test gets its own copy from :func:`incident_database`.
+    """
+    path = tmp_path_factory.mktemp("hse-incidents") / "incidents.sqlite"
+    engine = unsynced_sqlite_engine(f"sqlite:///{path}")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
         session.add(
@@ -38,6 +44,16 @@ def incident_database(tmp_path):
                 )
             )
         session.commit()
+    engine.dispose()
+    return path
+
+
+@pytest.fixture
+def incident_database(tmp_path, incident_database_template):
+    """A private copy of the template database and an engine bound to it."""
+    path = tmp_path / "incidents.sqlite"
+    shutil.copyfile(incident_database_template, path)
+    engine = create_engine(f"sqlite:///{path}")
     yield path, engine
     engine.dispose()
 

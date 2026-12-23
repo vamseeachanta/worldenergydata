@@ -66,6 +66,24 @@ def evaluate(condition, context):
     )
 
 
+def code_job_runs(job):
+    """Evaluate a PR validation job for an ordinary update (synchronize).
+
+    The hygiene workflow tests import this; #2604 removed it with the edit
+    contexts, which left three test modules failing at collection.
+    """
+    context = {
+        "github.workflow": workflow("pr-validation.yml")["name"],
+        "github.event_name": "pull_request",
+        "github.event.action": "synchronize",
+        "github.event.pull_request.number": 17,
+        "github.ref": "refs/pull/17/merge",
+        "github.run_id": 101,
+        "github.run_attempt": "1",
+    }
+    return bool(evaluate(job.get("if", "True"), context))
+
+
 def edit_context(changes, run_id=101):
     return {
         "github.workflow": workflow(RETARGET)["name"],

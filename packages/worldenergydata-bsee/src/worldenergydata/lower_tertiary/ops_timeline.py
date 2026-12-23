@@ -59,6 +59,7 @@ OGOR_COLUMNS = [
     "UNIT_ALOC_SUFFIX",
 ]
 
+
 # WAR activity-code -> display string, derived from the canonical definition
 # file ``bsee/analysis/data/war_activity_codes.yml`` (#1065).
 #
@@ -75,7 +76,18 @@ OGOR_COLUMNS = [
 # have no defensible meaning at all -- use
 # ``worldenergydata.bsee.analysis.war_activity_codes.activity_labels()``, which
 # omits the undocumented codes rather than guessing at them.
-WAR_ACTIVITY_LABELS = dict(_war_activity_codes.LEGACY_DISPLAY_LABELS)
+@functools.cache
+def _war_activity_labels() -> dict[str, str]:
+    """``WAR_ACTIVITY_LABELS``, built once on first use (see ``__getattr__``)."""
+    return dict(_war_activity_codes.LEGACY_DISPLAY_LABELS)
+
+
+def __getattr__(name: str) -> dict[str, str]:
+    """Build ``WAR_ACTIVITY_LABELS`` on first use, not at import (PEP 562)."""
+    if name == "WAR_ACTIVITY_LABELS":
+        return _war_activity_labels()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # Activity codes that constitute a "critical operation" that moves field value:
 #   - first production of a well (well-added) -> derived from OGOR, not WAR
@@ -348,7 +360,7 @@ def derive_war_operations(lease_num: str, end_date: str = "2025-05-31") -> pd.Da
         # complete + cost-aligned) via derive_spud_milestones; keep only
         # completions and interventions from WAR here to avoid duplicates.
         if code == "COM" or code in INTERVENTION_CODES:
-            label = WAR_ACTIVITY_LABELS.get(code, code)
+            label = _war_activity_labels().get(code, code)
             well = str(r["WELL_NAME"]).strip()
             rows.append(
                 {

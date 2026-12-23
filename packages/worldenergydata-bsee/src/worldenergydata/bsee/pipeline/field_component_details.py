@@ -62,6 +62,19 @@ def _fields(row: dict[str, Any], columns: tuple[str, ...]) -> str:
     )
 
 
+def segment_anchor_ids(pipeline_segments: pd.DataFrame) -> dict[str, str]:
+    """Anchor id of each keyed segment group, as `render_component_details` emits it."""
+    keys = dict.fromkeys(
+        key
+        for key in (
+            _key(row.get("segment_number"))
+            for row in pipeline_segments.to_dict("records")
+        )
+        if key
+    )
+    return {key: f"pipeline-segment-{n}" for n, key in enumerate(keys, start=1)}
+
+
 def render_component_details(
     pipeline_segments: pd.DataFrame, appurtenances: pd.DataFrame
 ) -> str:
@@ -127,10 +140,11 @@ def render_component_details(
         "Inferred evidence needs engineering review. Document-index rows are retrieval leads, "
         "not a design basis. Missing evidence is unavailable.</p>",
     ]
-    for number, (key, rows) in enumerate(groups.items(), start=1):
+    anchors = segment_anchor_ids(pipeline_segments)
+    for key, rows in groups.items():
         contents = "".join(component(n, row) for n, row in matched[key])
         parts.append(
-            f'<details class="segment" id="pipeline-segment-{number}">'
+            f'<details class="segment" id="{anchors[key]}">'
             f"<summary>Segment {html.escape(key, quote=True)}</summary>"
             f"{inventory(rows)}{contents or '<p>No component records assigned.</p>'}</details>"
         )

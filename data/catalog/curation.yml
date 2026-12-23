@@ -65,12 +65,12 @@ modules:
       path: data/modules/bsee/current/wells/well_directional_surveys.csv
       format: csv
       description: Directional survey stations
-      row_count: null
+      row_count: 100
       source: https://www.data.bsee.gov/Main/RawData.aspx
       last_refreshed: null
       status: draft
-      availability: lfs_stub
-      known_gaps: Git LFS pointer only.
+      availability: tracked
+      known_gaps: 100-station sample of two wells (77 and 23 stations). Exclude from population counts.
     - name: Lower Tertiary Wells
       path: data/modules/bsee/paleowells/Lower Tertiary Wells.txt
       format: txt
@@ -735,7 +735,7 @@ modules:
       path: data/modules/cost/curated/cost_component_timeseries.csv
       format: csv
       description: Rates, indices and component prices
-      row_count: 407
+      row_count: 441
       source: SOURCE_URL
       last_refreshed: '2026-12-18'
       status: draft

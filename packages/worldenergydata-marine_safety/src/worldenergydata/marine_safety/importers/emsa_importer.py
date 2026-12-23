@@ -33,8 +33,8 @@ EMCIP data access is restricted. To obtain data:
 EMCIP DATA FORMAT:
 -----------------
 EMCIP uses a harmonized taxonomy based on:
-- IMO MSC-MEPC.3/Circ.3 (Casualty Investigation Code)
-- CASMET (Casualty Statistics and Methodology) taxonomy
+- IMO reporting formats (specific edition not established)
+- CASMET and CREAM categories (see docs/source-formats.md)
 - Directive 2009/18/EC reporting requirements
 
 Key EMCIP tables/entities:
@@ -269,7 +269,7 @@ class EMSAImporter(BaseImporter):
     }
 
     # EMCIP casualty category mappings
-    # Based on IMO MSC-MEPC.3/Circ.3 and Directive 2009/18/EC
+    # Local mapping. No specific IMO reporting edition has been verified.
     CASUALTY_CATEGORY_MAPPINGS: Dict[str, str] = {
         # Very Serious Marine Casualty
         "very serious marine casualty": "catastrophic",
@@ -841,8 +841,9 @@ class EMSAImporter(BaseImporter):
             "portal": "https://portal.emsa.europa.eu/emcip-public",
             "support_email": "emcip-support@emsa.europa.eu",
             "legal_basis": "Directive 2009/18/EC",
-            "taxonomy": "CASMET (Casualty Statistics and Methodology)",
-            "imo_alignment": "MSC-MEPC.3/Circ.3",
+            "taxonomy": "EMCIP draws on CASMET, CREAM and IMO reporting formats",
+            "taxonomy_source": "https://portal.emsa.europa.eu/web/emcip/background",
+            "imo_alignment": "not established",
             "access_types": {
                 "public": "Basic statistics and trends via public dashboard",
                 "institutional": "Full dataset via member state authorities",
