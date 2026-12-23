@@ -330,3 +330,56 @@ def test_bad_days_raise(adapter, bad):
     df = _two_completion_rows(lambda m: [(15, 15000.0), (bad, 15000.0)])
     with pytest.raises(ValueError, match="DAYS_ON_PROD"):
         adapter.extract_field_production(df, "X")
+
+
+def test_failed_lower_bound_refit_is_unavailable(adapter, monkeypatch):
+    """c126 round 3: when curve_fit failed on the lower-bound series the
+    forecaster substituted exponential D = 0.1, R^2 = 0, RMSE = inf, and it
+    was reported as the harmonic no-overlap fit."""
+    from scipy import optimize
+
+    from worldenergydata.bsee.analysis.forecasting.decline_analysis import (
+        DeclineAnalysis,
+    )
+    from worldenergydata.sodir import forecasting as sodir_forecasting
+
+    real_fit = optimize.curve_fit
+
+    def failing_on_lower(f, xdata, ydata, *args, **kwargs):
+        if np.isclose(ydata[0], 1000.0):  # lower series: 30,000 / 30
+            raise RuntimeError("injected failure")
+        return real_fit(f, xdata, ydata, *args, **kwargs)
+
+    monkeypatch.setattr(sodir_forecasting.optimize, "curve_fit", failing_on_lower)
+    df = _two_completion_rows(lambda m: [(15, 15000.0 * np.exp(-0.1 * (m - 1)))] * 2)
+    ts = adapter.extract_field_production(df, "X")
+    assert ts.rates_low[0] == pytest.approx(1000.0)
+    assert ts.rates[0] == pytest.approx(2000.0)
+    cmp = DeclineAnalysis().fit_all_models(ts, models=["harmonic"])
+    assert cmp.best_fit.curve.model_type == "harmonic"  # upper fit unaffected
+    assert cmp.ambiguous_periods == 6
+    assert cmp.low_bound_fit is None
+
+
+def test_upper_rate_bound_does_not_bound_eur():
+    """c126 round 3: the PR claimed the upper-rate EUR is an upper bound.
+    10,000 bbl per completion on 10 + 2t and 10 - t days gives exact harmonic
+    curves 2,000/(1 + 0.2t) (upper) and 1,000/(1 + 0.05t) (lower); their
+    1,000-step EURs are 54,061.28 and 79,130.87: the upper is smaller."""
+    from types import SimpleNamespace
+
+    from worldenergydata.bsee.analysis.forecasting.decline_analysis import (
+        DeclineAnalysis,
+    )
+
+    def eur(qi, d):
+        curve = SimpleNamespace(predict=lambda ts: [qi / (1 + d * t) for t in ts])
+        cmp = SimpleNamespace(fits={"harmonic": SimpleNamespace(curve=curve)})
+        return DeclineAnalysis().calculate_eur(cmp)["harmonic"]
+
+    upper, lower = eur(2000.0, 0.2), eur(1000.0, 0.05)
+    assert upper == pytest.approx(54061.276, abs=1e-3)
+    assert lower == pytest.approx(79130.873, abs=1e-3)
+    assert upper * 30.44 / 1e6 == pytest.approx(1.646, abs=1e-3)
+    assert lower * 30.44 / 1e6 == pytest.approx(2.409, abs=1e-3)
+    assert upper < lower
