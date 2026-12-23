@@ -194,8 +194,17 @@ class AssumptionsManager:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
 
-        # Normalize development system names
+        # Normalize development system names. Record first which rows were
+        # given a nonblank name: normalization turns a missing one into
+        # "unknown", which validate() must not count as supplied (#2625).
+        self._dev_system_supplied = 0
         if "DEV_SYSTEM" in self.assumptions.columns:
+            self._dev_system_supplied = int(
+                sum(
+                    not pd.isna(v) and str(v).strip() != ""
+                    for v in self.assumptions["DEV_SYSTEM"]
+                )
+            )
             self.assumptions["DEV_SYSTEM"] = self.assumptions["DEV_SYSTEM"].apply(
                 normalize_dev_system
             )
@@ -406,6 +415,13 @@ class AssumptionsManager:
         # above covers the others.
         if "DEV_SYSTEM" not in self.assumptions.columns:
             validation["errors"].append("Missing DEV_SYSTEM column")
+            validation["valid"] = False
+        elif self._dev_system_supplied == 0:
+            # No row has a supplied, nonblank name (zero rows, or every name
+            # null or blank), so get() raises for every system (#2625).
+            validation["errors"].append(
+                "No DEV_SYSTEM row has a supplied, nonblank name"
+            )
             validation["valid"] = False
 
         # Check required parameters. Fixed OPEX and the rig rate are mandatory

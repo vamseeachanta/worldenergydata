@@ -277,6 +277,47 @@ class TestAssumptionsManagerValidate:
         assert any("Missing development systems" in w for w in result["warnings"])
         assert AssumptionsManager(table).get("subsea15", "HOST_CAPEX_MM") == 300.0
 
+    @pytest.mark.parametrize(
+        "case",
+        ["no_rows", "none", "nan", "pd_na", "spaces", "empty_string"],
+    )
+    def test_table_without_a_supplied_system_name_is_invalid(self, case):
+        """#2625: missing names became "unknown" and passed validate()."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
+        bad = {
+            "no_rows": lambda: table.iloc[:0],
+            "none": lambda: table.assign(DEV_SYSTEM=None),
+            "nan": lambda: table.assign(DEV_SYSTEM=np.nan),
+            "pd_na": lambda: table.assign(DEV_SYSTEM=pd.NA),
+            "spaces": lambda: table.assign(DEV_SYSTEM=" "),
+            "empty_string": lambda: table.assign(DEV_SYSTEM=""),
+        }[case]()
+        mgr = AssumptionsManager(bad)
+        for system in ("dry", "subsea15", "subsea20"):
+            with pytest.raises(ConfigurationError):
+                mgr.get(system, "HOST_CAPEX_MM")
+        result = mgr.validate()
+        assert result["valid"] is False
+        assert any("DEV_SYSTEM" in error for error in result["errors"])
+
+    def test_one_named_row_among_missing_names_is_valid(self):
+        """Control: one supplied name is enough, as for a one-row table."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).astype({"DEV_SYSTEM": object})
+        table.loc[[0, 2, 3], "DEV_SYSTEM"] = np.nan
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is True
+        assert mgr.get("subsea15", "HOST_CAPEX_MM") == 300.0
+
+    def test_numpy_integer_system_name_is_valid(self):
+        """Control: an int32 name such as 15 is supplied and maps to subsea15."""
+        table = (
+            pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].astype({"DEV_SYSTEM": object})
+        )
+        table["DEV_SYSTEM"] = [np.int32(15)]
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is True
+        assert mgr.get("subsea15", "HOST_CAPEX_MM") == 300.0
+
     def test_numeric_text_is_valid_like_the_reader(self):
         """Control: text that float() reads passes, as get() reads it."""
         table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
