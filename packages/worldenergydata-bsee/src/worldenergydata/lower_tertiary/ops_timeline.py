@@ -170,9 +170,10 @@ def _parse_production_month(raw: pd.Series) -> pd.Series:
 
     OGOR-A gives the production month as six positions, ``YYYYMM``. One
     surrounding pair of quotes is removed. Any other nonblank value that is
-    not an integral six-digit ``YYYYMM`` with month 01-12 (``2024/02``,
-    ``202413``, ``202402.5``, ``20240201``, ``abc``) raises with the original
-    value, instead of becoming NaN or a wrong year and dropping the row's
+    not an integral six-digit ``YYYYMM`` with month 01-12 that converts to
+    the loader's date type (``2024/02``, ``202413``, ``202402.5``,
+    ``20240201``, ``240201``, ``abc``) raises with the original value,
+    instead of becoming NaN, NaT or a wrong year and dropping the row's
     production further on.
     """
     text = raw.astype(str).str.strip()
@@ -181,6 +182,12 @@ def _parse_production_month(raw: pd.Series) -> pd.Series:
     blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
     num = pd.to_numeric(text.where(~blank), errors="coerce")
     valid = (num % 1 == 0) & num.between(100001, 999912) & (num % 100).between(1, 12)
+    # The loader turns the month into datetime64[ns] (1677-09-21 to
+    # 2262-04-11). A month outside it (240201) would become NaT and be
+    # dropped by every date filter, so it must fail here, as unreadable.
+    as_text = num.where(valid).dropna().astype("int64").astype(str)
+    dated = pd.to_datetime(as_text, format="%Y%m", errors="coerce")
+    valid = valid & dated.reindex(num.index).notna()
     bad = ~blank & ~valid
     if bad.any():
         raise ValueError(

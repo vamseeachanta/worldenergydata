@@ -259,3 +259,31 @@ def test_latest_month_refuses_an_unreadable_month(tmp_path, monkeypatch):
     _yearly_bin_with_a_second_february(tmp_path, "20240701")
     with pytest.raises(ValueError, match="PRODUCTION_DATE"):
         ops_timeline.detect_latest_ogor_month()
+
+
+@pytest.mark.parametrize("name", ["ogoradelimit.bin", "ogora2024delimit.bin"])
+@pytest.mark.parametrize("bad", [240201, "240201", "167709"])
+def test_bin_month_outside_the_date_type_raises(tmp_path, monkeypatch, name, bad):
+    """c126 round 8: 240201 passed the six-digit check, latest-month detection
+    gave 2402-01-31, and the loader's date became NaT, so the benchmark
+    selection kept 182,000 of 211,000 bbl (29,000 lost) and six rates of
+    1,000. 167709 starts before the earliest datetime64[ns], 1677-09-21."""
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    _yearly_bin_with_a_second_february(tmp_path, bad, name)
+    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{str(bad)}"):
+        ops_timeline.detect_latest_ogor_month()
+    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{str(bad)}"):
+        ops_timeline._load_ogor_from_bin_uncached(2000, 2402)
+
+
+@pytest.mark.parametrize("name", ["ogoradelimit.bin", "ogora2024delimit.bin"])
+def test_bin_every_loaded_month_has_a_date(tmp_path, monkeypatch, name):
+    """Control: 202402 loads 211,000 bbl with no NaT date and ends 2024-06-30."""
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    _yearly_bin_with_a_second_february(tmp_path, 202402, name)
+    end = ops_timeline.month_end_str(ops_timeline.detect_latest_ogor_month())
+    assert end == "2024-06-30"
+    df = ops_timeline._load_ogor_from_bin_uncached(2000, 2025)
+    assert df.date.notna().all()
+    cut = df[(df.date >= "2000-09-01") & (df.date <= end)]
+    assert df.MON_O_PROD_VOL.sum() == cut.MON_O_PROD_VOL.sum() == 211000
