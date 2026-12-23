@@ -438,3 +438,29 @@ def test_apply_field_decom_handles_empty():
     out2 = apply_field_decom(result, empty_decom)
     assert "DECOM_P50_MM_USD" in out2.columns
     assert pd.isna(out2["DECOM_P50_MM_USD"].iloc[0])
+
+
+@unit
+def test_unmapped_lease_log_labels_known_subtotal(tmp_path, caplog):
+    """c126 round 3: the dropped-P50 log used sum(), which skips unknowns,
+    so an all-blank unmapped lease read as "$0.0 MM dropped"."""
+    import logging
+
+    decom_rows = [
+        _decom_row("G100", "Wells Decom Cost", 1_000_000, 1_500_000, 2_000_000),
+        _decom_row("G300", "Wells Decom Cost", "", "", ""),  # no field
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", decom_rows)
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(
+        ogor_dir / "ogora2024delimit.bin",
+        [_ogor_row("DUMMY", "DUMMY"), _ogor_row("G100", "FIELDA")],
+    )
+    with caplog.at_level(logging.INFO):
+        build_field_decom_liability(
+            data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+        )
+    assert "known P50 subtotal $0.0 MM dropped, 1 unmapped leases with unknown P50" in (
+        caplog.text
+    )

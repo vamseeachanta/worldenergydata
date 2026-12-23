@@ -330,12 +330,14 @@ def build_field_decom_liability(
     unmapped = per_lease[per_lease["FIELD_NAME_CODE"].isna()]
     logger.info(
         "Decom lease join: %d/%d leases mapped to a producing field "
-        "(%d unmapped, $%.1f MM P50 dropped — leases/ROW/RUE with no "
+        "(%d unmapped, known P50 subtotal $%.1f MM dropped, %d unmapped "
+        "leases with unknown P50 not included — leases/ROW/RUE with no "
         "producing field, not fabricated).",
         len(mapped),
         len(per_lease),
         len(unmapped),
-        float(unmapped["P50_COST"].sum()) / 1e6,  # known leases only (log)
+        float(unmapped["P50_COST"].sum()) / 1e6,  # known leases only
+        int(unmapped["P50_COST"].isna().sum()),
     )
 
     if mapped.empty:
