@@ -909,6 +909,104 @@ class TestComplianceMetrics:
         with pytest.raises(ValueError, match="WARNING_INCS"):
             self._rate(assembler, counts)
 
+    # Second round of the review (23 Dec 2026).
+
+    @staticmethod
+    def _rate_object(assembler: DataAssembler, value, column="WARNING_INCS"):
+        """One value in an object column, as in the review's helper."""
+        incs = pd.DataFrame({"WARNING_INCS": [0], "COMP_SHUTIN_INCS": [0]})
+        incs[column] = pd.Series([value], dtype=object)
+        return assembler.compute_inc_rate(incs, pd.DataFrame(index=incs.index))
+
+    @pytest.mark.parametrize("column", ["WARNING_INCS", "COMP_SHUTIN_INCS"])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            np.timedelta64(1, "ns"),
+            np.timedelta64(1, "D"),
+            np.timedelta64("NaT"),
+            np.datetime64(1, "ns"),
+        ],
+        ids=["timedelta-ns", "timedelta-D", "timedelta-NaT", "datetime-ns"],
+    )
+    def test_inc_rate_refuses_numpy_duration_in_object_column(
+        self, assembler: DataAssembler, column, value
+    ):
+        """np.timedelta64 is numbers.Integral: 1 ns passed as one INC."""
+        with pytest.raises(
+            ValueError, match=f"{column}: 1 of 1 values are not numbers"
+        ):
+            self._rate_object(assembler, value, column)
+
+    @pytest.mark.skipif(
+        np.finfo(np.longdouble).nmant <= 53,
+        reason="long double is no wider than binary64 on this platform",
+    )
+    def test_inc_rate_checks_long_double_before_narrowing(
+        self, assembler: DataAssembler
+    ):
+        """1 + eps(longdouble) > 1, but float() rounds it to 1.0."""
+        x = np.longdouble(1) + np.finfo(np.longdouble).eps
+        assert x > 1 and float(x) == 1.0
+        with pytest.raises(ValueError, match="not whole numbers"):
+            self._rate_object(assembler, x)
+        assert self._rate_object(assembler, np.longdouble(2) ** 70) == float(2**70)
+
+    @pytest.mark.parametrize(
+        "value",
+        [np.float16(3), np.float32(3), np.int32(3), np.uint64(3), np.int8(3)],
+        ids=["float16", "float32", "int32", "uint64", "int8"],
+    )
+    def test_inc_rate_reads_numpy_scalars_in_object_column(
+        self, assembler: DataAssembler, value
+    ):
+        assert self._rate_object(assembler, value) == 3.0
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            ("1e99", 1e99),  # 100 digits
+            ("9" * 100, float(10**100 - 1)),  # 100 digits
+            (10**100 - 1, float(10**100 - 1)),
+            ("0e100", 0.0),  # zero, whatever the exponent
+            ("0e99999999999999999999", 0.0),
+            ("-0e5", 0.0),
+        ],
+    )
+    def test_inc_rate_size_limit_accepts_up_to_100_digits_and_zero(
+        self, assembler: DataAssembler, value, expected
+    ):
+        assert self._rate_object(assembler, value) == expected
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "1e100",
+            10**100,
+            np.float64(1e100),  # exact value 1.00000000000000001590...e100
+            "1e400000000",
+            "1e999999999",
+            "1e99999999999999999999",
+        ],
+        ids=["text", "int", "float64", "4e8-exp", "1e9-exp", "1e20-exp"],
+    )
+    def test_inc_rate_size_limit_is_the_same_for_every_type(
+        self, assembler: DataAssembler, value
+    ):
+        """10**100 (101 digits) is refused as text, int or float, with ValueError."""
+        with pytest.raises(ValueError, match="more than 100 digits"):
+            self._rate_object(assembler, value)
+
+    @pytest.mark.parametrize(
+        "value", ["-1e99999999999999999999", "1e-99999999999999999999"]
+    )
+    def test_inc_rate_huge_exponent_negative_or_fraction(
+        self, assembler: DataAssembler, value
+    ):
+        """Decimal raised InvalidOperation here; now a ValueError like the rest."""
+        with pytest.raises(ValueError, match="not whole numbers"):
+            self._rate_object(assembler, value)
+
 
 class TestSourceWeighting:
     """Test that source reliability weights are applied correctly."""
