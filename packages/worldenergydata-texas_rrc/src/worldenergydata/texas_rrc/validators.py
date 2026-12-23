@@ -250,7 +250,7 @@ class TexasDataValidator:
         Validate if date is within reasonable range.
 
         Args:
-            date_str: Date string (supports ISO format or MM/DD/YYYY)
+            date_str: Date string (ISO, MM/DD/YYYY, YYYYMMDD, MM-DD-YYYY or YYYY-MM)
             min_year: Minimum valid year
             max_year: Maximum valid year (current year + 10 if None)
 
@@ -261,9 +261,11 @@ class TexasDataValidator:
             return False, "Date is empty"
 
         try:
-            # Try parsing different formats
+            # Try parsing different formats. "%Y-%m" is the month form the
+            # production processor writes; without it every dated production
+            # row failed validation and was dropped (refs #2502).
             dt = None
-            for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%Y%m%d", "%m-%d-%Y"]:
+            for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%Y%m%d", "%m-%d-%Y", "%Y-%m"]:
                 try:
                     dt = datetime.strptime(date_str.split("T")[0], fmt)
                     break
