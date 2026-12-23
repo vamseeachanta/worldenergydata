@@ -786,3 +786,95 @@ def test_round_6_inputs_with_an_int32_neighbour_still_refused():
 def test_one_zone_or_date_dashes_after_the_time_still_read(text, expected):
     # Dashes inside a date after the clock are not a second zone.
     assert SafetyCalibrator._read_text_date(text) == pd.Timestamp(expected)
+
+
+# Round 7 of the second reader's review of #2642.
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 12:00 AM +0060 (UTC)",
+        "20140630 000000 +0060 (UTC)",
+        "30 June 2014 12:00 AM +2500 (GMT)",
+    ],
+)
+def test_zone_comment_after_any_clock_does_not_hide_a_bad_offset(text):
+    # r6 dropped comments only after H:MM or T-clocks, so "(UTC)" reset the
+    # +0060 to zero after AM/PM or compact clocks: 10.0 a year.
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 05:30 AM +0530 (UTC)",
+        "20140630 053000 +0530 (UTC)",
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (India \) IST)",
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (India \( IST)",
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (a \\) (b)",
+    ],
+)
+def test_numeric_zone_governs_after_any_clock_and_escaped_brackets(text):
+    # 05:30 - 05:30 = 00:00 UTC: 3287 days, 10 x 365.25 / 3287 = 1.1112
+    # (r6: 05:30 UTC, 3286 days, 1.1115; or 2014 dropped, 2922 days, 1.2500).
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp("2014-06-30")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 00:00 +0060+0000",
+        "20140630 000000 +0060 +0000",
+        "20140630 000000 +0000 +0000",
+        "30 June 2014 12:00 AM -0500+0000",
+        "30 June 2014 05:30 GMT+3 +0000",
+    ],
+)
+def test_adjacent_or_compact_competing_zones_are_unreadable(text):
+    # dateutil keeps the last offset; every offset it reads is counted.
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (IST\)",
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (India (IST\)",
+        "Mon, 30 Jun 2014 05:30:00 +0530 (IST))",
+        "2014-06-30 (EST",
+    ],
+)
+def test_escaped_bracket_does_not_close_a_comment(text):
+    # RFC 5322 3.2.1: a backslash pair is literal, so these never close.
+    _assert_all_unreadable(_ten(text))
+
+
+def test_round_7_inputs_beside_nan_none_and_a_missing_column():
+    dates = [
+        r"Mon, 30 Jun 2014 05:30:00 +0530 (India \) IST)",
+        np.nan,
+        None,
+        "20140630 000000 +0060 (UTC)",
+        "20140630 000000 +0060 +0000",
+        *TEN_YEARS[5:],
+    ]
+    report = _report(_incidents(dates))
+    assert report.dates_missing == 2
+    assert report.dates_unreadable == 2
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    report = _report(_incidents(dates).drop(columns="incident_date"))
+    assert report.dates_missing == 10
+    assert math.isnan(report.years_covered)
+
+
+@pytest.mark.parametrize("number", [np.int32(2014), np.int64(2014), np.uint16(2014)])
+def test_round_7_inputs_with_numpy_integer_neighbours_still_refused(number):
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["20140630 000000 +0060 (UTC)", number, *TEN_YEARS[2:]])
+        )

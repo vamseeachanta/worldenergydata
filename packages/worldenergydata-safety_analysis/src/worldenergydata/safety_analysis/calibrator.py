@@ -44,13 +44,47 @@ _ISO_CLOCK = re.compile(rb"[0-9]{2}(?::?[0-9]{2}){0,2}(?:[.,][0-9]+)?(?=[-+Zz]|\
 _ISO_ZONE = re.compile(rb"[Zz]|[+-][0-9]{2}(?::?[0-9]{2})?")
 # A UTC or GMT name just before a signed offset: "UTC+05:30" means +05:30.
 _UTC_PREFIX = re.compile(r"(?<![A-Za-z])(?:UTC|GMT)\s*(?=[+-]\d)")
-# A clock time then a numeric zone, at the end: "05:30 +0530", "T00:00:00Z"
-# is not one (no sign). Only then may trailing comments be dropped: without
-# a time, "-30" in "2014-06-30 (EST)" is part of the date, not a zone.
-_TIME_THEN_ZONE = re.compile(
-    r"(?:(?<!\d)\d{1,2}:\d{2}(?::\d{1,2})?|T\d{2,6})(?:[.,]\d+)?"
-    r"\s*(?:(?:UTC|GMT)\s*)?[+-]\d{1,4}(?::\d{2})?$"
-)
+
+
+class _ZoneRecordingResult(_dateutil_parser.parser._result):
+    """dateutil's parse result that logs every zone name and offset it sets."""
+
+    def __init__(self):
+        object.__setattr__(self, "zone_events", None)
+        super().__init__()
+        object.__setattr__(self, "zone_events", [])
+
+    def __setattr__(self, name, value):
+        if name in ("tzname", "tzoffset") and self.zone_events is not None:
+            self.zone_events.append((name, value))
+        super().__setattr__(name, value)
+
+    def numeric_zones(self) -> int:
+        """Offsets the parser read from digits (+0530, -05:00, +3).
+
+        A zone name sets ``tzname`` then ``tzoffset`` in one step (as does
+        the UTC default for a zero offset); a numeric zone sets ``tzoffset``
+        alone. dateutil keeps only the last one, so "+0060+0000" reads as UTC.
+        """
+        events = self.zone_events
+        return sum(
+            1
+            for j, (name, value) in enumerate(events)
+            if name == "tzoffset"
+            and value is not None
+            and not (j and events[j - 1][0] == "tzname" and events[j - 1][1])
+        )
+
+
+class _ZoneRecordingParser(_dateutil_parser.parser):
+    """dateutil's free-text parser; ``result`` keeps the last parse result."""
+
+    _result = _ZoneRecordingResult
+
+    def _parse(self, timestr, **kwargs):
+        res, skipped = super()._parse(timestr, **kwargs)
+        self.result = res
+        return res, skipped
 
 
 class _IsoParser(_IsoParserBase):
@@ -644,6 +678,8 @@ class SafetyCalibrator:
         (``today``, ``now``) state no year, so they are unreadable.
         """
         text = SafetyCalibrator._drop_zone_comments(text.strip())
+        if text is None:
+            return pd.NaT
         if text.lower() in _CLOCK_WORDS:
             return pd.NaT
         week = _ISO_WEEK.match(text)
@@ -672,26 +708,39 @@ class SafetyCalibrator:
         )
 
     @staticmethod
-    def _drop_zone_comments(text: str) -> str:
-        """Drop every trailing comment after a numeric zone attached to a time.
+    def _drop_zone_comments(text: str) -> Optional[str]:
+        """Drop the trailing comments after a numeric zone; None if unbalanced.
 
         RFC 5322 section 3.3 lets comments follow the zone, repeated and
-        nested (section 3.2.2): "+0530 (IST) (India)", "+0530 (India (IST))".
+        nested (section 3.2.2), and a backslash pair inside one is a literal
+        character (section 3.2.1): "+0530 (India \\) IST)" is one comment.
         The numeric zone governs; dateutil would let a UTC or GMT label reset
-        it to zero. Unbalanced brackets, or no numeric zone after a time, leave
-        the text as it is, so an unresolved label stays unreadable.
+        it to zero. Comments are dropped only if the parser reads a numeric
+        zone from what is left, so "2014-06-30 (EST)" (no clock, so -30 is part
+        of the date) keeps its unresolved label and stays unreadable.
         """
-        body = text
-        while body.endswith(")"):
-            depth = 0
-            for i in range(len(body) - 1, -1, -1):
-                depth += {")": 1, "(": -1}.get(body[i], 0)
-                if depth == 0:
-                    break
-            if depth != 0:
-                return text
-            body = body[:i].rstrip()
-        return body if _TIME_THEN_ZONE.search(body) else text
+        depth, escaped, end = 0, False, 0
+        for i, char in enumerate(text):
+            if depth:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                else:
+                    depth += {"(": 1, ")": -1}.get(char, 0)
+            elif char == "(":
+                depth = 1
+            elif char == ")":
+                return None
+            elif not char.isspace():
+                end = i + 1
+        if depth:
+            return None
+        body = text[:end]
+        if body == text:
+            return text
+        _, zones = SafetyCalibrator._parse_free_text(body, datetime(2000, 1, 1))
+        return body if zones else text
 
     @staticmethod
     def _extra_ns(fraction: str) -> int:
@@ -714,11 +763,13 @@ class SafetyCalibrator:
         """
         # dateutil reads "UTC+3" the POSIX way (UTC-3); drop the name instead.
         text = _UTC_PREFIX.sub("", text)
-        first = SafetyCalibrator._parse_free_text(text, datetime(2000, 1, 1))
-        second = SafetyCalibrator._parse_free_text(text, datetime(2001, 1, 1))
+        first, zones = SafetyCalibrator._parse_free_text(text, datetime(2000, 1, 1))
+        second, _ = SafetyCalibrator._parse_free_text(text, datetime(2001, 1, 1))
         if first is None or second is None or first.year != second.year:
             return pd.NaT
-        if SafetyCalibrator._has_impossible_offset(text, first):
+        # The parser keeps the last of several zones, so "+25:00 +0000" read
+        # as +00:00. RFC 5322 section 3.3 has one zone.
+        if zones > 1 or SafetyCalibrator._has_impossible_offset(text, first):
             return pd.NaT
         match = _FRACTION.search(text)
         return SafetyCalibrator._as_utc_timestamp(
@@ -726,26 +777,34 @@ class SafetyCalibrator:
         )
 
     @staticmethod
-    def _parse_free_text(text: str, default: datetime) -> Optional[datetime]:
-        """dateutil's free-text parse; None if it fails or the zone is unknown."""
+    def _parse_free_text(
+        text: str, default: datetime
+    ) -> tuple[Optional[datetime], int]:
+        """dateutil's free-text parse and the numeric zones it read.
+
+        The datetime is None if the parse fails or the zone is unknown.
+        """
+        parser = _ZoneRecordingParser()
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", _dateutil_parser.UnknownTimezoneWarning)
-                return _dateutil_parser.parse(text, default=default)
+                parsed = parser.parse(text, default=default)
         except (ValueError, OverflowError, _dateutil_parser.UnknownTimezoneWarning):
-            return None
+            parsed = None
+        result = getattr(parser, "result", None)
+        return parsed, result.numeric_zones() if result is not None else 0
 
     @staticmethod
     def _has_impossible_offset(text: str, parsed: datetime) -> bool:
-        """True if the parser read a numeric offset with hours > 23 or minutes > 59,
-        or more than one signed number after the time (competing zones).
+        """True if the parser read a numeric offset with hours > 23 or minutes > 59.
 
         dateutil reads +HHMM, +H:MM, +HH:MM and +H after a time (also after a
         zone name, as in UTC+00:60) and folds the parts into seconds, so 00:60
-        becomes a valid 01:00. Each sign followed by digits is a candidate;
-        an out-of-range part counts only if the parser took it as the offset:
-        setting that part to 00 then changes the parsed offset. A dashed year
-        with no time (06-30-1990) is not an offset, so the offset is unchanged.
+        becomes a valid 01:00. Call it only for text with one numeric zone.
+        Each sign followed by digits is a candidate; an out-of-range part
+        counts only if the parser took it as the offset: setting that part to
+        00 then changes the parsed offset. A dashed year with no time
+        (06-30-1990) is not an offset, so the offset is unchanged.
         """
 
         def offset(value: datetime):
@@ -756,19 +815,6 @@ class SafetyCalibrator:
 
         original = offset(parsed)
         tokens = _timelex.split(text)
-        # The parser keeps the last of several zones, so "+25:00 +0000" read
-        # as +00:00. RFC 5322 3.3 has one zone. A zone sign follows a space or
-        # a clock field ("00:00-05:00"); a dash inside "30-06-2014" does not.
-        signs = [
-            i
-            for i in range(2, len(tokens) - 1)
-            if tokens[i] in ("+", "-")
-            and tokens[i + 1].isdigit()
-            and ":" in tokens[:i]
-            and (tokens[i - 1].isspace() or tokens[i - 2] == ":")
-        ]
-        if len(signs) > 1:
-            return True
         for i, token in enumerate(tokens[:-1]):
             digits = tokens[i + 1]
             if token not in ("+", "-") or not digits.isdigit():
@@ -788,7 +834,7 @@ class SafetyCalibrator:
             for index, replacement in bad:
                 changed = list(tokens)
                 changed[index] = replacement
-                fixed = SafetyCalibrator._parse_free_text(
+                fixed, _ = SafetyCalibrator._parse_free_text(
                     "".join(changed), datetime(2000, 1, 1)
                 )
                 # 00 is always a valid part, so a failed reparse means the
