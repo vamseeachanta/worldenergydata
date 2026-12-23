@@ -398,8 +398,9 @@ def validate_data(config: AnalysisConfig):
         prod_data, drill_data = analyzer.load_data()
 
         # Validate
-        prod_valid = analyzer.validator.validate_production_data(prod_data)
-        drill_valid = analyzer.validator.validate_drilling_data(drill_data)
+        # Each validator returns (is_valid, errors); test the flag (#1873).
+        prod_valid, _ = analyzer.validator.validate_production_data(prod_data)
+        drill_valid, _ = analyzer.validator.validate_drilling_data(drill_data)
 
         if prod_valid and drill_valid:
             logger.info("✅ Data validation passed!")
