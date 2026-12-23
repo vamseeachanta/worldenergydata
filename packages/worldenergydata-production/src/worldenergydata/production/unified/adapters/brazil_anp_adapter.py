@@ -117,7 +117,7 @@ class BrazilAnpAdapter(AbstractProductionAdapter):
 
         out = pd.DataFrame()
         field_col = "field_name" if "field_name" in loader_df.columns else "field"
-        out["field_name"] = loader_df[field_col].astype(str).str.strip()
+        out["field_name"] = self._field_names(loader_df[field_col])
         out["region"] = self.region
         if "year" in loader_df.columns and "month" in loader_df.columns:
             out["year"] = loader_df["year"].astype(int)

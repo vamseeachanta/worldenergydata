@@ -7,12 +7,15 @@ and is responsible for returning a normalised DataFrame that conforms to
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
 
 import pandas as pd
 
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
+
+logger = logging.getLogger(__name__)
 
 
 class AbstractProductionAdapter(ABC):
@@ -59,6 +62,25 @@ class AbstractProductionAdapter(ABC):
     # ------------------------------------------------------------------
     # Shared utilities
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _field_names(values: pd.Series, *, title: bool = False) -> pd.Series:
+        """Field names as stripped text; a blank or missing name stays missing.
+
+        ``astype(str)`` turned a missing name into the text "nan" ("Nan"
+        after title case), which then showed up as a field of its own in
+        ``available_fields`` and in per-field totals (#2511). The row is kept
+        with a missing name (``None``), and the count is logged.
+        """
+        names = values.astype("string").str.strip()
+        if title:
+            names = names.str.title()
+        names = names.mask(names == "")
+        missing = int(names.isna().sum())
+        names = names.astype(object).where(names.notna(), None)
+        if missing:
+            logger.warning("%d production rows have no field name", missing)
+        return names
 
     def _empty_frame(self) -> pd.DataFrame:
         """Return an empty DataFrame with the standard schema."""

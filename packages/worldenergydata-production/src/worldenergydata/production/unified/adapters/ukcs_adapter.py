@@ -116,7 +116,7 @@ class UkcsAdapter(AbstractProductionAdapter):
             return self._empty_frame()
 
         out = pd.DataFrame()
-        out["field_name"] = loader_df["field"].astype(str).str.strip().str.title()
+        out["field_name"] = self._field_names(loader_df["field"], title=True)
         out["region"] = self.region
         out["year"] = loader_df["year"].astype(int)
         out["month"] = loader_df["month"].astype(int)
