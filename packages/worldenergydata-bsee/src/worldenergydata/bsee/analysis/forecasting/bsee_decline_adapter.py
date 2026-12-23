@@ -57,11 +57,42 @@ def _pick_col(df: pd.DataFrame, candidates: list) -> Optional[str]:
     return None
 
 
-def _calendar_days(dates: pd.Series, date_col: str) -> pd.Series:
-    """Calendar days in each monthly period, NaN where not a known month.
+def _normalize_months(dates: pd.Series, date_col: str, label: str) -> pd.Series:
+    """Monthly period keys in a form :func:`_calendar_days` recognizes.
 
-    Accepts datetimes, ``YYYYMM`` integers/strings and ``YYYY-MM-DD`` strings.
-    Annual ``PROD_YEAR`` periods get no cap.
+    Loaders may return ``YYYYMM`` as float64 (``202002.0``) or as monthly
+    pandas Periods. Integral numbers become ``Int64`` and monthly Periods
+    become month-start timestamps, so the calendar cap sees the month.
+    Non-integral numbers and non-monthly Periods raise. Annual ``PROD_YEAR``
+    periods pass through unchanged.
+    """
+    if date_col == "PROD_YEAR":
+        return dates
+    if isinstance(dates.dtype, pd.PeriodDtype):
+        if dates.dtype != pd.PeriodDtype("M"):
+            raise ValueError(
+                f"{label}: {date_col} has {dates.dtype} values, not monthly periods"
+            )
+        return dates.dt.to_timestamp()
+    if pd.api.types.is_numeric_dtype(dates) and not pd.api.types.is_bool_dtype(dates):
+        num = dates.astype(float)
+        frac = num.notna() & (num != np.floor(num))
+        if frac.any():
+            raise ValueError(
+                f"{label}: {date_col} has non-integral values "
+                f"{sorted(set(dates[frac]))[:5]}; not a YYYYMM month"
+            )
+        return num.astype("Int64")
+    return dates
+
+
+def _calendar_days(dates: pd.Series, date_col: str) -> pd.Series:
+    """Calendar days in each monthly period.
+
+    Accepts datetimes, ``YYYYMM`` integers/strings and ``YYYY-MM-DD`` strings
+    (run :func:`_normalize_months` first for floats and Periods). Annual
+    ``PROD_YEAR`` periods get no cap (NaN). A non-blank value that is not a
+    recognized month raises, so an unparsed month is never left uncapped.
     """
     if date_col == "PROD_YEAR":
         return pd.Series(np.nan, index=dates.index)
@@ -75,6 +106,13 @@ def _calendar_days(dates: pd.Series, date_col: str) -> pd.Series:
             parsed = parsed.where(
                 ~rest, pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
             )
+    unknown = parsed.isna() & dates.notna()
+    if unknown.any():
+        raise ValueError(
+            f"{date_col} has values that are not recognized months "
+            f"{sorted(set(dates[unknown].astype(str)))[:5]}; expected a "
+            "datetime, a monthly Period, YYYYMM or YYYY-MM-DD"
+        )
     return parsed.dt.days_in_month.astype(float)
 
 
@@ -247,8 +285,9 @@ class BseeDeclineAdapter:
         # completion reported (all concurrent) and the summed days capped at
         # the calendar days (no overlap). Both bounds are kept: the rate from
         # the first is an upper bound, from the second a lower bound.
+        df = df.copy()
+        df[date_col] = _normalize_months(df[date_col], date_col, label)
         if days_col:
-            df = df.copy()
             df["_days_lo"], df["_days_hi"] = _row_day_bounds(
                 df, days_col, vol_col, date_col, label
             )

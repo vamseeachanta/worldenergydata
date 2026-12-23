@@ -10,6 +10,22 @@ from worldenergydata.bsee.analysis.forecasting.bsee_decline_adapter import (
     _pick_col,
 )
 
+
+def _months(n):
+    """``n`` consecutive YYYYMM months from January 2000 (200001, ..., 200012, 200101)."""
+    return [
+        int(p.strftime("%Y%m")) for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
+def _days(n):
+    """30 producing days a month, fewer in February (29 in 2000, 28 in 2001)."""
+    return [
+        min(30, p.days_in_month)
+        for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -53,11 +69,10 @@ def declining_production_df():
     rates = [qi * np.exp(-D * t) + rng.normal(0, 500) for t in range(n)]
     return pd.DataFrame(
         {
-            "PRODUCTION_DATE": list(range(200001, 200001 + n)),
+            "PRODUCTION_DATE": _months(n),
             "FIELD_NAME_CODE": ["DECLINE_FIELD"] * n,
             "MON_O_PROD_VOL": rates,
-            # 200002 is February 2000 (leap year): at most 29 days.
-            "DAYS_ON_PROD": [30, 29] + [30] * (n - 2),
+            "DAYS_ON_PROD": _days(n),
         }
     )
 
@@ -320,7 +335,8 @@ def test_text_days_are_parsed_before_grouping(adapter):
 
 
 def test_period_with_volume_and_no_days_raises(adapter):
-    """No row of the period reports days: the rate cannot be bounded."""
+    """No row of the period reports days: only the lower rate (volume over
+    calendar days) is bounded; the upper would be the volume in one day."""
     df = _two_completion_rows(lambda m: [(np.nan, 15000.0)] * 2)
     with pytest.raises(ValueError, match="no DAYS_ON_PROD"):
         adapter.extract_field_production(df, "X")
@@ -438,3 +454,81 @@ def test_zero_days_without_volume_is_allowed(adapter):
     ts = adapter.extract_field_production(df, "X")
     np.testing.assert_allclose(ts.rates, 1000.0)
     assert ts.ambiguous_periods == 0
+
+
+def _full_months(m):
+    """Two completions each producing every day of the month at 1,000 bbl/d."""
+    d = _MONTH_DAYS_2020[m - 1]
+    return [(d, 1000.0 * d)] * 2
+
+
+_FLOAT_MONTHS = np.repeat(np.arange(202001, 202007, dtype=float), 2)
+_PERIOD_MONTHS = np.repeat(pd.period_range("2020-01", periods=6, freq="M"), 2)
+
+
+@pytest.mark.parametrize(
+    "months", [_FLOAT_MONTHS, _PERIOD_MONTHS], ids=["float-yyyymm", "period-m"]
+)
+def test_float_and_period_months_keep_the_calendar_cap(adapter, months):
+    """c126 round 5: the OGOR-A loader returns PRODUCTION_DATE as float64
+    (202002.0). Its text "202002.0" matched no format, the cap became NaN and
+    two full-month runs gave 2,000 to 1,000 bbl/d, six months ambiguous.
+    With the cap, Feb is 58,000/29 = 2,000 at both bounds."""
+    df = _two_completion_rows(_full_months)
+    df["PRODUCTION_DATE"] = months
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 2000.0)
+    np.testing.assert_allclose(ts.rates_low, 2000.0)
+    assert ts.ambiguous_periods == 0
+
+
+@pytest.mark.parametrize(
+    "months", [_FLOAT_MONTHS, _PERIOD_MONTHS], ids=["float-yyyymm", "period-m"]
+)
+def test_float_and_period_months_reject_31_days_in_february(adapter, months):
+    """c126 round 5: with float months, 31 days in Feb 2020 passed and gave
+    30,000/62 = 483.87 to 30,000/31 = 967.74 bbl/d."""
+    df = _two_completion_rows(lambda m: [(31, 15000.0)] * 2)
+    df["PRODUCTION_DATE"] = months
+    with pytest.raises(ValueError, match="more than the calendar month"):
+        adapter.extract_field_production(df, "X")
+
+
+@pytest.mark.parametrize(
+    "months",
+    [
+        pytest.param(
+            np.repeat([f"2020/{m:02d}" for m in range(1, 7)], 2), id="slash-text"
+        ),
+        pytest.param(np.repeat(np.arange(202001, 202007) + 0.5, 2), id="non-integral"),
+        pytest.param(
+            np.repeat(pd.period_range("2020Q1", periods=6, freq="Q"), 2), id="quarterly"
+        ),
+    ],
+)
+def test_unrecognized_monthly_dates_raise(adapter, months):
+    """c126 round 5: an unparsed month was treated like uncapped annual data."""
+    df = _two_completion_rows(lambda m: [(15, 15000.0)] * 2)
+    df["PRODUCTION_DATE"] = months
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        adapter.extract_field_production(df, "X")
+
+
+def test_fitted_curve_is_not_bounded_by_the_upper_rates(adapter):
+    """c126 round 5: the PR said each period's fitted rate is an upper bound.
+    Only the input rates are. Two simultaneous 15-day runs of 15*q/2 bbl give
+    upper rates q = 2,000 ... 1,000; the least-squares exponential has
+    D = 0.12776, qi = 2,039.81, R^2 = 0.97022 and predicts 1,390.38 bbl/d in
+    April, below the 22,500/15 = 1,500 input."""
+    from worldenergydata.bsee.analysis.forecasting.decline_analysis import (
+        DeclineAnalysis,
+    )
+
+    q = [2000, 1800, 1600, 1500, 1200, 1000]
+    df = _two_completion_rows(lambda m: [(15, 15 * q[m - 1] // 2)] * 2)
+    ts = adapter.extract_field_production(df, "X")
+    fit = DeclineAnalysis().fit_all_models(ts, models=["exponential"]).best_fit
+    assert ts.rates[3] == pytest.approx(1500.0)
+    assert fit.curve.decline_rate == pytest.approx(0.12776, abs=1e-5)
+    assert fit.predicted[3] == pytest.approx(1390.38, abs=0.01)
+    assert fit.predicted[3] < ts.rates[3]

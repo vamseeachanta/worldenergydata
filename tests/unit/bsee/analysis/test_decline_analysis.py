@@ -15,6 +15,22 @@ from worldenergydata.bsee.analysis.forecasting.decline_analysis import (
 )
 from worldenergydata.sodir.forecasting import DeclineCurve, ForecastResult
 
+
+def _months(n):
+    """``n`` consecutive YYYYMM months from January 2000 (200001, ..., 200012, 200101)."""
+    return [
+        int(p.strftime("%Y%m")) for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
+def _days(n):
+    """30 producing days a month, fewer in February (29 in 2000, 28 in 2001)."""
+    return [
+        min(30, p.days_in_month)
+        for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -39,7 +55,7 @@ def _make_exponential_ts(qi=50000, D=0.05, n=20, noise=500):
     return ProductionTimeSeries(
         time_indices=np.arange(n, dtype=float),
         rates=rates,
-        dates=np.array(list(range(200001, 200001 + n))),
+        dates=np.array(_months(n)),
         product_type="oil",
         field_name="SYNTH_EXP",
         unit="bbl_per_day",
@@ -58,7 +74,7 @@ def _make_hyperbolic_ts(qi=50000, D=0.05, b=0.5, n=20, noise=500):
     return ProductionTimeSeries(
         time_indices=np.arange(n, dtype=float),
         rates=rates,
-        dates=np.array(list(range(200001, 200001 + n))),
+        dates=np.array(_months(n)),
         product_type="oil",
         field_name="SYNTH_HYP",
         unit="bbl_per_day",
@@ -277,12 +293,12 @@ class TestIntegrationPipeline:
         rng = np.random.default_rng(77)
         df = pd.DataFrame(
             {
-                "PRODUCTION_DATE": list(range(200001, 200001 + n)),
+                "PRODUCTION_DATE": _months(n),
                 "FIELD_NAME_CODE": ["TEST_FIELD"] * n,
                 "MON_O_PROD_VOL": [
                     qi * np.exp(-D * t) * 30 + rng.normal(0, 5000) for t in range(n)
                 ],
-                "DAYS_ON_PROD": [30, 29] + [30] * (n - 2),  # 200002: Feb 2000, 29 days
+                "DAYS_ON_PROD": _days(n),
             }
         )
 
