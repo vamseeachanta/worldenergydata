@@ -29,6 +29,13 @@ class ConfigurationError(ConfigError):
 
 _REQUIRED: Any = object()  # sentinel: AssumptionsManager.get has no default
 
+
+def _blank_to_nan(value: Any) -> Any:
+    """Read a whitespace-only text cell as blank (NaN), not as float(" ")."""
+    if isinstance(value, str) and not value.strip():
+        return np.nan
+    return value
+
 # Default assumptions for development systems
 DEFAULT_ASSUMPTIONS = {
     "DEV_SYSTEM": ["dry", "subsea15", "subsea20", "default"],
@@ -283,7 +290,7 @@ class AssumptionsManager:
 
             # Return value if found
             if mask.any():
-                value = self.assumptions.loc[mask, param_upper].iloc[0]
+                value = _blank_to_nan(self.assumptions.loc[mask, param_upper].iloc[0])
                 return (
                     float(value)
                     if pd.notna(value)
@@ -301,7 +308,9 @@ class AssumptionsManager:
                     mask = self.assumptions["DEV_SYSTEM"] == "default"
 
                 if mask.any():
-                    value = self.assumptions.loc[mask, alt_param].iloc[0]
+                    value = _blank_to_nan(
+                        self.assumptions.loc[mask, alt_param].iloc[0]
+                    )
                     return (
                         float(value)
                         if pd.notna(value)
@@ -377,13 +386,17 @@ class AssumptionsManager:
                 f"Missing development systems: {missing_systems}"
             )
 
-        # Check required parameters
+        # Check required parameters. Fixed OPEX and the rig rate are mandatory
+        # reads in CashflowEngine.generate_monthly_cashflow, so a table
+        # without them (or with a blank cell) is not valid for cash flow.
         required_params = {
             "HOST_CAPEX_MM",
             "SURF_PER_WELL_MM",
             "ROYALTY_RATE",
             "VARIABLE_OPEX_$/BBL",
             "DISCOUNT_RATE_ANNUAL",
+            "FIXED_OPEX_MM_PER_YEAR",
+            "MODU_LOADED_DAYRATE_MM",
         }
         found_params = set(validation["parameters_found"])
         missing_params = required_params - found_params
@@ -396,7 +409,13 @@ class AssumptionsManager:
 
         # Nullable pandas comparisons skip pd.NA during any()/all(). Check
         # completeness before applying the existing parameter-specific bounds.
-        nonnegative = {"HOST_CAPEX_MM", "SURF_PER_WELL_MM", "DISCOUNT_RATE_ANNUAL"}
+        nonnegative = {
+            "HOST_CAPEX_MM",
+            "SURF_PER_WELL_MM",
+            "DISCOUNT_RATE_ANNUAL",
+            "FIXED_OPEX_MM_PER_YEAR",
+            "MODU_LOADED_DAYRATE_MM",
+        }
         for param in sorted(required_params & found_params):
             values = pd.to_numeric(self.assumptions[param], errors="coerce").to_numpy(
                 dtype=float, na_value=np.nan

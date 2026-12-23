@@ -146,6 +146,40 @@ class TestAssumptionsManager:
             mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR")
         assert mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR", default=None) is None
 
+    @pytest.mark.parametrize(
+        "param", ["FIXED_OPEX_MM_PER_YEAR", "MODU_LOADED_DAYRATE_MM"]
+    )
+    def test_validate_fails_without_cash_flow_mandatory_column(self, param):
+        """c126 round 2: dropping either column left validate() valid while
+        CashflowEngine.generate_monthly_cashflow raised on the read."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).drop(columns=[param])
+        result = AssumptionsManager(table).validate()
+        assert not result["valid"]
+        assert any(param in e for e in result["errors"])
+
+    @pytest.mark.parametrize("blank", [np.nan, " "])
+    def test_validate_fails_on_blank_fixed_opex_cell(self, blank):
+        """c126 round 2: a blank subsea15 fixed OPEX cell passed validate()."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).astype(object)
+        table.loc[1, "FIXED_OPEX_MM_PER_YEAR"] = blank  # subsea15
+        result = AssumptionsManager(table).validate()
+        assert not result["valid"]
+        assert any("FIXED_OPEX_MM_PER_YEAR" in e for e in result["errors"])
+
+    def test_get_whitespace_cell_is_blank(self):
+        """c126 round 2: float(" ") raised ValueError instead of returning the
+        caller's default or the ConfigurationError for a blank cell."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).astype(object)
+        table.loc[1, "FIXED_OPEX_MM_PER_YEAR"] = " "
+        table["VARIABLE_OPEX_$_BBL"] = table.pop("VARIABLE_OPEX_$/BBL")
+        table.loc[1, "VARIABLE_OPEX_$_BBL"] = "  "
+        mgr = AssumptionsManager(table)
+        assert mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR", default=None) is None
+        with pytest.raises(ConfigurationError, match="FIXED_OPEX_MM_PER_YEAR"):
+            mgr.get("subsea15", "FIXED_OPEX_MM_PER_YEAR")
+        # Alternate-name lookup ("/" cleaned to "_") normalizes blanks too.
+        assert mgr.get("subsea15", "VARIABLE_OPEX_$/BBL", default=None) is None
+
     def test_get_all_for_system(self):
         """Test retrieving all parameters for a system"""
         mgr = AssumptionsManager()
