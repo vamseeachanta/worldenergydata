@@ -31,39 +31,51 @@ The header is the whole first CSV record, so a quoted newline inside a
 heading stays in that heading. The delimiter (comma or tab) is the one that
 splits it into a known case-number column and a known incident-date column;
 `MISLEImporter` uses the same rule, so a comma inside a TSV value cannot
-change it. If both comma and tab give both columns (for example the TSV
-heading `RELATED,CASE_NUMBER,DATE`), the header is ambiguous: the command
-refuses it (exit 2) and `MISLEImporter` raises, unless the caller names the
-delimiter (`--delimiter tab`, or `MISLEImporter(..., delimiter="\t")`). Before any output exists the whole file is parsed with the
-importer's strict reader, and the command refuses (exit 2) a header with
+change it. If both comma and tab give both columns, the header is
+ambiguous. An example is the TSV header `CASE_NUMBER⇥INCIDENT_DATE⇥RELATED,CASE_NUMBER,DATE`
+(⇥ is a tab): tab gives `CASE_NUMBER` and `INCIDENT_DATE`, comma gives
+`CASE_NUMBER` and `DATE`. The command refuses it (exit 2) and `MISLEImporter`
+raises, unless the caller names the delimiter (`--delimiter tab`, or
+`MISLEImporter(..., delimiter="\t")`). Before any output exists the whole file
+is parsed with the importer's strict reader, and the command refuses (exit 2) a header with
 neither column, a header that names a mapped column (for example
 `CASE_NUMBER`) more than once, malformed quoting (such as an unclosed quote
 that would swallow the next row, or a bare quote inside an unquoted field
 such as `MC1001",2015-03-04`, which RFC 4180 excludes) and any row whose field count differs from
-the header's. Properly quoted multi-line values and blank lines are kept. A row whose
+the header's. Properly quoted multi-line values are kept; blank records are
+skipped and not counted as rows. A case number has one rule throughout:
+spaces around it are not part of it, so ` MC1001 ` and `MC1001` are the same
+case for alias agreement, duplicate detection and storage (stored as
+`MC1001`). A row whose
 aliases of one field disagree (for example `INCIDENT_DATE` and `DATE`) fails
 the import, as does any unexpected parsing error; only a missing case number,
 a missing date or an unparseable date is counted as skipped.
 
-Each output is written in full, in binary mode, to a private temporary file
-beside it and closed; only then is it published under its name with an
+Each output is written in full, in binary mode, through the descriptor that
+created it, to a file in a private (0700) staging directory beside the
+destination; only then is it published under its name with an
 operation that never replaces an existing file (`os.link`, or `os.rename` on
 Windows). Nothing appears at either path until it is complete. A file that
 already exists, or that another process creates at either path during the
-run, is refused and left as it is (exit 2). On POSIX both outputs keep the
+run, is refused and left as it is (exit 2). If another process replaces a
+staging file, that file is refused (exit 2) and is not written, published or
+deleted. On POSIX both outputs keep the
 temporary file's mode, at most 0600 (owner only; a umask can remove bits but
 never adds any). On Windows that mode does not keep other users out: both
 files inherit the output folder's access list (for example
 `BUILTIN\Users:(I)(RX)`), and the command prints a note saying so. Before
 handling a real receipt on Windows, write to a private output directory
-whose access list grants only you (check it with `icacls <folder>`). If only the summary is refused,
-the database has already been written in full and the message says so.
+whose access list grants only you (check it with `icacls <folder>`). An
+existing summary path is detected before anything is written, so neither
+output is created. Only when the summary path appears late, during the run,
+has the database already been written in full; the message then says so.
 
 The command makes no network call and never changes the input. It copies
 the input once into a private snapshot and hashes it while copying. Every
 1 MiB block is checked as it is copied: a NUL byte anywhere (RFC 4180 excludes
-it from fields, and SQLite tools truncate text at it), a ZIP signature or
-bytes that are not UTF-8 are refused (exit 2) before any output exists. The
+it from fields, and SQLite tools truncate text at it) or bytes that are not
+UTF-8 anywhere are refused, and so is a ZIP local-header signature
+(`PK\x03\x04`) at offset 0, the only place it is checked; these are refused (exit 2) before any output exists. The
 checks, the row count, the delimiter, the import and the reported SHA-256 all
 come from that snapshot. If the file on disk no longer matches it at the end,
 the receipt fails with "input changed during validation". It reads
