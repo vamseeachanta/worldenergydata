@@ -146,7 +146,7 @@ def test_bin_malformed_days_on_prod_raise(tmp_path, monkeypatch, bad):
         ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
 
 
-def _yearly_bin_with_a_second_february(tmp_path, february):
+def _yearly_bin_with_a_second_february(tmp_path, february, name="ogora2024delimit.bin"):
     rows = []
     for m, d in enumerate([31, 29, 31, 30, 31, 30], 1):
         r = row(202400 + m, 1000 * d)
@@ -154,10 +154,12 @@ def _yearly_bin_with_a_second_february(tmp_path, february):
         rows.append(r)
     rows.append(row(february, 29000, interval="S02"))
     rows[-1][3] = "29"
-    pd.DataFrame(rows[1:], columns=rows[0]).to_pickle(tmp_path / "ogora2024delimit.bin")
+    pd.DataFrame(rows[1:], columns=rows[0]).to_pickle(tmp_path / name)
 
 
-@pytest.mark.parametrize("bad", ["2024/02", "202413", "abc", "202402.5"])
+@pytest.mark.parametrize(
+    "bad", ["2024/02", "202413", "abc", "202402.5", 20240201, "99902"]
+)
 def test_bin_unreadable_production_date_raises(tmp_path, monkeypatch, bad):
     """c126 round 6: "2024/02" became NaN, the adapter's groupby dropped the
     row and 29,000 bbl vanished: 211,000 bbl loaded, six rates of 1,000."""
@@ -183,13 +185,77 @@ def test_bin_quoted_production_date_reaches_the_adapter(tmp_path, monkeypatch):
     assert ts.ambiguous_periods == 0
 
 
-def test_rolling_bin_keeps_blank_dates_for_the_adapter(tmp_path, monkeypatch):
-    """A blank month in the rolling file was filtered out with its volume;
-    it is kept so the adapter refuses the producing row."""
+def _benchmark_cut(df):
+    """The well benchmark's date selection with an explicit end date."""
+    return df[(df["date"] >= "2000-09-01") & (df["date"] <= "2024-06-30")]
+
+
+@pytest.mark.parametrize("bad", [20240201, "20240201", ""])
+def test_rolling_bin_bad_or_blank_month_with_volume_raises(tmp_path, monkeypatch, bad):
+    """c126 round 7: in the rolling file, 20240201 passed the month check
+    (remainder 1) and was dropped as year 202402; a blank month was kept with
+    date NaT and the benchmark's date window dropped it. Either way February's
+    second 29,000 bbl vanished: 182,000 bbl selected, six rates of 1,000."""
     monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
-    blank = row("", 7)
-    pd.DataFrame([blank], columns=row(202401, 10)).to_pickle(
-        tmp_path / "ogoradelimit.bin"
+    _yearly_bin_with_a_second_february(tmp_path, bad, "ogoradelimit.bin")
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+
+
+@pytest.mark.parametrize("good", ['"202402"', 202402, 202402.0])
+def test_rolling_bin_valid_month_reaches_the_fit(tmp_path, monkeypatch, good):
+    """Controls: quoted, integer and integral-float months survive selection
+    and give February 58,000/29 = 2,000 bbl/d."""
+    from worldenergydata.bsee.analysis.forecasting.bsee_decline_adapter import (
+        BseeDeclineAdapter,
     )
+
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    _yearly_bin_with_a_second_february(tmp_path, good, "ogoradelimit.bin")
     df = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
-    assert df.MON_O_PROD_VOL.sum() == 17
+    cut = _benchmark_cut(df)
+    assert df.MON_O_PROD_VOL.sum() == cut.MON_O_PROD_VOL.sum() == 211000
+    ts = BseeDeclineAdapter().extract_from_dataframe(cut)
+    np.testing.assert_allclose(ts.rates, [1000, 2000, 1000, 1000, 1000, 1000])
+    np.testing.assert_allclose(ts.rates_low, ts.rates)
+    assert ts.ambiguous_periods == 0
+
+
+@pytest.mark.parametrize("name", ["ogora2024delimit.bin", "ogoradelimit.bin"])
+def test_bin_blank_month_without_volume_is_harmless(tmp_path, monkeypatch, name):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    pd.DataFrame([row("", 0)], columns=row(202401, 10)).to_pickle(tmp_path / name)
+    df = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    assert df.MON_O_PROD_VOL.sum() == 10
+
+
+def test_bin_blank_month_with_volume_raises_in_yearly_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    pd.DataFrame([row("", 7)], columns=row(202401, 10)).to_pickle(
+        tmp_path / "ogora2024delimit.bin"
+    )
+    with pytest.raises(ValueError, match="blank PRODUCTION_DATE"):
+        ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+
+
+@pytest.mark.parametrize("july", ['"202407"', 202407])
+def test_latest_month_reads_a_quoted_header_month(tmp_path, monkeypatch, july):
+    """c126 round 7: a quoted last month in the header row was coerced to NaN,
+    so the default end date was 2024-06-30 and July's 31,000 bbl were cut."""
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    _yearly_bin_with_a_second_february(tmp_path, 202402)
+    header = row(july, 31000)
+    header[3] = "31"
+    pd.DataFrame([], columns=header).to_pickle(tmp_path / "ogoradelimit.bin")
+    end = ops_timeline.month_end_str(ops_timeline.detect_latest_ogor_month())
+    assert end == "2024-07-31"
+    df = ops_timeline._load_ogor_from_bin_uncached(2000, 2025)
+    assert df.MON_O_PROD_VOL.sum() == 242000
+    assert df.loc[df.date <= end, "MON_O_PROD_VOL"].sum() == 242000
+
+
+def test_latest_month_refuses_an_unreadable_month(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    _yearly_bin_with_a_second_february(tmp_path, "20240701")
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        ops_timeline.detect_latest_ogor_month()

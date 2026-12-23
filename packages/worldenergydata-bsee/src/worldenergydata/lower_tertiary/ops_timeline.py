@@ -168,17 +168,19 @@ def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
 def _parse_production_month(raw: pd.Series) -> pd.Series:
     """``PRODUCTION_DATE`` as ``YYYYMM`` numbers; a blank stays NaN.
 
-    One surrounding pair of quotes is removed. Any other nonblank value that
-    is not an integral ``YYYYMM`` with month 01-12 (``2024/02``, ``202413``,
-    ``202402.5``, ``abc``) raises with the original value, instead of
-    becoming NaN and dropping the row's production further on.
+    OGOR-A gives the production month as six positions, ``YYYYMM``. One
+    surrounding pair of quotes is removed. Any other nonblank value that is
+    not an integral six-digit ``YYYYMM`` with month 01-12 (``2024/02``,
+    ``202413``, ``202402.5``, ``20240201``, ``abc``) raises with the original
+    value, instead of becoming NaN or a wrong year and dropping the row's
+    production further on.
     """
     text = raw.astype(str).str.strip()
     quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)
     text = text.where(~quoted, text.str[1:-1].str.strip())
     blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
     num = pd.to_numeric(text.where(~blank), errors="coerce")
-    valid = (num % 1 == 0) & (num % 100).between(1, 12)
+    valid = (num % 1 == 0) & num.between(100001, 999912) & (num % 100).between(1, 12)
     bad = ~blank & ~valid
     if bad.any():
         raise ValueError(
@@ -186,6 +188,39 @@ def _parse_production_month(raw: pd.Series) -> pd.Series:
             f"{sorted(set(raw[bad].astype(str)))[:5]}"
         )
     return num
+
+
+_VOLUME_COLUMNS = (
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "INJECTION_VOLUME",
+)
+
+
+def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -> None:
+    """Raise if a row with a blank ``PRODUCTION_DATE`` carries any volume.
+
+    Such a row cannot be placed in a month: date filters and the well
+    benchmark's date window would drop it with its volume. A blank-month row
+    with zero volume is harmless and kept.
+    """
+    cols = [c for c in _VOLUME_COLUMNS if c in frame.columns]
+    volume = pd.DataFrame(
+        {
+            c: pd.to_numeric(
+                frame[c].astype(str).str.replace('"', "", regex=False).str.strip(),
+                errors="coerce",
+            ).fillna(0.0)
+            for c in cols
+        }
+    )
+    undated = periods.isna() & volume.ne(0).any(axis=1)
+    if undated.any():
+        raise ValueError(
+            f"OGOR-A {name}: {int(undated.sum())} rows have volume but a blank "
+            "PRODUCTION_DATE"
+        )
 
 
 def _load_ogor_from_bin_uncached(
@@ -216,6 +251,7 @@ def _load_ogor_from_bin_uncached(
         frame = pd.concat([header_as_row, body], ignore_index=True)
         periods = _parse_production_month(frame["PRODUCTION_DATE"])
         frame["PRODUCTION_DATE"] = periods
+        _refuse_undated_volume(frame, periods, bin_path.name)
         if bin_path == current:
             # The rolling file can span a year boundary. Keep new months only.
             in_range = (periods // 100).between(start_year, end_year)
@@ -226,9 +262,7 @@ def _load_ogor_from_bin_uncached(
                     current.name,
                     sorted(set(periods[overlap])),
                 )
-            # A blank month cannot be placed in or out of range; keep it so
-            # the decline adapter refuses it if it carries volume.
-            frame = frame.loc[(in_range & ~overlap) | periods.isna()]
+            frame = frame.loc[in_range & ~overlap]
             if frame.empty:
                 continue
         else:
@@ -279,9 +313,9 @@ def detect_latest_ogor_month() -> pd.Timestamp:
         if ".bak" in bin_path.name:
             continue
         raw = pd.read_pickle(bin_path)
-        periods = pd.to_numeric(
-            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2])),
-            errors="coerce",
+        # Same parser as the loader: a quoted month counts, a bad one raises.
+        periods = _parse_production_month(
+            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2]))
         ).dropna()
         if len(periods):
             file_max = int(periods.max())
