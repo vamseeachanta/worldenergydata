@@ -114,14 +114,19 @@ class Enricher:
                 existing_list = merged_data.get(field_name, []) or []
                 new_list = new_data.get(field_name, []) or []
 
-                if field_name == "sources":
-                    merged_data[field_name] = existing_list + new_list
-                elif field_name == "aliases":
+                if field_name == "aliases":
                     merged_data[field_name] = list(
                         dict.fromkeys(existing_list + new_list)
                     )
-                else:
-                    merged_data[field_name] = existing_list + new_list
+                    continue
+                # Repeated enrichment (same source run twice, or one record
+                # listed twice) must not add copies: a second identical
+                # pipeline or citation would double counts (#1164).
+                combined = list(existing_list)
+                for item in new_list:
+                    if item not in combined:
+                        combined.append(item)
+                merged_data[field_name] = combined
                 continue
 
             existing_val = merged_data.get(field_name)
