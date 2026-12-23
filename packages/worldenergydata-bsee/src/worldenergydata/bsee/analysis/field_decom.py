@@ -365,12 +365,17 @@ def build_field_decom_liability(
             "are NaN (unknown), not partial sums",
             partial,
         )
+    # sum() skips unknown (NaN) fields, so the logged sums are known
+    # subtotals over the fields that are fully known, not basin totals.
     logger.info(
-        "Built decom liability for %d fields; basin P50 $%.1f MM, "
-        "P90 $%.1f MM (BSEE estimates).",
+        "Built decom liability for %d fields; known P50 subtotal $%.1f MM "
+        "over %d fields, known P90 subtotal $%.1f MM over %d fields "
+        "(BSEE estimates; fields with unknown cost not included).",
         len(out),
         float(out["DECOM_P50_MM_USD"].sum()),
+        int(out["DECOM_P50_MM_USD"].notna().sum()),
         float(out["DECOM_P90_MM_USD"].sum()),
+        int(out["DECOM_P90_MM_USD"].notna().sum()),
     )
     out = out[_DECOM_OUT_COLUMNS]
     out.attrs["blank_cost_values"] = dict(decom.attrs.get("blank_cost_values", {}))
