@@ -336,6 +336,20 @@ class TestCalculateMonthlyCashFlow:
         assert result.attrs["wti_months_assumed"] == ["2024-02"]
         assert "not in the WTI price deck" in caplog.text
 
+    def test_wti_price_and_basis_use_one_lookup(self):
+        """c126 round 4 note: a string key "2024-01-01" matched isin() but
+        not dict.get(), so January took $75 labelled price_deck."""
+        import pandas as pd
+
+        calc = CashFlowCalculator(params=FinancialParameters(wti_base_price=75.0))
+        calc.set_wti_prices({"2024-01-01": 70.0})
+        idx = pd.date_range("2024-01-01", periods=1, freq="MS")
+        prod_df = pd.DataFrame({"well1": [100.0]}, index=idx)
+        prod_df.index.name = "YearMonth"
+        result = calc.calculate_monthly_cash_flow(prod_df, {}, DevelopmentType.DRY_TREE)
+        assert result["WTI_Price"].tolist() == [75.0]
+        assert result["WTI_Price_Basis"].tolist() == ["assumed_base_price"]
+
     def test_subsea_vs_dry_opex(self):
         import pandas as pd
 

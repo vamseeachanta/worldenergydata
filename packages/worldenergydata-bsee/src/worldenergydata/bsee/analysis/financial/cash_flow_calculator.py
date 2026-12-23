@@ -182,10 +182,13 @@ class CashFlowCalculator:
         # Calculate WTI price for each month
         # A month missing from the deck takes the flat base price. Mark it so
         # an assumed price is never read as an observed one.
-        in_deck = result.index.isin(list(self.wti_prices))
-        result["WTI_Price"] = result.index.map(
-            lambda m: self.wti_prices.get(m, self.params.wti_base_price)
-        )
+        # Price and basis come from the same dict lookup, so a key the
+        # lookup misses (e.g. a string date) is priced and labelled assumed.
+        in_deck = np.array([m in self.wti_prices for m in result.index], dtype=bool)
+        result["WTI_Price"] = [
+            self.wti_prices[m] if hit else self.params.wti_base_price
+            for m, hit in zip(result.index, in_deck)
+        ]
         result["WTI_Price_Basis"] = np.where(in_deck, WTI_BASIS_DECK, WTI_BASIS_ASSUMED)
         assumed = [m.strftime("%Y-%m") for m in result.index[~in_deck]]
         result.attrs["wti_months_assumed"] = assumed
