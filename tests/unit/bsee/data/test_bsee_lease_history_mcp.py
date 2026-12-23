@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -274,3 +275,55 @@ def test_snapshot_sidecar_records_the_bytes_it_parsed(tmp_path, monkeypatch):
         assert (
             hashlib.sha256((out / member).read_bytes()).hexdigest() == entry["sha256"]
         )
+
+
+@pytest.mark.parametrize("linesep", ["\n", "\r\n"])
+def test_snapshot_sidecar_bytes_match_the_previous_text_write(
+    tmp_path, monkeypatch, linesep
+):
+    """#2621 review: the sidecar keeps the platform newline ``write_text`` gave.
+
+    Before #2621 the sidecar was written with ``Path.write_text``, which turns
+    each newline into ``os.linesep`` (CRLF on Windows). The reference below is
+    that call with the newline made explicit, so both platforms run here.
+    """
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    monkeypatch.setattr(os, "linesep", linesep)
+    sidecar = module.build(run, out)
+    reference = tmp_path / "reference.json"
+    reference.write_text(
+        json.dumps(sidecar, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline=linesep,
+    )
+    assert (out / SNAPSHOT_SIDECAR).read_bytes() == reference.read_bytes()
+
+
+def test_snapshot_refuses_archive_size_that_differs_from_manifest(
+    tmp_path, monkeypatch
+):
+    """#2621 review: the recorded archive size is measured, not trusted."""
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    manifest = json.loads((run / "manifest.json").read_text())
+    next(iter(manifest["archives"].values()))["size_bytes"] = 0
+    (run / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="size"):
+        module.build(run, tmp_path / "snap")
+    assert not (tmp_path / "snap").exists()
+
+
+def test_snapshot_sidecar_archive_size_is_the_archive_length(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    sidecar = module.build(run, tmp_path / "snap")
+    for name, entry in sidecar["source"]["archives"].items():
+        assert entry["size_bytes"] == len((run / f"{name}.zip").read_bytes())

@@ -6,11 +6,14 @@ archives plus ``manifest.json``), checks each archive against the manifest, and
 writes every member the tool reads, bytes unchanged, as ``<Archive>/<member>.txt``
 (the layout ``BoemLeaseSource`` reads) with ``lease_history_snapshot.json``:
 per-member sha256, size and row count, archive addresses, retrieval date, terms.
-No network access.
+The sidecar keeps the platform newline (``os.linesep``), as ``Path.write_text``
+wrote it before #2621. No network access.
 
-The manifest and the archives it names are read once, before any parsing
-(``build_artifacts``, issue #1048). Each archive digest is matched to the
-manifest before the archive is opened. The members and the sidecar are staged,
+The manifest is read once only to name the archives; then the manifest and
+those archives are read once more, together, before any parsing
+(``build_artifacts``, issue #1048), and every value comes from that frozen
+copy, which must name the same archives. Each archive digest and size is
+matched to the manifest before the archive is opened. The members and the sidecar are staged,
 the inputs are re-hashed, and only then is everything published together. On
 any failure the previous outputs stay unchanged.
 
@@ -23,6 +26,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -73,10 +77,15 @@ def build(run: Path, output_dir: Path) -> dict[str, Any]:
                     raise ValueError(
                         f"{entry['file']} digest differs from manifest.json"
                     )
+                if len(body) != entry["size_bytes"]:
+                    raise ValueError(
+                        f"{entry['file']} size {len(body)} differs from "
+                        f"manifest.json ({entry['size_bytes']})"
+                    )
                 archives[archive] = {
                     "address": entry["source_url"],
                     "sha256": digest,
-                    "size_bytes": entry["size_bytes"],
+                    "size_bytes": len(body),
                 }
             expected = entry["members"][member]
             with zipfile.ZipFile(io.BytesIO(body)) as bundle:
@@ -105,7 +114,8 @@ def build(run: Path, output_dir: Path) -> dict[str, Any]:
             },
         }
         text = json.dumps(sidecar, indent=2, sort_keys=True) + "\n"
-        stage.write(SNAPSHOT_SIDECAR, text.encode("utf-8"))
+        # Same bytes as the former Path.write_text: newline -> os.linesep.
+        stage.write(SNAPSHOT_SIDECAR, text.replace("\n", os.linesep).encode("utf-8"))
         result.update(sidecar)
 
     snapshot = build_artifacts(inputs, outputs, render)
