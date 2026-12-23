@@ -846,6 +846,7 @@ def test_padded_case_id_is_one_case(receipt, tmp_path, first):
     assert _counts(tmp_path / "out" / "misle.db") == (1, 1, 1)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows: see the open-file test below")
 @pytest.mark.parametrize("which", ["database", "summary"])
 def test_substituted_staging_file_is_refused_untouched(
     receipt, tmp_path, monkeypatch, which
@@ -1029,3 +1030,16 @@ def _umask():
     mask = os.umask(0)
     os.umask(mask)
     return mask
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows sharing rules")
+def test_windows_open_staging_file_cannot_be_renamed(receipt, tmp_path, monkeypatch):
+    """While the descriptor is open, Windows refuses to move the staging file
+    (no delete sharing, WinError 32); the remaining window is after close."""
+    monkeypatch.setattr(receipt, "BOUND_PUBLISH", False)
+    staged = receipt.PrivateFile(tmp_path / "out.db")
+    try:
+        with pytest.raises(PermissionError):
+            staged.path.rename(tmp_path / "moved")
+    finally:
+        staged.discard()
