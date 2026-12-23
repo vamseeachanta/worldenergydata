@@ -7,6 +7,7 @@ and is responsible for returning a normalised DataFrame that conforms to
 
 from __future__ import annotations
 
+import datetime
 import logging
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
@@ -17,6 +18,25 @@ import pandas as pd
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
 
 logger = logging.getLogger(__name__)
+
+
+def _is_missing(value: object) -> bool:
+    """True for None, NaN, NaT and pd.NA; False for any list-like value."""
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _not_a_volume(value: object) -> bool:
+    """Values pandas would read as a number that is not the volume given."""
+    if isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
+        return True
+    if isinstance(
+        value, (datetime.date, datetime.timedelta, np.datetime64, np.timedelta64)
+    ):
+        return True
+    return isinstance(value, str) and "\x00" in value
 
 
 class AbstractProductionAdapter(ABC):
@@ -90,21 +110,35 @@ class AbstractProductionAdapter(ABC):
         ``pd.to_numeric(errors="coerce")`` turned "1,234" or "n/a" into NaN,
         which every later sum skips, so a total was short by that volume
         without a message (#2511). A boolean is refused too: it would read
-        as 1 or 0.
+        as 1 or 0. So are dates, durations and complex numbers (pandas turns
+        them into integers or drops the imaginary part), text with an embedded
+        NUL (the parser stops at it, so "1.2\\x00xyz" read as 1.2) and
+        infinity.
         """
-        text = values.map(lambda v: v.strip() if isinstance(v, str) else v)
-        empty = text.map(lambda v: isinstance(v, str) and not v).astype(bool)
-        blank = text.isna() | empty
-        boolean = text.map(lambda v: isinstance(v, (bool, np.bool_))).astype(bool)
-        parsed = pd.to_numeric(text.mask(blank | boolean), errors="coerce")
-        bad = (parsed.isna() & ~blank) | boolean
+        # Work cell by cell on object values: ``Series.map`` re-infers the
+        # dtype, so a column of only ``NaT`` became datetime64 and
+        # ``pd.to_numeric`` turned NaT into -2**63 (#2627 after-merge read).
+        cells = [v.strip() if isinstance(v, str) else v for v in values.astype(object)]
+        blank = np.array(
+            [(isinstance(v, str) and not v) or _is_missing(v) for v in cells],
+            dtype=bool,
+        )
+        refused = np.array([_not_a_volume(v) for v in cells], dtype=bool) & ~blank
+        readable = pd.Series(
+            [np.nan if b or r else v for v, b, r in zip(cells, blank, refused)],
+            index=values.index,
+            dtype=object,
+        )
+        parsed = pd.to_numeric(readable, errors="coerce").astype("float64")
+        # Infinity is not a volume; ``isna`` does not catch it.
+        bad = (~np.isfinite(parsed.to_numpy()) & ~blank) | refused
         if bad.any():
             examples = ", ".join(repr(v) for v in values[bad].head(3))
             raise ValueError(
                 f"{column} has {int(bad.sum())} unreadable value(s) "
                 f"({examples}); totals would omit them"
             )
-        return parsed.astype("float64")
+        return parsed
 
     def _empty_frame(self) -> pd.DataFrame:
         """Return an empty DataFrame with the standard schema."""

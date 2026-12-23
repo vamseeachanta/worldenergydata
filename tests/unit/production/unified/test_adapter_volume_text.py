@@ -52,7 +52,10 @@ def _convert(adapter_cls, frame):
 @pytest.mark.parametrize("bad", ["1,234", "n/a", True])
 def test_unreadable_volume_raises(adapter_cls, name_column, bad):
     frame = _frame(name_column, pd.Series([5.0, bad], dtype=object))
-    # Before the fix: oil_bbl == [5.0, NaN], total 5 instead of 1,239.
+    # Before #2627 the old coercion gave a total of 5 bbl for "1,234" and
+    # "n/a" (the cell became NaN), and 5 + 1 = 6 for True. Only "1,234" has
+    # a known intended total, 5 + 1,234 = 1,239, and only if "," is a
+    # thousands separator (audit probe T); "n/a" carries no volume at all.
     with pytest.raises(ValueError, match="oil_bbl"):
         _convert(adapter_cls, frame)
 
@@ -73,3 +76,105 @@ def test_fully_missing_volume_column_is_unknown(adapter_cls):
     out = _convert(adapter_cls, frame)
     assert out["water_bbl"].isna().all()
     assert out["oil_bbl"].tolist() == [1.0, 2.0]
+
+
+# After-merge read of #2627 (Codex, 23 Dec 2026): three ways a cell still
+# reached the total as a wrong number.
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+@pytest.mark.parametrize(
+    "missing",
+    [
+        [pd.NaT],
+        [pd.NaT, pd.NaT],
+        [np.datetime64("NaT")],
+        [np.timedelta64("NaT")],
+        [pd.NaT, None, "  "],
+    ],
+    ids=["nat", "nat-nat", "dt64-nat", "td64-nat", "nat-none-blank"],
+)
+def test_missing_date_marker_stays_unknown(adapter_cls, name_column, missing):
+    # On main: a column of only NaT was re-inferred as datetime64 and NaT
+    # came out as -2**63 = -9,223,372,036,854,775,808 bbl.
+    out = _convert(adapter_cls, _frame(name_column, pd.Series(missing, dtype=object)))
+    assert out["oil_bbl"].isna().all()
+    assert out["oil_bbl"].dtype == np.float64
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+def test_nat_beside_a_number_stays_unknown(adapter_cls, name_column):
+    out = _convert(
+        adapter_cls, _frame(name_column, pd.Series([5.0, pd.NaT], dtype=object))
+    )
+    assert out["oil_bbl"].iloc[0] == 5.0
+    assert np.isnan(out["oil_bbl"].iloc[1])
+    assert out["oil_bbl"].sum() == 5.0  # NaN skipped: 5 bbl, nothing invented
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "1.2\x00xyz",  # parser stops at NUL: was read as 1.2, total 6.2
+        "5\x00",
+        "Inf",
+        "-inf",
+        "infinity",
+        np.inf,
+        np.float32("-inf"),
+        pd.Timestamp("2024-01-01"),
+        np.timedelta64(5, "ns"),  # was read as 5
+        pd.Timedelta(5),
+        1 + 2j,  # imaginary part dropped: was read as 1
+    ],
+    ids=[
+        "nul-tail",
+        "nul-end",
+        "Inf",
+        "-inf",
+        "infinity",
+        "np-inf",
+        "f32-inf",
+        "timestamp",
+        "td64",
+        "timedelta",
+        "complex",
+    ],
+)
+def test_partial_infinite_or_date_value_raises(adapter_cls, name_column, bad):
+    frame = _frame(name_column, pd.Series([5.0, bad], dtype=object))
+    with pytest.raises(ValueError, match="oil_bbl has 1 unreadable"):
+        _convert(adapter_cls, frame)
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+@pytest.mark.parametrize(
+    "column",
+    [
+        pd.Series([pd.Timedelta(5)]),  # timedelta64 column: was read as 5
+        pd.Series(pd.to_datetime(["2024-01-01"])),
+        pd.Series([np.inf]),  # float64 column
+    ],
+    ids=["td-dtype", "dt-dtype", "float-inf"],
+)
+def test_typed_non_volume_column_raises(adapter_cls, name_column, column):
+    with pytest.raises(ValueError, match="oil_bbl"):
+        _convert(adapter_cls, _frame(name_column, column))
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+def test_numpy_integer_types_keep_their_value(adapter_cls, name_column):
+    oil = pd.Series(
+        [np.int8(7), np.uint16(300), np.int64(2**40), np.float32(0.5)], dtype=object
+    )
+    out = _convert(adapter_cls, _frame(name_column, oil))
+    assert out["oil_bbl"].tolist() == [7.0, 300.0, 1099511627776.0, 0.5]
+    # 7 + 300 + 1,099,511,627,776 + 0.5 = 1,099,511,628,083.5
+    assert out["oil_bbl"].sum() == 1099511628083.5
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+def test_all_nan_float_column_stays_unknown(adapter_cls, name_column):
+    out = _convert(adapter_cls, _frame(name_column, pd.Series([np.nan, np.nan])))
+    assert out["oil_bbl"].isna().all()
