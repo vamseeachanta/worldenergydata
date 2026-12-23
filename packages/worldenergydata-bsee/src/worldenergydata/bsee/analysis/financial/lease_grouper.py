@@ -100,6 +100,16 @@ def _is_number(value):
     return isinstance(value, numbers.Number) and not isinstance(value, (bool, np.bool_))
 
 
+def _exact(value):
+    """Return a NumPy scalar as its Python value, so ``==`` does not narrow it.
+
+    ``np.longdouble.item()`` stays a long double; it is at least as wide as
+    float64, so comparing it with a Python int or float does not lose digits
+    that a Python float would keep.
+    """
+    return value.item() if isinstance(value, np.generic) else value
+
+
 def _lease_lookup(wells_df, columns):
     """Keep ambiguous keys separate so an unused alias cannot mask a valid API."""
     lookup = {}
@@ -345,10 +355,13 @@ class LeaseGrouper:
         (want,), (want_blank,) = _development_keys([dev_name])
         hit = keys == want
         if not want_blank and _is_number(dev_name):
-            # A raw number also finds a name pandas stored as a float (7 -> 7.0)
+            # A raw number also finds a name pandas stored as a float (7 -> 7.0).
+            # Compare Python values: NumPy would round a name to the query's
+            # width (2049 == float16(2048) is True), Python compares exactly.
+            query = _exact(dev_name)
             hit |= np.array(
                 [
-                    not b and _is_number(v) and v == dev_name
+                    not b and _is_number(v) and _exact(v) == query
                     for v, b in zip(names, blank)
                 ],
                 dtype=bool,

@@ -191,3 +191,49 @@ def test_bool_is_not_a_number_for_the_lookup():
     names = pd.Series([True, 1], dtype=object)
     assert _lookup(names, 1) == ["B"]
     assert _lookup(names, True) == ["A"]
+
+
+# Review round 3: a NumPy scalar query must not narrow the stored name to its
+# own precision. float16 spacing at 2048 is 2**(11-10) = 2 and float32 spacing
+# at 2**24 is 2**(24-23) = 2, so 2049 and 16777217 would round onto the query.
+# float32 spacing in [4, 8) is 2**(2-23) = 2**-21, so half a step is
+# 2**-22 = 2.38e-7 > 1e-7 and 7.0000001 would round to 7. Likewise float64
+# spacing at 2**53 is 2, so 2**53 + 1 would round to 2**53.
+
+
+@pytest.mark.parametrize(
+    "names, query",
+    [
+        ([2049, 8], np.float16(2048)),
+        ([16777217, 8], np.float32(16777216)),
+        ([7.0000001, None], np.float32(7)),
+        ([np.int32(2049), 8], np.float16(2048)),
+        (pd.Series([np.float16(2048), 8], dtype=object), 2049),
+        (pd.Series([np.float32(16777216), 8], dtype=object), 16777217),
+        ([2**53 + 1, 8], float(2**53)),
+        ([2**53 + 1, 8], np.float64(2**53)),
+        ([np.uint64(2**64 - 1), 8], np.float64(2**64)),
+    ],
+)
+def test_numpy_query_is_compared_without_narrowing(names, query):
+    assert _lookup(names, query) == []
+
+
+@pytest.mark.parametrize(
+    "names, query",
+    [
+        ([7, None], np.float32(7)),
+        ([7, None], np.float16(7)),
+        ([2048, 8], np.float16(2048)),
+        ([16777216, 8], np.float32(16777216)),
+        (pd.Series([np.int32(7), 8], dtype=object), 7.0),
+        (pd.Series([np.float32(7.5), 8], dtype=object), 7.5),
+        ([np.uint64(2**64 - 1), 8], np.uint64(2**64 - 1)),
+    ],
+)
+def test_equal_numbers_of_any_width_still_match(names, query):
+    assert _lookup(names, query) == ["A"]
+
+
+def test_nan_query_selects_blank_names_only():
+    assert _lookup([np.float32(7), None], np.float32("nan")) == ["B"]
