@@ -175,3 +175,47 @@ class TestListReportUrls:
         mock_requests.get.return_value = mock_resp
         urls = list_report_urls(NUPRC_PORTAL)
         assert all(u.endswith(".pdf") for u in urls)
+
+
+class TestVolumeNumberFormat:
+    """Table volumes in US or European form (#431)."""
+
+    @staticmethod
+    def _parse(value):
+        from worldenergydata.west_africa.nigeria.nuprc_client import _parse_volume
+
+        return _parse_volume(value)
+
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            ("152.3", 152.3),
+            ("1,234.5", 1234.5),
+            ("1,234", 1234.0),  # US form wins where both readings fit
+            ("1.234", 1.234),
+            ("12,5", 12.5),  # was 125 when commas were stripped
+            ("1.234,5", 1234.5),  # was 1.2345
+            ("1.234.567", 1234567.0),
+            ("1 234,5", 1234.5),
+            ("1\u00a0234.5", 1234.5),
+            ("0", 0.0),
+        ],
+    )
+    def test_reads_both_forms(self, raw, expected):
+        assert self._parse(raw) == pytest.approx(expected)
+
+    @pytest.mark.parametrize(
+        "raw", ["1,234,56", "1,23,456", "1.2.3,4,5", "abc", "-5", "nan"]
+    )
+    def test_refuses_malformed_numbers(self, raw):
+        with pytest.raises(NuprcAPIError, match="Invalid blend production value"):
+            self._parse(raw)
+
+    def test_european_row_in_a_table(self):
+        from worldenergydata.west_africa.nigeria.nuprc_client import (
+            _parse_blend_rows_from_table,
+        )
+
+        table = [["Blend", "Production (kbd)"], ["Bonny Light", "152,3"]]
+        rows = _parse_blend_rows_from_table(table, "January 2024")
+        assert rows[0]["volume_kbd"] == pytest.approx(152.3)

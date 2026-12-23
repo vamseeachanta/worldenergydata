@@ -91,8 +91,35 @@ def test_rate_must_match_page(cited_royalty, tmp_path):
     ],
 )
 def test_forbidden_paths(cited_royalty, path):
+    # The shared schema refuses some; the royalty rules refuse the rest.
     with pytest.raises(ValueError, match="wiki_path"):
-        replace(cited_royalty.citation, wiki_path=path)
+        citation = replace(cited_royalty.citation, wiki_path=path)
+        replace(cited_royalty, citation=citation)
+
+
+def test_royalty_uses_the_shared_citation_schema(cited_royalty):
+    # #361: one citation type across the repo, not an FDAS copy.
+    import worldenergydata.citations as shared
+
+    assert Citation is shared.Citation
+    assert CitationResolutionError is shared.CitationResolutionError
+    assert isinstance(cited_royalty.citation, shared.Citation)
+
+
+def test_resolution_error_names_code_and_page(cited_royalty, tmp_path):
+    with pytest.raises(CitationResolutionError) as caught:
+        replace(cited_royalty, rate=1 / 4).validate(tmp_path)
+    assert caught.value.code_id == "SYNTHETIC-ROYALTY"
+    assert caught.value.wiki_path == cited_royalty.citation.wiki_path
+    assert caught.value.reason == "royalty_rate_mismatch"
+
+
+def test_rejects_a_citation_of_another_type(cited_royalty):
+    from types import SimpleNamespace
+
+    stand_in = SimpleNamespace(**vars(cited_royalty.citation))
+    with pytest.raises(TypeError, match="Citation"):
+        replace(cited_royalty, citation=stand_in)
 
 
 def test_symlink_escape_rejected(cited_royalty, tmp_path):

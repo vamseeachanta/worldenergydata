@@ -312,10 +312,7 @@ def _parse_blend_rows_from_table(
         if blend_name.lower() == header[blend_col]:
             continue  # Repeated table header on a continuation page.
 
-        try:
-            volume_kbd = float(volume_raw.replace(",", ""))
-        except (ValueError, AttributeError) as exc:
-            raise NuprcAPIError("Invalid blend production value") from exc
+        volume_kbd = _parse_volume(volume_raw)
         if not math.isfinite(volume_kbd) or volume_kbd < 0:
             raise NuprcAPIError("Blend production must be finite and nonnegative")
 
@@ -329,6 +326,27 @@ def _parse_blend_rows_from_table(
         )
 
     return rows
+
+
+_US_NUMBER = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^\d+(?:\.\d+)?$")
+_EU_NUMBER = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$|^\d+,\d+$")
+
+
+def _parse_volume(raw: str) -> float:
+    """Read a table volume written in US (1,234.5) or European (1.234,5) form.
+
+    Spaces, including no-break and thin spaces, are thousands separators.
+    US form wins where both readings fit (``1,234`` is 1234, ``1.234`` is
+    1.234). A European decimal comma (``12,5`` or ``1.234,5``) is read as one,
+    where stripping commas used to give 125 and 1.2345. Anything else, such as
+    ``1,234,56``, is refused rather than guessed.
+    """
+    text = re.sub(r"[\s\u00a0\u2009\u202f]", "", str(raw))
+    if _US_NUMBER.match(text):
+        return float(text.replace(",", ""))
+    if _EU_NUMBER.match(text):
+        return float(text.replace(".", "").replace(",", "."))
+    raise NuprcAPIError(f"Invalid blend production value: {raw!r}")
 
 
 def _find_column(header: List[str], keywords: List[str]) -> Optional[int]:
