@@ -24,6 +24,9 @@ logger = logging.getLogger(__name__)
 class TexasDataValidator:
     """Validate Texas RRC data for quality and consistency."""
 
+    # Exactly four year digits, a hyphen and two month digits (ASCII only).
+    _MONTH_ONLY = re.compile(r"[0-9]{4}-[0-9]{2}")
+
     # Texas geographic bounds (approximate)
     TEXAS_LAT_MIN = 25.84
     TEXAS_LAT_MAX = 36.50
@@ -261,16 +264,26 @@ class TexasDataValidator:
             return False, "Date is empty"
 
         try:
-            # Try parsing different formats. "%Y-%m" is the month form the
-            # production processor writes; without it every dated production
-            # row failed validation and was dropped (refs #2502).
+            # Try parsing different formats. Full dates may carry a time
+            # after "T", so only the part before it is parsed.
             dt = None
-            for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%Y%m%d", "%m-%d-%Y", "%Y-%m"]:
+            for fmt in ["%Y-%m-%d", "%m/%d/%Y", "%Y%m%d", "%m-%d-%Y"]:
                 try:
                     dt = datetime.strptime(date_str.split("T")[0], fmt)
                     break
                 except ValueError:
                     continue
+
+            # "YYYY-MM" is the month form the production processor writes;
+            # without it every dated production row was dropped (refs #2502).
+            # It must be the whole input, exactly: the processor passes an
+            # unparsable value through unchanged, so "2023-01Tgarbage" must
+            # still be refused here (after-merge read of #2622).
+            if dt is None and self._MONTH_ONLY.fullmatch(date_str):
+                try:
+                    dt = datetime.strptime(date_str, "%Y-%m")
+                except ValueError:
+                    dt = None
 
             if dt is None:
                 return False, f"Unable to parse date: {date_str}"
