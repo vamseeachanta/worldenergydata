@@ -99,3 +99,55 @@ def test_duplicates_already_in_base_are_kept():
 def test_nan_pipeline_value_is_refused_by_the_model():
     with pytest.raises(ValueError):
         _pipe(float("nan"))
+
+
+# -- Follow-up to #2637: one incoming inventory keeps its own line count ----
+#
+# PipelineSpec has no line ID, so two parallel lines with the same recorded
+# specification are equal.  Each existing pipeline may match at most one
+# incoming pipeline, so for every equal specification the result keeps
+# max(existing count, incoming count).
+
+
+@pytest.mark.parametrize("base", [[], [_terminal()]], ids=["new", "empty_match"])
+def test_two_identical_incoming_lines_survive_first_import(base):
+    rec = _terminal(pipelines=[_pipe(24.0), _pipe(24.0)])
+    out = Enricher().enrich(base, [rec], source_name="ferc")
+    assert len(out[0].pipelines) == 2  # max(0, 2) = 2
+    assert out[0].to_flat_dict()["pipeline_2_diameter_inches"] == 24.0
+
+
+def test_two_identical_lines_replayed_stay_two():
+    rec = _terminal(pipelines=[_pipe(24.0), _pipe(24.0)], sources=[_citation()])
+    enricher = Enricher()
+    once = enricher.enrich([_terminal()], [rec], source_name="ferc")
+    twice = enricher.enrich(once, [rec], source_name="ferc")
+    assert len(twice[0].pipelines) == 2  # max(2, 2) = 2
+    assert len(twice[0].sources) == 1
+
+
+def test_counts_take_the_larger_side_per_specification():
+    # base: 24 x1, 36 x2; incoming: 24 x2, 36 x1 -> 24 x2, 36 x2 = 4 lines
+    base = [_terminal(pipelines=[_pipe(24.0), _pipe(36.0), _pipe(36.0)])]
+    rec = _terminal(pipelines=[_pipe(24.0), _pipe(np.int64(24)), _pipe(36.0)])
+    out = Enricher().enrich(base, [rec], source_name="gie")
+    diams = [p.diameter_inches for p in out[0].pipelines]
+    assert diams == [24.0, 36.0, 36.0, 24.0]
+
+
+def test_nan_temperature_pipeline_replayed_is_not_doubled():
+    def nan_pipe():
+        return PipelineSpec(
+            pipeline_type=PIPE_TYPE,
+            diameter_inches=24.0,
+            design_temperature_c=float("nan"),
+        )
+
+    enricher = Enricher()
+    once = enricher.enrich(
+        [_terminal()], [_terminal(pipelines=[nan_pipe()])], source_name="ferc"
+    )
+    twice = enricher.enrich(
+        once, [_terminal(pipelines=[nan_pipe()])], source_name="ferc"
+    )
+    assert len(twice[0].pipelines) == 1
