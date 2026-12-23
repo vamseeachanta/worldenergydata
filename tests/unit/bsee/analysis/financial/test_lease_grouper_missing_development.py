@@ -101,9 +101,7 @@ def test_unassigned_key_returns_linked_well_once(missing):
 def test_every_group_key_returns_its_wells():
     names = pd.Series(["DEV_1", None, np.int64(7), "  ", 7, np.int32(8)], dtype=object)
     leases = _leases(names)
-    wells = pd.DataFrame(
-        {"LEASE_NUM": leases["LEASE_NUM"], "WELL": list("ABCDEF")}
-    )
+    wells = pd.DataFrame({"LEASE_NUM": leases["LEASE_NUM"], "WELL": list("ABCDEF")})
     grouper = LeaseGrouper()
     groups = grouper.group_by_development(leases, normalize=False)
     found = {
@@ -126,7 +124,9 @@ def test_raw_names_still_select_their_wells():
     grouper = LeaseGrouper()
     assert grouper.group_development_wells(7, wells, leases)["WELL"].tolist() == ["B"]
     assert grouper.group_development_wells("", wells, leases)["WELL"].tolist() == ["C"]
-    assert grouper.group_development_wells("DEV_1", wells, leases)["WELL"].tolist() == ["A"]
+    assert grouper.group_development_wells("DEV_1", wells, leases)["WELL"].tolist() == [
+        "A"
+    ]
 
 
 def test_wells_lookup_without_dev_name_column_raises():
@@ -134,3 +134,60 @@ def test_wells_lookup_without_dev_name_column_raises():
     wells = pd.DataFrame({"LEASE_NUM": ["G00000"], "WELL": ["A"]})
     with pytest.raises(KeyError, match="DEV_NAME"):
         LeaseGrouper().group_development_wells("DEV_1", wells, leases)
+
+
+# Review round 2: the lookup must refuse what the grouping refuses, and a raw
+# number must still find a name that pandas stored as a float.
+
+
+def _lookup(names, query):
+    wells = pd.DataFrame({"LEASE_NUM": ["G00000", "G00001"], "WELL": ["A", "B"]})
+    leases = wells[["LEASE_NUM"]].assign(DEV_NAME=names)
+    return LeaseGrouper().group_development_wells(query, wells, leases)["WELL"].tolist()
+
+
+@pytest.mark.parametrize(
+    "names, query",
+    [
+        ([7, "7"], 7),
+        ([7, "7"], "7"),
+        ([np.int32(7), "7"], np.int32(7)),
+        ([None, UNASSIGNED_DEVELOPMENT], ""),
+        ([None, UNASSIGNED_DEVELOPMENT], np.nan),
+        ([None, UNASSIGNED_DEVELOPMENT], UNASSIGNED_DEVELOPMENT),
+    ],
+)
+def test_lookup_refuses_names_the_grouping_refuses(names, query):
+    with pytest.raises(ValueError, match="same development name"):
+        group_leases_by_development(_leases(names))
+    with pytest.raises(ValueError, match="same development name"):
+        _lookup(names, query)
+
+
+@pytest.mark.parametrize("query", [7, 7.0, np.int32(7), np.int64(7), np.float64(7)])
+def test_raw_number_finds_name_stored_as_float(query):
+    leases = _leases([7, None])
+    assert leases["DEV_NAME"].dtype == np.float64  # pandas inferred 7.0, NaN
+    assert _lookup([7, None], query) == ["A"]
+    assert _lookup([7, None], "7.0") == ["A"]  # the key the grouping returns
+    assert _lookup([7, None], "") == ["B"]
+
+
+def test_text_query_does_not_use_numeric_equality():
+    # "7" is text: it matches the key "7" only, not the float 7.0 ("7.0").
+    assert _lookup([7, None], "7") == []
+    assert _lookup(["7", 8], "7") == ["A"]
+
+
+def test_raw_number_matching_two_groups_is_refused():
+    # 7 and 7.0 are separate groups ("7", "7.0"); a raw 7 equals both.
+    names = pd.Series([7, 7.0], dtype=object)
+    assert _lookup(names, "7") == ["A"] and _lookup(names, "7.0") == ["B"]
+    with pytest.raises(ValueError, match="more than one development"):
+        _lookup(names, 7)
+
+
+def test_bool_is_not_a_number_for_the_lookup():
+    names = pd.Series([True, 1], dtype=object)
+    assert _lookup(names, 1) == ["B"]
+    assert _lookup(names, True) == ["A"]

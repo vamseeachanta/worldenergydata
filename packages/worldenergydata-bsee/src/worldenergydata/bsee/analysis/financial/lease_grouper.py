@@ -5,6 +5,7 @@ Implements grouping logic from V20
 """
 
 import logging
+import numbers
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -53,12 +54,7 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
     groups = {}
     for key in sorted(set(keys)):
         rows = np.flatnonzero(keys == key)
-        named = set(names[rows][~blank[rows]])
-        if len(named) > 1 or (key == UNASSIGNED_DEVELOPMENT and named):
-            raise ValueError(
-                f"lease rows give the same development name {key!r} "
-                f"from different values: {sorted(map(repr, named))}"
-            )
+        _check_development_group(key, names[rows][~blank[rows]])
         groups[key] = leases_df.iloc[rows].copy()
 
     return groups
@@ -87,6 +83,21 @@ def _development_keys(names):
         dtype=object,
     )
     return keys, blank
+
+
+def _check_development_group(key, named):
+    """Refuse a group whose real names differ (``1``, ``"1"``) or are blank-keyed."""
+    named = set(named)
+    if len(named) > 1 or (key == UNASSIGNED_DEVELOPMENT and named):
+        raise ValueError(
+            f"lease rows give the same development name {key!r} "
+            f"from different values: {sorted(map(repr, named))}"
+        )
+
+
+def _is_number(value):
+    """True for int, float and NumPy numbers; bool and text are not numbers."""
+    return isinstance(value, numbers.Number) and not isinstance(value, (bool, np.bool_))
 
 
 def _lease_lookup(wells_df, columns):
@@ -310,12 +321,18 @@ class LeaseGrouper:
 
         Args:
             dev_name: Development key from ``group_by_development`` (a raw
-                name such as ``7`` or ``""`` maps to the same key)
+                name such as ``7`` or ``""`` maps to the same key; a raw
+                number also matches an equal number stored as a float)
             wells_df: Well data
             leases_df: Lease data
 
         Returns:
             Wells in the development
+
+        Raises:
+            KeyError: if ``leases_df`` has no ``DEV_NAME`` column.
+            ValueError: if the development is one the grouping refuses, or a
+                raw number matches more than one development key.
         """
         if wells_df.empty or leases_df.empty:
             return pd.DataFrame()
@@ -323,9 +340,30 @@ class LeaseGrouper:
             raise KeyError("DEV_NAME")
 
         # Same key as the grouping, so blank and numeric names keep their wells
-        keys, _ = _development_keys(leases_df["DEV_NAME"].to_numpy(dtype=object))
-        (want,), _ = _development_keys([dev_name])
-        dev_leases = leases_df["LEASE_NUM"][keys == want].tolist()
+        names = leases_df["DEV_NAME"].to_numpy(dtype=object)
+        keys, blank = _development_keys(names)
+        (want,), (want_blank,) = _development_keys([dev_name])
+        hit = keys == want
+        if not want_blank and _is_number(dev_name):
+            # A raw number also finds a name pandas stored as a float (7 -> 7.0)
+            hit |= np.array(
+                [
+                    not b and _is_number(v) and v == dev_name
+                    for v, b in zip(names, blank)
+                ],
+                dtype=bool,
+            )
+        matched = sorted(set(keys[hit]))
+        if len(matched) > 1:
+            raise ValueError(
+                f"development name {dev_name!r} matches more than one "
+                f"development: {matched}"
+            )
+        if matched:
+            rows = keys == matched[0]
+            _check_development_group(matched[0], names[rows][~blank[rows]])
+            hit = rows
+        dev_leases = leases_df["LEASE_NUM"][hit].tolist()
 
         # Filter wells by lease
         if "LEASE_NUM" in wells_df.columns:
