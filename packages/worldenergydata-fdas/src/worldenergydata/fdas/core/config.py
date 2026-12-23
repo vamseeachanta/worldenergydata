@@ -96,6 +96,9 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         .replace(" ", "")
         .replace("-", "")
         .replace("_", "")
+        # Strip again: removing separators can expose whitespace they
+        # shielded ("-\tField-A"), and a key must normalize to itself.
+        .strip()
     )
 
     # Map common variants
@@ -107,6 +110,26 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         return "subsea15"
     else:
         return normalized
+
+
+class _UnsuppliedName(str):
+    """The "unknown" key that normalization makes from a missing name.
+
+    It equals "unknown", so get("unknown") still reads the row, but its type
+    tells validate() that no name was supplied. Kept in the cell itself, so
+    the mark follows the row through reindexing and copies.
+    """
+
+    __slots__ = ()
+
+
+def _normalize_cell(value: Any) -> str:
+    """Normalize one DEV_SYSTEM cell, marking a missing name as unsupplied."""
+    if isinstance(value, _UnsuppliedName):
+        return value
+    if not isinstance(value, str) and bool(pd.isna(value)):
+        return _UnsuppliedName("unknown")
+    return normalize_dev_system(value)
 
 
 def classify_dev_system_by_depth(
@@ -194,19 +217,16 @@ class AssumptionsManager:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
 
-        # Normalize development system names. Record first which rows were
-        # given a nonblank name: normalization turns a missing one into
-        # "unknown", which validate() must not count as supplied (#2625).
-        self._dev_system_supplied = 0
+        # Normalize development system names. A missing name becomes the
+        # "unknown" key so get("unknown") still reads the row, but as an
+        # _UnsuppliedName: validate() must not count it as a supplied name
+        # (#2625). The mark lives in the cell, so it survives reindexing,
+        # duplicate labels, copies and pickling (#2647).
         if "DEV_SYSTEM" in self.assumptions.columns:
-            self._dev_system_supplied = int(
-                sum(
-                    not pd.isna(v) and str(v).strip() != ""
-                    for v in self.assumptions["DEV_SYSTEM"]
-                )
-            )
-            self.assumptions["DEV_SYSTEM"] = self.assumptions["DEV_SYSTEM"].apply(
-                normalize_dev_system
+            self.assumptions["DEV_SYSTEM"] = pd.Series(
+                [_normalize_cell(v) for v in self.assumptions["DEV_SYSTEM"]],
+                index=self.assumptions.index,
+                dtype=object,
             )
 
     @classmethod
@@ -274,6 +294,29 @@ class AssumptionsManager:
         df = pd.DataFrame(assumptions_dict)
         return cls(df)
 
+    def _lookup_mask(self, system: str) -> np.ndarray:
+        """Rows get() and get_all_for_system() read for a normalized system.
+
+        Rows keyed ``system`` come first, then the "default" rows. Within a
+        key a supplied name wins over an "unknown" made from a missing name,
+        so a missing row can never hide a supplied "unknown" row (#2647).
+        A missing-only table still reads as "unknown". Positional (a NumPy
+        array), so duplicate index labels cannot misalign it.
+        """
+        keys = self.assumptions["DEV_SYSTEM"]
+        supplied = np.array(
+            [not isinstance(key, _UnsuppliedName) for key in keys], dtype=bool
+        )
+        for wanted in (system, "default"):
+            # A nullable column compares to <NA> on a missing cell; that is
+            # no match, as boolean indexing would treat it (#2647 r4).
+            mask = (keys == wanted).to_numpy(dtype=bool, na_value=False)
+            if (mask & supplied).any():
+                return mask & supplied
+            if mask.any():
+                return mask
+        return np.zeros(len(keys), dtype=bool)
+
     def get(self, system_name: str, parameter: str, default: Any = _REQUIRED) -> float:
         """
         Get assumption value for development system and parameter.
@@ -307,12 +350,8 @@ class AssumptionsManager:
 
         # Try direct match first
         if param_upper in self.assumptions.columns:
-            # Try exact system match
-            mask = self.assumptions["DEV_SYSTEM"] == system
-
-            # Fallback to default system if not found
-            if not mask.any():
-                mask = self.assumptions["DEV_SYSTEM"] == "default"
+            # Exact system match, else the "default" row; supplied names first
+            mask = self._lookup_mask(system)
 
             # Return value if found
             if mask.any():
@@ -329,10 +368,7 @@ class AssumptionsManager:
             param_upper.replace("$/", "$_"),
         ]:
             if alt_param in self.assumptions.columns:
-                mask = self.assumptions["DEV_SYSTEM"] == system
-                if not mask.any():
-                    mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+                mask = self._lookup_mask(system)
                 if mask.any():
                     value = _blank_to_nan(self.assumptions.loc[mask, alt_param].iloc[0])
                     return (
@@ -364,11 +400,7 @@ class AssumptionsManager:
             Dictionary of parameter name -> value
         """
         system = normalize_dev_system(system_name)
-        mask = self.assumptions["DEV_SYSTEM"] == system
-
-        if not mask.any():
-            mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+        mask = self._lookup_mask(system)
         if not mask.any():
             return {}
 
@@ -378,6 +410,26 @@ class AssumptionsManager:
             for col in self.assumptions.columns
             if col != "DEV_SYSTEM" and pd.notna(row[col])
         }
+
+    def _named_rows(self) -> np.ndarray:
+        """Flag the current rows whose DEV_SYSTEM key get() can match.
+
+        get() normalizes the query before comparing, so a stored key is
+        reachable only when it is already in normalized form (normalizing
+        is idempotent) and nonblank. An "unknown" made from a missing name
+        does not count. Read at call time, so rows edited, removed or
+        relabeled after construction are seen.
+        """
+        return np.array(
+            [
+                isinstance(key, str)
+                and not isinstance(key, _UnsuppliedName)
+                and key != ""
+                and normalize_dev_system(key) == key
+                for key in self.assumptions["DEV_SYSTEM"]
+            ],
+            dtype=bool,
+        )
 
     def validate(self) -> Dict[str, Any]:
         """
@@ -416,9 +468,11 @@ class AssumptionsManager:
         if "DEV_SYSTEM" not in self.assumptions.columns:
             validation["errors"].append("Missing DEV_SYSTEM column")
             validation["valid"] = False
-        elif self._dev_system_supplied == 0:
-            # No row has a supplied, nonblank name (zero rows, or every name
-            # null or blank), so get() raises for every system (#2625).
+        elif not self._named_rows().any():
+            # No current row has a supplied name that get() can match (zero
+            # rows; every name null, blank, only "-" and "_", or edited to a
+            # key get() never builds), so get() raises for all three
+            # standard systems (#2625, #2647).
             validation["errors"].append(
                 "No DEV_SYSTEM row has a supplied, nonblank name"
             )
