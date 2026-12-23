@@ -86,15 +86,16 @@ class TestPerformanceDatabase:
             db = PerformanceDatabase(Path(tmpdir) / "test.db")
 
             # Add test records
-            for i in range(5):
-                record = TestExecutionRecord(
-                    test_name=f"test_{i}",
-                    module="tests/test_module.py",
-                    duration=i + 0.5,
-                    status="passed",
-                    timestamp=datetime.now(),
-                )
-                db.record_execution(record)
+            with db.session():
+                for i in range(5):
+                    record = TestExecutionRecord(
+                        test_name=f"test_{i}",
+                        module="tests/test_module.py",
+                        duration=i + 0.5,
+                        status="passed",
+                        timestamp=datetime.now(),
+                    )
+                    db.record_execution(record)
 
             # Get slowest tests
             slowest = db.get_slowest_tests(limit=3)
@@ -109,15 +110,16 @@ class TestPerformanceDatabase:
             db = PerformanceDatabase(Path(tmpdir) / "test.db")
 
             # Add historical good performance
-            for i in range(10):
-                record = TestExecutionRecord(
-                    test_name="test_regression",
-                    module="tests/test_module.py",
-                    duration=1.0 + (i * 0.01),  # Small variation
-                    status="passed",
-                    timestamp=datetime.now() - timedelta(days=10 - i),
-                )
-                db.record_execution(record)
+            with db.session():
+                for i in range(10):
+                    record = TestExecutionRecord(
+                        test_name="test_regression",
+                        module="tests/test_module.py",
+                        duration=1.0 + (i * 0.01),  # Small variation
+                        status="passed",
+                        timestamp=datetime.now() - timedelta(days=10 - i),
+                    )
+                    db.record_execution(record)
 
             # Add recent regression
             record = TestExecutionRecord(
@@ -146,16 +148,17 @@ class TestPerformanceAnalyzer:
             analyzer = PerformanceAnalyzer(db)
 
             # Add test data over multiple days
-            for day in range(5):
-                for i in range(10):
-                    record = TestExecutionRecord(
-                        test_name=f"test_{i}",
-                        module="tests/test_module.py",
-                        duration=1.0 + (day * 0.1),  # Increasing trend
-                        status="passed" if i % 10 != 0 else "failed",
-                        timestamp=datetime.now() - timedelta(days=4 - day),
-                    )
-                    db.record_execution(record)
+            with db.session():
+                for day in range(5):
+                    for i in range(10):
+                        record = TestExecutionRecord(
+                            test_name=f"test_{i}",
+                            module="tests/test_module.py",
+                            duration=1.0 + (day * 0.1),  # Increasing trend
+                            status="passed" if i % 10 != 0 else "failed",
+                            timestamp=datetime.now() - timedelta(days=4 - day),
+                        )
+                        db.record_execution(record)
 
             # Analyze trends
             trends = analyzer.analyze_trends(days=7)
@@ -173,15 +176,16 @@ class TestPerformanceAnalyzer:
             # Add tests with varying durations
             durations = [0.1, 0.2, 0.3, 0.5, 1.0, 2.0, 5.0, 10.0]
 
-            for i, duration in enumerate(durations):
-                record = TestExecutionRecord(
-                    test_name=f"test_{i}",
-                    module="tests/test_module.py",
-                    duration=duration,
-                    status="passed",
-                    timestamp=datetime.now(),
-                )
-                db.record_execution(record)
+            with db.session():
+                for i, duration in enumerate(durations):
+                    record = TestExecutionRecord(
+                        test_name=f"test_{i}",
+                        module="tests/test_module.py",
+                        duration=duration,
+                        status="passed",
+                        timestamp=datetime.now(),
+                    )
+                    db.record_execution(record)
 
             # Identify slow tests (90th percentile)
             slow_tests = analyzer.identify_slow_tests(percentile=90)
@@ -196,15 +200,16 @@ class TestPerformanceAnalyzer:
             analyzer = PerformanceAnalyzer(db)
 
             # Add test records
-            for i in range(20):
-                record = TestExecutionRecord(
-                    test_name=f"test_{i}",
-                    module="tests/test_module.py",
-                    duration=1.0,
-                    status="passed",
-                    timestamp=datetime.now(),
-                )
-                db.record_execution(record)
+            with db.session():
+                for i in range(20):
+                    record = TestExecutionRecord(
+                        test_name=f"test_{i}",
+                        module="tests/test_module.py",
+                        duration=1.0,
+                        status="passed",
+                        timestamp=datetime.now(),
+                    )
+                    db.record_execution(record)
 
             # Calculate parallel efficiency
             result = analyzer.calculate_parallel_efficiency(num_workers=4)
@@ -225,15 +230,16 @@ class TestPerformanceReporter:
             reporter = PerformanceReporter(db)
 
             # Add some test data
-            for i in range(5):
-                record = TestExecutionRecord(
-                    test_name=f"test_{i}",
-                    module="tests/test_module.py",
-                    duration=i + 0.5,
-                    status="passed",
-                    timestamp=datetime.now(),
-                )
-                db.record_execution(record)
+            with db.session():
+                for i in range(5):
+                    record = TestExecutionRecord(
+                        test_name=f"test_{i}",
+                        module="tests/test_module.py",
+                        duration=i + 0.5,
+                        status="passed",
+                        timestamp=datetime.now(),
+                    )
+                    db.record_execution(record)
 
             # Generate report
             report = reporter.generate_text_report(days=7)
