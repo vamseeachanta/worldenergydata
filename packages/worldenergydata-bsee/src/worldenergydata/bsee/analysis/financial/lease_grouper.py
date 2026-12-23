@@ -6,6 +6,7 @@ Implements grouping logic from V20
 
 import logging
 import numbers
+from fractions import Fraction
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -96,18 +97,24 @@ def _check_development_group(key, named):
 
 
 def _is_number(value):
-    """True for int, float and NumPy numbers; bool and text are not numbers."""
-    return isinstance(value, numbers.Number) and not isinstance(value, (bool, np.bool_))
+    """True for real numbers (int, float, NumPy); bool and text are not numbers."""
+    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
 
 
 def _exact(value):
-    """Return a NumPy scalar as its Python value, so ``==`` does not narrow it.
+    """Return a real number as an exact rational, so ``==`` never rounds.
 
-    ``np.longdouble.item()`` stays a long double; it is at least as wide as
-    float64, so comparing it with a Python int or float does not lose digits
-    that a Python float would keep.
+    NumPy would round an int to a float's width (``float16(2048) == 2049``),
+    and ``np.longdouble.item()`` stays a long double, which is only float64
+    wide on Windows. Integer ratios compare exactly on every build. Infinity
+    has no ratio and is returned as is (NaN is blank and never gets here).
     """
-    return value.item() if isinstance(value, np.generic) else value
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    try:
+        return Fraction(*value.as_integer_ratio())
+    except (AttributeError, OverflowError, ValueError):
+        return value
 
 
 def _lease_lookup(wells_df, columns):
@@ -331,8 +338,8 @@ class LeaseGrouper:
 
         Args:
             dev_name: Development key from ``group_by_development`` (a raw
-                name such as ``7`` or ``""`` maps to the same key; a raw
-                number also matches an equal number stored as a float)
+                text name such as ``""`` maps to the same key; a raw number
+                matches stored numbers of exactly the same value)
             wells_df: Well data
             leases_df: Lease data
 
@@ -353,19 +360,20 @@ class LeaseGrouper:
         names = leases_df["DEV_NAME"].to_numpy(dtype=object)
         keys, blank = _development_keys(names)
         (want,), (want_blank,) = _development_keys([dev_name])
-        hit = keys == want
         if not want_blank and _is_number(dev_name):
-            # A raw number also finds a name pandas stored as a float (7 -> 7.0).
-            # Compare Python values: NumPy would round a name to the query's
-            # width (2049 == float16(2048) is True), Python compares exactly.
+            # A raw number matches numbers of exactly equal value only, so a
+            # name pandas stored as a float still matches (7 -> 7.0), and a
+            # name that only prints alike does not (float16("0.1") != 0.1).
             query = _exact(dev_name)
-            hit |= np.array(
+            hit = np.array(
                 [
                     not b and _is_number(v) and _exact(v) == query
                     for v, b in zip(names, blank)
                 ],
                 dtype=bool,
             )
+        else:
+            hit = keys == want
         matched = sorted(set(keys[hit]))
         if len(matched) > 1:
             raise ValueError(

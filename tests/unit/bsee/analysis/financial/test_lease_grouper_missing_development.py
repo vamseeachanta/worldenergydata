@@ -237,3 +237,37 @@ def test_equal_numbers_of_any_width_still_match(names, query):
 
 def test_nan_query_selects_blank_names_only():
     assert _lookup([np.float32(7), None], np.float32("nan")) == ["B"]
+
+
+# Review round 4: a raw number must not match a name only because both print
+# alike. float16("0.1") is 819/8192 = 0.0999755859375 and float32("0.1") is
+# 13421773/134217728 = 0.10000000149011612; both print "0.1" but neither
+# equals the float64 0.1. A raw number matches numbers by exact value only.
+
+
+@pytest.mark.parametrize("query", [np.float16("0.1"), np.float32("0.1")])
+def test_number_query_ignores_names_that_only_print_alike(query):
+    assert _lookup([0.1, 8], query) == []
+    assert _lookup([0.1, query.item()], query) == ["B"]
+    assert _lookup([0.1, 8], "0.1") == ["A"]  # a text query keeps the text key
+
+
+def test_number_query_does_not_match_text_name():
+    # As before #2629, raw 7 does not equal the text "7"; text "7" still does.
+    assert _lookup(["7", 8], 7) == []
+    assert _lookup(["7", 8], "7") == ["A"]
+
+
+# A long double has nmant fraction bits, so its spacing at 2**(nmant + 1) is
+# 2**(nmant + 1 - nmant) = 2 and 2**(nmant + 1) + 1 is a tie that rounds to the
+# even 2**(nmant + 1). nmant is 52 on Windows (the review's 2**53 case), 63 on
+# x86 Linux and 112 on aarch64 Linux.
+
+
+def test_long_double_query_is_compared_exactly():
+    edge = 2 ** (np.finfo(np.longdouble).nmant + 1)
+    query = np.longdouble(edge)
+    assert query.as_integer_ratio() == (edge, 1)
+    assert _lookup([edge + 1, 8], query) == []
+    assert _lookup([edge, 8], query) == ["A"]
+    assert _lookup(pd.Series([query, 8], dtype=object), edge + 1) == []
