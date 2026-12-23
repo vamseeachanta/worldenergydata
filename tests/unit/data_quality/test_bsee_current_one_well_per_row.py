@@ -151,9 +151,7 @@ def test_metadata_format_subtotals_match_the_file_list():
     """
     import json
 
-    meta = json.loads(
-        (CURRENT.parent / "_metadata.json").read_text(encoding="utf-8")
-    )
+    meta = json.loads((CURRENT.parent / "_metadata.json").read_text(encoding="utf-8"))
     files: dict[str, list[int]] = {}
     for entry in meta["files"]:
         suffix = Path(entry["path"]).suffix or "(no ext)"
