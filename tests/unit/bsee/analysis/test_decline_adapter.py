@@ -282,3 +282,51 @@ def test_ambiguous_periods_reach_the_fit(adapter):
     cmp = DeclineAnalysis().fit_all_models(adapter.extract_field_production(df, "X"))
     assert cmp.ambiguous_periods == 6
     assert cmp.low_bound_fit is not None
+
+
+def test_missing_days_keep_the_bounds_open(adapter):
+    """c126 round 3: pandas max/sum skip NaN, so a completion with volume and
+    no days vanished from the day count: 2,000 bbl/d both bounds, nothing
+    ambiguous. It ran 1 to all calendar days, so the lower bound is
+    30,000 / calendar days (1,000 in April)."""
+    df = _two_completion_rows(lambda m: [(15, 15000.0), (np.nan, 15000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 30000.0 / 15)
+    np.testing.assert_allclose(
+        ts.rates_low, [30000.0 / d for d in (31, 29, 31, 30, 31, 30)]
+    )
+    assert ts.ambiguous_periods == 6
+
+
+def test_missing_days_do_not_make_a_short_run_shut_in(adapter):
+    """c126 round 3: (3, NaN) summed to 3 < 5 and dropped all six months as
+    shut in, though the unreported completion may have run all month."""
+    df = _two_completion_rows(lambda m: [(3, 3000.0), (np.nan, 3000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    assert ts.shut_in_periods == 0
+    assert ts.ambiguous_shut_in_periods == 6
+    assert ts.n_after_filter == 6
+    np.testing.assert_allclose(ts.rates, 6000.0 / 3)
+
+
+def test_text_days_are_parsed_before_grouping(adapter):
+    """c126 round 3: text "9" and "15" gave max "9" and sum "915", so
+    January read 774.19-2,666.67. Right: 24,000/24 to 24,000/15."""
+    df = _two_completion_rows(lambda m: [("9", 9000.0), ("15", 15000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 24000.0 / 15)  # 1,600
+    np.testing.assert_allclose(ts.rates_low, 24000.0 / 24)  # 1,000
+
+
+def test_period_with_volume_and_no_days_raises(adapter):
+    """No row of the period reports days: the rate cannot be bounded."""
+    df = _two_completion_rows(lambda m: [(np.nan, 15000.0)] * 2)
+    with pytest.raises(ValueError, match="no DAYS_ON_PROD"):
+        adapter.extract_field_production(df, "X")
+
+
+@pytest.mark.parametrize("bad", ["abc", -3, np.inf])
+def test_bad_days_raise(adapter, bad):
+    df = _two_completion_rows(lambda m: [(15, 15000.0), (bad, 15000.0)])
+    with pytest.raises(ValueError, match="DAYS_ON_PROD"):
+        adapter.extract_field_production(df, "X")

@@ -111,3 +111,22 @@ def test_current_bin_only_adds_uncovered_months(tmp_path, monkeypatch, caplog):
     result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
     assert list(result.MON_O_PROD_VOL) == [10, 4]
     assert "202401" in caplog.text
+
+
+def test_bin_days_on_prod_are_numeric(tmp_path, monkeypatch):
+    """c126 round 3: DAYS_ON_PROD stayed text, so a groupby max of "9" and
+    "15" gave "9" and the sum concatenated to "915"."""
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    first = row(202401, 10)
+    second = row(202401, 20)
+    second[3] = '"15"'
+    third = row(202402, 5)
+    third[3] = ""
+    pd.DataFrame([second, third], columns=first).to_pickle(
+        tmp_path / "ogora2024delimit.bin"
+    )
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    days = result.DAYS_ON_PROD
+    assert pd.api.types.is_float_dtype(days)
+    assert list(days[:2]) == [10.0, 15.0]
+    assert pd.isna(days.iloc[2])  # blank stays unknown, not 0

@@ -203,6 +203,12 @@ def _load_ogor_from_bin_uncached(
         df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False).str.strip(),
         errors="coerce",
     ).fillna(0.0)
+    # Producing days arrive as text (e.g. "10"). Parse them here, keeping a
+    # blank as NaN (unknown), so later max/sum work on numbers, not strings.
+    df["DAYS_ON_PROD"] = pd.to_numeric(
+        df["DAYS_ON_PROD"].astype(str).str.replace('"', "", regex=False).str.strip(),
+        errors="coerce",
+    )
     for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
         df[col] = (
             df[col]

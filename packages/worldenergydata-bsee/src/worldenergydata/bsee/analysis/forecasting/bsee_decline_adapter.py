@@ -78,6 +78,61 @@ def _calendar_days(dates: pd.Series, date_col: str) -> pd.Series:
     return parsed.dt.days_in_month.astype(float)
 
 
+def _row_day_bounds(
+    df: pd.DataFrame, days_col: str, vol_col: str, date_col: str, label: str
+) -> Tuple[pd.Series, pd.Series]:
+    """Per-row producing-day bounds ``(lo, hi)``, numeric, before grouping.
+
+    Text such as ``"9"`` is parsed, so ``max`` and ``sum`` compare and add
+    numbers, not strings. Unparseable text, negative or infinite days raise.
+    A row with volume but no days reported (blank or NaN) produced on at
+    least one and at most every calendar day of its month, so it gets
+    ``(1, calendar days)``: the uncertainty is kept, not skipped by pandas.
+    A row with neither volume nor days reported nothing: ``(0, 0)``.
+    """
+    raw = df[days_col]
+    days = pd.to_numeric(raw, errors="coerce")
+    blank = raw.isna() | raw.astype(str).str.strip().isin(["", "nan", "NaN", "None"])
+    bad = days.isna() & ~blank
+    if bad.any():
+        raise ValueError(
+            f"{label}: {days_col} has non-numeric values "
+            f"{sorted(set(raw[bad].astype(str)))[:5]}"
+        )
+    if ((days < 0) | np.isinf(days)).any():
+        raise ValueError(f"{label}: {days_col} has negative or infinite values")
+    vol = pd.to_numeric(df[vol_col], errors="coerce")
+    missing = days.isna() & (vol > 0)
+    lo = days.fillna(0.0)
+    hi = days.fillna(0.0)
+    if missing.any():
+        cap = _calendar_days(df[date_col], date_col)
+        if cap[missing].isna().any():
+            raise ValueError(
+                f"{label}: {int(missing.sum())} rows have volume but no "
+                f"{days_col}, and their periods are not calendar months, so "
+                "the producing days cannot be bounded"
+            )
+        known = (days.notna() & (vol > 0)).groupby(df[date_col]).any()
+        producing = (vol > 0).groupby(df[date_col]).any()
+        no_days = producing & ~known
+        if no_days.any():
+            raise ValueError(
+                f"{label}: periods {list(no_days[no_days].index)[:5]} have "
+                f"volume but no {days_col} on any row; the rate cannot be bounded"
+            )
+        lo = lo.where(~missing, 1.0)
+        hi = hi.where(~missing, cap)
+        logger.warning(
+            "%s: %d rows have volume but no %s; their days are taken as "
+            "1 to the calendar days of the month, so those periods are ambiguous",
+            label,
+            int(missing.sum()),
+            days_col,
+        )
+    return lo.astype(float), hi.astype(float)
+
+
 class BseeDeclineAdapter:
     """Bridge between BSEE production data and sodir decline curve models."""
 
@@ -172,10 +227,14 @@ class BseeDeclineAdapter:
         # the calendar days (no overlap). Both bounds are kept: the rate from
         # the first is an upper bound, from the second a lower bound.
         if days_col:
+            df = df.copy()
+            df["_days_lo"], df["_days_hi"] = _row_day_bounds(
+                df, days_col, vol_col, date_col, label
+            )
             grouped = df.groupby(date_col).agg(
                 **{vol_col: (vol_col, "sum")},
-                _days_max=(days_col, "max"),
-                _days_sum=(days_col, "sum"),
+                _days_max=("_days_lo", "max"),
+                _days_sum=("_days_hi", "sum"),
             )
         else:
             grouped = df.groupby(date_col).agg({vol_col: "sum"})
