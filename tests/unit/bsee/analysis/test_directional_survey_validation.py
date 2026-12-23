@@ -339,3 +339,98 @@ def test_extraction_rejects_digest_mismatch(extraction_fixture, field):
     with pytest.raises(ValueError, match="digest mismatch"):
         _extractor()(archive, catalog, manifest, output)
     assert not output.exists()
+
+
+def _copied_inputs(tmp_path):
+    import shutil
+
+    copied = tmp_path / "input"
+    shutil.copytree(ROOT / "data/modules/bsee/directional_survey_validation", copied)
+    return copied
+
+
+def test_write_record_matches_saved_record(tmp_path):
+    """The staged publication writes the same bytes as the saved record (#1048)."""
+    output = tmp_path / "record.json"
+    inputs = ROOT / "data/modules/bsee/directional_survey_validation"
+    from worldenergydata.bsee.analysis.directional_survey_validation import (
+        write_record,
+    )
+
+    record = write_record(inputs, output)
+    saved = ROOT / "docs/data-sources/bsee/analysis/survey/one_well_validation.json"
+    assert output.read_bytes() == saved.read_bytes()
+    assert record == json_load(output)
+
+
+def json_load(path):
+    import json
+
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("changed", ["stations.csv", "criteria.json"])
+def test_input_changed_during_build_is_refused(tmp_path, monkeypatch, changed):
+    """An input rewritten after it was read stops the build; no record is published."""
+    from worldenergydata.bsee.analysis import directional_survey_validation as module
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    copied = _copied_inputs(tmp_path)
+    output = tmp_path / "record.json"
+    output.write_bytes(b"previous\n")
+    original = module._compare_stations
+
+    def rewrite_then_compare(*args):
+        path = copied / changed
+        path.write_bytes(path.read_bytes() + b"\n")
+        return original(*args)
+
+    monkeypatch.setattr(module, "_compare_stations", rewrite_then_compare)
+    with pytest.raises(InputIntegrityError) as error:
+        module.write_record(copied, output)
+    assert (error.value.reason, error.value.identity) == ("changed", changed)
+    assert output.read_bytes() == b"previous\n"
+    (copied / changed).write_bytes((copied / changed).read_bytes()[:-1])
+    with pytest.raises(InputIntegrityError, match="input changed"):
+        module.build_record(copied)
+
+
+def test_refused_input_leaves_previous_record(tmp_path):
+    """A digest refusal happens before parsing and publishes nothing."""
+    from worldenergydata.bsee.analysis import directional_survey_validation as module
+
+    copied = _copied_inputs(tmp_path)
+    (copied / "stations.csv").write_bytes(
+        (copied / "stations.csv").read_bytes() + b"\n"
+    )
+    output = tmp_path / "record.json"
+    output.write_bytes(b"previous\n")
+    with pytest.raises(ValueError, match="Survey input digest mismatch"):
+        module.write_record(copied, output)
+    assert output.read_bytes() == b"previous\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["input", "record.json"]
+
+
+def test_record_digests_are_of_the_parsed_bytes(tmp_path, monkeypatch):
+    """Every recorded digest is of the frozen buffer, read once per file."""
+    import hashlib
+    from pathlib import Path as _Path
+
+    from worldenergydata.bsee.analysis import directional_survey_validation as module
+
+    copied = _copied_inputs(tmp_path)
+    reads = []
+    real = _Path.read_bytes
+
+    def counting(self):
+        reads.append(self.name)
+        return real(self)
+
+    monkeypatch.setattr(_Path, "read_bytes", counting)
+    record = module.build_record(copied)
+    monkeypatch.undo()
+    names = (*module.INPUT_FILES, *module.METHOD_FILES)
+    assert sorted(reads) == sorted(names)
+    for name in module.INPUT_FILES:
+        expected = hashlib.sha256((copied / name).read_bytes()).hexdigest()
+        assert record["input_digests"][name] == expected
