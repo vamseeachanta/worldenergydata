@@ -523,3 +523,30 @@ class TestGigajoule:
         there = UNIT_CONVERSIONS[EnergyUnits(unit)][EnergyUnits.GJ]
         back = UNIT_CONVERSIONS[EnergyUnits.GJ][EnergyUnits(unit)]
         assert there * back == pytest.approx(1.0, rel=1e-12)
+
+
+class TestTonneOfOilEquivalent:
+    """1 toe is 41.868 GJ (10 Gcal, IEA); every TOE entry must agree (#2502)."""
+
+    def test_toe_to_boe_follows_from_energy(self):
+        # Hand check: 41.868 GJ / (5.8 MMBtu x 1.055056 GJ/MMBtu) = 6.8420 boe.
+        from worldenergydata.common.constants import convert_units
+
+        assert convert_units(1.0, "TOE", "BOE") == pytest.approx(6.8420, rel=1e-4)
+
+    @pytest.mark.parametrize("via", ["BOE", "GJ"])
+    def test_routes_to_mmbtu_agree(self, via):
+        from worldenergydata.common.constants import convert_units
+
+        direct = convert_units(1.0, "TOE", "MMBTU")
+        routed = convert_units(convert_units(1.0, "TOE", via), via, "MMBTU")
+        assert routed == pytest.approx(direct, rel=1e-12)
+
+    def test_published_entries(self):
+        from worldenergydata.common.constants import UNIT_CONVERSIONS, EnergyUnits
+
+        toe = UNIT_CONVERSIONS[EnergyUnits.TOE]
+        assert toe[EnergyUnits.GJ] == 41.868
+        assert toe[EnergyUnits.MMBTU] == pytest.approx(41.868 / 1.055056, rel=1e-12)
+        assert toe[EnergyUnits.BTU] == pytest.approx(41.868e6 / 1.055056, rel=1e-12)
+        assert toe[EnergyUnits.MWH] == pytest.approx(41.868 / 3.6, rel=1e-12)
