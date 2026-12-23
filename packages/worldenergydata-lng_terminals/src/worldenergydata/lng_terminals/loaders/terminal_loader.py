@@ -81,7 +81,6 @@ class TerminalLoader:
             )
 
         self.logger.info("Loaded %d records from %s", len(df), self.file_path)
-        df = self._drop_alias_rows(df)
 
         # Convert DataFrame rows to LNGTerminal instances
         terminals = []
@@ -107,32 +106,61 @@ class TerminalLoader:
             failed_count,
         )
 
-        return terminals
+        return self._drop_alias_rows(terminals)
 
-    def _drop_alias_rows(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Drop seed rows that repeat a facility another row already carries.
+    def _drop_alias_rows(self, terminals: list[LNGTerminal]) -> list[LNGTerminal]:
+        """Drop parsed terminals that repeat a plant another terminal carries.
 
         PLANT_ALIASES maps a second seed ID to the cost-linked ID of the same
         plant (#2345). Loading both would count the plant's capacity twice,
-        so the alias row is dropped when its target is present, and the drop
-        is logged by ID.
+        so the alias is dropped, but only once its target has parsed: a
+        rejected target never takes a valid alias with it. IDs are compared
+        after parsing, so surrounding whitespace cannot hide a pair.
+
+        When the alias cites ``status`` and the target does not, the
+        alias's status and that citation move to the target, so a verified
+        status (Kribi's ``decommissioned``) is not lost with the row.
         """
-        if "terminal_id" not in df.columns:
-            return df
-        present = set(df["terminal_id"].dropna())
-        repeats = [
-            alias
+        by_id = {t.terminal_id: t for t in terminals}
+        repeats = {
+            alias: target
             for alias, target in PLANT_ALIASES.items()
-            if alias in present and target in present
-        ]
+            if alias in by_id and target in by_id
+        }
         if not repeats:
-            return df
+            return terminals
+        merged = {
+            target: self._carry_status(by_id[target], by_id[alias])
+            for alias, target in repeats.items()
+        }
         self.logger.warning(
             "Dropped %d seed rows that repeat another row's facility: %s",
             len(repeats),
-            ", ".join(f"{a} (same as {PLANT_ALIASES[a]})" for a in repeats),
+            ", ".join(f"{a} (same as {t})" for a, t in repeats.items()),
         )
-        return df[~df["terminal_id"].isin(repeats)].reset_index(drop=True)
+        return [
+            merged.get(t.terminal_id, t)
+            for t in terminals
+            if t.terminal_id not in repeats
+        ]
+
+    @staticmethod
+    def _carry_status(target: LNGTerminal, alias: LNGTerminal) -> LNGTerminal:
+        """Give *target* the alias's status when only the alias cites it."""
+
+        def cites_status(terminal: LNGTerminal) -> bool:
+            return any("status" in s.fields_sourced for s in terminal.sources)
+
+        if not cites_status(alias) or cites_status(target):
+            return target
+        citations = [
+            s.model_copy(update={"fields_sourced": ["status"]})
+            for s in alias.sources
+            if "status" in s.fields_sourced
+        ]
+        return target.model_copy(
+            update={"status": alias.status, "sources": [*target.sources, *citations]}
+        )
 
     def _row_to_terminal(self, row: pd.Series) -> LNGTerminal:
         """Convert a DataFrame row to an LNGTerminal instance.

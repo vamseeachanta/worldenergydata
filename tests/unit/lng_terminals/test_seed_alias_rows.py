@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import pandas as pd
+import pytest
 
 from worldenergydata.lng_terminals.analysis.capacity_analysis import CapacityAnalysis
 from worldenergydata.lng_terminals.config import DATA_DIR
@@ -63,3 +64,51 @@ def test_seed_capacity_counts_each_aliased_plant_once():
     # Before the fix: QAT 186.1 (Ras Laffan 77.1 + 77.0 + NFE 32), CMR 4.8.
     assert by_country["QAT"]["capacity_mtpa"] == 109.1
     assert by_country["CMR"]["capacity_mtpa"] == 2.4
+
+
+RAS_LAFFAN = ("ras_laffan_lng_qat", PLANT_ALIASES["ras_laffan_lng_qat"])
+
+
+def _seed_rows(tmp_path, ids, **changes):
+    """Write the seed rows for *ids*, in that order, with per-ID edits."""
+    seed = pd.read_csv(SEED)
+    rows = seed.set_index("terminal_id").loc[list(ids)].reset_index()
+    for tid, update in changes.items():
+        for column, value in update.items():
+            rows.loc[rows["terminal_id"] == tid, column] = value
+    path = tmp_path / "pair.csv"
+    rows.to_csv(path, index=False)
+    return path
+
+
+@pytest.mark.parametrize("order", [RAS_LAFFAN, RAS_LAFFAN[::-1]])
+def test_invalid_target_does_not_remove_its_valid_alias(tmp_path, order):
+    alias, target = RAS_LAFFAN
+    path = _seed_rows(tmp_path, order, **{target: {"status": "invalid"}})
+    terminals = TerminalLoader(path).load()
+    assert [(t.terminal_id, t.capacity_mtpa) for t in terminals] == [(alias, 77.0)]
+
+
+@pytest.mark.parametrize("order", [RAS_LAFFAN, RAS_LAFFAN[::-1]])
+def test_whitespace_alias_id_is_still_dropped(tmp_path, order):
+    alias, target = RAS_LAFFAN
+    path = _seed_rows(tmp_path, order, **{alias: {"terminal_id": f" {alias} "}})
+    terminals = TerminalLoader(path).load()
+    assert [t.terminal_id for t in terminals] == [target]
+    # 77.1 once, not 77.1 + 77.0 = 154.1.
+    assert CapacityAnalysis(terminals).by_country()["QAT"]["capacity_mtpa"] == 77.1
+
+
+def test_kribi_keeps_its_verified_decommissioned_status():
+    by_id = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
+    kribi = by_id[PLANT_ALIASES["kribi_flng_cmr"]]
+    assert kribi.capacity_mtpa == 2.4
+    assert kribi.status.value == "decommissioned"
+    status_sources = [s for s in kribi.sources if "status" in s.fields_sourced]
+    assert [str(s.source_url) for s in status_sources] == [
+        "https://www.sec.gov/Archives/edgar/data/1207179/000117184326007544/exh_991.htm"
+    ]
+    cmr = [t for t in by_id.values() if t.country == "CMR"]
+    by_status = CapacityAnalysis(cmr).by_status()
+    assert "operational" not in by_status
+    assert by_status["decommissioned"] == {"count": 1, "capacity_mtpa": 2.4}
