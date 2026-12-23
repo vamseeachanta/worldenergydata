@@ -85,9 +85,7 @@ def _with_leases():
 
 def _with_a_garbage_row():
     rows = _with_leases()
-    rows.append(
-        dict(rows[0], production_date="2023-01Tgarbage", oil_production="75")
-    )
+    rows.append(dict(rows[0], production_date="2023-01Tgarbage", oil_production="75"))
     return rows
 
 
@@ -100,8 +98,16 @@ def test_validator_refuses_a_malformed_month(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["2023-01", "1900-01", "2023-12", "2023-01-15", "2023-01-15T10:30:00",
-     "01/15/2023", "20230115", "01-15-2023"],
+    [
+        "2023-01",
+        "1900-01",
+        "2023-12",
+        "2023-01-15",
+        "2023-01-15T10:30:00",
+        "01/15/2023",
+        "20230115",
+        "01-15-2023",
+    ],
 )
 def test_validator_still_accepts_months_and_full_dates(value):
     assert TexasDataValidator().validate_date_range(value, min_year=1900) == (
