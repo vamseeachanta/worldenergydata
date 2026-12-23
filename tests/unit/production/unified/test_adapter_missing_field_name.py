@@ -50,9 +50,7 @@ CASES = [
 def test_missing_field_name_is_not_a_field(adapter_cls, column, named, caplog):
     adapter = adapter_cls(loader=_Loader(column))
 
-    rows = adapter._loader_to_standard_columns(
-        adapter.loader.load_all_production()
-    )
+    rows = adapter._loader_to_standard_columns(adapter.loader.load_all_production())
 
     # Every row is kept, so the total is unchanged: 100 + 10 + 20 + 30.
     assert len(rows) == 4
