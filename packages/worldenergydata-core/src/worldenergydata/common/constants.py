@@ -82,6 +82,9 @@ BOE_BTU = 5.8e6
 #: Gigajoules per million Btu (International Table Btu, 1055.056 J): NIST SP 811, B.8.
 _GJ_PER_MMBTU = 1.055056
 
+#: Tonne of oil equivalent, GJ: 10^7 kcal (IT) = 41.868 GJ, the IEA definition.
+_TOE_GJ = 41.868
+
 _MCF_TO_MMBTU = GAS_HEAT_CONTENT_BTU_PER_CF / 1000.0
 
 #: BOE per thousand cubic feet of gas, 0.17862 (1 BOE is 5.598 MCF).
@@ -217,11 +220,13 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
     # TOE (Tonne of Oil Equivalent) conversions
     EnergyUnits.TOE: {
         EnergyUnits.TOE: 1.0,
-        EnergyUnits.BOE: 7.33,  # ~7.33 barrels per tonne of oil
-        EnergyUnits.GJ: 41.868,
-        EnergyUnits.MMBTU: 39.68,
-        EnergyUnits.BTU: 3.968e7,
-        EnergyUnits.MWH: 11.63,
+        # 7.33 is barrels per tonne of crude (a density), not boe per toe; on the
+        # 5.8 MMBtu boe the energy route gives 6.842 (#2502).
+        EnergyUnits.BOE: _TOE_GJ / _GJ_PER_MMBTU / (BOE_BTU / 1e6),
+        EnergyUnits.GJ: _TOE_GJ,
+        EnergyUnits.MMBTU: _TOE_GJ / _GJ_PER_MMBTU,
+        EnergyUnits.BTU: _TOE_GJ / _GJ_PER_MMBTU * 1e6,
+        EnergyUnits.MWH: _TOE_GJ / 3.6,
     },
     # Mass conversions
     EnergyUnits.TONNE: {
