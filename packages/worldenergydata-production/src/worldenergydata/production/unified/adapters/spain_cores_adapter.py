@@ -87,9 +87,13 @@ class SpainCoresAdapter(AbstractProductionAdapter):
             has_key = names.notna() & (names != "")
             has_key &= frame["year"].notna() & frame["month"].notna()
             has_key = has_key.fillna(False).astype(bool)
-            keyed.append(frame.loc[has_key])
+            # Check and join on the stripped names, the ones the output shows:
+            # "Ayoluengo " is the same field as "Ayoluengo".
+            frame_keyed = frame.loc[has_key].copy()
+            frame_keyed["field_name"] = names.loc[has_key].astype(object)
+            keyed.append(frame_keyed)
             unkeyed.append(frame.loc[~has_key])
-            repeated = frame.loc[has_key].duplicated(keys, keep=False)
+            repeated = frame_keyed.duplicated(keys, keep=False)
             if repeated.any():
                 raise ValueError(
                     f"{int(repeated.sum())} rows share a field name, year and "
