@@ -414,3 +414,25 @@ def test_scope_cannot_claim_validated_benchmarks(observation):
     observation["validated_benchmark_count"] = 1
     with pytest.raises(ValueError, match="benchmark"):
         scope.validate_document(observation)
+
+
+def test_checked_in_interface_lines_point_at_declarations():
+    """Recorded line numbers must name each symbol's declaration in the source.
+
+    The digest check catches any edit to an interface file; this catches the
+    lines going stale when the digest is refreshed without moving them.
+    """
+    root = SCRIPT.parents[2]
+    document = json.loads(
+        (root / "docs/research/metocean-adapter-scope.json").read_text(encoding="utf-8")
+    )
+    for interface in document["local_interfaces"]:
+        lines = (root / interface["path"]).read_text(encoding="utf-8").splitlines()
+        for signature in interface["signatures"]:
+            name = signature["symbol"].rsplit(".", 1)[-1]
+            line = lines[signature["line"] - 1].lstrip()
+            assert line.startswith((f"def {name}(", f"class {name}")), (
+                interface["path"],
+                signature["symbol"],
+                signature["line"],
+            )
