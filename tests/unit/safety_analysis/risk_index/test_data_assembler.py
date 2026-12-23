@@ -924,7 +924,7 @@ class TestComplianceMetrics:
         [
             np.timedelta64(1, "ns"),
             np.timedelta64(1, "D"),
-            np.timedelta64("NaT"),
+            np.timedelta64("NaT", "ns"),
             np.datetime64(1, "ns"),
         ],
         ids=["timedelta-ns", "timedelta-D", "timedelta-NaT", "datetime-ns"],
