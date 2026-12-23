@@ -8,6 +8,7 @@ and is responsible for returning a normalised DataFrame that conforms to
 from __future__ import annotations
 
 import datetime
+import decimal
 import logging
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_missing(value: object) -> bool:
-    """True for None, NaN, NaT and pd.NA; False for any list-like value."""
+    """True for None, NaN, NaT and pd.NA. Call only on scalar, non-refused cells."""
     try:
         return bool(pd.isna(value))
     except (TypeError, ValueError):
@@ -29,14 +30,30 @@ def _is_missing(value: object) -> bool:
 
 
 def _not_a_volume(value: object) -> bool:
-    """Values pandas would read as a number that is not the volume given."""
+    """Values pandas would read as a number that is not the volume given.
+
+    Checked before missingness, so a missing-looking value cannot cancel it:
+    ``isna([None])`` and ``isna(complex(5, nan))`` are true, and with the
+    pandas option ``mode.use_inf_as_na`` so is ``isna(inf)``.
+    """
+    if not pd.api.types.is_scalar(value):
+        # Arrays (even 0-d), lists and dicts: np.array(True) read as 1.
+        return True
     if isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
         return True
     if isinstance(
         value, (datetime.date, datetime.timedelta, np.datetime64, np.timedelta64)
     ):
+        return not _is_missing(value)  # NaT is a missing marker, not a date
+    if isinstance(value, (float, np.floating)) and np.isinf(value):
         return True
-    return isinstance(value, str) and "\x00" in value
+    if isinstance(value, decimal.Decimal) and value.is_infinite():
+        return True
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, bytes):  # np.bytes_ is a bytes subclass
+        return b"\x00" in value
+    return False
 
 
 class AbstractProductionAdapter(ABC):
@@ -112,18 +129,23 @@ class AbstractProductionAdapter(ABC):
         without a message (#2511). A boolean is refused too: it would read
         as 1 or 0. So are dates, durations and complex numbers (pandas turns
         them into integers or drops the imaginary part), text with an embedded
-        NUL (the parser stops at it, so "1.2\\x00xyz" read as 1.2) and
-        infinity.
+        NUL, as str or bytes (the parser stops at it, so "1.2\\x00xyz" read
+        as 1.2), infinity, and any cell that is not a scalar (an array or a
+        list). Real NaN, NaT, None and pd.NA stay missing.
         """
         # Work cell by cell on object values: ``Series.map`` re-infers the
         # dtype, so a column of only ``NaT`` became datetime64 and
         # ``pd.to_numeric`` turned NaT into -2**63 (#2627 after-merge read).
         cells = [v.strip() if isinstance(v, str) else v for v in values.astype(object)]
+        # Refusal first: a refused cell is never treated as missing.
+        refused = np.array([_not_a_volume(v) for v in cells], dtype=bool)
         blank = np.array(
-            [(isinstance(v, str) and not v) or _is_missing(v) for v in cells],
+            [
+                not r and ((isinstance(v, str) and not v) or _is_missing(v))
+                for v, r in zip(cells, refused)
+            ],
             dtype=bool,
         )
-        refused = np.array([_not_a_volume(v) for v in cells], dtype=bool) & ~blank
         readable = pd.Series(
             [np.nan if b or r else v for v, b, r in zip(cells, blank, refused)],
             index=values.index,
