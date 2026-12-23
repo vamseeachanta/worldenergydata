@@ -45,7 +45,7 @@ Test files in a folder run the folder's offline checks.
 
 | Folder | Safety Class | Files |
 |--------|-------------|-------|
-| `bsee/completions_by_depth/` | `data-required` | `comp_charts.py`, `comp_yearly.py`, `count_completions.py`, `plot_charts.py` |
+| `bsee/completions_by_depth/` | `data-required` | `appendix_evidence.py` (reads only the committed `output/` tables), `comp_charts.py`, `comp_yearly.py`, `count_completions.py`, `plot_charts.py` |
 | `bsee/exploration_leasing/` | `data-required` | `bore_basis.py`, `bound_check.py`, `derive.py`, `lease_analysis.py`, `lease_basis.py`, `lease_charts.py`, `lease_panels.py`, `lease_trends.py`, `lease_yearly.py`, `oil_basis.py`, `retained_yearly.py`, `source_inputs.py` |
 | `bsee/hse_defence_layers/` | `data-required` | `article.py`, `build.py` (13 BSEE incident workbooks and the report PDFs, passed by path) |
 | `bsee/hse_incident_review/` | `data-required` | `article.py`, `build.py`, `r21/build_r21.py`, `r21/charts.py`, `r21/fig2.py`, `r21/tables.py`, `r21/test_r21.py`, `r22/build_r22.py`, `r22/charts.py`, `r22/fig2_split.py`, `r22/test_r22.py` |
