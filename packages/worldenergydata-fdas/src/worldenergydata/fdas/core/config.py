@@ -96,6 +96,9 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         .replace(" ", "")
         .replace("-", "")
         .replace("_", "")
+        # Strip again: removing separators can expose whitespace they
+        # shielded ("-\tField-A"), and a key must normalize to itself.
+        .strip()
     )
 
     # Map common variants
@@ -291,6 +294,27 @@ class AssumptionsManager:
         df = pd.DataFrame(assumptions_dict)
         return cls(df)
 
+    def _lookup_mask(self, system: str) -> np.ndarray:
+        """Rows get() and get_all_for_system() read for a normalized system.
+
+        Rows keyed ``system`` come first, then the "default" rows. Within a
+        key a supplied name wins over an "unknown" made from a missing name,
+        so a missing row can never hide a supplied "unknown" row (#2647).
+        A missing-only table still reads as "unknown". Positional (a NumPy
+        array), so duplicate index labels cannot misalign it.
+        """
+        keys = self.assumptions["DEV_SYSTEM"]
+        supplied = np.array(
+            [not isinstance(key, _UnsuppliedName) for key in keys], dtype=bool
+        )
+        for wanted in (system, "default"):
+            mask = (keys == wanted).to_numpy(dtype=bool)
+            if (mask & supplied).any():
+                return mask & supplied
+            if mask.any():
+                return mask
+        return np.zeros(len(keys), dtype=bool)
+
     def get(self, system_name: str, parameter: str, default: Any = _REQUIRED) -> float:
         """
         Get assumption value for development system and parameter.
@@ -324,12 +348,8 @@ class AssumptionsManager:
 
         # Try direct match first
         if param_upper in self.assumptions.columns:
-            # Try exact system match
-            mask = self.assumptions["DEV_SYSTEM"] == system
-
-            # Fallback to default system if not found
-            if not mask.any():
-                mask = self.assumptions["DEV_SYSTEM"] == "default"
+            # Exact system match, else the "default" row; supplied names first
+            mask = self._lookup_mask(system)
 
             # Return value if found
             if mask.any():
@@ -346,10 +366,7 @@ class AssumptionsManager:
             param_upper.replace("$/", "$_"),
         ]:
             if alt_param in self.assumptions.columns:
-                mask = self.assumptions["DEV_SYSTEM"] == system
-                if not mask.any():
-                    mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+                mask = self._lookup_mask(system)
                 if mask.any():
                     value = _blank_to_nan(self.assumptions.loc[mask, alt_param].iloc[0])
                     return (
@@ -381,11 +398,7 @@ class AssumptionsManager:
             Dictionary of parameter name -> value
         """
         system = normalize_dev_system(system_name)
-        mask = self.assumptions["DEV_SYSTEM"] == system
-
-        if not mask.any():
-            mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+        mask = self._lookup_mask(system)
         if not mask.any():
             return {}
 
