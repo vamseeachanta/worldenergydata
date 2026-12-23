@@ -462,9 +462,9 @@ def test_checked_in_interface_lines_point_at_declarations():
     lines going stale when the digest is refreshed without moving them.
     """
     for interface, source in checked_in_interfaces():
-        assert stale_interface_lines(source, interface["signatures"]) == [], (
-            interface["path"]
-        )
+        assert stale_interface_lines(source, interface["signatures"]) == [], interface[
+            "path"
+        ]
 
 
 def base_client_fetch_result():
@@ -482,7 +482,13 @@ def test_interface_line_check_rejects_a_class_name_prefix():
     lines = source.splitlines(keepends=True)
     decorator = recorded - 2  # zero-based index of the @dataclass line
     assert lines[decorator].strip() == "@dataclass"
-    inserted = ["@dataclass\n", "class FetchResultMetadata:\n", "    pass\n", "\n", "\n"]
+    inserted = [
+        "@dataclass\n",
+        "class FetchResultMetadata:\n",
+        "    pass\n",
+        "\n",
+        "\n",
+    ]
     mutated = "".join(lines[:decorator] + inserted + lines[decorator:])
     moved = [
         dict(s, line=s["line"] + (0 if s["symbol"] == "FetchResult" else len(inserted)))
@@ -501,7 +507,9 @@ def test_interface_line_check_rejects_a_negative_line():
     changed = [
         dict(s, line=wrapped) if s["symbol"] == "FetchResult" else s for s in signatures
     ]
-    assert stale_interface_lines(source, changed) == [("FetchResult", wrapped, recorded)]
+    assert stale_interface_lines(source, changed) == [
+        ("FetchResult", wrapped, recorded)
+    ]
 
 
 def test_interface_line_check_rejects_a_missing_symbol_with_a_null_line():
