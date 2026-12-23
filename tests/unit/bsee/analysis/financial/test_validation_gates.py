@@ -1,10 +1,11 @@
 """The financial pipeline stops on failed input validation (refs #1873).
 
 ``DataValidator.validate_production_data`` returns ``(is_valid, errors)``.
-The analyzer tested the tuple itself, which is always truthy, so negative or
-missing production reached the cash-flow calculation. The results check it
-called afterwards did not exist, so every run ended as a failure after the
-work was done. All values below are synthetic.
+The analyzer tested the tuple itself, which is always truthy, so a run that
+got past loading passed negative or missing production on to the
+calculation. On main the production loader itself failed (APIData has no
+production reader), so no real run got that far; the tests below that read
+files go through the real loader. All values below are synthetic.
 
 Expected counts are by inspection of each input list: [10, -5] has one
 negative, [10, None] and [10, NaN] one missing value each, ["12", "n/a"] one
@@ -100,24 +101,27 @@ def test_missing_numeric_metadata_is_not_missing_production():
     assert validate_production_data(frame) == (True, [])
 
 
-def test_wide_table_checks_every_well_column_whatever_its_dtype():
-    frame = pd.DataFrame(
-        {
-            "YearMonth": pd.to_datetime(["2024-01-01", "2024-02-01"]),
-            "WELL_A": [1.0, 2.0],
-            "WELL_B": pd.array(["3", None], dtype="object"),
-        }
-    )
-    valid, errors = validate_production_data(frame)
-    assert valid is False
-    assert errors == ["Column 'WELL_B' contains 1 missing production values"]
+NO_OIL = (
+    "No oil volume column (OIL_BBL or MON_O_PROD_VOL); "
+    "gas or water volumes are not oil"
+)
 
 
-def test_table_without_a_volume_column_is_refused():
-    frame = pd.DataFrame(
-        {"YearMonth": pd.to_datetime(["2024-01-01"]), "LEASE_NUM": ["G00001"]}
-    )
-    assert validate_production_data(frame) == (False, ["No production volume column"])
+@pytest.mark.parametrize(
+    "columns",
+    [
+        {"LEASE_NUM": ["G00001"]},
+        # r3 review: an API number was summed as 608,124,003,300 bbl of oil.
+        {"LEASE_NUM": ["G00001"], "API": ["608124003300"]},
+        {"LEASE_NUM": ["G00001"], "API12": ["608124003300"]},
+        # A wide table (one column per well) is not read any more.
+        {"WELL_A": [10.0], "WELL_B": [20.0]},
+        {"GAS_MCF": [10.0]},
+    ],
+)
+def test_table_without_an_oil_column_is_refused(columns):
+    frame = pd.DataFrame({"YearMonth": pd.to_datetime(["2024-01-01"]), **columns})
+    assert validate_production_data(frame) == (False, [NO_OIL])
 
 
 @pytest.mark.parametrize("volume", [float("inf"), float("-inf"), "inf"])
@@ -459,3 +463,252 @@ def test_summary_and_warning_for_an_npv_that_is_not_a_number(
         analyzer_module.NO_DRILLING_WARNING,
         "Development A has no finite NPV",
     ]
+
+
+# --- r3 review points: real loader, identifiers, development filter, workbook,
+# --- validate-only requirements and the written workbook ---
+
+
+def _write_production(directory, rows):
+    path = directory / "production_2024.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def test_real_loader_reads_a_one_row_file(pipeline):
+    # r3 point 1: no loader patch; the configured input holds one CSV row.
+    _write_production(
+        pipeline.data_loader.data_path,
+        {
+            "YearMonth": ["2024-01-01"],
+            "API_WELL_NUMBER": ["608124003300"],
+            "LEASE_NUM": ["1"],
+            "OIL_BBL": [10],
+        },
+    )
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    metrics = result.development_results["All_Leases"]["metrics"]
+    assert metrics["total_oil_bbls"] == pytest.approx(10.0)
+    assert metrics["npv"] == pytest.approx(496.25)
+
+
+def test_real_loader_keeps_unreadable_text_for_validation(pipeline):
+    _write_production(
+        pipeline.data_loader.data_path,
+        {"YearMonth": ["2024-01-01", "2024-01-01"], "OIL_BBL": ["10", "n/a"]},
+    )
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert "Column 'OIL_BBL' contains 1 production values that are not numbers" in (
+        result.error_message
+    )
+
+
+def test_real_loader_without_a_production_file_fails(pipeline):
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert result.error_message.startswith("no production file in ")
+
+
+def test_identifier_is_not_oil(pipeline, monkeypatch):
+    # r3 point 2: January, lease and API only; no volume was supplied.
+    frame = pd.DataFrame(
+        {
+            "YearMonth": pd.to_datetime(["2024-01-01"]),
+            "LEASE_NUM": ["G00001"],
+            "API": ["608124003300"],
+        }
+    )
+    monkeypatch.setattr(
+        pipeline.data_loader, "load_production_data", lambda dev_name=None: frame
+    )
+    assert pipeline.validator.validate_production_data(frame) == (False, [NO_OIL])
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert result.error_message == f"Production data validation failed: {NO_OIL}"
+
+
+def _two_developments():
+    frame = _oil(["2024-01-01", "2024-01-01"], [10.0, 20.0])
+    frame["API_WELL_NUMBER"] = ["608124003300", "608124003400"]
+    frame["DEV_NAME"] = ["A", "B"]
+    return frame
+
+
+def test_only_the_requested_development_is_evaluated(pipeline, monkeypatch):
+    # r3 point 3: A alone is 10 bbl, 10 x 75 x 0.875 - 10 x 16 = 496.25 USD;
+    # A and B together were 30 bbl and 1,488.75 USD.
+    monkeypatch.setattr(pipeline, "load_data", lambda: (_two_developments(), None))
+    pipeline.config.developments = ["a"]
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    assert list(result.development_results) == ["a"]
+    assert result.metrics_summary["total_oil_bbls"] == pytest.approx(10.0)
+    assert result.metrics_summary["total_npv"] == pytest.approx(496.25)
+
+
+@pytest.mark.parametrize(
+    "requested, message",
+    [
+        (["C"], "no production for requested developments: C"),
+        (["A", "C"], "no production for requested developments: C"),
+    ],
+)
+def test_a_requested_development_without_production_fails(
+    pipeline, monkeypatch, requested, message
+):
+    monkeypatch.setattr(pipeline, "load_data", lambda: (_two_developments(), None))
+    pipeline.config.developments = requested
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert result.error_message == message
+
+
+def _workbook(path, **columns):
+    frame = pd.DataFrame(
+        {
+            "YearMonth": ["2023-12-01"] * len(next(iter(columns.values()))),
+            "API_WELL_NUMBER": "608124003300",
+            **columns,
+        }
+    )
+    frame.to_excel(path, index=False)
+    return str(path)
+
+
+@pytest.fixture
+def jan_feb(pipeline, monkeypatch):
+    production = _oil(["2024-01-01", "2024-02-01"], [10.0, 20.0])
+    monkeypatch.setattr(
+        pipeline.data_loader, "load_production_data", lambda dev_name=None: production
+    )
+    return pipeline
+
+
+def test_unusable_drilling_workbook_is_refused(jan_feb, tmp_path):
+    # r3 point 4: COMP_DAYS without DRILL_DAYS gave $0 CAPEX and no warning;
+    # the known completion alone is 1 x 250,000 USD.
+    jan_feb.config.drilling_path = _workbook(tmp_path / "dc.xlsx", COMP_DAYS=[1])
+    result = jan_feb.run_analysis()
+    assert result.success is False
+    assert result.error_message.endswith(
+        "has no sheet with a well, a month, DRILL_DAYS and COMP_DAYS"
+    )
+
+
+def test_unreadable_drilling_text_in_a_workbook_is_refused(jan_feb, tmp_path):
+    jan_feb.config.drilling_path = _workbook(
+        tmp_path / "dc.xlsx", DRILL_DAYS=[2, "n/a"], COMP_DAYS=[1, 1]
+    )
+    result = jan_feb.run_analysis()
+    assert result.success is False
+    assert result.error_message == (
+        "Drilling data validation failed: DRILL_DAYS contains 1 values that are "
+        "not numbers"
+    )
+
+
+def test_a_blank_drilling_day_leaves_capex_unknown(jan_feb, tmp_path):
+    # The blank passes validation, but 2 + unknown is unknown, not 2: the
+    # run had 4 x 250,000 = 1,000,000 USD CAPEX and NPV -648,530.82 USD.
+    jan_feb.config.drilling_path = _workbook(
+        tmp_path / "dc.xlsx", DRILL_DAYS=[2, None], COMP_DAYS=[1, 1]
+    )
+    result = jan_feb.run_analysis()
+    assert result.success is False
+    assert result.error_message.startswith("No development was evaluated: All_Leases")
+    assert "not established" in result.error_message
+
+
+def test_a_complete_drilling_workbook_still_counts(jan_feb, tmp_path):
+    # December 2023: (2 + 1) x 250,000 = 750,000 USD; NPV -486,030.82 USD.
+    jan_feb.config.drilling_path = _workbook(
+        tmp_path / "dc.xlsx", DRILL_DAYS=[2], COMP_DAYS=[1]
+    )
+    result = jan_feb.run_analysis()
+    assert result.success is True, result.error_message
+    metrics = result.development_results["All_Leases"]["metrics"]
+    assert metrics["total_capex"] == pytest.approx(750_000.0)
+    assert metrics["npv"] == pytest.approx(-486_030.82, abs=0.01)
+
+
+def _january(**change):
+    frame = pd.DataFrame(
+        {"YearMonth": pd.to_datetime(["2024-01-01"]), "OIL_BBL": [10.0]}
+    )
+    for name, value in change.items():
+        frame[name] = value
+    return frame
+
+
+@pytest.mark.parametrize(
+    "frame, message",
+    [
+        (_january().iloc[0:0], "No production rows"),
+        (_january(YearMonth=pd.NaT), "YearMonth is missing or not a date at 1 rows"),
+        (_january().drop(columns="OIL_BBL").assign(GAS_MCF=10.0), NO_OIL),
+    ],
+)
+def test_cli_validate_refuses_what_the_analysis_cannot_use(
+    monkeypatch, recorder, frame, message
+):
+    # r3 point 5: each returned 0 although the analysis failed.
+    _mock_load(monkeypatch, frame, None)
+    assert cli_interface.main(VALIDATE_ONLY) == 1
+    assert f"   {message}" in recorder.lines("error")
+
+
+def test_cli_validate_accepts_a_measured_zero(monkeypatch, recorder):
+    _mock_load(monkeypatch, _january(OIL_BBL=0.0), None)
+    assert cli_interface.main(VALIDATE_ONLY) == 0
+
+
+@pytest.fixture
+def writer(tmp_path, monkeypatch):
+    """The real analyzer and the real report writer."""
+    config = analyzer_module.AnalysisConfig(
+        input_path=str(tmp_path), output_path=str(tmp_path)
+    )
+    return analyzer_module.FinancialAnalyzer(config)
+
+
+def _summary_row(path):
+    from openpyxl import load_workbook
+
+    sheet = load_workbook(path)["Executive Summary (V20)"]
+    header = [cell.value for cell in sheet[1]]
+    return dict(zip(header, [cell.value for cell in sheet[2]]))
+
+
+def test_workbook_labels_the_npv_with_the_configured_rate(writer, monkeypatch):
+    # r3 point 6: at 20 %/yr, 496.25 + 992.5 / 1.2 ** (1 / 12) = 1,473.78 USD
+    # was written under "NPV10 afterTax" (at 10 % it would be 1,480.90 USD).
+    writer.config.discount_rate = 0.20
+    writer._init_economics()
+    production = _oil(["2024-01-01", "2024-02-01"], [10.0, 20.0])
+    monkeypatch.setattr(writer, "load_data", lambda: (production, None))
+    result = writer.run_analysis()
+    assert result.success is True, result.error_message
+    row = _summary_row(result.output_file)
+    assert "NPV10 afterTax" not in row
+    assert row["NPV20 afterTax"] == pytest.approx(496.25 + 992.5 / 1.2 ** (1 / 12))
+    assert row["NPV20 afterTax"] == pytest.approx(1473.78, abs=0.01)
+
+
+@pytest.mark.parametrize("npv", [pd.NA, "1.0", float("inf"), None])
+def test_workbook_and_summary_agree_on_an_npv_that_is_not_a_number(
+    writer, monkeypatch, npv
+):
+    monkeypatch.setattr(
+        writer, "load_data", lambda: (_oil(["2024-01-01"], [10.0]), None)
+    )
+    monkeypatch.setattr(
+        writer,
+        "process_developments",
+        lambda production, drilling: {"A": {"metrics": {"npv": npv}}},
+    )
+    result = writer.run_analysis()
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["not_evaluated"]["total_npv"] == ["A"]
+    assert _summary_row(result.output_file)["NPV10 afterTax"] == "not evaluated"

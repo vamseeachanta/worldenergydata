@@ -125,6 +125,44 @@ def validate_date_columns(df: pd.DataFrame, date_cols: List[str]) -> pd.DataFram
     return result
 
 
+PRODUCTION_FILE_PATTERNS = ("*production*.csv", "*production*.xlsx")
+
+
+def read_production_tables(path: Path) -> pd.DataFrame:
+    """Read production tables from a file or from the files in a directory.
+
+    Text cells are kept as text (keep_default_na=False), so validation can
+    tell an unreadable volume from a blank one. A month column named
+    PRODUCTION_DATE is renamed YearMonth.
+    """
+    if path.is_file():
+        files = [path]
+    else:
+        files = sorted(
+            {f for pattern in PRODUCTION_FILE_PATTERNS for f in path.glob(pattern)}
+        )
+    if not files:
+        raise FileNotFoundError(
+            f"no production file in {path} (expected "
+            + " or ".join(PRODUCTION_FILE_PATTERNS)
+            + ")"
+        )
+    frames = []
+    for file in files:
+        if file.suffix.lower() == ".csv":
+            frame = pd.read_csv(file, keep_default_na=False)
+        else:
+            frame = pd.read_excel(file, keep_default_na=False)
+        frame = std_columns(frame)
+        if "YearMonth" not in frame.columns and "PRODUCTION_DATE" in frame.columns:
+            frame = frame.rename(columns={"PRODUCTION_DATE": "YearMonth"})
+        frames.append(frame)
+    production = pd.concat(frames, ignore_index=True)
+    if "LEASE_NUM" in production.columns:
+        production["LEASE_NUM"] = production["LEASE_NUM"].map(normalize_lease_number)
+    return production
+
+
 class SMEDataLoader:
     """
     SME-specific data loader that uses HierarchicalDataLoader from comprehensive reports
@@ -180,14 +218,19 @@ class SMEDataLoader:
         """
         Load production data for a development
 
+        Reads every ``*production*.csv`` and ``*production*.xlsx`` file in the
+        configured input directory (or the one file it names), one row per
+        well and month with YearMonth and OIL_BBL or MON_O_PROD_VOL.
+
         Args:
             dev_name: Development name to filter
 
         Returns:
             DataFrame with production data
         """
-        # Use the API data fetcher to get production data
-        prod_data = self.api_data_fetcher.get_production_data()
+        # APIData has no production reader (issue #1873); read the tables in
+        # the configured input instead.
+        prod_data = read_production_tables(Path(self.data_path))
 
         if dev_name:
             # Filter by development if specified
@@ -213,7 +256,9 @@ class SMEDataLoader:
         totals_frames = []
 
         for sheet in xls.sheet_names:
-            df = std_columns(xls.parse(sheet))
+            # keep_default_na=False: text such as "n/a" stays text, so that
+            # validation refuses it instead of reading it as a blank day.
+            df = std_columns(xls.parse(sheet, keep_default_na=False))
             if df.empty:
                 continue
 

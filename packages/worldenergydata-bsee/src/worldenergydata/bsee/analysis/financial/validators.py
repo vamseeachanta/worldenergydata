@@ -150,41 +150,20 @@ PRODUCTION_VOLUME_COLUMNS = (
     "WTR_STB",
 )
 
-# Identifier, date and other non-volume fields of a production table. In a
-# wide table (one column per well, no named volume column) every other
-# column is a volume.
-PRODUCTION_METADATA_COLUMNS = frozenset(
-    {
-        "YearMonth",
-        "PRODUCTION_DATE",
-        "FIRST_PROD_DATE",
-        "LEASE_NUM",
-        "LEASE_NUMBER",
-        "API_WELL_NUMBER",
-        "WELL_NAME",
-        "COMPLETION_NAME",
-        "DEVELOPMENT",
-        "DAYS_ON_PROD",
-        "PRODUCT_CODE",
-        "WELL_STAT_CD",
-        "AREA_CODE_BLOCK_NUM",
-        "OPERATOR_NUM",
-        "SORT_NAME",
-        "BOEM_FIELD",
-        "INJECTION_VOLUME",
-        "PROD_INTERVAL_CD",
-        "UNIT_AGT_NUMBER",
-        "UNIT_ALOC_SUFFIX",
-    }
-)
+# Oil volume columns, in order of preference: the financial loader's
+# monthly barrels, then the BSEE OGOR monthly oil volume. The oil analysis
+# needs one of them; there is no wide (one column per well) layout.
+OIL_VOLUME_COLUMNS = ("OIL_BBL", "MON_O_PROD_VOL")
 
 
 def production_volume_columns(df: pd.DataFrame) -> List[str]:
-    """Return the production volume columns of a long or wide table."""
-    named = [col for col in PRODUCTION_VOLUME_COLUMNS if col in df.columns]
-    if named:
-        return named
-    return [col for col in df.columns if col not in PRODUCTION_METADATA_COLUMNS]
+    """Return the named production volume columns of a table."""
+    return [col for col in PRODUCTION_VOLUME_COLUMNS if col in df.columns]
+
+
+def oil_volume_column(df: pd.DataFrame) -> Optional[str]:
+    """Return the oil volume column the analysis uses, or None."""
+    return next((col for col in OIL_VOLUME_COLUMNS if col in df.columns), None)
 
 
 def _is_blank(value: Any) -> bool:
@@ -240,16 +219,29 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         errors.append("Missing required column: YearMonth")
         return False, errors
 
+    # The oil analysis needs at least one row, a month on every row and an
+    # oil volume column; validate-only and the analysis share these checks
+    # (issue #1873). A measured zero is a valid volume.
+    if df.empty:
+        errors.append("No production rows")
+    months = pd.to_datetime(df["YearMonth"], errors="coerce")
+    if months.isna().any():
+        errors.append(
+            f"YearMonth is missing or not a date at {int(months.isna().sum())} rows"
+        )
+    if oil_volume_column(df) is None:
+        errors.append(
+            f"No oil volume column ({' or '.join(OIL_VOLUME_COLUMNS)}); "
+            "gas or water volumes are not oil"
+        )
+
     # Volume columns come from the schema, not the dtype: an object column of
     # volumes read as text must be checked too, and a numeric metadata field
-    # is not production (issue #1873). Every volume must be present, readable
-    # and not negative. A comparison with a missing value is missing, and
-    # any() skips it, so missing and unreadable volumes are counted apart.
+    # is not production. Every volume must be present, readable and not
+    # negative. A comparison with a missing value is missing, and any()
+    # skips it, so missing and unreadable volumes are counted apart.
     # Infinity is neither missing nor negative, so it is counted on its own.
-    # A table with no volume column at all holds no production.
     volume_columns = production_volume_columns(df)
-    if not volume_columns:
-        errors.append("No production volume column")
     for col in volume_columns:
         values, blank, unreadable = _parse_numbers(df[col])
         infinite = np.isinf(values)
@@ -269,13 +261,6 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
             )
         if (values.lt(0) & ~infinite).any():
             errors.append(f"Column '{col}' contains negative production values")
-
-    # Check date validity
-    if not pd.api.types.is_datetime64_any_dtype(df["YearMonth"]):
-        try:
-            df["YearMonth"] = pd.to_datetime(df["YearMonth"])
-        except Exception:
-            errors.append("YearMonth column contains invalid dates")
 
     return len(errors) == 0, errors
 

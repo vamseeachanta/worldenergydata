@@ -29,15 +29,12 @@ from .drilling_completion import DrillingCompletionProcessor
 from .lease_grouper import LeaseGrouper
 from .report_generator import ReportGenerator
 from .validators import (
-    PRODUCTION_VOLUME_COLUMNS,
+    OIL_VOLUME_COLUMNS,
     DataValidator,
     is_finite_number,
-    production_volume_columns,
+    oil_volume_column,
 )
 
-# Oil volume columns of a long production table, in order of preference
-# (financial loader barrels, then BSEE OGOR monthly oil volume).
-OIL_VOLUME_COLUMNS = ("OIL_BBL", "MON_O_PROD_VOL")
 WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
 NO_DRILLING_WARNING = (
     "No drilling and completion data: drilling and completion CAPEX not included"
@@ -279,6 +276,13 @@ class FinancialAnalyzer:
             monthly, _totals = self.data_loader.load_drilling_completion_data(
                 self.config.drilling_path
             )
+            # A configured workbook that yields no monthly days would drop its
+            # CAPEX without a warning; refuse it (issue #1873).
+            if monthly is None or monthly.empty:
+                raise ValueError(
+                    f"drilling workbook {self.config.drilling_path} has no sheet "
+                    "with a well, a month, DRILL_DAYS and COMP_DAYS"
+                )
             drilling_data = self._within_period(monthly)
 
         logger.info(
@@ -318,10 +322,28 @@ class FinancialAnalyzer:
 
         # Group leases by development
         if self.config.developments:
-            # Use specified developments
-            development_groups = self.lease_grouper.group_by_development(
-                production_data, self.config.developments
-            )
+            # Only the requested developments, matched by DEV_NAME (the list
+            # used to reach the grouper as its lease-format flag and every
+            # development was evaluated, issue #1873).
+            if "DEV_NAME" not in production_data.columns:
+                raise ValueError(
+                    "developments were requested but production has no DEV_NAME"
+                )
+            groups = self.lease_grouper.group_by_development(production_data)
+            by_key = {name.strip().upper(): name for name in groups}
+            missing = [
+                dev
+                for dev in self.config.developments
+                if dev.strip().upper() not in by_key
+            ]
+            if missing:
+                raise ValueError(
+                    f"no production for requested developments: {', '.join(missing)}"
+                )
+            development_groups = {
+                dev: groups[by_key[dev.strip().upper()]]
+                for dev in self.config.developments
+            }
         else:
             # Auto-detect developments - group all as single development for now
             development_groups = {"All_Leases": production_data}
@@ -378,7 +400,7 @@ class FinancialAnalyzer:
         oil = monthly_oil.drop(columns="YearMonth").sum(axis=1)
         producing = monthly_oil.loc[oil > 0, "YearMonth"]
         first_oil_date = producing.min() if not producing.empty else None
-        producer_count = _producer_count(production_data, monthly_oil)
+        producer_count = _producer_count(production_data)
 
         cash_flow_df = self.cash_flow_calculator.calculate_monthly_cash_flow(
             production_df=monthly_oil,
@@ -419,15 +441,15 @@ class FinancialAnalyzer:
         # royalty and severance.
         metrics = self.cash_flow_calculator.calculate_financial_metrics(cash_flow_df)
 
-        # Payback: first month in which the cumulative cash flow is positive.
+        # Payback: the month (a date, not a duration) in which the cumulative
+        # cash flow first turns positive; None when it never does.
         cum_cash_flow = cash_flow_df["Net_Cash_Flow"].cumsum()
         metrics["payback_months"] = (
             (cum_cash_flow > 0).idxmax() if (cum_cash_flow > 0).any() else None
         )
         total_capex = metrics["total_capex"]
         metrics["roi"] = (
-            (metrics["net_revenue"] - metrics["total_opex"] - total_capex)
-            / total_capex
+            (metrics["net_revenue"] - metrics["total_opex"] - total_capex) / total_capex
             if total_capex > 0
             else 0
         )
@@ -451,6 +473,7 @@ class FinancialAnalyzer:
             development_data=development_results,
             output_path=output_path,
             version=self.config.version,
+            discount_rate=self.config.discount_rate,
         )
 
         logger.info(f"Report generated: {report_path}")
@@ -528,44 +551,30 @@ def _months(series: pd.Series, what: str) -> pd.Series:
 def _monthly_oil(production_data: pd.DataFrame) -> pd.DataFrame:
     """Oil volume (bbl) by month, in the calculator's YearMonth layout.
 
-    A long table (one row per well and month) is summed over wells from its
-    oil column, OIL_BBL or MON_O_PROD_VOL. A wide table (one column per
-    well, no named volume column) is summed by month, column by column.
+    One row per well and month; the oil column (OIL_BBL or MON_O_PROD_VOL)
+    is summed over wells. There is no wide (one column per well) layout.
     """
     if production_data is None or production_data.empty:
         raise ValueError("no production rows for this development")
     months = _months(production_data["YearMonth"], "production")
-    oil_column = next(
-        (col for col in OIL_VOLUME_COLUMNS if col in production_data.columns), None
-    )
-    if oil_column is not None:
-        columns = [oil_column]
-    elif any(col in production_data.columns for col in PRODUCTION_VOLUME_COLUMNS):
+    oil_column = oil_volume_column(production_data)
+    if oil_column is None:
         raise ValueError(
             f"no oil volume column ({' or '.join(OIL_VOLUME_COLUMNS)}): "
             "gas or water volumes are not oil"
         )
-    else:
-        columns = production_volume_columns(production_data)
-    volumes = pd.DataFrame({col: _numbers(production_data[col]) for col in columns})
+    volumes = pd.DataFrame({oil_column: _numbers(production_data[oil_column])})
     # min_count=1: a month whose volumes are all missing stays missing.
     monthly = volumes.groupby(months.to_numpy()).sum(min_count=1)
     return monthly.rename_axis("YearMonth").reset_index()
 
 
-def _producer_count(production_data: pd.DataFrame, monthly_oil: pd.DataFrame):
+def _producer_count(production_data: pd.DataFrame):
     """Wells with oil, or None when the table does not identify wells."""
     well = pick_column(production_data, WELL_ID_COLUMNS)
-    oil_column = next(
-        (col for col in OIL_VOLUME_COLUMNS if col in production_data.columns), None
-    )
-    if oil_column is None:
-        # Wide table: each volume column is a well.
-        wells = monthly_oil.drop(columns="YearMonth")
-        return int((wells > 0).any().sum())
     if well is None:
         return None
-    producing = _numbers(production_data[oil_column]) > 0
+    producing = _numbers(production_data[oil_volume_column(production_data)]) > 0
     return int(production_data.loc[producing, well].nunique())
 
 
@@ -573,8 +582,9 @@ def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], development: str):
     """D&C days as {well: {"drill_days": {month: days}, "comp_days": {...}}}.
 
     The rows of one development are used: all rows for the single
-    "All_Leases" development, otherwise rows whose DEV_NAME matches. Blank
-    days stay missing, so the CAPEX they would set is not established.
+    "All_Leases" development, otherwise rows whose DEV_NAME matches. A blank
+    day leaves the total of its well and month unknown (not the sum of the
+    known days), so the CAPEX it would set is not established.
     """
     if drilling_data is None or drilling_data.empty:
         return {}
@@ -600,7 +610,7 @@ def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], development: str):
             continue
         days = _numbers(frame[column])
         keys = [frame[well].to_numpy(), months.to_numpy()]
-        by_month = days.groupby(keys).sum(min_count=1)
+        by_month = days.groupby(keys).agg(lambda d: d.sum(skipna=False))
         for (well_id, month_start), value in by_month.items():
             maps.setdefault(well_id, {}).setdefault(key, {})[month_start] = value
     return maps
