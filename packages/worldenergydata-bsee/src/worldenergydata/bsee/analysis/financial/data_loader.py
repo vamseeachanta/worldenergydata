@@ -233,6 +233,30 @@ def validate_date_columns(df: pd.DataFrame, date_cols: List[str]) -> pd.DataFram
 
 PRODUCTION_FILE_PATTERNS = ("*production*.csv", "*production*.xlsx")
 
+# Production well identifiers, in order of preference within one file.
+WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
+
+
+def refuse_repeated_headers(df: pd.DataFrame, where: str) -> None:
+    """Refuse a table with two columns of one name.
+
+    pandas renames the second OIL_BBL to OIL_BBL.1, which no check read, so
+    a negative there passed (r7). A header repeated after trimming is
+    refused too.
+    """
+    names = [str(c).strip() for c in df.columns]
+    repeated = set()
+    for name in names:
+        match = re.fullmatch(r"(.+)\.\d+", name)
+        if names.count(name) > 1:
+            repeated.add(name)
+        elif match and match.group(1) in names:
+            repeated.add(match.group(1))
+    if repeated:
+        raise ValueError(
+            f"{where} has more than one {' and '.join(sorted(repeated))} column"
+        )
+
 
 def production_files(path: Path) -> List[Path]:
     """The production files read from a file or directory (none: an error)."""
@@ -259,6 +283,10 @@ def read_production_tables(path: Path) -> pd.DataFrame:
     TRUE in one file become 1 when the files were concatenated (r5), and
     keep_default_na=False keeps "n/a" as text, so validation sees every cell
     as written. A month column named PRODUCTION_DATE is renamed YearMonth.
+    Each file's own well identifier (the first of WELL_ID_COLUMNS it has) is
+    copied to WELL_ID before the files are combined, so files that name it
+    differently are compared (r7: API12 beside API lost a well); a file
+    without one leaves WELL_ID blank. A repeated header is refused.
     """
     frames = []
     for file in production_files(path):
@@ -266,7 +294,11 @@ def read_production_tables(path: Path) -> pd.DataFrame:
             frame = pd.read_csv(file, dtype=str, keep_default_na=False)
         else:
             frame = pd.read_excel(file, dtype=object, keep_default_na=False)
+        refuse_repeated_headers(frame, f"production file {file.name}")
         frame = std_columns(frame)
+        well = pick_column(frame, WELL_ID_COLUMNS)
+        if well is not None and "WELL_ID" not in frame.columns:
+            frame["WELL_ID"] = well_ids(frame[well])
         if "YearMonth" not in frame.columns and "PRODUCTION_DATE" in frame.columns:
             frame = frame.rename(columns={"PRODUCTION_DATE": "YearMonth"})
         frames.append(frame)
@@ -409,7 +441,9 @@ class SMEDataLoader:
             # Cells as written: text such as "n/a" stays text and TRUE stays
             # a Boolean (dtype=object), so validation refuses both instead of
             # reading a blank or one day.
-            df = std_columns(xls.parse(sheet, dtype=object, keep_default_na=False))
+            df = xls.parse(sheet, dtype=object, keep_default_na=False)
+            refuse_repeated_headers(df, f"drilling workbook sheet {sheet!r}")
+            df = std_columns(df)
             if df.empty:
                 continue
 

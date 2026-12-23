@@ -8,6 +8,7 @@ This module coordinates all components of the financial analysis:
 - Report generation
 """
 
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,7 @@ from .cash_flow_calculator import (
     DevelopmentType,
     FinancialParameters,
 )
+from .data_loader import WELL_ID_COLUMNS as FILE_WELL_ID_COLUMNS
 from .data_loader import (
     SMEDataLoader,
     parse_months,
@@ -43,7 +45,9 @@ from .validators import (
     parse_numbers,
 )
 
-WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
+# The loader puts each production file's own identifier in WELL_ID (r7: a
+# file with API12 after one with API counted the two wells as one).
+WELL_ID_COLUMNS = ["WELL_ID"] + FILE_WELL_ID_COLUMNS
 NO_DRILLING_WARNING = (
     "No drilling and completion data: drilling and completion CAPEX not included"
 )
@@ -80,7 +84,10 @@ class AnalysisConfig:
     development_types: Dict[str, str] = field(
         default_factory=lambda: {
             "Stones": "subsea",
-            "Anchor": "dry_tree",
+            # Anchor's wells are subsea, tied back to a semisubmersible
+            # (Chevron, 12 Aug 2024; config/analysis/lower_tertiary/
+            # lease_mapping_fdas.yml: subsea20). r7: it was dry_tree.
+            "Anchor": "subsea",
             "Stampede": "subsea",
             "Julia": "subsea",
         }
@@ -97,6 +104,9 @@ class AnalysisConfig:
         check_economics(self)
 
 
+OIL_PRICES = {"low": 60.00, "mid": 75.00, "high": 90.00}  # USD/bbl, flat WTI
+
+
 def check_economics(config: "AnalysisConfig") -> None:
     """Refuse rates and interests the calculation cannot use.
 
@@ -104,6 +114,14 @@ def check_economics(config: "AnalysisConfig") -> None:
     economics, so a value changed on the config afterwards is checked too
     (r6: WI 0.5 set after construction was run with full costs).
     """
+    # Only the three scenarios have a price; "custom" fell back to 75 USD/bbl
+    # while the CLI accepted --custom-oil-price (r7).
+    if config.oil_price_scenario not in OIL_PRICES:
+        raise ValueError(
+            f"oil price scenario {config.oil_price_scenario!r} is not supported: "
+            "use " + ", ".join(OIL_PRICES)
+        )
+
     if not 0 <= config.discount_rate <= 1:
         raise ValueError("Discount rate must be between 0 and 1")
 
@@ -168,12 +186,7 @@ class FinancialAnalyzer:
         check_economics(self.config)
         # Create price deck based on scenario
         self.price_deck = PriceDeck()
-        if self.config.oil_price_scenario == "low":
-            self.price_deck.oil_price = 60.00
-        elif self.config.oil_price_scenario == "high":
-            self.price_deck.oil_price = 90.00
-        else:  # mid
-            self.price_deck.oil_price = 75.00
+        self.price_deck.oil_price = OIL_PRICES[self.config.oil_price_scenario]
 
         # Create cost structure
         self.cost_structure = CostStructure()
@@ -214,6 +227,10 @@ class FinancialAnalyzer:
             # used (r4: a rate changed after construction was used for the
             # label but not for the NPV).
             self._init_economics()
+            # The input directory is read from the config at the start of the
+            # run, so the guard below and the loader read the same files (r7:
+            # the loader kept the directory given at construction).
+            self.data_loader.data_path = Path(self.config.input_path)
 
             # The report may not replace an input file: openpyxl overwrites
             # the path it saves to (r6: the production workbook was lost).
@@ -311,19 +328,37 @@ class FinancialAnalyzer:
             )
 
     def _refuse_input_as_output(self, output_path) -> None:
-        """Fail when the report would be saved over a file the run reads."""
+        """Fail when the report would be saved over a file the run reads.
+
+        The report is an .xlsx workbook; any other name is refused before
+        anything is written (r7: a .csv target was overwritten, then failed).
+        A target that exists is compared by file identity, so a hard link or
+        another spelling of an input is refused too (r7).
+        """
         try:
             inputs = list(production_files(Path(self.config.input_path)))
         except FileNotFoundError:  # loading reports it
             inputs = []
         if self.config.drilling_path:
             inputs.append(Path(self.config.drilling_path))
-        target = Path(output_path).resolve()
-        if any(target == Path(path).resolve() for path in inputs):
+        target = Path(output_path)
+
+        def same(path: Path) -> bool:
+            if target.resolve() == Path(path).resolve():
+                return True
+            return (
+                target.exists()
+                and Path(path).exists()
+                and os.path.samefile(target, path)
+            )
+
+        if any(same(path) for path in inputs):
             raise ValueError(
                 f"output file {output_path} is an input of this analysis: "
                 "choose another output file"
             )
+        if target.suffix.lower() != ".xlsx":
+            raise ValueError(f"output file {output_path} must end in .xlsx")
 
     def load_data(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """
@@ -334,8 +369,10 @@ class FinancialAnalyzer:
         """
         logger.info("Loading data from repository")
 
-        # The loader takes no dates; the analysis period is applied here.
-        production_data = self._within_period(self.data_loader.load_production_data())
+        # The loader takes no dates; the analysis period is applied here. The
+        # whole history is kept to find each development's first oil (r7).
+        self._all_production = self.data_loader.load_production_data()
+        production_data = self._within_period(self._all_production)
 
         # Drilling and completion days come only from a configured workbook;
         # None means no D&C CAPEX (warned on the result).
@@ -391,7 +428,7 @@ class FinancialAnalyzer:
         results = {}
 
         for dev_name, (dev_data, key, dev_type) in self._selection(
-            production_data
+            production_data, drilling_data
         ).items():
             logger.info(f"Processing development: {dev_name}")
 
@@ -412,7 +449,11 @@ class FinancialAnalyzer:
 
         return results
 
-    def _selection(self, production_data: pd.DataFrame) -> Dict:
+    def _selection(
+        self,
+        production_data: pd.DataFrame,
+        drilling_data: Optional[pd.DataFrame] = None,
+    ) -> Dict:
         """{name: (production, key, cost type)} of each development evaluated.
 
         DEV_NAME and the requests are compared trimmed and case-folded, so
@@ -421,14 +462,26 @@ class FinancialAnalyzer:
         selects drilling rows too. Without a request all production is one
         development, "All_Leases", with key None (every drilling row); its
         cost type is the one type of the developments in it (r5: Anchor was
-        priced subsea), and production of two types is refused.
+        priced subsea), and production of two types is refused. The
+        aggregate charges every drilling row, so the developments named in
+        drilling count as its members too (r7: a subsea development's rig day
+        was charged at the dry-tree rate of the one producing development).
         """
         types = _development_types(self.config.development_types)
         requested = list(self.config.developments)
         if not requested:
             kinds = ["subsea"]
+            names = set()
             if "DEV_NAME" in production_data.columns:
-                names = _dev_keys(production_data["DEV_NAME"]).unique()
+                names |= set(_dev_keys(production_data["DEV_NAME"]))
+            if drilling_data is not None and not drilling_data.empty:
+                dev = pick_column(drilling_data, ["DEV_NAME"])
+                if dev is not None:
+                    named = drilling_data[dev].notna() & drilling_data[dev].astype(
+                        str
+                    ).str.strip().ne("")
+                    names |= set(_dev_keys(drilling_data.loc[named, dev]))
+            if names:
                 kinds = sorted({types.get(name, "subsea") for name in names})
             if len(kinds) > 1:
                 raise ValueError(
@@ -481,7 +534,7 @@ class FinancialAnalyzer:
         months that drilling adds before or after it are not gaps.
         """
         try:
-            selection = self._selection(production_data)
+            selection = self._selection(production_data, drilling_data)
         except ValueError as error:
             return [str(error)]
         errors = []
@@ -492,7 +545,10 @@ class FinancialAnalyzer:
                     "drilling rows without DEV_NAME cannot be assigned to a "
                     f"requested development: rows {unnamed}"
                 )
-        for name, (frame, _, _) in selection.items():
+        for name, (frame, key, kind) in selection.items():
+            error = self._first_oil_error(name, frame, key, kind, drilling_data)
+            if error:
+                errors.append(error)
             months = pd.DatetimeIndex(parse_months(frame["YearMonth"]).dropna())
             if months.empty:
                 continue
@@ -504,6 +560,35 @@ class FinancialAnalyzer:
                     + ", ".join(missing.strftime("%Y-%m"))
                 )
         return errors
+
+    def _first_oil_error(self, name, frame, key, kind, drilling_data):
+        """An error when a dry-tree rig rate depends on an unseen first oil.
+
+        A dry-tree rig is charged the MODU rate before first oil and the dry
+        rate from it. First oil is taken from the production in the period;
+        when the whole history puts it elsewhere (before the start, or after
+        the end of the period) the rate is withheld (r7: ending the period
+        before first oil charged an earlier rig day the dry rate).
+        """
+        if kind != "dry_tree" or drilling_data is None:
+            return None
+        try:
+            if not _drilling_day_maps(drilling_data, key):
+                return None
+        except ValueError:  # reported by the other checks
+            return None
+        history = getattr(self, "_all_production", None)
+        if history is None:
+            history = frame
+        elif key is not None:
+            history = history[_dev_keys(history["DEV_NAME"]) == key]
+        first = _first_oil(frame)
+        if first is not None and first == _first_oil(history):
+            return None
+        return (
+            f"{name}: the dry-tree rig rate needs first oil inside the analysis "
+            "period; widen the period to include first oil"
+        )
 
     def _process_single_development(
         self,
@@ -721,6 +806,16 @@ def _first_month(result: Dict) -> Optional[pd.Timestamp]:
     return None
 
 
+def _first_oil(production_data: pd.DataFrame) -> Optional[pd.Timestamp]:
+    """First month with oil above zero, or None; unreadable cells skipped."""
+    column = oil_volume_column(production_data)
+    if column is None or production_data.empty:
+        return None
+    oil = parse_numbers(production_data[column])[0]
+    months = parse_months(production_data["YearMonth"])[oil > 0].dropna()
+    return months.min() if not months.empty else None
+
+
 def _unnamed_rows(drilling_data: pd.DataFrame) -> List:
     """Drilling rows with no DEV_NAME (all of them without the column)."""
     dev = pick_column(drilling_data, ["DEV_NAME"])
@@ -801,7 +896,12 @@ def _producer_count(production_data: pd.DataFrame):
         return None
     producing = _numbers(production_data[oil_volume_column(production_data)]) > 0
     # Compared as text: a CSV and a workbook give one API different types (r6).
-    return int(well_ids(production_data.loc[producing, well]).nunique())
+    ids = well_ids(production_data.loc[producing, well])
+    # A producing row without an identifier (a file without the column) is
+    # an unknown well: the count is withheld, not taken without it (r7).
+    if ids.isna().any() or ids.astype(str).str.strip().eq("").any():
+        return None
+    return int(ids.nunique())
 
 
 def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], key: Optional[str]):

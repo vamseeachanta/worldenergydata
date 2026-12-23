@@ -114,14 +114,11 @@ Examples:
     econ_group = parser.add_argument_group("Economic Parameters")
     econ_group.add_argument(
         "--oil-price",
-        choices=["low", "mid", "high", "custom"],
+        # Only the priced scenarios: --oil-price custom and
+        # --custom-oil-price were accepted and 75 USD/bbl was used (r7).
+        choices=["low", "mid", "high"],
         default="mid",
         help="Oil price scenario for revenue calculations",
-    )
-    econ_group.add_argument(
-        "--custom-oil-price",
-        type=float,
-        help="Custom oil price ($/bbl) when --oil-price=custom",
     )
     econ_group.add_argument(
         "--discount-rate",

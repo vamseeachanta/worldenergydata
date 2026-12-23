@@ -736,6 +736,7 @@ JAN_FEB_NPV = 496.25 + 992.5 / V
 
 def _csv(directory, name, text):
     (directory / name).write_text(text)
+    return directory / name
 
 
 def test_bsee_yyyymm_month_is_read_not_taken_as_nanoseconds(pipeline, recorder):
@@ -796,13 +797,15 @@ def _named(names, volumes, wells=None):
     return frame
 
 
-@pytest.mark.parametrize("requested", ["Anchor", "anchor", " ANCHOR "])
+@pytest.mark.parametrize("requested", ["Dryco", "dryco", " DRYCO "])
 def test_development_spelling_does_not_change_the_cost(
     pipeline, monkeypatch, requested
 ):
-    # r4.2: Anchor is dry tree (10 USD/bbl): 10 x 65.625 - 10 x 10 = 556.25
-    # USD. "anchor" fell back to subsea (16 USD/bbl), 60 USD less: 496.25.
-    monkeypatch.setattr(pipeline, "load_data", lambda: (_named(["Anchor"], [10]), None))
+    # r4.2: a dry-tree development (10 USD/bbl): 10 x 65.625 - 10 x 10 =
+    # 556.25 USD. "anchor" fell back to subsea (16 USD/bbl), 60 USD less.
+    # Dryco is fictional and mapped explicitly (r7.5: Anchor is subsea).
+    monkeypatch.setattr(pipeline, "load_data", lambda: (_named(["Dryco"], [10]), None))
+    pipeline.config.development_types = {"Dryco": "dry_tree"}
     pipeline.config.developments = [requested]
     result = pipeline.run_analysis()
     assert result.success is True, result.error_message
@@ -1132,11 +1135,13 @@ def test_r5_3_a_development_named_all_leases_is_filtered_like_any(
 
 
 def test_r5_4_auto_detect_keeps_the_dry_tree_cost(tmp_path, recorder):
-    # Anchor alone was priced subsea: 496.25 instead of 10 x 55.625 = 556.25.
-    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,Anchor,10\n")
+    # A dry-tree development alone was priced subsea: 496.25 instead of
+    # 10 x 55.625 = 556.25. Dryco is fictional and mapped explicitly.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,Dryco,10\n")
     report = tmp_path / "report.xlsx"
-    argv = ["--input-directory", str(tmp_path), "--auto-detect"]
-    assert cli_interface.main(argv + ["--output-file", str(report)]) == 0
+    config = _r5_config(tmp_path, development_types={"Dryco": "dry_tree"})
+    result = analyzer_module.FinancialAnalyzer(config).run_analysis(str(report))
+    assert result.success is True, result.error_message
     row = _summary_row(report)
     assert row["NPV10 afterTax"] == pytest.approx(556.25)
 
@@ -1145,19 +1150,20 @@ def test_r5_4_one_aggregate_of_two_cost_types_is_refused(tmp_path, recorder):
     _csv(
         tmp_path,
         "production.csv",
-        "YearMonth,DEV_NAME,OIL_BBL\n202401,Anchor,10\n202401,Stones,20\n",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,Dryco,10\n202401,Stones,20\n",
     )
+    types = {"Dryco": "dry_tree", "Stones": "subsea"}
     message = (
         "All_Leases mixes development types (dry_tree, subsea): "
         "request the developments separately"
     )
-    status, result = _validate_and_run(_r5_config(tmp_path))
+    status, result = _validate_and_run(_r5_config(tmp_path, development_types=types))
     assert status == 1
     assert message in recorder.lines("error")[-1]
     assert result.success is False
     assert result.error_message == message
     status, result = _validate_and_run(
-        _r5_config(tmp_path, developments=["Anchor", "Stones"])
+        _r5_config(tmp_path, developments=["Dryco", "Stones"], development_types=types)
     )
     # Separately: 556.25 + 20 x 49.625 = 556.25 + 992.50 = 1,548.75 USD.
     assert status == 0
@@ -1471,3 +1477,203 @@ def test_r6_9_list_developments_reads_dev_name(tmp_path, recorder):
     info = recorder.lines("info")
     assert "   1. A" in info
     assert "\nTotal: 1 developments found" in info
+
+
+# --- r7 review points. Same set-up as r5 and r6. A subsea barrel nets
+# --- 49.625 USD and a dry-tree barrel 55.625 USD; MODU 250,000 USD/day and
+# --- dry tree 150,000 USD/day, 0.65 of either after the 35 % tax saving.
+
+ONE_A = "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n"
+
+
+def test_r7_1_a_hard_link_to_an_input_is_not_overwritten(tmp_path, recorder):
+    source = _csv(tmp_path, "production.csv", ONE_A)
+    alias = tmp_path / "alias.xlsx"
+    alias.hardlink_to(source)
+    before = source.read_bytes()
+    argv = ["--input-directory", str(tmp_path), "--output-file", str(alias)]
+    assert cli_interface.main(argv) == 1
+    assert source.read_bytes() == before
+    assert any("is an input" in line for line in recorder.lines("error"))
+
+
+def test_r7_2_the_guard_and_the_loader_read_one_directory(tmp_path, recorder):
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    original = _csv(first, "production.csv", ONE_A)
+    _csv(second, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,B,20\n")
+    config = _r5_config(first)
+    pipeline = analyzer_module.FinancialAnalyzer(config)
+    config.input_path = str(second)
+    result = pipeline.run_analysis(write_report=False)
+    # The directory set last is read: 20 x 49.625 = 992.50 USD, not 496.25.
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_oil_bbls"] == pytest.approx(20)
+    assert result.metrics_summary["total_npv"] == pytest.approx(992.5)
+    # A report is an .xlsx workbook; any other name is refused before I/O.
+    before = original.read_bytes()
+    result = pipeline.run_analysis(original)
+    assert result.success is False
+    assert ".xlsx" in result.error_message
+    assert original.read_bytes() == before
+
+
+def test_r7_3_drilling_of_another_type_is_not_in_the_aggregate(tmp_path, recorder):
+    # B (subsea, MODU) drilled 1 day; only A (dry tree) produced. Costing B's
+    # day at the dry rate gave 150,000 USD and -96,943.75 USD instead of
+    # 556.25 - 250,000 x 0.65 = -161,943.75 USD, 65,000 USD too high.
+    _csv(tmp_path, "production.csv", ONE_A)
+    types = {"A": "dry_tree", "B": "subsea"}
+    path = _sheets(tmp_path / "dc.xlsx", [202401, "X", 1, 0, "B"])
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, drilling_path=path, development_types=types)
+    )
+    assert status == 1
+    assert result.success is False
+    assert "mixes development types (dry_tree, subsea)" in result.error_message
+    # Control: A's own day in its first-oil month, at the dry rate:
+    # 556.25 - 150,000 x 0.65 = 556.25 - 97,500 = -96,943.75 USD.
+    path = _sheets(tmp_path / "dc2.xlsx", [202401, "X", 1, 0, "A"])
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, drilling_path=path, development_types=types)
+    )
+    assert status == 0
+    assert result.metrics_summary["total_capex"] == pytest.approx(150_000)
+    assert result.metrics_summary["total_npv"] == pytest.approx(-96943.75)
+
+
+def test_r7_4_a_dry_tree_rate_needs_first_oil_in_the_period(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,A,0\n202402,A,10\n",
+    )
+    path = _sheets(tmp_path / "dc.xlsx", [202312, "X", 1, 0, "A"])
+    types = {"A": "dry_tree"}
+    # Ending in January hides February's first oil; December was charged the
+    # dry rate (150,000 USD, -97,500 USD). The rate is withheld instead.
+    status, result = _validate_and_run(
+        _r5_config(
+            tmp_path, drilling_path=path, development_types=types, end_date="2024-01-31"
+        )
+    )
+    assert status == 1
+    assert result.success is False
+    assert "first oil" in result.error_message
+    # Through February: December precedes first oil, MODU. NPV
+    # -162,500 + 556.25 / 1.1 ** (2 / 12) = -162,500 + 547.48 = -161,952.52.
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, drilling_path=path, development_types=types)
+    )
+    assert status == 0
+    assert result.metrics_summary["total_capex"] == pytest.approx(250_000)
+    assert result.metrics_summary["total_npv"] == pytest.approx(
+        -162_500 + 556.25 / 1.1 ** (2 / 12)
+    )
+    assert result.metrics_summary["total_npv"] == pytest.approx(-161952.52, abs=0.01)
+
+
+def test_r7_4_production_before_the_period_withholds_the_dry_rate(tmp_path, recorder):
+    # First oil in 2023 lies before the period: in-period first oil (Feb)
+    # would charge January's day MODU although the rig follows first oil.
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202312,A,5\n202401,A,0\n202402,A,10\n",
+    )
+    path = _sheets(tmp_path / "dc.xlsx", [202401, "X", 1, 0, "A"])
+    status, result = _validate_and_run(
+        _r5_config(
+            tmp_path,
+            drilling_path=path,
+            development_types={"A": "dry_tree"},
+            start_date="2024-01-01",
+        )
+    )
+    assert status == 1
+    assert "first oil" in result.error_message
+
+
+def test_r7_5_anchor_defaults_to_subsea(tmp_path, recorder):
+    # Chevron (12 Aug 2024): Anchor's wells are subsea, tied back to a
+    # semisubmersible. 10 x 49.625 = 496.25 USD, not 10 x 55.625 = 556.25.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202408,Anchor,10\n")
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 0
+    assert result.development_results["All_Leases"]["development_type"] == "subsea"
+    assert result.metrics_summary["total_npv"] == pytest.approx(496.25)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--oil-price", "custom", "--custom-oil-price", "100"],
+        ["--oil-price", "custom"],
+        ["--custom-oil-price", "100"],
+    ],
+)
+def test_r7_6_a_custom_oil_price_is_refused(tmp_path, recorder, extra):
+    # 100 USD/bbl was accepted and 75 USD/bbl used: 496.25 instead of
+    # 10 x (100 x 0.875 - 16) = 715 USD. The options are cut: argparse
+    # refuses them (exit 2) before anything is read or written.
+    _csv(tmp_path, "production.csv", ONE_A)
+    report = tmp_path / "report.xlsx"
+    argv = ["--input-directory", str(tmp_path), "--output-file", str(report)]
+    with pytest.raises(SystemExit) as stop:
+        cli_interface.main(argv + extra)
+    assert stop.value.code == 2
+    assert not report.exists()
+    with pytest.raises(ValueError, match="oil price scenario"):
+        _r5_config(tmp_path, oil_price_scenario="custom")
+
+
+def test_r7_7_a_repeated_oil_header_is_refused(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL,OIL_BBL\n202401,A,10,-5\n",
+    )
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 1
+    assert result.success is False
+    assert "more than one OIL_BBL column" in result.error_message
+
+
+def test_r7_7_a_repeated_day_header_is_refused(tmp_path, recorder):
+    _a_jan_feb(tmp_path)
+    columns = "YearMonth,API,DRILL_DAYS,COMP_DAYS,COMP_DAYS,DEV_NAME".split(",")
+    path = _sheets(tmp_path / "dc.xlsx", [202312, "X", 2, 1, -5, "A"], columns=columns)
+    status, result = _validate_and_run(_r5_config(tmp_path, drilling_path=path))
+    assert status == 1
+    assert result.success is False
+    assert "more than one COMP_DAYS column" in result.error_message
+
+
+def test_r7_8_each_file_keeps_its_own_well_column(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,API,OIL_BBL\n202401,A,608124003300,10\n",
+    )
+    _csv(
+        tmp_path,
+        "production2.csv",
+        "YearMonth,DEV_NAME,API12,OIL_BBL\n202402,A,608124003301,20\n",
+    )
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 0
+    assert result.metrics_summary["total_oil_bbls"] == pytest.approx(30)
+    assert result.development_results["All_Leases"]["producer_count"] == 2
+
+
+def test_r7_8_a_file_without_well_ids_withholds_the_count(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,API,OIL_BBL\n202401,A,608124003300,10\n",
+    )
+    _csv(tmp_path, "production2.csv", "YearMonth,DEV_NAME,OIL_BBL\n202402,A,20\n")
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 0
+    assert result.development_results["All_Leases"]["producer_count"] is None
