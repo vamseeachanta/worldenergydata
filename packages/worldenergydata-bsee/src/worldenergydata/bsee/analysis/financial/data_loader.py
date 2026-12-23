@@ -194,9 +194,11 @@ PRODUCTION_FILE_PATTERNS = ("*production*.csv", "*production*.xlsx")
 def read_production_tables(path: Path) -> pd.DataFrame:
     """Read production tables from a file or from the files in a directory.
 
-    Text cells are kept as text (keep_default_na=False), so validation can
-    tell an unreadable volume from a blank one. A month column named
-    PRODUCTION_DATE is renamed YearMonth.
+    No type is inferred: a CSV is read as text and a workbook as the cells
+    it holds (a number, a date, a Boolean or text). Inference per file let a
+    TRUE in one file become 1 when the files were concatenated (r5), and
+    keep_default_na=False keeps "n/a" as text, so validation sees every cell
+    as written. A month column named PRODUCTION_DATE is renamed YearMonth.
     """
     if path.is_file():
         files = [path]
@@ -213,9 +215,9 @@ def read_production_tables(path: Path) -> pd.DataFrame:
     frames = []
     for file in files:
         if file.suffix.lower() == ".csv":
-            frame = pd.read_csv(file, keep_default_na=False)
+            frame = pd.read_csv(file, dtype=str, keep_default_na=False)
         else:
-            frame = pd.read_excel(file, keep_default_na=False)
+            frame = pd.read_excel(file, dtype=object, keep_default_na=False)
         frame = std_columns(frame)
         if "YearMonth" not in frame.columns and "PRODUCTION_DATE" in frame.columns:
             frame = frame.rename(columns={"PRODUCTION_DATE": "YearMonth"})
@@ -319,9 +321,10 @@ class SMEDataLoader:
         totals_frames = []
 
         for sheet in xls.sheet_names:
-            # keep_default_na=False: text such as "n/a" stays text, so that
-            # validation refuses it instead of reading it as a blank day.
-            df = std_columns(xls.parse(sheet, keep_default_na=False))
+            # Cells as written: text such as "n/a" stays text and TRUE stays
+            # a Boolean (dtype=object), so validation refuses both instead of
+            # reading a blank or one day.
+            df = std_columns(xls.parse(sheet, dtype=object, keep_default_na=False))
             if df.empty:
                 continue
 

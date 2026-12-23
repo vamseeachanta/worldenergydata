@@ -409,7 +409,9 @@ def validate_data(config: AnalysisConfig) -> int:
         # The requested developments and the monthly coverage of each are
         # checked as the analysis checks them (r4: these passed here and
         # failed in the run).
-        input_errors = analyzer.input_errors(prod_data) if prod_valid else []
+        input_errors = (
+            analyzer.input_errors(prod_data, drill_data) if prod_valid else []
+        )
     except Exception as e:
         logger.error(f"❌ Validation error: {str(e)}")
         return 1

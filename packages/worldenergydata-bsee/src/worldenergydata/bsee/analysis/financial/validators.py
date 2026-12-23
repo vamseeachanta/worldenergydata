@@ -215,7 +215,8 @@ def is_finite_number(value: Any) -> bool:
 
     Shared by the results check and the analyzer's summary totals.
     """
-    if value is None or isinstance(value, (str, bool)) or _is_blank(value):
+    # NumPy's Boolean is not a Python bool but converts to 1.0 (r5).
+    if value is None or isinstance(value, (str, bool, np.bool_)) or _is_blank(value):
         return False
     try:
         return bool(np.isfinite(float(value)))
@@ -297,6 +298,16 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         Tuple of (is_valid, error_list)
     """
     errors = []
+
+    # A drilling month that is not a month cannot be placed in the cash flow
+    # (r5: it passed validation and failed the run).
+    if "YearMonth" in df.columns:
+        months = parse_months(df["YearMonth"])
+        if months.isna().any():
+            errors.append(
+                f"YearMonth is missing or not a date at {int(months.isna().sum())} "
+                "drilling rows"
+            )
 
     # Check for unreadable and negative days. A blank day count is unknown
     # and stays allowed; text that is not a number is reported, not coerced

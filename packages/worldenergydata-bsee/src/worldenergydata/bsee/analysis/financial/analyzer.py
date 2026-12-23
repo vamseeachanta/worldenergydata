@@ -93,6 +93,17 @@ class AnalysisConfig:
         if not 0 <= self.tax_rate <= 1:
             raise ValueError("Tax rate must be between 0 and 1")
 
+        # Revenue is taken at the net revenue interest, but OPEX and CAPEX
+        # are charged in full: a smaller working interest would report an
+        # NPV with the full costs against a share of the revenue (r5).
+        if self.working_interest != 1:
+            raise ValueError(
+                "a working interest other than 1 is not supported: "
+                "costs are charged at 100 %"
+            )
+        if not 0 <= self.net_revenue_interest <= 1:
+            raise ValueError("Net revenue interest must be between 0 and 1")
+
 
 @dataclass
 class AnalysisResult:
@@ -204,7 +215,7 @@ class FinancialAnalyzer:
 
             # The requested developments and their monthly coverage, as
             # --validate-only checks them (r4).
-            errors = self.input_errors(production_data)
+            errors = self.input_errors(production_data, drilling_data)
             if errors:
                 raise ValueError("; ".join(errors))
 
@@ -333,22 +344,16 @@ class FinancialAnalyzer:
         """
         logger.info("Processing developments")
 
-        development_groups = self._development_groups(production_data)
-        # Cost type by the same key as the selection: "anchor" is Anchor.
-        development_types = _development_types(self.config.development_types)
-
         results = {}
 
-        for dev_name, dev_data in development_groups.items():
+        for dev_name, (dev_data, key, dev_type) in self._selection(
+            production_data
+        ).items():
             logger.info(f"Processing development: {dev_name}")
 
             try:
-                # Get development type
-                dev_type = development_types.get(_dev_key(dev_name), "subsea")
-
-                # Process single development
                 dev_results = self._process_single_development(
-                    dev_name, dev_data, drilling_data, dev_type
+                    dev_name, dev_data, _drilling_day_maps(drilling_data, key), dev_type
                 )
 
                 results[dev_name] = dev_results
@@ -363,17 +368,30 @@ class FinancialAnalyzer:
 
         return results
 
-    def _development_groups(self, production_data: pd.DataFrame) -> Dict:
-        """Production of each requested development, keyed by its request.
+    def _selection(self, production_data: pd.DataFrame) -> Dict:
+        """{name: (production, key, cost type)} of each development evaluated.
 
         DEV_NAME and the requests are compared trimmed and case-folded, so
         "A" and "a" are one development; a development requested twice under
-        two spellings is refused (r4: its oil was counted twice). Without a
-        request all production is one development, "All_Leases".
+        two spellings is refused (r4: its oil was counted twice). The key
+        selects drilling rows too. Without a request all production is one
+        development, "All_Leases", with key None (every drilling row); its
+        cost type is the one type of the developments in it (r5: Anchor was
+        priced subsea), and production of two types is refused.
         """
+        types = _development_types(self.config.development_types)
         requested = list(self.config.developments)
         if not requested:
-            return {"All_Leases": production_data}
+            kinds = ["subsea"]
+            if "DEV_NAME" in production_data.columns:
+                names = _dev_keys(production_data["DEV_NAME"]).unique()
+                kinds = sorted({types.get(name, "subsea") for name in names})
+            if len(kinds) > 1:
+                raise ValueError(
+                    f"All_Leases mixes development types ({', '.join(kinds)}): "
+                    "request the developments separately"
+                )
+            return {"All_Leases": (production_data, None, kinds[0])}
         if "DEV_NAME" not in production_data.columns:
             raise ValueError(
                 "developments were requested but production has no DEV_NAME"
@@ -385,29 +403,43 @@ class FinancialAnalyzer:
                 f"developments requested more than once: {', '.join(repeated)}"
             )
         names = _dev_keys(production_data["DEV_NAME"])
-        groups = {
-            name: production_data[names == key] for name, key in zip(requested, keys)
+        selection = {
+            name: (production_data[names == key], key, types.get(key, "subsea"))
+            for name, key in zip(requested, keys)
         }
-        missing = [name for name, group in groups.items() if group.empty]
+        missing = [name for name, (group, _, _) in selection.items() if group.empty]
         if missing:
             raise ValueError(
                 f"no production for requested developments: {', '.join(missing)}"
             )
-        return groups
+        return selection
 
-    def input_errors(self, production_data: pd.DataFrame) -> List[str]:
-        """Selection and monthly coverage errors of validated production.
+    def input_errors(
+        self,
+        production_data: pd.DataFrame,
+        drilling_data: Optional[pd.DataFrame] = None,
+    ) -> List[str]:
+        """Selection, assignment and monthly coverage errors of validated input.
 
-        Shared by the run and --validate-only. Each selected production
+        Shared by the run and --validate-only. With requested developments,
+        every drilling row must name its development (r5: a sheet without
+        DEV_NAME was dropped with its CAPEX). Each selected production
         history must have a row for every month from its first to its last;
         months that drilling adds before or after it are not gaps.
         """
         try:
-            groups = self._development_groups(production_data)
+            selection = self._selection(production_data)
         except ValueError as error:
             return [str(error)]
         errors = []
-        for name, frame in groups.items():
+        if self.config.developments and drilling_data is not None:
+            unnamed = _unnamed_rows(drilling_data)
+            if unnamed:
+                errors.append(
+                    "drilling rows without DEV_NAME cannot be assigned to a "
+                    f"requested development: rows {unnamed}"
+                )
+        for name, (frame, _, _) in selection.items():
             months = pd.DatetimeIndex(parse_months(frame["YearMonth"]).dropna())
             if months.empty:
                 continue
@@ -424,7 +456,7 @@ class FinancialAnalyzer:
         self,
         name: str,
         production_data: pd.DataFrame,
-        drilling_data: Optional[pd.DataFrame],
+        drilling_days: Dict,
         development_type: str,
     ) -> Dict:
         """
@@ -433,7 +465,7 @@ class FinancialAnalyzer:
         Args:
             name: Development name
             production_data: Production data for this development
-            drilling_data: Drilling data (optional)
+            drilling_days: D&C days of this development by well and month
             development_type: Type of development (subsea, dry_tree)
 
         Returns:
@@ -450,7 +482,7 @@ class FinancialAnalyzer:
 
         cash_flow_df = self.cash_flow_calculator.calculate_monthly_cash_flow(
             production_df=monthly_oil,
-            drilling_data=_drilling_day_maps(drilling_data, name),
+            drilling_data=drilling_days,
             development_type=DevelopmentType(development_type),
             first_oil_date=first_oil_date,
             producer_count=producer_count,
@@ -539,6 +571,22 @@ class FinancialAnalyzer:
         # A development without a figure (failed, or the key absent or NaN) is
         # not a zero: the total is not evaluated and the developments are named
         # under ``not_evaluated`` (PRO-142; main summed them as 0).
+        #
+        # Each NPV is discounted to its development's first cash-flow month.
+        # NPVs are added at one valuation month, the earliest of them (r5: a
+        # February NPV was added to a January one undiscounted); an NPV
+        # without a month cannot be moved and, beside others, is not added.
+        npvs = {
+            name: (res.get("metrics") or {}).get("npv")
+            for name, res in development_results.items()
+        }
+        starts = {
+            name: _first_month(development_results[name])
+            for name, npv in npvs.items()
+            if is_finite_number(npv)
+        }
+        dated = [start for start in starts.values() if start is not None]
+        valuation = min(dated) if dated else None
         totals: dict[str, float | None] = {}
         not_evaluated: dict[str, list[str]] = {}
         for key in ("npv", "total_oil_bbls", "total_revenue", "total_capex"):
@@ -549,8 +597,16 @@ class FinancialAnalyzer:
                 value = (res.get("metrics") or {}).get(key)
                 if not is_finite_number(value):
                     missing.append(name)
-                else:
+                elif key != "npv" or len(starts) == 1:
                     values.append(float(value))
+                elif starts[name] is None:
+                    missing.append(name)
+                elif starts[name] == valuation:
+                    values.append(float(value))
+                else:
+                    values.append(
+                        float(value) / self._discount(valuation, starts[name])
+                    )
             label = "total_npv" if key == "npv" else key
             totals[label] = None if missing else float(sum(values))
             if missing:
@@ -569,6 +625,7 @@ class FinancialAnalyzer:
             "total_capex": totals["total_capex"],
             "development_count": development_count,
             "successful_count": successful_count,
+            "npv_valuation_month": valuation,
             "average_npv": (
                 total_npv / development_count
                 if total_npv is not None and development_count
@@ -576,6 +633,33 @@ class FinancialAnalyzer:
             ),
             "not_evaluated": not_evaluated,
         }
+
+    def _discount(self, valuation: pd.Timestamp, start: pd.Timestamp) -> float:
+        """Discount factor of a month after the valuation month."""
+        months = (start.year - valuation.year) * 12 + start.month - valuation.month
+        rate = self.cash_flow_calculator.params.get_monthly_discount_rate()
+        return (1.0 + rate) ** months
+
+
+def _first_month(result: Dict) -> Optional[pd.Timestamp]:
+    """First month of a development's cash flow, or None without one."""
+    cash_flow = result.get("cash_flow")
+    if isinstance(cash_flow, pd.DataFrame) and isinstance(
+        cash_flow.index, pd.DatetimeIndex
+    ):
+        if len(cash_flow.index):
+            return cash_flow.index.min()
+    return None
+
+
+def _unnamed_rows(drilling_data: pd.DataFrame) -> List:
+    """Drilling rows with no DEV_NAME (all of them without the column)."""
+    dev = pick_column(drilling_data, ["DEV_NAME"])
+    if dev is None:
+        return drilling_data.index.tolist()
+    names = drilling_data[dev]
+    blank = names.isna() | names.astype(str).str.strip().eq("")
+    return drilling_data.index[blank].tolist()
 
 
 def _numbers(series: pd.Series) -> pd.Series:
@@ -640,24 +724,23 @@ def _producer_count(production_data: pd.DataFrame):
     return int(production_data.loc[producing, well].nunique())
 
 
-def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], development: str):
+def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], key: Optional[str]):
     """D&C days as {well: {"drill_days": {month: days}, "comp_days": {...}}}.
 
-    The rows of one development are used: all rows for the single
-    "All_Leases" development, otherwise rows whose DEV_NAME matches. A blank
-    day leaves the total of its well and month unknown (not the sum of the
-    known days), so the CAPEX it would set is not established.
+    The rows of one development are used: every row when the key is None
+    (no development requested), otherwise rows whose DEV_NAME has the key.
+    The selection mode is the key, not the name: a development called
+    All_Leases is filtered like any other (r5). A blank day leaves the total
+    of its well and month unknown (not the sum of the known days), so the
+    CAPEX it would set is not established.
     """
     if drilling_data is None or drilling_data.empty:
         return {}
     frame = drilling_data
-    if development != "All_Leases":
-        dev = pick_column(frame, ["DEV_NAME"])
-        if dev is None:
-            raise ValueError(
-                f"drilling data has no DEV_NAME: cannot assign it to {development}"
-            )
-        frame = frame[_dev_keys(frame[dev]) == _dev_key(development)]
+    if key is not None:
+        if _unnamed_rows(frame):
+            raise ValueError("drilling rows without DEV_NAME cannot be assigned")
+        frame = frame[_dev_keys(frame[pick_column(frame, ["DEV_NAME"])]) == key]
         if frame.empty:
             return {}
     month = pick_column(frame, ["YearMonth"])

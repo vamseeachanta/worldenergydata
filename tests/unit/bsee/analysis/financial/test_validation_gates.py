@@ -1001,3 +1001,258 @@ def test_months_added_only_for_drilling_are_not_gaps(jan_feb, tmp_path, recorder
     production, drilling = jan_feb.load_data()
     assert drilling["YearMonth"].tolist() == [pd.Timestamp("2023-12-01")]
     assert jan_feb.input_errors(production) == []
+
+
+# --- r5 review points. Default economics, real loader and, where named, the
+# --- real CLI. A subsea barrel nets 75 x 0.875 - 16 = 49.625 USD, so 10 bbl
+# --- in the first month is 496.25 USD; a dry-tree barrel 55.625 USD.
+
+R5_DRILL = "YearMonth,API,DRILL_DAYS,COMP_DAYS,DEV_NAME".split(",")
+
+
+def _sheets(path, *rows, columns=R5_DRILL):
+    """One sheet per row; each row is written with its own columns."""
+    with pd.ExcelWriter(path) as excel:
+        for number, row in enumerate(rows, 1):
+            names = columns[: len(row)]
+            pd.DataFrame([row], columns=names).to_excel(
+                excel, sheet_name=f"Well {number}", index=False
+            )
+    return str(path)
+
+
+def _r5_config(directory, **change):
+    return analyzer_module.AnalysisConfig(
+        input_path=str(directory), output_path=str(directory), **change
+    )
+
+
+def _validate_and_run(config):
+    status = cli_interface.validate_data(config)
+    return status, analyzer_module.FinancialAnalyzer(config).run_analysis()
+
+
+def test_r5_1_a_csv_true_in_a_second_file_is_not_oil(tmp_path, recorder):
+    # Two files concatenated as [10, True] were read as [10, 1]: 11 bbl and
+    # 496.25 + 49.625 / 1.1 ** (1 / 12) = 545.48 USD.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n")
+    _csv(tmp_path, "production2.csv", "YearMonth,DEV_NAME,OIL_BBL\n202402,A,TRUE\n")
+    argv = ["--input-directory", str(tmp_path), "--validate-only"]
+    assert cli_interface.main(argv) == 1
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 1
+    assert result.success is False
+    assert "Column 'OIL_BBL' contains 1 production values that are not numbers" in (
+        result.error_message
+    )
+
+
+def test_r5_1_an_xlsx_true_after_a_number_is_not_oil(tmp_path, recorder):
+    pd.DataFrame(
+        {"YearMonth": [202401, 202402], "DEV_NAME": ["A", "A"], "OIL_BBL": [10, True]},
+        dtype=object,
+    ).to_excel(tmp_path / "production.xlsx", index=False)
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 1
+    assert result.success is False
+    assert "1 production values that are not numbers" in result.error_message
+
+
+def _a_jan_feb(directory):
+    _csv(
+        directory,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n202402,A,20\n",
+    )
+
+
+def test_r5_1_a_true_drilling_day_on_a_second_sheet_is_refused(tmp_path, recorder):
+    # TRUE was read as 1 day: 2 + 1 + 1 + 1 = 5 days, 1,250,000 USD CAPEX.
+    _a_jan_feb(tmp_path)
+    path = _sheets(
+        tmp_path / "dc.xlsx", [202312, "X", 2, 1, "A"], [202312, "X", True, 1, "A"]
+    )
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], drilling_path=path)
+    )
+    assert status == 1
+    assert result.success is False
+    assert "DRILL_DAYS contains 1 values that are not numbers" in result.error_message
+
+
+def test_r5_2_both_sheets_named_charge_both(tmp_path, recorder):
+    # (2 + 1 + 0 + 1) x 250,000 = 1,000,000 USD; NPV -648,530.82 USD.
+    _a_jan_feb(tmp_path)
+    path = _sheets(
+        tmp_path / "dc.xlsx", [202312, "X", 2, 1, "A"], [202312, "X", 0, 1, "A"]
+    )
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], drilling_path=path)
+    )
+    assert status == 0
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_capex"] == pytest.approx(1_000_000.0)
+    assert result.metrics_summary["total_npv"] == pytest.approx(-648_530.82, abs=0.01)
+
+
+def test_r5_2_a_drilling_row_without_a_development_is_refused(tmp_path, recorder):
+    # Sheet 2 without DEV_NAME was dropped: 750,000 USD and -486,030.82 USD,
+    # an NPV 250,000 x 0.65 = 162,500 USD too high.
+    _a_jan_feb(tmp_path)
+    path = _sheets(tmp_path / "dc.xlsx", [202312, "X", 2, 1, "A"], [202312, "X", 0, 1])
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], drilling_path=path)
+    )
+    assert status == 1
+    assert result.success is False
+    assert result.error_message == (
+        "drilling rows without DEV_NAME cannot be assigned to a requested "
+        "development: rows [1]"
+    )
+
+
+@pytest.mark.parametrize("requested", ["All_Leases", "all_leases"])
+def test_r5_3_a_development_named_all_leases_is_filtered_like_any(
+    tmp_path, recorder, requested
+):
+    # All_Leases was charged B's 750,000 USD: -487,500 + 492.32 = -487,007.68.
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,All_Leases,10\n202401,B,20\n",
+    )
+    path = _sheets(tmp_path / "dc.xlsx", [202312, "X", 2, 1, "B"])
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=[requested], drilling_path=path)
+    )
+    assert status == 0
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_capex"] == 0.0
+    assert result.metrics_summary["total_npv"] == pytest.approx(496.25)
+
+
+def test_r5_4_auto_detect_keeps_the_dry_tree_cost(tmp_path, recorder):
+    # Anchor alone was priced subsea: 496.25 instead of 10 x 55.625 = 556.25.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,Anchor,10\n")
+    report = tmp_path / "report.xlsx"
+    argv = ["--input-directory", str(tmp_path), "--auto-detect"]
+    assert cli_interface.main(argv + ["--output-file", str(report)]) == 0
+    row = _summary_row(report)
+    assert row["NPV10 afterTax"] == pytest.approx(556.25)
+
+
+def test_r5_4_one_aggregate_of_two_cost_types_is_refused(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,Anchor,10\n202401,Stones,20\n",
+    )
+    message = (
+        "All_Leases mixes development types (dry_tree, subsea): "
+        "request the developments separately"
+    )
+    status, result = _validate_and_run(_r5_config(tmp_path))
+    assert status == 1
+    assert message in recorder.lines("error")[-1]
+    assert result.success is False
+    assert result.error_message == message
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["Anchor", "Stones"])
+    )
+    # Separately: 556.25 + 20 x 49.625 = 556.25 + 992.50 = 1,548.75 USD.
+    assert status == 0
+    assert result.metrics_summary["total_npv"] == pytest.approx(1548.75)
+
+
+def test_r5_5_summary_npvs_share_one_valuation_month(tmp_path, recorder):
+    # A from January, B from February: 496.25 + 992.5 / 1.1 ** (1 / 12)
+    # = 1,480.90 USD, the unfiltered figure, not 496.25 + 992.50 = 1,488.75.
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n202402,B,20\n",
+    )
+    _, together = _validate_and_run(_r5_config(tmp_path))
+    status, apart = _validate_and_run(_r5_config(tmp_path, developments=["A", "B"]))
+    assert status == 0
+    assert apart.success is True, apart.error_message
+    # Each development keeps its own NPV, at its own first month.
+    assert apart.development_results["B"]["metrics"]["npv"] == pytest.approx(992.5)
+    summary = apart.metrics_summary
+    assert summary["npv_valuation_month"] == pd.Timestamp("2024-01-01")
+    assert summary["total_npv"] == pytest.approx(JAN_FEB_NPV)
+    assert summary["total_npv"] == pytest.approx(1480.90, abs=0.01)
+    assert summary["total_npv"] == pytest.approx(together.metrics_summary["total_npv"])
+    assert summary["average_npv"] == pytest.approx(JAN_FEB_NPV / 2)
+
+
+def test_r5_5_an_undated_npv_is_not_added_to_dated_ones():
+    summary = analyzer_module.FinancialAnalyzer._calculate_summary_metrics(
+        None, {"A": {"metrics": {"npv": 1.0}}, "B": {"metrics": {"npv": 2.0}}}
+    )
+    assert summary["total_npv"] is None
+    assert summary["not_evaluated"]["total_npv"] == ["A", "B"]
+
+
+@pytest.mark.parametrize(
+    "interests",
+    [
+        {"working_interest": 0.5, "net_revenue_interest": 0.4375},
+        {"working_interest": 0.0, "net_revenue_interest": 0.0},
+    ],
+)
+def test_r5_6_a_working_interest_below_one_is_refused(tmp_path, recorder, interests):
+    # WI 0.5 charged the full OPEX: 750 x 0.4375 - 160 = 168.125 USD, not
+    # 328.125 - 80 = 248.125 USD. Costs are charged at 100 %, so only WI 1
+    # is accepted.
+    with pytest.raises(ValueError, match="working interest other than 1"):
+        _r5_config(tmp_path, **interests)
+    _csv(tmp_path, "production.csv", "YearMonth,OIL_BBL\n202401,10\n")
+    argv = ["--input-directory", str(tmp_path), "--validate-only"]
+    assert cli_interface.main(argv + ["--working-interest", "0.5"]) == 1
+    assert cli_interface.main(argv) == 0
+
+
+def test_r5_7_an_invalid_drilling_month_fails_validation(tmp_path, recorder):
+    _a_jan_feb(tmp_path)
+    path = _sheets(
+        tmp_path / "dc.xlsx", [202312, "X", 2, 1, "A"], [202413, "X", 2, 1, "A"]
+    )
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], drilling_path=path)
+    )
+    assert status == 1
+    assert "   YearMonth is missing or not a date at 1 drilling rows" in (
+        recorder.lines("error")
+    )
+    assert result.success is False
+    assert "Drilling data validation failed" in result.error_message
+
+
+def test_r5_7_conflicting_cost_types_fail_validation(tmp_path, recorder):
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n202401,A,10\n")
+    types = {"A": "subsea", "a": "dry_tree"}
+    status, result = _validate_and_run(
+        _r5_config(tmp_path, developments=["A"], development_types=types)
+    )
+    assert status == 1
+    assert "   development a is configured with two types" in recorder.lines("error")
+    assert result.success is False
+    assert result.error_message == "development a is configured with two types"
+
+
+def test_r5_8_a_numpy_boolean_is_not_an_npv(writer, monkeypatch):
+    np = pytest.importorskip("numpy")
+    monkeypatch.setattr(
+        writer, "load_data", lambda: (_oil(["2024-01-01"], [10.0]), None)
+    )
+    monkeypatch.setattr(
+        writer,
+        "process_developments",
+        lambda production, drilling: {"A": {"metrics": {"npv": np.bool_(True)}}},
+    )
+    result = writer.run_analysis()
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_npv"] is None
+    assert "Development A has no finite NPV" in result.warnings
+    assert _summary_row(result.output_file)["NPV10 afterTax"] == "not evaluated"
