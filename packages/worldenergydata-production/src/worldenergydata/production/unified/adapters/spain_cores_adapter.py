@@ -121,7 +121,7 @@ def _numeric_or_default(
     default: float,
 ) -> pd.Series:
     if column in frame.columns:
-        values = pd.to_numeric(frame[column], errors="coerce")
+        values = AbstractProductionAdapter._volume_values(frame[column], column)
         if pd.isna(default):
             return values
         return values.fillna(default)
