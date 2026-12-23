@@ -165,6 +165,29 @@ def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
     return days
 
 
+def _parse_production_month(raw: pd.Series) -> pd.Series:
+    """``PRODUCTION_DATE`` as ``YYYYMM`` numbers; a blank stays NaN.
+
+    One surrounding pair of quotes is removed. Any other nonblank value that
+    is not an integral ``YYYYMM`` with month 01-12 (``2024/02``, ``202413``,
+    ``202402.5``, ``abc``) raises with the original value, instead of
+    becoming NaN and dropping the row's production further on.
+    """
+    text = raw.astype(str).str.strip()
+    quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)
+    text = text.where(~quoted, text.str[1:-1].str.strip())
+    blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
+    num = pd.to_numeric(text.where(~blank), errors="coerce")
+    valid = (num % 1 == 0) & (num % 100).between(1, 12)
+    bad = ~blank & ~valid
+    if bad.any():
+        raise ValueError(
+            "OGOR-A PRODUCTION_DATE has values that are not YYYYMM months "
+            f"{sorted(set(raw[bad].astype(str)))[:5]}"
+        )
+    return num
+
+
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
@@ -191,7 +214,8 @@ def _load_ogor_from_bin_uncached(
         body = raw.copy()
         body.columns = OGOR_COLUMNS[: raw.shape[1]]
         frame = pd.concat([header_as_row, body], ignore_index=True)
-        periods = pd.to_numeric(frame["PRODUCTION_DATE"], errors="coerce")
+        periods = _parse_production_month(frame["PRODUCTION_DATE"])
+        frame["PRODUCTION_DATE"] = periods
         if bin_path == current:
             # The rolling file can span a year boundary. Keep new months only.
             in_range = (periods // 100).between(start_year, end_year)
@@ -202,7 +226,9 @@ def _load_ogor_from_bin_uncached(
                     current.name,
                     sorted(set(periods[overlap])),
                 )
-            frame = frame.loc[in_range & ~overlap]
+            # A blank month cannot be placed in or out of range; keep it so
+            # the decline adapter refuses it if it carries volume.
+            frame = frame.loc[(in_range & ~overlap) | periods.isna()]
             if frame.empty:
                 continue
         else:
@@ -235,7 +261,6 @@ def _load_ogor_from_bin_uncached(
             .str.replace('"', "", regex=False)
             .str.upper()
         )
-    df["PRODUCTION_DATE"] = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
     df["date"] = pd.to_datetime(df["PRODUCTION_DATE"], format="%Y%m", errors="coerce")
     return df
 
