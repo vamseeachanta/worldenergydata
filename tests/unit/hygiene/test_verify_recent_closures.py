@@ -574,6 +574,39 @@ def test_fetch_skips_pull_requests_and_issues_closed_before_window():
     assert [i.number for i in issues] == [3]
 
 
+def test_default_report_includes_drift_past_first_page(monkeypatch, capsys):
+    import verify_recent_closures as verifier
+
+    closed = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    first = [{"number": n, "closed_at": closed} for n in range(1, 101)]
+    last = {"number": 101, "closed_at": closed, "body": "- [ ] missing"}
+
+    def runner(cmd):
+        assert "GET" in cmd
+        return json.dumps({"page=1": first, "page=2": [last]}[cmd[-1]])
+
+    monkeypatch.setattr(verifier, "_default_gh_runner", runner)
+    assert verifier.main(["--no-report"]) == 1
+    report = capsys.readouterr().out
+    assert "Issues scanned: 101" in report
+    assert "## #101 " in report
+
+    assert verifier.main(["--no-report", "--max-issues", "40"]) == 0
+    assert "Issues scanned: 40" in capsys.readouterr().out
+
+    assert verifier.main(["--no-report", "--comment"]) == 0
+    assert "Issues scanned: 40" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_invalid_limit_cannot_report_clean(limit):
+    import verify_recent_closures as verifier
+
+    with pytest.raises(SystemExit) as exc:
+        verifier.main(["--no-report", "--max-issues", limit])
+    assert exc.value.code == 2
+
+
 def test_fetch_pages_until_short_page_and_stops_at_max():
     def page(n, start):
         return [

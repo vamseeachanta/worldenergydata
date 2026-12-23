@@ -112,10 +112,13 @@ def test_project_only_rows_match_megaproject_capacity(seed, plants, projects):
 
 
 def test_loader_keeps_shared_id_and_field_level_sources():
+    from worldenergydata.lng_terminals.cost_comparison import PLANT_ALIASES
     from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
 
     terminals = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
-    assert set(terminals) == {row["terminal_id"] for row in _rows(SEED)}
+    # Alias rows repeat another row's plant, so the loader drops them.
+    expected = {row["terminal_id"] for row in _rows(SEED)} - set(PLANT_ALIASES)
+    assert set(terminals) == expected
     assert terminals["inkoo_fsru_finland"].country == "FIN"
     assert terminals["chhara_lng_terminal_india"].capacity_mtpa == 5
     sabine = terminals["sabine_pass_lng"]

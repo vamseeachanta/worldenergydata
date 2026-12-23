@@ -114,31 +114,31 @@
             "had_errors: bool",
             "error_messages: List[str]"
           ],
-          "line": 34,
+          "line": 35,
           "symbol": "FetchResult"
         },
         {
           "declaration": "def __init__(\n    self, source: DataSource, base_url: str, name: Optional[str] = None\n) -> None:",
-          "line": 80,
+          "line": 81,
           "symbol": "BaseClient.__init__"
         },
         {
           "declaration": "def fetch_stations(\n    self, bbox: Optional[tuple] = None, active_only: bool = True\n) -> FetchResult:",
-          "line": 276,
+          "line": 288,
           "symbol": "BaseClient.fetch_stations"
         },
         {
           "declaration": "def fetch_realtime(\n    self, station_id: str, parameters: Optional[List[str]] = None\n) -> FetchResult:",
-          "line": 292,
+          "line": 304,
           "symbol": "BaseClient.fetch_realtime"
         },
         {
           "declaration": "def fetch_historical(\n    self,\n    station_id: str,\n    start_date: datetime,\n    end_date: datetime,\n    parameters: Optional[List[str]] = None,\n) -> FetchResult:",
-          "line": 308,
+          "line": 320,
           "symbol": "BaseClient.fetch_historical"
         }
       ],
-      "source_sha256": "3546a46cd0d864cb12881d98d7d002e0738371de2e3065f151a572c9f66c4b96"
+      "source_sha256": "ea93bc01a9ebc40393bca1fbb8a98e88208e2e0b5c905823985b4250bb26ca0c"
     },
     {
       "path": "packages/worldenergydata-metocean/src/worldenergydata/metocean/clients/met_norway_client.py",

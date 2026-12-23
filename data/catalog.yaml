@@ -4,7 +4,7 @@ generated_at: '2026-11-14T04:45:13.034870+00:00'
 total_modules: 13
 total_datasets: 55
 total_binary_stores: 35
-total_size_bytes: 2836462039
+total_size_bytes: 2836469841
 modules:
   bsee:
     module: bsee
@@ -201,10 +201,10 @@ modules:
       path: data/modules/bsee/current/wells/well_directional_surveys.csv
       format: csv
       columns: []
-      row_count: null
-      is_lfs_stub: true
-      data_status: lfs_stub
-      size_bytes: 129
+      row_count: 100
+      is_lfs_stub: false
+      data_status: real
+      size_bytes: 7931
       last_modified: '2025-07-31T11:24:19.783256+00:00'
     - name: Paleowells.csv
       path: data/modules/bsee/paleowells/Paleowells.csv

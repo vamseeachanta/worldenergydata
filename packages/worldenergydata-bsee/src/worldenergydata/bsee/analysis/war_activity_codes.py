@@ -198,7 +198,20 @@ def legacy_display_labels() -> dict[str, str]:
     }
 
 
-#: Module-level alias of :func:`legacy_display_labels`, re-exported by
-#: ``lower_tertiary.ops_timeline`` as the long-standing public name
-#: ``WAR_ACTIVITY_LABELS``.
-LEGACY_DISPLAY_LABELS = legacy_display_labels()
+#: Resolved on first read by ``__getattr__`` below.
+LEGACY_DISPLAY_LABELS: dict[str, str]
+
+
+def __getattr__(name: str) -> dict[str, str]:
+    """Resolve ``LEGACY_DISPLAY_LABELS`` on first use (PEP 562).
+
+    ``LEGACY_DISPLAY_LABELS`` is the module-level alias of
+    :func:`legacy_display_labels`, re-exported by ``lower_tertiary.ops_timeline``
+    as the long-standing public name ``WAR_ACTIVITY_LABELS``. Building it at
+    import parsed the YAML (about 12 ms) in every process that imported the
+    BSEE engine; it is now parsed when first read, and it is the same cached
+    dict each time.
+    """
+    if name == "LEGACY_DISPLAY_LABELS":
+        return legacy_display_labels()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

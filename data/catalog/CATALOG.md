@@ -29,7 +29,7 @@ Historical counts come from earlier inventories.
 | `bsee/current/operations/well_activity_bop_tests.csv` | 100 | draft | unknown |
 | `bsee/current/operations/well_activity_summary.csv` | 100 | draft | unknown |
 | `bsee/current/wells/well_data.csv` | 57,533 | draft | current 2026-12-19 |
-| `bsee/current/wells/well_directional_surveys.csv` | not established | draft / lfs_stub | unknown |
+| `bsee/current/wells/well_directional_surveys.csv` | 100 | draft | unknown |
 | `bsee/directional_survey/20261113_directdelimit.csv` | 4,924,967 | draft / external | current 2026-11-14 |
 | `bsee/directional_survey/20261113_dsptsdelimit.csv` | 4,925,141 | draft / external | current 2026-11-14 |
 | `bsee/directional_survey_validation/stations.csv` | 108 | draft | static 2026-10-14 |

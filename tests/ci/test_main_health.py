@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/main_health.py"
@@ -57,7 +58,8 @@ else:
         "import runpy, subprocess, sys\n"
         "real_run = subprocess.run\n"
         "def run(args, **kwargs):\n"
-        f"    if args[0] == 'gh': args = [sys.executable, {str(gh)!r}, *args[1:]]\n"
+        # The fake CLI needs only the standard library: skip site-packages.
+        f"    if args[0] == 'gh': args = [sys.executable, '-I', '-S', {str(gh)!r}, *args[1:]]\n"
         "    return real_run(args, **kwargs)\n"
         "subprocess.run = run\n"
         "sys.argv = sys.argv[1:]\n"
@@ -66,7 +68,7 @@ else:
     ssh = tmp_path / "ssh"
     ssh.write_text("#!/bin/sh\nexit 1\n")
     ssh.chmod(0o700)
-    for case in (
+    cases = (
         "success",
         "failure",
         "missing",
@@ -75,15 +77,32 @@ else:
         "moving",
         "night",
         "error",
-    ):
-        result = subprocess.run(
+    )
+
+    def check(case):
+        # The script takes a process lock in the temporary directory: give
+        # each concurrent case its own.
+        temp = tmp_path / f"temp-{case}"
+        temp.mkdir()
+        return subprocess.run(
             [sys.executable, "-c", driver, str(SCRIPT), "--dry-run"],
-            env={**os.environ, "CASE": case, "PATH": str(tmp_path)},
+            env={
+                **os.environ,
+                "CASE": case,
+                "PATH": str(tmp_path),
+                **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(temp)),
+            },
             cwd=tmp_path,
             capture_output=True,
             text=True,
             timeout=15,
         )
+
+    # The cases are independent processes; only "moving" writes and reads
+    # its marker file. Run them together and check them in order.
+    with ThreadPoolExecutor(max_workers=len(cases)) as pool:
+        results = list(pool.map(check, cases))
+    for case, result in zip(cases, results):
         data = json.loads(result.stdout)
         assert result.returncode == int(case != "success")
         assert data["healthy"] == (case == "success")

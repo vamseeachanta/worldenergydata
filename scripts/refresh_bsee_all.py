@@ -118,6 +118,11 @@ def is_lfs_stub(path: Path) -> bool:
         return False
 
 
+def _has_cached_data(path: Path) -> bool:
+    """Check cache presence without deserializing an untrusted pickle."""
+    return path.is_file() and path.stat().st_size > 0 and not is_lfs_stub(path)
+
+
 def backup_bin(target: Path, run_tag: str) -> Path | None:
     """Move *target* aside to <name>.bak-<run_tag> before a forced overwrite.
 
@@ -262,7 +267,10 @@ class BSEERefreshOrchestrator:
                     # idempotent re-runs don't pay the parse cost. --force
                     # never skips (backup happens at write time below).
                     target = bin_dir_path / bin_name
-                    if target.exists() and not is_lfs_stub(target) and not self.force:
+                    if target.exists() and not target.is_file():
+                        errors.append(f"Not a regular file: {bin_name}")
+                        return True
+                    if not self.force and _has_cached_data(target):
                         log.info("    skip %s (already real data)", bin_name)
                         return True
                     return False
@@ -339,11 +347,12 @@ class BSEERefreshOrchestrator:
         missing_bins = [
             name
             for name in spec.expected_bins
-            if not (bin_dir_path / name).is_file() or is_lfs_stub(bin_dir_path / name)
+            if not _has_cached_data(bin_dir_path / name)
         ]
         if missing_bins:
             errors.append(
-                "Missing or LFS stub required outputs: " + ", ".join(missing_bins)
+                "Missing, empty or LFS stub required outputs: "
+                + ", ".join(missing_bins)
             )
         if self.force:
             not_rewritten = sorted(set(spec.expected_bins) - written_bins)
@@ -463,10 +472,10 @@ class BSEERefreshOrchestrator:
                 stubs = sum(
                     1
                     for b in spec.expected_bins
-                    if not (bin_dir_path / b).exists() or is_lfs_stub(bin_dir_path / b)
+                    if not _has_cached_data(bin_dir_path / b)
                 )
                 log.info(
-                    "[%s] DRY-RUN: would download %s → %d stubs to replace",
+                    "[%s] DRY-RUN: would download %s → %d missing, empty or stub bins",
                     spec.bin_dir,
                     spec.zip_url,
                     stubs,
@@ -481,8 +490,7 @@ class BSEERefreshOrchestrator:
         # want to refresh them anyway, so skip this early-out.
         bin_dir_path = self.bin_root / spec.bin_dir
         all_real = not self.force and all(
-            (bin_dir_path / b).exists() and not is_lfs_stub(bin_dir_path / b)
-            for b in spec.expected_bins
+            _has_cached_data(bin_dir_path / b) for b in spec.expected_bins
         )
         if all_real:
             log.info(
@@ -705,9 +713,7 @@ def main() -> None:
     bootstrap_workspace(project_root)
 
     from worldenergydata.bsee.data.refresh.url_registry import (
-        DatasetSpec,
         get_all_specs,
-        get_ogor_a_specs,
         get_regular_specs,
         get_specs_for_dir,
     )
