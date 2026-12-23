@@ -130,7 +130,7 @@ def test_nat_beside_a_number_stays_unknown(adapter_cls, name_column):
         np.inf,
         np.float32("-inf"),
         pd.Timestamp("2024-01-01"),
-        np.timedelta64(5, "ns"),  # already raised in an object column
+        np.timedelta64(5, "ns"),  # was [5.0, NaN], total 5; raises since #2627
         pd.Timedelta(5),
         1 + 2j,  # imaginary part dropped: was read as 1
     ],
