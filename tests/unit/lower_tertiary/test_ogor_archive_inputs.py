@@ -270,9 +270,9 @@ def test_bin_month_outside_the_date_type_raises(tmp_path, monkeypatch, name, bad
     1,000. 167709 starts before the earliest datetime64[ns], 1677-09-21."""
     monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
     _yearly_bin_with_a_second_february(tmp_path, bad, name)
-    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{str(bad)}"):
+    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{bad}"):
         ops_timeline.detect_latest_ogor_month()
-    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{str(bad)}"):
+    with pytest.raises(ValueError, match=f"PRODUCTION_DATE.*{bad}"):
         ops_timeline._load_ogor_from_bin_uncached(2000, 2402)
 
 
