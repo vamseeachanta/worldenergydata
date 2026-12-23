@@ -48,6 +48,12 @@ class ModelComparison:
     best_fit: ModelFit
     data_points: int
     time_span: int
+    # Periods whose rate is an upper bound because several completions
+    # reported producing days that may not overlap (see ProductionTimeSeries).
+    ambiguous_periods: int = 0
+    # The best model refitted on the no-overlap (lower-bound) rates when any
+    # period is ambiguous; None otherwise or if that fit fails.
+    low_bound_fit: Optional[ModelFit] = None
 
     def summary_table(self) -> pd.DataFrame:
         """Summary of all model fits as a DataFrame."""
@@ -127,6 +133,40 @@ class DeclineAnalysis:
 
         best_model = min(fits, key=lambda k: fits[k].aic)
 
+        ambiguous = int(getattr(ts, "ambiguous_periods", 0) or 0)
+        low_bound_fit = None
+        rates_low = getattr(ts, "rates_low", None)
+        if ambiguous and rates_low is not None:
+            try:
+                curve = self._forecaster.fit_decline_curve(
+                    pd.Series(rates_low), best_model
+                )
+                # The forecaster swaps in a fixed exponential (D = 0.1,
+                # R^2 = 0, RMSE = inf) when the optimiser fails; that is a
+                # failed refit, not a no-overlap reading.
+                if curve.model_type != best_model:
+                    raise ValueError(
+                        f"refit returned {curve.model_type}, not {best_model}"
+                    )
+                if not (np.isfinite(curve.rmse) and np.isfinite(curve.r_squared)):
+                    raise ValueError(
+                        f"refit diagnostics not finite (R^2={curve.r_squared}, "
+                        f"RMSE={curve.rmse})"
+                    )
+                predicted = curve.predict(list(range(len(rates_low))))
+                n_params = self._count_params(best_model)
+                low_bound_fit = ModelFit(
+                    curve=curve,
+                    aic=self._compute_aic(rates_low, predicted, n_params),
+                    n_params=n_params,
+                    residuals=rates_low - predicted,
+                    predicted=predicted,
+                )
+            except Exception as e:  # noqa: BLE001 - reported, not faked
+                logger.warning(
+                    "Lower-bound refit unavailable for %s: %s", ts.field_name, e
+                )
+
         return ModelComparison(
             field_name=ts.field_name,
             product_type=ts.product_type,
@@ -135,6 +175,8 @@ class DeclineAnalysis:
             best_fit=fits[best_model],
             data_points=ts.n_after_filter,
             time_span=len(ts.rates),
+            ambiguous_periods=ambiguous,
+            low_bound_fit=low_bound_fit,
         )
 
     def forecast(

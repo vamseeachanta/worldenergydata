@@ -239,6 +239,13 @@ def _decline_for_well(ogor_well: pd.DataFrame) -> dict:
             out["eur_mmbbl"] = eur * 30.44 / 1e6
         if cmp.best_fit.curve.r_squared < 0.3:
             out["decline_flag"] = "low_fit_quality"
+        elif cmp.ambiguous_periods:
+            # Several completions with possibly non-overlapping producing
+            # days: the rates supplied to the primary fit are upper bounds.
+            # The fitted curve and EUR are not: a least-squares fit can pass
+            # below an input rate, and a steeper fit to the upper rates can
+            # extrapolate to less than the fit to the lower rates.
+            out["decline_flag"] = "ambiguous_producing_days"
     except Exception as exc:  # noqa: BLE001 - fit failures flagged, not faked
         out["decline_flag"] = f"fit_failed: {type(exc).__name__}"
     return out

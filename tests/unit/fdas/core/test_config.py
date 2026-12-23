@@ -245,6 +245,45 @@ class TestAssumptionsManagerValidate:
         assert result["valid"] is False
         assert any("HOST_CAPEX_MM" in error for error in result["errors"])
 
+    @pytest.mark.parametrize(
+        "case, key",
+        [
+            ("no_system_column", "HOST_CAPEX_MM"),
+            ("date_fixed_opex", "FIXED_OPEX_MM_PER_YEAR"),
+            ("date_rig_rate", "MODU_LOADED_DAYRATE_MM"),
+        ],
+    )
+    def test_table_the_reader_cannot_use_is_invalid(self, case, key):
+        """r7 #2: each of these passed validate() while get() raised."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
+        date = pd.Timestamp("2024-01-01")
+        bad = {
+            "no_system_column": lambda: table.drop(columns="DEV_SYSTEM"),
+            "date_fixed_opex": lambda: table.assign(FIXED_OPEX_MM_PER_YEAR=date),
+            "date_rig_rate": lambda: table.assign(MODU_LOADED_DAYRATE_MM=date),
+        }[case]()
+        mgr = AssumptionsManager(bad)
+        with pytest.raises((ConfigurationError, KeyError, TypeError)):
+            mgr.get("subsea15", key)
+        result = mgr.validate()
+        assert result["valid"] is False
+        assert result["errors"]
+
+    def test_one_usable_system_is_valid(self):
+        """Control: a single complete system need not cover every system."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]]
+        result = AssumptionsManager(table).validate()
+        assert result["valid"] is True
+        assert any("Missing development systems" in w for w in result["warnings"])
+        assert AssumptionsManager(table).get("subsea15", "HOST_CAPEX_MM") == 300.0
+
+    def test_numeric_text_is_valid_like_the_reader(self):
+        """Control: text that float() reads passes, as get() reads it."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
+        table["HOST_CAPEX_MM"] = ["0", " 300 ", "450.0", "300"]
+        assert AssumptionsManager(table).validate()["valid"] is True
+        assert AssumptionsManager(table).get("subsea15", "HOST_CAPEX_MM") == 300.0
+
     def test_systems_found(self):
         mgr = AssumptionsManager()
         result = mgr.validate()

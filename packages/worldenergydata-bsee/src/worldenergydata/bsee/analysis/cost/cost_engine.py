@@ -18,6 +18,7 @@ fallback) return LOW-confidence estimates.
 from __future__ import annotations
 
 import logging
+import math
 
 from worldenergydata.bsee.analysis.cost.models import (
     ActivityType,
@@ -33,6 +34,21 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_COMPLETION_DAYS = 45.0
 _DEFAULT_DRILLING_DAYS = 60.0
+
+
+def _finite(name: str, value) -> float:
+    """Return ``value`` as a finite float or raise, naming the input.
+
+    NaN fails every band comparison and lands in the deepest band, so a
+    missing depth would be priced as ultra-deep water.
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number, got {value!r}") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return number
 
 
 class CostEngine:
@@ -51,6 +67,31 @@ class CostEngine:
     ) -> None:
         self._loader = loader
         self._calibration = calibration
+
+    def _check_selectors(
+        self, region: str, water_depth_m: float, well_depth_m: float, year
+    ) -> None:
+        """Reject non-finite selectors and regions the pricing path lacks.
+
+        Checked before the pricing path is chosen: the calibrated model
+        one-hot encodes its own region list and would price an unknown
+        region with every region indicator at zero.
+        """
+        _finite("water_depth_m", water_depth_m)
+        _finite("well_depth_m", well_depth_m)
+        _finite("year", year)
+        known = set(self._loader.available_regions())
+        if self._calibration is not None and self._calibration.is_fitted:
+            # Only regions with training rows are calibrated; the fixed
+            # one-hot list would let an unfitted region through as HIGH.
+            from worldenergydata.bsee.analysis.cost._calibration_features import (
+                PROXY_REGIONS,
+            )
+
+            fitted = self._calibration.fitted_regions & set(PROXY_REGIONS)
+            known = {r for r in known if r.lower() in fitted}
+        if region not in known:
+            raise KeyError(f"unknown_region {region!r}. Available: {sorted(known)}")
 
     # ------------------------------------------------------------------
     # Public API — drilling
@@ -80,6 +121,7 @@ class CostEngine:
         Returns:
             CostEstimate with confidence labelled per data availability.
         """
+        self._check_selectors(region, water_depth_m, well_depth_m, year)
         water_band = classify_water_depth_band(water_depth_m)
         well_band = classify_well_depth_band(well_depth_m)
 
@@ -150,6 +192,7 @@ class CostEngine:
         Returns:
             CostEstimate with confidence labelled per data availability.
         """
+        self._check_selectors(region, water_depth_m, well_depth_m, year)
         water_band = classify_water_depth_band(water_depth_m)
         well_band = classify_well_depth_band(well_depth_m)
 
@@ -249,8 +292,13 @@ class CostEngine:
     def estimate_with_confidence(self, well_data: dict) -> CostEstimate:
         """Estimate total well cost from a well data dict.
 
-        Handles LFS stub inputs: if drilling_days == 0, returns a LOW-confidence
-        benchmark estimate using typical durations for the depth.
+        Handles LFS stub inputs: if drilling_days is 0 or missing, returns a
+        LOW-confidence benchmark estimate using typical durations for the depth.
+        Missing or non-finite ``region``, ``water_depth_m``, ``well_depth_m``
+        or ``year`` raises ``ValueError``; a region outside the loader's table
+        (or, when calibrated, outside the calibrated regions) raises
+        ``KeyError`` before either pricing path is chosen. A NaN duration is
+        treated as missing.
 
         Args:
             well_data: Dict with keys: ``region``, ``water_depth_m``,
@@ -259,25 +307,46 @@ class CostEngine:
         Returns:
             CostEstimate representing combined drilling cost.
         """
-        region = str(well_data.get("region", "gom"))
-        water_depth_m = float(well_data.get("water_depth_m", 0.0))
-        well_depth_m = float(well_data.get("well_depth_m", 0.0))
-        drilling_days = float(well_data.get("drilling_days", 0.0))
-        year = int(well_data.get("year", 2022))
+        # Region, depths and year select the rate; a missing one is not
+        # replaced by "gom", 0 m (the shallow band) or 2022. Only the
+        # duration may be absent: that is the labelled LOW-confidence stub.
+        missing = [
+            key
+            for key in ("region", "water_depth_m", "well_depth_m", "year")
+            if well_data.get(key) is None
+        ]
+        if missing:
+            raise ValueError(
+                f"well_data has no {', '.join(missing)}; "
+                "a cost cannot be estimated without them"
+            )
+        region = str(well_data["region"])
+        water_depth_m = _finite("water_depth_m", well_data["water_depth_m"])
+        well_depth_m = _finite("well_depth_m", well_data["well_depth_m"])
+        year = int(_finite("year", well_data["year"]))
+        self._check_selectors(region, water_depth_m, well_depth_m, year)
+        # A missing duration (absent, None or NaN) is the LOW-confidence stub
+        # in every form; a negative or infinite one is bad input.
+        raw_days = well_data.get("drilling_days")
+        if raw_days is None or (isinstance(raw_days, float) and math.isnan(raw_days)):
+            drilling_days = 0.0
+        else:
+            drilling_days = _finite("drilling_days", raw_days)
+            if drilling_days < 0:
+                raise ValueError(f"drilling_days must be >= 0, got {raw_days!r}")
 
         # LFS stub — no real duration data
         if drilling_days == 0.0:
             water_band = classify_water_depth_band(water_depth_m)
             well_band = classify_well_depth_band(well_depth_m)
-            try:
-                day_rate = self._loader.get_day_rate(
-                    region=region,
-                    water_depth_band=water_band,
-                    activity_type=ActivityType.DRILLING,
-                    year=year,
-                )
-            except KeyError:
-                day_rate = 200_000.0  # generic fallback
+            # An unknown region raises KeyError from the loader; no invented
+            # generic day rate stands in for a region with no benchmark.
+            day_rate = self._loader.get_day_rate(
+                region=region,
+                water_depth_band=water_band,
+                activity_type=ActivityType.DRILLING,
+                year=year,
+            )
             logger.warning(
                 "LFS stub: drilling_days=0 for region=%s depth=%.0fm. "
                 "Using benchmark estimate.",

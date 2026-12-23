@@ -332,6 +332,8 @@ th {{ background: #f3f4f6; font-weight: 600; }}
 <h1>Decline Curve Analysis — {esc_field}</h1>
 <p class="meta">Product: {esc_product} | Data points: {ts.n_after_filter}
  (of {ts.n_original}) | Shut-in excluded: {ts.shut_in_periods}
+ | Periods with overlap-ambiguous producing days (rates are upper bounds):
+ {getattr(ts, "ambiguous_periods", 0)}
  | Best model: {esc_best}</p>
 
 <h2>Model Comparison</h2>

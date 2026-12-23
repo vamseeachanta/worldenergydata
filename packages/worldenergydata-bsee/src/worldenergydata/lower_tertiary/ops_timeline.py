@@ -142,6 +142,94 @@ def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataF
     return _load_ogor_from_bin_cached(start_year, end_year).copy()
 
 
+def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
+    """Producing days as numbers; a blank stays NaN (unknown).
+
+    The text arrives as e.g. ``10`` or ``"10"``. Only one surrounding pair of
+    quotes is removed. Any other nonblank text that is not a number (``1"5``,
+    ``abc``) raises with the original value, instead of becoming a valid
+    count or a silent NaN. The text sentinels ``None``, ``NaN`` and ``nan``
+    (as pandas writes a missing value) count as blank, not as bad text.
+    """
+    text = raw.astype(str).str.strip()
+    quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)
+    text = text.where(~quoted, text.str[1:-1].str.strip())
+    blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
+    days = pd.to_numeric(text.where(~blank), errors="coerce")
+    bad = days.isna() & ~blank
+    if bad.any():
+        raise ValueError(
+            "OGOR-A DAYS_ON_PROD has non-numeric values "
+            f"{sorted(set(raw[bad].astype(str)))[:5]}"
+        )
+    return days
+
+
+def _parse_production_month(raw: pd.Series) -> pd.Series:
+    """``PRODUCTION_DATE`` as ``YYYYMM`` numbers; a blank stays NaN.
+
+    OGOR-A gives the production month as six positions, ``YYYYMM``. One
+    surrounding pair of quotes is removed. Any other nonblank value that is
+    not an integral six-digit ``YYYYMM`` with month 01-12 that converts to
+    the loader's date type (``2024/02``, ``202413``, ``202402.5``,
+    ``20240201``, ``240201``, ``abc``) raises with the original value,
+    instead of becoming NaN, NaT or a wrong year and dropping the row's
+    production further on.
+    """
+    text = raw.astype(str).str.strip()
+    quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)
+    text = text.where(~quoted, text.str[1:-1].str.strip())
+    blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
+    num = pd.to_numeric(text.where(~blank), errors="coerce")
+    valid = (num % 1 == 0) & num.between(100001, 999912) & (num % 100).between(1, 12)
+    # The loader turns the month into datetime64[ns] (1677-09-21 to
+    # 2262-04-11). A month outside it (240201) would become NaT and be
+    # dropped by every date filter, so it must fail here, as unreadable.
+    as_text = num.where(valid).dropna().astype("int64").astype(str)
+    dated = pd.to_datetime(as_text, format="%Y%m", errors="coerce")
+    valid = valid & dated.reindex(num.index).notna()
+    bad = ~blank & ~valid
+    if bad.any():
+        raise ValueError(
+            "OGOR-A PRODUCTION_DATE has values that are not YYYYMM months "
+            f"{sorted(set(raw[bad].astype(str)))[:5]}"
+        )
+    return num
+
+
+_VOLUME_COLUMNS = (
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "INJECTION_VOLUME",
+)
+
+
+def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -> None:
+    """Raise if a row with a blank ``PRODUCTION_DATE`` carries any volume.
+
+    Such a row cannot be placed in a month: date filters and the well
+    benchmark's date window would drop it with its volume. A blank-month row
+    with zero volume is harmless and kept.
+    """
+    cols = [c for c in _VOLUME_COLUMNS if c in frame.columns]
+    volume = pd.DataFrame(
+        {
+            c: pd.to_numeric(
+                frame[c].astype(str).str.replace('"', "", regex=False).str.strip(),
+                errors="coerce",
+            ).fillna(0.0)
+            for c in cols
+        }
+    )
+    undated = periods.isna() & volume.ne(0).any(axis=1)
+    if undated.any():
+        raise ValueError(
+            f"OGOR-A {name}: {int(undated.sum())} rows have volume but a blank "
+            "PRODUCTION_DATE"
+        )
+
+
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
@@ -168,7 +256,9 @@ def _load_ogor_from_bin_uncached(
         body = raw.copy()
         body.columns = OGOR_COLUMNS[: raw.shape[1]]
         frame = pd.concat([header_as_row, body], ignore_index=True)
-        periods = pd.to_numeric(frame["PRODUCTION_DATE"], errors="coerce")
+        periods = _parse_production_month(frame["PRODUCTION_DATE"])
+        frame["PRODUCTION_DATE"] = periods
+        _refuse_undated_volume(frame, periods, bin_path.name)
         if bin_path == current:
             # The rolling file can span a year boundary. Keep new months only.
             in_range = (periods // 100).between(start_year, end_year)
@@ -203,6 +293,7 @@ def _load_ogor_from_bin_uncached(
         df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False).str.strip(),
         errors="coerce",
     ).fillna(0.0)
+    df["DAYS_ON_PROD"] = _parse_days_on_prod(df["DAYS_ON_PROD"])
     for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
         df[col] = (
             df[col]
@@ -211,7 +302,6 @@ def _load_ogor_from_bin_uncached(
             .str.replace('"', "", regex=False)
             .str.upper()
         )
-    df["PRODUCTION_DATE"] = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
     df["date"] = pd.to_datetime(df["PRODUCTION_DATE"], format="%Y%m", errors="coerce")
     return df
 
@@ -230,9 +320,9 @@ def detect_latest_ogor_month() -> pd.Timestamp:
         if ".bak" in bin_path.name:
             continue
         raw = pd.read_pickle(bin_path)
-        periods = pd.to_numeric(
-            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2])),
-            errors="coerce",
+        # Same parser as the loader: a quoted month counts, a bad one raises.
+        periods = _parse_production_month(
+            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2]))
         ).dropna()
         if len(periods):
             file_max = int(periods.max())

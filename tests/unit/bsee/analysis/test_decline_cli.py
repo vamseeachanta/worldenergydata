@@ -10,6 +10,21 @@ import pytest
 from worldenergydata.bsee.analysis.forecasting.decline_cli import main
 
 
+def _months(n):
+    """``n`` consecutive YYYYMM months from January 2000 (200001, ..., 200012, 200101)."""
+    return [
+        int(p.strftime("%Y%m")) for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
+def _days(n):
+    """30 producing days a month, fewer in February (29 in 2000, 28 in 2001)."""
+    return [
+        min(30, p.days_in_month)
+        for p in pd.period_range("2000-01", periods=n, freq="M")
+    ]
+
+
 @pytest.fixture
 def production_bin(tmp_path):
     """Create a temp .bin file with synthetic production data."""
@@ -19,7 +34,7 @@ def production_bin(tmp_path):
     rng = np.random.default_rng(88)
     df = pd.DataFrame(
         {
-            "PRODUCTION_DATE": list(range(200001, 200001 + n)),
+            "PRODUCTION_DATE": _months(n),
             "FIELD_NAME_CODE": ["TEST_CLI"] * n,
             "LEASE_NUMBER": ["OCS-G-99999"] * n,
             "MON_O_PROD_VOL": [
@@ -28,7 +43,7 @@ def production_bin(tmp_path):
             "MON_G_PROD_VOL": [
                 qi * 5 * np.exp(-D * t) * 30 + rng.normal(0, 10000) for t in range(n)
             ],
-            "DAYS_ON_PROD": [30] * n,
+            "DAYS_ON_PROD": _days(n),
         }
     )
     path = tmp_path / "test_production.bin"

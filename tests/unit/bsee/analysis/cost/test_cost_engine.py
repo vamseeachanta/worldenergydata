@@ -173,6 +173,142 @@ class TestLFSStubFallback:
         assert isinstance(result, CostEstimate)
         assert result.confidence == ConfidenceLevel.LOW
 
+    def test_unknown_region_raises_instead_of_generic_rate(self, engine):
+        """c126: an unknown region priced the stub at an invented $200,000/day."""
+        with pytest.raises(KeyError, match="unknown_region"):
+            engine.estimate_with_confidence(
+                well_data={
+                    "region": "atlantis",
+                    "water_depth_m": 1500.0,
+                    "well_depth_m": 8000.0,
+                    "drilling_days": 0.0,
+                    "year": 2022,
+                }
+            )
+
+    @pytest.mark.parametrize("missing", ["region", "water_depth_m", "year"])
+    def test_missing_selector_raises(self, engine, missing):
+        """c126: missing keys defaulted to gom, 0 m water depth and 2022."""
+        well_data = {
+            "region": "gom",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "drilling_days": 40.0,
+            "year": 2022,
+        }
+        del well_data[missing]
+        with pytest.raises(ValueError, match=f"no {missing}"):
+            engine.estimate_with_confidence(well_data=well_data)
+
+    @pytest.mark.parametrize("key", ["water_depth_m", "well_depth_m", "year"])
+    def test_nan_selector_raises(self, engine, key):
+        """c126 round 2: NaN water depth fails every band comparison, so it was
+        priced as ULTRA_DEEP, 40 x $520,000 = $20.8 million (MEDIUM)."""
+        well_data = {
+            "region": "gom",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "drilling_days": 40.0,
+            "year": 2022,
+        }
+        well_data[key] = float("nan")
+        with pytest.raises(ValueError, match=f"{key} must be finite"):
+            engine.estimate_with_confidence(well_data=well_data)
+
+    def test_nan_drilling_days_is_missing_duration(self, engine):
+        """c126 round 2: NaN days gave a MEDIUM estimate with a NaN cost; a
+        missing duration is the LOW-confidence stub in every form."""
+        well_data = {
+            "region": "gom",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "year": 2022,
+        }
+        absent = engine.estimate_with_confidence(well_data=dict(well_data))
+        nan_days = engine.estimate_with_confidence(
+            well_data={**well_data, "drilling_days": float("nan")}
+        )
+        assert nan_days.confidence == ConfidenceLevel.LOW
+        assert nan_days.cost_usd_mm == absent.cost_usd_mm
+        assert nan_days.cost_usd_mm == nan_days.cost_usd_mm  # not NaN
+
+    def test_negative_drilling_days_raises(self, engine):
+        with pytest.raises(ValueError, match="drilling_days must be >= 0"):
+            engine.estimate_with_confidence(
+                well_data={
+                    "region": "gom",
+                    "water_depth_m": 1500.0,
+                    "well_depth_m": 8000.0,
+                    "drilling_days": -1.0,
+                    "year": 2022,
+                }
+            )
+
+    def test_calibrated_unknown_region_raises(self, engine):
+        """c126 round 2: the calibrated path bypassed the loader, zeroed every
+        region indicator and returned HIGH confidence for 'atlantis'."""
+        from worldenergydata.bsee.analysis.cost.cost_calibration import (
+            MultivariateCalibration,
+        )
+        from worldenergydata.bsee.analysis.cost.sanctioned_dataset import (
+            SanctionedProjectDataset,
+        )
+
+        calibration = MultivariateCalibration()
+        calibration.fit(
+            SanctionedProjectDataset().synthetic_dataset(n_records=150, seed=42)
+        )
+        calibrated = CostEngine(loader=engine._loader, calibration=calibration)
+        with pytest.raises(KeyError, match="unknown_region"):
+            calibrated.estimate_with_confidence(
+                well_data={
+                    "region": "atlantis",
+                    "water_depth_m": 1500.0,
+                    "well_depth_m": 8000.0,
+                    "drilling_days": 40.0,
+                    "year": 2022,
+                }
+            )
+        # A calibrated region still prices.
+        ok = calibrated.estimate_with_confidence(
+            well_data={
+                "region": "gom",
+                "water_depth_m": 1500.0,
+                "well_depth_m": 8000.0,
+                "drilling_days": 40.0,
+                "year": 2022,
+            }
+        )
+        assert ok.confidence == ConfidenceLevel.HIGH
+
+    def test_region_absent_from_calibration_rows_raises(self, engine):
+        """c126 round 3: the check used the fixed proxy list, so a fit with no
+        North Sea rows still priced north_sea at HIGH confidence."""
+        from worldenergydata.bsee.analysis.cost.cost_calibration import (
+            MultivariateCalibration,
+        )
+        from worldenergydata.bsee.analysis.cost.sanctioned_dataset import (
+            SanctionedProjectDataset,
+        )
+
+        df = SanctionedProjectDataset().synthetic_dataset(n_records=150, seed=42)
+        assert (df.region == "north_sea").any()
+        calibration = MultivariateCalibration().fit(df[df.region != "north_sea"])
+        assert "north_sea" not in calibration.fitted_regions
+        calibrated = CostEngine(loader=engine._loader, calibration=calibration)
+        well = {
+            "region": "north_sea",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "drilling_days": 40.0,
+            "year": 2022,
+        }
+        with pytest.raises(KeyError, match="unknown_region"):
+            calibrated.estimate_with_confidence(well_data=well)
+        # The same fit still prices a region it saw.
+        ok = calibrated.estimate_with_confidence(well_data={**well, "region": "gom"})
+        assert ok.confidence == ConfidenceLevel.HIGH
+
 
 # ---------------------------------------------------------------------------
 # TestCalibrationOverride
