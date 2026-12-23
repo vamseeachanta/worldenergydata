@@ -44,7 +44,8 @@ def test_lease_without_development_name_raises(missing):
     leases = pd.DataFrame(
         {"LEASE_NUM": ["G00001", "G00002"], "DEV_NAME": ["A", missing]}
     )
-    # Before the fix: {"A": 10}, the 5 bbl on G00002 vanished.
+    # Before the fix: a null name gave {"A": 10} and lost the 5 bbl on G00002;
+    # "" or "  " kept the 5 bbl under an unnamed development.
     with pytest.raises(ValueError, match="G00002"):
         v30.aggregate_production_by_development(two_leases(), leases)
 
