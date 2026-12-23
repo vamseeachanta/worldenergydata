@@ -9,7 +9,7 @@ import csv
 import logging
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional, Tuple
+from typing import Any, Dict, Generator, List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -77,141 +77,12 @@ class MISLEImporter(BaseImporter):
         "PROPERTY_DAMAGE": "estimated_damage_usd",
     }
 
-    # Header columns that carry the case number and the incident date.
-    ID_COLUMNS = frozenset(
-        k for k, v in FIELD_MAPPINGS.items() if v == "source_incident_id"
-    )
-    DATE_COLUMNS = frozenset(
-        k for k, v in FIELD_MAPPINGS.items() if v == "incident_date"
-    )
-    DELIMITERS = (",", "\t")
-
-    @classmethod
-    def read_header(
-        cls, path: Path, delimiter: Optional[str] = None
-    ) -> Tuple[Optional[str], List[str]]:
-        """Return the delimiter and heading cells that give a known ID and date.
-
-        The whole first CSV record is parsed for each candidate delimiter
-        (comma and tab, or only ``delimiter`` when the caller names one), so a
-        quoted newline inside a heading (RFC 4180) is read as part of that
-        heading, and a comma inside a TSV data value cannot change the choice.
-        Returns (None, []) when no candidate yields both a case-number and an
-        incident-date column. Raises ValueError when both comma and tab do:
-        the header is ambiguous and the caller must name the delimiter.
-        """
-        if delimiter is not None and delimiter not in cls.DELIMITERS:
-            raise ValueError(f"delimiter must be comma or tab, not {delimiter!r}")
-        found: List[Tuple[str, List[str]]] = []
-        for candidate in (delimiter,) if delimiter else cls.DELIMITERS:
-            with open(path, "r", encoding="utf-8-sig", newline="") as f:
-                try:
-                    cells = next(csv.reader(f, delimiter=candidate, strict=True), [])
-                except csv.Error:
-                    continue
-            columns = {c.upper().strip() for c in cells}
-            if columns & cls.ID_COLUMNS and columns & cls.DATE_COLUMNS:
-                found.append((candidate, cells))
-        if len(found) > 1:
-            raise ValueError(
-                "ambiguous header: both comma and tab give a case-number and an "
-                "incident-date column; name the delimiter"
-            )
-        return found[0] if found else (None, [])
-
-    @classmethod
-    def repeated_headings(cls, cells: List[str]) -> List[str]:
-        """Mapped headings that occur more than once (case and spaces ignored).
-
-        A row becomes a dictionary keyed by heading, so a repeated case-number
-        or date heading would let one value silently replace another. Such a
-        header must be refused.
-        """
-        names = [c.upper().strip() for c in cells]
-        return sorted(
-            {n for n in names if n in cls.FIELD_MAPPINGS and names.count(n) > 1}
-        )
-
-    @classmethod
-    def iter_rows(
-        cls, path: Path, delimiter: str
-    ) -> Generator[Dict[str, str], None, None]:
-        """Yield each data record as {UPPER HEADING: value}, strictly parsed.
-
-        Raises ValueError for a repeated mapped heading, malformed quoting (for
-        example an unclosed quote that would swallow the next incident) or a
-        record whose field count differs from the header's (which would shift
-        values under the wrong heading). Blank lines are skipped; a properly
-        quoted multi-line value is one field.
-        """
-        with open(path, "r", encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(
-                cls._refuse_bare_quotes(f, delimiter), delimiter=delimiter, strict=True
-            )
-            try:
-                header = next(reader, [])
-                repeated = cls.repeated_headings(header)
-                if repeated:
-                    raise ValueError(
-                        f"heading(s) {', '.join(repeated)} appear more than once"
-                    )
-                keys = [c.upper().strip() for c in header]
-                for record in reader:
-                    if not record:
-                        continue
-                    if len(record) != len(keys):
-                        raise ValueError(
-                            f"record ending on line {reader.line_num} has "
-                            f"{len(record)} fields, header has {len(keys)}"
-                        )
-                    yield dict(zip(keys, record))
-            except csv.Error as exc:
-                raise ValueError(
-                    f"malformed CSV near line {reader.line_num}: {exc}"
-                ) from None
-
-    @staticmethod
-    def _refuse_bare_quotes(lines, delimiter: str) -> Generator[str, None, None]:
-        """Pass lines through, raising ValueError at a quote in an unquoted field.
-
-        RFC 4180 section 2 item 5: a field that does not start with a quote may
-        not contain one. Python's csv reader keeps such a quote as data even in
-        strict mode, so ``MC1001",2015-03-04`` would store the ID ``MC1001"``.
-        Quoted fields (doubled quotes, quoted newlines) are untouched; what may
-        follow a closing quote is left to the strict reader.
-        """
-        quoted = False  # inside a quoted field, carried across lines
-        for number, line in enumerate(lines, start=1):
-            if not quoted and '"' not in line:
-                yield line
-                continue
-            start = True  # at the first character of a field
-            unquoted = False  # inside a field that did not start with a quote
-            for ch in line:
-                if quoted:
-                    if ch == '"':
-                        quoted = False  # closing, or first of a doubled quote
-                    continue
-                if ch == '"':
-                    if unquoted:
-                        raise ValueError(
-                            f"bare quote inside an unquoted field on line {number}"
-                        )
-                    quoted = True  # opening quote, or second of a doubled quote
-                    start = False
-                elif ch == delimiter or ch in "\r\n":
-                    start, unquoted = True, False
-                elif start:
-                    start, unquoted = False, True
-            yield line
-
     def __init__(
         self,
         source_path: Path,
         session: Session,
         batch_size: int = 100,
         file_format: str = "csv",
-        delimiter: Optional[str] = None,
     ):
         """
         Initialize MISLE importer.
@@ -221,12 +92,10 @@ class MISLEImporter(BaseImporter):
             session: Database session
             batch_size: Records per batch
             file_format: Format of source file ('csv', 'access', 'excel')
-            delimiter: comma or tab character; needed for an ambiguous header
         """
         super().__init__(source_path, session, batch_size)
 
         self.file_format = file_format
-        self.delimiter = delimiter
         self.cleaner = DataCleaner()
         self.normalizer = DataNormalizer()
 
@@ -248,18 +117,24 @@ class MISLEImporter(BaseImporter):
             raise NotImplementedError(f"Format '{self.file_format}' not yet supported")
 
     def _read_csv(self) -> Generator[Dict[str, Any], None, None]:
-        """Read CSV file (strict parsing; see ``iter_rows``)."""
+        """Read CSV file."""
         try:
-            # Choose the delimiter from the header's ID and date columns;
-            # fall back to the old sample rule for an unrecognised header.
-            delimiter, _ = self.read_header(self.source_path, self.delimiter)
-            if delimiter is None:
-                delimiter = self.delimiter
-            if delimiter is None:
-                with open(self.source_path, "r", encoding="utf-8-sig") as f:
-                    sample = f.read(4096)
+            with open(self.source_path, "r", encoding="utf-8-sig") as f:
+                # Try comma first, then tab
+                sample = f.read(4096)
+                f.seek(0)
+
                 delimiter = "," if "," in sample else "\t"
-            yield from self.iter_rows(self.source_path, delimiter)
+
+                reader = csv.DictReader(f, delimiter=delimiter)
+
+                for row in reader:
+                    # Convert to uppercase keys for mapping, skip None keys
+                    normalized_row = {
+                        k.upper().strip(): v for k, v in row.items() if k is not None
+                    }
+                    yield normalized_row
+
         except Exception as e:
             logger.error(f"Error reading CSV: {e}")
             raise
@@ -272,68 +147,43 @@ class MISLEImporter(BaseImporter):
             raw_record: Raw record from MISLE file
 
         Returns:
-            Parsed record dictionary, or None for the deliberate skips (no
-            case number, no date, unparseable date)
-
-        Raises:
-            ValueError: two aliases of one field carry different values.
-            Any unexpected error (for example from the cleaner) propagates:
-            it is not a deliberate skip and must not be counted as one.
+            Parsed record dictionary or None
         """
-        parsed = {}
-        sources: Dict[str, str] = {}
+        try:
+            parsed = {}
 
-        # Map fields using field mappings; aliases of one field must agree.
-        # A case number has one rule throughout: surrounding spaces are not
-        # part of it, so it is stripped before matching, dedup and storage.
-        for misle_field, our_field in self.FIELD_MAPPINGS.items():
-            if misle_field in raw_record:
-                value = raw_record[misle_field]
-                if our_field == "source_incident_id" and isinstance(value, str):
-                    value = value.strip()
-                if value and str(value).strip():  # Not empty
-                    if (
-                        our_field in parsed
-                        and str(parsed[our_field]).strip() != str(value).strip()
-                    ):
-                        raise ValueError(
-                            f"conflicting values for {our_field}: "
-                            f"{sources[our_field]}={parsed[our_field]!r}, "
-                            f"{misle_field}={value!r}"
-                        )
-                    parsed.setdefault(our_field, value)
-                    sources.setdefault(our_field, misle_field)
+            # Map fields using field mappings
+            for misle_field, our_field in self.FIELD_MAPPINGS.items():
+                if misle_field in raw_record:
+                    value = raw_record[misle_field]
+                    if value and str(value).strip():  # Not empty
+                        parsed[our_field] = value
 
-        # Ensure we have minimum required fields
-        if "source_incident_id" not in parsed:
-            logger.warning("Record missing incident ID, skipping")
+            # Ensure we have minimum required fields
+            if "source_incident_id" not in parsed:
+                logger.warning("Record missing incident ID, skipping")
+                return None
+
+            if "incident_date" not in parsed:
+                logger.warning(
+                    f"Record {parsed.get('source_incident_id')} missing date, skipping"
+                )
+                return None
+
+            # Add source agency
+            parsed["source_agency"] = "USCG"
+
+            # Clean the data
+            parsed = self.cleaner.process(parsed)
+
+            # Normalize the data
+            parsed = self.normalizer.process(parsed)
+
+            return parsed
+
+        except Exception as e:
+            logger.error(f"Error parsing record: {e}")
             return None
-
-        if "incident_date" not in parsed:
-            logger.warning(
-                f"Record {parsed.get('source_incident_id')} missing date, skipping"
-            )
-            return None
-
-        # Add source agency
-        parsed["source_agency"] = "USCG"
-
-        # Clean the data
-        parsed = self.cleaner.process(parsed)
-
-        # Normalize the data
-        parsed = self.normalizer.process(parsed)
-
-        # incident_date is NOT NULL: a date the cleaner cannot parse would
-        # fail the whole batch at commit, so skip the record here instead.
-        if not parsed.get("incident_date"):
-            logger.warning(
-                f"Record {parsed.get('source_incident_id')} has an "
-                "unparseable date, skipping"
-            )
-            return None
-
-        return parsed
 
     def map_to_model(self, parsed_record: Dict[str, Any]) -> Optional[Incident]:
         """
