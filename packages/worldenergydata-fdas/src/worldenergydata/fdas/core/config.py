@@ -37,6 +37,22 @@ def _blank_to_nan(value: Any) -> Any:
     return value
 
 
+def _reader_float(value: Any) -> float:
+    """Convert one cell as ``AssumptionsManager.get`` does; NaN if it cannot.
+
+    ``get`` applies ``float()`` to the cell, so a value ``float()`` rejects
+    (a date, unreadable text) is unusable even where ``pd.to_numeric`` would
+    turn it into a number such as an integer timestamp.
+    """
+    value = _blank_to_nan(value)
+    if pd.isna(value):
+        return np.nan
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return np.nan
+
+
 # Default assumptions for development systems
 DEFAULT_ASSUMPTIONS = {
     "DEV_SYSTEM": ["dry", "subsea15", "subsea20", "default"],
@@ -173,7 +189,7 @@ class AssumptionsManager:
                 # Both sources retrieved 2026-11-15; links in ROYALTY-VERSIONS.md.
                 self.assumptions.loc[
                     self.assumptions["DEV_SYSTEM"] != "dry", "ROYALTY_RATE"
-                ] = (18.75 / 100)
+                ] = 18.75 / 100
         else:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
@@ -385,6 +401,16 @@ class AssumptionsManager:
                 f"Missing development systems: {missing_systems}"
             )
 
+        # get() selects a row by DEV_SYSTEM, so a table without that column
+        # or without any named system cannot supply a value. One usable
+        # system is enough; the warning above covers the others.
+        if "DEV_SYSTEM" not in self.assumptions.columns:
+            validation["errors"].append("Missing DEV_SYSTEM column")
+            validation["valid"] = False
+        elif not self.assumptions["DEV_SYSTEM"].map(_blank_to_nan).notna().any():
+            validation["errors"].append("No development system rows")
+            validation["valid"] = False
+
         # Check required parameters. Fixed OPEX and the rig rate are mandatory
         # reads in CashflowEngine.generate_monthly_cashflow, so a table
         # without them (or with a blank cell) is not valid for cash flow.
@@ -416,8 +442,8 @@ class AssumptionsManager:
             "MODU_LOADED_DAYRATE_MM",
         }
         for param in sorted(required_params & found_params):
-            values = pd.to_numeric(self.assumptions[param], errors="coerce").to_numpy(
-                dtype=float, na_value=np.nan
+            values = np.array(
+                [_reader_float(v) for v in self.assumptions[param]], dtype=float
             )
             invalid = ~np.isfinite(values)
             if invalid.any():
