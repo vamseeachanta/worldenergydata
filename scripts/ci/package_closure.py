@@ -35,10 +35,30 @@ def dependents(package: str, imports: dict[str, list[str]]) -> list[str]:
     return sorted(visited - {package})
 
 
+_BLOCKS = (ast.stmt, ast.excepthandler, ast.match_case)
+
+
+def _statements(tree: ast.AST):
+    """Yield every statement, including nested and conditional ones.
+
+    Import and ImportFrom are statements, and a statement can only sit in the
+    statement list of a module, statement, except handler or match case, never
+    inside an expression. Skipping expressions visits the same imports as
+    ``ast.walk`` at a small fraction of the nodes.
+    """
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        yield node
+        for _, value in ast.iter_fields(node):
+            if isinstance(value, list):
+                pending.extend(item for item in value if isinstance(item, _BLOCKS))
+
+
 def _imports(tree: ast.AST, module: str, is_init: bool):
     """Resolve relative ImportFrom nodes without importing their modules."""
     current = module.split(".") if is_init else module.split(".")[:-1]
-    for node in ast.walk(tree):
+    for node in _statements(tree):
         if isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):

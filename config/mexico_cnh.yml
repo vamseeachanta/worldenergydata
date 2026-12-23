@@ -5,8 +5,22 @@ module: mexico_cnh
 version: 1.0.0
 description: Configuration for Mexican oil & gas data collection from CNH
 
+# Working source (issue #720). SENER hydrocarbons statistics listing, read by
+# worldenergydata.mexico_cnh.bulk (LISTING_URL). Workbooks are plain HTTPS
+# downloads; no Selenium. Found working on 2026-11-20 and 2026-12-18.
+bulk_statistics:
+  listing_url: https://hidrocarburos.energia.gob.mx/estadisticas/
+  requires_selenium: false
+  module: worldenergydata.mexico_cnh.bulk
+  status: working
+  last_checked: "2026-12-18"
+
 # SIH Dashboard Configuration (Selenium-based scraping)
+# Unreachable on 2026-12-18 (HTTP 522 and 523, issue #720). Kept for the
+# legacy scraper only; use bulk_statistics above for refreshes.
 sih:
+  status: unreachable
+  last_checked: "2026-12-18"
   base_url: https://sih.hidrocarburos.gob.mx
   dashboard_url: https://sih.hidrocarburos.gob.mx/dashboardProduccion.html
   requires_selenium: true
@@ -85,7 +99,10 @@ sih:
         download_button: "button.export-btn"
 
 # CNH Open Data Portal Configuration (Direct HTTP download)
+# The CNH organisation page returned HTTP 404 on 2026-12-18 (issue #720).
 open_data:
+  status: unreachable
+  last_checked: "2026-12-18"
   base_url: https://datos.gob.mx
   organization_url: https://datos.gob.mx/busca/organization/cnh
   api_url: https://datos.gob.mx/busca/api/3
