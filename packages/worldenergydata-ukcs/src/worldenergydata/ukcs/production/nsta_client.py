@@ -33,11 +33,13 @@ def _read_capped(response, remaining: int) -> bytes:
     """Read at most ``remaining`` bytes of a streamed reply, else raise.
 
     One byte past the budget is enough to know the reply is too large, so the
-    rest of the body is never read.
+    rest of the body is never read. Chunks are no larger than ``remaining + 1``
+    bytes, so a small budget never pulls a full 64 KiB chunk.
     """
     body = bytearray()
+    chunk_size = max(1, min(_CHUNK_BYTES, remaining + 1))
     try:
-        for chunk in response.iter_content(chunk_size=_CHUNK_BYTES):
+        for chunk in response.iter_content(chunk_size=chunk_size):
             body.extend(chunk)
             if len(body) > remaining:
                 raise DownloadBudgetExceeded(

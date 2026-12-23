@@ -484,6 +484,30 @@ class TestNSTAClientByteBudget:
         df = client.download(year=2022, max_bytes=len(body))
         assert len(df) == 3
 
+    @pytest.mark.parametrize("budget", [1, 10, 70_000])
+    def test_chunk_size_never_exceeds_what_is_left_plus_one(self, budget):
+        from worldenergydata.ukcs.production.nsta_client import (
+            DownloadBudgetExceeded,
+            _read_capped,
+        )
+
+        sizes = []
+        response = MagicMock()
+
+        def chunks(chunk_size):
+            sizes.append(chunk_size)
+            yield b"x" * chunk_size
+
+        response.iter_content.side_effect = chunks
+        if budget + 1 <= 64 * 1024:
+            with pytest.raises(DownloadBudgetExceeded):
+                _read_capped(response, budget)
+            assert sizes == [budget + 1]
+        else:
+            assert _read_capped(response, budget) == b"x" * (64 * 1024)
+            assert sizes == [64 * 1024]
+        response.close.assert_called_once()
+
     @pytest.mark.parametrize("bad", [-1, 1.5, True, "10"])
     def test_rejects_a_budget_that_is_not_a_byte_count(self, tmp_path, bad):
         client = NSTAClient(cache_dir=str(tmp_path))
