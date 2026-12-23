@@ -159,3 +159,56 @@ class TestSliceMetrics:
         slicer = RiskSlicer()
         result = slicer.slice_by_field(df)
         assert result.iloc[0]["injury_rate"] == pytest.approx(0.4)
+
+
+class TestSliceCountsNotSilentlyZero:
+    """Casualty counts and depths are not read as zero or unknown (#2511)."""
+
+    def test_thousands_separator_raises(self):
+        # On main "1,234" was coerced to NaN and summed as 0: fatalities 3
+        # instead of 1,237 (understated by 1,234, 1 of 3 rows).
+        df = _make_incidents(3, fatalities=[1, "1,234", 2])
+        with pytest.raises(ValueError, match="fatalities: 1 of 3"):
+            RiskSlicer().slice_by_field(df)
+
+    def test_text_count_raises(self):
+        df = _make_incidents(2, injuries=["n/a", 1])
+        with pytest.raises(ValueError, match="injuries: 1 of 2"):
+            RiskSlicer().slice_by_era(df.assign(geological_era="Eocene"))
+
+    def test_blank_count_is_counted_as_unknown(self):
+        df = _make_incidents(
+            4,
+            field_name=["Alpha", "Alpha", "Beta", "Beta"],
+            fatalities=[1, None, 2, 0],
+            injuries=[0, 0, "", 3],
+        )
+        result = RiskSlicer().slice_by_field(df)
+        alpha = result[result["group_key"] == "Alpha"].iloc[0]
+        beta = result[result["group_key"] == "Beta"].iloc[0]
+        assert alpha["fatalities"] == 1
+        assert beta["fatalities"] == 2
+        assert beta["injuries"] == 3
+        assert result.attrs["casualties_unknown"] == {
+            "fatalities": {"Alpha": 1},
+            "injuries": {"Beta": 1},
+        }
+
+    def test_absent_count_column_is_unknown_not_zero(self):
+        df = _make_incidents(3).drop(columns=["injuries"])
+        result = RiskSlicer().slice_by_field(df)
+        assert result.iloc[0]["injuries"] == 0
+        assert result.attrs["casualties_unknown"]["injuries"] == {"Field A": 3}
+
+    def test_complete_counts_report_no_unknowns(self):
+        result = RiskSlicer().slice_by_field(_make_incidents(3))
+        assert result.attrs["casualties_unknown"] == {
+            "fatalities": {},
+            "injuries": {},
+        }
+
+    def test_depth_with_thousands_separator_raises(self):
+        # On main "1,234" ft fell into the "unknown" band without a message.
+        df = _make_incidents(2, water_depth_ft=["1,234", 300])
+        with pytest.raises(ValueError, match="water_depth_ft: 1 of 2"):
+            RiskSlicer().slice_by_water_depth(df)
