@@ -20,10 +20,15 @@ Usage:
 from __future__ import annotations
 
 import logging
+import math
+import numbers
+import re
 import sqlite3
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.safety_analysis.taxonomy.incident_classifier import (
@@ -71,6 +76,110 @@ def _strict_numeric(values: pd.Series, label: str) -> pd.Series:
             "(thousands separators and text are not read)"
         )
     return numbers
+
+
+# Plain decimal text only: ASCII digits, optional sign, point and exponent.
+# Decimal() alone would also take "1_000", "NaN", "Infinity" and non-ASCII
+# digits, none of which is a count written by a source.
+_COUNT_TEXT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+# A count with more than 100 digits is not a count; refusing it also keeps
+# int() from building a huge number out of text such as "1e999999999".
+_COUNT_MAX_DIGITS = 100
+
+
+def _exact_count_total(values: pd.Series, label: str) -> int:
+    """Return the exact total of a column of whole, non-negative counts.
+
+    Each value is checked as written and summed as a Python ``int``, so the
+    total neither rounds nor wraps (issue #2511, after-merge read of #2628):
+
+    - ``pd.to_numeric`` rounded text first: "1.00000000000000001" became 1
+      and "-1e-400" became 0, so both passed the whole and sign checks.
+      Text is now read with ``Decimal``, exactly.
+    - ``Series.sum`` added in the column's own type: 2,049 float16 ones
+      gave 2,048 and two int64 counts of 2**62 wrapped to -2**62.
+    - ``pd.to_numeric`` read a datetime as its int64 nanoseconds (one day
+      became 86,400,000,000,000 counts). Dates, durations and booleans are
+      not counts and are refused.
+
+    Raises ValueError on a blank, text that is not a number, a value that is
+    fractional, negative or not finite, or a date, duration or boolean.
+    """
+    dtype = values.dtype
+    if (
+        pd.api.types.is_datetime64_any_dtype(dtype)
+        or pd.api.types.is_timedelta64_dtype(dtype)
+        or isinstance(dtype, pd.PeriodDtype)
+        or pd.api.types.is_bool_dtype(dtype)
+    ):
+        raise ValueError(
+            f"{label}: column holds {dtype} values; dates, durations and "
+            "true/false flags are not counts"
+        )
+
+    blank = not_number = not_whole = 0
+    total = 0
+    for value in values.tolist():
+        if value is None or value is pd.NA or value is pd.NaT:
+            blank += 1
+            continue
+        if isinstance(value, (bool, np.bool_)):
+            not_number += 1
+            continue
+        if isinstance(value, numbers.Integral):
+            if value < 0:
+                not_whole += 1
+            else:
+                total += int(value)
+            continue
+        if isinstance(value, (float, np.floating)):
+            if math.isnan(value):
+                blank += 1
+                continue
+            if not math.isfinite(value):
+                not_whole += 1
+                continue
+            value = Decimal(float(value))  # exact: every float is a decimal
+        elif isinstance(value, str):
+            text = value.strip()
+            if not text:
+                blank += 1
+                continue
+            if not _COUNT_TEXT.fullmatch(text):
+                not_number += 1
+                continue
+            value = Decimal(text)
+        elif not isinstance(value, Decimal):
+            # Timestamps, timedeltas, dates and other objects in an object column.
+            not_number += 1
+            continue
+
+        if (
+            not value.is_finite()
+            or value.adjusted() >= _COUNT_MAX_DIGITS
+            or value < 0
+            or value != value.to_integral_value()
+        ):
+            not_whole += 1
+        else:
+            total += int(value)
+
+    if blank:
+        raise ValueError(
+            f"{label}: {blank} of {len(values)} counts are blank; "
+            "the INC rate cannot be computed with unknown counts"
+        )
+    if not_number:
+        raise ValueError(
+            f"{label}: {not_number} of {len(values)} values are not numbers "
+            "(thousands separators, text, dates and true/false are not read)"
+        )
+    if not_whole:
+        raise ValueError(
+            f"{label}: {not_whole} of {len(values)} counts are not whole "
+            "numbers of zero or more"
+        )
+    return total
 
 
 class DataAssembler:
@@ -163,9 +272,12 @@ class DataAssembler:
 
         Raises:
             ValueError: a count column is absent, or a count is blank, text
-                that is not a number, fractional or negative. ``sum`` skipped
-                blanks and joined text counts ("0","1","2" read as 12), so
-                the rate was wrong without a message (issue #2511).
+                that is not a number, fractional, negative, a date, a
+                duration or true/false. ``sum`` skipped blanks and joined
+                text counts ("0","1","2" read as 12), so the rate was wrong
+                without a message (issue #2511). Counts are checked as
+                written and totalled as Python ints (see
+                ``_exact_count_total``), so the total neither rounds nor wraps.
         """
         total_inspections = len(inspections_df)
         if total_inspections == 0:
@@ -175,18 +287,7 @@ class DataAssembler:
         for column in ("WARNING_INCS", "COMP_SHUTIN_INCS"):
             if column not in incs_df.columns:
                 raise ValueError(f"{column}: column missing from the INCs table")
-            counts = _strict_numeric(incs_df[column], column)
-            blank = int(counts.isna().sum())
-            if blank:
-                raise ValueError(
-                    f"{column}: {blank} of {len(counts)} counts are blank; "
-                    "the INC rate cannot be computed with unknown counts"
-                )
-            if ((counts < 0) | (counts % 1 != 0)).any():
-                raise ValueError(
-                    f"{column}: counts must be whole numbers of zero or more"
-                )
-            total_violations += int(counts.sum())
+            total_violations += _exact_count_total(incs_df[column], column)
 
         return total_violations / total_inspections
 

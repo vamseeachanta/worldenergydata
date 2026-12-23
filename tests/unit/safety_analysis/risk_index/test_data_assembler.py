@@ -752,6 +752,163 @@ class TestComplianceMetrics:
         rate = assembler.compute_inc_rate(incs, bsee_inspections_df)
         assert rate == 0.8 and type(rate) is float
 
+    # After-merge read of #2628 (Codex Acma, 23 Dec 2026).
+
+    @staticmethod
+    def _rate(assembler: DataAssembler, warnings, shutins=0) -> float:
+        """Rate with one inspection per INC row, as in the review's helper."""
+        incs = pd.DataFrame({"WARNING_INCS": warnings, "COMP_SHUTIN_INCS": shutins})
+        return assembler.compute_inc_rate(incs, pd.DataFrame(index=incs.index))
+
+    @pytest.mark.parametrize("column", ["WARNING_INCS", "COMP_SHUTIN_INCS"])
+    @pytest.mark.parametrize(
+        "values",
+        [
+            pd.Series([pd.Timestamp("1970-01-02")], dtype="datetime64[ns]"),
+            pd.Series([pd.Timestamp("1970-01-02", tz="UTC")]),
+            pd.Series([pd.Timedelta(days=1)], dtype="timedelta64[ns]"),
+            pd.Series([pd.Timestamp("1970-01-02")], dtype=object),
+            pd.Series([True]),
+            pd.Series([np.True_], dtype=object),
+        ],
+        ids=[
+            "datetime",
+            "datetime-tz",
+            "timedelta",
+            "timestamp-object",
+            "bool",
+            "numpy-bool-object",
+        ],
+    )
+    def test_inc_rate_refuses_dates_durations_and_flags(
+        self, assembler: DataAssembler, column, values
+    ):
+        """to_numeric read one day as 86,400 x 10**9 ns: a rate of 8.64e13."""
+        incs = pd.DataFrame({"WARNING_INCS": 0, "COMP_SHUTIN_INCS": 0}, index=[0])
+        incs[column] = values.to_numpy()
+        incs[column] = incs[column].astype(values.dtype)
+        with pytest.raises(ValueError, match=column):
+            assembler.compute_inc_rate(incs, pd.DataFrame(index=incs.index))
+
+    @pytest.mark.parametrize(
+        "text",
+        ["1.00000000000000001", "-1e-400", "1e-400", "0.5", "-1"],
+    )
+    def test_inc_rate_checks_count_text_exactly(self, assembler: DataAssembler, text):
+        """to_numeric rounded "1.00000000000000001" to 1 and "-1e-400" to 0."""
+        with pytest.raises(ValueError, match="whole numbers of zero or more"):
+            self._rate(assembler, [text])
+
+    @pytest.mark.parametrize("text", ["1_000", "NaN", "\u0661", "0x10", "1 0"])
+    def test_inc_rate_refuses_count_text_that_is_not_plain_decimal(
+        self, assembler: DataAssembler, text
+    ):
+        """Decimal() takes "1_000", "NaN" and Arabic-Indic digits; counts do not."""
+        with pytest.raises(ValueError, match="1 of 1 values are not numbers"):
+            self._rate(assembler, [text])
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            (" 3 ", 3.0),
+            ("3.0", 3.0),
+            ("3.", 3.0),
+            ("+3", 3.0),
+            ("-0", 0.0),
+            ("3e2", 300.0),
+            ("1e20", 1e20),
+        ],
+    )
+    def test_inc_rate_reads_whole_count_text(
+        self, assembler: DataAssembler, text, expected
+    ):
+        assert self._rate(assembler, [text]) == expected
+
+    def test_inc_rate_sums_float16_counts_without_rounding(
+        self, assembler: DataAssembler
+    ):
+        """float16 stops at 2,048 (spacing 2 above it): 2,048 / 2,049 = 0.99951."""
+        assert self._rate(assembler, np.ones(2049, dtype="float16")) == 1.0
+
+    @pytest.mark.parametrize(
+        "counts",
+        [
+            ["4611686018427387904"] * 2,
+            np.array([2**62, 2**62], dtype=np.int64),
+            pd.array([2**62, 2**62], dtype="Int64"),
+        ],
+        ids=["text", "int64", "Int64"],
+    )
+    def test_inc_rate_sums_large_counts_without_wrapping(
+        self, assembler: DataAssembler, counts
+    ):
+        """2 x 2**62 = 2**63 wraps to -2**63 in int64; / 2 rows = +2**62."""
+        assert self._rate(assembler, counts) == float(2**62)
+
+    def test_inc_rate_sums_uint64_counts_without_wrapping(
+        self, assembler: DataAssembler
+    ):
+        """2 x 2**63 = 2**64 wraps to 0 in uint64; / 2 rows = 2**63."""
+        counts = np.array([2**63, 2**63], dtype=np.uint64)
+        assert self._rate(assembler, counts) == float(2**63)
+
+    @pytest.mark.parametrize(
+        "dtype",
+        [
+            np.int8,
+            np.int16,
+            np.uint8,
+            np.uint32,
+            np.int64,
+            np.float16,
+            np.float32,
+            "Int8",
+            "UInt64",
+            "Float32",
+            "string",
+        ],
+    )
+    def test_inc_rate_reads_every_number_type(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+        dtype,
+    ):
+        """(0+1+1+0+2) + (1+1+1+1+0) = 8 over 10 inspections = 0.8 for each type."""
+        incs = bsee_incs_df.astype({"WARNING_INCS": dtype, "COMP_SHUTIN_INCS": dtype})
+        rate = assembler.compute_inc_rate(incs, bsee_inspections_df)
+        assert rate == 0.8 and type(rate) is float
+
+    @pytest.mark.parametrize("missing", [np.nan, None, pd.NA, pd.NaT, "", "  "])
+    def test_inc_rate_refuses_a_blank_shutin_count(
+        self,
+        assembler: DataAssembler,
+        bsee_incs_df: pd.DataFrame,
+        bsee_inspections_df: pd.DataFrame,
+        missing,
+    ):
+        incs = bsee_incs_df.astype({"COMP_SHUTIN_INCS": object})
+        incs.loc[0, "COMP_SHUTIN_INCS"] = missing
+        with pytest.raises(
+            ValueError, match="COMP_SHUTIN_INCS: 1 of 5 counts are blank"
+        ):
+            assembler.compute_inc_rate(incs, bsee_inspections_df)
+
+    def test_inc_rate_refuses_a_column_of_blanks(self, assembler: DataAssembler):
+        with pytest.raises(ValueError, match="WARNING_INCS: 3 of 3 counts are blank"):
+            self._rate(assembler, [np.nan] * 3)
+
+    @pytest.mark.parametrize(
+        "counts", [[np.inf, 1.0], ["inf"], ["Infinity"], ["1e400000000"]]
+    )
+    def test_inc_rate_refuses_infinite_or_huge_counts(
+        self, assembler: DataAssembler, counts
+    ):
+        """Main refused these too; kept as guards for the exact reader."""
+        with pytest.raises(ValueError, match="WARNING_INCS"):
+            self._rate(assembler, counts)
+
 
 class TestSourceWeighting:
     """Test that source reliability weights are applied correctly."""
