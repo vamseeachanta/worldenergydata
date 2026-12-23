@@ -301,7 +301,6 @@ def test_quoted_operator_name_with_comma_and_padded_codes_still_load(
     assert _total_a(data) == {"A": 2355.0}
 
 
-
 def _on_line_2(change):
     """Apply ``change`` to line 2 only, keeping its newline."""
 
@@ -348,20 +347,94 @@ def test_shifted_record_past_status_check_raises(
         v30.load_ogor_production(2024, 2024)
 
 
-def test_shifted_records_loaded_before_width_checks(tmp_path, monkeypatch):
-    """Show what pandas made of both shifted rows without the new widths."""
-    for change in (_join_water_to_api, _blank_api_and_drop_final_comma):
-        monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
-        monkeypatch.setattr(
-            v30,
-            "_OGOR_CODE_WIDTHS",
-            {k: v for k, v in v30._OGOR_CODE_WIDTHS.items() if k not in (8, 13)},
-        )
-        _archive(tmp_path, ["10", "2,345"])
-        _rewrite(tmp_path, _on_line_2(change))
-        data = v30.load_ogor_production(2024, 2024)
-        assert data.MON_O_PROD_VOL.tolist() == [10.0, 2.0]
-        assert _total_a(data) == {"A": 12.0}
+def _shorter_operator_blank_api(line):
+    return _blank_api_and_drop_final_comma(line).replace("Synthetic", "Test Oil")
+
+
+def _oil_digits_joined_to_gas(line):
+    assert line.count("345,0,0,") == 1
+    return line.replace("345,0,0,", "3451234567,0,", 1)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        # #2645 r3 point 1: as the blank-API shift above, but the operator
+        # name "Test Oil" fits BOEM_FIELD (4 + 1 + 3 = 8). Block "AA 001"
+        # (6 characters) lands in OPERATOR_NUM, which allows 5.
+        (_shorter_operator_blank_api, "OPERATOR_NUM 'AA 001' is 6 characters"),
+        # #2645 r3 point 2: the separator after the oil digits 345 is lost and
+        # they join gas 1234567: 345 x 10^7 + 1,234,567 = 3,451,234,567
+        # (10 digits; BSEE allows 9).
+        (_oil_digits_joined_to_gas, "MON_G_PROD_VOL '3451234567' is 10 characters"),
+    ],
+)
+def test_shifted_record_with_fitting_codes_raises(
+    tmp_path, monkeypatch, change, message
+):
+    """2,345 unquoted plus one lost separator: 19 + 1 - 1 = 19 fields."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2,345"])
+    _rewrite(tmp_path, _on_line_2(change))
+    # Before: oil [10, 2], A = 10 + 2 = 12 bbl instead of 2,355 (2,343 short).
+    with pytest.raises(ValueError, match=f"line 2: {message}"):
+        v30.load_ogor_production(2024, 2024)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.replace("Synthetic", "Test Oil").replace("123456789012", ""),
+        lambda s: s.replace("2345,0,0,", "2345,1234567,0,"),
+    ],
+    ids=["short-operator-blank-api", "seven-digit-gas"],
+)
+def test_aligned_short_operator_and_wide_gas_still_load(tmp_path, monkeypatch, change):
+    """Controls for r3: the same values, separators intact."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2345"])
+    _rewrite(tmp_path, _on_line_2(change))
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.MON_O_PROD_VOL.tolist() == [10.0, 2345.0]
+    # 10 + 2,345 = 2,355 bbl under A.
+    assert _total_a(data) == {"A": 2355.0}
+
+
+# The five widths of #2645 r1, set explicitly so this test does not depend on
+# which other widths the table holds.
+_R1_WIDTHS = {
+    2: ("PRODUCTION_DATE", 6),
+    3: ("DAYS_ON_PROD", 2),
+    4: ("PRODUCT_CODE", 1),
+    9: ("WELL_STAT_CD", 2),
+    15: ("PROD_INTERVAL_CD", 3),
+}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        _join_water_to_api,
+        _blank_api_and_drop_final_comma,
+        _shorter_operator_blank_api,
+        _oil_digits_joined_to_gas,
+    ],
+)
+def test_shifted_records_loaded_before_width_checks(tmp_path, monkeypatch, change):
+    """Show what pandas made of each shifted row with only the r1 widths."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    monkeypatch.setattr(v30, "_OGOR_CODE_WIDTHS", _R1_WIDTHS)
+    _archive(tmp_path, ["10", "2,345"])
+    _rewrite(tmp_path, _on_line_2(change))
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.MON_O_PROD_VOL.tolist() == [10.0, 2.0]
+    assert _total_a(data) == {"A": 12.0}
+
+
+def test_every_ogor_field_has_a_width():
+    """All 19 raw fields are checked, each against one BSEE width."""
+    assert sorted(v30._OGOR_CODE_WIDTHS) == list(range(19))
+    assert sum(width for _, width in v30._OGOR_CODE_WIDTHS.values()) == 161
 
 
 @pytest.mark.parametrize("field", ["GB123456", '"MC 807  "', " MC807 ", "NaN", ""])

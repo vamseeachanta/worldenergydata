@@ -137,14 +137,16 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
     return oil.fillna(0.0)
 
 
-# Widest value BSEE allows in the short OGOR-A code fields (OGOR-A field
-# definitions, data.bsee.gov "ogorA" page). A record whose separators are off
-# by one in both directions keeps 19 fields but moves a long neighbour (the
-# 12-character API number) into one of these. The API number itself and the
-# 8-character field name code are checked too: a separator lost before the
-# API number joins water to it (13 digits, and pandas drops the leading zero),
-# and a shift past a blank API number puts the operator name in BOEM_FIELD.
-# The five original checks run first, so a record they refuse keeps its message.
+# BSEE OGOR-A layout ("Item Length" on the data.bsee.gov "ogorA" field
+# definitions page): the widest value each of the 19 fields can hold. A record
+# whose separators are off by one in both directions keeps 19 fields, so the
+# shift shows only as a value too wide for the field it lands in. Checking
+# every field, not a chosen few, closes the cases found one at a time in
+# review (API number in status, 13-digit API, operator name in field code,
+# block in operator number, three oil digits joined to gas). Keys are raw
+# field indexes. The order only decides which message a record gets when
+# several fields are too wide: the five code fields first, then the API
+# number and field code, then the rest in file order.
 _OGOR_CODE_WIDTHS = {
     2: ("PRODUCTION_DATE", 6),
     3: ("DAYS_ON_PROD", 2),
@@ -153,6 +155,18 @@ _OGOR_CODE_WIDTHS = {
     15: ("PROD_INTERVAL_CD", 3),
     8: ("API_WELL_NUMBER", 12),
     13: ("BOEM_FIELD", 8),
+    0: ("LEASE_NUMBER", 7),
+    1: ("COMPLETION_NAME", 6),
+    5: ("MON_O_PROD_VOL", 9),
+    6: ("MON_G_PROD_VOL", 9),
+    7: ("MON_WTR_PROD_VOL", 9),
+    10: ("AREA_CODE_BLOCK_NUM", 8),
+    11: ("OPERATOR_NUM", 5),
+    12: ("SORT_NAME", 45),
+    14: ("INJECTION_VOLUME", 9),
+    16: ("FIRST_PROD_DATE", 8),
+    17: ("UNIT_AGT_NUMBER", 10),
+    18: ("UNIT_ALOC_SUFFIX", 2),
 }
 
 
@@ -167,7 +181,7 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     visible, so each one is refused here. Blank lines are skipped, as pandas
     skips them. A UTF-8 byte order mark at the start is dropped, as pandas
     drops it, so it cannot hide a malformed first field (``\ufeff"G0000"1``).
-    A short code field wider than BSEE allows means the fields have shifted.
+    A field wider than the BSEE layout allows means the fields have shifted.
     """
     text = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
     reader = csv.reader(text, strict=True)
