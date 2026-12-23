@@ -1,5 +1,6 @@
 """Offline source-scope checks using synthetic evidence, never dataset access."""
 
+import ast
 import copy
 import hashlib
 import importlib.util
@@ -416,23 +417,106 @@ def test_scope_cannot_claim_validated_benchmarks(observation):
         scope.validate_document(observation)
 
 
-def test_checked_in_interface_lines_point_at_declarations():
-    """Recorded line numbers must name each symbol's declaration in the source.
+def declaration_lines(source):
+    """Map each qualified class or function name to its one-based AST line."""
+    found = {}
 
-    The digest check catches any edit to an interface file; this catches the
-    lines going stale when the digest is refreshed without moving them.
-    """
+    def walk(body, prefix):
+        for node in body:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                qualified = prefix + node.name
+                found.setdefault(qualified, node.lineno)
+                if isinstance(node, ast.ClassDef):
+                    walk(node.body, qualified + ".")
+
+    walk(ast.parse(source).body, "")
+    return found
+
+
+def stale_interface_lines(source, signatures):
+    """Return (symbol, recorded, actual) for each line that misses its declaration."""
+    lines = declaration_lines(source)
+    return [
+        (item["symbol"], item["line"], lines.get(item["symbol"]))
+        for item in signatures
+        if item["symbol"] not in lines or lines[item["symbol"]] != item["line"]
+    ]
+
+
+def checked_in_interfaces():
     root = SCRIPT.parents[2]
     document = json.loads(
         (root / "docs/research/metocean-adapter-scope.json").read_text(encoding="utf-8")
     )
     for interface in document["local_interfaces"]:
-        lines = (root / interface["path"]).read_text(encoding="utf-8").splitlines()
+        if not interface["signatures"]:
+            continue  # digest-only files, such as pyproject.toml, have no lines
+        source = (root / interface["path"]).read_text(encoding="utf-8")
+        yield interface, source
+
+
+def test_checked_in_interface_lines_point_at_declarations():
+    """Recorded line numbers must equal each symbol's AST declaration line.
+
+    The digest check catches any edit to an interface file; this catches the
+    lines going stale when the digest is refreshed without moving them.
+    """
+    for interface, source in checked_in_interfaces():
+        assert stale_interface_lines(source, interface["signatures"]) == [], interface[
+            "path"
+        ]
+
+
+def base_client_fetch_result():
+    for interface, source in checked_in_interfaces():
         for signature in interface["signatures"]:
-            name = signature["symbol"].rsplit(".", 1)[-1]
-            line = lines[signature["line"] - 1].lstrip()
-            assert line.startswith((f"def {name}(", f"class {name}")), (
-                interface["path"],
-                signature["symbol"],
-                signature["line"],
-            )
+            if signature["symbol"] == "FetchResult":
+                return source, interface["signatures"]
+    raise AssertionError("FetchResult is not a recorded interface")
+
+
+def test_interface_line_check_rejects_a_class_name_prefix():
+    """A class whose name starts with the symbol must not stand in for it."""
+    source, signatures = base_client_fetch_result()
+    recorded = next(s["line"] for s in signatures if s["symbol"] == "FetchResult")
+    lines = source.splitlines(keepends=True)
+    decorator = recorded - 2  # zero-based index of the @dataclass line
+    assert lines[decorator].strip() == "@dataclass"
+    inserted = [
+        "@dataclass\n",
+        "class FetchResultMetadata:\n",
+        "    pass\n",
+        "\n",
+        "\n",
+    ]
+    mutated = "".join(lines[:decorator] + inserted + lines[decorator:])
+    moved = [
+        dict(s, line=s["line"] + (0 if s["symbol"] == "FetchResult" else len(inserted)))
+        for s in signatures
+    ]
+    assert stale_interface_lines(mutated, moved) == [
+        ("FetchResult", recorded, recorded + len(inserted))
+    ]
+
+
+def test_interface_line_check_rejects_a_negative_line():
+    """A negative line must not wrap round to a row counted from the end."""
+    source, signatures = base_client_fetch_result()
+    recorded = next(s["line"] for s in signatures if s["symbol"] == "FetchResult")
+    wrapped = recorded - len(source.splitlines())  # -321 for line 35 of 356
+    changed = [
+        dict(s, line=wrapped) if s["symbol"] == "FetchResult" else s for s in signatures
+    ]
+    assert stale_interface_lines(source, changed) == [
+        ("FetchResult", wrapped, recorded)
+    ]
+
+
+def test_interface_line_check_rejects_a_missing_symbol_with_a_null_line():
+    """A symbol with no declaration must fail even when its line is null.
+
+    dict.get returns None for an absent symbol, which equals a JSON null.
+    """
+    assert stale_interface_lines(
+        "class Actual: pass", [{"symbol": "Missing", "line": None}]
+    ) == [("Missing", None, None)]
