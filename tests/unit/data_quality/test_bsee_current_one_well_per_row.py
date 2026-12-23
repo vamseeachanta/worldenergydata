@@ -104,7 +104,10 @@ def test_each_survey_station_belongs_to_its_well(wells):
     Each well's first station sits at that well's surface location, and no
     station lies deeper than the well's total measured depth.
     """
-    table = _read(SURVEYS)
+    _check_survey_stations(_read(SURVEYS), wells)
+
+
+def _check_survey_stations(table: pd.DataFrame, wells: pd.DataFrame) -> None:
     assert len(table) == 100
     api = table["API_WELL_NUMBER"].str.strip()
     missing = sorted(set(api) - set(wells.index))
@@ -116,8 +119,54 @@ def test_each_survey_station_belongs_to_its_well(wells):
             gap = abs(float(first[axis]) - float(well[axis]))
             assert gap < SURFACE_TOLERANCE_DEG, (number, axis, gap)
         depth = pd.to_numeric(stations["SURVEY_POINT_MD"])
+        # is_monotonic_increasing accepts equal neighbours; a repeated
+        # station would pass it, so MD must also be unique (strictly rising).
         assert depth.is_monotonic_increasing, number
+        assert depth.is_unique, number
         assert depth.max() <= float(well["BH_TOTAL_MD"]), number
+
+
+def test_a_repeated_survey_station_is_rejected(wells):
+    """Copying the MD 2,625 station of 177000002801 over its MD 2,703 one
+    keeps 100 rows, the surface, the order and the maximum depth; only the
+    repeated depth gives it away."""
+    table = _read(SURVEYS)
+    md = table["SURVEY_POINT_MD"].astype(int)
+    well = table["API_WELL_NUMBER"].str.strip() == "177000002801"
+    source = table.index[well & (md == 2625)][0]
+    target = table.index[well & (md == 2703)][0]
+    assert target == source + 1
+    table.loc[target] = table.loc[source]
+    with pytest.raises(AssertionError):
+        _check_survey_stations(table, wells)
+
+
+def test_metadata_format_subtotals_match_the_file_list():
+    """Each ``format_breakdown`` entry sums its own files, and the subtotals
+    add up to ``total_size_bytes``.
+
+    #2342 replaced the 129-byte LFS pointer of the survey sample with its
+    7,931 bytes; the file list and total moved but the ``.csv`` subtotal kept
+    the pointer.
+    """
+    import json
+
+    meta = json.loads(
+        (CURRENT.parent / "_metadata.json").read_text(encoding="utf-8")
+    )
+    files: dict[str, list[int]] = {}
+    for entry in meta["files"]:
+        suffix = Path(entry["path"]).suffix or "(no ext)"
+        tally = files.setdefault(suffix, [0, 0])
+        tally[0] += 1
+        tally[1] += entry["size_bytes"]
+    breakdown = {
+        suffix: [row["count"], row["size_bytes"]]
+        for suffix, row in meta["format_breakdown"].items()
+    }
+    assert breakdown == files
+    assert sum(size for _, size in files.values()) == meta["total_size_bytes"]
+    assert breakdown[".csv"] == [8, 4_884_681]
 
 
 def _survey_dictionary_rows() -> dict[str, str]:
