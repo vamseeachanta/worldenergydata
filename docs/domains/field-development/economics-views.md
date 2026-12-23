@@ -18,7 +18,9 @@ the chains. The chains return different keys per country, and the benchmark
 needs one common fiscal basis across regions. Neither view is an investment
 NPV.
 
-The discounting functions underneath both are pinned to each other and to
-numpy-financial by `tests/unit/economics/test_npv_mirr_parity.py`.
+`tests/unit/economics/test_npv_mirr_parity.py` pins the shared finance
+helpers (NPV, MIRR, IRR) to each other and to numpy-financial. It does not
+exercise the inline monthly discounting in `cross_basin.fiscal_sensitivity`
+or the chains' undiscounted sums.
 `tests/unit/production/unified/test_economics_views.py` keeps the two labels
 distinct and present.

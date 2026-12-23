@@ -11,6 +11,7 @@ python scripts/marine_safety/validate_misle_receipt.py \
   --source "USCG MISLE extract, received 2027-01-05 from <publication URL>" \
   --database "$WORK/misle.db" --summary "$WORK/misle_summary.json" \
   --expected-rows 123456   # only when the publisher states the count
+  # add --delimiter comma|tab only if the command reports an ambiguous header
 ```
 
 The summary records the input SHA-256, the declared source, the delimiter,
@@ -30,7 +31,10 @@ The header is the whole first CSV record, so a quoted newline inside a
 heading stays in that heading. The delimiter (comma or tab) is the one that
 splits it into a known case-number column and a known incident-date column;
 `MISLEImporter` uses the same rule, so a comma inside a TSV value cannot
-change it. Before any output exists the whole file is parsed with the
+change it. If both comma and tab give both columns (for example the TSV
+heading `RELATED,CASE_NUMBER,DATE`), the header is ambiguous: the command
+refuses it (exit 2) and `MISLEImporter` raises, unless the caller names the
+delimiter (`--delimiter tab`, or `MISLEImporter(..., delimiter="\t")`). Before any output exists the whole file is parsed with the
 importer's strict reader, and the command refuses (exit 2) a header with
 neither column, a header that names a mapped column (for example
 `CASE_NUMBER`) more than once, malformed quoting (such as an unclosed quote
@@ -56,7 +60,10 @@ whose access list grants only you (check it with `icacls <folder>`). If only the
 the database has already been written in full and the message says so.
 
 The command makes no network call and never changes the input. It copies
-the input once into a private snapshot and hashes it while copying; the
+the input once into a private snapshot and hashes it while copying. Every
+1 MiB block is checked as it is copied: a NUL byte anywhere (RFC 4180 excludes
+it from fields, and SQLite tools truncate text at it), a ZIP signature or
+bytes that are not UTF-8 are refused (exit 2) before any output exists. The
 checks, the row count, the delimiter, the import and the reported SHA-256 all
 come from that snapshot. If the file on disk no longer matches it at the end,
 the receipt fails with "input changed during validation". It reads

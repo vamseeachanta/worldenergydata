@@ -87,32 +87,37 @@ class MISLEImporter(BaseImporter):
     DELIMITERS = (",", "\t")
 
     @classmethod
-    def read_header(cls, path: Path) -> Tuple[Optional[str], List[str]]:
+    def read_header(
+        cls, path: Path, delimiter: Optional[str] = None
+    ) -> Tuple[Optional[str], List[str]]:
         """Return the delimiter and heading cells that give a known ID and date.
 
-        The whole first CSV record is parsed for each candidate delimiter, so a
+        The whole first CSV record is parsed for each candidate delimiter
+        (comma and tab, or only ``delimiter`` when the caller names one), so a
         quoted newline inside a heading (RFC 4180) is read as part of that
         heading, and a comma inside a TSV data value cannot change the choice.
-        Returns (None, []) when no delimiter yields both a case-number and an
-        incident-date column. When both do, the one recognising more mapped
-        columns wins; comma wins a tie.
+        Returns (None, []) when no candidate yields both a case-number and an
+        incident-date column. Raises ValueError when both comma and tab do:
+        the header is ambiguous and the caller must name the delimiter.
         """
-        best: Optional[str] = None
-        best_cells: List[str] = []
-        best_score = 0
-        for delimiter in cls.DELIMITERS:
+        if delimiter is not None and delimiter not in cls.DELIMITERS:
+            raise ValueError(f"delimiter must be comma or tab, not {delimiter!r}")
+        found: List[Tuple[str, List[str]]] = []
+        for candidate in (delimiter,) if delimiter else cls.DELIMITERS:
             with open(path, "r", encoding="utf-8-sig", newline="") as f:
                 try:
-                    cells = next(csv.reader(f, delimiter=delimiter, strict=True), [])
+                    cells = next(csv.reader(f, delimiter=candidate, strict=True), [])
                 except csv.Error:
                     continue
             columns = {c.upper().strip() for c in cells}
-            if not (columns & cls.ID_COLUMNS and columns & cls.DATE_COLUMNS):
-                continue
-            score = len(columns & cls.FIELD_MAPPINGS.keys())
-            if score > best_score:
-                best, best_cells, best_score = delimiter, cells, score
-        return best, best_cells
+            if columns & cls.ID_COLUMNS and columns & cls.DATE_COLUMNS:
+                found.append((candidate, cells))
+        if len(found) > 1:
+            raise ValueError(
+                "ambiguous header: both comma and tab give a case-number and an "
+                "incident-date column; name the delimiter"
+            )
+        return found[0] if found else (None, [])
 
     @classmethod
     def repeated_headings(cls, cells: List[str]) -> List[str]:
@@ -128,7 +133,9 @@ class MISLEImporter(BaseImporter):
         )
 
     @classmethod
-    def iter_rows(cls, path: Path, delimiter: str) -> Generator[Dict[str, str], None, None]:
+    def iter_rows(
+        cls, path: Path, delimiter: str
+    ) -> Generator[Dict[str, str], None, None]:
         """Yield each data record as {UPPER HEADING: value}, strictly parsed.
 
         Raises ValueError for a repeated mapped heading, malformed quoting (for
@@ -204,6 +211,7 @@ class MISLEImporter(BaseImporter):
         session: Session,
         batch_size: int = 100,
         file_format: str = "csv",
+        delimiter: Optional[str] = None,
     ):
         """
         Initialize MISLE importer.
@@ -213,10 +221,12 @@ class MISLEImporter(BaseImporter):
             session: Database session
             batch_size: Records per batch
             file_format: Format of source file ('csv', 'access', 'excel')
+            delimiter: comma or tab character; needed for an ambiguous header
         """
         super().__init__(source_path, session, batch_size)
 
         self.file_format = file_format
+        self.delimiter = delimiter
         self.cleaner = DataCleaner()
         self.normalizer = DataNormalizer()
 
@@ -242,7 +252,9 @@ class MISLEImporter(BaseImporter):
         try:
             # Choose the delimiter from the header's ID and date columns;
             # fall back to the old sample rule for an unrecognised header.
-            delimiter, _ = self.read_header(self.source_path)
+            delimiter, _ = self.read_header(self.source_path, self.delimiter)
+            if delimiter is None:
+                delimiter = self.delimiter
             if delimiter is None:
                 with open(self.source_path, "r", encoding="utf-8-sig") as f:
                     sample = f.read(4096)
@@ -276,9 +288,10 @@ class MISLEImporter(BaseImporter):
             if misle_field in raw_record:
                 value = raw_record[misle_field]
                 if value and str(value).strip():  # Not empty
-                    if our_field in parsed and str(parsed[our_field]).strip() != str(
-                        value
-                    ).strip():
+                    if (
+                        our_field in parsed
+                        and str(parsed[our_field]).strip() != str(value).strip()
+                    ):
                         raise ValueError(
                             f"conflicting values for {our_field}: "
                             f"{sources[our_field]}={parsed[our_field]!r}, "

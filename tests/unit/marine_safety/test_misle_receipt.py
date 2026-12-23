@@ -698,3 +698,114 @@ def test_windows_run_warns_outputs_inherit_folder_access(
         ]
     )
     assert "private output directory" not in capsys.readouterr().err
+
+
+# --- Review round 5 (Codex Acma, 23 Dec 2026) ------------------------------
+
+AMBIGUOUS_HEAD = b"CASE_NUMBER\tINCIDENT_DATE\tRELATED,CASE_NUMBER,DATE\r\n"
+AMBIGUOUS_ROWS = [
+    b"MC1001\t2015-03-04\tprior,MC0099,2012-01-02\r\n",
+    b"MC1001\t2015-03-04\tnone,,\r\n",
+]
+
+
+def _cli(receipt, path, out, *extra):
+    return receipt.main(
+        [
+            "--input",
+            str(path),
+            "--source",
+            "test",
+            "--database",
+            str(out / "out.db"),
+            "--summary",
+            str(out / "out.json"),
+            "--expected-rows",
+            "1",
+            *extra,
+        ]
+    )
+
+
+@pytest.mark.parametrize("row", AMBIGUOUS_ROWS)
+def test_ambiguous_delimiter_is_refused_by_cli(receipt, tmp_path, row):
+    """Point 6.1: comma and tab both give a case number and a date."""
+    path = tmp_path / "in.tsv"
+    path.write_bytes(AMBIGUOUS_HEAD + row)
+    out = tmp_path / "out"
+    assert _cli(receipt, path, out) == 2
+    assert not out.exists() or list(out.iterdir()) == []
+
+
+@pytest.mark.parametrize("row", AMBIGUOUS_ROWS)
+def test_named_delimiter_certifies_the_tab_reading(receipt, tmp_path, row):
+    import sqlite3
+
+    path = tmp_path / "in.tsv"
+    path.write_bytes(AMBIGUOUS_HEAD + row)
+    out = tmp_path / "out"
+    assert _cli(receipt, path, out, "--delimiter", "tab") == 0
+    summary = json.loads((out / "out.json").read_text())
+    assert summary["delimiter"] == "tab"
+    assert summary["accepted_ids"] == ["MC1001"]
+    assert summary["first_incident_date"] == "2015-03-04"
+    with sqlite3.connect(out / "out.db") as db:
+        stored = db.execute("SELECT source_incident_id FROM incidents").fetchall()
+    db.close()
+    assert stored == [("MC1001",)]
+
+
+@pytest.mark.parametrize("row", AMBIGUOUS_ROWS)
+def test_shared_reader_refuses_ambiguous_header(tmp_path, row):
+    from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
+
+    path = tmp_path / "in.tsv"
+    path.write_bytes(AMBIGUOUS_HEAD + row)
+    with pytest.raises(ValueError, match="ambiguous"):
+        MISLEImporter.read_header(path)
+    with pytest.raises(ValueError, match="ambiguous"):
+        list(MISLEImporter(path, session=None).read_source())
+    rows = list(MISLEImporter(path, session=None, delimiter="\t").read_source())
+    assert [(r["CASE_NUMBER"], r["INCIDENT_DATE"]) for r in rows] == [
+        ("MC1001", "2015-03-04")
+    ]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        # NUL at offset 32 + 4096 + 7 = 4135, past the old 4 KiB check.
+        b"NOTE,CASE_NUMBER,INCIDENT_DATE\r\n"
+        + b"a" * 4096
+        + b",MC1001\x00X,2015-03-04\r\n",
+        # NUL at offset 32 + 10 + 7 = 49 (refused before too).
+        b"NOTE,CASE_NUMBER,INCIDENT_DATE\r\n"
+        + b"a" * 10
+        + b",MC1001\x00X,2015-03-04\r\n",
+        # Invalid UTF-8 at offset 50 + 4200 = 4250.
+        b"CASE_NUMBER,INCIDENT_DATE,NOTE\r\nMC1001,2015-03-04,"
+        + b"A" * 4200
+        + b"\xff\r\n",
+    ],
+    ids=["nul-4135", "nul-49", "utf8-4250"],
+)
+def test_binary_or_non_utf8_anywhere_is_refused(receipt, tmp_path, payload):
+    """Point 6.2 and the r5 UTF-8 note: every block is checked, exit 2."""
+    path = tmp_path / "in.csv"
+    path.write_bytes(payload)
+    out = tmp_path / "out"
+    assert _cli(receipt, path, out) == 2
+    assert not out.exists() or list(out.iterdir()) == []
+
+
+def test_multibyte_character_across_snapshot_blocks_passes(receipt, tmp_path):
+    """A two-byte character split across the 1 MiB copy blocks is valid UTF-8."""
+    # Blank lines (skipped by the reader) pad the file so the 2-byte e-acute
+    # starts at byte 2**20 - 1: 32 + 2 * 524262 + 1 + 18 = 1048575.
+    head = b"CASE_NUMBER,INCIDENT_DATE,NOTE\r\n" + b"\r\n" * 524262 + b"\n"
+    row = b"MC1001,2015-03-04,"
+    assert len(head) + len(row) == (1 << 20) - 1
+    path = tmp_path / "in.csv"
+    path.write_bytes(head + row + "\u00e9".encode() + b"\r\n")
+    out = tmp_path / "out"
+    assert _cli(receipt, path, out) == 0

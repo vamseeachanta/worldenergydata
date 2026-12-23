@@ -7,12 +7,14 @@ JSON summary: input SHA-256, the declared source, input rows, accepted case
 numbers, skipped and duplicate counts, and the first and last incident date.
 
 It makes no network call and never changes the input. It first copies the
-input once into a private snapshot, hashing it as it copies; every check, the
-row count, the delimiter, the import and the reported SHA-256 use that one
-snapshot. If the input on disk differs from it at the end, the receipt fails.
-It rejects anything
-that is not a UTF-8 CSV/TSV text file whose header has a recognised case-number
-and incident-date column before creating output. The whole file is parsed first
+input once into a private snapshot, hashing it as it copies and checking every
+block: a NUL byte anywhere, a ZIP signature or bytes that are not UTF-8 are
+refused (exit 2). Every later check, the row count, the delimiter, the import
+and the reported SHA-256 use that one snapshot. If the input on disk differs
+from it at the end, the receipt fails. It rejects anything whose header has no
+recognised case-number and incident-date column before creating output. A
+header that gives both columns with comma and with tab is ambiguous and is
+refused unless ``--delimiter`` names one. The whole file is parsed first
 with the importer's own strict reader (``MISLEImporter.read_header`` and
 ``iter_rows``): a repeated mapped heading, malformed quoting (including a bare
 quote inside an unquoted field) or a row whose field count differs from the
@@ -41,12 +43,13 @@ Usage::
     python scripts/marine_safety/validate_misle_receipt.py \\
         --input misle_extract.csv --source "USCG MISLE extract, received <date>" \\
         --database out/misle.db --summary out/misle_summary.json \\
-        [--expected-rows N]
+        [--expected-rows N] [--delimiter comma|tab]
 """
 
 from __future__ import annotations
 
 import argparse
+import codecs
 import hashlib
 import json
 import os
@@ -59,6 +62,7 @@ from typing import Any
 
 ACCEPTED_SUFFIXES = {".csv", ".tsv", ".txt"}
 WINDOWS = os.name == "nt"
+DELIMITER_NAMES = {"comma": ",", "tab": "\t"}
 WINDOWS_NOTE = (
     "note: on Windows the outputs inherit the output folder's access list and "
     "are not owner-only; use a private output directory for real receipts"
@@ -82,6 +86,9 @@ def snapshot_input(path: Path, folder: Path) -> tuple[Path, str]:
 
     Every later check and the import read this copy, so the hash, row count
     and delimiter in the summary all describe the bytes that were imported.
+    Each block is checked as it is copied, so a NUL byte (RFC 4180 excludes
+    it from CSV fields) or invalid UTF-8 anywhere in the file is refused
+    before any output exists, not only in the first 4 KiB.
     """
     if not path.is_file():
         raise ReceiptError(f"input not found: {path}")
@@ -92,26 +99,34 @@ def snapshot_input(path: Path, folder: Path) -> tuple[Path, str]:
         )
     copy = folder / f"input{path.suffix.lower()}"
     digest = hashlib.sha256()
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    offset, text = 0, False
     with path.open("rb") as src, copy.open("xb") as dst:
         for block in iter(lambda: src.read(1 << 20), b""):
+            if offset == 0 and block.startswith(b"PK\x03\x04"):
+                raise ReceiptError("input is binary (ZIP), not a delimited text file")
+            nul = block.find(b"\x00")
+            if nul >= 0:
+                raise ReceiptError(
+                    f"input is binary: NUL byte at offset {offset + nul}"
+                )
+            try:
+                decoder.decode(block)
+            except UnicodeDecodeError as exc:
+                raise ReceiptError(
+                    f"input is not UTF-8 text (byte offset about {offset + exc.start})"
+                ) from None
+            text = text or bool(block.strip())
             digest.update(block)
             dst.write(block)
-    return copy, digest.hexdigest()
-
-
-def check_input(path: Path) -> None:
-    """Reject a binary or non-UTF-8 snapshot before any output exists."""
-    head = path.read_bytes()[:4096]
-    if not head.strip():
-        raise ReceiptError("input is empty")
-    if b"\x00" in head or head.startswith(b"PK\x03\x04"):
-        raise ReceiptError("input is binary, not a delimited text file")
+            offset += len(block)
     try:
-        head.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        # A multi-byte character cut at the 4 KiB boundary is not an error.
-        if exc.start < len(head) - 3:
-            raise ReceiptError("input is not UTF-8 text") from exc
+        decoder.decode(b"", final=True)
+    except UnicodeDecodeError:
+        raise ReceiptError("input is not UTF-8 text (truncated at the end)") from None
+    if not text:
+        raise ReceiptError("input is empty")
+    return copy, digest.hexdigest()
 
 
 def check_destinations(database: Path, summary: Path, source: Path) -> None:
@@ -197,29 +212,36 @@ def stage_destinations(database: Path, summary: Path) -> tuple[PrivateFile, Priv
         raise
 
 
-def read_table(path: Path) -> tuple[str, int]:
+def read_table(path: Path, delimiter: str | None = None) -> tuple[str, int]:
     """The importer's delimiter and data-row count, or ReceiptError.
 
     The whole file is parsed with the importer's own strict reader before any
     output exists: the header is the full first CSV record (a quoted newline
     stays inside its heading), a repeated mapped heading, malformed quoting or
-    a row whose field count differs from the header's is refused.
+    a row whose field count differs from the header's is refused. A header
+    that both comma and tab split into a case number and a date is refused
+    unless ``delimiter`` names one.
     """
     from worldenergydata.marine_safety.importers.misle_importer import MISLEImporter
 
-    delimiter, _ = MISLEImporter.read_header(path)
-    if delimiter is None:
+    try:
+        found, _ = MISLEImporter.read_header(path, delimiter)
+    except ValueError as exc:
+        raise ReceiptError(
+            f"input refused: {exc} with --delimiter comma or --delimiter tab"
+        ) from None
+    if found is None:
         raise ReceiptError(
             "header has no recognised case-number column "
             f"({', '.join(sorted(MISLEImporter.ID_COLUMNS))}) and incident-date "
             f"column ({', '.join(sorted(MISLEImporter.DATE_COLUMNS))}) "
-            "separated by comma or tab"
+            "separated by " + ("comma or tab" if delimiter is None else repr(delimiter))
         )
     try:
-        rows = sum(1 for _ in MISLEImporter.iter_rows(path, delimiter))
+        rows = sum(1 for _ in MISLEImporter.iter_rows(path, found))
     except ValueError as exc:
         raise ReceiptError(f"input refused: {exc}") from None
-    return delimiter, rows
+    return found, rows
 
 
 def _iso(value: Any) -> str | None:
@@ -246,16 +268,23 @@ def validate_receipt(
     database: Path,
     summary_path: Path,
     expected_rows: int | None = None,
+    delimiter: str | None = None,
 ) -> dict[str, Any]:
-    """Import, read back and write the summary. Returns the summary dict."""
+    """Import, read back and write the summary. Returns the summary dict.
+
+    ``delimiter`` ("comma", "tab", or None to detect) is needed only for a
+    header that both split into a case-number and a date column.
+    """
     if not source or not source.strip():
         raise ReceiptError("--source must name where the file came from")
     if expected_rows is not None and expected_rows < 0:
         raise ReceiptError("--expected-rows must be zero or more")
+    if delimiter is not None and delimiter not in DELIMITER_NAMES:
+        raise ReceiptError("--delimiter must be comma or tab")
+    chosen = DELIMITER_NAMES.get(delimiter) if delimiter else None
     with tempfile.TemporaryDirectory(prefix="misle-receipt-") as folder:
         snapshot, digest = snapshot_input(input_path, Path(folder))
-        check_input(snapshot)
-        delimiter, input_rows = read_table(snapshot)
+        delimiter, input_rows = read_table(snapshot, chosen)
         check_destinations(database, summary_path, input_path)
         return _validate_snapshot(
             input_path, snapshot, digest, source, database, summary_path,
@@ -355,7 +384,7 @@ def _import_and_check(
     try:
         Base.metadata.create_all(engine)
         with Session(engine) as session:
-            importer = RecordingImporter(input_path, session)
+            importer = RecordingImporter(input_path, session, delimiter=delimiter)
             try:
                 stats = importer.import_data()
             except Exception as exc:  # importer failure is a failed receipt
@@ -440,12 +469,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--database", type=Path, required=True, help="new SQLite file")
     parser.add_argument("--summary", type=Path, required=True, help="new JSON file")
     parser.add_argument("--expected-rows", type=int, default=None)
+    parser.add_argument(
+        "--delimiter",
+        choices=sorted(DELIMITER_NAMES),
+        default=None,
+        help="needed only when the header is ambiguous",
+    )
     args = parser.parse_args(argv)
     if WINDOWS:
         print(f"validate_misle_receipt: {WINDOWS_NOTE}", file=sys.stderr)
     try:
         summary = validate_receipt(
-            args.input, args.source, args.database, args.summary, args.expected_rows
+            args.input,
+            args.source,
+            args.database,
+            args.summary,
+            args.expected_rows,
+            args.delimiter,
         )
     except ReceiptError as exc:
         print(f"validate_misle_receipt: {exc}", file=sys.stderr)
