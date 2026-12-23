@@ -36,6 +36,7 @@ def _blank_to_nan(value: Any) -> Any:
         return np.nan
     return value
 
+
 # Default assumptions for development systems
 DEFAULT_ASSUMPTIONS = {
     "DEV_SYSTEM": ["dry", "subsea15", "subsea20", "default"],
@@ -308,9 +309,7 @@ class AssumptionsManager:
                     mask = self.assumptions["DEV_SYSTEM"] == "default"
 
                 if mask.any():
-                    value = _blank_to_nan(
-                        self.assumptions.loc[mask, alt_param].iloc[0]
-                    )
+                    value = _blank_to_nan(self.assumptions.loc[mask, alt_param].iloc[0])
                     return (
                         float(value)
                         if pd.notna(value)

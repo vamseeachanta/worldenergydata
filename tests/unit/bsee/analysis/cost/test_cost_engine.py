@@ -200,10 +200,7 @@ class TestLFSStubFallback:
         with pytest.raises(ValueError, match=f"no {missing}"):
             engine.estimate_with_confidence(well_data=well_data)
 
-
-    @pytest.mark.parametrize(
-        "key", ["water_depth_m", "well_depth_m", "year"]
-    )
+    @pytest.mark.parametrize("key", ["water_depth_m", "well_depth_m", "year"])
     def test_nan_selector_raises(self, engine, key):
         """c126 round 2: NaN water depth fails every band comparison, so it was
         priced as ULTRA_DEEP, 40 x $520,000 = $20.8 million (MEDIUM)."""
@@ -283,6 +280,7 @@ class TestLFSStubFallback:
             }
         )
         assert ok.confidence == ConfidenceLevel.HIGH
+
 
 # ---------------------------------------------------------------------------
 # TestCalibrationOverride

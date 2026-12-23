@@ -278,9 +278,7 @@ def test_ambiguous_periods_reach_the_fit(adapter):
         DeclineAnalysis,
     )
 
-    df = _two_completion_rows(
-        lambda m: [(15, 15000.0 * np.exp(-0.1 * (m - 1)))] * 2
-    )
+    df = _two_completion_rows(lambda m: [(15, 15000.0 * np.exp(-0.1 * (m - 1)))] * 2)
     cmp = DeclineAnalysis().fit_all_models(adapter.extract_field_production(df, "X"))
     assert cmp.ambiguous_periods == 6
     assert cmp.low_bound_fit is not None
