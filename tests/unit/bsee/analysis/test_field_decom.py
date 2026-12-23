@@ -149,6 +149,20 @@ def test_load_decom_totals_malformed_cost_raises(tmp_path):
 
 
 @unit
+@pytest.mark.parametrize("bad", ["inf", "-inf", "Infinity", '"inf"'])
+def test_load_decom_totals_infinite_cost_raises(tmp_path, bad):
+    """c126 round 3: "inf" parsed to infinity, passed isna() and gave an
+    infinite field P50 with DECOM_BLANK_COST_ROWS = 0."""
+    rows = [
+        _decom_row("G100", "Wells Decom Cost", "1000", "1500", "2000"),
+        _decom_row("G100", "Bad Cost", bad, "1500", "2000"),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    with pytest.raises(ValueError, match=r"1 P50_COST value\(s\) are not numbers"):
+        load_decom_totals(data_dir=tmp_path)
+
+
+@unit
 def test_build_field_decom_liability_all_blank_lease_is_unknown(tmp_path):
     """c126: a field whose only estimate is blank reads NaN (unknown), not $0 MM."""
     decom_rows = [

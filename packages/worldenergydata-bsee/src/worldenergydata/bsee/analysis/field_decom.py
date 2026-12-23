@@ -49,6 +49,7 @@ import pickle  # nosec B403
 from pathlib import Path
 from typing import Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
@@ -165,7 +166,7 @@ def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series,
     """Parse one BSEE cost column: blank -> NaN (unknown), malformed -> error.
 
     A blank or missing cost is an unknown estimate, never a zero liability.
-    Non-blank text that is not a number is malformed source data and raises,
+    Non-blank text that is not a finite number is malformed source data and raises,
     naming the column, the count and up to three examples.
     """
     # Strip one pair of surrounding quotes only: removing every quote would
@@ -178,7 +179,8 @@ def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series,
     )
     blank = text.isna() | (text == "") | text.str.lower().isin(["nan", "none"])
     values = pd.to_numeric(text.where(~blank), errors="coerce")
-    malformed = values.isna() & ~blank
+    # "inf" and "-inf" parse as numbers but are no liability either.
+    malformed = (values.isna() & ~blank) | values.isin([np.inf, -np.inf])
     if malformed.any():
         examples = text[malformed].head(3).tolist()
         raise ValueError(
