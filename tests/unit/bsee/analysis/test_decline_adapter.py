@@ -56,7 +56,8 @@ def declining_production_df():
             "PRODUCTION_DATE": list(range(200001, 200001 + n)),
             "FIELD_NAME_CODE": ["DECLINE_FIELD"] * n,
             "MON_O_PROD_VOL": rates,
-            "DAYS_ON_PROD": [30] * n,
+            # 200002 is February 2000 (leap year): at most 29 days.
+            "DAYS_ON_PROD": [30, 29] + [30] * (n - 2),
         }
     )
 
@@ -383,3 +384,57 @@ def test_upper_rate_bound_does_not_bound_eur():
     assert upper * 30.44 / 1e6 == pytest.approx(1.646, abs=1e-3)
     assert lower * 30.44 / 1e6 == pytest.approx(2.409, abs=1e-3)
     assert upper < lower
+
+
+_MONTH_DAYS_2020 = [31, 29, 31, 30, 31, 30]  # Jan-Jun 2020 (leap year)
+
+
+def _producer_and_injector(producer):
+    """Codex r3 #1: one oil producer plus a water injector reporting every
+    calendar day with no oil (ONRR handbook field 17 counts injection days)."""
+    df = _two_completion_rows(lambda m: [producer, (_MONTH_DAYS_2020[m - 1], 0.0)])
+    df["API_WELL_NUMBER"] = ["608124000100", "608124000200"] * 6
+    df["WELL_STAT_CD"] = ["08", "04"] * 6
+    df["INJECTION_VOLUME"] = [0.0, 30000.0] * 6
+    return df
+
+
+def test_injection_days_do_not_halve_the_rate(adapter):
+    """c126 round 4: the injector's 30 days set the lower bound, giving
+    15,000/30 = 500 bbl/d in April. Only the producer made oil: 15,000/15."""
+    ts = adapter.extract_field_production(_producer_and_injector((15, 15000.0)), "X")
+    np.testing.assert_allclose(ts.rates, 1000.0)
+    np.testing.assert_allclose(ts.rates_low, 1000.0)
+    assert ts.ambiguous_periods == 0
+
+
+def test_injection_days_do_not_lift_a_short_run_over_the_cutoff(adapter):
+    """c126 round 4: a 3-day producer beside an injector stayed above the
+    5-day shut-in cutoff (April at 3,000/30 = 100 bbl/d). It is shut in."""
+    df = _producer_and_injector((3, 3000.0))
+    with pytest.raises(ValueError, match="shut-in: 6"):
+        adapter.extract_field_production(df, "X")
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param(lambda m: [(31, 15000.0)] * 2, id="31-days-in-feb-apr-jun"),
+        pytest.param(lambda m: [(15, 15000.0), (0, 15000.0)], id="zero-with-oil"),
+        pytest.param(lambda m: [(3, 3000.0), (0, 3000.0)], id="zero-short-run"),
+        pytest.param(lambda m: [(15.5, 15000.0), (15, 15000.0)], id="fraction"),
+    ],
+)
+def test_impossible_day_counts_raise(adapter, rows):
+    """c126 round 4: 31 days in February 2020 (29 days) gave 30,000/31 =
+    967.74 as certain; zero days with oil set or hid the rate."""
+    with pytest.raises(ValueError, match="not a producing-day count"):
+        adapter.extract_field_production(_two_completion_rows(rows), "X")
+
+
+def test_zero_days_without_volume_is_allowed(adapter):
+    """A completion with no oil and zero days reported nothing: no error."""
+    df = _two_completion_rows(lambda m: [(15, 15000.0), (0, 0.0)])
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 1000.0)
+    assert ts.ambiguous_periods == 0

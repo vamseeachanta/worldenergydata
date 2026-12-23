@@ -28,7 +28,7 @@ def production_bin(tmp_path):
             "MON_G_PROD_VOL": [
                 qi * 5 * np.exp(-D * t) * 30 + rng.normal(0, 10000) for t in range(n)
             ],
-            "DAYS_ON_PROD": [30] * n,
+            "DAYS_ON_PROD": [30, 29] + [30] * (n - 2),  # 200002: Feb 2000, 29 days
         }
     )
     path = tmp_path / "test_production.bin"

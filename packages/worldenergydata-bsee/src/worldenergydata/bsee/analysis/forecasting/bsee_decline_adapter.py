@@ -84,11 +84,19 @@ def _row_day_bounds(
     """Per-row producing-day bounds ``(lo, hi)``, numeric, before grouping.
 
     Text such as ``"9"`` is parsed, so ``max`` and ``sum`` compare and add
-    numbers, not strings. Unparseable text, negative or infinite days raise.
+    numbers, not strings. A count that cannot be a producing-day count
+    raises: unparseable text, negative, infinite or fractional days (ONRR
+    reports whole days), more days than the calendar month has, or zero
+    days on a row with volume.
+
+    Only rows with volume of the product count. A completion's reported
+    days include injection days (ONRR reporter handbook, field 17), so an
+    injector, or a well with none of this product, adds no producing days
+    to either bound or to the shut-in test.
+
     A row with volume but no days reported (blank or NaN) produced on at
     least one and at most every calendar day of its month, so it gets
     ``(1, calendar days)``: the uncertainty is kept, not skipped by pandas.
-    A row with neither volume nor days reported nothing: ``(0, 0)``.
     """
     raw = df[days_col]
     days = pd.to_numeric(raw, errors="coerce")
@@ -102,24 +110,37 @@ def _row_day_bounds(
     if ((days < 0) | np.isinf(days)).any():
         raise ValueError(f"{label}: {days_col} has negative or infinite values")
     vol = pd.to_numeric(df[vol_col], errors="coerce")
-    missing = days.isna() & (vol > 0)
-    lo = days.fillna(0.0)
-    hi = days.fillna(0.0)
+    producing = vol > 0
+    cap = _calendar_days(df[date_col], date_col)
+    impossible = {
+        "fractional": days.notna() & (days != np.floor(days)),
+        "more than the calendar month": days > cap,
+        "zero with positive volume": (days == 0) & producing,
+    }
+    for reason, mask in impossible.items():
+        if mask.any():
+            raise ValueError(
+                f"{label}: {int(mask.sum())} rows have {days_col} {reason} "
+                f"(e.g. {raw[mask].iloc[0]!r} in {df[date_col][mask].iloc[0]}); "
+                "not a producing-day count"
+            )
+    missing = days.isna() & producing
+    lo = days.where(producing, 0.0).fillna(0.0)
+    hi = lo.copy()
     if missing.any():
-        cap = _calendar_days(df[date_col], date_col)
         if cap[missing].isna().any():
             raise ValueError(
                 f"{label}: {int(missing.sum())} rows have volume but no "
                 f"{days_col}, and their periods are not calendar months, so "
                 "the producing days cannot be bounded"
             )
-        known = (days.notna() & (vol > 0)).groupby(df[date_col]).any()
-        producing = (vol > 0).groupby(df[date_col]).any()
-        no_days = producing & ~known
+        known = (days.notna() & producing).groupby(df[date_col]).any()
+        no_days = producing.groupby(df[date_col]).any() & ~known
         if no_days.any():
             raise ValueError(
                 f"{label}: periods {list(no_days[no_days].index)[:5]} have "
-                f"volume but no {days_col} on any row; the rate cannot be bounded"
+                f"volume but no {days_col} on any row; the only upper rate "
+                "would be the month's volume in one day, so they are refused"
             )
         lo = lo.where(~missing, 1.0)
         hi = hi.where(~missing, cap)
@@ -249,8 +270,9 @@ class BseeDeclineAdapter:
             days_low = grouped["_days_max"].astype(float)
             cap = _calendar_days(grouped[date_col], date_col)
             days_high = grouped["_days_sum"].astype(float)
+            # Each row's days are at most the calendar month (checked per
+            # row), so the capped sum is never below the longest completion.
             days_high = days_high.where(cap.isna(), np.minimum(days_high, cap))
-            days_high = np.maximum(days_high, days_low)
             grouped["_rate"] = grouped[vol_col] / days_low.replace(0, np.nan)
             grouped["_rate_low"] = grouped[vol_col] / days_high.replace(0, np.nan)
             ambiguous = days_high > days_low

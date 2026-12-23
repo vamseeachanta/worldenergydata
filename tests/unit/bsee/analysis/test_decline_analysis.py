@@ -282,7 +282,7 @@ class TestIntegrationPipeline:
                 "MON_O_PROD_VOL": [
                     qi * np.exp(-D * t) * 30 + rng.normal(0, 5000) for t in range(n)
                 ],
-                "DAYS_ON_PROD": [30] * n,
+                "DAYS_ON_PROD": [30, 29] + [30] * (n - 2),  # 200002: Feb 2000, 29 days
             }
         )
 
