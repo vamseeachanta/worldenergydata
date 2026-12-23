@@ -15,8 +15,8 @@ Pipeline
    mapping each lease to its **dominant** producing field (most OGOR rows).
 3. :func:`build_field_decom_liability` sums each lease across its TYPE rows,
    maps lease->field, sums per field, and divides by 1e6 (-> $MM).
-4. :func:`apply_field_decom` left-joins the three DECOM_* columns onto an
-   AllFieldsRunner result.
+4. :func:`apply_field_decom` left-joins the DECOM_* columns (three
+   percentiles and the blank-row count) onto an AllFieldsRunner result.
 
 Honesty notes
 -------------
@@ -31,6 +31,15 @@ Honesty notes
   (with their unmapped P50 total) — never forced onto an arbitrary field.
 * Fields with no decom estimate get an honest ``NaN`` in
   :func:`apply_field_decom` (left join), not a fabricated ``0``.
+* **Unknown stays unknown.**  A blank cost makes that percentile of its lease,
+  and of the field the lease maps to, ``NaN``: a sum over the known rows only
+  would be a partial total shown as a field total. ``DECOM_BLANK_COST_ROWS``
+  counts the blank cost rows behind each field so such a ``NaN`` is told apart
+  from a field with no estimate at all.
+* **Distribution sums only.**  BSEE's decom query adds deterministic costs to
+  each distribution sum. Whether ``mv_decom_cost_totals`` already includes
+  that component has not been checked against the binary, so these are the
+  file's P50/P70/P90 sums, not confirmed total liabilities.
 """
 
 from __future__ import annotations
@@ -58,7 +67,9 @@ _DECOM_OUT_COLUMNS = [
     "DECOM_P50_MM_USD",
     "DECOM_P70_MM_USD",
     "DECOM_P90_MM_USD",
+    "DECOM_BLANK_COST_ROWS",
 ]
+_COST_COLUMNS = ["P50_COST", "P70_COST", "P90_COST"]
 _LOADED_COLUMNS = ["AUTH_NUMBER", "TYPE", "P50_COST", "P70_COST", "P90_COST"]
 
 
@@ -157,7 +168,14 @@ def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series,
     Non-blank text that is not a number is malformed source data and raises,
     naming the column, the count and up to three examples.
     """
-    text = raw.astype("string").str.replace('"', "", regex=False).str.strip()
+    # Strip one pair of surrounding quotes only: removing every quote would
+    # read a malformed 1"2 as 12.
+    text = (
+        raw.astype("string")
+        .str.strip()
+        .str.replace(r'^"(.*)"$', r"\1", regex=True)
+        .str.strip()
+    )
     blank = text.isna() | (text == "") | text.str.lower().isin(["nan", "none"])
     values = pd.to_numeric(text.where(~blank), errors="coerce")
     malformed = values.isna() & ~blank
@@ -168,6 +186,11 @@ def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series,
             f"numbers (e.g. {examples}); refusing to read them as 0"
         )
     return values.astype(float), int(blank.sum())
+
+
+def _sum_or_unknown(values: pd.Series) -> float:
+    """Sum, or NaN when any value is unknown (``skipna=False``)."""
+    return float(values.sum(skipna=False))
 
 
 def build_lease_to_field(
@@ -276,8 +299,9 @@ def build_field_decom_liability(
     -------
     pd.DataFrame
         Columns ``FIELD_NAME_CODE``, ``DECOM_P50_MM_USD``, ``DECOM_P70_MM_USD``,
-        ``DECOM_P90_MM_USD`` (millions of USD).  Empty (correctly-typed) when
-        no decom data is found.
+        ``DECOM_P90_MM_USD`` (millions of USD; NaN where any contributing
+        cost row is blank) and ``DECOM_BLANK_COST_ROWS``.  Empty
+        (correctly-typed) when no decom data is found.
     """
     decom = load_decom_totals(data_dir)
     if decom.empty:
@@ -287,10 +311,13 @@ def build_field_decom_liability(
     # Sum each lease across its cost-category TYPE rows.
     decom = decom.copy()
     decom["LEASE"] = _normalize_lease(decom["AUTH_NUMBER"])
-    # min_count=1: a lease whose every row is blank stays unknown (NaN), not 0.
-    per_lease = decom.groupby("LEASE", as_index=False)[
-        ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum(min_count=1)
+    # Any blank row leaves that percentile of the lease unknown (NaN): a sum
+    # over the known rows only is a partial total, not the lease's liability.
+    decom["_BLANK_ROWS"] = decom[_COST_COLUMNS].isna().any(axis=1).astype(int)
+    per_lease = decom.groupby("LEASE", as_index=False).agg(
+        **{c: (c, _sum_or_unknown) for c in _COST_COLUMNS},
+        _BLANK_ROWS=("_BLANK_ROWS", "sum"),
+    )
 
     crosswalk = build_lease_to_field(
         data_dir=ogor_dir, start_year=start_year, end_year=end_year
@@ -306,24 +333,34 @@ def build_field_decom_liability(
         len(mapped),
         len(per_lease),
         len(unmapped),
-        float(unmapped["P50_COST"].sum()) / 1e6,
+        float(unmapped["P50_COST"].sum()) / 1e6,  # known leases only (log)
     )
 
     if mapped.empty:
         logger.warning("No decom leases mapped to a producing field.")
         return pd.DataFrame(columns=_DECOM_OUT_COLUMNS)
 
-    by_field = mapped.groupby("FIELD_NAME_CODE", as_index=False)[
-        ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum(min_count=1)
+    # Same rule at field level: one unknown lease leaves the field unknown.
+    by_field = mapped.groupby("FIELD_NAME_CODE", as_index=False).agg(
+        **{c: (c, _sum_or_unknown) for c in _COST_COLUMNS},
+        _BLANK_ROWS=("_BLANK_ROWS", "sum"),
+    )
     out = pd.DataFrame(
         {
             "FIELD_NAME_CODE": by_field["FIELD_NAME_CODE"],
             "DECOM_P50_MM_USD": by_field["P50_COST"] / 1e6,
             "DECOM_P70_MM_USD": by_field["P70_COST"] / 1e6,
             "DECOM_P90_MM_USD": by_field["P90_COST"] / 1e6,
+            "DECOM_BLANK_COST_ROWS": by_field["_BLANK_ROWS"].astype(int),
         }
     )
+    partial = int((out["DECOM_BLANK_COST_ROWS"] > 0).sum())
+    if partial:
+        logger.warning(
+            "%d field(s) have blank decom cost rows; their affected percentiles "
+            "are NaN (unknown), not partial sums",
+            partial,
+        )
     logger.info(
         "Built decom liability for %d fields; basin P50 $%.1f MM, "
         "P90 $%.1f MM (BSEE estimates).",
@@ -337,7 +374,7 @@ def build_field_decom_liability(
 
 
 def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.DataFrame:
-    """Merge the three DECOM_* columns into an AllFieldsRunner result.
+    """Merge the DECOM_* columns into an AllFieldsRunner result.
 
     Left-joins ``decom_df`` (keyed on ``FIELD_NAME_CODE``) onto ``result_df``
     (keyed on ``FIELD_CODE``).  Fields with no decom estimate get an honest
@@ -353,9 +390,14 @@ def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.Dat
     Returns
     -------
     pd.DataFrame
-        Copy of ``result_df`` with the three ``DECOM_*`` columns.
+        Copy of ``result_df`` with the ``DECOM_*`` columns.
     """
-    decom_cols = ["DECOM_P50_MM_USD", "DECOM_P70_MM_USD", "DECOM_P90_MM_USD"]
+    decom_cols = [
+        "DECOM_P50_MM_USD",
+        "DECOM_P70_MM_USD",
+        "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
+    ]
     out = result_df.copy()
 
     if "FIELD_CODE" not in out.columns:
@@ -369,6 +411,8 @@ def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.Dat
             out[col] = pd.NA
         return out
 
+    if "DECOM_BLANK_COST_ROWS" not in decom_df.columns:
+        decom_df = decom_df.assign(DECOM_BLANK_COST_ROWS=pd.NA)
     dec = decom_df[["FIELD_NAME_CODE", *decom_cols]].copy()
     dec["FIELD_NAME_CODE"] = dec["FIELD_NAME_CODE"].astype(str).str.strip()
 

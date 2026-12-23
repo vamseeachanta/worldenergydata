@@ -125,8 +125,9 @@ def test_load_decom_totals_coerces_costs_numeric(tmp_path):
     df = load_decom_totals(data_dir=tmp_path)
     assert len(df) == 3
     # Strings coerced to numbers; a blank cost is unknown (NaN), never 0.
-    assert df["P50_COST"].sum() == pytest.approx(1500.0)
-    assert df["P90_COST"].sum() == pytest.approx(2900.0)
+    assert df["P50_COST"].sum() == pytest.approx(1500.0)  # 1,000 + 500
+    assert df["P70_COST"].sum() == pytest.approx(2200.0)  # 1,500 + 700
+    assert df["P90_COST"].sum() == pytest.approx(2900.0)  # 2,000 + 900
     assert df["P50_COST"].isna().sum() == 1
     assert df.attrs["blank_cost_values"] == {
         "P50_COST": 1,
@@ -170,7 +171,61 @@ def test_build_field_decom_liability_all_blank_lease_is_unknown(tmp_path):
     by_field = df.set_index("FIELD_NAME_CODE")
     assert by_field.loc["FIELDA", "DECOM_P50_MM_USD"] == pytest.approx(1.0)
     assert pd.isna(by_field.loc["FIELDB", "DECOM_P50_MM_USD"])
+    assert by_field.loc["FIELDB", "DECOM_BLANK_COST_ROWS"] == 1
+    assert by_field.loc["FIELDA", "DECOM_BLANK_COST_ROWS"] == 0
     assert df.attrs["blank_cost_values"]["P50_COST"] == 1
+
+
+@unit
+@pytest.mark.parametrize("blank_where", ["other_lease", "same_lease"])
+def test_field_with_a_blank_lease_or_category_is_unknown(tmp_path, blank_where):
+    """c126 round 2: with G200 (all blank) mapped to FIELDA beside G100, the
+    field read $1.0/$1.5/$2.0 million, as if the unknown lease cost $0. A
+    blank category within G100 did the same."""
+    blank_lease = "G200" if blank_where == "other_lease" else "G100"
+    decom_rows = [
+        _decom_row("G100", "Wells Decom Cost", 1_000_000, 1_500_000, 2_000_000),
+        _decom_row(blank_lease, "Platforms Decom Cost", "", "", ""),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", decom_rows)
+    ogor_rows = [
+        _ogor_row("DUMMY", "DUMMY"),
+        _ogor_row("G100", "FIELDA"),
+        _ogor_row("G200", "FIELDA"),
+    ]
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(ogor_dir / "ogora2024delimit.bin", ogor_rows)
+
+    df = build_field_decom_liability(
+        data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+    )
+    row = df.set_index("FIELD_NAME_CODE").loc["FIELDA"]
+    for col in ("DECOM_P50_MM_USD", "DECOM_P70_MM_USD", "DECOM_P90_MM_USD"):
+        assert pd.isna(row[col]), col
+    assert row["DECOM_BLANK_COST_ROWS"] == 1
+    # The flag reaches the atlas frame.
+    out = apply_field_decom(pd.DataFrame({"FIELD_CODE": ["FIELDA"]}), df)
+    assert out.loc[0, "DECOM_BLANK_COST_ROWS"] == 1
+    assert pd.isna(out.loc[0, "DECOM_P50_MM_USD"])
+
+
+@unit
+@pytest.mark.parametrize("bad", ['1"2', '"1"2"'])
+def test_inner_quote_is_malformed_not_stripped(tmp_path, bad):
+    """c126 round 2: removing every quote read a malformed 1"2 as 12."""
+    rows = [_decom_row("G100", "Bad Cost", bad, "1500", "2000")]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    with pytest.raises(ValueError, match=r"P50_COST value\(s\) are not numbers"):
+        load_decom_totals(data_dir=tmp_path)
+
+
+@unit
+def test_surrounding_quotes_still_parse(tmp_path):
+    rows = [_decom_row("G100", "Wells Decom Cost", '"1000"', " 1500 ", "2000")]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    df = load_decom_totals(data_dir=tmp_path)
+    assert df.loc[0, "P50_COST"] == pytest.approx(1000.0)
 
 
 # --------------------------------------------------------------------------
@@ -246,6 +301,7 @@ def test_build_field_decom_liability_rollup(tmp_path):
         "DECOM_P50_MM_USD",
         "DECOM_P70_MM_USD",
         "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
     ]
     by_field = df.set_index("FIELD_NAME_CODE")
     # FIELDA = G100 (1.0M+0.5M=1.5M P50) + 00016 (0.25M P50) = 1.75M -> 1.75 MM
@@ -304,6 +360,7 @@ def test_build_field_decom_liability_empty_when_no_decom_file(tmp_path):
         "DECOM_P50_MM_USD",
         "DECOM_P70_MM_USD",
         "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
     ]
 
 
