@@ -61,7 +61,9 @@ def _strict_numeric(values: pd.Series, label: str) -> pd.Series:
     """
     text = values.astype("string").str.strip()
     blank = values.isna() | text.eq("").fillna(True)
-    numbers = pd.to_numeric(values.where(~blank), errors="coerce")
+    # Blanks are masked again after conversion: to_numeric reads a datetime
+    # column as its int64 nanoseconds, so NaT would become -2**63, not NaN.
+    numbers = pd.to_numeric(values.where(~blank), errors="coerce").mask(blank)
     bad = ~blank & numbers.isna()
     if bad.any():
         raise ValueError(
