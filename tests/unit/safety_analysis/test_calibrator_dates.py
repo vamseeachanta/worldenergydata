@@ -679,3 +679,110 @@ def test_round_5_inputs_with_an_int32_neighbour_still_refused():
         SafetyCalibrator().fit(
             _incidents(["2014-06-30T00:00:00+00:00 (UTC)", np.int32(2015), *TEN_YEARS[2:]])
         )
+
+
+# Round 6 of the second reader's review of #2642.
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-06-30 (EST)",
+        "06-30-1990 (EST)",
+        "2014-06-30 (EST) (local)",
+        "30-06-2014 (India (IST))",
+    ],
+)
+def test_date_dash_before_a_label_is_not_a_zone(text):
+    # No clock time, so -30 or -1990 is part of the date, not a numeric zone,
+    # and the unresolved label keeps the row unreadable (r5 gave 10.0 a year).
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 00:00 +25:00 +0000 (local time)",
+        "30 June 2014 00:00 +25:00 +0000",
+        "30 June 2014 00:00 +0060 +0000",
+        "30 June 2014 00:00 +0000 +0060",
+        "30 June 2014 00:00 +0000 +0000",
+        "2014-06-30 00:00:00-05:00 +0000",
+        "30 June 2014 05:30 UTC+05:30 -0100",
+    ],
+)
+def test_competing_numeric_zones_are_unreadable(text):
+    # dateutil keeps the last offset; RFC 5322 3.3 gives one zone per date.
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mon, 30 Jun 2014 05:30:00 +0530 (IST)",
+        "Mon, 30 Jun 2014 05:30:00 +0530 (IST) (India)",
+        "Mon, 30 Jun 2014 05:30:00 +0530 (India (IST))",
+        "Mon, 30 Jun 2014 05:30:00 +0530  (IST)  (India (IST))  ",
+        "2014-06-30T05:30:00+05:30 (IST) (India)",
+    ],
+)
+def test_every_trailing_comment_after_a_numeric_zone_is_dropped(text):
+    # 05:30 - 05:30 = 00:00 UTC on 30 June: 3287 days to 2023-06-30,
+    # 10 x 365.25 / 3287 = 1.1112 a year (r5: 2922 days, 1.2500).
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp("2014-06-30")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mon, 30 Jun 2014 05:30:00 +0530 (IST",
+        "Mon, 30 Jun 2014 05:30:00 +0530 IST)",
+        "Mon, 30 Jun 2014 05:30:00 +0530 (India (IST)",
+    ],
+)
+def test_unbalanced_comment_stays_unreadable(text):
+    _assert_all_unreadable(_ten(text))
+
+
+def test_round_6_inputs_beside_nan_none_and_a_missing_column():
+    dates = [
+        "Mon, 30 Jun 2014 05:30:00 +0530 (India (IST))",
+        np.nan,
+        None,
+        "2014-06-30 (EST)",
+        "30 June 2014 00:00 +25:00 +0000 (local time)",
+        *TEN_YEARS[5:],
+    ]
+    report = _report(_incidents(dates))
+    assert report.dates_missing == 2
+    assert report.dates_unreadable == 2
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    report = _report(_incidents(dates).drop(columns="incident_date"))
+    assert report.dates_missing == 10
+    assert math.isnan(report.years_covered)
+
+
+def test_round_6_inputs_with_an_int32_neighbour_still_refused():
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["2014-06-30 (EST)", np.int32(2015), *TEN_YEARS[2:]])
+        )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("00:00 30-06-2014", "2014-06-30 00:00"),
+        ("00:00 2014-06-30 +0000", "2014-06-30 00:00"),
+        ("12:00 30-06-2014 -0500", "2014-06-30 17:00"),
+        ("Mon Jun 30 00:00:00 -0500 2014", "2014-06-30 05:00"),
+        ("2014-06-30 00:00:00-05:00", "2014-06-30 05:00"),
+    ],
+)
+def test_one_zone_or_date_dashes_after_the_time_still_read(text, expected):
+    # Dashes inside a date after the clock are not a second zone.
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp(expected)

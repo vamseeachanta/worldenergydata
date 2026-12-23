@@ -44,10 +44,13 @@ _ISO_CLOCK = re.compile(rb"[0-9]{2}(?::?[0-9]{2}){0,2}(?:[.,][0-9]+)?(?=[-+Zz]|\
 _ISO_ZONE = re.compile(rb"[Zz]|[+-][0-9]{2}(?::?[0-9]{2})?")
 # A UTC or GMT name just before a signed offset: "UTC+05:30" means +05:30.
 _UTC_PREFIX = re.compile(r"(?<![A-Za-z])(?:UTC|GMT)\s*(?=[+-]\d)")
-# A trailing comment after a signed numeric field: "+0000 (UTC)". RFC 5322
-# section 3.3 lets a comment follow the zone; the numeric zone governs.
-# dateutil would instead let a UTC or GMT label reset the offset to zero.
-_OFFSET_COMMENT = re.compile(r"(?<=[+-]\d)([\d:]*)\s*\([^()]*\)$")
+# A clock time then a numeric zone, at the end: "05:30 +0530", "T00:00:00Z"
+# is not one (no sign). Only then may trailing comments be dropped: without
+# a time, "-30" in "2014-06-30 (EST)" is part of the date, not a zone.
+_TIME_THEN_ZONE = re.compile(
+    r"(?:(?<!\d)\d{1,2}:\d{2}(?::\d{1,2})?|T\d{2,6})(?:[.,]\d+)?"
+    r"\s*(?:(?:UTC|GMT)\s*)?[+-]\d{1,4}(?::\d{2})?$"
+)
 
 
 class _IsoParser(_IsoParserBase):
@@ -640,7 +643,7 @@ class SafetyCalibrator:
         2014-181), then other written dates. Words for the current time
         (``today``, ``now``) state no year, so they are unreadable.
         """
-        text = _OFFSET_COMMENT.sub(r"\1", text.strip())
+        text = SafetyCalibrator._drop_zone_comments(text.strip())
         if text.lower() in _CLOCK_WORDS:
             return pd.NaT
         week = _ISO_WEEK.match(text)
@@ -667,6 +670,28 @@ class SafetyCalibrator:
         return SafetyCalibrator._as_utc_timestamp(
             parsed, SafetyCalibrator._extra_ns(parser.fraction)
         )
+
+    @staticmethod
+    def _drop_zone_comments(text: str) -> str:
+        """Drop every trailing comment after a numeric zone attached to a time.
+
+        RFC 5322 section 3.3 lets comments follow the zone, repeated and
+        nested (section 3.2.2): "+0530 (IST) (India)", "+0530 (India (IST))".
+        The numeric zone governs; dateutil would let a UTC or GMT label reset
+        it to zero. Unbalanced brackets, or no numeric zone after a time, leave
+        the text as it is, so an unresolved label stays unreadable.
+        """
+        body = text
+        while body.endswith(")"):
+            depth = 0
+            for i in range(len(body) - 1, -1, -1):
+                depth += {")": 1, "(": -1}.get(body[i], 0)
+                if depth == 0:
+                    break
+            if depth != 0:
+                return text
+            body = body[:i].rstrip()
+        return body if _TIME_THEN_ZONE.search(body) else text
 
     @staticmethod
     def _extra_ns(fraction: str) -> int:
@@ -712,7 +737,8 @@ class SafetyCalibrator:
 
     @staticmethod
     def _has_impossible_offset(text: str, parsed: datetime) -> bool:
-        """True if the parser read a numeric offset with hours > 23 or minutes > 59.
+        """True if the parser read a numeric offset with hours > 23 or minutes > 59,
+        or more than one signed number after the time (competing zones).
 
         dateutil reads +HHMM, +H:MM, +HH:MM and +H after a time (also after a
         zone name, as in UTC+00:60) and folds the parts into seconds, so 00:60
@@ -730,6 +756,19 @@ class SafetyCalibrator:
 
         original = offset(parsed)
         tokens = _timelex.split(text)
+        # The parser keeps the last of several zones, so "+25:00 +0000" read
+        # as +00:00. RFC 5322 3.3 has one zone. A zone sign follows a space or
+        # a clock field ("00:00-05:00"); a dash inside "30-06-2014" does not.
+        signs = [
+            i
+            for i in range(2, len(tokens) - 1)
+            if tokens[i] in ("+", "-")
+            and tokens[i + 1].isdigit()
+            and ":" in tokens[:i]
+            and (tokens[i - 1].isspace() or tokens[i - 2] == ":")
+        ]
+        if len(signs) > 1:
+            return True
         for i, token in enumerate(tokens[:-1]):
             digits = tokens[i + 1]
             if token not in ("+", "-") or not digits.isdigit():
