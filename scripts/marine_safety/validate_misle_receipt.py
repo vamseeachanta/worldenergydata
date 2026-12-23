@@ -306,7 +306,7 @@ def _validate_snapshot(
     db_file, summary_file = stage_destinations(database, summary_path)
     try:
         summary = _import_and_check(
-            snapshot, source, db_file, delimiter, input_rows, expected_rows
+            snapshot, digest, source, db_file, delimiter, input_rows, expected_rows
         )
         summary["input"] = input_path.name
         try:
@@ -332,6 +332,7 @@ def _validate_snapshot(
 
 def _import_and_check(
     input_path: Path,
+    digest: str,
     source: str,
     db_file: PrivateFile,
     delimiter: str,
@@ -364,10 +365,9 @@ def _import_and_check(
             super()._commit_batch(batch)
             self.accepted_pairs.extend(pairs)
 
-    before = sha256_file(input_path)  # the private snapshot: cannot change
     summary: dict[str, Any] = {
         "input": input_path.name,
-        "input_sha256": before,
+        "input_sha256": digest,  # taken while copying the snapshot
         "source": source.strip(),
         "delimiter": "tab" if delimiter == "\t" else "comma",
         "input_rows": input_rows,
