@@ -167,9 +167,7 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
             errors.append(f"Column '{col}' contains negative production values")
         missing = int(df[col].isna().sum())
         if missing:
-            errors.append(
-                f"Column '{col}' has {missing} missing production values"
-            )
+            errors.append(f"Column '{col}' has {missing} missing production values")
 
     # Check date validity
     if not pd.api.types.is_datetime64_any_dtype(df["YearMonth"]):

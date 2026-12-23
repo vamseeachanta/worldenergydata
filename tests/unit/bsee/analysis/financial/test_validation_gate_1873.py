@@ -89,9 +89,7 @@ def test_negative_nullable_volume_with_missing_value_is_caught():
 
 
 def test_int32_volumes_stay_valid():
-    df = pd.DataFrame(
-        {"YearMonth": MONTHS, "OIL": np.array([100, 0], dtype=np.int32)}
-    )
+    df = pd.DataFrame({"YearMonth": MONTHS, "OIL": np.array([100, 0], dtype=np.int32)})
     assert validate_production_data(df) == (True, [])
 
 
