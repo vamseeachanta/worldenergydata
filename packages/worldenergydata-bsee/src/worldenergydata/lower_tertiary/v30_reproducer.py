@@ -116,6 +116,25 @@ def load_v30_drilling() -> pd.DataFrame:
     return df
 
 
+def _parse_oil_volume(raw: pd.Series) -> pd.Series:
+    """Parse OGOR-A oil volumes read as raw CSV text.
+
+    Only an empty or all-space field means no oil reported (0 bbl, the V30
+    rule). Any other text that is not a finite number (``NULL``, ``NaN``,
+    ``1,234``, ``1"2``, ``inf``) is refused rather than counted as 0.
+    """
+    text = raw.astype(str).str.strip()
+    supplied = text.ne("")
+    oil = pd.to_numeric(text.where(supplied), errors="coerce")
+    bad = supplied & ~np.isfinite(oil.astype(float))
+    if bad.any():
+        examples = text[bad].unique()[:3].tolist()
+        raise ValueError(
+            f"MON_O_PROD_VOL has {int(bad.sum())} unreadable values, e.g. {examples}"
+        )
+    return oil.fillna(0.0)
+
+
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
     """Load production from BSEE OGOR delimited zip files.
 
@@ -164,7 +183,11 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
                             "UNIT_AGT_NUMBER": str,
                             "UNIT_ALOC_SUFFIX": str,
                         },
+                        # Raw text: the default NA rules would turn NULL,
+                        # NaN or <NA> into a missing value and so into 0 bbl.
+                        converters={"MON_O_PROD_VOL": str},
                     )
+                frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
                 logger.info(
                     "%s / %s: %d rows", zip_path.name, member.filename, len(frame)
                 )
@@ -194,20 +217,6 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
         .str.replace(" ", "", regex=False)
         .str.upper()
     )
-
-    # Parse oil volume. A blank field means no oil reported (0 bbl); any other
-    # text that is not a finite number is refused rather than counted as 0.
-    raw_oil = df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False)
-    raw_oil = raw_oil.str.strip()
-    supplied = ~raw_oil.str.lower().isin(["", "nan", "none", "<na>"])
-    oil = pd.to_numeric(raw_oil.where(supplied), errors="coerce")
-    bad = supplied & ~np.isfinite(oil.astype(float))
-    if bad.any():
-        examples = raw_oil[bad].unique()[:3].tolist()
-        raise ValueError(
-            f"MON_O_PROD_VOL has {int(bad.sum())} unreadable values, e.g. {examples}"
-        )
-    df["MON_O_PROD_VOL"] = oil.fillna(0.0)
 
     # Clean OGOR code columns for downstream classification
     for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
