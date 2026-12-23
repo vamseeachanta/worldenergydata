@@ -194,17 +194,17 @@ class AssumptionsManager:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
 
-        # Normalize development system names. Record first which rows were
-        # given a nonblank name: normalization turns a missing one into
-        # "unknown", which validate() must not count as supplied (#2625).
-        self._dev_system_supplied = 0
+        # Normalize development system names. Record first which rows had
+        # no name at all: normalization turns a null into "unknown", which
+        # validate() must not count as a supplied name (#2625). The labels
+        # are kept per row, not as a count, so validate() can check the rows
+        # that are present when it runs (#2646 follow-up).
+        self._dev_system_null_rows = pd.Index([])
         if "DEV_SYSTEM" in self.assumptions.columns:
-            self._dev_system_supplied = int(
-                sum(
-                    not pd.isna(v) and str(v).strip() != ""
-                    for v in self.assumptions["DEV_SYSTEM"]
-                )
-            )
+            null = [bool(pd.isna(v)) for v in self.assumptions["DEV_SYSTEM"]]
+            self._dev_system_null_rows = self.assumptions.index[
+                np.array(null, dtype=bool)
+            ]
             self.assumptions["DEV_SYSTEM"] = self.assumptions["DEV_SYSTEM"].apply(
                 normalize_dev_system
             )
@@ -379,6 +379,25 @@ class AssumptionsManager:
             if col != "DEV_SYSTEM" and pd.notna(row[col])
         }
 
+    def _named_rows(self) -> np.ndarray:
+        """Flag the current rows whose DEV_SYSTEM key get() can match.
+
+        A row counts when its key is a nonblank string and is not an
+        "unknown" that normalization made from a missing name. Read at call
+        time, so rows removed or renamed after construction are seen.
+        """
+        keys = self.assumptions["DEV_SYSTEM"]
+        from_null = self.assumptions.index.isin(self._dev_system_null_rows)
+        return np.array(
+            [
+                isinstance(key, str)
+                and key.strip() != ""
+                and not (was_null and key == "unknown")
+                for key, was_null in zip(keys, from_null)
+            ],
+            dtype=bool,
+        )
+
     def validate(self) -> Dict[str, Any]:
         """
         Validate assumptions configuration.
@@ -416,9 +435,10 @@ class AssumptionsManager:
         if "DEV_SYSTEM" not in self.assumptions.columns:
             validation["errors"].append("Missing DEV_SYSTEM column")
             validation["valid"] = False
-        elif self._dev_system_supplied == 0:
-            # No row has a supplied, nonblank name (zero rows, or every name
-            # null or blank), so get() raises for every system (#2625).
+        elif not self._named_rows().any():
+            # No current row has a supplied name with a nonblank key (zero
+            # rows; every name null, blank or only "-" and "_"), so get()
+            # raises for all three standard systems (#2625).
             validation["errors"].append(
                 "No DEV_SYSTEM row has a supplied, nonblank name"
             )

@@ -318,6 +318,64 @@ class TestAssumptionsManagerValidate:
         assert mgr.validate()["valid"] is True
         assert mgr.get("subsea15", "HOST_CAPEX_MM") == 300.0
 
+    @pytest.mark.parametrize("name", ["-", "_", " - ", "-_-"])
+    def test_names_that_normalize_to_blank_are_invalid(self, name):
+        """#2646 follow-up: "-" and "_" passed the raw strip() check, but
+        normalization removes them, so every key became "" and all three
+        standard lookups raised while validate() said valid."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).assign(DEV_SYSTEM=name)
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["systems_found"] == [""]
+        for system in ("dry", "subsea15", "subsea20"):
+            with pytest.raises(ConfigurationError):
+                mgr.get(system, "HOST_CAPEX_MM")
+        result = mgr.validate()
+        assert result["valid"] is False
+        assert any("DEV_SYSTEM" in error for error in result["errors"])
+
+    def test_rows_removed_after_construction_make_table_invalid(self):
+        """#2646 follow-up: the name count was cached at construction, so a
+        table emptied afterwards still validated."""
+        mgr = AssumptionsManager()
+        mgr.assumptions.drop(index=mgr.assumptions.index, inplace=True)
+        assert mgr.assumptions.empty
+        for system in ("dry", "subsea15", "subsea20"):
+            with pytest.raises(ConfigurationError):
+                mgr.get(system, "HOST_CAPEX_MM")
+        assert mgr.validate()["valid"] is False
+
+    def test_removing_the_only_named_row_makes_table_invalid(self):
+        """#2646 follow-up: rows 0, 2, 3 have no name; dropping row 1 leaves
+        only rows whose "unknown" came from a missing name."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).astype({"DEV_SYSTEM": object})
+        table.loc[[0, 2, 3], "DEV_SYSTEM"] = np.nan
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is True
+        mgr.assumptions.drop(index=1, inplace=True)
+        for system in ("dry", "subsea15", "subsea20"):
+            with pytest.raises(ConfigurationError):
+                mgr.get(system, "HOST_CAPEX_MM")
+        result = mgr.validate()
+        assert result["valid"] is False
+        assert any("DEV_SYSTEM" in error for error in result["errors"])
+
+    def test_missing_name_filled_after_construction_is_valid(self):
+        """Control: a row named after construction counts, as get() reads it."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).assign(DEV_SYSTEM=np.nan)
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is False
+        mgr.assumptions.loc[1, "DEV_SYSTEM"] = "subsea15"
+        assert mgr.validate()["valid"] is True
+        assert mgr.get("subsea15", "HOST_CAPEX_MM") == 300.0
+
+    @pytest.mark.parametrize("name", ["Field-A", "my_host", "unknown"])
+    def test_custom_name_with_hyphen_or_underscore_is_valid(self, name):
+        """Control: a custom name keeps a nonblank key after normalization."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].assign(DEV_SYSTEM=name)
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is True
+        assert mgr.get(name, "HOST_CAPEX_MM") == 300.0
+
     def test_numeric_text_is_valid_like_the_reader(self):
         """Control: text that float() reads passes, as get() reads it."""
         table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
