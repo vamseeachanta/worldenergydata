@@ -464,6 +464,29 @@ class TestAssumptionsManagerValidate:
         no_col = AssumptionsManager(pd.DataFrame(DEFAULT_ASSUMPTIONS).drop(columns="DEV_SYSTEM"))
         assert no_col.validate()["valid"] is False
 
+    @pytest.mark.parametrize("dtype", ["string", "string[pyarrow]", "category", "object"])
+    def test_nullable_name_column_replaced_after_construction(self, dtype):
+        """A nullable column put in after construction: comparing it gives
+        <NA> for the missing cell, which the lookup must read as no match
+        (#2647 r4). Row 1 HOST_CAPEX_MM is 300.0."""
+        if dtype == "string[pyarrow]":
+            pytest.importorskip("pyarrow")
+        mgr = AssumptionsManager(pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[:2])
+        mgr.assumptions["DEV_SYSTEM"] = pd.array([pd.NA, "subsea15"], dtype=dtype)
+        assert mgr.validate()["valid"] is True
+        assert mgr.get("subsea15", "HOST_CAPEX_MM") == 300.0
+        assert mgr.get_all_for_system("subsea15")["HOST_CAPEX_MM"] == 300.0
+        assert mgr.get(np.int32(15), "HOST_CAPEX_MM") == 300.0
+
+    def test_nullable_name_column_all_missing(self):
+        """Control: an all-<NA> nullable column matches nothing, so get()
+        falls back to its default and the table stays invalid."""
+        mgr = AssumptionsManager(pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[:2])
+        mgr.assumptions["DEV_SYSTEM"] = pd.array([pd.NA, pd.NA], dtype="string")
+        assert mgr.validate()["valid"] is False
+        assert mgr.get("subsea15", "HOST_CAPEX_MM", default=-1.0) == -1.0
+        assert mgr.get_all_for_system("subsea15") == {}
+
     def test_missing_name_alone_still_reads_as_unknown(self):
         """Control: a table whose only row has a missing name is still read
         by get("unknown") and is still invalid."""

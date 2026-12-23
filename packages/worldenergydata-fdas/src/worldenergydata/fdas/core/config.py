@@ -308,7 +308,9 @@ class AssumptionsManager:
             [not isinstance(key, _UnsuppliedName) for key in keys], dtype=bool
         )
         for wanted in (system, "default"):
-            mask = (keys == wanted).to_numpy(dtype=bool)
+            # A nullable column compares to <NA> on a missing cell; that is
+            # no match, as boolean indexing would treat it (#2647 r4).
+            mask = (keys == wanted).to_numpy(dtype=bool, na_value=False)
             if (mask & supplied).any():
                 return mask & supplied
             if mask.any():
