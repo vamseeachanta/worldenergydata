@@ -381,7 +381,16 @@ class TestAssumptionsManagerValidate:
 
     @pytest.mark.parametrize(
         "name",
-        ["-\tField-A", "_\nx_", " -\t- ", "-\tSubsea 15", "a\tb", "Field-A", None, np.nan],
+        [
+            "-\tField-A",
+            "_\nx_",
+            " -\t- ",
+            "-\tSubsea 15",
+            "a\tb",
+            "Field-A",
+            None,
+            np.nan,
+        ],
     )
     def test_normalizer_is_idempotent(self, name):
         """#2647 round 3: strip() ran before separator removal, so "-\tField-A"
@@ -393,8 +402,16 @@ class TestAssumptionsManagerValidate:
 
     @pytest.mark.parametrize(
         ("name", "valid"),
-        [("-", False), ("_", False), (" ", False), ("Subsea15", False),
-         (" dry", False), ("subsea15", True), ("Field-A", False), ("fielda", True)],
+        [
+            ("-", False),
+            ("_", False),
+            (" ", False),
+            ("Subsea15", False),
+            (" dry", False),
+            ("subsea15", True),
+            ("Field-A", False),
+            ("fielda", True),
+        ],
     )
     def test_name_edited_after_construction_follows_get(self, name, valid):
         """#2647 round 2: an edited key counts only if get() can match it.
@@ -461,10 +478,14 @@ class TestAssumptionsManagerValidate:
         assert mgr.get(np.int32(15), "HOST_CAPEX_MM") == 300.0
         assert mgr.get("dry", "HOST_CAPEX_MM") == 300.0  # falls back to "default"
         assert mgr.validate()["valid"] is True
-        no_col = AssumptionsManager(pd.DataFrame(DEFAULT_ASSUMPTIONS).drop(columns="DEV_SYSTEM"))
+        no_col = AssumptionsManager(
+            pd.DataFrame(DEFAULT_ASSUMPTIONS).drop(columns="DEV_SYSTEM")
+        )
         assert no_col.validate()["valid"] is False
 
-    @pytest.mark.parametrize("dtype", ["string", "string[pyarrow]", "category", "object"])
+    @pytest.mark.parametrize(
+        "dtype", ["string", "string[pyarrow]", "category", "object"]
+    )
     def test_nullable_name_column_replaced_after_construction(self, dtype):
         """A nullable column put in after construction: comparing it gives
         <NA> for the missing cell, which the lookup must read as no match
@@ -510,7 +531,10 @@ class TestAssumptionsManagerValidate:
         table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].assign(DEV_SYSTEM=np.nan)
         mgr = AssumptionsManager(table)
         assert mgr.validate()["systems_found"] == ["unknown"]
-        for copied in (mgr.assumptions.copy(deep=True), pickle.loads(pickle.dumps(mgr.assumptions))):
+        for copied in (
+            mgr.assumptions.copy(deep=True),
+            pickle.loads(pickle.dumps(mgr.assumptions)),
+        ):
             assert AssumptionsManager(copied).validate()["valid"] is False
 
     def test_numeric_text_is_valid_like_the_reader(self):
