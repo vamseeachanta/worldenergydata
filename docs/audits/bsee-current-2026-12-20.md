@@ -61,6 +61,12 @@ production files). `wells/well_directional_surveys.csv` requires the real file
 from this repository's Git LFS storage (7,931 bytes, digest in the ingest
 manifest), plus the `.gitattributes` line given in #2342; its strict xfail stays.
 
+Update, 22 December 2026: the real survey file is committed (digest `e61de048...`
+matches), with the `.gitattributes` line. The strict xfail is removed and
+`tests/unit/data_quality/test_bsee_current_one_well_per_row.py` checks that each
+well's first station sits at its surface location and no station is deeper than
+its total MD.
+
 ## Notebooks and report on the rebuilt table
 
 All three run on the rebuilt table. Numbers that changed between the old table

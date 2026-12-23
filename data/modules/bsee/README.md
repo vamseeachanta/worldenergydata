@@ -49,9 +49,9 @@ Checked on 18 December 2026 against BSEE's `BoreholeRawData.zip` of the same day
 - **`infrastructure/all_bsee_blocks.csv`** has field codes, not blocks, and 78 of
   its 100 rows are repeats.
 
-`wells/well_directional_surveys.csv` is a Git LFS pointer, not data, so a plain read
-fails. The real file has 100 survey stations of two wells and is sound. Its columns
-are in `DATA_DICTIONARY.md`.
+`wells/well_directional_surveys.csv` holds 100 survey stations of two wells (77 and
+23 stations). It was a Git LFS pointer until #2342 committed the real file (SHA-256
+`e61de048...`, as in the ingest manifest). Its columns are in `DATA_DICTIONARY.md`.
 
 ## Get full data
 
