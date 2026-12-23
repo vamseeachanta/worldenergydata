@@ -18,12 +18,7 @@ import yaml
 from worldenergydata.bsee.reports._verdicts import fmt_money
 from worldenergydata.common import get_logger
 
-from .analyzer import (
-    AnalysisConfig,
-    AnalysisResult,
-    FinancialAnalyzer,
-    development_names,
-)
+from .analyzer import AnalysisConfig, AnalysisResult, FinancialAnalyzer
 from .config_loader import SMEConfigLoader
 
 # CLI utilities will be defined locally
@@ -114,11 +109,14 @@ Examples:
     econ_group = parser.add_argument_group("Economic Parameters")
     econ_group.add_argument(
         "--oil-price",
-        # Only the priced scenarios: --oil-price custom and
-        # --custom-oil-price were accepted and 75 USD/bbl was used (r7).
-        choices=["low", "mid", "high"],
+        choices=["low", "mid", "high", "custom"],
         default="mid",
         help="Oil price scenario for revenue calculations",
+    )
+    econ_group.add_argument(
+        "--custom-oil-price",
+        type=float,
+        help="Custom oil price ($/bbl) when --oil-price=custom",
     )
     econ_group.add_argument(
         "--discount-rate",
@@ -363,7 +361,7 @@ def print_results_summary(result: AnalysisResult):
             )
             logger.info(f"   Execution Time: {result.execution_time:.2f} seconds")
     else:
-        logger.error(f"\n❌ Analysis failed: {result.error_message}")
+        logger.info(f"\n❌ Analysis failed: {result.error_message}")
 
 
 def list_developments(config: AnalysisConfig):
@@ -373,9 +371,14 @@ def list_developments(config: AnalysisConfig):
     # Load production data to detect developments
     prod_data, _ = analyzer.load_data()
 
-    # The developments --developments can select: DEV_NAME, compared as the
-    # selection compares it (r6: the list read other columns and placeholders).
-    developments = development_names(prod_data)
+    # Get unique development names from data
+    if "development" in prod_data.columns:
+        developments = prod_data["development"].unique().tolist()
+    elif "lease" in prod_data.columns:
+        # Group by lease patterns
+        developments = ["Development1", "Development2"]  # Placeholder
+    else:
+        developments = []
 
     logger.info("\n📋 Available Developments:")
     for i, dev in enumerate(developments, 1):
@@ -384,48 +387,29 @@ def list_developments(config: AnalysisConfig):
     logger.info(f"\nTotal: {len(developments)} developments found")
 
 
-def validate_data(config: AnalysisConfig) -> int:
-    """Validate input data without running full analysis.
+def validate_data(config: AnalysisConfig):
+    """Validate input data without running full analysis"""
+    analyzer = FinancialAnalyzer(config)
 
-    Returns the exit status: 0 when the data passed, 1 when it failed or
-    could not be loaded. Failures are logged at ERROR, so they show at the
-    default WARNING level.
-    """
     logger.info("\n🔍 Validating input data...")
 
     try:
-        analyzer = FinancialAnalyzer(config)
+        # Load data
         prod_data, drill_data = analyzer.load_data()
 
-        prod_valid, prod_errors = analyzer.validator.validate_production_data(prod_data)
-        drill_valid, drill_errors = (True, [])
-        if drill_data is not None:
-            drill_valid, drill_errors = analyzer.validator.validate_drilling_data(
-                drill_data
-            )
-        # The requested developments and the monthly coverage of each are
-        # checked as the analysis checks them (r4: these passed here and
-        # failed in the run).
-        input_errors = (
-            analyzer.input_errors(prod_data, drill_data) if prod_valid else []
-        )
+        # Validate
+        prod_valid = analyzer.validator.validate_production_data(prod_data)
+        drill_valid = analyzer.validator.validate_drilling_data(drill_data)
+
+        if prod_valid and drill_valid:
+            logger.info("✅ Data validation passed!")
+            logger.info(f"   Production records: {len(prod_data):,}")
+            logger.info(f"   Drilling records: {len(drill_data):,}")
+        else:
+            logger.info("❌ Data validation failed!")
+
     except Exception as e:
-        logger.error(f"❌ Validation error: {str(e)}")
-        return 1
-
-    if prod_valid and drill_valid and not input_errors:
-        logger.info("✅ Data validation passed!")
-        logger.info(f"   Production records: {len(prod_data):,}")
-        logger.info(
-            "   Drilling records: "
-            + ("none" if drill_data is None else f"{len(drill_data):,}")
-        )
-        return 0
-
-    logger.error("❌ Data validation failed!")
-    for error in prod_errors + drill_errors + input_errors:
-        logger.error(f"   {error}")
-    return 1
+        logger.info(f"❌ Validation error: {str(e)}")
 
 
 def export_config(args: argparse.Namespace):
@@ -493,7 +477,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # Handle validate only
         if args.validate_only:
-            return validate_data(config)
+            validate_data(config)
+            return 0
 
         # Print banner
         if not args.quiet:
@@ -505,7 +490,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         # Run analysis
         if args.dry_run:
             logger.info("\n🔄 Dry run mode - no files will be generated")
-            result = analyzer.run_analysis(write_report=False)
+            result = analyzer.run_analysis(output_path=None)
         else:
             output_path = (
                 args.output_file

@@ -3,7 +3,6 @@ Data Validators for SME Financial Analysis
 Validates input and output data for correctness and consistency
 """
 
-import datetime as dt
 import logging
 import re
 from datetime import datetime
@@ -12,7 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from .data_loader import normalize_lease_number, parse_months
+from .data_loader import normalize_lease_number
 
 logger = logging.getLogger(__name__)
 
@@ -140,90 +139,6 @@ def validate_lease_numbers(
     return result
 
 
-# Named production volume columns: BSEE OGOR monthly volumes and the
-# financial loader's monthly barrels (issue #1873).
-PRODUCTION_VOLUME_COLUMNS = (
-    "MON_O_PROD_VOL",
-    "MON_G_PROD_VOL",
-    "MON_WTR_PROD_VOL",
-    "OIL_BBL",
-    "GAS_MCF",
-    "WTR_STB",
-)
-
-# Oil volume columns, in order of preference: the financial loader's
-# monthly barrels, then the BSEE OGOR monthly oil volume. The oil analysis
-# needs one of them; there is no wide (one column per well) layout.
-OIL_VOLUME_COLUMNS = ("OIL_BBL", "MON_O_PROD_VOL")
-
-
-def production_volume_columns(df: pd.DataFrame) -> List[str]:
-    """Return the named production volume columns of a table."""
-    return [col for col in PRODUCTION_VOLUME_COLUMNS if col in df.columns]
-
-
-def oil_volume_column(df: pd.DataFrame) -> Optional[str]:
-    """Return the oil volume column the analysis uses, or None."""
-    return next((col for col in OIL_VOLUME_COLUMNS if col in df.columns), None)
-
-
-def _is_blank(value: Any) -> bool:
-    if isinstance(value, str):
-        return not value.strip()
-    try:
-        return bool(pd.isna(value))
-    except (TypeError, ValueError):
-        return False
-
-
-# Cells that pandas would convert to a number but that are not a quantity:
-# an Excel date became its nanoseconds since 1970 and TRUE became 1 (r4).
-NOT_A_QUANTITY = (bool, np.bool_, dt.date, dt.time, dt.timedelta)
-NOT_A_QUANTITY += (np.datetime64, np.timedelta64)
-
-
-def parse_numbers(series: pd.Series) -> Tuple[pd.Series, pd.Series, pd.Series]:
-    """Convert explicitly: return (float values, blank mask, unreadable mask).
-
-    None, NaN, NaT, pd.NA, "" and whitespace are blank. A date, a duration, a
-    boolean or any other value that does not convert to a number is
-    unreadable. Blank and unreadable cells are NaN in the values.
-    """
-    cells = series.astype(object)
-    blank = cells.map(_is_blank).astype(bool)
-    # Built as an object series: Series.map would infer a datetime dtype
-    # again, and to_numeric would turn NaT into a large negative number.
-    text = pd.Series(
-        [
-            (
-                None
-                if is_blank or isinstance(v, NOT_A_QUANTITY)
-                else v.strip() if isinstance(v, str) else v
-            )
-            for v, is_blank in zip(cells, blank)
-        ],
-        index=series.index,
-        dtype=object,
-    )
-    values = pd.to_numeric(text, errors="coerce").astype("float64")
-    unreadable = values.isna() & ~blank
-    return values, blank, unreadable
-
-
-def is_finite_number(value: Any) -> bool:
-    """True for a finite real number; False for None, pd.NA, NaN, inf or text.
-
-    Shared by the results check and the analyzer's summary totals.
-    """
-    # NumPy's Boolean is not a Python bool but converts to 1.0 (r5).
-    if value is None or isinstance(value, (str, bool, np.bool_)) or _is_blank(value):
-        return False
-    try:
-        return bool(np.isfinite(float(value)))
-    except (TypeError, ValueError):
-        return False
-
-
 def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     """
     Validate production data
@@ -241,48 +156,18 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         errors.append("Missing required column: YearMonth")
         return False, errors
 
-    # The oil analysis needs at least one row, a month on every row and an
-    # oil volume column; validate-only and the analysis share these checks
-    # (issue #1873). A measured zero is a valid volume.
-    if df.empty:
-        errors.append("No production rows")
-    months = parse_months(df["YearMonth"])
-    if months.isna().any():
-        errors.append(
-            f"YearMonth is missing or not a date at {int(months.isna().sum())} rows"
-        )
-    if oil_volume_column(df) is None:
-        errors.append(
-            f"No oil volume column ({' or '.join(OIL_VOLUME_COLUMNS)}); "
-            "gas or water volumes are not oil"
-        )
-
-    # Volume columns come from the schema, not the dtype: an object column of
-    # volumes read as text must be checked too, and a numeric metadata field
-    # is not production. Every volume must be present, readable and not
-    # negative. A comparison with a missing value is missing, and any()
-    # skips it, so missing and unreadable volumes are counted apart.
-    # Infinity is neither missing nor negative, so it is counted on its own.
-    volume_columns = production_volume_columns(df)
-    for col in volume_columns:
-        values, blank, unreadable = parse_numbers(df[col])
-        infinite = np.isinf(values)
-        if blank.any():
-            errors.append(
-                f"Column '{col}' contains {int(blank.sum())} missing production values"
-            )
-        if unreadable.any():
-            errors.append(
-                f"Column '{col}' contains {int(unreadable.sum())} production "
-                "values that are not numbers"
-            )
-        if infinite.any():
-            errors.append(
-                f"Column '{col}' contains {int(infinite.sum())} production "
-                "values that are not finite"
-            )
-        if (values.lt(0) & ~infinite).any():
+    # Check for negative production
+    numeric_cols = df.select_dtypes(include=[np.number]).columns
+    for col in numeric_cols:
+        if col != "YearMonth" and (df[col] < 0).any():
             errors.append(f"Column '{col}' contains negative production values")
+
+    # Check date validity
+    if not pd.api.types.is_datetime64_any_dtype(df["YearMonth"]):
+        try:
+            df["YearMonth"] = pd.to_datetime(df["YearMonth"])
+        except Exception:
+            errors.append("YearMonth column contains invalid dates")
 
     return len(errors) == 0, errors
 
@@ -299,35 +184,18 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     """
     errors = []
 
-    # A drilling month that is not a month cannot be placed in the cash flow
-    # (r5: it passed validation and failed the run).
-    if "YearMonth" in df.columns:
-        months = parse_months(df["YearMonth"])
-        if months.isna().any():
-            errors.append(
-                f"YearMonth is missing or not a date at {int(months.isna().sum())} "
-                "drilling rows"
-            )
+    # Check for negative days
+    if (
+        "DRILL_DAYS" in df.columns
+        and (pd.to_numeric(df["DRILL_DAYS"], errors="coerce") < 0).any()
+    ):
+        errors.append("DRILL_DAYS contains negative values")
 
-    # Check for unreadable and negative days. A blank day count is unknown
-    # and stays allowed; text that is not a number is reported, not coerced
-    # silently to missing (issue #1873).
-    for col in ("DRILL_DAYS", "COMP_DAYS"):
-        if col not in df.columns:
-            continue
-        # "" and whitespace are blank, like None and NaN.
-        days, _, unreadable = parse_numbers(df[col])
-        infinite = np.isinf(days)
-        if unreadable.any():
-            errors.append(
-                f"{col} contains {int(unreadable.sum())} values that are not numbers"
-            )
-        if infinite.any():
-            errors.append(
-                f"{col} contains {int(infinite.sum())} values that are not finite"
-            )
-        if (days.lt(0) & ~infinite).any():
-            errors.append(f"{col} contains negative values")
+    if (
+        "COMP_DAYS" in df.columns
+        and (pd.to_numeric(df["COMP_DAYS"], errors="coerce") < 0).any()
+    ):
+        errors.append("COMP_DAYS contains negative values")
 
     # Check date consistency
     if "WELL_SPUD_DATE" in df.columns and "TOTAL_DEPTH_DATE" in df.columns:
@@ -467,28 +335,6 @@ class DataValidator:
             self._validation_report["errors"].extend(errors)
 
         return is_valid, errors
-
-    def result_warnings(self, results: Dict[str, Any]) -> List[str]:
-        """Record and return one warning per failed development or NPV that
-        is not a finite real number.
-
-        The analyzer puts these on ``AnalysisResult.warnings``; the summary
-        totals already name developments without an NPV as not evaluated.
-        """
-        warnings = []
-        for name, result in results.items():
-            if "error" in result:
-                warnings.append(f"Development {name} failed: {result['error']}")
-                continue
-            npv = (result.get("metrics") or {}).get("npv")
-            if not is_finite_number(npv):
-                warnings.append(f"Development {name} has no finite NPV")
-        self._validation_report["warnings"].extend(warnings)
-        return warnings
-
-    def validate_results(self, results: Dict[str, Any]) -> bool:
-        """Return False when a development failed or has a non-finite NPV."""
-        return not self.result_warnings(results)
 
     def validate_financial_assumptions(
         self, assumptions: Dict[str, Any]

@@ -32,8 +32,6 @@ except ImportError:
     Workbook = None
     load_workbook = None
 
-from .validators import is_finite_number
-
 logger = logging.getLogger(__name__)
 
 _NOT_EVALUATED = "not evaluated"
@@ -76,24 +74,6 @@ def _drilling_totals(metrics):
             _UNKNOWN if _UNKNOWN in (drill, completion) else drill + completion
         ),
     }
-
-
-def npv_label(discount_rate: float) -> str:
-    """Column label for the NPV at the rate the cash flow was discounted at.
-
-    0.10 gives "NPV10 afterTax", 0.20 "NPV20 afterTax", 0.075 "NPV7.5 afterTax".
-    """
-    return f"NPV{discount_rate * 100:g} afterTax"
-
-
-def _finite_or_label(metrics: Dict[str, Any], key: str) -> Any:
-    """The figure when it is a finite real number, else "not evaluated".
-
-    The same rule as the analyzer's summary totals: None, pd.NA, NaN,
-    infinity and text are not figures.
-    """
-    value = metrics.get(key)
-    return value if is_finite_number(value) else _NOT_EVALUATED
 
 
 def _price_model(dev_data: Dict[str, Any], metrics: Dict[str, Any]) -> str:
@@ -260,7 +240,6 @@ class ReportGenerator:
         output_path: str,
         version: str = "V20",
         assumptions: Optional[Dict[str, Any]] = None,
-        discount_rate: float = 0.10,
     ) -> str:
         """
         Generate comprehensive Excel report
@@ -276,7 +255,6 @@ class ReportGenerator:
             output_path: Path to save Excel file
             version: Report version
             assumptions: Optional assumptions data
-            discount_rate: Annual rate the NPV was discounted at (labels it)
 
         Returns:
             Path to generated file
@@ -301,7 +279,7 @@ class ReportGenerator:
         )
 
         # Create Executive Summary
-        self.create_executive_summary(development_data, assumptions, discount_rate)
+        self.create_executive_summary(development_data, assumptions)
 
         # Create Project Summary
         self.create_project_summary(development_data)
@@ -370,7 +348,7 @@ class ReportGenerator:
             "• CAPEX: D&C days × dayrate (MODU or DRY per system/FO timing), plus facilities allocations.\n"  # noqa: E501
             "• Taxes: corporate tax savings applied to CAPEX in-month.\n"
             "• Net Cash Flow: Revenue_Net − OPEX − CAPEX + Tax_Savings.\n"
-            "• NPV & MIRR: computed from monthly cash flows; the NPV column names its annual discount rate."  # noqa: E501
+            "• NPV10 & MIRR: computed from monthly cash flows."
         )
 
         # Outputs
@@ -393,13 +371,12 @@ class ReportGenerator:
         self,
         development_data: Dict[str, Dict[str, Any]],
         assumptions: Optional[Dict[str, Any]] = None,
-        discount_rate: float = 0.10,
     ):
         """Create Executive Summary sheet"""
         ws = self.workbook.create_sheet("Executive Summary (V20)")
 
         # Prepare data
-        exec_data = self._format_executive_summary_data(development_data, discount_rate)
+        exec_data = self._format_executive_summary_data(development_data)
 
         # Create DataFrame
         df = pd.DataFrame(exec_data)
@@ -489,9 +466,7 @@ class ReportGenerator:
             self.formatter.apply_header_style(ws)
 
     def _format_executive_summary_data(
-        self,
-        development_data: Dict[str, Dict[str, Any]],
-        discount_rate: float = 0.10,
+        self, development_data: Dict[str, Dict[str, Any]]
     ) -> List[Dict]:
         """Format data for executive summary"""
         exec_rows = []
@@ -508,7 +483,7 @@ class ReportGenerator:
                 "DnC Total PostFO USD": _reported(metrics, "dnc_postfo_gross"),
                 "DnC Net PreFO USD": _reported(metrics, "dnc_prefo_net"),
                 "DnC Net PostFO USD": _reported(metrics, "dnc_postfo_net"),
-                npv_label(discount_rate): _finite_or_label(metrics, "npv"),
+                "NPV10 afterTax": _metric_or_label(metrics, "npv", _NOT_EVALUATED),
                 "MIRR afterTax": _metric_or_label(
                     metrics, "mirr_annual", _MIRR_UNDEFINED
                 ),

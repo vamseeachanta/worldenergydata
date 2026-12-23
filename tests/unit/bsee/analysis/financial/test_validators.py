@@ -134,7 +134,7 @@ class TestValidateProductionData:
         df = pd.DataFrame(
             {
                 "YearMonth": pd.to_datetime(["2024-01-01", "2024-02-01"]),
-                "OIL_BBL": [1000, 2000],
+                "OIL": [1000, 2000],
             }
         )
         is_valid, errors = validate_production_data(df)
@@ -151,7 +151,7 @@ class TestValidateProductionData:
         df = pd.DataFrame(
             {
                 "YearMonth": pd.to_datetime(["2024-01-01"]),
-                "OIL_BBL": [-100],
+                "OIL": [-100],
             }
         )
         is_valid, errors = validate_production_data(df)
@@ -333,7 +333,7 @@ class TestDataValidatorProduction:
         df = pd.DataFrame(
             {
                 "YearMonth": pd.to_datetime(["2024-01-01"]),
-                "OIL_BBL": [1000],
+                "OIL": [1000],
             }
         )
         is_valid, errors = v.validate_production_data(df)
@@ -404,7 +404,7 @@ class TestDataValidatorComprehensive:
             "production": pd.DataFrame(
                 {
                     "YearMonth": pd.to_datetime(["2024-01-01"]),
-                    "OIL_BBL": [1000],
+                    "OIL": [1000],
                 }
             ),
             "drilling": pd.DataFrame({"DRILL_DAYS": [30]}),

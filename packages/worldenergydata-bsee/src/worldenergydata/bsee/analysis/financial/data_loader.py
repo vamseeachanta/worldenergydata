@@ -4,14 +4,11 @@ Imports and uses HierarchicalDataLoader from comprehensive reports
 Implements SME V20 specific data loading logic
 """
 
-import datetime
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
 import pandas as pd
-from dateutil import parser as date_parser
 
 from worldenergydata.common.data_resolver import get_module_data
 
@@ -82,116 +79,13 @@ def pick_column(
 
 
 def well_column(df: pd.DataFrame) -> Optional[str]:
-    """Prefer a bore identifier to a display name shared by several wells.
-
-    WELL_ID is the one name the drilling loader gives each sheet's own
-    identifier column, so sheets that identify wells differently combine.
-    """
-    column = pick_column(df, ["WELL_ID", "API_WELL_NUMBER", "API", "WELL_NAME", "WELL"])
+    """Prefer a bore identifier to a display name shared by several wells."""
+    column = pick_column(df, ["API_WELL_NUMBER", "API", "WELL_NAME", "WELL"])
     if column:
         blank = df[column].isna() | df[column].astype(str).str.strip().eq("")
         if blank.any():
             raise ValueError(f"missing {column} at rows {df.index[blank].tolist()}")
     return column
-
-
-def well_ids(series: pd.Series) -> pd.Series:
-    """Well identifiers as text, whatever type the file gave them.
-
-    A CSV gives 608124003300 as text and a workbook as a number, so one well
-    counted as two (r6). Integral numbers become their digits and text is
-    trimmed; text keeps its leading zeros, which a number cannot hold.
-    """
-
-    def one(value):
-        if isinstance(value, (bool, np.bool_)):
-            return value
-        if isinstance(value, (int, np.integer)):
-            return str(int(value))
-        if isinstance(value, (float, np.floating)):
-            return (
-                str(int(value)) if np.isfinite(value) and value == int(value) else value
-            )
-        return value.strip() if isinstance(value, str) else value
-
-    return series.map(one)
-
-
-# Two defaults that differ in year and month: a string that leaves either
-# out parses to two different months (r6: "12:00" took today's date).
-_DEFAULT_DATES = (datetime.datetime(2000, 1, 1), datetime.datetime(2001, 2, 1))
-
-
-def _names_year_and_month(text: str) -> bool:
-    try:
-        first, second = (date_parser.parse(text, default=d) for d in _DEFAULT_DATES)
-    except (ValueError, OverflowError):
-        return False
-    return (first.year, first.month) == (second.year, second.month)
-
-
-def _month_start(value: Any) -> pd.Timestamp:
-    """Calendar month start of one month cell, or NaT when it is not one.
-
-    A date (an Excel date, a parsed datetime or a date string such as
-    2024-01-01 or 2024-01) gives its month. A number or a digit string must be
-    BSEE's six-character YYYYMM with a month 01-12: pandas would otherwise
-    read 202401 as 1970-01-01 plus 202,401 ns (r4 review). Booleans, other
-    numbers and other digit strings are not months. A date string must
-    name its year and month: a clock time alone is not a month.
-    """
-    if isinstance(value, (bool, np.bool_)):
-        return pd.NaT
-    if isinstance(value, (datetime.date, np.datetime64)):
-        stamp = pd.Timestamp(value)
-        return pd.NaT if pd.isna(stamp) else stamp.to_period("M").to_timestamp()
-    if isinstance(value, (int, np.integer)):
-        text = str(int(value))
-    elif isinstance(value, (float, np.floating)):
-        if not np.isfinite(value) or value != int(value):
-            return pd.NaT
-        text = str(int(value))
-    elif isinstance(value, str):
-        text = value.strip()
-    else:
-        return pd.NaT
-    digits = re.fullmatch(r"\d+", text) is not None
-    if not digits and not isinstance(value, str):  # a negative number
-        return pd.NaT
-    try:
-        if digits:
-            month = int(text[4:]) if len(text) == 6 else 0
-            if not 1 <= month <= 12:
-                return pd.NaT
-            stamp = pd.Timestamp(int(text[:4]), month, 1)
-        elif _names_year_and_month(text):
-            stamp = pd.Timestamp(text)
-        else:
-            return pd.NaT
-    except (TypeError, ValueError, OverflowError):  # also out-of-range years
-        return pd.NaT
-    return pd.NaT if pd.isna(stamp) else stamp.to_period("M").to_timestamp()
-
-
-def parse_months(series: pd.Series) -> pd.Series:
-    """Month start of every cell (NaT when missing or not a month).
-
-    The one month rule for the period filter, validation and aggregation.
-    """
-    if pd.api.types.is_datetime64_any_dtype(series):
-        return series.dt.to_period("M").dt.to_timestamp()
-    cache: Dict[Any, pd.Timestamp] = {}
-
-    def month(value):
-        try:
-            return cache[value]
-        except KeyError:
-            cache[value] = _month_start(value)
-            return cache[value]
-        except TypeError:  # an unhashable cell
-            return _month_start(value)
-
-    return pd.to_datetime(series.map(month).astype(object))
 
 
 def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> None:
@@ -229,120 +123,6 @@ def validate_date_columns(df: pd.DataFrame, date_cols: List[str]) -> pd.DataFram
         if col in result.columns:
             result[col] = pd.to_datetime(result[col], errors="coerce")
     return result
-
-
-PRODUCTION_FILE_PATTERNS = ("*production*.csv", "*production*.xlsx")
-
-# Production well identifiers, in order of preference within one file.
-WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
-
-
-def refuse_repeated_headers(df: pd.DataFrame, where: str) -> None:
-    """Refuse a table with two columns of one name.
-
-    pandas renames the second OIL_BBL to OIL_BBL.1, which no check read, so
-    a negative there passed (r7). A header repeated after trimming is
-    refused too.
-    """
-    names = [str(c).strip() for c in df.columns]
-    repeated = set()
-    for name in names:
-        match = re.fullmatch(r"(.+)\.\d+", name)
-        if names.count(name) > 1:
-            repeated.add(name)
-        elif match and match.group(1) in names:
-            repeated.add(match.group(1))
-    if repeated:
-        raise ValueError(
-            f"{where} has more than one {' and '.join(sorted(repeated))} column"
-        )
-
-
-def production_files(path: Path) -> List[Path]:
-    """The production files read from a file or directory (none: an error)."""
-    if path.is_file():
-        files = [path]
-    else:
-        files = sorted(
-            {f for pattern in PRODUCTION_FILE_PATTERNS for f in path.glob(pattern)}
-        )
-    if not files:
-        raise FileNotFoundError(
-            f"no production file in {path} (expected "
-            + " or ".join(PRODUCTION_FILE_PATTERNS)
-            + ")"
-        )
-    return files
-
-
-def read_production_tables(path: Path) -> pd.DataFrame:
-    """Read production tables from a file or from the files in a directory.
-
-    No type is inferred: a CSV is read as text and a workbook as the cells
-    it holds (a number, a date, a Boolean or text). Inference per file let a
-    TRUE in one file become 1 when the files were concatenated (r5), and
-    keep_default_na=False keeps "n/a" as text, so validation sees every cell
-    as written. A month column named PRODUCTION_DATE is renamed YearMonth.
-    Each file's own well identifier (the first of WELL_ID_COLUMNS it has) is
-    copied to WELL_ID before the files are combined, so files that name it
-    differently are compared (r7: API12 beside API lost a well); a file
-    without one leaves WELL_ID blank. A repeated header is refused.
-    """
-    frames = []
-    for file in production_files(path):
-        if file.suffix.lower() == ".csv":
-            frame = pd.read_csv(file, dtype=str, keep_default_na=False)
-        else:
-            frame = pd.read_excel(file, dtype=object, keep_default_na=False)
-        refuse_repeated_headers(frame, f"production file {file.name}")
-        frame = std_columns(frame)
-        well = pick_column(frame, WELL_ID_COLUMNS)
-        if well is not None and "WELL_ID" not in frame.columns:
-            frame["WELL_ID"] = well_ids(frame[well])
-        if "YearMonth" not in frame.columns and "PRODUCTION_DATE" in frame.columns:
-            frame = frame.rename(columns={"PRODUCTION_DATE": "YearMonth"})
-        frames.append(frame)
-    production = pd.concat(frames, ignore_index=True)
-    if "LEASE_NUM" in production.columns:
-        production["LEASE_NUM"] = production["LEASE_NUM"].map(normalize_lease_number)
-    return production
-
-
-# Drilling headers by their upper-case, underscored spelling (r6: a sheet
-# headed Drill_Days was taken to have no day columns and was skipped).
-DRILLING_HEADERS = {
-    "DRILL_DAYS": "DRILL_DAYS",
-    "DRILLING_DAYS": "DRILL_DAYS",
-    "COMP_DAYS": "COMP_DAYS",
-    "COMPLETION_DAYS": "COMP_DAYS",
-    "DEV_NAME": "DEV_NAME",
-    "LEASE_NUM": "LEASE_NUM",
-    "LEASE_NAME": "LEASE_NAME",
-    "WELL_SPUD_DATE": "WELL_SPUD_DATE",
-    "TOTAL_DEPTH_DATE": "TOTAL_DEPTH_DATE",
-    "TOTAL_DEPTH": "TOTAL_DEPTH_DATE",
-    "TD_DATE": "TOTAL_DEPTH_DATE",
-}
-
-
-def _standard_drilling_headers(df: pd.DataFrame, sheet: str) -> pd.DataFrame:
-    """Drilling headers in their standard spelling, whatever their case.
-
-    Two columns of one sheet that mean the same thing are refused rather
-    than one of them being dropped.
-    """
-    rename = {}
-    for column in df.columns:
-        standard = DRILLING_HEADERS.get(re.sub(r"\s+", "_", column.upper()))
-        if standard:
-            rename[column] = standard
-    doubled = sorted({s for s in rename.values() if list(rename.values()).count(s) > 1})
-    if doubled:
-        raise ValueError(
-            f"drilling workbook sheet {sheet!r} has more than one "
-            f"{' and '.join(doubled)} column"
-        )
-    return df.rename(columns=rename)
 
 
 class SMEDataLoader:
@@ -400,19 +180,14 @@ class SMEDataLoader:
         """
         Load production data for a development
 
-        Reads every ``*production*.csv`` and ``*production*.xlsx`` file in the
-        configured input directory (or the one file it names), one row per
-        well and month with YearMonth and OIL_BBL or MON_O_PROD_VOL.
-
         Args:
             dev_name: Development name to filter
 
         Returns:
             DataFrame with production data
         """
-        # APIData has no production reader (issue #1873); read the tables in
-        # the configured input instead.
-        prod_data = read_production_tables(Path(self.data_path))
+        # Use the API data fetcher to get production data
+        prod_data = self.api_data_fetcher.get_production_data()
 
         if dev_name:
             # Filter by development if specified
@@ -438,50 +213,40 @@ class SMEDataLoader:
         totals_frames = []
 
         for sheet in xls.sheet_names:
-            # Cells as written: text such as "n/a" stays text and TRUE stays
-            # a Boolean (dtype=object), so validation refuses both instead of
-            # reading a blank or one day.
-            df = xls.parse(sheet, dtype=object, keep_default_na=False)
-            refuse_repeated_headers(df, f"drilling workbook sheet {sheet!r}")
-            df = std_columns(df)
+            df = std_columns(xls.parse(sheet))
             if df.empty:
                 continue
 
-            df = _standard_drilling_headers(df, sheet)
+            # Rename columns to standard names
+            rename_map = {
+                "DRILL DAYS": "DRILL_DAYS",
+                "DRILLING_DAYS": "DRILL_DAYS",
+                "DRILLING DAYS": "DRILL_DAYS",
+                "COMP DAYS": "COMP_DAYS",
+                "COMPLETION_DAYS": "COMP_DAYS",
+                "COMPLETION DAYS": "COMP_DAYS",
+                "TOTAL_DEPTH": "TOTAL_DEPTH_DATE",
+                "TD_DATE": "TOTAL_DEPTH_DATE",
+            }
 
-            # Each sheet's own identifier column (API, WELL, ...) becomes
-            # WELL_ID, so sheets that identify wells differently combine (r6).
+            for old, new in rename_map.items():
+                if old in df.columns and new not in df.columns:
+                    df = df.rename(columns={old: new})
+
+            # Find well column
             well_col = well_column(df)
-            if well_col:
-                df = df.rename(columns={well_col: "WELL_ID"})
-                df["WELL_ID"] = well_ids(df["WELL_ID"])
-                well_col = "WELL_ID"
             month_col = pick_column(df, ["YEARMONTH", "MONTH", "DATE"])
 
-            # Process monthly data. A sheet with day counts must have a well,
-            # a month and both day columns: a sheet that was skipped for
-            # lacking one dropped its known days from CAPEX (r4 review).
-            # Sheets without day counts are not D&C data and are ignored.
-            day_columns = [c for c in ("DRILL_DAYS", "COMP_DAYS") if c in df.columns]
-            if day_columns:
-                lacking = [
-                    what
-                    for what, present in (
-                        ("well column", well_col),
-                        ("month column", month_col),
-                        ("DRILL_DAYS", "DRILL_DAYS" in df.columns),
-                        ("COMP_DAYS", "COMP_DAYS" in df.columns),
-                    )
-                    if not present
-                ]
-                if lacking:
-                    raise ValueError(
-                        f"drilling workbook sheet {sheet!r} has "
-                        f"{' and '.join(day_columns)} but no {' or '.join(lacking)}: "
-                        "its CAPEX cannot be established"
-                    )
+            # Process monthly data
+            if (
+                well_col
+                and month_col
+                and "DRILL_DAYS" in df.columns
+                and "COMP_DAYS" in df.columns
+            ):
+                df[month_col] = pd.to_datetime(df[month_col], errors="coerce")
                 df = df.rename(columns={month_col: "YearMonth"})
-                df["YearMonth"] = parse_months(df["YearMonth"])
+                df["YearMonth"] = df["YearMonth"].dt.to_period("M").dt.to_timestamp()
 
                 keep_cols = [
                     c
