@@ -335,8 +335,9 @@ def test_text_days_are_parsed_before_grouping(adapter):
 
 
 def test_period_with_volume_and_no_days_raises(adapter):
-    """No row of the period reports days: only the lower rate (volume over
-    calendar days) is bounded; the upper would be the volume in one day."""
+    """No row of the period reports days: the lower rate is volume over
+    calendar days, but the upper is the whole volume in one day, a bound so
+    loose (30,000/1 vs 30,000/30 bbl/d) that the period is refused."""
     df = _two_completion_rows(lambda m: [(np.nan, 15000.0)] * 2)
     with pytest.raises(ValueError, match="no DAYS_ON_PROD"):
         adapter.extract_field_production(df, "X")
