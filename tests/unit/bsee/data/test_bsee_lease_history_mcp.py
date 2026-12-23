@@ -10,6 +10,7 @@ import pytest
 from worldenergydata.bsee.boem_lease_history import (
     LEASE_HISTORY_INPUT_SCHEMA,
     MEMBER_COLUMNS,
+    SNAPSHOT_SIDECAR,
     BoemLeaseSource,
     lease_history,
     load_lease_history_snapshot,
@@ -227,3 +228,49 @@ def test_snapshot_refuses_archive_that_differs_from_manifest(tmp_path, monkeypat
     with pytest.raises(ValueError, match="digest"):
         module.build(run, tmp_path / "snap")
     assert not (tmp_path / "snap").exists()
+
+
+def test_snapshot_refuses_archive_changed_during_build(tmp_path, monkeypatch):
+    """#1048: an archive rewritten mid-build fails and old outputs stay."""
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    module.build(run, out)
+    before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    real = module.read_member
+    calls = []
+
+    def mutate_then_read(member, raw):
+        if not calls:  # rewrite the archive whose digest was just checked
+            archive = member.split("/", 1)[0]
+            with zipfile.ZipFile(run / f"{archive}.zip", "a") as bundle:
+                bundle.writestr("extra.txt", b"changed")
+        calls.append(member)
+        return real(member, raw)
+
+    monkeypatch.setattr(module, "read_member", mutate_then_read)
+    with pytest.raises(InputIntegrityError) as caught:
+        module.build(run, out)
+    assert caught.value.reason == "changed"
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == before
+
+
+def test_snapshot_sidecar_records_the_bytes_it_parsed(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    sidecar = module.build(run, out)
+    assert json.loads((out / SNAPSHOT_SIDECAR).read_text()) == sidecar
+    for name, entry in sidecar["source"]["archives"].items():
+        body = (run / f"{name}.zip").read_bytes()
+        assert entry["sha256"] == hashlib.sha256(body).hexdigest()
+    for member, entry in sidecar["members"].items():
+        assert (
+            hashlib.sha256((out / member).read_bytes()).hexdigest() == entry["sha256"]
+        )

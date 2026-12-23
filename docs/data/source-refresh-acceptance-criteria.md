@@ -299,6 +299,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `safety_analysis/equipment/table.py` `build_outputs` (CLI `build`) | Migrated in #1048 follow-up: recorded digests checked before any parse; table and summary staged |
 | `scripts/bsee/build_well_status_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; archive digest matched to the manifest before the archive is opened; CSV and sidecar staged and published together |
 | `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
+| `scripts/bsee/build_lease_history_snapshot.py` `build` | Migrated in #1048 follow-up: manifest and the archives it names frozen; each archive digest matched before it is opened; members and sidecar staged and published together |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -327,7 +328,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `ukcs/ukcs.py` `build_facts`
 - `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
-- `scripts/bsee/`: `build_dca_sample.py` (sources.json), `build_lease_history_snapshot.py`,
+- `scripts/bsee/`: `build_dca_sample.py` (sources.json),
   `build_pipeline_screening.py`, `fetch_borehole_status.py`,
   `fetch_leases.py --from-saved`, `fetch_sands_atlas.py`
 - `scripts/economics/bp_gulf/extract.py`; `scripts/eda/report.py`; `scripts/eia/build_weekly_snapshot.py`
