@@ -300,6 +300,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `scripts/bsee/build_well_status_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; archive digest matched to the manifest before the archive is opened; CSV and sidecar staged and published together |
 | `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
 | `scripts/bsee/build_lease_history_snapshot.py` `build` | Migrated in #1048 follow-up: manifest and the archives it names frozen; each archive digest matched before it is opened; members and sidecar staged and published together |
+| `bsee/analysis/directional_survey_validation.py` `build_record`, `write_record` | Migrated in #1048 follow-up: the five retained inputs and both pinned method files frozen; recorded digests are those of the parsed bytes; the record JSON is staged and published after the closing check |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -317,7 +318,6 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 
 **Inputs hashed by a separate read with no closing check** (first to migrate)
 
-- `bsee/analysis/directional_survey_validation.py` `build_record`
 - `bsee/analysis/drilling_refresh.py` `analyse`
 - `hse/public_refresh.py` `analyze`
 - `hse/importers/offshore_importer.py` `export` (SQLite content digest)
