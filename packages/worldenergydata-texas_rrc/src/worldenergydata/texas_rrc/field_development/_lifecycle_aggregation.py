@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 
 import pandas as pd
 
 from worldenergydata.texas_rrc.field_development._metrics_helpers import ensure_columns
+
+logger = logging.getLogger(__name__)
+
+#: ``attrs`` key: wells left out because a field key is missing or blank.
+WELLS_WITHOUT_FIELD_KEY = "wells_without_field_key"
 
 
 def aggregate_lifecycle(
@@ -15,19 +21,38 @@ def aggregate_lifecycle(
     input_columns: list[str],
     empty_frame: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Aggregate well-level lifecycle rows into field-level metrics."""
+    """Aggregate well-level lifecycle rows into field-level metrics.
+
+    A well whose field key is missing or blank belongs to no field. It is left
+    out of every field and counted in ``attrs["wells_without_field_key"]``
+    with a warning (#2511), so a blank key does not become a field of its own.
+    """
     if lifecycle.empty:
-        return empty_frame
+        return _with_left_out(empty_frame.copy(), 0)
     frame = lifecycle.copy()
     ensure_columns(frame, input_columns)
     keys = list(field_keys)
     selected_columns = list(dict.fromkeys(keys + input_columns))
     working = frame.loc[:, selected_columns].copy()
+    keyless = ~pd.concat(
+        [_present(working[key].astype("string").str.strip()) for key in keys],
+        axis=1,
+    ).all(axis=1)
+    left_out = int(keyless.sum())
+    if left_out:
+        logger.warning(
+            "Texas RRC lifecycle: %d of %d wells have no %s and are left out "
+            "of every field",
+            left_out,
+            len(working),
+            " / ".join(keys),
+        )
+    working = working.loc[~keyless].copy()
+    if working.empty:
+        return _with_left_out(empty_frame.copy(), left_out)
     _add_lifecycle_aggregation_columns(working)
     grouped = working.groupby(keys, sort=True, dropna=True)
     counts = grouped.size()
-    if counts.empty:
-        return empty_frame
     result = pd.DataFrame(index=counts.index)
     result["well_count"] = counts
     result["lifecycle_field_name"] = grouped["_field_name_value"].first()
@@ -49,7 +74,12 @@ def aggregate_lifecycle(
     result["lifecycle_operator_count"] = grouped["_operator_number_value"].nunique(
         dropna=True
     )
-    return result.reset_index()
+    return _with_left_out(result.reset_index(), left_out)
+
+
+def _with_left_out(frame: pd.DataFrame, left_out: int) -> pd.DataFrame:
+    frame.attrs[WELLS_WITHOUT_FIELD_KEY] = left_out
+    return frame
 
 
 def _add_lifecycle_aggregation_columns(frame: pd.DataFrame) -> None:
@@ -102,4 +132,4 @@ def _completion_dates(values: pd.Series) -> tuple[pd.Timestamp, ...]:
     return tuple(value for value in values if not pd.isna(value))
 
 
-__all__ = ["aggregate_lifecycle"]
+__all__ = ["WELLS_WITHOUT_FIELD_KEY", "aggregate_lifecycle"]
