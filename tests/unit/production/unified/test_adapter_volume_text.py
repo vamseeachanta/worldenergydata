@@ -245,7 +245,9 @@ def test_array_or_complex_cell_raises(adapter_cls, name_column, bad):
 def test_infinity_raises_when_pandas_counts_it_as_missing(
     adapter_cls, name_column, column
 ):
-    # With mode.use_inf_as_na the cell was masked as missing: total 5, not an error.
+    # With mode.use_inf_as_na a mixed float cell (obj-inf, obj-f32-inf, float-inf)
+    # was masked as missing: total 5, not an error. The lone infinity became NaN
+    # and summed to 0; Decimal infinity already raised.
     with _inf_as_na():
         with pytest.raises(ValueError, match="oil_bbl has 1 unreadable"):
             _convert(adapter_cls, _frame(name_column, column))
@@ -259,3 +261,28 @@ def test_real_missing_markers_still_unknown_with_inf_as_na(adapter_cls, name_col
     assert out["oil_bbl"].iloc[0] == 5.0
     assert out["oil_bbl"].iloc[1:].isna().all()
     assert out["oil_bbl"].sum() == 5.0
+
+
+def _record(value, dtype):
+    """A one-field NumPy structured record (np.void), as indexing a record array gives."""
+    return np.array([(value,)], dtype=[("x", dtype)])[0]
+
+
+@pytest.mark.parametrize("adapter_cls, name_column", CASES, ids=IDS)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        _record(True, "?"),  # was read as 1: 5 + 1 = 6
+        _record(np.timedelta64(5, "ns"), "m8[ns]"),  # was read as 5: 5 + 5 = 10
+        _record(np.timedelta64("NaT"), "m8[ns]"),  # was read as -2**63
+        _record(1 + 2j, "c16"),  # imaginary part dropped: 5 + 1 = 6
+        _record(5.0, "f8"),  # a record is not a volume, even a numeric one
+        np.array([(1.0, 2.0)], dtype=[("a", "f8"), ("b", "f8")])[0],
+    ],
+    ids=["rec-bool", "rec-td64", "rec-nat", "rec-complex", "rec-float", "rec-2field"],
+)
+def test_numpy_record_cell_raises(adapter_cls, name_column, bad):
+    # pandas counts np.void as a scalar, so the array check did not catch it.
+    frame = _frame(name_column, pd.Series([5.0, bad], dtype=object))
+    with pytest.raises(ValueError, match="oil_bbl has 1 unreadable"):
+        _convert(adapter_cls, frame)

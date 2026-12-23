@@ -39,6 +39,10 @@ def _not_a_volume(value: object) -> bool:
     if not pd.api.types.is_scalar(value):
         # Arrays (even 0-d), lists and dicts: np.array(True) read as 1.
         return True
+    if isinstance(value, np.void):
+        # A NumPy structured record: pandas counts it as a scalar, then
+        # astype("float64") read a one-field (True,) as 1 and (NaT,) as -2**63.
+        return True
     if isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
         return True
     if isinstance(
@@ -131,7 +135,7 @@ class AbstractProductionAdapter(ABC):
         them into integers or drops the imaginary part), text with an embedded
         NUL, as str or bytes (the parser stops at it, so "1.2\\x00xyz" read
         as 1.2), infinity, and any cell that is not a scalar (an array or a
-        list). Real NaN, NaT, None and pd.NA stay missing.
+        list) or a NumPy structured record (``np.void``). Real NaN, NaT, None and pd.NA stay missing.
         """
         # Work cell by cell on object values: ``Series.map`` re-infers the
         # dtype, so a column of only ``NaT`` became datetime64 and
