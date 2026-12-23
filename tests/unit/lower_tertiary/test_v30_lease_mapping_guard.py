@@ -199,3 +199,103 @@ def test_oil_column_missing_from_every_record_raises(tmp_path, monkeypatch):
     # Before: oil read the gas column, 0 bbl instead of the row's 10 bbl.
     with pytest.raises(ValueError, match="line 1.*18 fields, expected 19"):
         v30.load_ogor_production(2024, 2024)
+
+
+def _rewrite(root, edit):
+    """Apply ``edit`` to the archive's TXT member text and write it back."""
+    path = root / "ogora2024delimit.zip"
+    with ZipFile(path) as source:
+        text = source.read("ogora2024delimit.txt").decode("utf-8")
+    with ZipFile(path, "w") as output:
+        output.writestr("ogora2024delimit.txt", edit(text).encode("utf-8"))
+
+
+def _total_a(data):
+    leases = pd.DataFrame({"LEASE_NUM": ["G00001"], "DEV_NAME": ["A"]})
+    result = v30.aggregate_production_by_development(data, leases)
+    return {dev: frame.oil_bbl.sum() for dev, frame in result.items()}
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        # pandas dropped the mark and joined the trailing 1: lease G00001,
+        # A = 10 bbl, from a record the strict reader saw as 19 plain fields.
+        '\ufeff"G0000"1',
+        # pandas read "G00001,A" as one lease field: 18 fields, gas 0 became
+        # oil, A = {} instead of 10 bbl.
+        '\ufeff"G00001,A"',
+    ],
+)
+def test_byte_order_mark_does_not_hide_malformed_first_field(
+    tmp_path, monkeypatch, start
+):
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    old = "G00001" if start.endswith("1") else "G00001,A"
+    _rewrite(tmp_path, lambda text: text.replace(old, start, 1))
+    with pytest.raises(ValueError, match="line 1"):
+        v30.load_ogor_production(2024, 2024)
+
+
+def test_byte_order_mark_with_valid_quoted_lease_still_loads(tmp_path, monkeypatch):
+    """Control: a mark before a well-formed quoted lease is only an encoding mark."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "7"])
+    _rewrite(tmp_path, lambda text: "\ufeff" + text.replace("G00001", '"G00001"', 1))
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.LEASE_NUMBER.tolist() == ["G00001", "G00001"]
+    # 10 + 7 = 17 bbl under A.
+    assert _total_a(data) == {"A": 17.0}
+
+
+def test_shifted_record_with_nineteen_fields_raises(tmp_path, monkeypatch):
+    """2,345 unquoted plus a lost trailing comma: 19 + 1 - 1 = 19 fields."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2,345"])
+    _rewrite(tmp_path, lambda text: text[:-2] + "\n")
+    # Before: oil [10, 2], A = 10 + 2 = 12 bbl (intended 10 + 2,345 = 2,355),
+    # 345 in gas and the API number 123456789012 in the 2-character status.
+    with pytest.raises(ValueError, match="line 2.*WELL_STAT_CD.*12 characters"):
+        v30.load_ogor_production(2024, 2024)
+
+
+@pytest.mark.parametrize(
+    ("column", "index", "value"),
+    [
+        ("PRODUCTION_DATE", 2, "2024011"),
+        ("DAYS_ON_PROD", 3, "100"),
+        ("PRODUCT_CODE", 4, "OO"),
+        ("PROD_INTERVAL_CD", 15, "S001"),
+    ],
+)
+def test_overwide_code_field_raises(tmp_path, monkeypatch, column, index, value):
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+
+    def widen(text):
+        fields = text.rstrip("\n").split(",")
+        fields[index] = value
+        return ",".join(fields) + "\n"
+
+    _rewrite(tmp_path, widen)
+    with pytest.raises(ValueError, match=f"line 1.*{column}"):
+        v30.load_ogor_production(2024, 2024)
+
+
+def test_quoted_operator_name_with_comma_and_padded_codes_still_load(
+    tmp_path, monkeypatch
+):
+    """Control: a quoted comma is one field; spaces around a code are padding."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2345"])
+    _rewrite(
+        tmp_path,
+        lambda text: text.replace("Synthetic", '"Synthetic, Inc."').replace(
+            ",08,", ", 08 ,"
+        ),
+    )
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.SORT_NAME.tolist() == ["Synthetic, Inc.", "Synthetic, Inc."]
+    # 10 + 2,345 = 2,355 bbl under A.
+    assert _total_a(data) == {"A": 2355.0}

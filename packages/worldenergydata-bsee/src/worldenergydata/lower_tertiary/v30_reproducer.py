@@ -137,6 +137,19 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
     return oil.fillna(0.0)
 
 
+# Widest value BSEE allows in the short OGOR-A code fields (OGOR-A field
+# definitions, data.bsee.gov "ogorA" page). A record whose separators are off
+# by one in both directions keeps 19 fields but moves a long neighbour (the
+# 12-character API number) into one of these.
+_OGOR_CODE_WIDTHS = {
+    2: ("PRODUCTION_DATE", 6),
+    3: ("DAYS_ON_PROD", 2),
+    4: ("PRODUCT_CODE", 1),
+    9: ("WELL_STAT_CD", 2),
+    15: ("PROD_INTERVAL_CD", 3),
+}
+
+
 def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     """Check every OGOR-A record before pandas reads it; return the record count.
 
@@ -146,9 +159,11 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     after a closing quote (``"1"2`` became 12) and stops a field at a NUL
     byte (``1\\x002`` became 1). Python's strict CSV reader keeps all of these
     visible, so each one is refused here. Blank lines are skipped, as pandas
-    skips them.
+    skips them. A UTF-8 byte order mark at the start is dropped, as pandas
+    drops it, so it cannot hide a malformed first field (``\ufeff"G0000"1``).
+    A short code field wider than BSEE allows means the fields have shifted.
     """
-    text = io.TextIOWrapper(handle, encoding="utf-8", newline="")
+    text = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
     reader = csv.reader(text, strict=True)
     count = 0
     try:
@@ -164,6 +179,14 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
                 raise ValueError(
                     f"{source} line {reader.line_num}: OGOR-A record has a NUL byte"
                 )
+            for index, (name, width) in _OGOR_CODE_WIDTHS.items():
+                value = record[index].strip()
+                if len(value) > width:
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} {value!r} is "
+                        f"{len(value)} characters, BSEE OGOR-A allows {width}; "
+                        "fields are misaligned"
+                    )
             count += 1
     except csv.Error as exc:
         raise ValueError(
