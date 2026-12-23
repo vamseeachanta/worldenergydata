@@ -439,7 +439,7 @@ def stale_interface_lines(source, signatures):
     return [
         (item["symbol"], item["line"], lines.get(item["symbol"]))
         for item in signatures
-        if lines.get(item["symbol"]) != item["line"]
+        if item["symbol"] not in lines or lines[item["symbol"]] != item["line"]
     ]
 
 
@@ -502,3 +502,13 @@ def test_interface_line_check_rejects_a_negative_line():
         dict(s, line=wrapped) if s["symbol"] == "FetchResult" else s for s in signatures
     ]
     assert stale_interface_lines(source, changed) == [("FetchResult", wrapped, recorded)]
+
+
+def test_interface_line_check_rejects_a_missing_symbol_with_a_null_line():
+    """A symbol with no declaration must fail even when its line is null.
+
+    dict.get returns None for an absent symbol, which equals a JSON null.
+    """
+    assert stale_interface_lines(
+        "class Actual: pass", [{"symbol": "Missing", "line": None}]
+    ) == [("Missing", None, None)]
