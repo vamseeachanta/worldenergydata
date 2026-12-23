@@ -6,8 +6,11 @@
 # line) — never whole shards — so the rest of each domain still gates normally.
 #
 # Format: one pytest node id per line. Blank lines and lines starting with `#`
-# are ignored. A trailing `# issue #N …` comment records the tracking issue.
-# Remove the line the moment the underlying issue is fixed.
+# are ignored. Each entry needs `# issue #N` naming the issue of its fix, on
+# the line or as the first comment line of its group. The fix PR removes the
+# line and closes the issue. scripts/ci/check_quarantine.py checks the format
+# (tests/ci/test_quarantine_flow.py) and, in the nightly Main full run, fails
+# when a line outlives its closed issue. Flow: docs/ci/2026-12-22-null-checks.md.
 #
 # NOTE: pytest's rootdir is now deterministically the repo root (single
 # pyproject.toml config, #529), so the canonical node-id form is `tests/`-

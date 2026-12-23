@@ -78,7 +78,13 @@ def ukcs_field_to_concept_with_metadata(
 
     meta = dict(field_meta)
     name = meta.get("field_name", meta.get("field"))
-    if not isinstance(name, str) or normalize_field_name(name) != normalize_field_name(
+    linked = fields_metadata.get("field_name")
+    # Absent links must not compare equal (#1164): "" == "" is not a match.
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("field_meta needs a non-blank field name to link metadata")
+    if not isinstance(linked, str) or not linked.strip():
+        raise ValueError("fields-theme metadata has no field name to link")
+    if normalize_field_name(name) != normalize_field_name(
         str(fields_metadata.get("field_name", ""))
     ):
         raise ValueError(

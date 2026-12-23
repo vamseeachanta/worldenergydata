@@ -75,6 +75,8 @@ def test_cached_entry_emits_schema_and_complete_rows(tmp_path: Path) -> None:
     assert data["monthly"]["status"] == "fetch_only"
     assert data["appendix"]["BLOCK_NUMBER"] == "string"
     assert data["units"]["appendix"] == "Identifiers only; no physical quantities"
+    assert "water: bbl" in data["units"]["production_master"]
+    assert data["production_master"]["WATER_BBL"] == "Float64"
     assert (tmp_path / "curated_history.csv").read_text().count("\n") == 4
     assert (
         "G00001,ZZ001,ZZ,001,ZZ 001," in (tmp_path / "curated_appendix.csv").read_text()

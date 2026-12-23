@@ -19,18 +19,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from os import PathLike
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
-from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LinearRegression
-from sklearn.model_selection import cross_val_score
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from worldenergydata.cost.calibration.index_adjustment import IndexAdjustment
 from worldenergydata.cost.data_collection.calibration_schema import CostDataPoint
 from worldenergydata.cost.escalation import CostEscalator
+
+if TYPE_CHECKING:  # sklearn costs about 1 s to import; load it on first fit.
+    from sklearn.pipeline import Pipeline
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -104,6 +102,11 @@ def _extract_features(records: list[CostDataPoint]) -> tuple[np.ndarray, list[st
 
 def _build_pipeline() -> Pipeline:
     """Construct the sklearn preprocessing + linear regression pipeline."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.linear_model import LinearRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
     numeric_features = ["water_depth_m", "well_depth_m", "year_sanction", "hpht"]
     categorical_features = ["subsea", "region", "rig_type", "water_depth_band"]
 
@@ -339,6 +342,8 @@ class CostPredictor:
             ]
         )
         y = np.log(y_raw)
+
+        from sklearn.model_selection import cross_val_score
 
         pipeline = _build_pipeline()
         scores = cross_val_score(pipeline, X_df, y, cv=cv, scoring="r2")

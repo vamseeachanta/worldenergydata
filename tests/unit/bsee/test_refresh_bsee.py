@@ -2,22 +2,17 @@
 
 import io
 import pickle
-import sys
 import zipfile
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-# Add scripts dir to path for import
-_scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
-sys.path.insert(0, str(_scripts_dir))
-from refresh_bsee_all import (
+from scripts.refresh_bsee_all import (
     BSEERefreshOrchestrator,
     RefreshResult,
     is_lfs_stub,
 )
-
 from worldenergydata.bsee.data.refresh.url_registry import (
     DatasetSpec,
     get_specs_for_dir,
@@ -529,3 +524,57 @@ def test_refuse_digest_inside_the_cache_before_download(tmp_path):
     orch = BSEERefreshOrchestrator(tmp_path)
     with pytest.raises(ValueError, match="outside the cache"):
         orch.refresh_all([], digest_path=orch.bin_root / "digests.json")
+
+
+def test_empty_bin_is_refreshed_and_auditable(tmp_path, monkeypatch):
+    from scripts.bsee.audit_registry_cache import audit
+
+    folder = _make_project_tree(tmp_path, "sample")
+    target = folder / "new.bin"
+    target.touch()
+    spec = DatasetSpec("sample", "https://example.com/test.zip", ["new.bin"])
+    orch = BSEERefreshOrchestrator(tmp_path)
+    archive = _make_csv_zip("new.csv", "id,value\n1,2\n")
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: archive)
+    output = tmp_path / "digests.json"
+    (result,) = orch.refresh_all([spec], digest_path=output)
+    assert result.status == "success"
+    assert result.bins_written == 1
+    assert pd.read_pickle(target).to_dict("records") == [{"id": 1, "value": 2}]
+    assert audit([spec], orch.bin_root, output)["states"]["MATCH"] == 1
+
+
+def test_empty_required_bin_cannot_cover_for_missing_zip_member(war_refresh):
+    orch, spec, folder = war_refresh
+    (folder / "mv_war_main_prop.bin").touch()
+    result = orch._process_zip_to_bins(_war_zip(property_text=None), spec)
+    assert result.status == "failed"
+    assert "mv_war_main_prop.bin" in result.error
+
+
+def test_directory_at_bin_path_is_reported_and_preserved(war_refresh, monkeypatch):
+    orch, spec, folder = war_refresh
+    target = folder / "mv_war_main_prop.bin"
+    target.mkdir()
+    _make_real_bin(folder / "mv_war_main.bin")
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: _war_zip())
+    result = orch.refresh_single(spec)
+    assert result.status == "failed"
+    assert target.name in result.error
+    assert target.is_dir()
+
+
+@pytest.mark.parametrize(
+    "make_bad", [Path.mkdir, Path.touch], ids=["directory", "empty"]
+)
+def test_dry_run_counts_non_cache_bin_beside_valid_bin(war_refresh, caplog, make_bad):
+    # Two expected war bins: one valid pickle, one directory or 0-byte file.
+    # Only the bad one needs a download, so the plan count is 1 (base: 0).
+    orch, spec, folder = war_refresh
+    _make_real_bin(folder / "mv_war_main.bin")
+    make_bad(folder / "mv_war_main_prop.bin")
+    orch.dry_run = True
+    with caplog.at_level("INFO", logger="bsee-refresh"):
+        result = orch.refresh_single(spec)
+    assert result.status == "skipped"
+    assert "→ 1 missing, empty or stub bins" in caplog.text

@@ -40,6 +40,17 @@ def test_master_keeps_each_field_lease_and_first_production_date() -> None:
     assert pd.api.types.is_datetime64_any_dtype(df.FIRST_PRODUCTION_DATE)
 
 
+def test_master_water_column_names_its_unit() -> None:
+    # #855: the master's water column is barrels (matches BSEE OGOR-A lease water).
+    raw = (FIXTURES / "synthetic_master.csv").read_bytes()
+    df = loader.load_master(
+        archive("mastproddelimit.txt", raw), retrieved_utc="2026-10-11T00:00:00Z"
+    )
+    assert "WATER_BBL" in df.columns
+    assert "WATER_SOURCE_UNITS" not in df.columns
+    assert str(df.WATER_BBL.dtype) == "Float64"
+
+
 @pytest.mark.parametrize("reader", ["load_history", "load_master"])
 def test_missing_renamed_member_fails_loudly(reader: str) -> None:
     with pytest.raises(ValueError, match="member"):

@@ -79,6 +79,13 @@ class CostComponent(str, Enum):
     VESSEL_DAY_RATE_AHTS = "vessel_day_rate_ahts"
     VESSEL_DAY_RATE_WELL_INTERVENTION = "vessel_day_rate_well_intervention"
 
+    # Nominal material levels and whole-package award ratios (#1922)
+    STEEL_PLATE = "steel_plate"
+    LINE_PIPE_WELDED = "line_pipe_welded"
+    INSTALLATION_PER_KM = "installation_per_km"
+    SUBSEA_PACKAGE_PER_TREE = "subsea_package_per_tree"
+    FLOATING_PRODUCTION_UNIT = "floating_production_unit"
+
     # Facilities / SURF
     SURF_COST = "surf_cost"
     HOST_CAPEX = "host_capex"

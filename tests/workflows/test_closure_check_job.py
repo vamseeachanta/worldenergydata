@@ -23,6 +23,8 @@ def test_closure_check_runs_weekly_and_never_reddens_main_health() -> None:
     script = "\n".join(step.get("run", "") for step in job["steps"])
     assert "date -u +%u" in script and "verify_recent_closures.py" in script
     assert "--cli" in script
+    assert "--catalog data/catalog/data-catalog.yml" in script
+    assert "--max-issues" not in script
     assert '[ "$rc" -le 1 ] || exit "$rc"' in script
     # Comments say the findings describe main, so main is what is checked.
     checkout = next(s for s in job["steps"] if "checkout@" in s.get("uses", ""))

@@ -70,8 +70,6 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from worldenergydata.lower_tertiary.ops_timeline import WAR_ACTIVITY_LABELS
-
 __all__ = [
     "BASIS_DRL_COM",
     "BASIS_DRL_COM_PND",
@@ -87,6 +85,25 @@ __all__ = [
     "rig_days_by_well",
     "union_days",
 ]
+
+
+#: Resolved on first read by ``__getattr__`` below.
+WAR_ACTIVITY_LABELS: dict[str, str]
+
+
+def __getattr__(name: str) -> dict[str, str]:
+    """Re-export ``WAR_ACTIVITY_LABELS`` lazily (PEP 562).
+
+    Reading it parses the WAR code YAML, so it is resolved on first use rather
+    than when this module is imported.
+    """
+    if name == "WAR_ACTIVITY_LABELS":
+        from worldenergydata.lower_tertiary import ops_timeline
+
+        labels: dict[str, str] = ops_timeline._war_activity_labels()
+        return labels
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # Emitted when a bore appears in the target population but has no WAR
 # activity at all -- distinct from a genuine zero, and never rendered as 0.

@@ -20,25 +20,20 @@ Every value carries its source and retrieval date; nothing is invented to fill a
 1. Take the highest-priority open issue labelled `agent-ready` (`priority:high`, then medium, then low)
    that no open PR and no `pump/*` or `desk/*` branch references. Issues labelled `mcp-candidate` count too.
 2. One issue per PR. Say `Closes #N` only when every acceptance item is met; otherwise `Refs #N`.
-3. Write the test first; run the tests of the modules you touch (the fast check below).
+3. Write the test first; run `bash scripts/ci/fast_check.sh` (see How to test).
 4. Never merge, never force-push, never close an owner-decision issue. Stop and comment on the issue
    if the work needs credentials, paid data, a new install or an owner decision.
 
 Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds only what is specific to this repo.
 
-## Fast check (run before every PR)
+## How to test
 
-```bash
-bash scripts/ci/fast_check.sh
-```
-
-It runs the tests the PR gate selects for your changed files (the selector in pull-request mode), with the
-CI markers, 60 s timeout and quarantine (Python 3.12). It takes 1 to 3 minutes and stops if the base ref is missing.
-The full suite runs every night on main (`.github/workflows/main-full-run.yml`, `WED_NIGHTLY=1`).
-A plain `uv run pytest -n 4` (the full default run) leaves out tests marked `slow`, `nightly_only` and `network`
-and should finish within two minutes. Mark a test over 1 s `slow`, a test over 5 s `nightly_only` and a test
-that calls an outside host `network` (or stub the call).
-Never skip or weaken a check to save time.
+Run `bash scripts/ci/fast_check.sh` before pushing: Black and isort on your changed files at the versions CI pins,
+then `scripts/test_changed.sh` (the PR gate's own selection for your branch, `pytest -n auto`);
+never run the whole suite in a job. Main and the nightly run cover the rest (`bash scripts/test_changed.sh --all` runs it locally).
+Mark a test over 1 s `slow`, over 5 s `nightly_only`, and one that calls an outside host `network`.
+Never skip or weaken a check to save time. A test already red on main goes in `scripts/ci/quarantine.txt`
+with `# issue #N` for its fix (see `scripts/ci/check_quarantine.py`); the fix PR removes the line.
 
 ## Layout
 

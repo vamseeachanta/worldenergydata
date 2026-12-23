@@ -207,7 +207,7 @@ def test_playbook_html_builds(tmp_path, monkeypatch):
     assert path.stat().st_size < 5 * 1024 * 1024  # under the 5 MB cap
 
 
-@pytest.mark.slow
+@pytest.mark.nightly_only  # 9.5 s in the 4-worker run (c129); renders the whole page
 def test_embedded_json_blocks_parse():
     mod = _load_build_module()
     html = mod.render_html()

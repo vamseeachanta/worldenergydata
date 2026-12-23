@@ -30,7 +30,8 @@ import csv
 import hashlib
 import io
 import json
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Mapping
 
@@ -228,6 +229,19 @@ def synthetic_ids() -> set[tuple[str, str]]:
     return {(str(r["source"]), str(r["incident_id"])) for r in SYNTHETIC_INCIDENTS}
 
 
+def _snapshot_date(value: object, field: str) -> date:
+    """Require the calendar date format written by the snapshot builder."""
+    if isinstance(value, str):
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            pass
+        else:
+            if value == parsed.isoformat():
+                return parsed
+    raise SnapshotUnavailableError(f"invalid snapshot {field}; expected YYYY-MM-DD")
+
+
 def load_snapshot(csv_path: Path) -> tuple[list[dict], dict]:
     """Read and verify a snapshot; refuse anything not provably live."""
     csv_path = Path(csv_path)
@@ -239,15 +253,17 @@ def load_snapshot(csv_path: Path) -> tuple[list[dict], dict]:
         )
     text = csv_path.read_bytes().decode("utf-8")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    if meta.get("data_kind") != "live":
+    if not isinstance(meta, dict) or meta.get("data_kind") != "live":
         raise SnapshotUnavailableError("snapshot sidecar does not record live data")
     if sha256_text(text) != meta.get("csv_sha256"):
         raise SnapshotUnavailableError("snapshot CSV does not match its sidecar sha256")
     rows = list(csv.DictReader(io.StringIO(text)))
-    held = set(meta.get("sources", {}))
+    held = meta.get("sources")
+    if not isinstance(held, dict) or not held:
+        raise SnapshotUnavailableError("snapshot sources must be a nonempty mapping")
     fake = synthetic_ids()
     seen: set[tuple[str, str]] = set()
-    per_source: Counter = Counter()
+    years: dict[str, list[int]] = defaultdict(list)
     for row in rows:
         if row["source"] not in held:
             raise SnapshotUnavailableError(
@@ -265,27 +281,43 @@ def load_snapshot(csv_path: Path) -> tuple[list[dict], dict]:
                 "rebuild it"
             )
         seen.add(key)
-        per_source[row["source"]] += 1
-        if not row["year"].isdigit() or row["year"] != row["date"][:4]:
+        incident_date = _snapshot_date(row.get("date"), "incident date")
+        if row.get("year") != row["date"][:4]:
             raise SnapshotUnavailableError(
-                f"snapshot record {row['incident_id']} has year {row['year']!r} "
+                f"snapshot record {row['incident_id']} has year {row.get('year')!r} "
                 f"for date {row['date']!r}; rebuild it"
             )
-        row["year"] = int(row["year"])
-    for source, entry in meta.get("sources", {}).items():
+        row["year"] = incident_date.year
+        years[row["source"]].append(incident_date.year)
+    for source, entry in held.items():
         if source not in SOURCE_LICENCES or not isinstance(entry, dict):
             raise SnapshotUnavailableError(f"invalid snapshot source {source!r}")
-        for field in ("licence", "attribution"):
+        for field in ("publisher", "licence", "attribution"):
             if entry.get(field) != SOURCE_LICENCES[source][field]:
                 raise SnapshotUnavailableError(
                     f"snapshot {field} does not match {source}; rebuild it"
                 )
+        address = entry.get("address")
+        if not isinstance(address, str) or not address.strip():
+            raise SnapshotUnavailableError(f"missing snapshot address for {source}")
+        _snapshot_date(entry.get("retrieval_date"), "retrieval_date")
+        observed = years[source]
         expected = entry.get("records_held")
-        if expected is not None and per_source[source] != int(expected):
+        if not observed or type(expected) is not int or len(observed) != expected:
             raise SnapshotUnavailableError(
-                f"snapshot holds {per_source[source]} {source} rows; its sidecar "
-                f"records {expected}; rebuild it"
+                f"snapshot holds {len(observed)} {source} rows; its sidecar "
+                f"records_held is {expected}; rebuild it"
             )
+        # The builder sets coverage from the first and last dated incidents.
+        # A wider sidecar would otherwise return false zeros for unheld years.
+        for field, actual in (
+            ("first_year", min(observed)),
+            ("last_year", max(observed)),
+        ):
+            if type(entry.get(field)) is not int or entry[field] != actual:
+                raise SnapshotUnavailableError(
+                    f"snapshot {field} does not match {source} records; rebuild it"
+                )
     return rows, meta
 
 

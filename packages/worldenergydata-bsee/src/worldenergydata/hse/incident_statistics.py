@@ -181,7 +181,10 @@ def parse_listing(html: str, url: str = LISTING_URL) -> list[ListedPeriod]:
                 raise ValueError(f"unknown incident category: {text!r}")
             heading = CATEGORIES[text]
         elif heading:
-            if heading in current.counts or not re.fullmatch(r"\d[\d,]*", text):
+            # Only strip separators after verifying the groups of thousands.
+            if heading in current.counts or not re.fullmatch(
+                r"[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+", text
+            ):
                 raise ValueError(f"unreadable total for {heading}: {text!r}")
             current.counts[heading] = int(text.replace(",", ""))
             if any(mark not in footnotes for mark in marks):

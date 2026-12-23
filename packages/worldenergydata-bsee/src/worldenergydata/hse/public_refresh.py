@@ -360,7 +360,10 @@ def _severity(text):
 
 def _load_sibling(name):
     """Load a standard-library-only module of this package from its file."""
-    path = Path(__file__).resolve().parent / f"{name}.py"
+    return _load_file(Path(__file__).resolve().parent / f"{name}.py")
+
+
+def _load_file(path):
     spec = importlib.util.spec_from_file_location(f"_hse_refresh_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
     # Dataclasses look their module up by name while the class is created.
@@ -557,13 +560,54 @@ def _qualify(config, qa, inspect=None):
     return rows, manifest
 
 
-def _csv_outputs(out, result=None):
+def _write_charts(out, result, entry):
+    """Use the shared contract, including from the dependency-free CLI."""
+    here = Path(__file__).resolve()
+    module = here.parents[2] / "reporting/chart_bundle.py"
+    if not module.is_file():
+        module = (
+            here.parents[4]
+            / "worldenergydata-reporting/src/worldenergydata/reporting/chart_bundle.py"
+        )
+    charts = _load_file(module)
+    stamp = entry["downloaded_at"]
+    kind = result["source"]["source_kind"]
+    source = charts.ChartSource(
+        f"BSEE {kind} snapshot ({entry['file']})", entry["url"], stamp[:10]
+    )
+    headlines = {
+        "drill_subactivity_distribution": "Drilling investigations by inferred phase",
+        "drill_severity_proxy": "Drilling investigations by severity proxy",
+        "drill_by_year": "Drilling investigations by year of occurrence",
+        "drill_top_areas": "Drilling investigations by area",
+    }
     for name, field in CHARTS.items():
-        with (out / f"{name}.csv").open("w", encoding="utf-8", newline="\n") as stream:
-            writer = csv.writer(stream, lineterminator="\n")
-            writer.writerow(["category", "investigation records [count]"])
-            if result:
-                writer.writerows(result[field].items())
+        path = out / f"{name}.json"
+        values = result[field]
+        if not values:
+            _write_json(path, {"status": "no_data", "reason": "No drilling records"})
+            continue
+        bundle = charts.ChartBundle(
+            chart_id=name,
+            headline=headlines[field],
+            quantity=result["quantity"],
+            unit=result["unit"],
+            x_variable="category",
+            x_values=tuple(values),
+            series=(
+                charts.ChartSeries(
+                    "investigation records [count]", tuple(values.values())
+                ),
+            ),
+            source=source,
+            retrieved_at=stamp,
+            input_sha256=entry["sha256"],
+            limits=(),
+            csv_name=f"{name}.csv",
+            missing_values="null",
+        )
+        charts.write_chart_bundle(bundle, path)
+        charts.validate_chart_bundle(path)
 
 
 def invalidate(config, reason):
@@ -573,7 +617,11 @@ def invalidate(config, reason):
     qa = {"status": "not_evaluated", "reason": reason}
     for name in (HEADLINES, INVENTORY, "incinv-qa.json", "incinv-manifest.json"):
         _write_json(out / name, qa)
-    _csv_outputs(out)
+    for name in CHARTS:
+        _write_json(out / f"{name}.json", qa)
+        (out / f"{name}.csv").write_text(
+            "category,investigation records [count]\n", encoding="utf-8", newline="\n"
+        )
     _write_table(out, QUALITY, QUALITY_COLUMNS, [], qa)
     _write_table(out, ANNUAL, ANNUAL_COLUMNS, [], qa)
     (out / HTML).write_text(
@@ -700,7 +748,11 @@ def analyze(config):
             "local databases and well activity reports are outside this refresh.",
         },
     }
-    _csv_outputs(out, result)
+    try:
+        _write_charts(out, result, inspected["entry"])
+    except (ValueError, OSError) as exc:
+        invalidate(config, "chart validation failed")
+        raise QAError("chart validation failed") from exc
     _write_annual(config, inspected["entry"], rows, inspected["window"])
     _write_json(out / INVENTORY, inventory)
     _write_json(out / HEADLINES, result)

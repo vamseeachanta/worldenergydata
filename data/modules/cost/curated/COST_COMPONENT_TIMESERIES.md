@@ -3,11 +3,11 @@
 **Dataset:** `data/modules/cost/curated/cost_component_timeseries.csv`
 **Issue:** [#844](https://github.com/vamseeachanta/worldenergydata/issues/844)
 **Contract:** every row validates against `worldenergydata.cost.timeseries.schema.CostObservation`
-**Accessed:** research rows 2026-07-14; FRED reference rows 2026-12-18 (see `reference_series.manifest.json`)
+**Accessed:** unit rates 2026-12-22, earlier research rows 2026-07-14; FRED reference rows 2026-12-18 (see `reference_series.manifest.json`)
 
 `year × cost-component × band`, with full provenance on every row.
 
-## Composition (407 rows)
+## Composition (441 rows)
 
 | Component | Rows | Span | Primary source |
 |---|---|---|---|
@@ -20,6 +20,41 @@
 | `surf_cost` (lump-sum awards) | 5 | 2023–2024 | Saipem, McDermott, Subsea7 award releases |
 | `index_ucci` / `index_uoci` | 24 | 2006–2020 | Oil & Gas Journal, Offshore Magazine (IHS/S&P quotes) |
 | `index_cpi`, `index_ppi_*`, `oil_price_*` | 232 | 1998–2026 | FRED (BLS, EIA) — fetched, not typed; includes `index_ppi_steel_mill` and `index_ppi_steel_pipe` |
+| `steel_plate` | 6 | 2017–2022 | [USITC 5455, Table I-6](https://www.usitc.gov/publications/701_731/pub5455.pdf#page=87) |
+| `line_pipe_welded` | 5 | 2019–2023 | [USITC 5598, Table I-5](https://www.usitc.gov/publications/701_731/pub5598.pdf#page=59) |
+| `installation_per_km` | 10 | 2010–2024 | Project awards with stated lengths |
+| `subsea_package_per_tree` | 10 | 2010–2015 | FMC and Aker packages with tree counts |
+| `floating_production_unit` | 1 | 2013 | Moho Nord FPU award and published mass |
+| `vessel_day_rate_heavy_lift`, `vessel_day_rate_pipelay` | 2 | 2011, 2015 | Blank `todo` rows pending filed rates |
+
+## Using the unit rates
+
+The two USITC series give US import unit values across all origins. Divide
+dollars per short ton by 0.90718474 for dollars per metric tonne
+([NIST Handbook 44, Appendix C](https://www.nist.gov/system/files/documents/2024/01/14/NIST%20HB%2044%202024%20Appendix%20C%20General%20Tables%20of%20Units%20of%20Measurement.pdf#page=20)).
+These annual averages reflect the import mix. The welded pipe codes can
+include goods outside the review scope. Neither series specifies a project
+grade or delivery basis.
+
+Each `single_fixture` divides the entire nominal award by the length, tree
+count or mass in the cited disclosure. The source supplies the inputs.
+We infer the ratio and round it to two decimal places. Precision is limited
+by the published inputs. Read `NOTES` for the denominator and other work
+included in each package. For example, the Knarr denominator covers only
+the bundle while the award also covers a separate line. Tree packages may
+include controls and manifolds. Keep unlike scopes, currencies and figure
+types separate. Svalin and Johan Sverdrup retain NOK.
+
+Several awards also appear in [unit_rates.csv](unit_rates.csv). Count each
+award once. For Mariner this series uses the contractor's rounded 39 km,
+while the other register uses a secondary source's 38.6 km. The day-rate
+gaps record the announcements checked. Dividing the total by contract days
+would assign the full scope to the vessel.
+
+The USITC and NIST tables are US federal works. The award observations use
+public facts and short attributed excerpts for verification. Publishers
+retain rights to their releases and articles. Each row records the URL
+and access date. No source documents are distributed here.
 
 ## Read this before using the day-rate series
 
