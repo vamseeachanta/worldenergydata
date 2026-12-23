@@ -564,10 +564,10 @@ def test_directory_at_bin_path_is_reported_and_preserved(war_refresh, monkeypatc
     assert target.is_dir()
 
 
-@pytest.mark.parametrize("make_bad", [Path.mkdir, Path.touch], ids=["directory", "empty"])
-def test_dry_run_counts_non_cache_bin_beside_valid_bin(
-    war_refresh, caplog, make_bad
-):
+@pytest.mark.parametrize(
+    "make_bad", [Path.mkdir, Path.touch], ids=["directory", "empty"]
+)
+def test_dry_run_counts_non_cache_bin_beside_valid_bin(war_refresh, caplog, make_bad):
     # Two expected war bins: one valid pickle, one directory or 0-byte file.
     # Only the bad one needs a download, so the plan count is 1 (base: 0).
     orch, spec, folder = war_refresh

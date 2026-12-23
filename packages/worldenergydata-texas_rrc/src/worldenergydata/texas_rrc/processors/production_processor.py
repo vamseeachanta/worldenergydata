@@ -79,6 +79,32 @@ def _sum_unless_not_evaluated(values: pd.Series) -> float:
     return pd.to_numeric(values, errors="coerce").sum(skipna=False)
 
 
+def merge_volume_aliases(field: str, aliases: Dict[str, pd.Series]) -> pd.Series:
+    """Merge the input columns that all name one volume field, row by row.
+
+    Several spellings map to one field (``gas_production``, ``GAS_MCF``,
+    ``OG_GAS_PROD``, ``LEASE_GAS_PROD_VOL``...).  Each row keeps its sole
+    populated value; equal values count once; a blank alias never erases a
+    reported volume, whatever the key order.  Different volumes for one row
+    raise ``ValueError``: choosing one would report the other as missing.
+    """
+    parsed = pd.DataFrame(
+        {
+            column: strict_volume_values(values, column)
+            for column, values in aliases.items()
+        }
+    )
+    distinct = parsed.nunique(axis=1, dropna=True)
+    conflicts = distinct > 1
+    if conflicts.any():
+        example = parsed[conflicts].iloc[0].dropna().to_dict()
+        raise ValueError(
+            f"{field} has {int(conflicts.sum())} row(s) with conflicting volumes "
+            f"across {', '.join(map(repr, aliases))} (for example {example})"
+        )
+    return parsed.bfill(axis=1).iloc[:, 0]
+
+
 def _reporting_boe(data):
     """Combine the two liquids in bbl and the two gas streams in Mcf."""
     liquids = data.get("oil_production", 0.0) + data.get("condensate", 0.0)
@@ -291,6 +317,18 @@ class ProductionProcessor:
             else:
                 rename_map[col] = upper_col.lower()
 
+        # Volume aliases are merged from the input columns before renaming;
+        # renaming alone leaves duplicate labels (GAS_MCF and OG_GAS_PROD).
+        df = df.copy()
+        for field in self.VOLUME_COLUMNS:
+            sources = [col for col, name in rename_map.items() if name == field]
+            if len(sources) > 1:
+                merged = merge_volume_aliases(field, {col: df[col] for col in sources})
+                df = df.drop(columns=sources)
+                df[field] = merged
+                for col in sources:
+                    del rename_map[col]
+
         return df.rename(columns=rename_map)
 
     def _validate_row(self, row: pd.Series) -> bool:
@@ -397,15 +435,20 @@ class ProductionProcessor:
             Processed record
         """
         processed = record.copy()
+        # Collect every alias of a volume field from the original input first,
+        # so a blank alias cannot overwrite a reported volume.
+        aliases: Dict[str, Dict[str, pd.Series]] = {}
         for column in record:
             key = column.strip().upper().replace(" ", "_").replace("-", "_")
             field = self.COLUMN_MAPPINGS.get(key, key.lower())
-            if (
-                field in self.VOLUME_COLUMNS
-                or key in NUMERIC_DISTRICT_COLUMNS
-                or field == "district"
-            ):
+            if field in self.VOLUME_COLUMNS:
+                aliases.setdefault(field, {})[column] = pd.Series(
+                    [processed.pop(column)], dtype=object
+                )
+            elif key in NUMERIC_DISTRICT_COLUMNS or field == "district":
                 processed[field] = processed.pop(column)
+        for field, columns in aliases.items():
+            processed[field] = merge_volume_aliases(field, columns)[0]
 
         # Normalize district
         if "district" in processed:
