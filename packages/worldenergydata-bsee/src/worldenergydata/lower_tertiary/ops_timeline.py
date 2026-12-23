@@ -148,7 +148,8 @@ def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
     The text arrives as e.g. ``10`` or ``"10"``. Only one surrounding pair of
     quotes is removed. Any other nonblank text that is not a number (``1"5``,
     ``abc``) raises with the original value, instead of becoming a valid
-    count or a silent NaN.
+    count or a silent NaN. The text sentinels ``None``, ``NaN`` and ``nan``
+    (as pandas writes a missing value) count as blank, not as bad text.
     """
     text = raw.astype(str).str.strip()
     quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)

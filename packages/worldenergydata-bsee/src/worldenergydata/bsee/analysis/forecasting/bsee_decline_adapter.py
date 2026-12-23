@@ -132,7 +132,8 @@ def _row_day_bounds(
     injector, or a well with none of this product, adds no producing days
     to either bound or to the shut-in test.
 
-    A row with volume but no days reported (blank or NaN) produced on at
+    A row with volume but no days reported (blank, NaN, or the text
+    sentinels ``None``, ``NaN`` and ``nan``) produced on at
     least one and at most every calendar day of its month, so it gets
     ``(1, calendar days)``: the uncertainty is kept, not skipped by pandas.
     """
