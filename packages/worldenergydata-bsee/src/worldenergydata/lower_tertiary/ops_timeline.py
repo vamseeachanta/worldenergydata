@@ -142,6 +142,28 @@ def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataF
     return _load_ogor_from_bin_cached(start_year, end_year).copy()
 
 
+def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
+    """Producing days as numbers; a blank stays NaN (unknown).
+
+    The text arrives as e.g. ``10`` or ``"10"``. Only one surrounding pair of
+    quotes is removed. Any other nonblank text that is not a number (``1"5``,
+    ``abc``) raises with the original value, instead of becoming a valid
+    count or a silent NaN.
+    """
+    text = raw.astype(str).str.strip()
+    quoted = text.str.startswith('"') & text.str.endswith('"') & (text.str.len() >= 2)
+    text = text.where(~quoted, text.str[1:-1].str.strip())
+    blank = raw.isna() | text.isin(["", "nan", "NaN", "None"])
+    days = pd.to_numeric(text.where(~blank), errors="coerce")
+    bad = days.isna() & ~blank
+    if bad.any():
+        raise ValueError(
+            "OGOR-A DAYS_ON_PROD has non-numeric values "
+            f"{sorted(set(raw[bad].astype(str)))[:5]}"
+        )
+    return days
+
+
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
@@ -203,12 +225,7 @@ def _load_ogor_from_bin_uncached(
         df["MON_O_PROD_VOL"].astype(str).str.replace('"', "", regex=False).str.strip(),
         errors="coerce",
     ).fillna(0.0)
-    # Producing days arrive as text (e.g. "10"). Parse them here, keeping a
-    # blank as NaN (unknown), so later max/sum work on numbers, not strings.
-    df["DAYS_ON_PROD"] = pd.to_numeric(
-        df["DAYS_ON_PROD"].astype(str).str.replace('"', "", regex=False).str.strip(),
-        errors="coerce",
-    )
+    df["DAYS_ON_PROD"] = _parse_days_on_prod(df["DAYS_ON_PROD"])
     for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
         df[col] = (
             df[col]

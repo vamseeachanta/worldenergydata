@@ -130,3 +130,16 @@ def test_bin_days_on_prod_are_numeric(tmp_path, monkeypatch):
     assert pd.api.types.is_float_dtype(days)
     assert list(days[:2]) == [10.0, 15.0]
     assert pd.isna(days.iloc[2])  # blank stays unknown, not 0
+
+
+@pytest.mark.parametrize("bad", ['1"5', "abc", '"1"5"'])
+def test_bin_malformed_days_on_prod_raise(tmp_path, monkeypatch, bad):
+    """c126 round 4: every inner quote was deleted, so '1"5' became 15
+    (1,000 bbl/d at both bounds), and 'abc' became a silent NaN."""
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    rows = [row(202400 + m, 15000) for m in range(1, 7)]
+    for r in rows:
+        r[3] = bad
+    pd.DataFrame(rows[1:], columns=rows[0]).to_pickle(tmp_path / "ogora2024delimit.bin")
+    with pytest.raises(ValueError, match="DAYS_ON_PROD has non-numeric"):
+        ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
