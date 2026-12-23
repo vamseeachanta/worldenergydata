@@ -3,6 +3,7 @@ Data Validators for SME Financial Analysis
 Validates input and output data for correctness and consistency
 """
 
+import datetime as dt
 import logging
 import re
 from datetime import datetime
@@ -11,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from .data_loader import normalize_lease_number
+from .data_loader import normalize_lease_number, parse_months
 
 logger = logging.getLogger(__name__)
 
@@ -175,16 +176,36 @@ def _is_blank(value: Any) -> bool:
         return False
 
 
-def _parse_numbers(series: pd.Series) -> Tuple[pd.Series, pd.Series, pd.Series]:
+# Cells that pandas would convert to a number but that are not a quantity:
+# an Excel date became its nanoseconds since 1970 and TRUE became 1 (r4).
+NOT_A_QUANTITY = (bool, np.bool_, dt.date, dt.time, dt.timedelta)
+NOT_A_QUANTITY += (np.datetime64, np.timedelta64)
+
+
+def parse_numbers(series: pd.Series) -> Tuple[pd.Series, pd.Series, pd.Series]:
     """Convert explicitly: return (float values, blank mask, unreadable mask).
 
-    None, NaN, pd.NA, "" and whitespace are blank. Any other value that does
-    not convert to a number is unreadable. Blank and unreadable cells are NaN
-    in the values.
+    None, NaN, NaT, pd.NA, "" and whitespace are blank. A date, a duration, a
+    boolean or any other value that does not convert to a number is
+    unreadable. Blank and unreadable cells are NaN in the values.
     """
-    blank = series.map(_is_blank).astype(bool)
-    text = series.map(lambda v: v.strip() if isinstance(v, str) else v)
-    values = pd.to_numeric(text.mask(blank), errors="coerce").astype("float64")
+    cells = series.astype(object)
+    blank = cells.map(_is_blank).astype(bool)
+    # Built as an object series: Series.map would infer a datetime dtype
+    # again, and to_numeric would turn NaT into a large negative number.
+    text = pd.Series(
+        [
+            (
+                None
+                if is_blank or isinstance(v, NOT_A_QUANTITY)
+                else v.strip() if isinstance(v, str) else v
+            )
+            for v, is_blank in zip(cells, blank)
+        ],
+        index=series.index,
+        dtype=object,
+    )
+    values = pd.to_numeric(text, errors="coerce").astype("float64")
     unreadable = values.isna() & ~blank
     return values, blank, unreadable
 
@@ -224,7 +245,7 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     # (issue #1873). A measured zero is a valid volume.
     if df.empty:
         errors.append("No production rows")
-    months = pd.to_datetime(df["YearMonth"], errors="coerce")
+    months = parse_months(df["YearMonth"])
     if months.isna().any():
         errors.append(
             f"YearMonth is missing or not a date at {int(months.isna().sum())} rows"
@@ -243,7 +264,7 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     # Infinity is neither missing nor negative, so it is counted on its own.
     volume_columns = production_volume_columns(df)
     for col in volume_columns:
-        values, blank, unreadable = _parse_numbers(df[col])
+        values, blank, unreadable = parse_numbers(df[col])
         infinite = np.isinf(values)
         if blank.any():
             errors.append(
@@ -284,7 +305,7 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         if col not in df.columns:
             continue
         # "" and whitespace are blank, like None and NaN.
-        days, _, unreadable = _parse_numbers(df[col])
+        days, _, unreadable = parse_numbers(df[col])
         infinite = np.isinf(days)
         if unreadable.any():
             errors.append(

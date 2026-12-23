@@ -24,7 +24,7 @@ from .cash_flow_calculator import (
     DevelopmentType,
     FinancialParameters,
 )
-from .data_loader import SMEDataLoader, pick_column, well_column
+from .data_loader import SMEDataLoader, parse_months, pick_column, well_column
 from .drilling_completion import DrillingCompletionProcessor
 from .lease_grouper import LeaseGrouper
 from .report_generator import ReportGenerator
@@ -33,6 +33,7 @@ from .validators import (
     DataValidator,
     is_finite_number,
     oil_volume_column,
+    parse_numbers,
 )
 
 WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
@@ -176,6 +177,12 @@ class FinancialAnalyzer:
         try:
             logger.info("Starting financial analysis pipeline")
 
+            # Price, tax and discount rate are taken from the config once per
+            # run; the workbook labels the NPV with the rate the calculator
+            # used (r4: a rate changed after construction was used for the
+            # label but not for the NPV).
+            self._init_economics()
+
             # Load data
             production_data, drilling_data = self.load_data()
 
@@ -194,6 +201,12 @@ class FinancialAnalyzer:
                     raise ValueError(
                         "Drilling data validation failed: " + "; ".join(errors)
                     )
+
+            # The requested developments and their monthly coverage, as
+            # --validate-only checks them (r4).
+            errors = self.input_errors(production_data)
+            if errors:
+                raise ValueError("; ".join(errors))
 
             warnings = [] if drilling_data is not None else [NO_DRILLING_WARNING]
 
@@ -296,7 +309,7 @@ class FinancialAnalyzer:
         """Rows whose YearMonth lies in the configured analysis period."""
         if frame is None or frame.empty or "YearMonth" not in frame.columns:
             return frame
-        months = pd.to_datetime(frame["YearMonth"], errors="coerce")
+        months = parse_months(frame["YearMonth"])
         # Unparseable months are kept so that validation reports them.
         keep = months.isna() | (
             (months >= self.config.start_date) & (months <= self.config.end_date)
@@ -320,33 +333,9 @@ class FinancialAnalyzer:
         """
         logger.info("Processing developments")
 
-        # Group leases by development
-        if self.config.developments:
-            # Only the requested developments, matched by DEV_NAME (the list
-            # used to reach the grouper as its lease-format flag and every
-            # development was evaluated, issue #1873).
-            if "DEV_NAME" not in production_data.columns:
-                raise ValueError(
-                    "developments were requested but production has no DEV_NAME"
-                )
-            groups = self.lease_grouper.group_by_development(production_data)
-            by_key = {name.strip().upper(): name for name in groups}
-            missing = [
-                dev
-                for dev in self.config.developments
-                if dev.strip().upper() not in by_key
-            ]
-            if missing:
-                raise ValueError(
-                    f"no production for requested developments: {', '.join(missing)}"
-                )
-            development_groups = {
-                dev: groups[by_key[dev.strip().upper()]]
-                for dev in self.config.developments
-            }
-        else:
-            # Auto-detect developments - group all as single development for now
-            development_groups = {"All_Leases": production_data}
+        development_groups = self._development_groups(production_data)
+        # Cost type by the same key as the selection: "anchor" is Anchor.
+        development_types = _development_types(self.config.development_types)
 
         results = {}
 
@@ -355,7 +344,7 @@ class FinancialAnalyzer:
 
             try:
                 # Get development type
-                dev_type = self.config.development_types.get(dev_name, "subsea")
+                dev_type = development_types.get(_dev_key(dev_name), "subsea")
 
                 # Process single development
                 dev_results = self._process_single_development(
@@ -373,6 +362,63 @@ class FinancialAnalyzer:
                 }
 
         return results
+
+    def _development_groups(self, production_data: pd.DataFrame) -> Dict:
+        """Production of each requested development, keyed by its request.
+
+        DEV_NAME and the requests are compared trimmed and case-folded, so
+        "A" and "a" are one development; a development requested twice under
+        two spellings is refused (r4: its oil was counted twice). Without a
+        request all production is one development, "All_Leases".
+        """
+        requested = list(self.config.developments)
+        if not requested:
+            return {"All_Leases": production_data}
+        if "DEV_NAME" not in production_data.columns:
+            raise ValueError(
+                "developments were requested but production has no DEV_NAME"
+            )
+        keys = [_dev_key(name) for name in requested]
+        repeated = [name for name, key in zip(requested, keys) if keys.count(key) > 1]
+        if repeated:
+            raise ValueError(
+                f"developments requested more than once: {', '.join(repeated)}"
+            )
+        names = _dev_keys(production_data["DEV_NAME"])
+        groups = {
+            name: production_data[names == key] for name, key in zip(requested, keys)
+        }
+        missing = [name for name, group in groups.items() if group.empty]
+        if missing:
+            raise ValueError(
+                f"no production for requested developments: {', '.join(missing)}"
+            )
+        return groups
+
+    def input_errors(self, production_data: pd.DataFrame) -> List[str]:
+        """Selection and monthly coverage errors of validated production.
+
+        Shared by the run and --validate-only. Each selected production
+        history must have a row for every month from its first to its last;
+        months that drilling adds before or after it are not gaps.
+        """
+        try:
+            groups = self._development_groups(production_data)
+        except ValueError as error:
+            return [str(error)]
+        errors = []
+        for name, frame in groups.items():
+            months = pd.DatetimeIndex(parse_months(frame["YearMonth"]).dropna())
+            if months.empty:
+                continue
+            every = pd.date_range(months.min(), months.max(), freq="MS")
+            missing = every.difference(months)
+            if len(missing):
+                errors.append(
+                    f"{name}: no production rows for "
+                    + ", ".join(missing.strftime("%Y-%m"))
+                )
+        return errors
 
     def _process_single_development(
         self,
@@ -473,7 +519,7 @@ class FinancialAnalyzer:
             development_data=development_results,
             output_path=output_path,
             version=self.config.version,
-            discount_rate=self.config.discount_rate,
+            discount_rate=self.cash_flow_calculator.params.discount_rate_annual,
         )
 
         logger.info(f"Report generated: {report_path}")
@@ -533,14 +579,30 @@ class FinancialAnalyzer:
 
 
 def _numbers(series: pd.Series) -> pd.Series:
-    """Validated volumes or days as floats (text is stripped first)."""
-    text = series.map(lambda v: v.strip() if isinstance(v, str) else v)
-    return pd.to_numeric(text.mask(text.eq("")), errors="coerce").astype("float64")
+    """Validated volumes or days as floats, by the validation's own rule."""
+    return parse_numbers(series)[0]
+
+
+def _dev_key(name) -> str:
+    return str(name).strip().casefold()
+
+
+def _dev_keys(names: pd.Series) -> pd.Series:
+    return names.astype(str).str.strip().str.casefold()
+
+
+def _development_types(types: Dict[str, str]) -> Dict[str, str]:
+    """Development types by normalized name; conflicting spellings fail."""
+    by_key: Dict[str, str] = {}
+    for name, kind in types.items():
+        if by_key.setdefault(_dev_key(name), kind) != kind:
+            raise ValueError(f"development {name} is configured with two types")
+    return by_key
 
 
 def _months(series: pd.Series, what: str) -> pd.Series:
     """Calendar month start of each date; a missing month is an error."""
-    months = pd.to_datetime(series).dt.to_period("M").dt.to_timestamp()
+    months = parse_months(series)
     if months.isna().any():
         raise ValueError(
             f"missing {what} month at rows {series.index[months.isna()].tolist()}"
@@ -595,8 +657,7 @@ def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], development: str):
             raise ValueError(
                 f"drilling data has no DEV_NAME: cannot assign it to {development}"
             )
-        names = frame[dev].astype(str).str.strip().str.upper()
-        frame = frame[names == development.strip().upper()]
+        frame = frame[_dev_keys(frame[dev]) == _dev_key(development)]
         if frame.empty:
             return {}
     month = pick_column(frame, ["YearMonth"])

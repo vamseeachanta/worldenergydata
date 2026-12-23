@@ -4,10 +4,12 @@ Imports and uses HierarchicalDataLoader from comprehensive reports
 Implements SME V20 specific data loading logic
 """
 
+import datetime
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.data_resolver import get_module_data
@@ -86,6 +88,67 @@ def well_column(df: pd.DataFrame) -> Optional[str]:
         if blank.any():
             raise ValueError(f"missing {column} at rows {df.index[blank].tolist()}")
     return column
+
+
+def _month_start(value: Any) -> pd.Timestamp:
+    """Calendar month start of one month cell, or NaT when it is not one.
+
+    A date (an Excel date, a parsed datetime or a date string such as
+    2024-01-01 or 2024-01) gives its month. A number or a digit string must be
+    BSEE's six-character YYYYMM with a month 01-12: pandas would otherwise
+    read 202401 as 1970-01-01 plus 202,401 ns (r4 review). Booleans, other
+    numbers and other digit strings are not months.
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return pd.NaT
+    if isinstance(value, (datetime.date, np.datetime64)):
+        stamp = pd.Timestamp(value)
+        return pd.NaT if pd.isna(stamp) else stamp.to_period("M").to_timestamp()
+    if isinstance(value, (int, np.integer)):
+        text = str(int(value))
+    elif isinstance(value, (float, np.floating)):
+        if not np.isfinite(value) or value != int(value):
+            return pd.NaT
+        text = str(int(value))
+    elif isinstance(value, str):
+        text = value.strip()
+    else:
+        return pd.NaT
+    digits = re.fullmatch(r"\d+", text) is not None
+    if not digits and not isinstance(value, str):  # a negative number
+        return pd.NaT
+    try:
+        if digits:
+            month = int(text[4:]) if len(text) == 6 else 0
+            if not 1 <= month <= 12:
+                return pd.NaT
+            stamp = pd.Timestamp(int(text[:4]), month, 1)
+        else:
+            stamp = pd.Timestamp(text)
+    except (TypeError, ValueError, OverflowError):  # also out-of-range years
+        return pd.NaT
+    return pd.NaT if pd.isna(stamp) else stamp.to_period("M").to_timestamp()
+
+
+def parse_months(series: pd.Series) -> pd.Series:
+    """Month start of every cell (NaT when missing or not a month).
+
+    The one month rule for the period filter, validation and aggregation.
+    """
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return series.dt.to_period("M").dt.to_timestamp()
+    cache: Dict[Any, pd.Timestamp] = {}
+
+    def month(value):
+        try:
+            return cache[value]
+        except KeyError:
+            cache[value] = _month_start(value)
+            return cache[value]
+        except TypeError:  # an unhashable cell
+            return _month_start(value)
+
+    return pd.to_datetime(series.map(month).astype(object))
 
 
 def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> None:
@@ -282,16 +345,30 @@ class SMEDataLoader:
             well_col = well_column(df)
             month_col = pick_column(df, ["YEARMONTH", "MONTH", "DATE"])
 
-            # Process monthly data
-            if (
-                well_col
-                and month_col
-                and "DRILL_DAYS" in df.columns
-                and "COMP_DAYS" in df.columns
-            ):
-                df[month_col] = pd.to_datetime(df[month_col], errors="coerce")
+            # Process monthly data. A sheet with day counts must have a well,
+            # a month and both day columns: a sheet that was skipped for
+            # lacking one dropped its known days from CAPEX (r4 review).
+            # Sheets without day counts are not D&C data and are ignored.
+            day_columns = [c for c in ("DRILL_DAYS", "COMP_DAYS") if c in df.columns]
+            if day_columns:
+                lacking = [
+                    what
+                    for what, present in (
+                        ("well column", well_col),
+                        ("month column", month_col),
+                        ("DRILL_DAYS", "DRILL_DAYS" in df.columns),
+                        ("COMP_DAYS", "COMP_DAYS" in df.columns),
+                    )
+                    if not present
+                ]
+                if lacking:
+                    raise ValueError(
+                        f"drilling workbook sheet {sheet!r} has "
+                        f"{' and '.join(day_columns)} but no {' or '.join(lacking)}: "
+                        "its CAPEX cannot be established"
+                    )
                 df = df.rename(columns={month_col: "YearMonth"})
-                df["YearMonth"] = df["YearMonth"].dt.to_period("M").dt.to_timestamp()
+                df["YearMonth"] = parse_months(df["YearMonth"])
 
                 keep_cols = [
                     c

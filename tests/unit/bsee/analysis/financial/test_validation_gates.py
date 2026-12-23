@@ -392,16 +392,16 @@ def test_drilling_days_become_capex_and_npv_is_discounted(pipeline, monkeypatch)
     assert result.warnings == []
 
 
-def test_run_fails_when_every_development_fails(pipeline, monkeypatch):
-    # February is missing between January and March: the calculator refuses
-    # the stream, so no development is evaluated.
+def test_a_missing_month_stops_the_run(pipeline, monkeypatch):
+    # February is missing between January and March. The calculator refused
+    # the stream; since r4 the shared input check (the one --validate-only
+    # runs) stops it first. A run in which every development fails is tested
+    # with a blank drilling day below.
     production = _oil(["2024-01-01", "2024-03-01"], [10.0, 20.0])
     monkeypatch.setattr(pipeline, "load_data", lambda: (production, None))
     result = pipeline.run_analysis()
     assert result.success is False
-    assert result.error_message.startswith(
-        "No development was evaluated: All_Leases: production not established"
-    )
+    assert result.error_message == "All_Leases: no production rows for 2024-02"
 
 
 def test_load_data_uses_the_loader_interface(pipeline, monkeypatch):
@@ -586,15 +586,28 @@ def jan_feb(pipeline, monkeypatch):
     return pipeline
 
 
-def test_unusable_drilling_workbook_is_refused(jan_feb, tmp_path):
-    # r3 point 4: COMP_DAYS without DRILL_DAYS gave $0 CAPEX and no warning;
-    # the known completion alone is 1 x 250,000 USD.
-    jan_feb.config.drilling_path = _workbook(tmp_path / "dc.xlsx", COMP_DAYS=[1])
+@pytest.mark.parametrize(
+    "columns, message",
+    [
+        # r3 point 4: COMP_DAYS without DRILL_DAYS gave $0 CAPEX and no
+        # warning; the known completion alone is 1 x 250,000 USD. Since r4
+        # the sheet itself is refused.
+        (
+            {"COMP_DAYS": [1]},
+            "drilling workbook sheet 'Sheet1' has COMP_DAYS but no DRILL_DAYS: "
+            "its CAPEX cannot be established",
+        ),
+        (
+            {"NOTE": ["rig schedule"]},
+            "has no sheet with a well, a month, DRILL_DAYS and COMP_DAYS",
+        ),
+    ],
+)
+def test_unusable_drilling_workbook_is_refused(jan_feb, tmp_path, columns, message):
+    jan_feb.config.drilling_path = _workbook(tmp_path / "dc.xlsx", **columns)
     result = jan_feb.run_analysis()
     assert result.success is False
-    assert result.error_message.endswith(
-        "has no sheet with a well, a month, DRILL_DAYS and COMP_DAYS"
-    )
+    assert result.error_message.endswith(message)
 
 
 def test_unreadable_drilling_text_in_a_workbook_is_refused(jan_feb, tmp_path):
@@ -712,3 +725,279 @@ def test_workbook_and_summary_agree_on_an_npv_that_is_not_a_number(
     assert result.success is True, result.error_message
     assert result.metrics_summary["not_evaluated"]["total_npv"] == ["A"]
     assert _summary_row(result.output_file)["NPV10 afterTax"] == "not evaluated"
+
+
+# --- r4 review points. Default period and economics, real loader, fresh
+# --- input directory. 10 bbl nets 10 x (75 x 0.875 - 16) = 496.25 USD; 20 bbl
+# --- in the second month 992.5 / 1.1 ** (1 / 12) = 984.65, together 1,480.90.
+
+JAN_FEB_NPV = 496.25 + 992.5 / V
+
+
+def _csv(directory, name, text):
+    (directory / name).write_text(text)
+
+
+def test_bsee_yyyymm_month_is_read_not_taken_as_nanoseconds(pipeline, recorder):
+    # r4.1: 202401 was read as 1970-01-01 plus 202,401 ns and dropped by the
+    # period filter, so the run reported 20 bbl and 992.50 USD.
+    directory = pipeline.data_loader.data_path
+    _csv(directory, "production0.csv", "PRODUCTION_DATE,MON_O_PROD_VOL\n202401,10\n")
+    _csv(
+        directory, "production1.csv", "PRODUCTION_DATE,MON_O_PROD_VOL\n2024-02-01,20\n"
+    )
+    argv = ["--input-directory", str(directory), "--validate-only"]
+    assert cli_interface.main(argv) == 0
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    metrics = result.development_results["All_Leases"]["metrics"]
+    assert metrics["total_oil_bbls"] == pytest.approx(30.0)
+    assert metrics["npv"] == pytest.approx(JAN_FEB_NPV)
+    assert metrics["npv"] == pytest.approx(1480.90, abs=0.01)
+
+
+def test_a_yyyymm_file_alone_is_one_month_of_production(pipeline):
+    _csv(
+        pipeline.data_loader.data_path,
+        "production0.csv",
+        "PRODUCTION_DATE,MON_O_PROD_VOL\n202401,10\n",
+    )
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_npv"] == pytest.approx(496.25)
+
+
+@pytest.mark.parametrize(
+    "month", [202413, 202400, 2024, 20240101, "20241", "2024", True, 202401.5]
+)
+def test_an_invalid_month_encoding_is_refused(month):
+    frame = pd.DataFrame({"YearMonth": pd.array([month], dtype=object), "OIL_BBL": [1]})
+    assert validate_production_data(frame) == (
+        False,
+        ["YearMonth is missing or not a date at 1 rows"],
+    )
+
+
+@pytest.mark.parametrize(
+    "month", [202401, "202401", " 202401 ", "2024-01-01", "2024-01", 202401.0]
+)
+def test_january_2024_encodings_are_one_month(month):
+    from worldenergydata.bsee.analysis.financial.data_loader import parse_months
+
+    months = parse_months(pd.Series([month], dtype=object))
+    assert months.tolist() == [pd.Timestamp("2024-01-01")]
+
+
+def _named(names, volumes, wells=None):
+    frame = _oil(["2024-01-01"] * len(names), volumes)
+    frame["DEV_NAME"] = names
+    if wells is not None:
+        frame["API_WELL_NUMBER"] = wells
+    return frame
+
+
+@pytest.mark.parametrize("requested", ["Anchor", "anchor", " ANCHOR "])
+def test_development_spelling_does_not_change_the_cost(
+    pipeline, monkeypatch, requested
+):
+    # r4.2: Anchor is dry tree (10 USD/bbl): 10 x 65.625 - 10 x 10 = 556.25
+    # USD. "anchor" fell back to subsea (16 USD/bbl), 60 USD less: 496.25.
+    monkeypatch.setattr(pipeline, "load_data", lambda: (_named(["Anchor"], [10]), None))
+    pipeline.config.developments = [requested]
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    assert list(result.development_results) == [requested]
+    assert result.development_results[requested]["development_type"] == "dry_tree"
+    assert result.metrics_summary["total_npv"] == pytest.approx(556.25)
+
+
+def test_development_names_that_differ_in_case_are_one_development(
+    pipeline, monkeypatch
+):
+    # Two wells named A and a, 10 and 20 bbl: 30 x 49.625 = 1,488.75 USD,
+    # not the 20 bbl and 992.50 USD of the group that overwrote the other.
+    production = _named(["A", "a"], [10, 20], wells=["608124003300", "608124003400"])
+    monkeypatch.setattr(pipeline, "load_data", lambda: (production, None))
+    pipeline.config.developments = ["A"]
+    result = pipeline.run_analysis()
+    assert result.success is True, result.error_message
+    assert result.metrics_summary["total_oil_bbls"] == pytest.approx(30.0)
+    assert result.metrics_summary["total_npv"] == pytest.approx(1488.75)
+
+
+def test_one_development_requested_twice_is_refused(pipeline, monkeypatch):
+    # ["A", "a"] counted the 10 bbl twice: 20 bbl and 992.50 USD.
+    monkeypatch.setattr(pipeline, "load_data", lambda: (_named(["A"], [10]), None))
+    pipeline.config.developments = ["A", "a"]
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert result.error_message == "developments requested more than once: A, a"
+
+
+def _two_sheet_workbook(path, second):
+    first = pd.DataFrame(
+        {
+            "YearMonth": ["2023-12-01"],
+            "API_WELL_NUMBER": ["608124003300"],
+            "DRILL_DAYS": [2],
+            "COMP_DAYS": [1],
+        }
+    )
+    with pd.ExcelWriter(path) as excel:
+        first.to_excel(excel, sheet_name="Well 1", index=False)
+        pd.DataFrame(second).to_excel(excel, sheet_name="Well 2", index=False)
+    return str(path)
+
+
+def test_a_partial_second_sheet_is_refused(jan_feb, tmp_path):
+    # r4.3: sheet 2 had COMP_DAYS only and was skipped; the run reported
+    # 750,000 USD CAPEX although its completion alone is 250,000 USD more.
+    jan_feb.config.drilling_path = _two_sheet_workbook(
+        tmp_path / "dc.xlsx",
+        {
+            "YearMonth": ["2023-12-01"],
+            "API_WELL_NUMBER": ["608124003400"],
+            "COMP_DAYS": [1],
+        },
+    )
+    result = jan_feb.run_analysis()
+    assert result.success is False
+    assert result.error_message == (
+        "drilling workbook sheet 'Well 2' has COMP_DAYS but no DRILL_DAYS: "
+        "its CAPEX cannot be established"
+    )
+
+
+def test_an_unrelated_sheet_is_still_ignored(jan_feb, tmp_path):
+    jan_feb.config.drilling_path = _two_sheet_workbook(
+        tmp_path / "dc.xlsx", {"NOTE": ["rig schedule"]}
+    )
+    result = jan_feb.run_analysis()
+    assert result.success is True, result.error_message
+    metrics = result.development_results["All_Leases"]["metrics"]
+    assert metrics["total_capex"] == pytest.approx(750_000.0)
+    assert metrics["npv"] == pytest.approx(-486_030.82, abs=0.01)
+
+
+def test_an_excel_date_is_not_oil(pipeline):
+    # r4.4: an Excel date of 2024-01-01 was read as 19,723 days in ns,
+    # 1,704,067,200,000,000,000 bbl of oil.
+    pd.DataFrame(
+        {"YearMonth": ["2024-01-01"], "OIL_BBL": [pd.Timestamp("2024-01-01")]}
+    ).to_excel(pipeline.data_loader.data_path / "production.xlsx", index=False)
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert "Column 'OIL_BBL' contains 1 production values that are not numbers" in (
+        result.error_message
+    )
+
+
+def test_a_boolean_is_not_oil(pipeline):
+    # A CSV TRUE was read as 1 bbl and 49.625 USD.
+    _csv(
+        pipeline.data_loader.data_path,
+        "production.csv",
+        "YearMonth,OIL_BBL\n2024-01-01,TRUE\n",
+    )
+    result = pipeline.run_analysis()
+    assert result.success is False
+    assert "Column 'OIL_BBL' contains 1 production values that are not numbers" in (
+        result.error_message
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, pd.Timestamp("2024-01-01"), pd.Timedelta(days=2)],
+)
+def test_dates_durations_and_booleans_are_not_volumes_or_days(value):
+    production = _production([10, value], dtype="object")
+    assert validate_production_data(production) == (
+        False,
+        ["Column 'MON_O_PROD_VOL' contains 1 production values that are not numbers"],
+    )
+    for column in ("DRILL_DAYS", "COMP_DAYS"):
+        days = pd.DataFrame({column: pd.array([2, value], dtype=object)})
+        assert validate_drilling_data(days) == (
+            False,
+            [f"{column} contains 1 values that are not numbers"],
+        )
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[ns]", "timedelta64[ns]", "bool"])
+def test_a_date_duration_or_boolean_column_is_not_a_volume(dtype):
+    values = {
+        "datetime64[ns]": [pd.Timestamp("2024-01-01")],
+        "timedelta64[ns]": [pd.Timedelta(days=2)],
+        "bool": [True],
+    }[dtype]
+    frame = pd.DataFrame(
+        {"YearMonth": ["2024-01-01"], "OIL_BBL": pd.Series(values, dtype=dtype)}
+    )
+    assert validate_production_data(frame) == (
+        False,
+        ["Column 'OIL_BBL' contains 1 production values that are not numbers"],
+    )
+
+
+def test_workbook_rate_follows_the_config_at_run_time(writer):
+    # r4.5: without the private _init_economics() call the run discounted at
+    # 10 % (1,480.90 USD) and labelled it NPV20. At 20 %:
+    # 496.25 + 992.5 / 1.2 ** (1 / 12) = 496.25 + 977.53 = 1,473.78 USD.
+    directory = writer.data_loader.data_path
+    _csv(
+        directory, "production.csv", "YearMonth,OIL_BBL\n2024-01-01,10\n2024-02-01,20\n"
+    )
+    writer.config.discount_rate = 0.20
+    result = writer.run_analysis()
+    assert result.success is True, result.error_message
+    row = _summary_row(result.output_file)
+    assert row["NPV20 afterTax"] == pytest.approx(1473.78, abs=0.01)
+    assert result.metrics_summary["total_npv"] == pytest.approx(1473.78, abs=0.01)
+
+
+def test_cli_validate_refuses_a_requested_development_without_production(
+    tmp_path, recorder
+):
+    # r4.6: validate-only returned 0, the analysis then failed.
+    _csv(tmp_path, "production.csv", "YearMonth,DEV_NAME,OIL_BBL\n2024-01-01,A,10\n")
+    argv = ["--input-directory", str(tmp_path), "--validate-only"]
+    assert cli_interface.main(argv + ["--developments", "C"]) == 1
+    assert "   no production for requested developments: C" in recorder.lines("error")
+    assert cli_interface.main(argv + ["--developments", "A"]) == 0
+
+
+def test_cli_validate_refuses_a_missing_month(tmp_path, recorder):
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,OIL_BBL\n2024-01-01,10\n2024-03-01,20\n",
+    )
+    argv = ["--input-directory", str(tmp_path), "--validate-only"]
+    assert cli_interface.main(argv) == 1
+    assert "   All_Leases: no production rows for 2024-02" in recorder.lines("error")
+
+
+def test_each_selected_history_is_checked_for_gaps(tmp_path, recorder):
+    # A has January and March, B February: together every month is present,
+    # but A on its own misses February.
+    _csv(
+        tmp_path,
+        "production.csv",
+        "YearMonth,DEV_NAME,OIL_BBL\n2024-01-01,A,10\n2024-02-01,B,5\n"
+        "2024-03-01,A,20\n",
+    )
+    argv = ["--input-directory", str(tmp_path), "--validate-only"]
+    assert cli_interface.main(argv) == 0
+    assert cli_interface.main(argv + ["--developments", "A,B"]) == 1
+    assert "   A: no production rows for 2024-02" in recorder.lines("error")
+
+
+def test_months_added_only_for_drilling_are_not_gaps(jan_feb, tmp_path, recorder):
+    # December 2023 drilling before January production is not a gap.
+    jan_feb.config.drilling_path = _workbook(
+        tmp_path / "dc.xlsx", DRILL_DAYS=[2], COMP_DAYS=[1]
+    )
+    production, drilling = jan_feb.load_data()
+    assert drilling["YearMonth"].tolist() == [pd.Timestamp("2023-12-01")]
+    assert jan_feb.input_errors(production) == []

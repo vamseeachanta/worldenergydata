@@ -406,11 +406,15 @@ def validate_data(config: AnalysisConfig) -> int:
             drill_valid, drill_errors = analyzer.validator.validate_drilling_data(
                 drill_data
             )
+        # The requested developments and the monthly coverage of each are
+        # checked as the analysis checks them (r4: these passed here and
+        # failed in the run).
+        input_errors = analyzer.input_errors(prod_data) if prod_valid else []
     except Exception as e:
         logger.error(f"❌ Validation error: {str(e)}")
         return 1
 
-    if prod_valid and drill_valid:
+    if prod_valid and drill_valid and not input_errors:
         logger.info("✅ Data validation passed!")
         logger.info(f"   Production records: {len(prod_data):,}")
         logger.info(
@@ -420,7 +424,7 @@ def validate_data(config: AnalysisConfig) -> int:
         return 0
 
     logger.error("❌ Data validation failed!")
-    for error in prod_errors + drill_errors:
+    for error in prod_errors + drill_errors + input_errors:
         logger.error(f"   {error}")
     return 1
 
