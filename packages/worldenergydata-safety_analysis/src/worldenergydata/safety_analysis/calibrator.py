@@ -5,11 +5,14 @@ ABOUTME: SafetyCalibrator.fit(hse_df) -> calibrated risk matrix from incident fr
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 from worldenergydata.safety_analysis.skill import (
     _ASSET_MODIFIER,
@@ -105,6 +108,11 @@ class CalibrationReport:
     years_covered: float
     records: list[CalibrationRecord] = field(default_factory=list)
     coverage_pct: float = 0.0
+    #: Input rows left out of the observation span (#2511): blank or absent
+    #: ``incident_date``, and text that is not a date. ``years_covered`` is NaN
+    #: (and every ``incidents_per_year`` NaN) when no row has a readable date.
+    dates_missing: int = 0
+    dates_unreadable: int = 0
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return DataFrame with calibration record fields."""
@@ -163,8 +171,12 @@ class SafetyCalibrator:
             )
             return self
 
-        years_covered, date_range = self._parse_date_range(hse_df)
-        years_covered = max(years_covered, 1.0)
+        years_covered, date_range, dates_missing, dates_unreadable = (
+            self._parse_date_range(hse_df)
+        )
+        span_known = not np.isnan(years_covered)
+        if span_known:
+            years_covered = max(years_covered, 1.0)
 
         # Count weighted incidents per (asset_type, scenario)
         combo_counts: dict[tuple[str, str], float] = {}
@@ -182,15 +194,20 @@ class SafetyCalibrator:
                 combo_raw_counts[combo] = combo_raw_counts.get(combo, 0) + 1
                 total_mapped += 1
 
-        # Compute incidents_per_year and normalize
+        # Compute incidents_per_year and normalize. Scores are relative, so
+        # without a span they use the weighted counts and the rate is NaN.
+        divisor = years_covered if span_known else 1.0
         freq_map: dict[tuple[str, str], float] = {
-            k: v / years_covered for k, v in combo_counts.items()
+            k: v / divisor for k, v in combo_counts.items()
         }
         max_freq = max(freq_map.values()) if freq_map else 1.0
 
         records = self._build_records(
             combo_raw_counts, freq_map, max_freq, years_covered
         )
+        if not span_known:
+            for record in records:
+                record.incidents_per_year = float("nan")
 
         # Derive coverage percentage
         data_driven_count = sum(1 for r in records if r.data_driven)
@@ -210,6 +227,8 @@ class SafetyCalibrator:
             years_covered=years_covered,
             records=records,
             coverage_pct=coverage_pct,
+            dates_missing=dates_missing,
+            dates_unreadable=dates_unreadable,
         )
         self._fitted = True
         return self
@@ -463,17 +482,59 @@ class SafetyCalibrator:
                 return rec.confidence
         return "low"
 
-    def _parse_date_range(self, hse_df: pd.DataFrame) -> tuple[float, tuple[str, str]]:
-        """Parse incident_date column; return (years_covered, (min_date, max_date))."""
+    def _parse_date_range(
+        self, hse_df: pd.DataFrame
+    ) -> tuple[float, tuple[str, str], int, int]:
+        """Return (years_covered, (min, max), dates_missing, dates_unreadable).
+
+        Rows without a readable date are left out of the span and counted;
+        ``years_covered`` is NaN when no row has one. Numeric values are
+        refused: integer years would otherwise be read as nanoseconds after
+        1970.
+        """
         if "incident_date" not in hse_df.columns:
-            return 1.0, ("", "")
-        try:
-            dates = pd.to_datetime(hse_df["incident_date"], errors="coerce").dropna()
-            if dates.empty:
-                return 1.0, ("", "")
-            min_date = dates.min()
-            max_date = dates.max()
-            years = max((max_date - min_date).days / 365.25, 1.0)
-            return years, (str(min_date.date()), str(max_date.date()))
-        except Exception:
-            return 1.0, ("", "")
+            logger.warning(
+                "incident_date column absent: %d incidents have no date, "
+                "so incidents_per_year is not computed",
+                len(hse_df),
+            )
+            return float("nan"), ("", ""), len(hse_df), 0
+        values = hse_df["incident_date"].astype(object)
+        blank = values.map(
+            lambda v: v is None
+            or (isinstance(v, str) and not v.strip())
+            or (not isinstance(v, str) and bool(pd.isna(v)))
+        )
+        numbers = [
+            v
+            for v in values[~blank]
+            if isinstance(v, (bool, int, float, np.number, np.bool_))
+        ]
+        if numbers:
+            raise ValueError(
+                f"incident_date must hold dates, not numbers: {len(numbers)} "
+                f"numeric values such as {numbers[0]!r}"
+            )
+        dates = pd.to_datetime(values.where(~blank, None), errors="coerce")
+        dates_missing = int(blank.sum())
+        dates_unreadable = int((dates.isna() & ~blank).sum())
+        if dates_missing or dates_unreadable:
+            logger.warning(
+                "incident_date: %d blank and %d unreadable of %d rows left "
+                "out of the observation span",
+                dates_missing,
+                dates_unreadable,
+                len(hse_df),
+            )
+        dates = dates.dropna()
+        if dates.empty:
+            return float("nan"), ("", ""), dates_missing, dates_unreadable
+        min_date = dates.min()
+        max_date = dates.max()
+        years = max((max_date - min_date).days / 365.25, 1.0)
+        return (
+            years,
+            (str(min_date.date()), str(max_date.date())),
+            dates_missing,
+            dates_unreadable,
+        )
