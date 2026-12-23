@@ -7,6 +7,7 @@ Implements grouping logic from V20
 import logging
 from typing import Any, Dict, List, Tuple
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
@@ -26,14 +27,45 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
         leases_df: DataFrame with lease information
 
     Returns:
-        Dictionary mapping development names to lease DataFrames
+        Dictionary mapping development names to lease DataFrames. Rows with
+        a missing or blank name are kept under ``UNASSIGNED_DEVELOPMENT``
+        and counted in a warning (#2511).
+
+    Raises:
+        KeyError: if there is no ``DEV_NAME`` column.
+        ValueError: if two different names give the same text key (``1``
+            and ``"1"``), or a real name equals ``UNASSIGNED_DEVELOPMENT``.
     """
+    if "DEV_NAME" not in leases_df.columns:
+        raise KeyError("DEV_NAME")
     if leases_df.empty:
         return {}
 
+    names = leases_df["DEV_NAME"].to_numpy(dtype=object)
+    blank = pd.isna(names) | np.array(
+        [isinstance(v, str) and not v.strip() for v in names], dtype=bool
+    )
+    keys = np.array(
+        [UNASSIGNED_DEVELOPMENT if b else str(v) for v, b in zip(names, blank)],
+        dtype=object,
+    )
+    if blank.any():
+        logger.warning(
+            "%d lease row(s) have no development name; grouped under %s",
+            int(blank.sum()),
+            UNASSIGNED_DEVELOPMENT,
+        )
+
     groups = {}
-    for dev_name, group in leases_df.groupby("DEV_NAME"):
-        groups[str(dev_name)] = group.copy()
+    for key in sorted(set(keys)):
+        rows = np.flatnonzero(keys == key)
+        named = set(names[rows][~blank[rows]])
+        if len(named) > 1 or (key == UNASSIGNED_DEVELOPMENT and named):
+            raise ValueError(
+                f"lease rows give the same development name {key!r} "
+                f"from different values: {sorted(map(repr, named))}"
+            )
+        groups[key] = leases_df.iloc[rows].copy()
 
     return groups
 
@@ -41,6 +73,9 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
 # Lease key for production from wells that the well table does not place on a
 # lease. Without it those volumes fell out of every lease total.
 UNMAPPED_LEASE = "UNMAPPED"
+
+# Development key for leases with a missing or blank DEV_NAME (#2511).
+UNASSIGNED_DEVELOPMENT = "UNASSIGNED"
 
 
 def _lease_lookup(wells_df, columns):
