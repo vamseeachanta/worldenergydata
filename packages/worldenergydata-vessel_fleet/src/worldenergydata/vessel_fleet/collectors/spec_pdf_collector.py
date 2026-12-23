@@ -72,9 +72,10 @@ class SpecPdfCollector(BaseCollector):
 
         Only a non-empty download is cached. An entry is reused while its
         age is at most the TTL (equality included) and downloaded again once
-        it is older. A failed download raises and leaves no entry. An empty
-        file in the cache is treated as absent, so empty bytes never reach
-        extraction.
+        it is older. A failed or empty download raises and writes no new
+        entry; an expired entry from an earlier download stays on disk but is
+        not served. An empty file in the cache is treated as absent, so empty
+        bytes never reach extraction.
         """
         path = self._cache_path(url) if self.cache_dir is not None else None
         if path is not None and path.is_file():
