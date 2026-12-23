@@ -20,18 +20,24 @@ with the importer's own strict reader (``MISLEImporter.read_header`` and
 quote inside an unquoted field) or a row whose field count differs from the
 header's is refused (exit 2) with no output.
 
-Each output is written in full, through the descriptor that created it, to a
-file in a private (0700) staging directory beside it, and only then published
-under its name by an operation that never replaces an existing file
-(``os.link``; ``os.rename`` on Windows). An existing file, or one another
-process creates meanwhile, is refused and left untouched (exit 2). So is a
-staging file that another process replaced: it is not written, published or
-deleted.
+Each output is written in full through the descriptor that created it and
+only then published under its name by an operation that never replaces an
+existing file. On Linux the file is created unnamed (``O_TMPFILE``) and that
+descriptor itself is linked to the destination, so no other process can
+reach or substitute it. Elsewhere it is staged in a private (0700) directory
+beside the destination and published by name (``os.link``; ``os.rename`` on
+Windows); that mode trusts every process of the same account, which could
+substitute the staging file at the last moment (see ``PrivateFile``). An
+existing file, or one another process creates meanwhile, is refused and left
+untouched (exit 2). The summary may not be the database's SQLite journal,
+WAL or shared-memory name, and the database is refused while any of those
+files exists, because SQLite may delete or replay them. A failed run never
+removes a staging file by name; the kept staging folder is reported.
 Output bytes are written in binary mode, so Windows adds no carriage returns.
-On POSIX, outputs keep ``mkstemp``'s mode: at most 0600 (owner only). On
-Windows that mode bit does not restrict other users: both files inherit the
-output folder's access list, so the command warns there, and real receipts
-need a private output directory.
+On POSIX, outputs are created with mode 0600, so they are at most 0600 (owner
+only). On Windows that mode bit does not restrict other users: both files
+get the access list of the folder they are created in, so the command warns
+there, and real receipts need a private output directory.
 
 Coverage is reported as ``unknown`` unless the caller states the expected row
 count; no count is assumed. Exit status is 0 only when the importer reports no
@@ -66,9 +72,11 @@ from typing import Any
 ACCEPTED_SUFFIXES = {".csv", ".tsv", ".txt"}
 WINDOWS = os.name == "nt"
 DELIMITER_NAMES = {"comma": ",", "tab": "\t"}
+BOUND_PUBLISH = hasattr(os, "O_TMPFILE") and os.path.isdir("/proc/self/fd")
 WINDOWS_NOTE = (
-    "note: on Windows the outputs inherit the output folder's access list and "
-    "are not owner-only; use a private output directory for real receipts"
+    "note: on Windows the outputs get the access list of the staging folder "
+    "they are created in (made inside the output folder) and are not "
+    "owner-only; use a private output directory for real receipts"
 )
 
 
@@ -132,15 +140,49 @@ def snapshot_input(path: Path, folder: Path) -> tuple[Path, str]:
     return copy, digest.hexdigest()
 
 
+SQLITE_COMPANIONS = ("-journal", "-wal", "-shm")
+
+
+def _norm(path: Path) -> str:
+    """One spelling per destination: resolved, and case-folded where the OS folds."""
+    return os.path.normcase(str(path.resolve()))
+
+
+def sqlite_companions(database: Path) -> list[Path]:
+    """The files SQLite keeps beside ``database`` (named relative to it)."""
+    base = str(database.resolve())
+    return [Path(base + suffix) for suffix in SQLITE_COMPANIONS]
+
+
+def check_companions(database: Path) -> None:
+    """Refuse a database whose journal, WAL or shared-memory file exists.
+
+    SQLite treats such a file as belonging to the database: its first
+    connection may replay or delete it, so a new database must not inherit one.
+    """
+    for companion in sqlite_companions(database):
+        if os.path.lexists(companion):
+            raise ReceiptError(
+                f"refusing to create {database}: SQLite would treat the existing "
+                f"{companion} as part of it; it was left untouched"
+            )
+
+
 def check_destinations(database: Path, summary: Path, source: Path) -> None:
-    """Refuse outputs that exist, equal the input or equal each other."""
+    """Refuse outputs that exist, equal the input, each other or SQLite's files."""
     for dest in (database, summary):
-        if dest.exists():
+        if os.path.lexists(dest):
             raise ReceiptError(f"refusing to overwrite existing file: {dest}")
-        if dest.resolve() == source.resolve():
+        if _norm(dest) == _norm(source):
             raise ReceiptError("an output path equals the input path")
-    if database.resolve() == summary.resolve():
+    if _norm(database) == _norm(summary):
         raise ReceiptError("database and summary must be different files")
+    if _norm(summary) in {_norm(c) for c in sqlite_companions(database)}:
+        raise ReceiptError(
+            f"the summary {summary} is a name SQLite uses for the database's "
+            "journal, WAL or shared memory, and it could delete it"
+        )
+    check_companions(database)
 
 
 def _identity(path: Path) -> tuple[int, int]:
@@ -149,40 +191,64 @@ def _identity(path: Path) -> tuple[int, int]:
 
 
 class PrivateFile:
-    """A complete output written under a private name, then published once.
+    """A complete output written privately, then published once.
 
-    Staging happens in a fresh ``tempfile.mkdtemp`` directory beside the
-    destination (mode 0700, so other users cannot enter it), on the same
-    filesystem. The file in it is created with ``O_CREAT | O_EXCL`` (and
-    ``O_BINARY`` on Windows, so no newline translation), mode 0600, and every
-    write goes through the descriptor returned by that create, never by
-    reopening the name. Before publishing, and before removing the staging
-    name, the file at that name must still be the one created; a substituted
-    file is refused and left untouched, neither written, published nor
-    deleted. ``publish`` gives the file the destination name with an
-    operation that never replaces an existing file: ``os.link`` on POSIX,
-    ``os.rename`` on Windows (which refuses an existing destination).
-    Nothing appears at the destination until the content is complete, and
-    whatever another process put there first is left untouched.
+    Every write goes through the descriptor that created the file. Publishing
+    gives it the destination name with an operation that never replaces an
+    existing file, so nothing appears at the destination until the content is
+    complete, and whatever another process put there first is left untouched.
+
+    Linux (bound mode): the file is created with ``O_TMPFILE`` in the
+    destination folder (mode 0600). It has no name until ``publish`` links
+    the descriptor itself (``linkat`` through ``/proc/self/fd``) to the
+    destination. No other process can reach or substitute the file, and on
+    failure closing the descriptor frees it; nothing is ever removed by name.
+
+    Elsewhere (named mode: Windows, macOS, or a filesystem without
+    ``O_TMPFILE``): the file is created with ``O_CREAT | O_EXCL`` (and
+    ``O_BINARY``) in a fresh 0700 ``mkdtemp`` directory beside the destination
+    and published by name (``os.link``; ``os.rename`` on Windows, after
+    closing, since Windows cannot rename an open file). This mode trusts
+    every process that can write in the staging directory, that is, processes
+    of the same account: one of them can substitute the staging file between
+    the identity check and the link or rename. The run then fails (exit 2)
+    and the substitute stays at the destination; it is not deleted. When a
+    run fails, the staging directory is kept and reported, never emptied by
+    name. Only after a successful ``os.link`` is the staging name removed;
+    that removal is by name too, so it relies on the same trust. On Windows the
+    rename itself moves the name, and only the empty directory is removed.
     """
 
     def __init__(self, dest: Path):
         self.dest = dest
-        self.folder = Path(
-            tempfile.mkdtemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
-        )
-        self.path = self.folder / dest.name
-        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
-        try:
-            self.fd: int | None = os.open(self.path, flags, 0o600)
-        except BaseException:
-            os.rmdir(self.folder)
-            raise
+        self.published = False
+        self.folder: Path | None = None
+        self.path: Path | None = None
+        self.fd: int | None = None
+        if BOUND_PUBLISH:
+            try:
+                self.fd = os.open(dest.parent, os.O_TMPFILE | os.O_RDWR, 0o600)
+            except OSError:  # this filesystem has no O_TMPFILE: use a name
+                self.fd = None
+        if self.fd is None:
+            self.folder = Path(
+                tempfile.mkdtemp(
+                    prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent
+                )
+            )
+            self.path = self.folder / dest.name
+            flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+            try:
+                self.fd = os.open(self.path, flags, 0o600)
+            except BaseException:
+                os.rmdir(self.folder)
+                raise
         info = os.fstat(self.fd)
         self.ident = (info.st_dev, info.st_ino)
-        self.published = False
 
     def _staged_is_ours(self) -> bool:
+        if self.path is None:
+            return True  # bound mode: the file has no name to substitute
         try:
             return _identity(self.path) == self.ident
         except FileNotFoundError:
@@ -203,11 +269,21 @@ class PrivateFile:
         if not self._staged_is_ours():
             raise ReceiptError(
                 f"staging file {self.path} was replaced by another process; "
-                f"nothing was published at {self.dest} and the replacement "
-                "was left untouched"
+                f"nothing was published at {self.dest}"
             )
         try:
-            if os.name == "nt":
+            if self.path is None:
+                proc = os.open("/proc/self/fd", os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.link(
+                        str(self.fd),
+                        os.path.abspath(self.dest),
+                        src_dir_fd=proc,
+                        follow_symlinks=True,
+                    )
+                finally:
+                    os.close(proc)
+            elif os.name == "nt":
                 self._close()  # Windows cannot rename a file that is open
                 os.rename(self.path, self.dest)
             else:
@@ -219,7 +295,10 @@ class PrivateFile:
             ) from None
         self.published = True
         if not self.still_published():
-            raise ReceiptError(f"{self.dest} was replaced by another process after publishing")
+            raise ReceiptError(
+                f"{self.dest} is not the file this run wrote (replaced by another "
+                "process); it was left untouched"
+            )
         self.discard()
 
     def still_published(self) -> bool:
@@ -233,22 +312,28 @@ class PrivateFile:
             os.close(self.fd)
             self.fd = None
 
-    def discard(self) -> None:
-        """Close the descriptor and remove the staging name and directory.
+    def discard(self) -> str | None:
+        """Close the descriptor and clean up; return a kept staging folder.
 
-        A file at the staging name that is not the one created here is left
-        in place, and so is its directory.
+        Bound mode has nothing to remove. In named mode the staging name is
+        removed only after this file was published intact; otherwise the
+        staging folder is kept as it is and its path returned for the report.
         """
         self._close()
-        if self._staged_is_ours():
-            self.path.unlink()
+        if self.folder is None or not self.folder.exists():
+            return None
+        if self.still_published() and self._staged_is_ours() and self.path.exists():
+            self.path.unlink()  # trusts same-account processes (see class note)
         try:
             os.rmdir(self.folder)
-        except OSError:  # missing, or something else was put inside it
-            pass
+        except OSError:  # not empty: kept, never emptied by name
+            return str(self.folder)
+        return None
 
 
-def stage_destinations(database: Path, summary: Path) -> tuple[PrivateFile, PrivateFile]:
+def stage_destinations(
+    database: Path, summary: Path
+) -> tuple[PrivateFile, PrivateFile]:
     for dest in (database, summary):
         dest.parent.mkdir(parents=True, exist_ok=True)
     db = PrivateFile(database)
@@ -336,8 +421,15 @@ def validate_receipt(
         delimiter, input_rows = read_table(snapshot, chosen)
         check_destinations(database, summary_path, input_path)
         return _validate_snapshot(
-            input_path, snapshot, digest, source, database, summary_path,
-            delimiter, input_rows, expected_rows,
+            input_path,
+            snapshot,
+            digest,
+            source,
+            database,
+            summary_path,
+            delimiter,
+            input_rows,
+            expected_rows,
         )
 
 
@@ -374,6 +466,13 @@ def _validate_snapshot(
                 f"{exc}; the database {database} was already written in full"
             ) from None
         return summary
+    except ReceiptError as exc:
+        kept = [k for k in (db_file.discard(), summary_file.discard()) if k]
+        if kept:
+            raise ReceiptError(
+                f"{exc}; staging kept for inspection, not deleted: {', '.join(kept)}"
+            ) from None
+        raise
     finally:
         db_file.discard()
         summary_file.discard()
@@ -450,11 +549,14 @@ def _import_and_check(
     finally:
         engine.dispose()
     db_file.write_bytes(image)
+    check_companions(database)  # one may have appeared since the first check
     db_file.publish()
 
     stored_pairs, stored_total = _read_back(database)
     if not db_file.still_published():
-        raise ReceiptError(f"{database} was replaced by another process during readback")
+        raise ReceiptError(
+            f"{database} was replaced by another process during readback"
+        )
     accepted_pairs = sorted(importer.accepted_pairs)
     ids = [i for i, _ in stored_pairs]
     dates = sorted(d for _, d in stored_pairs if d is not None)
@@ -474,9 +576,13 @@ def _import_and_check(
             f"{stats.get('failed_batches', 0)} failed batches"
         )
     if len(accepted_pairs) != imported:
-        problems.append(f"captured {len(accepted_pairs)} accepted, importer says {imported}")
+        problems.append(
+            f"captured {len(accepted_pairs)} accepted, importer says {imported}"
+        )
     if stored_total != len(stored_pairs):
-        problems.append(f"{stored_total - len(stored_pairs)} stored incidents are not USCG")
+        problems.append(
+            f"{stored_total - len(stored_pairs)} stored incidents are not USCG"
+        )
     if stored_pairs != accepted_pairs:
         missing = sorted(set(accepted_pairs) - set(stored_pairs))
         extra = sorted(set(stored_pairs) - set(accepted_pairs))
@@ -506,7 +612,9 @@ def _import_and_check(
         summary["coverage"] = "complete"
     else:
         summary["coverage"] = "incomplete"
-        problems.append(f"file has {summary['input_rows']} rows, expected {expected_rows}")
+        problems.append(
+            f"file has {summary['input_rows']} rows, expected {expected_rows}"
+        )
     if not problems:
         summary["status"] = "pass"
     return summary

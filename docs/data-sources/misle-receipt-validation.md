@@ -52,23 +52,50 @@ the import, as does any unexpected parsing error; only a missing case number,
 a missing date or an unparseable date is counted as skipped.
 
 Each output is written in full, in binary mode, through the descriptor that
-created it, to a file in a private (0700) staging directory beside the
-destination; only then is it published under its name with an
-operation that never replaces an existing file (`os.link`, or `os.rename` on
-Windows). Nothing appears at either path until it is complete. A file that
-already exists, or that another process creates at either path during the
-run, is refused and left as it is (exit 2). If another process replaces a
-staging file, that file is refused (exit 2) and is not written, published or
-deleted. On POSIX both outputs keep the
-temporary file's mode, at most 0600 (owner only; a umask can remove bits but
-never adds any). On Windows that mode does not keep other users out: both
-files inherit the output folder's access list (for example
-`BUILTIN\Users:(I)(RX)`), and the command prints a note saying so. Before
-handling a real receipt on Windows, write to a private output directory
-whose access list grants only you (check it with `icacls <folder>`). An
-existing summary path is detected before anything is written, so neither
-output is created. Only when the summary path appears late, during the run,
-has the database already been written in full; the message then says so.
+created it; only then is it published under its name with an operation that
+never replaces an existing file. Nothing appears at either path until it is
+complete. A file that already exists, or that another process creates at
+either path during the run, is refused and left as it is (exit 2).
+
+How the file is staged depends on the platform:
+
+- **Linux:** the file is created without a name (`O_TMPFILE`) in the output
+  folder, and the descriptor itself is linked to the destination
+  (`linkat` through `/proc/self/fd`). No other process can open, replace or
+  delete it before it is published, and a failed run leaves nothing behind.
+- **Windows, macOS, or a Linux filesystem without `O_TMPFILE`:** the file is
+  staged in a private (0700) directory beside the destination and published
+  by name (`os.link`, or `os.rename` on Windows after closing it, since
+  Windows cannot rename an open file). This mode trusts every process that can
+  write in the staging directory, which means processes running under your
+  own account. Such a process can swap the staging file between the last
+  check and the link or rename. The run then fails (exit 2), but the swapped
+  file stays at the destination and is not deleted. A staging file that was
+  swapped earlier is refused (exit 2) and is not written or published. When a
+  run fails, the staging directory is kept as it is, never emptied by name,
+  and its path is printed. Inspect it, then delete it yourself. After a
+  successful `os.link` the staging name is removed by name, under the same
+  trust.
+
+SQLite keeps a journal, a WAL and a shared-memory file beside a database,
+named `<database>-journal`, `<database>-wal` and `<database>-shm`, and may
+replay or delete them when it first opens the database. So the summary may not
+use any of those names (compared after resolving the path, and ignoring case
+where the OS does), and the command refuses to create the database while any
+of them exists, before and again just before publishing. The existing file is
+left untouched (exit 2).
+
+On POSIX both outputs are created with mode 0600, so they are at most 0600
+(owner only; a umask can remove bits but never adds any). On Windows that mode
+does not keep other users out: both files get the access list of the staging
+folder they are created in, which Windows derives from the output folder when
+it creates that staging folder (for example `BUILTIN\Users:(I)(RX)`), and the command
+prints a note saying so. Before handling a real receipt on Windows, write to a
+private output directory whose access list grants only you (check it with
+`icacls <folder>`). An existing summary path is detected before anything is
+written, so neither output is created. Only when the summary path appears
+late, during the run, has the database already been written in full; the
+message then says so.
 
 The command makes no network call and never changes the input. It copies
 the input once into a private snapshot and hashes it while copying. Every

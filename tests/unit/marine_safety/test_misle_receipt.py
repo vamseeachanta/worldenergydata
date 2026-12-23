@@ -856,6 +856,7 @@ def test_substituted_staging_file_is_refused_untouched(
     from contextlib import closing
 
     out = tmp_path / "out"
+    monkeypatch.setattr(receipt, "BOUND_PUBLISH", False)  # named staging mode
     stage = receipt.stage_destinations
     substitutes = []
 
@@ -887,3 +888,144 @@ def test_substituted_staging_file_is_refused_untouched(
     assert not (out / "out.json").exists()
     # The moved original was written through its descriptor, never the substitute.
     assert (tmp_path / "moved.tmp").stat().st_size > 0
+
+
+# --- Review round 7 (Codex Acma, 23 Dec 2026) ------------------------------
+
+ONE_ROW = b"CASE_NUMBER,INCIDENT_DATE\r\nMC1001,2015-03-04\r\n"
+
+
+@pytest.mark.parametrize("suffix", ["-journal", "-wal", "-shm"])
+@pytest.mark.parametrize("spelling", ["plain", "dotdot"])
+def test_summary_at_sqlite_companion_is_refused(receipt, tmp_path, suffix, spelling):
+    """Point 8.1: SQLite may delete its own journal or WAL on the first read."""
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    out = tmp_path / "out"
+    out.joinpath("sub").mkdir(parents=True)
+    summary = out / f"out.db{suffix}"
+    if spelling == "dotdot":
+        summary = out / "sub" / ".." / f"out.db{suffix}"
+    code = receipt.main(
+        ["--input", str(src), "--source", "test", "--database", str(out / "out.db")]
+        + ["--summary", str(summary)]
+    )
+    assert code == 2
+    assert sorted(p.name for p in out.iterdir()) == ["sub"]
+
+
+@pytest.mark.parametrize("suffix", ["-journal", "-wal", "-shm"])
+def test_existing_sqlite_companion_is_refused_untouched(receipt, tmp_path, suffix):
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    out = tmp_path / "out"
+    out.mkdir()
+    companion = out / f"out.db{suffix}"
+    companion.write_bytes(b"keep me")
+    assert _cli(receipt, src, out) == 2
+    assert companion.read_bytes() == b"keep me"
+    assert sorted(p.name for p in out.iterdir()) == [companion.name]
+
+
+def test_sqlite_companion_appearing_mid_run_blocks_the_database(
+    receipt, tmp_path, monkeypatch
+):
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    out = tmp_path / "out"
+    stage = receipt.stage_destinations
+
+    def late(*args):
+        staged = stage(*args)
+        (out / "out.db-wal").write_bytes(b"keep me")
+        return staged
+
+    monkeypatch.setattr(receipt, "stage_destinations", late)
+    assert _cli(receipt, src, out) == 2
+    assert (out / "out.db-wal").read_bytes() == b"keep me"
+    assert not (out / "out.db").exists()
+    assert not (out / "out.json").exists()
+
+
+def test_reviewer_journal_case_is_refused_before_output(receipt, tmp_path):
+    """The r7 reproducer: ``--summary out.db-journal`` used to pass, then vanish."""
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    summary = tmp_path / "out.db-journal"
+    assert _cli(receipt, src, tmp_path, "--summary", str(summary)) == 2
+    assert not summary.exists()
+    assert not (tmp_path / "out.db").exists()
+
+
+def _collide(receipt, monkeypatch, database):
+    stage = receipt.stage_destinations
+
+    def collide(*args):
+        db, summary = stage(*args)
+        database.write_bytes(b"other database")
+        return db, summary
+
+    monkeypatch.setattr(receipt, "stage_destinations", collide)
+
+
+def test_failed_named_publish_keeps_staging_and_unlinks_nothing(
+    receipt, tmp_path, monkeypatch, capsys
+):
+    """Point 8.2: after a refused publish nothing is removed by name, so a
+    same-account process swapping the staging name cannot lose its file."""
+
+    monkeypatch.setattr(receipt, "BOUND_PUBLISH", False)
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    _collide(receipt, monkeypatch, tmp_path / "out.db")
+    unlinked = []
+    real_unlink = Path.unlink
+
+    def spy(self, *args, **kwargs):
+        unlinked.append(self)
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", spy)
+    assert _cli(receipt, src, tmp_path) == 2
+    assert (tmp_path / "out.db").read_bytes() == b"other database"
+    assert [p for p in unlinked if p.parent.name.endswith(".tmp")] == []
+    (staged,) = tmp_path.glob(".out.db.*.tmp/out.db")
+    assert staged.stat().st_size > 0  # the complete image, kept for inspection
+    assert str(staged.parent) in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not hasattr(os, "O_TMPFILE"), reason="Linux O_TMPFILE")
+def test_bound_publish_has_no_staging_name(receipt, tmp_path, monkeypatch):
+    """Point 8.2: on Linux the descriptor itself is linked; there is no name
+    to swap before publish or to remove afterwards, on success or refusal."""
+    if not receipt.BOUND_PUBLISH:
+        pytest.skip("no /proc/self/fd")
+    src = tmp_path / "in.csv"
+    src.write_bytes(ONE_ROW)
+    names = []
+    real = receipt.PrivateFile.publish
+
+    def spy(self):
+        assert self.path is None and self.folder is None
+        names.append(sorted(p.name for p in self.dest.parent.iterdir()))
+        real(self)
+
+    monkeypatch.setattr(receipt.PrivateFile, "publish", spy)
+    out = tmp_path / "out"
+    assert _cli(receipt, src, out) == 0
+    assert names == [[], ["out.db"]]
+    assert sorted(p.name for p in out.iterdir()) == ["out.db", "out.json"]
+    assert oct(os.stat(out / "out.db").st_mode & 0o777) == oct(0o600 & ~_umask())
+
+    refused = tmp_path / "refused"
+    refused.mkdir()
+    _collide(receipt, monkeypatch, refused / "out.db")
+    assert _cli(receipt, src, refused) == 2
+    assert (refused / "out.db").read_bytes() == b"other database"
+    assert sorted(p.name for p in refused.iterdir()) == ["out.db"]
+
+
+def _umask():
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
