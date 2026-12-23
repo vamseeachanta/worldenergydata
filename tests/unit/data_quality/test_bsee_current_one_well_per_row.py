@@ -118,3 +118,38 @@ def test_each_survey_station_belongs_to_its_well(wells):
         depth = pd.to_numeric(stations["SURVEY_POINT_MD"])
         assert depth.is_monotonic_increasing, number
         assert depth.max() <= float(well["BH_TOTAL_MD"]), number
+
+
+def _survey_dictionary_rows() -> dict[str, str]:
+    """Column -> meaning, from the survey table of ``DATA_DICTIONARY.md``."""
+    text = (CURRENT.parent / "DATA_DICTIONARY.md").read_text(encoding="utf-8")
+    section = text.split(f"## `{SURVEYS}`", 1)[1].split("\n## ", 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[0].startswith("`"):
+            rows[cells[0].strip("`")] = cells[1]
+    return rows
+
+
+def test_survey_deltas_are_offsets_from_the_surface_location(wells):
+    """``SURF_*`` of a station is the well's surface plus that station's delta.
+
+    BSEE measures DELTA_X and DELTA_Y from the well's surface location, so the
+    last two columns give the station's own coordinates. Summing the deltas
+    station by station, as an offset from the previous station, misses the
+    printed coordinates by up to 0.17 degrees.
+    """
+    table = _read(SURVEYS)
+    api = table["API_WELL_NUMBER"].str.strip()
+    for axis, delta in (("SURF_LONGITUDE", "DELTA_X"), ("SURF_LATITUDE", "DELTA_Y")):
+        surface = wells.loc[api, axis].astype(float).to_numpy()
+        station = surface + table[delta].astype(float).to_numpy()
+        gap = abs(station - table[axis].astype(float).to_numpy())
+        assert gap.max() < SURFACE_TOLERANCE_DEG, (axis, gap.max())
+
+    meaning = _survey_dictionary_rows()
+    for delta in ("DELTA_X", "DELTA_Y"):
+        assert "from the well's surface location" in meaning[delta], meaning[delta]
+    for column in ("SURF_LONGITUDE", "SURF_LATITUDE"):
+        assert meaning[column].startswith("Station "), meaning[column]
