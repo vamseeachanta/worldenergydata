@@ -44,7 +44,9 @@ def test_plain_and_comma_grouped_values_are_read(value, expected):
     assert parse(value)[0]["volume_kbd"] == expected
 
 
-@pytest.mark.parametrize("value", [float("nan"), np.float32("nan"), "nan", "-1", "1e3x"])
+@pytest.mark.parametrize(
+    "value", [float("nan"), np.float32("nan"), "nan", "-1", "1e3x"]
+)
 def test_nan_negative_and_unreadable_values_are_rejected(value):
     with pytest.raises(nuprc.NuprcAPIError):
         parse(value)
