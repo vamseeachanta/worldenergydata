@@ -752,7 +752,7 @@ class TestComplianceMetrics:
         rate = assembler.compute_inc_rate(incs, bsee_inspections_df)
         assert rate == 0.8 and type(rate) is float
 
-    # After-merge read of #2628 (Codex Acma, 23 Dec 2026).
+    # After-merge read of #2628 (the second reader, 23 Dec 2026).
 
     @staticmethod
     def _rate(assembler: DataAssembler, warnings, shutins=0) -> float:
