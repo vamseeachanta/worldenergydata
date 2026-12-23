@@ -7,6 +7,8 @@ and filling in missing fields from lower-priority sources.
 from __future__ import annotations
 
 import logging
+import math
+from typing import Any
 
 from ..models.terminal import LNGTerminal
 
@@ -35,6 +37,38 @@ _SUB_MODEL_FIELDS = {
     "storage",
     "marine_infrastructure",
 }
+
+
+def _same(a: Any, b: Any) -> bool:
+    """Equality that treats NaN as equal to NaN (``nan != nan`` in Python)."""
+    if isinstance(a, float) and isinstance(b, float):
+        return a == b or (math.isnan(a) and math.isnan(b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def _merge_inventory(existing: list, new: list) -> list:
+    """Merge two pipeline inventories without adding or losing lines.
+
+    ``PipelineSpec`` has no line ID, so parallel lines with the same recorded
+    specification are equal.  Each existing pipeline matches at most one
+    incoming pipeline; unmatched incoming ones are appended.  For every
+    specification the result therefore holds max(existing count, incoming
+    count): a replay adds nothing, and a first import keeps all its lines.
+    """
+    combined = list(existing)
+    used = [False] * len(existing)
+    for item in new:
+        for i, old in enumerate(existing):
+            if not used[i] and _same(item, old):
+                used[i] = True
+                break
+        else:
+            combined.append(item)
+    return combined
 
 
 # ---------------------------------------------------------------------------
@@ -119,12 +153,16 @@ class Enricher:
                         dict.fromkeys(existing_list + new_list)
                     )
                     continue
-                # Repeated enrichment (same source run twice, or one record
-                # listed twice) must not add copies: a second identical
-                # pipeline or citation would double counts (#1164).
+                if field_name == "pipelines":
+                    merged_data[field_name] = _merge_inventory(
+                        existing_list, new_list
+                    )
+                    continue
+                # Citations: an identical citation is added once, so a
+                # repeated run does not count the source twice (#1164).
                 combined = list(existing_list)
                 for item in new_list:
-                    if item not in combined:
+                    if not any(_same(item, old) for old in combined):
                         combined.append(item)
                 merged_data[field_name] = combined
                 continue
