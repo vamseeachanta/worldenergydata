@@ -6,6 +6,8 @@ ABOUTME: Uses V30 assumptions and methodology for WRK-009 repeatability verifica
 
 from __future__ import annotations
 
+import csv
+import io
 import zipfile
 from pathlib import Path
 
@@ -135,6 +137,41 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
     return oil.fillna(0.0)
 
 
+def _check_ogor_records(handle, source: str, n_fields: int) -> int:
+    """Check every OGOR-A record before pandas reads it; return the record count.
+
+    pandas pads a short row with missing values (a row cut before the oil
+    field became 0 bbl), turns a surplus field into an index (``1,234``
+    unquoted moved every column one place and lost the lease), joins text
+    after a closing quote (``"1"2`` became 12) and stops a field at a NUL
+    byte (``1\\x002`` became 1). Python's strict CSV reader keeps all of these
+    visible, so each one is refused here. Blank lines are skipped, as pandas
+    skips them.
+    """
+    text = io.TextIOWrapper(handle, encoding="utf-8", newline="")
+    reader = csv.reader(text, strict=True)
+    count = 0
+    try:
+        for record in reader:
+            if not record:
+                continue
+            if len(record) != n_fields:
+                raise ValueError(
+                    f"{source} line {reader.line_num}: OGOR-A record has "
+                    f"{len(record)} fields, expected {n_fields}"
+                )
+            if any("\x00" in field for field in record):
+                raise ValueError(
+                    f"{source} line {reader.line_num}: OGOR-A record has a NUL byte"
+                )
+            count += 1
+    except csv.Error as exc:
+        raise ValueError(
+            f"{source} line {reader.line_num}: malformed OGOR-A record ({exc})"
+        ) from exc
+    return count
+
+
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
     """Load production from BSEE OGOR delimited zip files.
 
@@ -173,6 +210,9 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
             for member in archive.infolist():
                 if member.is_dir() or not member.filename.lower().endswith(".txt"):
                     continue
+                source = f"{zip_path.name} / {member.filename}"
+                with archive.open(member) as handle:
+                    records = _check_ogor_records(handle, source, len(column_names))
                 with archive.open(member) as handle:
                     frame = pd.read_csv(
                         handle,
@@ -186,6 +226,11 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
                         # Raw text: the default NA rules would turn NULL,
                         # NaN or <NA> into a missing value and so into 0 bbl.
                         converters={"MON_O_PROD_VOL": str},
+                    )
+                if len(frame) != records:
+                    raise ValueError(
+                        f"{source}: pandas read {len(frame)} rows from "
+                        f"{records} OGOR-A records"
                     )
                 frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
                 logger.info(
