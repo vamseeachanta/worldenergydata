@@ -151,7 +151,9 @@ def calculate_monthly_financials(
     """Calculate monthly financial metrics for a field-level production frame."""
 
     df = monthly.copy()
-    if df.empty:
+    # Only zero rows means no months. DataFrame.empty is also true for rows
+    # with no columns, which would skip the volume check below.
+    if len(df) == 0:
         return df
 
     # A missing volume column is unknown production, not zero production:

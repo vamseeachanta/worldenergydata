@@ -262,6 +262,16 @@ class TestCalculateMonthlyFinancials:
         with pytest.raises(ValueError, match=f"no {missing} column"):
             calculate_monthly_financials(df, self._make_econ_config(), 18.0)
 
+    def test_both_volume_columns_missing_raises(self):
+        """c126 round 2: a month with neither column has empty=True (zero
+        columns), so the early return skipped the check."""
+        df = pd.DataFrame({"oil_bbl": [10000.0], "gas_mcf": [60000.0]}).drop(
+            columns=["oil_bbl", "gas_mcf"]
+        )
+        assert len(df) == 1 and df.empty
+        with pytest.raises(ValueError, match="no oil_bbl, gas_mcf column"):
+            calculate_monthly_financials(df, self._make_econ_config(), 18.0)
+
     def test_boe_calculation(self):
         df = pd.DataFrame({"oil_bbl": [6000], "gas_mcf": [36000]})
         result = calculate_monthly_financials(df, self._make_econ_config(), 18.0)
