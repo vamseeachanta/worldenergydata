@@ -160,14 +160,33 @@ class DataAssembler:
 
         Returns:
             INC rate as a float. Returns 0.0 if no inspections exist.
+
+        Raises:
+            ValueError: a count column is absent, or a count is blank, text
+                that is not a number, fractional or negative. ``sum`` skipped
+                blanks and joined text counts ("0","1","2" read as 12), so
+                the rate was wrong without a message (issue #2511).
         """
         total_inspections = len(inspections_df)
         if total_inspections == 0:
             return 0.0
 
-        total_warnings = int(incs_df["WARNING_INCS"].sum())
-        total_comp_shutins = int(incs_df["COMP_SHUTIN_INCS"].sum())
-        total_violations = total_warnings + total_comp_shutins
+        total_violations = 0
+        for column in ("WARNING_INCS", "COMP_SHUTIN_INCS"):
+            if column not in incs_df.columns:
+                raise ValueError(f"{column}: column missing from the INCs table")
+            counts = _strict_numeric(incs_df[column], column)
+            blank = int(counts.isna().sum())
+            if blank:
+                raise ValueError(
+                    f"{column}: {blank} of {len(counts)} counts are blank; "
+                    "the INC rate cannot be computed with unknown counts"
+                )
+            if ((counts < 0) | (counts % 1 != 0)).any():
+                raise ValueError(
+                    f"{column}: counts must be whole numbers of zero or more"
+                )
+            total_violations += int(counts.sum())
 
         return total_violations / total_inspections
 
