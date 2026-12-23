@@ -12,8 +12,6 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-logger = logging.getLogger(__name__)
-
 from worldenergydata.safety_analysis.skill import (
     _ASSET_MODIFIER,
     _SCENARIO_BASE,
@@ -21,6 +19,8 @@ from worldenergydata.safety_analysis.skill import (
     _VALID_SCENARIOS,
     _risk_level_from_score,
 )
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Mapping: (incident_type, sub_key) -> [(asset_type, scenario), ...]
