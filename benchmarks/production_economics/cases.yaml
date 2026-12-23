@@ -1,0 +1,1250 @@
+# Production and economics benchmark: Arps decline rates (exponential,
+# hyperbolic, harmonic), EUR to an economic limit, decline fitting, effective
+# decline forecasts, modified hyperbolic decline, energy and volume unit
+# conversions, NPV (end-of-period and mid-year), IRR, MIRR, payback and cost
+# escalation, all through worldenergydata's public API. Run with
+# benchmarks/production_economics/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; {error: ValueError} expects
+#                the call to refuse the input
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | regulator | published_example |
+#                hand_calculation
+#                ref: the publication, by section, table or example only
+#                (values quoted, no licensed text)
+#                assumed: true when the value rests on one source only
+#   hand_calculation   the arithmetic behind the expected value
+#
+# Arps decline (nominal decline D, time t in the same reciprocal unit):
+#   rate        q = qi exp(-D t)                (b = 0)
+#               q = qi / (1 + b D t)^(1/b)      (b > 0)
+#               q = qi / (1 + D t)              (b = 1)
+#   cumulative  Np = (qi - q) / D               (b = 0)
+#               Np = qi / ((1 - b) D) (1 - (q/qi)^(1-b))   (b != 1)
+#               Np = (qi / D) ln(qi / q)        (b = 1)
+# Rate forms: Arps, "Analysis of Decline Curves", Trans. AIME 160 (1945)
+# 228-247, doi:10.2118/945228-G. Rate and cumulative forms checked against the
+# whitson manual, Decline Curve Analysis, sections 2.1 and 2.3
+# (https://manual.whitson.com/modules/well-performance/decline-curve-analysis/,
+# read 2026-12-23), which the module itself cites. The cumulative forms are
+# also the closed-form integrals of the rate forms.
+#
+# Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
+# least-squares fit of exact data gets rel 1e-5; a polynomial-root IRR gets
+# rel 1e-8. A unit conversion gets rel 1e-5: a factor carried to six
+# significant figures passes, one rounded to four does not.
+#
+# Invalid input (NaN, a value outside a function's domain) shall raise the
+# exception the function documents. Every decline and economics module scored
+# here already refuses NaN in most of its inputs; a case that expects a
+# refusal and gets a number is a finding.
+
+cases:
+
+# ===========================================================================
+# Arps decline rates, worldenergydata.common.decline
+# ===========================================================================
+- id: decline-exponential-rate
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1}
+  outputs: {q: ""}
+  expected: {q: 301.19421191220215}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945); whitson manual s. 2.1.1, q = qi exp(-D t)"}
+  hand_calculation: q = 1000 exp(-0.1 x 12) = 1000 exp(-1.2) = 301.194212 bbl/month.
+
+- id: decline-hyperbolic-rate-b0p5
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1, b: 0.5}
+  outputs: {q: ""}
+  expected: {q: 390.625}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945); whitson manual s. 2.1.2, q = qi (1 + b D t)^(-1/b)"}
+  hand_calculation: 1 + 0.5 x 0.1 x 12 = 1.6; q = 1000 / 1.6^2 = 1000 / 2.56 = 390.625 bbl/month.
+
+- id: decline-harmonic-rate-b1
+  function: worldenergydata.common.decline:harmonic_rate
+  call: worldenergydata.common.decline:harmonic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1}
+  outputs: {q: ""}
+  expected: {q: 454.54545454545453}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945); whitson manual s. 2.1.3, q = qi / (1 + D t)"}
+  hand_calculation: q = 1000 / (1 + 0.1 x 12) = 1000 / 2.2 = 454.545455 bbl/month.
+
+- id: decline-hyperbolic-b0-is-exponential
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1, b: 0.0}
+  outputs: {q: ""}
+  expected: {q: 301.19421191220215}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945): b = 0 is exponential decline"}
+  hand_calculation: b = 0 is the exponential limit; q = 1000 exp(-1.2) = 301.194212 bbl/month.
+
+- id: decline-hyperbolic-b-near-zero-limit
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1, b: 1.0e-9}
+  outputs: {q: ""}
+  expected: {q: 301.19421212906580}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: hand_calculation, ref: "series of ln(1 + x) for the Arps hyperbolic form at small b"}
+  hand_calculation: >-
+    x = b D t = 1.2e-9; ln(1 + x)/b = D t - b (D t)^2 / 2 + ... = 1.2 - 7.2e-10;
+    q = 1000 exp(-1.2) exp(7.2e-10) = 301.19421191 x (1 + 7.2e-10) = 301.19421213 bbl/month.
+    Forming 1 + x directly loses about 1e-7 of the answer to rounding.
+
+- id: decline-zero-time
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 0.0, initial_rate: 1000.0, nominal_decline: 0.1, b: 0.5}
+  outputs: {q: ""}
+  expected: {q: 1000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: hand_calculation, ref: "Arps hyperbolic form at t = 0"}
+  hand_calculation: At t = 0, (1 + 0)^(-1/b) = 1, so q = qi = 1000 bbl/month.
+
+- id: decline-zero-decline
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.0}
+  outputs: {q: ""}
+  expected: {q: 1000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, q: bbl/month}
+  source: {type: hand_calculation, ref: "Arps exponential form with D = 0"}
+  hand_calculation: exp(0) = 1, so a zero decline holds q = qi = 1000 bbl/month.
+
+- id: decline-zero-rate
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 0.0, nominal_decline: 0.1, b: 0.5}
+  outputs: {q: ""}
+  expected: {q: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: hand_calculation, ref: "Arps hyperbolic form with qi = 0"}
+  hand_calculation: q is proportional to qi; qi = 0 gives q = 0.
+
+- id: decline-numpy-int64-inputs
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: {int64: 12}, initial_rate: {int64: 1000}, nominal_decline: 0.1}
+  outputs: {q: ""}
+  expected: {q: 301.19421191220215}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945), exponential decline"}
+  hand_calculation: numpy.int64 inputs 12 and 1000 give the same value as floats, 1000 exp(-1.2) = 301.194212.
+
+- id: decline-array-time
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: {array: [0.0, 12.0, 24.0]}, initial_rate: 1000.0, nominal_decline: 0.1}
+  outputs: {q_at_24: "2"}
+  expected: {q_at_24: 90.71795328941251}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, q_at_24: bbl/month}
+  source: {type: textbook, ref: "Arps (1945), exponential decline"}
+  hand_calculation: Third element, t = 24; q = 1000 exp(-2.4) = 90.717953 bbl/month.
+
+- id: decline-b2-above-harmonic
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1, b: 2.0}
+  outputs: {q: ""}
+  expected: {q: 542.3261445466404}
+  tolerance: {rel: 1.0e-9}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
+  source: {type: textbook, ref: "Arps hyperbolic form; whitson manual s. 2.1.2 (b > 1 is used for transient flow)"}
+  hand_calculation: 1 + 2 x 0.1 x 12 = 3.4; q = 1000 / 3.4^0.5 = 1000 / 1.8439089 = 542.326145 bbl/month.
+
+- id: decline-nan-time-refused
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: {nan: true}, initial_rate: 1000.0, nominal_decline: 0.1}
+  expected: {error: ValueError}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month}
+  source: {type: hand_calculation, ref: "module contract: _check refuses a missing or negative rate or decline and a negative time"}
+  hand_calculation: >-
+    A NaN time is a missing input. The module refuses NaN for the rate and the
+    decline and refuses a negative time, and the eia_us arps_hyperbolic port
+    refuses a NaN time; a NaN time should be refused the same way, not return NaN.
+
+- id: decline-nan-rate-refused
+  function: worldenergydata.common.decline:exponential_rate
+  call: worldenergydata.common.decline:exponential_rate
+  kwargs: {time: 12.0, initial_rate: {nan: true}, nominal_decline: 0.1}
+  expected: {error: ValueError}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month}
+  source: {type: hand_calculation, ref: "module contract: initial_rate must be nonnegative"}
+  hand_calculation: NaN >= 0 is false, so the documented check refuses the missing rate.
+
+- id: decline-negative-b-refused
+  function: worldenergydata.common.decline:hyperbolic_rate
+  call: worldenergydata.common.decline:hyperbolic_rate
+  kwargs: {time: 12.0, initial_rate: 1000.0, nominal_decline: 0.1, b: -0.5}
+  expected: {error: ValueError}
+  units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-"}
+  source: {type: textbook, ref: "Arps (1945): the exponent b is not negative"}
+  hand_calculation: With b = -0.5 the rate reaches zero at b D t = -1 and then is undefined; the module refuses b < 0.
+
+# ===========================================================================
+# EUR and forecast profile, worldenergydata.production.forecast.decline
+# ArpsDeclineCurve.simulate (qi and limit in bbl/month, Di in 1/month)
+# ===========================================================================
+- id: eur-exponential
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.0, model: exponential, economic_limit: 10.0, months: 120}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 19800.0}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: textbook, ref: "whitson manual s. 2.3, exponential cumulative Q = (qi - q)/a"}
+  hand_calculation: EUR = (1000 - 10) / 0.05 = 19,800 bbl.
+
+- id: eur-hyperbolic-b0p5
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.5, model: hyperbolic, economic_limit: 10.0, months: 120}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 36000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: textbook, ref: "whitson manual s. 2.3, hyperbolic cumulative Q = qi/(a(1-b)) [1 - (q/qi)^(1-b)]"}
+  hand_calculation: EUR = 1000 / (0.5 x 0.05) x (1 - 0.01^0.5) = 40,000 x 0.9 = 36,000 bbl.
+
+- id: eur-harmonic-b1
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 1.0, model: harmonic, economic_limit: 10.0, months: 120}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 92103.40371976183}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: textbook, ref: "whitson manual s. 2.3, harmonic cumulative Q = (qi/a) ln(qi/q)"}
+  hand_calculation: EUR = (1000 / 0.05) ln(1000 / 10) = 20,000 x 4.6051702 = 92,103.404 bbl.
+
+- id: eur-hyperbolic-b1p5
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 1.5, model: hyperbolic, economic_limit: 10.0, months: 120}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 360000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: textbook, ref: "whitson manual s. 2.3, hyperbolic cumulative (finite to a positive limit for b > 1)"}
+  hand_calculation: >-
+    EUR = qi/(a(1-b)) [1 - (q/qi)^(1-b)] = 1000/(0.05 x -0.5) x (1 - 0.01^-0.5)
+    = -40,000 x (1 - 10) = 360,000 bbl.
+
+- id: eur-limit-above-initial-rate
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.5, model: hyperbolic, economic_limit: 2000.0, months: 12}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 0.0}
+  tolerance: {abs: 0.0}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: hand_calculation, ref: "economic limit above the initial rate"}
+  hand_calculation: The well starts below its economic limit, so it never produces; EUR = 0 bbl (never negative).
+
+- id: eur-limit-below-one-refused
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.0, model: exponential, economic_limit: 0.5, months: 12}
+  expected: {error: ValueError}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month}
+  source: {type: hand_calculation, ref: "documented contract of simulate: the limit must be at least 1 bbl/month"}
+  hand_calculation: 0.5 bbl/month is below the documented minimum of 1 bbl/month.
+
+- id: eur-nan-qi-refused
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: {nan: true}, Di: 0.05, b: 0.0, model: exponential, economic_limit: 10.0, months: 12}
+  expected: {error: ValueError}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month}
+  source: {type: hand_calculation, ref: "documented contract of simulate: rates must be finite and positive"}
+  hand_calculation: NaN is not finite.
+
+- id: eur-numpy-int64-inputs
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: {int64: 1000}, Di: 0.05, b: 0.0, model: exponential, economic_limit: {int64: 10}, months: {int64: 120}}
+  outputs: {eur: eur_bbl}
+  expected: {eur: 19800.0}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, eur: bbl}
+  source: {type: textbook, ref: "whitson manual s. 2.3, exponential cumulative"}
+  hand_calculation: numpy.int64 qi, limit and months give the same EUR as floats, (1000 - 10)/0.05 = 19,800 bbl.
+
+- id: eur-model-exponent-mismatch-refused
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.5, model: exponential, economic_limit: 10.0, months: 12}
+  expected: {error: ValueError}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month}
+  source: {type: hand_calculation, ref: "documented contract of simulate: b must be 0 for exponential"}
+  hand_calculation: An exponential model with b = 0.5 is inconsistent.
+
+- id: eur-profile-rate-month-12
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.0, model: exponential, economic_limit: 10.0, months: 120}
+  outputs: {q12: forecast_df.rate_bbl.11}
+  expected: {q12: 548.8116360940265}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, q12: bbl/month}
+  source: {type: textbook, ref: "Arps (1945), exponential decline"}
+  hand_calculation: Row 11 is month 12; q = 1000 exp(-0.05 x 12) = 1000 exp(-0.6) = 548.811636 bbl/month.
+
+- id: eur-profile-cumulative-stops-at-limit
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.0, model: exponential, economic_limit: 10.0, months: 120}
+  outputs: {cum120: forecast_df.cumulative_bbl.119}
+  expected: {cum120: 19308.113815141605}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, cum120: bbl}
+  source: {type: hand_calculation, ref: "documented profile rule: cumulative sums month-end rates at or above the limit"}
+  hand_calculation: >-
+    The rate is at or above 10 for t <= ln(100)/0.05 = 92.1, so months 1 to 92 count.
+    With a = exp(-0.05), sum = 1000 a (1 - a^92) / (1 - a) = 19,308.114 bbl, below the EUR of 19,800 bbl.
+
+- id: eur-profile-rate-continues-past-limit
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  call: worldenergydata.production.forecast.decline:ArpsDeclineCurve.simulate
+  instance: {new: "worldenergydata.production.forecast.decline:ArpsDeclineCurve"}
+  kwargs: {qi: 1000.0, Di: 0.05, b: 0.0, model: exponential, economic_limit: 10.0, months: 120}
+  outputs: {q120: forecast_df.rate_bbl.119}
+  expected: {q120: 2.4787521766663585}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: bbl/month, Di: 1/month, b: "-", model: "-", economic_limit: bbl/month, months: month, q120: bbl/month}
+  source: {type: textbook, ref: "Arps (1945), exponential decline"}
+  hand_calculation: Month 120; q = 1000 exp(-6) = 2.478752 bbl/month (the rate column runs past the limit, as documented).
+
+# ===========================================================================
+# Decline fitting of exact histories, ArpsDeclineCurve.fit (months 1..24)
+# ===========================================================================
+- id: fit-exponential-exact-history
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.fit
+  adapter: arps_fit
+  inputs: {model: exponential, qi: 1000.0, Di: 0.05, n_months: 24, economic_limit: 10.0}
+  expected: {qi_fit: 1000.0, Di_fit: 0.05, eur_bbl: 19800.0}
+  tolerance: {rel: 1.0e-5}
+  units: {model: "-", qi: bbl/month, Di: 1/month, n_months: "-", economic_limit: bbl/month,
+          qi_fit: bbl/month, Di_fit: 1/month, eur_bbl: bbl}
+  source: {type: hand_calculation, ref: "exact data: the generating parameters are the least-squares answer"}
+  hand_calculation: History q = 1000 exp(-0.05 t), t = 1..24, fits back to qi = 1000, Di = 0.05; EUR = 990/0.05 = 19,800 bbl.
+
+- id: fit-harmonic-exact-history
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.fit
+  adapter: arps_fit
+  inputs: {model: harmonic, qi: 1000.0, Di: 0.05, n_months: 24, economic_limit: 10.0}
+  expected: {qi_fit: 1000.0, Di_fit: 0.05, eur_bbl: 92103.40371976183}
+  tolerance: {rel: 1.0e-5}
+  units: {model: "-", qi: bbl/month, Di: 1/month, n_months: "-", economic_limit: bbl/month,
+          qi_fit: bbl/month, Di_fit: 1/month, eur_bbl: bbl}
+  source: {type: hand_calculation, ref: "exact data; whitson manual s. 2.3 harmonic cumulative"}
+  hand_calculation: History q = 1000/(1 + 0.05 t) fits back to qi = 1000, Di = 0.05; EUR = 20,000 ln(100) = 92,103.4 bbl.
+
+- id: fit-hyperbolic-b0p5-exact-history
+  function: worldenergydata.production.forecast.decline:ArpsDeclineCurve.fit
+  adapter: arps_fit
+  inputs: {model: hyperbolic, b: 0.5, qi: 1000.0, Di: 0.05, n_months: 24, economic_limit: 10.0}
+  expected: {qi_fit: 1000.0, Di_fit: 0.05, b_fit: 0.5, eur_bbl: 36000.0}
+  tolerance: {rel: 1.0e-5}
+  units: {model: "-", b: "-", qi: bbl/month, Di: 1/month, n_months: "-", economic_limit: bbl/month,
+          qi_fit: bbl/month, Di_fit: 1/month, b_fit: "-", eur_bbl: bbl}
+  source: {type: hand_calculation, ref: "exact data; whitson manual s. 2.3 hyperbolic cumulative"}
+  hand_calculation: History q = 1000/(1 + 0.025 t)^2 fits back to qi = 1000, Di = 0.05, b = 0.5; EUR = 40,000 x 0.9 = 36,000 bbl.
+
+# ===========================================================================
+# Effective-decline forecasts, worldenergydata.fdas.data.production
+# ProductionForecaster (rows are months 0, 1, 2, ...)
+# ===========================================================================
+- id: fdas-exponential-effective-annual-month-12
+  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+  kwargs: {initial_rate: 10000.0, decline_rate: 0.15, months: 13}
+  outputs: {q12: "12"}
+  expected: {q12: 8500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: bbl/month, decline_rate: 1/yr, months: month, q12: bbl/month}
+  source: {type: textbook, ref: "whitson manual s. 2.4 and 2.6: effective decline De over one year, D = -ln(1 - De)"}
+  hand_calculation: An effective annual decline of 15 % leaves 85 % of the rate after 12 months; q = 10,000 x 0.85 = 8,500 bbl/month.
+
+- id: fdas-exponential-effective-annual-month-6
+  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+  kwargs: {initial_rate: 10000.0, decline_rate: 0.15, months: {int64: 13}}
+  outputs: {q6: "6"}
+  expected: {q6: 9219.544457292888}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: bbl/month, decline_rate: 1/yr, months: month, q6: bbl/month}
+  source: {type: textbook, ref: "whitson manual s. 2.6, D = -ln(1 - De) for exponential decline"}
+  hand_calculation: numpy.int64 months; q(6) = 10,000 x 0.85^(6/12) = 10,000 x 0.9219544 = 9,219.544 bbl/month.
+
+- id: fdas-exponential-nan-decline-refused
+  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+  kwargs: {initial_rate: 10000.0, decline_rate: {nan: true}, months: 13}
+  expected: {error: ValueError}
+  units: {initial_rate: bbl/month, decline_rate: 1/yr, months: month}
+  source: {type: hand_calculation, ref: "common.decline contract: a missing decline is refused"}
+  hand_calculation: A NaN decline is missing; the forecast must not be a column of NaN.
+
+- id: fdas-hyperbolic-two-years
+  function: worldenergydata.fdas.data.production:ProductionForecaster.hyperbolic_decline
+  call: worldenergydata.fdas.data.production:ProductionForecaster.hyperbolic_decline
+  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+  kwargs: {initial_rate: 1000.0, initial_decline: 0.5, b_factor: 0.5, months: 25}
+  outputs: {q24: "24"}
+  expected: {q24: 444.44444444444446}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: bbl/month, initial_decline: 1/yr, b_factor: "-", months: month, q24: bbl/month}
+  source: {type: textbook, ref: "Arps (1945), hyperbolic decline; time in years"}
+  hand_calculation: Month 24 is t = 2 yr; q = 1000 / (1 + 0.5 x 0.5 x 2)^2 = 1000 / 2.25 = 444.444 bbl/month.
+
+# ===========================================================================
+# Basin decline, worldenergydata.eia_us.analysis.basin_decline.arps_hyperbolic
+# ===========================================================================
+- id: eia-arps-hyperbolic-b0p5
+  function: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  call: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  kwargs: {t: 12.0, qi: 1000.0, di: 0.1, b: 0.5}
+  outputs: {q: ""}
+  expected: {q: 390.625}
+  tolerance: {rel: 1.0e-9}
+  units: {t: month, qi: bbl/month, di: 1/month, b: "-", q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945); whitson manual s. 2.1.2"}
+  hand_calculation: q = 1000 / (1 + 0.5 x 0.1 x 12)^2 = 1000 / 2.56 = 390.625 bbl/month.
+
+- id: eia-arps-numpy-int64-inputs
+  function: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  call: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  kwargs: {t: {int64: 12}, qi: {int64: 1000}, di: 0.1, b: 0.5}
+  outputs: {q: ""}
+  expected: {q: 390.625}
+  tolerance: {rel: 1.0e-9}
+  units: {t: month, qi: bbl/month, di: 1/month, b: "-", q: bbl/month}
+  source: {type: textbook, ref: "Arps (1945); whitson manual s. 2.1.2"}
+  hand_calculation: numpy.int64 t and qi give the float result, 390.625 bbl/month.
+
+- id: eia-arps-nan-time-refused
+  function: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  call: worldenergydata.eia_us.analysis.basin_decline:arps_hyperbolic
+  kwargs: {t: {nan: true}, qi: 1000.0, di: 0.1, b: 0.5}
+  expected: {error: ValueError}
+  units: {t: month, qi: bbl/month, di: 1/month, b: "-"}
+  source: {type: hand_calculation, ref: "documented contract: a missing time is refused"}
+  hand_calculation: The docstring says a missing time raises ValueError.
+
+# ===========================================================================
+# Modified hyperbolic decline, worldenergydata.economics.field_valuation
+# ===========================================================================
+- id: mhyp-before-switch
+  function: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  call: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  kwargs: {time: 10.0, initial_rate: 1000.0, nominal_decline: 0.5, b: 0.5, terminal_decline: 0.1}
+  outputs: {q: ""}
+  expected: {q: 81.63265306122449}
+  tolerance: {rel: 1.0e-9}
+  units: {time: yr, initial_rate: bbl/d, nominal_decline: 1/yr, b: "-", terminal_decline: 1/yr, q: bbl/d}
+  source: {type: textbook, ref: "hyperbolic decline D(t) = D/(1 + b D t), whitson manual s. 2.1.2; switch to exponential at the terminal decline"}
+  hand_calculation: >-
+    Switch time t* = (D/Dt - 1)/(b D) = (0.5/0.1 - 1)/(0.25) = 16 yr. Before it,
+    q(10) = 1000 / (1 + 0.25 x 10)^2 = 1000 / 12.25 = 81.632653 bbl/d.
+
+- id: mhyp-after-switch
+  function: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  call: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  kwargs: {time: 20.0, initial_rate: 1000.0, nominal_decline: 0.5, b: 0.5, terminal_decline: 0.1}
+  outputs: {q: ""}
+  expected: {q: 26.812801841425575}
+  tolerance: {rel: 1.0e-9}
+  units: {time: yr, initial_rate: bbl/d, nominal_decline: 1/yr, b: "-", terminal_decline: 1/yr, q: bbl/d}
+  source: {type: textbook, ref: "modified hyperbolic: exponential at the terminal decline after t*"}
+  hand_calculation: >-
+    q(16) = 1000 / (1 + 0.25 x 16)^2 = 40 bbl/d, where D(16) = 0.5/5 = 0.1.
+    q(20) = 40 exp(-0.1 x 4) = 26.812802 bbl/d.
+
+- id: mhyp-no-terminal-decline
+  function: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  call: worldenergydata.economics.field_valuation:modified_hyperbolic_rate
+  kwargs: {time: 20.0, initial_rate: 1000.0, nominal_decline: 0.5, b: 0.5, terminal_decline: 0.0}
+  outputs: {q: ""}
+  expected: {q: 27.77777777777778}
+  tolerance: {rel: 1.0e-9}
+  units: {time: yr, initial_rate: bbl/d, nominal_decline: 1/yr, b: "-", terminal_decline: 1/yr, q: bbl/d}
+  source: {type: textbook, ref: "Arps (1945), hyperbolic decline"}
+  hand_calculation: No switch; q(20) = 1000 / (1 + 0.25 x 20)^2 = 1000 / 36 = 27.777778 bbl/d.
+
+# ===========================================================================
+# Unit conversions, worldenergydata.common.constants and common.units
+# Exact definitions: inch = 0.0254 m, gallon = 231 in^3, barrel = 42 gal,
+# pound = 0.45359237 kg, Btu (IT) = 1055.05585262 J (NIST SP 811 App. B.8/B.9
+# print 3.785412 L, 0.1589873 m3, 0.4535924 kg, 1055.056 J, 6894.757 Pa).
+# ===========================================================================
+- id: units-gallon-to-litre
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: GAL, to_unit: L}
+  outputs: {converted: ""}
+  expected: {converted: 3.785411784}
+  tolerance: {rel: 1.0e-5}
+  units: {value: gal, from_unit: "-", to_unit: "-", converted: L}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, gallon (U.S.) = 3.785412 L; exact as 231 in^3"}
+  hand_calculation: 231 x 0.0254^3 m^3 = 231 x 16.387064 cm^3 = 3,785.411784 cm^3 = 3.785411784 L.
+
+- id: units-litre-to-barrel
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: L, to_unit: BBL}
+  outputs: {converted: ""}
+  expected: {converted: 0.006289810770432106}
+  tolerance: {rel: 1.0e-5}
+  units: {value: L, from_unit: "-", to_unit: "-", converted: bbl}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, barrel (42 gal) = 0.1589873 m^3"}
+  hand_calculation: 1 bbl = 42 x 3.785411784 = 158.987294928 L; 1 L = 1/158.987294928 = 0.00628981 bbl.
+
+- id: units-cubic-metre-to-barrel
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: M3, to_unit: BBL}
+  outputs: {converted: ""}
+  expected: {converted: 6.289810770432106}
+  tolerance: {rel: 1.0e-5}
+  units: {value: m3, from_unit: "-", to_unit: "-", converted: bbl}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, barrel (42 gal) = 0.1589873 m^3"}
+  hand_calculation: 1 m^3 = 1000/158.987294928 = 6.289811 bbl.
+
+- id: units-pound-to-kilogram
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: LB, to_unit: KG}
+  outputs: {converted: ""}
+  expected: {converted: 0.45359237}
+  tolerance: {rel: 1.0e-5}
+  units: {value: lb, from_unit: "-", to_unit: "-", converted: kg}
+  source: {type: standard, ref: "NIST SP 811 App. B.9, pound (avoirdupois) = 0.4535924 kg; exact as 0.45359237 kg"}
+  hand_calculation: 1 lb = 0.45359237 kg by definition.
+
+- id: units-short-ton-to-tonne
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: SHORT_TON, to_unit: TONNE}
+  outputs: {converted: ""}
+  expected: {converted: 0.90718474}
+  tolerance: {rel: 1.0e-5}
+  units: {value: short ton, from_unit: "-", to_unit: "-", converted: t}
+  source: {type: standard, ref: "NIST SP 811 App. B.9, ton (short, 2000 lb) = 907.1847 kg"}
+  hand_calculation: 2000 x 0.45359237 kg = 907.18474 kg = 0.90718474 t.
+
+- id: units-mwh-to-btu
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: MWH, to_unit: BTU}
+  outputs: {converted: ""}
+  expected: {converted: 3412141.6331279417}
+  tolerance: {rel: 1.0e-5}
+  units: {value: MWh, from_unit: "-", to_unit: "-", converted: Btu}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, Btu (International Table) = 1055.056 J"}
+  hand_calculation: 1 MWh = 3.6e9 J; 3.6e9 / 1055.05585262 = 3,412,141.63 Btu.
+
+- id: units-btu-to-mwh
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: BTU, to_unit: MWH}
+  outputs: {converted: ""}
+  expected: {converted: 2.930710701722222e-07}
+  tolerance: {rel: 1.0e-5}
+  units: {value: Btu, from_unit: "-", to_unit: "-", converted: MWh}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, Btu (International Table) = 1055.056 J"}
+  hand_calculation: 1055.05585262 J / 3.6e9 J/MWh = 2.9307107e-7 MWh.
+
+- id: units-toe-to-boe
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 1.0, from_unit: TOE, to_unit: BOE}
+  outputs: {converted: ""}
+  expected: {converted: 6.8419322747030975}
+  tolerance: {rel: 1.0e-5}
+  units: {value: toe, from_unit: "-", to_unit: "-", converted: boe}
+  source:
+    type: regulator
+    ref: "Eurostat glossary, tonne of oil equivalent = 41,868 kJ/kg (41.868 GJ/t); 26 U.S.C. 45K(d)(5), boe = 5.8 million Btu"
+    assumed: true
+  hand_calculation: 41.868 GJ / (5.8 MMBtu x 1.05505585 GJ/MMBtu) = 41.868 / 6.1193239 = 6.841932 boe. Each constant confirmed from one source.
+
+- id: units-mcf-to-boe-energy-basis
+  function: worldenergydata.common.constants:mcf_to_boe
+  call: worldenergydata.common.constants:mcf_to_boe
+  kwargs: {mcf: 1000.0}
+  outputs: {boe: ""}
+  expected: {boe: 178.6206896551724}
+  tolerance: {rel: 1.0e-5}
+  units: {mcf: Mcf, boe: boe}
+  source:
+    type: regulator
+    ref: "EIA Energy Explained, units and calculators: natural gas 1,036 Btu/cf; 26 U.S.C. 45K(d)(5), boe = 5.8 million Btu"
+    assumed: true
+  hand_calculation: 1000 Mcf x 1,036,000 Btu/Mcf / 5,800,000 Btu/boe = 178.62069 boe. Each constant confirmed from one source.
+
+- id: units-zero-volume
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: 0.0, from_unit: MCF, to_unit: BOE}
+  outputs: {converted: ""}
+  expected: {converted: 0.0}
+  tolerance: {abs: 0.0}
+  units: {value: Mcf, from_unit: "-", to_unit: "-", converted: boe}
+  source: {type: hand_calculation, ref: "a conversion factor times zero"}
+  hand_calculation: 0 Mcf is 0 boe.
+
+- id: units-numpy-int64-volume
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: {int64: 1000}, from_unit: MCF, to_unit: BOE}
+  outputs: {converted: ""}
+  expected: {converted: 178.6206896551724}
+  tolerance: {rel: 1.0e-5}
+  units: {value: Mcf, from_unit: "-", to_unit: "-", converted: boe}
+  source:
+    type: regulator
+    ref: "EIA units and calculators, 1,036 Btu/cf; 26 U.S.C. 45K(d)(5), 5.8 million Btu"
+    assumed: true
+  hand_calculation: numpy.int64 1000 Mcf gives 178.62069 boe, as a float does.
+
+- id: units-nan-propagates
+  function: worldenergydata.common.constants:convert_units
+  call: worldenergydata.common.constants:convert_units
+  kwargs: {value: {nan: true}, from_unit: MCF, to_unit: BOE}
+  outputs: {converted: ""}
+  expected: {converted: .nan}
+  units: {value: Mcf, from_unit: "-", to_unit: "-", converted: boe}
+  source: {type: hand_calculation, ref: "a missing volume stays missing after conversion"}
+  hand_calculation: A conversion is a multiplication; a missing value must stay NaN, never become a number.
+
+- id: units-registry-sm3-to-bbl
+  function: worldenergydata.common.units:convert
+  call: worldenergydata.common.units:convert
+  kwargs: {value: 1000.0, from_unit: sm3, to_unit: bbl}
+  outputs: {converted: ""}
+  expected: {converted: 6289.810770432106}
+  tolerance: {rel: 1.0e-5}
+  units: {value: m3, from_unit: "-", to_unit: "-", converted: bbl}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, barrel (42 gal) = 0.1589873 m^3"}
+  hand_calculation: 1000 m^3 x 6.2898108 bbl/m^3 = 6,289.81 bbl.
+
+- id: units-registry-bbl-to-tonne-oil
+  function: worldenergydata.common.units:convert
+  call: worldenergydata.common.units:convert
+  kwargs: {value: 1.0, from_unit: bbl, to_unit: tonne_oil}
+  outputs: {converted: ""}
+  expected: {converted: 0.1364256480218281}
+  tolerance: {rel: 1.0e-5}
+  units: {value: bbl, from_unit: "-", to_unit: "-", converted: t}
+  source: {type: hand_calculation, ref: "module definition: BBL_TO_TONNE is documented as the exact inverse of TONNE_TO_BBL = 7.33"}
+  hand_calculation: >-
+    The module states 1 t crude = 7.33 bbl and calls BBL_TO_TONNE its exact
+    inverse; 1/7.33 = 0.1364256 t/bbl. (The 7.33 density convention itself is
+    not scored here.)
+
+- id: units-registry-psi-to-bar
+  function: worldenergydata.common.units:convert
+  call: worldenergydata.common.units:convert
+  kwargs: {value: 1.0, from_unit: psi, to_unit: bar}
+  outputs: {converted: ""}
+  expected: {converted: 0.0689475729316836}
+  tolerance: {rel: 1.0e-5}
+  units: {value: psi, from_unit: "-", to_unit: "-", converted: bar}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, psi = 6894.757 Pa"}
+  hand_calculation: 1 psi = 0.45359237 x 9.80665 / 0.0254^2 = 6,894.7573 Pa = 0.068947573 bar.
+
+- id: units-registry-mwh-to-boe
+  function: worldenergydata.common.units:convert
+  call: worldenergydata.common.units:convert
+  kwargs: {value: 1.0, from_unit: mwh, to_unit: boe}
+  outputs: {converted: ""}
+  expected: {converted: 0.5883002815737831}
+  tolerance: {rel: 1.0e-5}
+  units: {value: MWh, from_unit: "-", to_unit: "-", converted: boe}
+  source:
+    type: regulator
+    ref: "NIST SP 811 App. B.8, Btu (IT) = 1055.056 J; 26 U.S.C. 45K(d)(5), boe = 5.8 million Btu"
+    assumed: true
+  hand_calculation: 3,412,141.63 Btu / 5,800,000 Btu/boe = 0.588300 boe.
+
+- id: units-registry-unknown-pair-refused
+  function: worldenergydata.common.units:convert
+  call: worldenergydata.common.units:convert
+  kwargs: {value: 1.0, from_unit: bbl, to_unit: gal}
+  expected: {error: KeyError}
+  units: {value: bbl, from_unit: "-", to_unit: "-"}
+  source: {type: hand_calculation, ref: "documented contract: an unregistered pair raises KeyError"}
+  hand_calculation: (bbl, gal) is not in UNIT_REGISTRY.
+
+- id: units-brazil-sm3-to-bbl-int64
+  function: worldenergydata.brazil_anp.production.well_production:convert_sm3_to_bbl
+  call: worldenergydata.brazil_anp.production.well_production:convert_sm3_to_bbl
+  kwargs: {sm3: {int64: 100}}
+  outputs: {bbl: ""}
+  expected: {bbl: 628.9810770432106}
+  tolerance: {rel: 1.0e-5}
+  units: {sm3: m3, bbl: bbl}
+  source: {type: standard, ref: "NIST SP 811 App. B.8, barrel (42 gal) = 0.1589873 m^3"}
+  hand_calculation: numpy.int64 100 m^3 x 6.2898108 = 628.981 bbl.
+
+# ===========================================================================
+# NPV: common.finance, fdas.api.EconomicsQuery, economics.dcf,
+# economics.field_valuation.mid_year_npv
+# ===========================================================================
+- id: npv-excel-example-2
+  function: worldenergydata.common.finance:net_present_value
+  call: worldenergydata.common.finance:net_present_value
+  kwargs: {cash_flows: [-40000.0, 8000.0, 9200.0, 10000.0, 12000.0, 14500.0], discount_rate: 0.08}
+  outputs: {npv: ""}
+  expected: {npv: 1922.0615549323657}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, discount_rate: 1/yr, npv: USD}
+  source: {type: published_example, ref: "Microsoft Excel NPV function, example 2: NPV(8%, 8000..14500) + (-40000) = 1,922.06"}
+  hand_calculation: >-
+    -40,000 + 8,000/1.08 + 9,200/1.08^2 + 10,000/1.08^3 + 12,000/1.08^4 + 14,500/1.08^5
+    = -40,000 + 7,407.41 + 7,887.52 + 7,938.32 + 8,820.36 + 9,868.46 = 1,922.06 USD.
+
+- id: npv-numpy-financial-example
+  function: worldenergydata.common.finance:net_present_value
+  call: worldenergydata.common.finance:net_present_value
+  kwargs: {cash_flows: [-40000.0, 5000.0, 8000.0, 12000.0, 30000.0], discount_rate: 0.08}
+  outputs: {npv: ""}
+  expected: {npv: 3065.222668179529}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, discount_rate: 1/yr, npv: USD}
+  source: {type: published_example, ref: "NumPy Financial npv docstring example: 3065.22267 (the convention the module cites)"}
+  hand_calculation: -40,000 + 5,000/1.08 + 8,000/1.08^2 + 12,000/1.08^3 + 30,000/1.08^4 = 3,065.2227 USD.
+
+- id: npv-numpy-int64-cash-flows
+  function: worldenergydata.common.finance:net_present_value
+  call: worldenergydata.common.finance:net_present_value
+  kwargs: {cash_flows: {int_array: [-40000, 8000, 9200, 10000, 12000, 14500]}, discount_rate: 0.08}
+  outputs: {npv: ""}
+  expected: {npv: 1922.0615549323657}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, discount_rate: 1/yr, npv: USD}
+  source: {type: published_example, ref: "Microsoft Excel NPV function, example 2"}
+  hand_calculation: An int64 array gives the float answer, 1,922.06 USD.
+
+- id: npv-fdas-annual-excel-example-2
+  function: worldenergydata.fdas.api:EconomicsQuery.npv
+  call: worldenergydata.fdas.api:EconomicsQuery.npv
+  kwargs: {cashflows: [-40000.0, 8000.0, 9200.0, 10000.0, 12000.0, 14500.0, -9000.0], discount_rate: 0.08, period: annual}
+  outputs: {npv: ""}
+  expected: {npv: -3749.4650870155756}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate: 1/yr, period: "-", npv: USD}
+  source: {type: published_example, ref: "Microsoft Excel NPV function, example 2 with a -9,000 loss in year 6: (3,749.47)"}
+  hand_calculation: 1,922.06 - 9,000/1.08^6 = 1,922.06 - 5,671.53 = -3,749.47 USD.
+
+- id: npv-fdas-monthly-rate-conversion
+  function: worldenergydata.fdas.api:EconomicsQuery.npv
+  call: worldenergydata.fdas.api:EconomicsQuery.npv
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: 0.12682503013196977, period: monthly}
+  outputs: {npv: ""}
+  expected: {npv: 174.44319669688753}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate: 1/yr, period: "-", npv: USD}
+  source: {type: hand_calculation, ref: "effective annual rate 1.01^12 - 1 is 1 % a month"}
+  hand_calculation: >-
+    (1.12682503)^(1/12) - 1 = 0.01; NPV = -1,000 + 300/1.01 + 400/1.01^2 + 500/1.01^3
+    = -1,000 + 297.03 + 392.12 + 485.30 = 174.44 USD.
+
+- id: npv-fdas-nan-rate-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.npv
+  call: worldenergydata.fdas.api:EconomicsQuery.npv
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: {nan: true}, period: annual}
+  expected: {error: FinancialCalculationError}
+  units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: invalid inputs raise FinancialCalculationError"}
+  hand_calculation: A NaN rate is not finite.
+
+- id: npv-fdas-nan-cashflow-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.npv
+  call: worldenergydata.fdas.api:EconomicsQuery.npv
+  kwargs: {cashflows: [-1000.0, {nan: true}, 400.0, 500.0], discount_rate: 0.1, period: annual}
+  expected: {error: FinancialCalculationError}
+  units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: a missing cashflow is refused"}
+  hand_calculation: A NaN month is missing, not zero.
+
+- id: npv-fdas-rate-minus-one-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.npv
+  call: worldenergydata.fdas.api:EconomicsQuery.npv
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: -1.0, period: annual}
+  expected: {error: FinancialCalculationError}
+  units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: invalid inputs raise FinancialCalculationError"}
+  hand_calculation: >-
+    At -100 % the discount factor 1/(1 + r)^t is undefined, so the rate is
+    invalid and must raise the documented FinancialCalculationError (the
+    docstring also lists -1.0 as allowed).
+
+- id: npv-dcf-schedule-excel-example-2
+  function: worldenergydata.economics.dcf:calculate_npv
+  call: worldenergydata.economics.dcf:calculate_npv
+  kwargs:
+    schedule:
+      new: "worldenergydata.economics.dcf:CashFlowSchedule"
+      kwargs:
+        years: [0, 1, 2, 3, 4, 5]
+        capex: [40000.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        revenue: [0.0, 8000.0, 9200.0, 10000.0, 12000.0, 14500.0]
+        opex: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        carbon_cost: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    discount_rate: 0.08
+  outputs: {npv: npv}
+  expected: {npv: 1922.0615549323657}
+  tolerance: {rel: 1.0e-9}
+  units: {schedule: USD, discount_rate: 1/yr, npv: USD}
+  source: {type: published_example, ref: "Microsoft Excel NPV function, example 2"}
+  hand_calculation: Net flows revenue - capex = -40,000, 8,000, 9,200, 10,000, 12,000, 14,500; NPV = 1,922.06 USD.
+
+- id: npv-mid-year-single-flow
+  function: worldenergydata.economics.field_valuation:mid_year_npv
+  call: worldenergydata.economics.field_valuation:mid_year_npv
+  kwargs: {cash_flow: [100.0], rate: 0.1}
+  outputs: {npv: ""}
+  expected: {npv: 95.34625892455922}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flow: USD, rate: 1/yr, npv: USD}
+  source: {type: hand_calculation, ref: "mid-year convention: flow i at time i + 0.5"}
+  hand_calculation: 100 / 1.1^0.5 = 100 / 1.0488088 = 95.346259 USD.
+
+- id: npv-mid-year-stream
+  function: worldenergydata.economics.field_valuation:mid_year_npv
+  call: worldenergydata.economics.field_valuation:mid_year_npv
+  kwargs: {cash_flow: {int_array: [-100, 60, 60]}, rate: 0.1}
+  outputs: {npv: ""}
+  expected: {npv: 3.9399280547338407}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flow: USD, rate: 1/yr, npv: USD}
+  source: {type: hand_calculation, ref: "mid-year convention: flow i at time i + 0.5"}
+  hand_calculation: (-100 + 60/1.1 + 60/1.21) / 1.1^0.5 = (-100 + 54.5455 + 49.5868) / 1.0488088 = 3.939928 USD (int64 flows).
+
+- id: npv-mid-year-nan-rate-refused
+  function: worldenergydata.economics.field_valuation:mid_year_npv
+  call: worldenergydata.economics.field_valuation:mid_year_npv
+  kwargs: {cash_flow: [-100.0, 60.0, 60.0], rate: {nan: true}}
+  expected: {error: ValueError}
+  units: {cash_flow: USD, rate: 1/yr}
+  source: {type: hand_calculation, ref: "module convention: field_valuation refuses missing inputs (_require)"}
+  hand_calculation: A NaN rate is missing; every other field_valuation function refuses NaN with ValueError.
+
+- id: npv-mid-year-nan-cash-flow-refused
+  function: worldenergydata.economics.field_valuation:mid_year_npv
+  call: worldenergydata.economics.field_valuation:mid_year_npv
+  kwargs: {cash_flow: [-100.0, {nan: true}, 60.0], rate: 0.1}
+  expected: {error: ValueError}
+  units: {cash_flow: USD, rate: 1/yr}
+  source: {type: hand_calculation, ref: "module convention: field_valuation refuses missing years (_require_finite_array)"}
+  hand_calculation: A missing year is not a number; the module refuses it elsewhere ("A missing year must not be taxed as a zero").
+
+# ===========================================================================
+# IRR: common.finance, fdas.api.EconomicsQuery, economics.field_valuation
+# ===========================================================================
+- id: irr-numpy-financial-example-1
+  function: worldenergydata.common.finance:internal_rate_of_return
+  call: worldenergydata.common.finance:internal_rate_of_return
+  kwargs: {cash_flows: [-100.0, 39.0, 59.0, 55.0, 20.0]}
+  outputs: {irr: ""}
+  expected: {irr: 0.2809484211599612}
+  tolerance: {rel: 1.0e-8}
+  units: {cash_flows: USD, irr: 1/period}
+  source: {type: published_example, ref: "NumPy Financial irr docstring example: 0.28095"}
+  hand_calculation: Root of -100 + 39/(1+r) + 59/(1+r)^2 + 55/(1+r)^3 + 20/(1+r)^4 = 0 by Newton iteration, r = 0.28094842.
+
+- id: irr-numpy-financial-negative-rate
+  function: worldenergydata.common.finance:internal_rate_of_return
+  call: worldenergydata.common.finance:internal_rate_of_return
+  kwargs: {cash_flows: [-100.0, 0.0, 0.0, 74.0]}
+  outputs: {irr: ""}
+  expected: {irr: -0.09549583034897255}
+  tolerance: {rel: 1.0e-8}
+  units: {cash_flows: USD, irr: 1/period}
+  source: {type: published_example, ref: "NumPy Financial irr docstring example: -0.0955"}
+  hand_calculation: (1 + r)^3 = 100/74, r = 1.3513514^(1/3) - 1 = -0.0954958.
+
+- id: irr-two-nonnegative-rates-refused
+  function: worldenergydata.common.finance:internal_rate_of_return
+  call: worldenergydata.common.finance:internal_rate_of_return
+  kwargs: {cash_flows: [-5.0, 10.5, 1.0, -8.0, 1.0]}
+  expected: {error: ValueError}
+  units: {cash_flows: USD}
+  source: {type: hand_calculation, ref: "documented contract: several rates with more than one at or above zero have no unique answer"}
+  hand_calculation: >-
+    The NPV is zero at r = -0.8702, 0.0886 and 0.7096 (roots of the polynomial in
+    1/(1 + r)); two are at or above zero, so the documented rule refuses the stream.
+    NumPy Financial returns 0.0886, the rate nearest zero.
+
+- id: irr-excel-four-years
+  function: worldenergydata.fdas.api:EconomicsQuery.irr
+  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  kwargs: {cashflows: [-70000.0, 12000.0, 15000.0, 18000.0, 21000.0], period: annual}
+  outputs: {irr: "0"}
+  expected: {irr: -0.02124484827341103}
+  tolerance: {rel: 1.0e-8}
+  units: {cashflows: USD, period: "-", irr: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel IRR function example, after four years: -2.1 %"}
+  hand_calculation: Root of -70,000 + 12,000 v + 15,000 v^2 + 18,000 v^3 + 21,000 v^4 = 0, v = 1/(1+r); r = -0.0212448.
+
+- id: irr-excel-five-years
+  function: worldenergydata.fdas.api:EconomicsQuery.irr
+  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  kwargs: {cashflows: [-70000.0, 12000.0, 15000.0, 18000.0, 21000.0, 26000.0], period: annual}
+  outputs: {irr: "0", irr_annual: "1"}
+  expected: {irr: 0.08663094803653161, irr_annual: 0.08663094803653161}
+  tolerance: {rel: 1.0e-8}
+  units: {cashflows: USD, period: "-", irr: 1/yr, irr_annual: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel IRR function example, after five years: 8.7 %"}
+  hand_calculation: Root with the year-5 inflow of 26,000 added, r = 0.0866309; annual cashflows are not compounded again.
+
+- id: irr-excel-two-years
+  function: worldenergydata.fdas.api:EconomicsQuery.irr
+  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  kwargs: {cashflows: [-70000.0, 12000.0, 15000.0], period: annual}
+  outputs: {irr: "0"}
+  expected: {irr: -0.4435069413347405}
+  tolerance: {rel: 1.0e-8}
+  units: {cashflows: USD, period: "-", irr: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel IRR function example, after two years: -44.4 %"}
+  hand_calculation: 15,000 v^2 + 12,000 v - 70,000 = 0 gives v = 1.79698, r = 1/v - 1 = -0.443507.
+
+- id: irr-fdas-monthly-annualised
+  function: worldenergydata.fdas.api:EconomicsQuery.irr
+  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  kwargs: {cashflows: [-100.0, 39.0, 59.0, 55.0, 20.0], period: monthly}
+  outputs: {irr_monthly: "0", irr_annual: "1"}
+  expected: {irr_monthly: 0.2809484211599612, irr_annual: 18.515501355949915}
+  tolerance: {rel: 1.0e-8}
+  units: {cashflows: USD, period: "-", irr_monthly: 1/month, irr_annual: 1/yr}
+  source: {type: published_example, ref: "NumPy Financial irr docstring example: 0.28095 per period"}
+  hand_calculation: Monthly rate 0.28094842; annual (1.28094842)^12 - 1 = 18.515501.
+
+- id: irr-mid-year-brentq
+  function: worldenergydata.economics.field_valuation:internal_rate_of_return
+  call: worldenergydata.economics.field_valuation:internal_rate_of_return
+  kwargs: {cash_flow: [-100.0, 39.0, 59.0, 55.0, 20.0]}
+  outputs: {irr: ""}
+  expected: {irr: 0.2809484211599612}
+  tolerance: {abs: 1.0e-10}
+  units: {cash_flow: USD, irr: 1/yr}
+  source: {type: published_example, ref: "NumPy Financial irr docstring example: 0.28095"}
+  hand_calculation: Shifting every flow half a year multiplies the NPV by (1+r)^-0.5 and leaves its root unchanged, r = 0.28094842.
+
+- id: irr-numpy-int64-cash-flows
+  function: worldenergydata.common.finance:internal_rate_of_return
+  call: worldenergydata.common.finance:internal_rate_of_return
+  kwargs: {cash_flows: {int_array: [-100, 39, 59, 55, 20]}}
+  outputs: {irr: ""}
+  expected: {irr: 0.2809484211599612}
+  tolerance: {rel: 1.0e-8}
+  units: {cash_flows: USD, irr: 1/period}
+  source: {type: published_example, ref: "NumPy Financial irr docstring example: 0.28095"}
+  hand_calculation: int64 cash flows give the float root, 0.28094842.
+
+- id: irr-fdas-nan-cashflow-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.irr
+  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  kwargs: {cashflows: [-100.0, {nan: true}, 59.0, 55.0, 20.0], period: annual}
+  expected: {error: FinancialCalculationError}
+  units: {cashflows: USD, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: IRR failure raises FinancialCalculationError"}
+  hand_calculation: A NaN flow is missing; no rate can be computed.
+
+# ===========================================================================
+# MIRR: fdas.core.financial.excel_like_mirr, fdas.api, economics.dcf
+# ===========================================================================
+- id: mirr-excel-five-years
+  function: worldenergydata.fdas.core.financial:excel_like_mirr
+  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  kwargs: {cashflows: {array: [-120000.0, 39000.0, 30000.0, 21000.0, 37000.0, 46000.0]},
+           discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
+  outputs: {mirr: "0"}
+  expected: {mirr: 0.1260941303659051}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate_annual: 1/yr, reinvestment_rate_annual: 1/yr, period: "-", mirr: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel MIRR function example, five years: 13 %"}
+  hand_calculation: >-
+    FV+ at 12 % = 39,000 x 1.12^4 + 30,000 x 1.12^3 + 21,000 x 1.12^2 + 37,000 x 1.12 + 46,000
+    = 61,368.46 + 42,147.84 + 26,342.40 + 41,440 + 46,000 = 217,298.70; PV- = 120,000;
+    MIRR = (217,298.70/120,000)^(1/5) - 1 = 0.126094.
+
+- id: mirr-excel-three-years
+  function: worldenergydata.fdas.core.financial:excel_like_mirr
+  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  kwargs: {cashflows: {array: [-120000.0, 39000.0, 30000.0, 21000.0]},
+           discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
+  outputs: {mirr: "0"}
+  expected: {mirr: -0.048044655249980806}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate_annual: 1/yr, reinvestment_rate_annual: 1/yr, period: "-", mirr: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel MIRR function example, three years: -5 %"}
+  hand_calculation: FV+ = 39,000 x 1.2544 + 30,000 x 1.12 + 21,000 = 103,521.6; MIRR = (103,521.6/120,000)^(1/3) - 1 = -0.0480447.
+
+- id: mirr-numpy-financial-two-outflows
+  function: worldenergydata.fdas.core.financial:excel_like_mirr
+  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  kwargs: {cashflows: {array: [-100.0, 50.0, -60.0, 70.0]},
+           discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
+  outputs: {mirr: "0"}
+  expected: {mirr: -0.03909366594356467}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate_annual: 1/yr, reinvestment_rate_annual: 1/yr, period: "-", mirr: 1/yr}
+  source: {type: published_example, ref: "NumPy Financial mirr docstring example: -0.03909366594356467 (read from a summary of the source; matched by the hand calculation)"}
+  hand_calculation: >-
+    FV+ = 50 x 1.12^2 + 70 = 132.72; PV- = 100 + 60/1.1^2 = 149.5868;
+    MIRR = (132.72/149.5868)^(1/3) - 1 = -0.0390937.
+
+- id: mirr-fdas-monthly-annualised
+  function: worldenergydata.fdas.api:EconomicsQuery.mirr
+  call: worldenergydata.fdas.api:EconomicsQuery.mirr
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: 0.12682503013196977}
+  outputs: {mirr_monthly: "0", mirr_annual: "1"}
+  expected: {mirr_monthly: 0.06561104332388545, mirr_annual: 1.143801405226268}
+  tolerance: {rel: 1.0e-9}
+  units: {cashflows: USD, discount_rate: 1/yr, mirr_monthly: 1/month, mirr_annual: 1/yr}
+  source: {type: hand_calculation, ref: "MIRR definition (FV+/PV-)^(1/n) - 1 at 1 % a month"}
+  hand_calculation: >-
+    Monthly rate 1 %; FV+ = 300 x 1.01^2 + 400 x 1.01 + 500 = 1,210.03; PV- = 1,000;
+    monthly MIRR = 1.21003^(1/3) - 1 = 0.0656110; annual 1.0656110^12 - 1 = 1.143801.
+
+- id: mirr-dcf-schedule-excel-five-years
+  function: worldenergydata.economics.dcf:calculate_mirr
+  call: worldenergydata.economics.dcf:calculate_mirr
+  kwargs:
+    schedule:
+      new: "worldenergydata.economics.dcf:CashFlowSchedule"
+      kwargs:
+        years: [0, 1, 2, 3, 4, 5]
+        capex: [120000.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        revenue: [0.0, 39000.0, 30000.0, 21000.0, 37000.0, 46000.0]
+        opex: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        carbon_cost: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    finance_rate: 0.1
+    reinvestment_rate: 0.12
+  outputs: {mirr: mirr}
+  expected: {mirr: 0.1260941303659051}
+  tolerance: {rel: 1.0e-9}
+  units: {schedule: USD, finance_rate: 1/yr, reinvestment_rate: 1/yr, mirr: 1/yr}
+  source: {type: published_example, ref: "Microsoft Excel MIRR function example, five years: 13 %"}
+  hand_calculation: Same flows as mirr-excel-five-years; MIRR = 0.126094.
+
+- id: mirr-dcf-nan-finance-rate-refused
+  function: worldenergydata.economics.dcf:calculate_mirr
+  call: worldenergydata.economics.dcf:calculate_mirr
+  kwargs:
+    schedule:
+      new: "worldenergydata.economics.dcf:CashFlowSchedule"
+      kwargs:
+        years: [0, 1, 2]
+        capex: [100.0, 0.0, 0.0]
+        revenue: [0.0, 60.0, 60.0]
+        opex: [0.0, 0.0, 0.0]
+        carbon_cost: [0.0, 0.0, 0.0]
+    finance_rate: {nan: true}
+    reinvestment_rate: 0.1
+  expected: {error: ValueError}
+  units: {schedule: USD, finance_rate: 1/yr, reinvestment_rate: 1/yr}
+  source: {type: hand_calculation, ref: "module convention: dcf refuses missing amounts (_require_finite_values) and calculate_npv refuses a rate it cannot use"}
+  hand_calculation: >-
+    A NaN finance rate is missing; the MIRR must be refused. With the only
+    outflow at t = 0 the NaN never enters the sum (NaN^0 = 1), so a finite
+    MIRR comes back as if the rate had been given.
+
+# ===========================================================================
+# Payback: fdas.api.EconomicsQuery and common.finance.payback_point
+# Rule (module docstring, PRO-142): the first period at which the cumulative
+# cash flow, having been below zero, is back at zero or above.
+# ===========================================================================
+- id: payback-fdas-annual
+  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], period: annual}
+  outputs: {periods: "0", years: "1"}
+  expected: {periods: 3, years: 3.0}
+  tolerance: {abs: 0.0}
+  units: {cashflows: USD, period: "-", periods: period, years: yr}
+  source: {type: hand_calculation, ref: "payback rule of the module docstring"}
+  hand_calculation: Cumulative -1,000, -700, -300, +200; first at or above zero at period 3 = 3 years.
+
+- id: payback-fdas-monthly-years
+  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], period: monthly}
+  outputs: {periods: "0", years: "1"}
+  expected: {periods: 3, years: 0.25}
+  tolerance: {abs: 1.0e-12}
+  units: {cashflows: USD, period: "-", periods: period, years: yr}
+  source: {type: hand_calculation, ref: "payback rule of the module docstring"}
+  hand_calculation: Payback at month 3 = 3/12 = 0.25 years.
+
+- id: payback-not-reached
+  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  kwargs: {cashflows: [-1000.0, 300.0, 400.0], period: annual}
+  outputs: {periods: "0", years: "1"}
+  expected: {periods: 3, years: .inf}
+  units: {cashflows: USD, period: "-", periods: period, years: yr}
+  source: {type: hand_calculation, ref: "documented contract: (len(cashflows), inf) when never reached"}
+  hand_calculation: Cumulative -1,000, -700, -300 never recovers; documented result (3, inf).
+
+- id: payback-no-investment-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  kwargs: {cashflows: [100.0, 200.0], period: annual}
+  expected: {error: PaybackNotApplicable}
+  units: {cashflows: USD, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: nothing to pay back raises PaybackNotApplicable"}
+  hand_calculation: The cumulative is never below zero; payback does not apply (it is not 0).
+
+- id: payback-exact-zero-counts-int64
+  function: worldenergydata.common.finance:payback_point
+  call: worldenergydata.common.finance:payback_point
+  kwargs: {cash_flows: {int_array: [-100, 50, 50]}}
+  outputs: {status: "0", position: "1", again: "2"}
+  expected: {status: reached, position: 2, again: null}
+  units: {cash_flows: USD, status: "-", position: period, again: period}
+  source: {type: hand_calculation, ref: "payback rule: back at zero or above"}
+  hand_calculation: Cumulative -100, -50, 0; zero counts as recovered, so payback at position 2 (int64 flows).
+
+- id: payback-falls-below-again
+  function: worldenergydata.common.finance:payback_point
+  call: worldenergydata.common.finance:payback_point
+  kwargs: {cash_flows: [-100.0, 150.0, -100.0]}
+  outputs: {status: "0", position: "1", again: "2"}
+  expected: {status: reached, position: 1, again: 2}
+  units: {cash_flows: USD, status: "-", position: period, again: period}
+  source: {type: hand_calculation, ref: "payback rule; again = first later position below zero"}
+  hand_calculation: Cumulative -100, +50, -50; payback at 1, below zero again at 2 (an abandonment cost).
+
+- id: payback-nan-refused
+  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  kwargs: {cashflows: [-100.0, {nan: true}, 200.0], period: annual}
+  expected: {error: FinancialCalculationError}
+  units: {cashflows: USD, period: "-"}
+  source: {type: hand_calculation, ref: "documented contract: a missing cashflow is refused"}
+  hand_calculation: A NaN period is missing; cumulative sums would carry NaN.
+
+# ===========================================================================
+# Cost escalation: worldenergydata.cost.escalation.CostEscalator and the
+# cost_escalation_factor MCP tool (public BLS PPI blend)
+# ===========================================================================
+- id: escalation-held-ppi-2015-2020
+  function: worldenergydata.cost.escalation:CostEscalator.factor
+  adapter: escalation_held_ppi
+  inputs: {base_year: 2015, target_year: 2020}
+  expected: {factor: 0.9225088609222154}
+  tolerance: {rel: 1.0e-6}
+  units: {base_year: yr, target_year: yr, factor: "-"}
+  source:
+    type: regulator
+    ref: >-
+      FRED annual averages (BLS PPI): PCU333132333132 267.917 (2015), 269.542 (2020);
+      PCU213111213111 374.217 (2015), 313.950 (2020). 2020 values also confirmed on
+      data.bls.gov from the monthly prints; 2015 from FRED only.
+    assumed: true
+  hand_calculation: >-
+    Documented 50:50 endpoint-ratio blend: 0.5 x 269.5417/267.9167 + 0.5 x 313.95/374.2167
+    = 0.5 x 1.0060653 + 0.5 x 0.8389525 = 0.9225089. FRED's 3-decimal values give
+    0.9225085 (within 4e-7).
+
+- id: escalation-same-year-is-one
+  function: worldenergydata.cost.escalation:CostEscalator.factor
+  adapter: escalation_held_ppi
+  inputs: {base_year: 2020, target_year: 2020}
+  expected: {factor: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {base_year: yr, target_year: yr, factor: "-"}
+  source: {type: hand_calculation, ref: "an index ratio of a year to itself"}
+  hand_calculation: 0.5 x 1 + 0.5 x 1 = 1.
+
+- id: escalation-numpy-int64-years
+  function: worldenergydata.cost.escalation:CostEscalator.factor
+  adapter: escalation_held_ppi
+  inputs: {base_year: 2015, target_year: 2020, numpy_years: true}
+  expected: {factor: 0.9225088609222154}
+  tolerance: {rel: 1.0e-6}
+  units: {base_year: yr, target_year: yr, numpy_years: "-", factor: "-"}
+  source:
+    type: regulator
+    ref: "FRED annual averages (BLS PPI), as in escalation-held-ppi-2015-2020"
+    assumed: true
+  hand_calculation: numpy.int64 years give the same factor as Python ints, 0.9225089.
+
+- id: escalation-year-out-of-range-refused
+  function: worldenergydata.cost.escalation:CostEscalator.factor
+  adapter: escalation_held_ppi
+  inputs: {base_year: 1969, target_year: 2020}
+  expected: {error: ValueError}
+  units: {base_year: yr, target_year: yr}
+  source: {type: hand_calculation, ref: "documented contract: years must lie in 1970-2040"}
+  hand_calculation: 1969 is outside the documented range.
+
+- id: escalation-mcp-round-trip-is-one
+  function: worldenergydata.cost.escalation_mcp:mcp_tool
+  adapter: escalation_mcp_round_trip
+  inputs: {amount_usd: 1000000.0, base_year: 2015, target_year: 2020}
+  expected: {round_trip_factor: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {amount_usd: USD, base_year: yr, target_year: yr, round_trip_factor: "-"}
+  source: {type: hand_calculation, ref: "documented reciprocity: factor = F(base, 2026) / F(target, 2026)"}
+  hand_calculation: (F(2015)/F(2020)) x (F(2020)/F(2015)) = 1.
+
+- id: escalation-mcp-year-outside-coverage-refused
+  function: worldenergydata.cost.escalation_mcp:mcp_tool
+  call: worldenergydata.cost.escalation_mcp:mcp_tool
+  kwargs: {payload: {amount_usd: 1000.0, base_year: 1997, target_year: 2020}}
+  expected: {error: ValueError}
+  units: {payload: "-"}
+  source: {type: hand_calculation, ref: "documented contract: years outside the held PPI coverage 1998-2026 are refused, never extrapolated"}
+  hand_calculation: 1997 is before the held coverage; McpInputError (a ValueError) is expected.
+
+- id: escalation-mcp-nan-amount-refused
+  function: worldenergydata.cost.escalation_mcp:mcp_tool
+  call: worldenergydata.cost.escalation_mcp:mcp_tool
+  kwargs: {payload: {amount_usd: {nan: true}, base_year: 2015, target_year: 2020}}
+  expected: {error: ValueError}
+  units: {payload: "-"}
+  source: {type: hand_calculation, ref: "documented contract: amount_usd must be finite"}
+  hand_calculation: NaN is not finite; McpInputError (a ValueError) is expected.
