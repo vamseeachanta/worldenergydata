@@ -26,8 +26,13 @@ def aggregate_lifecycle(
     A well whose field key is missing or blank belongs to no field. It is left
     out of every field and counted in ``attrs["wells_without_field_key"]``
     with a warning (#2511), so a blank key does not become a field of its own.
+
+    Only a frame with no rows returns early. ``DataFrame.empty`` is also true
+    for rows with no columns, and those rows have no key, so they must be
+    counted. Categorical keys group with ``observed=True``: a category whose
+    only rows were left out must not come back as an empty field.
     """
-    if lifecycle.empty:
+    if len(lifecycle.index) == 0:
         return _with_left_out(empty_frame.copy(), 0)
     frame = lifecycle.copy()
     ensure_columns(frame, input_columns)
@@ -48,10 +53,10 @@ def aggregate_lifecycle(
             " / ".join(keys),
         )
     working = working.loc[~keyless].copy()
-    if working.empty:
+    if len(working.index) == 0:
         return _with_left_out(empty_frame.copy(), left_out)
     _add_lifecycle_aggregation_columns(working)
-    grouped = working.groupby(keys, sort=True, dropna=True)
+    grouped = working.groupby(keys, sort=True, dropna=True, observed=True)
     counts = grouped.size()
     result = pd.DataFrame(index=counts.index)
     result["well_count"] = counts

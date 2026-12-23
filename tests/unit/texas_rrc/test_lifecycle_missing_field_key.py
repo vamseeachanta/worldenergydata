@@ -102,3 +102,90 @@ def test_count_reaches_the_field_metrics_table(caplog):
     assert metrics["well_count"].sum() == 1
     assert metrics.attrs["wells_without_field_key"] == 1
     assert "1 of 2 wells" in caplog.text
+
+
+# --- After-merge read of #2630 -------------------------------------------
+
+
+@pytest.mark.parametrize("blank", ["", "  ", None, np.nan])
+def test_blank_categorical_key_does_not_become_a_field(blank):
+    """A filtered-out category must not come back as an empty field.
+
+    groupby on a categorical key defaults to ``observed=False`` in pandas 2.x,
+    which keeps every category, used or not.
+    """
+    lifecycle = pd.DataFrame(
+        [_well("08", "00010001"), _well("08", "x", "42001000020000")]
+    )
+    lifecycle["field_number"] = pd.Categorical(["00010001", blank])
+
+    out = _aggregate_lifecycle(lifecycle)
+
+    assert out[["field_number", "well_count"]].values.tolist() == [["00010001", 1]]
+    assert out.attrs["wells_without_field_key"] == 1
+
+
+def test_categorical_district_and_field_keep_only_observed_pairs():
+    lifecycle = pd.DataFrame(
+        [
+            _well("08", "00010001"),
+            _well("7C", "00020002", "42001000020000"),
+            _well("08", "", "42001000030000"),
+        ]
+    )
+    lifecycle["district"] = pd.Categorical(lifecycle["district"])
+    lifecycle["field_number"] = pd.Categorical(lifecycle["field_number"])
+
+    out = _aggregate_lifecycle(lifecycle)
+
+    # 2 observed (district, field) pairs, not the 2 x 3 = 6 category product.
+    assert out[["district", "field_number", "well_count"]].values.tolist() == [
+        ["08", "00010001", 1],
+        ["7C", "00020002", 1],
+    ]
+    assert out.attrs["wells_without_field_key"] == 1
+
+
+def test_rows_without_columns_are_counted(caplog):
+    lifecycle = pd.DataFrame([{}, {}])
+    assert lifecycle.shape == (2, 0)
+
+    with caplog.at_level("WARNING"):
+        out = _aggregate_lifecycle(lifecycle)
+
+    # 0 assigned + 2 left out = 2 input rows.
+    assert out.empty
+    assert out.attrs["wells_without_field_key"] == 2
+    assert "2 of 2 wells" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "lifecycle", [pd.DataFrame(), pd.DataFrame(columns=["district", "field_number"])]
+)
+def test_zero_rows_count_zero_without_warning(lifecycle, caplog):
+    with caplog.at_level("WARNING"):
+        out = _aggregate_lifecycle(lifecycle)
+
+    assert out.empty
+    assert out.attrs["wells_without_field_key"] == 0
+    assert "wells have no" not in caplog.text
+
+
+def test_blank_categorical_key_does_not_reach_the_metrics_table():
+    lifecycle = pd.DataFrame(
+        [_well("08", "00010001"), _well("08", "x", "42001000020000")]
+    )
+    lifecycle["field_number"] = pd.Categorical(["00010001", ""])
+    inputs = FieldDevelopmentInputs(
+        lifecycle=lifecycle,
+        production=pd.DataFrame(),
+        lifecycle_quality={"row_count": 2},
+        production_quality={"metric_gaps": []},
+        source_gaps=(),
+    )
+
+    metrics = build_field_development_metrics(inputs)
+
+    assert len(metrics) == 1
+    assert metrics["well_count"].tolist() == [1]
+    assert metrics.attrs["wells_without_field_key"] == 1
