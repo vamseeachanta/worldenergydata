@@ -141,6 +141,18 @@ class DeclineAnalysis:
                 curve = self._forecaster.fit_decline_curve(
                     pd.Series(rates_low), best_model
                 )
+                # The forecaster swaps in a fixed exponential (D = 0.1,
+                # R^2 = 0, RMSE = inf) when the optimiser fails; that is a
+                # failed refit, not a no-overlap reading.
+                if curve.model_type != best_model:
+                    raise ValueError(
+                        f"refit returned {curve.model_type}, not {best_model}"
+                    )
+                if not (np.isfinite(curve.rmse) and np.isfinite(curve.r_squared)):
+                    raise ValueError(
+                        f"refit diagnostics not finite (R^2={curve.r_squared}, "
+                        f"RMSE={curve.rmse})"
+                    )
                 predicted = curve.predict(list(range(len(rates_low))))
                 n_params = self._count_params(best_model)
                 low_bound_fit = ModelFit(
@@ -151,7 +163,9 @@ class DeclineAnalysis:
                     predicted=predicted,
                 )
             except Exception as e:  # noqa: BLE001 - reported, not faked
-                logger.warning("Failed to fit lower-bound rates: %s", e)
+                logger.warning(
+                    "Lower-bound refit unavailable for %s: %s", ts.field_name, e
+                )
 
         return ModelComparison(
             field_name=ts.field_name,

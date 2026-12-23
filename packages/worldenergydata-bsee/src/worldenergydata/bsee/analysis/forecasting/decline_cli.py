@@ -141,6 +141,10 @@ def main(argv=None):
             f"D={comparison.low_bound_fit.curve.decline_rate:.4f} vs "
             f"D={comparison.best_fit.curve.decline_rate:.4f} at the upper bound"
         )
+    elif ts.ambiguous_periods:
+        summary_lines.append(
+            f"No-overlap reading ({comparison.best_model}): refit unavailable"
+        )
     for line in summary_lines:
         print(line)
         logger.info(line)
