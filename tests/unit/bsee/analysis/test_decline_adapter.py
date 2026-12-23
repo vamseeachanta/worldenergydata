@@ -532,3 +532,76 @@ def test_fitted_curve_is_not_bounded_by_the_upper_rates(adapter):
     assert fit.curve.decline_rate == pytest.approx(0.12776, abs=1e-5)
     assert fit.predicted[3] == pytest.approx(1390.38, abs=0.01)
     assert fit.predicted[3] < ts.rates[3]
+
+
+def _mixed_formats(df):
+    """Second completion of each month written as YYYYMM, first as YYYY-MM-DD."""
+    df = df.copy()
+    df["PRODUCTION_DATE"] = df["PRODUCTION_DATE"].astype(object)
+    df.loc[1::2, "PRODUCTION_DATE"] = [str(202000 + m) for m in range(1, 7)]
+    return df
+
+
+def test_one_month_in_two_formats_is_one_point(adapter):
+    """c126 round 6: grouping used the source text, so "2020-02-01" and
+    "202002" were two points of 1,000 bbl/d each (12 points, zero ambiguous).
+    One month is one point: Feb is (29,000 + 29,000)/29 = 2,000 bbl/d."""
+    ts = adapter.extract_field_production(
+        _mixed_formats(_two_completion_rows(_full_months)), "X"
+    )
+    assert ts.n_original == 6
+    np.testing.assert_allclose(ts.rates, 2000.0)
+    np.testing.assert_allclose(ts.rates_low, 2000.0)
+    assert ts.ambiguous_periods == 0
+
+
+def test_two_short_runs_in_two_formats_clear_the_cutoff(adapter):
+    """c126 round 6: split by format, each 3-day row was below the 5-day
+    cutoff and all 12 points were dropped. Together 3 + 3 = 6 days can clear
+    it: six months at 6,000/3 = 2,000 to 6,000/6 = 1,000 bbl/d."""
+    df = _mixed_formats(_two_completion_rows(lambda m: [(3, 3000.0)] * 2))
+    ts = adapter.extract_field_production(df, "X")
+    assert ts.n_after_filter == 6
+    np.testing.assert_allclose(ts.rates, 2000.0)
+    np.testing.assert_allclose(ts.rates_low, 1000.0)
+    assert ts.ambiguous_periods == 6
+
+
+def test_months_are_validated_without_a_days_column(adapter):
+    """c126 round 6: with no DAYS_ON_PROD, "2020/01".."2020/03" became three
+    accepted points."""
+    df = pd.DataFrame(
+        {
+            "PRODUCTION_DATE": ["2020/01", "2020/02", "2020/03"],
+            "MON_O_PROD_VOL": [3000.0, 2000.0, 1000.0],
+            "BOEM_FIELD": "X",
+        }
+    )
+    with pytest.raises(ValueError, match="not recognized months"):
+        adapter.extract_field_production(df, "X")
+
+
+@pytest.mark.parametrize("with_days", [True, False], ids=["days", "no-days"])
+def test_missing_month_on_a_producing_row_raises(adapter, with_days):
+    """c126 round 6: groupby dropped a producing row with no month, losing
+    its volume silently."""
+    df = _two_completion_rows(_full_months)
+    df["PRODUCTION_DATE"] = np.repeat(np.arange(202001, 202007, dtype=float), 2)
+    df.loc[3, "PRODUCTION_DATE"] = np.nan
+    if not with_days:
+        df = df.drop(columns="DAYS_ON_PROD")
+    with pytest.raises(ValueError, match="no PRODUCTION_DATE"):
+        adapter.extract_field_production(df, "X")
+
+
+def test_missing_month_without_volume_is_ignored(adapter):
+    df = _two_completion_rows(_full_months)
+    df["PRODUCTION_DATE"] = np.repeat(np.arange(202001, 202007, dtype=float), 2)
+    df.loc[len(df)] = {
+        "PRODUCTION_DATE": np.nan,
+        "DAYS_ON_PROD": 0,
+        "MON_O_PROD_VOL": 0.0,
+        "BOEM_FIELD": "X",
+    }
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 2000.0)
