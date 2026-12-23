@@ -210,8 +210,11 @@ def _parse_numbers(series: pd.Series) -> Tuple[pd.Series, pd.Series, pd.Series]:
     return values, blank, unreadable
 
 
-def _is_finite_number(value: Any) -> bool:
-    """True for a finite real number; False for None, pd.NA, NaN or text."""
+def is_finite_number(value: Any) -> bool:
+    """True for a finite real number; False for None, pd.NA, NaN, inf or text.
+
+    Shared by the results check and the analyzer's summary totals.
+    """
     if value is None or isinstance(value, (str, bool)) or _is_blank(value):
         return False
     try:
@@ -242,8 +245,14 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     # is not production (issue #1873). Every volume must be present, readable
     # and not negative. A comparison with a missing value is missing, and
     # any() skips it, so missing and unreadable volumes are counted apart.
-    for col in production_volume_columns(df):
+    # Infinity is neither missing nor negative, so it is counted on its own.
+    # A table with no volume column at all holds no production.
+    volume_columns = production_volume_columns(df)
+    if not volume_columns:
+        errors.append("No production volume column")
+    for col in volume_columns:
         values, blank, unreadable = _parse_numbers(df[col])
+        infinite = np.isinf(values)
         if blank.any():
             errors.append(
                 f"Column '{col}' contains {int(blank.sum())} missing production values"
@@ -253,7 +262,12 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
                 f"Column '{col}' contains {int(unreadable.sum())} production "
                 "values that are not numbers"
             )
-        if values.lt(0).any():
+        if infinite.any():
+            errors.append(
+                f"Column '{col}' contains {int(infinite.sum())} production "
+                "values that are not finite"
+            )
+        if (values.lt(0) & ~infinite).any():
             errors.append(f"Column '{col}' contains negative production values")
 
     # Check date validity
@@ -286,11 +300,16 @@ def validate_drilling_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
             continue
         # "" and whitespace are blank, like None and NaN.
         days, _, unreadable = _parse_numbers(df[col])
+        infinite = np.isinf(days)
         if unreadable.any():
             errors.append(
                 f"{col} contains {int(unreadable.sum())} values that are not numbers"
             )
-        if days.lt(0).any():
+        if infinite.any():
+            errors.append(
+                f"{col} contains {int(infinite.sum())} values that are not finite"
+            )
+        if (days.lt(0) & ~infinite).any():
             errors.append(f"{col} contains negative values")
 
     # Check date consistency
@@ -432,27 +451,27 @@ class DataValidator:
 
         return is_valid, errors
 
-    def validate_results(self, results: Dict[str, Any]) -> bool:
-        """Return False when a development failed or has a non-finite NPV.
+    def result_warnings(self, results: Dict[str, Any]) -> List[str]:
+        """Record and return one warning per failed development or NPV that
+        is not a finite real number.
 
-        The analyzer logs a warning on False; the summary totals already
-        name developments without an NPV as not evaluated.
+        The analyzer puts these on ``AnalysisResult.warnings``; the summary
+        totals already name developments without an NPV as not evaluated.
         """
-        ok = True
+        warnings = []
         for name, result in results.items():
             if "error" in result:
-                self._validation_report["warnings"].append(
-                    f"Development {name} failed: {result['error']}"
-                )
-                ok = False
+                warnings.append(f"Development {name} failed: {result['error']}")
                 continue
             npv = (result.get("metrics") or {}).get("npv")
-            if not _is_finite_number(npv):
-                self._validation_report["warnings"].append(
-                    f"Development {name} has no finite NPV"
-                )
-                ok = False
-        return ok
+            if not is_finite_number(npv):
+                warnings.append(f"Development {name} has no finite NPV")
+        self._validation_report["warnings"].extend(warnings)
+        return warnings
+
+    def validate_results(self, results: Dict[str, Any]) -> bool:
+        """Return False when a development failed or has a non-finite NPV."""
+        return not self.result_warnings(results)
 
     def validate_financial_assumptions(
         self, assumptions: Dict[str, Any]

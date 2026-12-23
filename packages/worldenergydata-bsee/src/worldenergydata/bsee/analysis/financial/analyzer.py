@@ -13,19 +13,35 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-import numpy as np
 import pandas as pd
 
 from worldenergydata.common import get_logger
 
 # Import comprehensive report components as needed
 from ...reports.comprehensive.hierarchical_aggregator import CostStructure, PriceDeck
-from .cash_flow_calculator import CashFlowCalculator, FinancialParameters
-from .data_loader import SMEDataLoader
+from .cash_flow_calculator import (
+    CashFlowCalculator,
+    DevelopmentType,
+    FinancialParameters,
+)
+from .data_loader import SMEDataLoader, pick_column, well_column
 from .drilling_completion import DrillingCompletionProcessor
 from .lease_grouper import LeaseGrouper
 from .report_generator import ReportGenerator
-from .validators import DataValidator
+from .validators import (
+    PRODUCTION_VOLUME_COLUMNS,
+    DataValidator,
+    is_finite_number,
+    production_volume_columns,
+)
+
+# Oil volume columns of a long production table, in order of preference
+# (financial loader barrels, then BSEE OGOR monthly oil volume).
+OIL_VOLUME_COLUMNS = ("OIL_BBL", "MON_O_PROD_VOL")
+WELL_ID_COLUMNS = ["API_WELL_NUMBER", "API", "API12", "WELL_NAME", "WELL"]
+NO_DRILLING_WARNING = (
+    "No drilling and completion data: drilling and completion CAPEX not included"
+)
 
 logger = get_logger(__name__)
 
@@ -45,6 +61,9 @@ class AnalysisConfig:
     working_interest: float = 1.0
     net_revenue_interest: float = 0.875
     version: str = "V20"
+    # Optional drilling and completion workbook (monthly DRILL_DAYS and
+    # COMP_DAYS by well); without it no D&C CAPEX is included.
+    drilling_path: Optional[str] = None
 
     # Processing options
     use_cache: bool = True
@@ -140,6 +159,8 @@ class FinancialAnalyzer:
             - self.config.net_revenue_interest,  # Convert NRI to royalty
             wti_base_price=self.price_deck.oil_price,
         )
+        # The calculator prices, discounts and taxes with these parameters.
+        self.cash_flow_calculator.params = self.financial_params
 
     def run_analysis(self, output_path: Optional[str] = None) -> AnalysisResult:
         """
@@ -177,10 +198,27 @@ class FinancialAnalyzer:
                         "Drilling data validation failed: " + "; ".join(errors)
                     )
 
+            warnings = [] if drilling_data is not None else [NO_DRILLING_WARNING]
+
             # Process developments
             development_results = self.process_developments(
                 production_data, drilling_data
             )
+
+            # A run in which no development was calculated is a failure, not
+            # a success with an empty report (issue #1873).
+            if not development_results:
+                raise ValueError("No development to evaluate")
+            failed = {
+                name: res["error"]
+                for name, res in development_results.items()
+                if "error" in res
+            }
+            if len(failed) == len(development_results):
+                raise ValueError(
+                    "No development was evaluated: "
+                    + "; ".join(f"{name}: {error}" for name, error in failed.items())
+                )
 
             # Generate report
             if output_path is None:
@@ -194,9 +232,11 @@ class FinancialAnalyzer:
             # Calculate summary metrics
             metrics_summary = self._calculate_summary_metrics(development_results)
 
-            # Validate output
-            if not self.validator.validate_results(development_results):
-                logger.warning("Output validation detected potential issues")
+            # Validate output: failed developments and NPVs that are not
+            # finite numbers are reported as warnings on the result.
+            warnings.extend(self.validator.result_warnings(development_results))
+            for warning in warnings:
+                logger.warning(warning)
 
             execution_time = time.time() - start_time
             logger.info(
@@ -209,6 +249,7 @@ class FinancialAnalyzer:
                 development_results=development_results,
                 metrics_summary=metrics_summary,
                 execution_time=execution_time,
+                warnings=warnings,
             )
 
         except Exception as e:
@@ -228,19 +269,35 @@ class FinancialAnalyzer:
         """
         logger.info("Loading data from repository")
 
-        # Load production data
-        production_data = self.data_loader.load_production_data(
-            start_date=self.config.start_date, end_date=self.config.end_date
-        )
+        # The loader takes no dates; the analysis period is applied here.
+        production_data = self._within_period(self.data_loader.load_production_data())
 
-        # Load drilling and completion data
-        drilling_data = self.drilling_loader.load_drilling_data()
+        # Drilling and completion days come only from a configured workbook;
+        # None means no D&C CAPEX (warned on the result).
+        drilling_data = None
+        if self.config.drilling_path:
+            monthly, _totals = self.data_loader.load_drilling_completion_data(
+                self.config.drilling_path
+            )
+            drilling_data = self._within_period(monthly)
 
         logger.info(
-            f"Loaded {len(production_data)} production records and {len(drilling_data)} drilling records"  # noqa: E501
+            f"Loaded {len(production_data)} production records and "
+            f"{0 if drilling_data is None else len(drilling_data)} drilling records"
         )
 
         return production_data, drilling_data
+
+    def _within_period(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Rows whose YearMonth lies in the configured analysis period."""
+        if frame is None or frame.empty or "YearMonth" not in frame.columns:
+            return frame
+        months = pd.to_datetime(frame["YearMonth"], errors="coerce")
+        # Unparseable months are kept so that validation reports them.
+        keep = months.isna() | (
+            (months >= self.config.start_date) & (months <= self.config.end_date)
+        )
+        return frame[keep]
 
     def process_developments(
         self,
@@ -314,26 +371,25 @@ class FinancialAnalyzer:
         Returns:
             Dictionary with cash flow and metrics
         """
-        # Calculate monthly cash flows
+        # The calculator takes one oil column per month (or per well and
+        # month), the D&C days as {well: {"drill_days": {month: days}, ...}}
+        # and a DevelopmentType (issue #1873: the call used other names).
+        monthly_oil = _monthly_oil(production_data)
+        oil = monthly_oil.drop(columns="YearMonth").sum(axis=1)
+        producing = monthly_oil.loc[oil > 0, "YearMonth"]
+        first_oil_date = producing.min() if not producing.empty else None
+        producer_count = _producer_count(production_data, monthly_oil)
+
         cash_flow_df = self.cash_flow_calculator.calculate_monthly_cash_flow(
-            production_data=production_data,
-            drilling_data=drilling_data,
-            price_deck=self.price_deck,
-            cost_structure=self.cost_structure,
-            financial_params=self.financial_params,
-            development_type=development_type,
+            production_df=monthly_oil,
+            drilling_data=_drilling_day_maps(drilling_data, name),
+            development_type=DevelopmentType(development_type),
+            first_oil_date=first_oil_date,
+            producer_count=producer_count,
         )
 
         # Calculate financial metrics
         metrics = self.calculate_financial_metrics(cash_flow_df)
-
-        # Add development metadata
-        first_oil_date = (
-            production_data["year_month"].min() if not production_data.empty else None
-        )
-        producer_count = (
-            production_data["API"].nunique() if "API" in production_data.columns else 0
-        )
 
         return {
             "cash_flow": cash_flow_df,
@@ -357,54 +413,25 @@ class FinancialAnalyzer:
         if cash_flow_df.empty:
             return {}
 
-        # Calculate NPV
-        npv = self.cash_flow_calculator.calculate_npv(
-            cash_flow_df, self.financial_params.discount_rate_annual
-        )
+        # NPV, MIRR and totals come from the calculator, with its monthly
+        # discounting (the analyzer called NPV and MIRR methods that do not
+        # exist, issue #1873). total_revenue is gross; net_revenue is after
+        # royalty and severance.
+        metrics = self.cash_flow_calculator.calculate_financial_metrics(cash_flow_df)
 
-        # Calculate MIRR
-        mirr = self.cash_flow_calculator.calculate_mirr(
-            cash_flow_df, self.financial_params.discount_rate_annual
+        # Payback: first month in which the cumulative cash flow is positive.
+        cum_cash_flow = cash_flow_df["Net_Cash_Flow"].cumsum()
+        metrics["payback_months"] = (
+            (cum_cash_flow > 0).idxmax() if (cum_cash_flow > 0).any() else None
         )
-
-        # Calculate other metrics
-        total_revenue = (
-            cash_flow_df["Revenue_Net"].sum() if "Revenue_Net" in cash_flow_df else 0
-        )
-        total_opex = cash_flow_df["OPEX"].sum() if "OPEX" in cash_flow_df else 0
-        total_capex = cash_flow_df["CAPEX"].sum() if "CAPEX" in cash_flow_df else 0
-        total_oil = (
-            cash_flow_df["Gross_Oil_bbls"].sum()
-            if "Gross_Oil_bbls" in cash_flow_df
+        total_capex = metrics["total_capex"]
+        metrics["roi"] = (
+            (metrics["net_revenue"] - metrics["total_opex"] - total_capex)
+            / total_capex
+            if total_capex > 0
             else 0
         )
-
-        # Payback period
-        cum_cash_flow = (
-            cash_flow_df["Net_Cash_Flow"].cumsum()
-            if "Net_Cash_Flow" in cash_flow_df
-            else pd.Series()
-        )
-        payback_months = (
-            (cum_cash_flow > 0).idxmax()
-            if not cum_cash_flow.empty and (cum_cash_flow > 0).any()
-            else None
-        )
-
-        return {
-            "npv": npv,
-            "mirr_annual": mirr,
-            "total_revenue": total_revenue,
-            "total_opex": total_opex,
-            "total_capex": total_capex,
-            "total_oil_bbls": total_oil,
-            "payback_months": payback_months,
-            "roi": (
-                (total_revenue - total_opex - total_capex) / total_capex
-                if total_capex > 0
-                else 0
-            ),
-        }
+        return metrics
 
     def generate_report(self, development_results: Dict, output_path: str) -> str:
         """
@@ -448,8 +475,10 @@ class FinancialAnalyzer:
         for key in ("npv", "total_oil_bbls", "total_revenue", "total_capex"):
             values, missing = [], []
             for name, res in development_results.items():
-                value = res.get("metrics", {}).get(key)
-                if value is None or not np.isfinite(value):
+                # The results check's finite-real test: None, pd.NA, NaN, inf
+                # and text are not figures (pd.NA and "1.0" raised here).
+                value = (res.get("metrics") or {}).get(key)
+                if not is_finite_number(value):
                     missing.append(name)
                 else:
                     values.append(float(value))
@@ -478,3 +507,100 @@ class FinancialAnalyzer:
             ),
             "not_evaluated": not_evaluated,
         }
+
+
+def _numbers(series: pd.Series) -> pd.Series:
+    """Validated volumes or days as floats (text is stripped first)."""
+    text = series.map(lambda v: v.strip() if isinstance(v, str) else v)
+    return pd.to_numeric(text.mask(text.eq("")), errors="coerce").astype("float64")
+
+
+def _months(series: pd.Series, what: str) -> pd.Series:
+    """Calendar month start of each date; a missing month is an error."""
+    months = pd.to_datetime(series).dt.to_period("M").dt.to_timestamp()
+    if months.isna().any():
+        raise ValueError(
+            f"missing {what} month at rows {series.index[months.isna()].tolist()}"
+        )
+    return months
+
+
+def _monthly_oil(production_data: pd.DataFrame) -> pd.DataFrame:
+    """Oil volume (bbl) by month, in the calculator's YearMonth layout.
+
+    A long table (one row per well and month) is summed over wells from its
+    oil column, OIL_BBL or MON_O_PROD_VOL. A wide table (one column per
+    well, no named volume column) is summed by month, column by column.
+    """
+    if production_data is None or production_data.empty:
+        raise ValueError("no production rows for this development")
+    months = _months(production_data["YearMonth"], "production")
+    oil_column = next(
+        (col for col in OIL_VOLUME_COLUMNS if col in production_data.columns), None
+    )
+    if oil_column is not None:
+        columns = [oil_column]
+    elif any(col in production_data.columns for col in PRODUCTION_VOLUME_COLUMNS):
+        raise ValueError(
+            f"no oil volume column ({' or '.join(OIL_VOLUME_COLUMNS)}): "
+            "gas or water volumes are not oil"
+        )
+    else:
+        columns = production_volume_columns(production_data)
+    volumes = pd.DataFrame({col: _numbers(production_data[col]) for col in columns})
+    # min_count=1: a month whose volumes are all missing stays missing.
+    monthly = volumes.groupby(months.to_numpy()).sum(min_count=1)
+    return monthly.rename_axis("YearMonth").reset_index()
+
+
+def _producer_count(production_data: pd.DataFrame, monthly_oil: pd.DataFrame):
+    """Wells with oil, or None when the table does not identify wells."""
+    well = pick_column(production_data, WELL_ID_COLUMNS)
+    oil_column = next(
+        (col for col in OIL_VOLUME_COLUMNS if col in production_data.columns), None
+    )
+    if oil_column is None:
+        # Wide table: each volume column is a well.
+        wells = monthly_oil.drop(columns="YearMonth")
+        return int((wells > 0).any().sum())
+    if well is None:
+        return None
+    producing = _numbers(production_data[oil_column]) > 0
+    return int(production_data.loc[producing, well].nunique())
+
+
+def _drilling_day_maps(drilling_data: Optional[pd.DataFrame], development: str):
+    """D&C days as {well: {"drill_days": {month: days}, "comp_days": {...}}}.
+
+    The rows of one development are used: all rows for the single
+    "All_Leases" development, otherwise rows whose DEV_NAME matches. Blank
+    days stay missing, so the CAPEX they would set is not established.
+    """
+    if drilling_data is None or drilling_data.empty:
+        return {}
+    frame = drilling_data
+    if development != "All_Leases":
+        dev = pick_column(frame, ["DEV_NAME"])
+        if dev is None:
+            raise ValueError(
+                f"drilling data has no DEV_NAME: cannot assign it to {development}"
+            )
+        names = frame[dev].astype(str).str.strip().str.upper()
+        frame = frame[names == development.strip().upper()]
+        if frame.empty:
+            return {}
+    month = pick_column(frame, ["YearMonth"])
+    well = well_column(frame)  # refuses blank well identifiers
+    if month is None or well is None:
+        raise ValueError("drilling data needs YearMonth and a well column")
+    months = _months(frame[month], "drilling")
+    maps: Dict[str, Dict[str, Dict[pd.Timestamp, float]]] = {}
+    for key, column in (("drill_days", "DRILL_DAYS"), ("comp_days", "COMP_DAYS")):
+        if column not in frame.columns:
+            continue
+        days = _numbers(frame[column])
+        keys = [frame[well].to_numpy(), months.to_numpy()]
+        by_month = days.groupby(keys).sum(min_count=1)
+        for (well_id, month_start), value in by_month.items():
+            maps.setdefault(well_id, {}).setdefault(key, {})[month_start] = value
+    return maps

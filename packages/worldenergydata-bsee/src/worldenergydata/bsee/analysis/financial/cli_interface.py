@@ -361,7 +361,7 @@ def print_results_summary(result: AnalysisResult):
             )
             logger.info(f"   Execution Time: {result.execution_time:.2f} seconds")
     else:
-        logger.info(f"\n❌ Analysis failed: {result.error_message}")
+        logger.error(f"\n❌ Analysis failed: {result.error_message}")
 
 
 def list_developments(config: AnalysisConfig):
@@ -387,33 +387,42 @@ def list_developments(config: AnalysisConfig):
     logger.info(f"\nTotal: {len(developments)} developments found")
 
 
-def validate_data(config: AnalysisConfig):
-    """Validate input data without running full analysis"""
-    analyzer = FinancialAnalyzer(config)
+def validate_data(config: AnalysisConfig) -> int:
+    """Validate input data without running full analysis.
 
+    Returns the exit status: 0 when the data passed, 1 when it failed or
+    could not be loaded. Failures are logged at ERROR, so they show at the
+    default WARNING level.
+    """
     logger.info("\n🔍 Validating input data...")
 
     try:
-        # Load data
+        analyzer = FinancialAnalyzer(config)
         prod_data, drill_data = analyzer.load_data()
 
-        # Validate
         prod_valid, prod_errors = analyzer.validator.validate_production_data(prod_data)
-        drill_valid, drill_errors = analyzer.validator.validate_drilling_data(
-            drill_data
-        )
-
-        if prod_valid and drill_valid:
-            logger.info("✅ Data validation passed!")
-            logger.info(f"   Production records: {len(prod_data):,}")
-            logger.info(f"   Drilling records: {len(drill_data):,}")
-        else:
-            logger.info("❌ Data validation failed!")
-            for error in prod_errors + drill_errors:
-                logger.info(f"   {error}")
-
+        drill_valid, drill_errors = (True, [])
+        if drill_data is not None:
+            drill_valid, drill_errors = analyzer.validator.validate_drilling_data(
+                drill_data
+            )
     except Exception as e:
-        logger.info(f"❌ Validation error: {str(e)}")
+        logger.error(f"❌ Validation error: {str(e)}")
+        return 1
+
+    if prod_valid and drill_valid:
+        logger.info("✅ Data validation passed!")
+        logger.info(f"   Production records: {len(prod_data):,}")
+        logger.info(
+            "   Drilling records: "
+            + ("none" if drill_data is None else f"{len(drill_data):,}")
+        )
+        return 0
+
+    logger.error("❌ Data validation failed!")
+    for error in prod_errors + drill_errors:
+        logger.error(f"   {error}")
+    return 1
 
 
 def export_config(args: argparse.Namespace):
@@ -481,8 +490,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # Handle validate only
         if args.validate_only:
-            validate_data(config)
-            return 0
+            return validate_data(config)
 
         # Print banner
         if not args.quiet:
