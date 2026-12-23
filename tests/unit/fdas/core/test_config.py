@@ -376,6 +376,68 @@ class TestAssumptionsManagerValidate:
         assert mgr.validate()["valid"] is True
         assert mgr.get(name, "HOST_CAPEX_MM") == 300.0
 
+    @pytest.mark.parametrize(
+        ("name", "valid"),
+        [("-", False), ("_", False), (" ", False), ("Subsea15", False),
+         (" dry", False), ("subsea15", True), ("Field-A", False), ("fielda", True)],
+    )
+    def test_name_edited_after_construction_follows_get(self, name, valid):
+        """#2647 round 2: an edited key counts only if get() can match it.
+        get() normalizes the query, so a stored "-" (or "Subsea15") is never
+        found, while a stored "subsea15" or "fielda" is."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].assign(DEV_SYSTEM=np.nan)
+        mgr = AssumptionsManager(table)
+        mgr.assumptions.loc[1, "DEV_SYSTEM"] = name
+        if valid:
+            assert mgr.get(name, "HOST_CAPEX_MM") == 300.0
+        else:
+            with pytest.raises(ConfigurationError):
+                mgr.get(name, "HOST_CAPEX_MM")
+            for system in ("dry", "subsea15", "subsea20"):
+                with pytest.raises(ConfigurationError):
+                    mgr.get(system, "HOST_CAPEX_MM")
+        assert mgr.validate()["valid"] is valid
+
+    @pytest.mark.parametrize("label", [0, np.int32(5), np.int64(-1), "row"])
+    def test_relabeled_missing_name_stays_missing(self, label):
+        """#2647 round 2: a missing name stays missing after the index
+        changes (reset_index turned label 1 into 0 and lost the flag)."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].assign(DEV_SYSTEM=np.nan)
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["valid"] is False
+        mgr.assumptions.reset_index(drop=True, inplace=True)
+        assert mgr.validate()["valid"] is False
+        mgr.assumptions.index = pd.Index([label], dtype=object)
+        assert mgr.validate()["valid"] is False
+        assert mgr.get("unknown", "HOST_CAPEX_MM") == 300.0
+
+    def test_explicit_unknown_beside_missing_name_on_duplicate_labels(self):
+        """#2647 round 2: with duplicate labels the old label mask flagged
+        both rows, so the explicit "unknown" was rejected."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1, 2]].copy()
+        table.index = [7, 7]
+        table["DEV_SYSTEM"] = ["unknown", None]
+        mgr = AssumptionsManager(table)
+        assert mgr.get("unknown", "HOST_CAPEX_MM") == 300.0
+        assert mgr.validate()["valid"] is True
+
+    def test_missing_names_on_duplicate_labels_are_invalid(self):
+        """Control: two missing names on duplicate labels supply no name."""
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1, 2]].copy()
+        table.index = [7, 7]
+        table["DEV_SYSTEM"] = [None, np.nan]
+        assert AssumptionsManager(table).validate()["valid"] is False
+
+    def test_missing_name_survives_copy_and_pickle(self):
+        """The missing-name mark lives in the cell, so copies keep it."""
+        import pickle
+
+        table = pd.DataFrame(DEFAULT_ASSUMPTIONS).iloc[[1]].assign(DEV_SYSTEM=np.nan)
+        mgr = AssumptionsManager(table)
+        assert mgr.validate()["systems_found"] == ["unknown"]
+        for copied in (mgr.assumptions.copy(deep=True), pickle.loads(pickle.dumps(mgr.assumptions))):
+            assert AssumptionsManager(copied).validate()["valid"] is False
+
     def test_numeric_text_is_valid_like_the_reader(self):
         """Control: text that float() reads passes, as get() reads it."""
         table = pd.DataFrame(DEFAULT_ASSUMPTIONS)

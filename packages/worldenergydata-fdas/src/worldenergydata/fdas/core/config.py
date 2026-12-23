@@ -109,6 +109,26 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         return normalized
 
 
+class _UnsuppliedName(str):
+    """The "unknown" key that normalization makes from a missing name.
+
+    It equals "unknown", so get("unknown") still reads the row, but its type
+    tells validate() that no name was supplied. Kept in the cell itself, so
+    the mark follows the row through reindexing and copies.
+    """
+
+    __slots__ = ()
+
+
+def _normalize_cell(value: Any) -> str:
+    """Normalize one DEV_SYSTEM cell, marking a missing name as unsupplied."""
+    if isinstance(value, _UnsuppliedName):
+        return value
+    if not isinstance(value, str) and bool(pd.isna(value)):
+        return _UnsuppliedName("unknown")
+    return normalize_dev_system(value)
+
+
 def classify_dev_system_by_depth(
     water_depth: Optional[float], complex_name: Optional[str] = None
 ) -> str:
@@ -194,19 +214,16 @@ class AssumptionsManager:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
 
-        # Normalize development system names. Record first which rows had
-        # no name at all: normalization turns a null into "unknown", which
-        # validate() must not count as a supplied name (#2625). The labels
-        # are kept per row, not as a count, so validate() can check the rows
-        # that are present when it runs (#2646 follow-up).
-        self._dev_system_null_rows = pd.Index([])
+        # Normalize development system names. A missing name becomes the
+        # "unknown" key so get("unknown") still reads the row, but as an
+        # _UnsuppliedName: validate() must not count it as a supplied name
+        # (#2625). The mark lives in the cell, so it survives reindexing,
+        # duplicate labels, copies and pickling (#2647).
         if "DEV_SYSTEM" in self.assumptions.columns:
-            null = [bool(pd.isna(v)) for v in self.assumptions["DEV_SYSTEM"]]
-            self._dev_system_null_rows = self.assumptions.index[
-                np.array(null, dtype=bool)
-            ]
-            self.assumptions["DEV_SYSTEM"] = self.assumptions["DEV_SYSTEM"].apply(
-                normalize_dev_system
+            self.assumptions["DEV_SYSTEM"] = pd.Series(
+                [_normalize_cell(v) for v in self.assumptions["DEV_SYSTEM"]],
+                index=self.assumptions.index,
+                dtype=object,
             )
 
     @classmethod
@@ -382,18 +399,19 @@ class AssumptionsManager:
     def _named_rows(self) -> np.ndarray:
         """Flag the current rows whose DEV_SYSTEM key get() can match.
 
-        A row counts when its key is a nonblank string and is not an
-        "unknown" that normalization made from a missing name. Read at call
-        time, so rows removed or renamed after construction are seen.
+        get() normalizes the query before comparing, so a stored key is
+        reachable only when it is already in normalized form (normalizing
+        is idempotent) and nonblank. An "unknown" made from a missing name
+        does not count. Read at call time, so rows edited, removed or
+        relabeled after construction are seen.
         """
-        keys = self.assumptions["DEV_SYSTEM"]
-        from_null = self.assumptions.index.isin(self._dev_system_null_rows)
         return np.array(
             [
                 isinstance(key, str)
-                and key.strip() != ""
-                and not (was_null and key == "unknown")
-                for key, was_null in zip(keys, from_null)
+                and not isinstance(key, _UnsuppliedName)
+                and key != ""
+                and normalize_dev_system(key) == key
+                for key in self.assumptions["DEV_SYSTEM"]
             ],
             dtype=bool,
         )
@@ -436,9 +454,10 @@ class AssumptionsManager:
             validation["errors"].append("Missing DEV_SYSTEM column")
             validation["valid"] = False
         elif not self._named_rows().any():
-            # No current row has a supplied name with a nonblank key (zero
-            # rows; every name null, blank or only "-" and "_"), so get()
-            # raises for all three standard systems (#2625).
+            # No current row has a supplied name that get() can match (zero
+            # rows; every name null, blank, only "-" and "_", or edited to a
+            # key get() never builds), so get() raises for all three
+            # standard systems (#2625, #2647).
             validation["errors"].append(
                 "No DEV_SYSTEM row has a supplied, nonblank name"
             )
