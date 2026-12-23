@@ -94,3 +94,55 @@ def test_missing_name_column_values_with_all_nan_volume_column():
     assert len(out) == 2
     assert out["gas_mcf"].sum() == 1.0
     assert out["oil_bbl"].isna().all()
+
+
+@pytest.mark.parametrize("pad", ["Ayoluengo ", " Ayoluengo", "Ayoluengo\t"])
+def test_repeated_key_with_padded_name_is_refused(pad):
+    # The second oil row differs only by whitespace. The output strips names,
+    # so it would show two Ayoluengo rows for January 2024 (73.3 bbl with
+    # 3,290 Mcf, and 10 bbl with no gas) while the totals still balance.
+    oil = [
+        {"field_name": "Ayoluengo", "year": 2024, "month": 1, "oil_bbl": 73.3},
+        {"field_name": pad, "year": 2024, "month": 1, "oil_bbl": 10.0},
+    ]
+    gas = [{"field_name": "Ayoluengo", "year": 2024, "month": 1, "gas_mcf": 3290.0}]
+    with pytest.raises(ValueError, match="more than one row"):
+        _fetch(oil, gas)
+
+
+def test_padded_oil_name_joins_unpadded_gas_name():
+    # One field-month, written "Ayoluengo " in the oil frame and "Ayoluengo"
+    # in the gas frame: one row with 73.3 bbl and 3,290 Mcf, not two.
+    oil = pd.DataFrame(
+        {
+            "field_name": ["Ayoluengo "],
+            "year": np.array([2024], dtype=np.int32),
+            "month": np.array([1], dtype=np.int32),
+            "oil_bbl": [73.3],
+        }
+    )
+    gas = pd.DataFrame(
+        {
+            "field_name": ["Ayoluengo"],
+            "year": np.array([2024], dtype=np.int64),
+            "month": np.array([1], dtype=np.int64),
+            "gas_mcf": [3290.0],
+        }
+    )
+    out = _fetch(oil, gas)
+    assert len(out) == 1
+    assert out["field_name"].iloc[0] == "Ayoluengo"
+    assert out["oil_bbl"].iloc[0] == 73.3
+    assert out["gas_mcf"].iloc[0] == 3290.0
+
+
+def test_padded_names_with_no_gas_column_values():
+    # A gas frame whose only row is unnamed and has no reading: the padded
+    # oil row keeps its name and volume, the gas row stays apart.
+    oil = [{"field_name": " Ayoluengo ", "year": 2024, "month": 3, "oil_bbl": 5.0}]
+    gas = [{"field_name": np.nan, "year": 2024, "month": 3, "gas_mcf": np.nan}]
+    out = _fetch(oil, gas)
+    assert len(out) == 2
+    assert out["field_name"].tolist() == ["Ayoluengo", None]
+    assert out["oil_bbl"].sum() == 5.0
+    assert out["gas_mcf"].isna().all()
