@@ -140,13 +140,19 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
 # Widest value BSEE allows in the short OGOR-A code fields (OGOR-A field
 # definitions, data.bsee.gov "ogorA" page). A record whose separators are off
 # by one in both directions keeps 19 fields but moves a long neighbour (the
-# 12-character API number) into one of these.
+# 12-character API number) into one of these. The API number itself and the
+# 8-character field name code are checked too: a separator lost before the
+# API number joins water to it (13 digits, and pandas drops the leading zero),
+# and a shift past a blank API number puts the operator name in BOEM_FIELD.
+# The five original checks run first, so a record they refuse keeps its message.
 _OGOR_CODE_WIDTHS = {
     2: ("PRODUCTION_DATE", 6),
     3: ("DAYS_ON_PROD", 2),
     4: ("PRODUCT_CODE", 1),
     9: ("WELL_STAT_CD", 2),
     15: ("PROD_INTERVAL_CD", 3),
+    8: ("API_WELL_NUMBER", 12),
+    13: ("BOEM_FIELD", 8),
 }
 
 

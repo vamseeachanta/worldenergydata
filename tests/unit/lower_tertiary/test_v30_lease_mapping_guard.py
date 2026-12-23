@@ -299,3 +299,77 @@ def test_quoted_operator_name_with_comma_and_padded_codes_still_load(
     assert data.SORT_NAME.tolist() == ["Synthetic, Inc.", "Synthetic, Inc."]
     # 10 + 2,345 = 2,355 bbl under A.
     assert _total_a(data) == {"A": 2355.0}
+
+
+
+def _on_line_2(change):
+    """Apply ``change`` to line 2 only, keeping its newline."""
+
+    def edit(text):
+        lines = text.split("\n")
+        lines[1] = change(lines[1])
+        return "\n".join(lines)
+
+    return edit
+
+
+def _join_water_to_api(line):
+    assert ",0,123456789012," in line
+    return line.replace(",0,123456789012,", ",0123456789012,", 1)
+
+
+def _blank_api_and_drop_final_comma(line):
+    assert line.count("123456789012") == 1 and line.endswith(",")
+    return line.replace("123456789012", "", 1)[:-1]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        # Water joined to the API number. Raw API "0123456789012" has
+        # 1 + 12 = 13 digits; pandas read it as a number and dropped the
+        # leading zero. Status stayed 08.
+        (_join_water_to_api, "API_WELL_NUMBER '0123456789012' is 13 characters"),
+        # Blank API number and a lost final comma. Status is blank, and
+        # "Synthetic" (9 characters) lands in BOEM_FIELD.
+        (_blank_api_and_drop_final_comma, "BOEM_FIELD 'Synthetic' is 9 characters"),
+    ],
+)
+def test_shifted_record_past_status_check_raises(
+    tmp_path, monkeypatch, change, message
+):
+    """2,345 unquoted plus one lost separator: 19 + 1 - 1 = 19 fields."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2,345"])
+    _rewrite(tmp_path, _on_line_2(change))
+    # Before: oil [10, 2], gas [0, 345], A = 10 + 2 = 12 bbl instead of
+    # 10 + 2,345 = 2,355 (a difference of 2,343 bbl).
+    with pytest.raises(ValueError, match=f"line 2: {message}"):
+        v30.load_ogor_production(2024, 2024)
+
+
+def test_shifted_records_loaded_before_width_checks(tmp_path, monkeypatch):
+    """Show what pandas made of both shifted rows without the new widths."""
+    for change in (_join_water_to_api, _blank_api_and_drop_final_comma):
+        monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+        monkeypatch.setattr(
+            v30,
+            "_OGOR_CODE_WIDTHS",
+            {k: v for k, v in v30._OGOR_CODE_WIDTHS.items() if k not in (8, 13)},
+        )
+        _archive(tmp_path, ["10", "2,345"])
+        _rewrite(tmp_path, _on_line_2(change))
+        data = v30.load_ogor_production(2024, 2024)
+        assert data.MON_O_PROD_VOL.tolist() == [10.0, 2.0]
+        assert _total_a(data) == {"A": 12.0}
+
+
+@pytest.mark.parametrize("field", ["GB123456", '"MC 807  "', " MC807 ", "NaN", ""])
+def test_full_width_api_and_field_code_still_load(tmp_path, monkeypatch, field):
+    """Control: 12-digit API and up to 8 characters of field code are valid."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2345"])
+    _rewrite(tmp_path, lambda text: text.replace(",AA001,", f",{field},"))
+    data = v30.load_ogor_production(2024, 2024)
+    # 10 + 2,345 = 2,355 bbl under A.
+    assert _total_a(data) == {"A": 2355.0}
