@@ -82,11 +82,14 @@ class CostEngine:
         _finite("year", year)
         known = set(self._loader.available_regions())
         if self._calibration is not None and self._calibration.is_fitted:
+            # Only regions with training rows are calibrated; the fixed
+            # one-hot list would let an unfitted region through as HIGH.
             from worldenergydata.bsee.analysis.cost._calibration_features import (
                 PROXY_REGIONS,
             )
 
-            known &= set(PROXY_REGIONS)
+            fitted = self._calibration.fitted_regions & set(PROXY_REGIONS)
+            known = {r for r in known if r.lower() in fitted}
         if region not in known:
             raise KeyError(f"unknown_region {region!r}. Available: {sorted(known)}")
 

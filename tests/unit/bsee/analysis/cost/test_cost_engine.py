@@ -281,6 +281,34 @@ class TestLFSStubFallback:
         )
         assert ok.confidence == ConfidenceLevel.HIGH
 
+    def test_region_absent_from_calibration_rows_raises(self, engine):
+        """c126 round 3: the check used the fixed proxy list, so a fit with no
+        North Sea rows still priced north_sea at HIGH confidence."""
+        from worldenergydata.bsee.analysis.cost.cost_calibration import (
+            MultivariateCalibration,
+        )
+        from worldenergydata.bsee.analysis.cost.sanctioned_dataset import (
+            SanctionedProjectDataset,
+        )
+
+        df = SanctionedProjectDataset().synthetic_dataset(n_records=150, seed=42)
+        assert (df.region == "north_sea").any()
+        calibration = MultivariateCalibration().fit(df[df.region != "north_sea"])
+        assert "north_sea" not in calibration.fitted_regions
+        calibrated = CostEngine(loader=engine._loader, calibration=calibration)
+        well = {
+            "region": "north_sea",
+            "water_depth_m": 1500.0,
+            "well_depth_m": 8000.0,
+            "drilling_days": 40.0,
+            "year": 2022,
+        }
+        with pytest.raises(KeyError, match="unknown_region"):
+            calibrated.estimate_with_confidence(well_data=well)
+        # The same fit still prices a region it saw.
+        ok = calibrated.estimate_with_confidence(well_data={**well, "region": "gom"})
+        assert ok.confidence == ConfidenceLevel.HIGH
+
 
 # ---------------------------------------------------------------------------
 # TestCalibrationOverride

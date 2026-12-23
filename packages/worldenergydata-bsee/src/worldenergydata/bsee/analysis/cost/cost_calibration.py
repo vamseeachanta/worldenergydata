@@ -113,6 +113,20 @@ class MultivariateCalibration:
         """True after ``fit()`` has been called successfully."""
         return self._fitted
 
+    @property
+    def fitted_regions(self) -> frozenset[str]:
+        """Regions (lower case) present in the rows passed to ``fit()``.
+
+        The feature matrix one-hot encodes the fixed proxy region list, so a
+        region with no training rows still gets a (zero-information)
+        coefficient; only these regions are actually calibrated.
+        """
+        if self._training_df is None:
+            return frozenset()
+        return frozenset(
+            self._training_df["region"].dropna().astype(str).str.lower().unique()
+        )
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
