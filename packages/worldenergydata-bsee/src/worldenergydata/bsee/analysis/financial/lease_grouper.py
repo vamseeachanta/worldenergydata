@@ -5,7 +5,9 @@ Implements grouping logic from V20
 """
 
 import logging
+import math
 import numbers
+from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Dict, List, Tuple
 
@@ -97,8 +99,14 @@ def _check_development_group(key, named):
 
 
 def _is_number(value):
-    """True for real numbers (int, float, NumPy); bool and text are not numbers."""
-    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+    """True for real numbers (int, float, Decimal, NumPy).
+
+    bool, text and durations (``np.timedelta64`` subclasses a NumPy
+    integer) are not numbers.
+    """
+    if isinstance(value, (bool, np.bool_, np.timedelta64)):
+        return False
+    return isinstance(value, (numbers.Real, Decimal))
 
 
 def _exact(value):
@@ -107,14 +115,18 @@ def _exact(value):
     NumPy would round an int to a float's width (``float16(2048) == 2049``),
     and ``np.longdouble.item()`` stays a long double, which is only float64
     wide on Windows. Integer ratios compare exactly on every build. Infinity
-    has no ratio and is returned as is (NaN is blank and never gets here).
+    has no ratio and becomes a signed Python float infinity, which no integer
+    equals (a NumPy ``float16`` infinity would equal ``100000``, which
+    overflows its 65504 limit). NaN is blank and never gets here.
     """
     if isinstance(value, numbers.Integral):
         return int(value)
     try:
         return Fraction(*value.as_integer_ratio())
-    except (AttributeError, OverflowError, ValueError):
-        return value
+    except (OverflowError, ValueError):
+        if math.isinf(value):
+            return math.copysign(math.inf, value)
+        raise
 
 
 def _lease_lookup(wells_df, columns):

@@ -7,6 +7,8 @@ and ``"1"``) became the same dict key and the second group replaced the first.
 """
 
 import logging
+import warnings
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -271,3 +273,43 @@ def test_long_double_query_is_compared_exactly():
     assert _lookup([edge + 1, 8], query) == []
     assert _lookup([edge, 8], query) == ["A"]
     assert _lookup(pd.Series([query, 8], dtype=object), edge + 1) == []
+
+
+# Review round 5: the largest finite float16 is (2 - 2**-10) * 2**15 = 65504,
+# so comparing float16 infinity with 100000 casts 100000 to infinity. An
+# infinity is compared as a Python float infinity, which no integer equals.
+
+
+def test_float16_infinity_does_not_match_a_finite_name():
+    inf16 = np.float16("inf")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _lookup([100000, 8], inf16) == []
+        assert _lookup([-100000, 8], -inf16) == []
+        assert _lookup(pd.Series([inf16, 8], dtype=object), 100000) == []
+        assert _lookup(pd.Series([-inf16, 8], dtype=object), -100000) == []
+        assert _lookup(pd.Series([100000, inf16], dtype=object), inf16) == ["B"]
+        assert _lookup(pd.Series([-inf16, inf16], dtype=object), -inf16) == ["A"]
+        assert _lookup(pd.Series([float("inf"), 8], dtype=object), inf16) == ["A"]
+
+
+# Decimal is not a numbers.Real but is a number: float64 0.1 exceeds 1/10 by
+# exactly 1/180143985094819840, so Decimal("0.1") must miss it.
+
+
+def test_decimal_is_compared_as_a_number():
+    assert _lookup([0.1, 8], Decimal("0.1")) == []
+    assert _lookup(["7", 8], Decimal("7")) == []
+    assert _lookup(pd.Series([Decimal("7"), 8], dtype=object), 7) == ["A"]
+    assert _lookup([7, None], Decimal("7")) == ["A"]
+    assert _lookup(pd.Series([Decimal("0.1"), 8], dtype=object), 0.1) == []
+    assert _lookup(pd.Series([Decimal("0.1"), 8], dtype=object), "0.1") == ["A"]
+    infd = Decimal("Infinity")
+    assert _lookup(pd.Series([infd, 8], dtype=object), np.float16("inf")) == ["A"]
+    assert _lookup([100000, 8], infd) == []
+
+
+def test_duration_name_is_not_a_number():
+    names = pd.Series([np.timedelta64(1, "D"), 8], dtype=object)
+    assert _lookup(names, 8) == ["B"]
+    assert _lookup(names, np.int32(8)) == ["B"]
