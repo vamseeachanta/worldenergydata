@@ -312,10 +312,7 @@ def _parse_blend_rows_from_table(
         if blend_name.lower() == header[blend_col]:
             continue  # Repeated table header on a continuation page.
 
-        try:
-            volume_kbd = float(volume_raw.replace(",", ""))
-        except (ValueError, AttributeError) as exc:
-            raise NuprcAPIError("Invalid blend production value") from exc
+        volume_kbd = _parse_volume(volume_raw)
         if not math.isfinite(volume_kbd) or volume_kbd < 0:
             raise NuprcAPIError("Blend production must be finite and nonnegative")
 
@@ -329,6 +326,28 @@ def _parse_blend_rows_from_table(
         )
 
     return rows
+
+
+# A comma is read only as a thousands separator in groups of three, with a
+# dot as the decimal point. Other commas ("12,5", "1.234,5") are ambiguous
+# and are not guessed: stripping them read "12,5" kbd as 125 kbd.
+_COMMA_GROUPED = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+
+
+def _parse_volume(volume_raw: str) -> float:
+    """Return a blend volume from its cell text, or raise NuprcAPIError.
+
+    NaN, infinity and negative values are returned and are left to the
+    caller's finite and nonnegative check.
+    """
+    text = volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    try:
+        return float(text)
+    except ValueError as exc:
+        raise NuprcAPIError(
+            f"Invalid blend production value {volume_raw!r}: "
+            "separators are ambiguous or the text is not a number"
+        ) from exc
 
 
 def _find_column(header: List[str], keywords: List[str]) -> Optional[int]:
