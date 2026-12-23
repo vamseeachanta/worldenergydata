@@ -212,3 +212,24 @@ class TestSliceCountsNotSilentlyZero:
         df = _make_incidents(2, water_depth_ft=["1,234", 300])
         with pytest.raises(ValueError, match="water_depth_ft: 1 of 2"):
             RiskSlicer().slice_by_water_depth(df)
+
+    # Review of #2618: an all-NaT (datetime-typed) column reached
+    # pd.to_numeric, which reads datetimes as their int64 nanoseconds, so NaT
+    # became -9223372036854775808 and was not counted as unknown.
+    def test_nat_count_is_unknown_not_int64_min(self):
+        df = _make_incidents(1, injuries=[pd.NaT])
+        result = RiskSlicer().slice_by_field(df)
+        assert result.iloc[0]["injuries"] == 0
+        assert result.attrs["casualties_unknown"]["injuries"] == {"Field A": 1}
+
+    def test_two_nat_counts_do_not_wrap_to_zero_unreported(self):
+        # Two int64 minima wrap to 0 on summing, which hid both blanks.
+        df = _make_incidents(2, injuries=[pd.NaT, pd.NaT])
+        result = RiskSlicer().slice_by_field(df)
+        assert result.iloc[0]["injuries"] == 0
+        assert result.attrs["casualties_unknown"]["injuries"] == {"Field A": 2}
+
+    def test_nat_depth_is_unknown_band_not_shallow(self):
+        df = _make_incidents(1, water_depth_ft=[pd.NaT])
+        result = RiskSlicer().slice_by_water_depth(df)
+        assert result.iloc[0]["group_key"] == "unknown"
