@@ -1,99 +1,28 @@
 name: PR Validation
 
 # PR fast gate (28 Oct 2026): only quick checks run here. Check Sensitive Files
-# is required; the title, file-size and knowledge-pack lints are advisory or
-# path-scoped. The advisory-only Changelog and Code Owners notices were removed
-# with their required-check status.
+# is required and also prints the advisory large-file warning (formerly the
+# separate Check File Sizes job); the knowledge-pack lint is path-scoped.
+# Batch c146 (22 Dec 2026) removed the advisory Validate PR Title job: 37
+# failed runs on 26 PRs in 58.6 h caught nothing, and no tool reads the title
+# prefix. Title and body edits no longer run this workflow; a base-branch
+# change reruns it through pr-retarget.yml (docs/ci/2026-12-22-null-checks.md).
+# The advisory-only Changelog and Code Owners notices were removed with their
+# required-check status.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  # Metadata edits must also have a separate pending slot while code checks run.
-  group: >-
-    ${{ github.workflow }}-${{ github.event.action == 'edited' &&
-    github.event.changes.base == null && (github.event.changes.title != null || github.event.changes.body != null) &&
-    format('metadata-edit-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: >-
-    ${{ github.event_name == 'pull_request' &&
-    !(github.event.action == 'edited' && github.event.changes.base == null &&
-    (github.event.changes.title != null || github.event.changes.body != null)) }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  pr-title:
-    timeout-minutes: 15
-    permissions:
-      pull-requests: read
-    name: Validate PR Title
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check PR title format
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          types: |
-            feat
-            fix
-            docs
-            style
-            refactor
-            perf
-            test
-            build
-            ci
-            chore
-            revert
-          requireScope: false
-          subjectPattern: ^.{1,80}$
-          subjectPatternError: |
-            The subject "{subject}" found in the pull request title "{title}"
-            doesn't match the required pattern. The subject must be 80 characters or less.
-
-      - name: Check fork title without an API token
-        if: github.event.pull_request.head.repo.full_name != github.repository
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: [^[:space:]].{0,79}$'
-          [[ "$TITLE" =~ $pattern ]]
-
-  file-size:
-    timeout-minutes: 15
-    name: Check File Sizes
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Check for large files
-        run: |
-          MAX_SIZE=5000000  # 5MB in bytes
-          LARGE_FILES=""
-
-          for file in $(git diff --name-only origin/main...HEAD 2>/dev/null || git diff --name-only HEAD~1); do
-            if [ -f "$file" ]; then
-              SIZE=$(stat -f%z "$file" 2>/dev/null || stat -c%s "$file" 2>/dev/null || echo "0")
-              if [ "$SIZE" -gt "$MAX_SIZE" ]; then
-                LARGE_FILES="$LARGE_FILES\n- $file ($(numfmt --to=iec $SIZE))"
-              fi
-            fi
-          done
-
-          if [ -n "$LARGE_FILES" ]; then
-            echo "::warning::Large files detected (>5MB):$LARGE_FILES"
-          fi
-
   sensitive-files:
     timeout-minutes: 15
     name: Check Sensitive Files
@@ -155,6 +84,27 @@ jobs:
             exit 1
           fi
           echo "No potentially sensitive filenames in PR changes."
+
+      # Advisory only (a warning, never a failure). It shares this job's
+      # checkout instead of running a separate full-history job.
+      - name: Check for large files
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAX_SIZE=5000000  # 5MB in bytes
+          LARGE_FILES=""
+          while IFS= read -r -d '' file; do
+            if [ -f "$file" ]; then
+              SIZE=$(stat -c%s "$file")
+              if [ "$SIZE" -gt "$MAX_SIZE" ]; then
+                LARGE_FILES="$LARGE_FILES\n- $file ($(numfmt --to=iec "$SIZE"))"
+              fi
+            fi
+          done < <(git diff --name-only --no-renames --diff-filter=d -z HEAD^1 HEAD --)
+
+          if [ -n "$LARGE_FILES" ]; then
+            echo "::warning::Large files detected (>5MB):$LARGE_FILES"
+          fi
 
   pack-lint:
     timeout-minutes: 15

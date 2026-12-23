@@ -163,7 +163,7 @@ def _rigdays_svg():
         o.append('<rect x="%d" y="%.0f" width="%.0f" height="15" fill="#0D47A1"><title>drilling %.0fd</title></rect>' % (Lx, y + 4, dw, w["drilling_days"]))
         o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="15" fill="#64B5F6"><title>completion %.0fd</title></rect>' % (Lx + dw, y + 4, cw, w["completion_days"]))
         o.append('<text x="%.0f" y="%.0f" fill="#546E7A">%.0fd · %s/10k ft · MD %s ft</text>'
-                 % (Lx + dw + cw + 6, y + 16, w["rig_days"], w["days_per_10k_ft"], format(int(w["md_ft"]), ",")))
+                 % (Lx + dw + cw + 6, y + 16, w["rig_days"], w["days_per_10k_ft"], format(int(w["md_ft"] or 0), ",")))
     o.append('</svg>')
     return "".join(o)
 
@@ -189,7 +189,7 @@ def _xsection_svg():
         xb = Xh(w["horiz_disp_ft"] or 0, sign)
         col = "#1565C0" if w["producing"] else "#B0BEC5"
         o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="2"><title>%s MD %.0f TVD %.0f</title></line>'
-                 % (cx, Y(wd), xb, Y(w["tvd_ft"]), col, w["well_name"], w["md_ft"], w["tvd_ft"]))
+                 % (cx, Y(wd), xb, Y(w["tvd_ft"]), col, w["well_name"], w["md_ft"] or 0, w["tvd_ft"]))
         o.append('<circle cx="%.0f" cy="%.0f" r="3" fill="%s"/>' % (xb, Y(w["tvd_ft"]), col))
         o.append('<text x="%.0f" y="%.0f" fill="#455A64" text-anchor="%s">%s%s</text>'
                  % (xb + sign * 5, Y(w["tvd_ft"]) + 3, "start" if sign > 0 else "end", w["well_name"], "★" if w["producing"] else ""))
@@ -209,7 +209,7 @@ def _traj3d_json():
         traces.append({"x": [xh, xh, xb], "y": [yh, yh, yb], "z": [0, -wd, -w["tvd_ft"]],
                        "mode": "lines", "type": "scatter3d", "line": {"color": col, "width": 4},
                        "name": w["well_name"] + ("★" if w["producing"] else ""),
-                       "hovertemplate": "%s MD %.0f / TVD %.0f ft<extra></extra>" % (w["well_name"], w["md_ft"], w["tvd_ft"])})
+                       "hovertemplate": "%s MD %.0f / TVD %.0f ft<extra></extra>" % (w["well_name"], w["md_ft"] or 0, w["tvd_ft"])})
         traces.append({"x": [xb], "y": [yb], "z": [-w["tvd_ft"]], "mode": "markers", "type": "scatter3d",
                        "marker": {"size": 3, "color": col}, "showlegend": False, "hoverinfo": "skip"})
     return json.dumps(traces)

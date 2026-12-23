@@ -12,7 +12,7 @@
 | frontier_basins | full | full | 0 | 0 | 2026-06-26 |  |  | none |
 | hse | sample | fresh | 0 | 482663 | 2026-12-18T19:57:11.043408+00:00 | 2026-12-18T19:57:11.109712+00:00 |  | none |
 | landman | not_applicable | missing | 0 | 0 |  |  |  | none |
-| lng_terminals | full | full | 1 | 227 |  |  |  | none |
+| lng_terminals | sample | sample | 1 | 227 |  |  |  | none |
 | lower_tertiary | sample | sample | 0 | 0 |  |  |  | none |
 | marine_safety | full | full | 14 | 0 | 2026-05-15 |  |  | none |
 | metocean | runtime_fetched | fresh | 0 | 48 | 2026-12-18T19:57:18.072067+00:00 | 2026-12-18T19:57:18.097232+00:00 |  | none |

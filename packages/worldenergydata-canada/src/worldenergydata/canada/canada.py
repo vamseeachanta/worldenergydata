@@ -65,14 +65,23 @@ class Canada:
         # Validate configuration first (outside try block for proper error propagation)
         self._validate_config(cfg)
 
+        # Work on a shallow copy so the caller's dict is not changed.
+        cfg = dict(cfg)
+
         try:
             # Initialize module section in config
             if "basename" not in cfg:
                 cfg["basename"] = self.module_name
 
-            cfg[cfg["basename"]] = {}
-            cfg[cfg["basename"]].update({"data": cfg.get("data", {}).copy()})
-            cfg[cfg["basename"]].update({"analysis": cfg.get("analysis", {}).copy()})
+            # Keep the caller's own module settings (e.g. cfg["canada"]);
+            # top-level data/analysis only fill keys the section lacks.
+            existing = cfg.get(cfg["basename"])
+            existing = dict(existing) if isinstance(existing, dict) else {}
+            cfg[cfg["basename"]] = {
+                "data": cfg.get("data", {}).copy(),
+                "analysis": cfg.get("analysis", {}).copy(),
+                **existing,
+            }
 
             # Determine which provinces to collect data from
             provinces = cfg.get("provinces", ["ab", "bc"])

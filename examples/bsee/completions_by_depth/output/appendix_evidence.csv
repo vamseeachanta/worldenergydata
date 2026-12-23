@@ -1,0 +1,11 @@
+reading,article_text,file,row,column,value
+part2_500m_or_more_2021_2025,203 of 246 original-hole spuds of 2021 to 2025 at 500 m or more (83 %),examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2021 to 2025,"500 to 1,500 m",95
+part2_500m_or_more_2021_2025,203 of 246 original-hole spuds of 2021 to 2025 at 500 m or more (83 %),examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2021 to 2025,"1,500 m and deeper",108
+part2_500m_or_more_2021_2025,203 of 246 original-hole spuds of 2021 to 2025 at 500 m or more (83 %),examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2021 to 2025,total,246
+part2_500m_or_more_2005_2009,"369 of 1,584 original-hole spuds of 2005 to 2009 at 500 m or more (23 %)",examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2005 to 2009,"500 to 1,500 m",209
+part2_500m_or_more_2005_2009,"369 of 1,584 original-hole spuds of 2005 to 2009 at 500 m or more (23 %)",examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2005 to 2009,"1,500 m and deeper",160
+part2_500m_or_more_2005_2009,"369 of 1,584 original-hole spuds of 2005 to 2009 at 500 m or more (23 %)",examples/bsee/issue2_public_data_r12/data/map-summary.csv,period=2005 to 2009,total,1584
+matched_bores,"3,043 of the 3,216 first-approved bores (95 %) have a completion report",examples/bsee/completions_by_depth/output/approval_report_match.csv,metric=bores first approved in the window,value,3216
+matched_bores,"3,043 of the 3,216 first-approved bores (95 %) have a completion report",examples/bsee/completions_by_depth/output/approval_report_match.csv,metric=of which with a completion report in the file,value,3043
+median_td_to_status_date,"median 0.10 years (35 days) from total depth to completion status date, 3,043 bores, 365.25 days per year",examples/bsee/completions_by_depth/output/timing_by_band.csv,band=all water depths; measure=total depth date to completion status date,n,3043
+median_td_to_status_date,"median 0.10 years (35 days) from total depth to completion status date, 3,043 bores, 365.25 days per year",examples/bsee/completions_by_depth/output/timing_by_band.csv,band=all water depths; measure=total depth date to completion status date,median_days,35.0

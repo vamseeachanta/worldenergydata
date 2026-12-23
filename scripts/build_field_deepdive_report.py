@@ -87,7 +87,7 @@ def xsection_svg(wells, wd):
     for i,w in enumerate(rows):
         sign=1 if i%2==0 else -1; xb=cx+sign*((w["horiz_disp_ft"] or 0)/maxh)*halfw
         col="#1565C0" if w["producing"] else "#B0BEC5"
-        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="1.6"><title>%s MD %.0f TVD %.0f</title></line>'%(cx,Y(wd),xb,Y(w["tvd_ft"]),col,w["well_name"],w["md_ft"],w["tvd_ft"]))
+        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="1.6"><title>%s MD %.0f TVD %.0f</title></line>'%(cx,Y(wd),xb,Y(w["tvd_ft"]),col,w["well_name"],w["md_ft"] or 0,w["tvd_ft"]))
         o.append('<circle cx="%.0f" cy="%.0f" r="2.5" fill="%s"/>'%(xb,Y(w["tvd_ft"]),col))
     o.append('</svg>'); return "".join(o)
 

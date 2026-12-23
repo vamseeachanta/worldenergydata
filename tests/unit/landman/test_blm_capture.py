@@ -91,6 +91,25 @@ def test_a_bad_response_is_never_stored(tmp_path, raw):
 
 
 @pytest.mark.parametrize(
+    "field,value", [("records", True), ("records", 1.0), ("partial", 1)]
+)
+def test_readback_requires_json_types_for_coverage(tmp_path, field, value):
+    # One lease with the transfer flag: records 1 and partial true. Each
+    # substitute compares equal in Python but is a different JSON type.
+    folder = blm.write_capture(
+        tmp_path, body(LEASE, exceededTransferLimit=True), URL, 2, WHEN
+    )
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    assert manifest["coverage"] == {"records": 1, "record_limit": 2, "partial": True}
+    assert manifest["coverage"][field] == value
+    manifest["coverage"][field] = value
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="coverage"):
+        blm.read_capture(folder)
+
+
+@pytest.mark.parametrize(
     "url",
     [
         "https://example.com/query?f=json",
@@ -236,3 +255,48 @@ def test_previous_raw_only_capture_still_reads(tmp_path):
     (tmp_path / "response.json").write_bytes(raw)
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     assert blm.read_capture(tmp_path) == (manifest, json.loads(raw))
+
+
+def test_readback_checks_lease_values_against_the_raw_page(tmp_path):
+    folder = blm.write_capture(tmp_path, body(LEASE), URL, 2, WHEN)
+    path = folder / "leases.json"
+    # A faulty export can carry its own correct digest and the right raw digest.
+    changed = path.read_bytes().replace(b"26.67", b"62.67")
+    path.write_bytes(changed)
+    manifest = json.loads((folder / "manifest.json").read_bytes())
+    manifest["normalized"]["sha256"] = hashlib.sha256(changed).hexdigest()
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="normalized"):
+        blm.read_capture(folder)
+
+
+@pytest.mark.parametrize("field,value", [("partial", False), ("records", 2)])
+def test_readback_checks_coverage_against_the_raw_page(tmp_path, field, value):
+    raw = body(LEASE, exceededTransferLimit=True)
+    folder = blm.write_capture(tmp_path, raw, URL, 2, WHEN)
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    manifest["coverage"][field] = value
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="coverage"):
+        blm.read_capture(folder)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        URL.replace("/0/query", "/01/query"),
+        URL + "&resultRecordCount=1",
+        URL + "#unrelated",
+    ],
+)
+def test_capture_refuses_misidentified_page(tmp_path, url):
+    with pytest.raises(ValueError, match="request_url"):
+        blm.write_capture(tmp_path, body(LEASE), url, 2, WHEN)
+    assert not (tmp_path / blm.RAW_DIR).exists()
+
+
+def test_page_cannot_exceed_its_record_limit(tmp_path):
+    with pytest.raises(ValueError, match="record limit"):
+        blm.write_capture(tmp_path, body(LEASE, {"CSE_NR": "X1"}), URL, 1, WHEN)
+    assert not (tmp_path / blm.RAW_DIR).exists()

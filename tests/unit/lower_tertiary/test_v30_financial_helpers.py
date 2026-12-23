@@ -179,3 +179,47 @@ class TestNormName:
     def test_none_returns_none(self):
         result = _norm_name(None)
         assert result is None
+
+
+# ---------------------------------------------------------------------------
+# _build_monthly_facilities window guard (#875 B7)
+# ---------------------------------------------------------------------------
+
+
+class TestBuildMonthlyFacilitiesWindow:
+    @staticmethod
+    def _assumptions():
+        return pd.DataFrame(
+            {
+                "DEV_SYSTEM": ["subsea15"],
+                "HOST_CAPEX_MM": [120.0],
+                "HOST_PREFO_MONTHS": [12],
+                "SURF_PER_WELL_MM": [10.0],
+            }
+        )
+
+    def _build(self, window_start):
+        from worldenergydata.lower_tertiary.v30_financial_reproducer import (
+            _build_monthly_facilities,
+        )
+
+        rng = pd.date_range(window_start, "2016-12-01", freq="MS")
+        return _build_monthly_facilities(
+            "subsea15", 2, 0, pd.Timestamp("2015-01-15"), rng, self._assumptions()
+        )
+
+    def test_full_window_keeps_all_capex(self):
+        result = self._build("2014-01-01")
+        # 120 MM host spread over 12 months + 2 wells x 10 MM SURF at first oil.
+        assert result.sum() == pytest.approx(140_000_000.0)
+        assert result[pd.Timestamp("2014-01-01")] == pytest.approx(10_000_000.0)
+        assert result[pd.Timestamp("2015-01-01")] == pytest.approx(20_000_000.0)
+
+    def test_window_starting_inside_host_spread_raises(self):
+        # Before the guard the six months before 2014-07 were dropped silently.
+        with pytest.raises(ValueError, match="before the cash-flow window"):
+            self._build("2014-07-01")
+
+    def test_window_starting_after_first_oil_raises(self):
+        with pytest.raises(ValueError, match="before the cash-flow window"):
+            self._build("2015-06-01")

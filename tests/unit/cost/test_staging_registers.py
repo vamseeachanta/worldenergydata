@@ -1,0 +1,180 @@
+"""Row-count, key and provenance checks for the regional cost staging registers (#1897).
+
+The four ``data/modules/cost/staging/<region>-2016-2026.csv`` tranches feed the
+curated ``sanctioned_projects.csv`` in a later merge. Before that merge every row
+must be uniquely keyed, cite a source, and hold well-formed values. Blank cells are
+allowed: the register leaves a figure blank when no public source gives it.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+STAGING = ROOT / "data" / "modules" / "cost" / "staging"
+
+# Pinned row counts. A tranche that grows or shrinks must update this table in
+# the same change, so a lost or duplicated batch of rows cannot pass unnoticed.
+EXPECTED_ROWS = {
+    "africa-middle-east-2016-2026.csv": 41,
+    "americas-2016-2026.csv": 33,
+    "asia-pacific-caspian-2016-2026.csv": 43,
+    "europe-2016-2026.csv": 66,
+}
+
+# Columns every tranche carries (the sanctioned_projects.csv core plus the
+# quantity columns #1897 adds).
+REQUIRED_COLUMNS = {
+    "PROJECT",
+    "OPERATOR",
+    "REGION",
+    "COUNTRY",
+    "WATER_DEPTH_M",
+    "FID_YEAR",
+    "FIRST_OIL_YEAR",
+    "SANCTIONED_CAPEX_USD_MM",
+    "CAPEX_BASIS",
+    "WELL_COUNT",
+    "DEVELOPMENT_TYPE",
+    "HOST_TYPE",
+    "SURF_KM",
+    "SOURCE_TITLE",
+    "SOURCE_URL",
+    "ACCESSED_DATE",
+    "CAPEX_STATEMENT_YEAR",
+    "CAPEX_SCOPE",
+    "PRODUCER_WELLS",
+    "INJECTOR_WELLS",
+    "SUBSEA_TREES",
+    "MANIFOLDS",
+    "UMBILICAL_KM",
+    "RISER_COUNT",
+    "RISER_TYPE",
+    "TIEBACK_KM",
+    "PARTNERS",
+}
+
+NON_NEGATIVE_NUMBERS = (
+    "WATER_DEPTH_M",
+    "SANCTIONED_CAPEX_USD_MM",
+    "WELL_COUNT",
+    "PRODUCER_WELLS",
+    "INJECTOR_WELLS",
+    "SUBSEA_TREES",
+    "MANIFOLDS",
+    "SURF_KM",
+    "UMBILICAL_KM",
+    "TIEBACK_KM",
+    "RISER_COUNT",
+    "PEAK_PRODUCTION_BOEPD",
+    "RECOVERABLE_RESOURCE_MMBOE",
+)
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _rows(name: str) -> tuple[list[str], list[dict[str, str]]]:
+    with (STAGING / name).open(encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def test_every_regional_tranche_is_pinned():
+    on_disk = {p.name for p in STAGING.glob("*-2016-2026.csv")}
+    assert on_disk == set(EXPECTED_ROWS)
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_row_count(name):
+    _, rows = _rows(name)
+    assert len(rows) == EXPECTED_ROWS[name]
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_required_columns_present(name):
+    header, _ = _rows(name)
+    assert REQUIRED_COLUMNS <= set(header), REQUIRED_COLUMNS - set(header)
+    assert len(header) == len(set(header)), "duplicate column names"
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_project_key_unique_and_present(name):
+    _, rows = _rows(name)
+    keys = [r["PROJECT"].strip().casefold() for r in rows]
+    assert all(keys), "blank PROJECT"
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    assert not dupes, dupes
+
+
+def test_project_key_unique_across_tranches():
+    seen: dict[str, str] = {}
+    clashes = []
+    for name in sorted(EXPECTED_ROWS):
+        for row in _rows(name)[1]:
+            key = row["PROJECT"].strip().casefold()
+            if key in seen:
+                clashes.append((row["PROJECT"], seen[key], name))
+            seen[key] = name
+    assert not clashes, clashes
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_every_row_cites_a_source(name):
+    _, rows = _rows(name)
+    bad = [
+        r["PROJECT"]
+        for r in rows
+        if not r["SOURCE_URL"].startswith(("http://", "https://"))
+        or not DATE_RE.match(r["ACCESSED_DATE"].strip())
+    ]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_numbers_are_well_formed(name):
+    _, rows = _rows(name)
+    bad = []
+    for r in rows:
+        for col in NON_NEGATIVE_NUMBERS:
+            value = (r.get(col) or "").strip()
+            if not value:
+                continue
+            try:
+                if float(value) < 0:
+                    bad.append((r["PROJECT"], col, value))
+            except ValueError:
+                bad.append((r["PROJECT"], col, value))
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_years_are_in_window_and_ordered(name):
+    _, rows = _rows(name)
+    bad = []
+    for r in rows:
+        fid = r["FID_YEAR"].strip()
+        first = r["FIRST_OIL_YEAR"].strip()
+        if fid and not (fid.isdigit() and 2016 <= int(fid) <= 2026):
+            bad.append((r["PROJECT"], "FID_YEAR", fid))
+        if first and not first.isdigit():
+            bad.append((r["PROJECT"], "FIRST_OIL_YEAR", first))
+        elif fid.isdigit() and first and int(first) < int(fid):
+            bad.append((r["PROJECT"], "first oil before FID", f"{fid}>{first}"))
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
+def test_well_split_matches_total(name):
+    _, rows = _rows(name)
+    bad = []
+    for r in rows:
+        prod, inj, total = (
+            r[c].strip() for c in ("PRODUCER_WELLS", "INJECTOR_WELLS", "WELL_COUNT")
+        )
+        if prod and inj and total and float(prod) + float(inj) != float(total):
+            bad.append((r["PROJECT"], prod, inj, total))
+    assert not bad, bad

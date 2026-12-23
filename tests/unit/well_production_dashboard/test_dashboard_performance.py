@@ -255,7 +255,7 @@ class TestDashboardPerformance(unittest.TestCase):
             f"95th percentile response time {percentile_95:.0f}ms exceeds 300ms",
         )
 
-    @pytest.mark.slow
+    @pytest.mark.nightly_only  # 5.2 s in the 4-worker run (c129); a resource check
     def test_memory_usage(self):
         """Test memory usage remains reasonable with large datasets."""
         try:

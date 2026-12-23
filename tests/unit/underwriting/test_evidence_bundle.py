@@ -272,3 +272,14 @@ def test_source_id_cannot_replace_the_bundle_entry(case, source_id):
         receipt["bundle_sha256"]
         == hashlib.sha256((root / "bundle.json").read_bytes()).hexdigest()
     )
+
+
+def test_source_alias_cannot_count_the_same_extract_record_twice(case):
+    bundle, extract, root = case
+    raw = _write(root / "extracts/synthetic.json", extract)
+    bundle["sources"][0]["sha256"] = hashlib.sha256(raw).hexdigest()
+    bundle["sources"].append(dict(bundle["sources"][0], id="alias"))
+    bundle["observations"].append(dict(bundle["observations"][0], source_id="alias"))
+    with pytest.raises(eb.EvidenceBundleError, match="mapped twice"):
+        _run(bundle, extract, root)
+    assert not (root.parent / "out").exists()

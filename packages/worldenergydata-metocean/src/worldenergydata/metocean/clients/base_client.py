@@ -9,6 +9,7 @@ retry logic, and error handling for all metocean API clients.
 """
 
 import logging
+import random
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -120,6 +121,17 @@ class BaseClient(ABC):
                 time.sleep(wait_time)
         self._last_request_time = time.time()
 
+    def _backoff_delay(self, retries: int) -> float:
+        """
+        Wait before retry number ``retries`` (1-based).
+
+        Exponential backoff with equal jitter: the base wait doubles on each
+        retry, and the actual wait is a random value between half and all of
+        it, so many clients do not retry in step.
+        """
+        base = self.config.retry_delay * (2 ** (retries - 1))
+        return base / 2 + random.uniform(0, base / 2)
+
     def _make_request(
         self,
         url: str,
@@ -172,8 +184,8 @@ class BaseClient(ABC):
                         url=full_url, timeout=self.config.request_timeout
                     )
                 retries += 1
-                wait_time = self.config.retry_delay * retries
-                self.logger.warning(f"Request timeout, retrying in {wait_time}s")
+                wait_time = self._backoff_delay(retries)
+                self.logger.warning(f"Request timeout, retrying in {wait_time:.2f}s")
                 time.sleep(wait_time)
 
             except httpx.HTTPStatusError as e:
@@ -199,9 +211,9 @@ class BaseClient(ABC):
                     and retries < self.config.max_retries
                 ):
                     retries += 1
-                    wait_time = self.config.retry_delay * retries
+                    wait_time = self._backoff_delay(retries)
                     self.logger.warning(
-                        f"Server error {status_code}, " f"retrying in {wait_time}s"
+                        f"Server error {status_code}, " f"retrying in {wait_time:.2f}s"
                     )
                     time.sleep(wait_time)
                     continue
@@ -215,8 +227,8 @@ class BaseClient(ABC):
                         url=full_url, status_code=0, message=f"Request failed: {str(e)}"
                     )
                 retries += 1
-                wait_time = self.config.retry_delay * retries
-                self.logger.warning(f"Request error: {e}, retrying in {wait_time}s")
+                wait_time = self._backoff_delay(retries)
+                self.logger.warning(f"Request error: {e}, retrying in {wait_time:.2f}s")
                 time.sleep(wait_time)
 
         raise HTTPError(url=full_url, status_code=0, message="Max retries exceeded")

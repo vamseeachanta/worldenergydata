@@ -150,8 +150,41 @@ class ValidationSchema:
         return [field.name for field in self.fields.values() if field.required]
 
     def validate(self, data: Any) -> ValidationResult:
-        """Validate data against schema. Subclasses override for specific implementations."""
+        """Check every record against the declared field schemas.
+
+        Accepts a dict, a list of dicts or a DataFrame. Each field schema's
+        required, type, range, length, pattern, date-format and allowed-value
+        constraints are applied by :class:`DataValidator`. This base method used
+        to return an empty (valid) result without checking anything (#1093).
+        Subclasses with their own rules still override it.
+        """
+        from .validators import DataValidator
+
         result = ValidationResult()
+        if isinstance(data, pd.DataFrame):
+            records = data.to_dict("records")
+        elif isinstance(data, dict):
+            records = [data]
+        elif isinstance(data, list) and all(isinstance(r, dict) for r in data):
+            records = data
+        else:
+            result.add_error(
+                "dataset",
+                "Expected a dict, a list of dicts or a pandas DataFrame",
+                rule="data_type_check",
+            )
+            return result
+        checker = DataValidator(self, strict=False)
+        for idx, record in enumerate(records):
+            checker._validate_record(record, idx)
+        for error in checker.errors:
+            result.add_error(
+                error.field or "dataset",
+                error.message,
+                value=error.value,
+                rule=error.rule,
+                row_index=error.row_index,
+            )
         return result
 
 

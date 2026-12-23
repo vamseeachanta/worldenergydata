@@ -104,3 +104,57 @@ def test_merge_preserves_optional_condition_field(condition):
     newer = {"DRAFT_M": 6.1}
 
     assert _merge_records([older, newer]) == {"DRAFT_M": 6.1, **condition}
+
+
+def _write_raw_rig(tmp_path, name):
+    ingest = load_script("ingest_contractor_spec_pdfs")
+    doc = {"vessels": {name: {"specs": {"DRAFT_M": 6.1}}}}
+    assert ingest.write_raw_source(doc, tmp_path, {}, "01-new") == 1
+
+
+def _write_curated(tmp_path, names):
+    curated = tmp_path / "curated"
+    curated.mkdir(parents=True, exist_ok=True)
+    path = curated / "drilling_rigs.csv"
+    with path.open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["RIG_NAME", "DATA_SOURCE"])
+        for name in names:
+            writer.writerow([name, "bsee_war"])
+    return path
+
+
+def test_fuse_refuses_to_drop_named_rigs(tmp_path, monkeypatch):
+    # #407: a narrower raw set must not silently replace the curated table.
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    before = path.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 1
+    assert path.read_bytes() == before
+    assert not (tmp_path / "curated/drilling_rigs.parquet").exists()
+
+
+def test_fuse_allow_drop_writes_narrower_table(tmp_path, monkeypatch):
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    monkeypatch.setattr(
+        sys, "argv", ["fuse", "--data-dir", str(tmp_path), "--allow-drop"]
+    )
+
+    assert fuse.main() == 0
+    with path.open(newline="") as handle:
+        assert len(list(csv.DictReader(handle))) == 1
+
+
+def test_dropped_named_rigs_matches_normalised_names(tmp_path):
+    fuse = load_script("fuse_and_deduplicate")
+    path = _write_curated(tmp_path, ["Noble  Globetrotter", "West Capella", ""])
+
+    dropped = fuse.dropped_named_rigs(path, [{"VESSEL_NAME": "noble globetrotter"}])
+
+    assert dropped == ["West Capella"]
+    assert fuse.dropped_named_rigs(tmp_path / "absent.csv", []) == []

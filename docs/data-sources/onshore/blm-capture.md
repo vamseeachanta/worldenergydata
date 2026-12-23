@@ -41,6 +41,8 @@ Each run adds one folder under the data root. An existing folder is never change
 
 - `coverage.partial` is true when more records exist, or when the page is full. A capture is a sample unless it is false.
 - Version 2 verifies the size and hash of both files and the link from the normalized leases to the response.
+  Readback derives coverage and the normalized file again from the raw page and recorded limit.
+  It rejects differences even when the stored file matches its own digest.
   Dates use YYYY-MM-DD and absent values use JSON null. A missing or blank lease number stops publication of the
   entire page. Version 1 captures with only the raw response remain readable.
 - An error reply, a reply that is not JSON, or one above 1 MB raises an error, and nothing is stored.

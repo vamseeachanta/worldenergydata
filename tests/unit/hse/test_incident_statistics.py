@@ -447,3 +447,17 @@ def test_snapshot_exports_preserve_the_published_table_and_workbook_provenance()
         for f in manifest["files"]
         if "incidents" in f
     }
+
+
+@pytest.mark.parametrize("malformed", ["1,,2", "1,23", "4,", "1234,567"])
+def test_malformed_published_counts_block_the_charts(malformed):
+    html = _page([("2024 CY", None, {"Injuries": malformed})])
+    with pytest.raises(ValueError, match="unreadable total for injuries"):
+        stats.parse_listing(html)
+
+
+@pytest.mark.parametrize("published", ["1234567", "1,234,567"])
+def test_published_counts_accept_plain_or_grouped_thousands(published):
+    html = _page([("2024 CY", None, {"Injuries": published})])
+    [period] = stats.parse_listing(html)
+    assert period.counts["injuries"] == 1234567

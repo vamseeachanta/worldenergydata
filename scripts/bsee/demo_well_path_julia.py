@@ -20,20 +20,22 @@ Data sources (all public BSEE):
     gitignored — see note above).
     The headerless raw file is parsed with the 13 documented column names
     (see ``well_data.py:_get_column_names_for_dsptsdelimit_file``).
-  * Well metadata: ``data/modules/bsee/current/wells/well_data.csv`` (curated
-    Lower-Tertiary working set), which names the Julia wells present in this
-    catalog: ``JU101`` and ``JU105``.
+  * Well metadata: ``data/modules/bsee/current/wells/well_data.csv``, rebuilt
+    from BSEE's borehole file in #2386 (one row per borehole).
 
 Julia-well identification
 -------------------------
-This demo renders the Julia wells PRESENT IN THE CURATED WELL CATALOG
-(``well_data.csv``), selected by the "JU" ``WELL_NAME`` prefix: API12s
-608124009400 (JU101) and 608124011101 (JU105). This is NOT the full Julia /
-G20351 field -- the field also includes JU102/JU103/JU104/JU106 (see
-``tests/unit/bsee/analysis/legacy/results/Data/WR_584.csv``), which are simply
-absent from the curated catalog. A surface lat/long box was *not* used as the
-filter because the survey file's SURF_LAT/LON columns carry per-station (not
-surface) coordinates, so a Walker-Ridge box mis-classifies these wells.
+Wells are selected by surface lease G20351 (``SURF_LEASE_NUMBER``), the same
+lease the field economics report resolves through WAR data
+(``reports/lower_tertiary/data/julia_wells.json``): nine boreholes of JU102,
+DC101, JU103, JU104, JU105 and JU106. The JU105 sidetrack (608124011101)
+bottoms in lease G25251 but is drilled from the G20351 surface location, so the
+bottom lease is not used. API12 608124009400 is DC101 in both sources; the
+earlier "JU101" label came from the pre-#2386 table, whose rows mixed wells.
+A ``WELL_NAME`` prefix is *not* used (issue #493): it misses DC101 and, in the
+old table, matched unrelated Ship Shoal shelf wells. A surface lat/long box was
+*not* used either, because the survey file's SURF_LAT/LON columns carry
+per-station (not surface) coordinates.
 
 Usage::
 
@@ -75,6 +77,9 @@ DSPTS_URL = "https://www.data.bsee.gov/Well/Files/dsptsdelimit.ZIP"
 WELL_DATA_CSV = os.path.join(
     REPO, "data", "modules", "bsee", "current", "wells", "well_data.csv"
 )
+
+# Julia field lease (Walker Ridge 584), as resolved by the economics report.
+JULIA_LEASE = "G20351"
 
 REPORTS_DIR = os.path.join(REPO, "reports", "bsee")
 PLOTLY_OUT = os.path.join(REPORTS_DIR, "julia_well_path_plotly.html")
@@ -211,13 +216,27 @@ def _normalize(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Step 3: identify Julia wells (API cross-reference with well_data.csv)
 # ---------------------------------------------------------------------------
-def julia_well_metadata() -> pd.DataFrame:
-    """Return the well_data.csv rows for Julia wells (WELL_NAME starts 'JU')."""
-    wd = pd.read_csv(WELL_DATA_CSV, dtype=str)
+def julia_well_metadata(
+    well_data_csv: str = WELL_DATA_CSV, lease: str = JULIA_LEASE
+) -> pd.DataFrame:
+    """Return the well_data.csv rows whose surface lease is the Julia lease.
+
+    Selection is by ``SURF_LEASE_NUMBER`` (not by ``WELL_NAME`` prefix, #493),
+    so the rendered set matches the lease-resolved wells of the economics report.
+    """
+    wd = pd.read_csv(well_data_csv, dtype=str)
     wd["API_WELL_NUMBER"] = (
         wd["API_WELL_NUMBER"].astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
     )
-    julia = wd[wd["WELL_NAME"].astype(str).str.upper().str.startswith("JU")].copy()
+    for column in ("WELL_NAME", "WELL_NAME_SUFFIX", "SURF_LEASE_NUMBER"):
+        wd[column] = wd[column].astype(str).str.strip()
+    julia = wd[wd["SURF_LEASE_NUMBER"].str.upper() == lease.upper()].copy()
+    duplicated = julia["API_WELL_NUMBER"].duplicated(keep=False)
+    if duplicated.any():
+        raise ValueError(
+            "well_data.csv has more than one row for API12 "
+            f"{sorted(julia.loc[duplicated, 'API_WELL_NUMBER'].unique())}"
+        )
     return julia
 
 
@@ -349,12 +368,12 @@ def main(argv: list[str] | None = None) -> int:
     julia_meta = julia_well_metadata()
     selected_apis = sorted(julia_meta["API_WELL_NUMBER"].unique())
     assert selected_apis, (
-        'No wells selected: no "JU"-prefixed WELL_NAME rows found in '
+        f"No wells selected: no SURF_LEASE_NUMBER {JULIA_LEASE} rows found in "
         f"{WELL_DATA_CSV}"
     )
     print(
-        f"\nSelected {len(selected_apis)} Julia well(s) from the curated "
-        f"catalog (API12s): {selected_apis}"
+        f"\nSelected {len(selected_apis)} Julia borehole(s) on lease "
+        f"{JULIA_LEASE} (API12s): {selected_apis}"
     )
     print("\nJulia wells (from well_data.csv):")
     print(
