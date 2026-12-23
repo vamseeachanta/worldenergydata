@@ -9,13 +9,14 @@ import logging
 import re
 import warnings
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from numbers import Number
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 from dateutil import parser as _dateutil_parser
+from dateutil.parser._parser import _timelex
 
 from worldenergydata.safety_analysis.skill import (
     _ASSET_MODIFIER,
@@ -29,8 +30,10 @@ logger = logging.getLogger(__name__)
 
 # Words pandas reads as the current clock; they state no year.
 _CLOCK_WORDS = frozenset({"today", "now", "yesterday", "tomorrow"})
-# A numeric UTC offset after a time or a space: +HH:MM, +HHMM, -HH:MM.
-_NUMERIC_OFFSET = re.compile(r"(?:(?<=\d)|(?<=\s))[+-](\d{2}):?(\d{2})(?!\d)")
+# ISO week date at the start of a value: 2014-W27-1, 2014W271, 2014-W27.
+_ISO_WEEK = re.compile(r"\s*([+-]?\d{4})-?W(\d{2})(?:-?(\d))?")
+# Fractional seconds after HH:MM:SS or a compact HHMMSS time.
+_FRACTION = re.compile(r"(?:(?<=:\d\d)|(?<=T\d{6}))[.,](\d+)")
 
 # ---------------------------------------------------------------------------
 # Mapping: (incident_type, sub_key) -> [(asset_type, scenario), ...]
@@ -593,6 +596,16 @@ class SafetyCalibrator:
         text = text.strip()
         if text.lower() in _CLOCK_WORDS:
             return pd.NaT
+        week = _ISO_WEEK.match(text)
+        if week is not None:
+            # dateutil accepts week 53 in every year; ISO has it only in long
+            # years (2014-W53-1 does not exist; 2015-W53-1 does).
+            try:
+                date.fromisocalendar(
+                    int(week.group(1)), int(week.group(2)), int(week.group(3) or 1)
+                )
+            except ValueError:
+                return pd.NaT
         try:
             parsed = _dateutil_parser.isoparse(text)
         except ValueError as exc:
@@ -602,7 +615,27 @@ class SafetyCalibrator:
             return SafetyCalibrator._read_free_text_date(text)
         except OverflowError:
             return pd.NaT
-        return SafetyCalibrator._as_utc_timestamp(parsed)
+        return SafetyCalibrator._with_nanoseconds(
+            SafetyCalibrator._as_utc_timestamp(parsed), text
+        )
+
+    @staticmethod
+    def _with_nanoseconds(stamp: pd.Timestamp, text: str) -> pd.Timestamp:
+        """Add back the 7th-9th fraction digits the parser drops.
+
+        dateutil keeps six fraction digits (microseconds); pandas holds
+        nanoseconds. Digits past the ninth are truncated, as are the parser's.
+        """
+        if pd.isna(stamp):
+            return stamp
+        match = _FRACTION.search(text)
+        if match is None or len(match.group(1)) <= 6:
+            return stamp
+        extra_ns = int(match.group(1)[6:9].ljust(3, "0"))
+        try:
+            return stamp + pd.Timedelta(nanoseconds=extra_ns)
+        except (ValueError, OverflowError):
+            return pd.NaT
 
     @staticmethod
     def _read_free_text_date(text: str) -> pd.Timestamp:
@@ -612,21 +645,73 @@ class SafetyCalibrator:
         so a clock time would become today's date. Parsing against two
         defaults a year apart shows whether the year came from the text.
         A zone the parser cannot resolve, or a numeric offset outside
-        00:00-23:59, makes the value unreadable rather than a local time.
+        00:00-23:59 (see ``_has_impossible_offset``), makes the value
+        unreadable rather than a local time.
         """
-        for match in _NUMERIC_OFFSET.finditer(text):
-            if int(match.group(1)) > 23 or int(match.group(2)) > 59:
-                return pd.NaT
+        first = SafetyCalibrator._parse_free_text(text, datetime(2000, 1, 1))
+        second = SafetyCalibrator._parse_free_text(text, datetime(2001, 1, 1))
+        if first is None or second is None or first.year != second.year:
+            return pd.NaT
+        if SafetyCalibrator._has_impossible_offset(text, first):
+            return pd.NaT
+        return SafetyCalibrator._with_nanoseconds(
+            SafetyCalibrator._as_utc_timestamp(first), text
+        )
+
+    @staticmethod
+    def _parse_free_text(text: str, default: datetime) -> Optional[datetime]:
+        """dateutil's free-text parse; None if it fails or the zone is unknown."""
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", _dateutil_parser.UnknownTimezoneWarning)
-                first = _dateutil_parser.parse(text, default=datetime(2000, 1, 1))
-                second = _dateutil_parser.parse(text, default=datetime(2001, 1, 1))
+                return _dateutil_parser.parse(text, default=default)
         except (ValueError, OverflowError, _dateutil_parser.UnknownTimezoneWarning):
-            return pd.NaT
-        if first.year != second.year:
-            return pd.NaT
-        return SafetyCalibrator._as_utc_timestamp(first)
+            return None
+
+    @staticmethod
+    def _has_impossible_offset(text: str, parsed: datetime) -> bool:
+        """True if the parser read a numeric offset with hours > 23 or minutes > 59.
+
+        dateutil reads +HHMM, +H:MM, +HH:MM and +H after a time (also after a
+        zone name, as in UTC+00:60) and folds the parts into seconds, so 00:60
+        becomes a valid 01:00. Each sign followed by digits is a candidate;
+        an out-of-range part counts only if the parser took it as the offset:
+        setting that part to 00 then changes the parsed offset. A dashed year
+        with no time (06-30-1990) is not an offset, so the offset is unchanged.
+        """
+        def offset(value: datetime):
+            try:
+                return value.utcoffset()
+            except ValueError:  # 24 hours or more
+                return "out of range"
+
+        original = offset(parsed)
+        tokens = _timelex.split(text)
+        for i, token in enumerate(tokens[:-1]):
+            digits = tokens[i + 1]
+            if token not in ("+", "-") or not digits.isdigit():
+                continue
+            if len(digits) == 4:
+                bad = [(i + 1, "00" + digits[2:])] if int(digits[:2]) > 23 else []
+                bad += [(i + 1, digits[:2] + "00")] if int(digits[2:]) > 59 else []
+            elif i + 3 < len(tokens) and tokens[i + 2] == ":" and tokens[i + 3].isdigit():
+                bad = [(i + 1, "00")] if int(digits) > 23 else []
+                bad += [(i + 3, "00")] if int(tokens[i + 3]) > 59 else []
+            elif len(digits) <= 2:
+                bad = [(i + 1, "00")] if int(digits) > 23 else []
+            else:
+                continue
+            for index, replacement in bad:
+                changed = list(tokens)
+                changed[index] = replacement
+                fixed = SafetyCalibrator._parse_free_text(
+                    "".join(changed), datetime(2000, 1, 1)
+                )
+                # 00 is always a valid part, so a failed reparse means the
+                # digits were not an offset.
+                if fixed is not None and offset(fixed) != original:
+                    return True
+        return False
 
     @staticmethod
     def _as_utc_timestamp(value: datetime) -> pd.Timestamp:

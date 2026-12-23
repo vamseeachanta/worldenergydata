@@ -369,3 +369,82 @@ def test_valid_offsets_and_end_of_day_resolve_to_midnight_utc(text):
     assert report.dates_unreadable == 0
     assert report.date_range == ("2014-06-30", "2023-06-30")
     assert report.years_covered == pytest.approx(3287 / 365.25)
+
+
+# --- Second reader, round 3 -------------------------------------------------
+
+
+def test_dashed_years_without_a_time_are_not_offsets():
+    # "-1990" after "06-30" is a year, not a zone: no time precedes it.
+    # 30 June 1990 to 30 June 1999 is 9 x 365 + 2 (1992, 1996) = 3287 days.
+    report = _report(_incidents([f"06-30-{y}" for y in range(1990, 2000)]))
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("1990-06-30", "1999-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 00:00 UTC+00:60",
+        "2014-06-30T00:00:00+0:60",
+        "30 June 2014 00:00 GMT-24",
+        "30 June 2014 00:00 +2:75",
+    ],
+)
+def test_offsets_after_a_zone_name_or_one_digit_hour_are_checked(text):
+    _assert_all_unreadable(_report(_incidents([text] * 10)))
+
+
+@pytest.mark.parametrize(
+    "text", ["30 June 2014 00:00 UTC+00:00", "30 June 2014 05:30 +5:30"]
+)
+def test_valid_offsets_after_a_zone_name_or_one_digit_hour_still_read(text):
+    report = _report(_incidents([text, *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+
+
+@pytest.mark.parametrize("text", ["2014-W53-1", "2014W531", "2014-W53", "2014-W00-1"])
+def test_nonexistent_iso_week_is_unreadable(text):
+    # 2014 has 52 ISO weeks: 29 Dec 2014 is 2015-W01-1. Without it the span
+    # is 2015-2023, 8 x 365 + 2 = 2922 days, 10 x 365.25 / 2922 = 1.2500.
+    report = _report(_incidents([text, *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 1
+    assert report.date_range == ("2015-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 2922] * 2, abs=1e-4)
+
+
+def test_week_53_of_a_long_iso_year_is_read():
+    # 2015 has 53 ISO weeks; 2015-W53-1 is Monday 28 Dec 2015.
+    report = _report(_incidents(["2015-W53-1", *TEN_YEARS[2:]]))
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2015-12-28", "2023-06-30")
+
+
+def test_nonexistent_ordinal_day_is_unreadable():
+    report = _report(_incidents(["2014-366", *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 1
+    assert report.date_range == ("2015-06-30", "2023-06-30")
+
+
+def test_nanoseconds_in_iso_text_are_kept():
+    # 3287 days less 1 ns: .days gives 3286, so 10 x 365.25 / 3286 = 1.1115.
+    dates = ["2014-06-30T00:00:00.000000001Z"]
+    dates += [d + "T00:00:00.000000000Z" for d in TEN_YEARS[1:]]
+    report = _report(_incidents(dates))
+    assert report.dates_unreadable == 0
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3286] * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("2014-06-30T00:00:00.123456789Z", "2014-06-30 00:00:00.123456789"),
+        ("2014-06-30T05:30:00,0000000019+05:30", "2014-06-30 00:00:00.000000001"),
+        ("30 June 2014 00:00:00.1234567", "2014-06-30 00:00:00.123456700"),
+        ("2014-06-30T00:00:00.5Z", "2014-06-30 00:00:00.500000000"),
+    ],
+)
+def test_fractional_seconds_keep_nanoseconds(text, expected):
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp(expected)
