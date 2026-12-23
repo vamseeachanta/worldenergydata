@@ -77,10 +77,32 @@ class SpainCoresAdapter(AbstractProductionAdapter):
         frames = [frame for frame in frames if frame is not None and len(frame) > 0]
         if not frames:
             return pd.DataFrame()
-        merged = frames[0].copy()
-        for frame in frames[1:]:
-            merged = merged.merge(frame, how="outer", on=keys)
-        return merged
+        # pandas joins a missing key to another missing key, so a row with no
+        # field name (or period) took the other product's unnamed volume as
+        # its own. Such rows are kept apart, unjoined (#1164). A repeated key
+        # copied the other product's volume onto each repeat; it is refused.
+        keyed, unkeyed = [], []
+        for frame in frames:
+            names = frame["field_name"].astype("string").str.strip()
+            has_key = names.notna() & (names != "")
+            has_key &= frame["year"].notna() & frame["month"].notna()
+            has_key = has_key.fillna(False).astype(bool)
+            keyed.append(frame.loc[has_key])
+            unkeyed.append(frame.loc[~has_key])
+            repeated = frame.loc[has_key].duplicated(keys, keep=False)
+            if repeated.any():
+                raise ValueError(
+                    f"{int(repeated.sum())} rows share a field name, year and "
+                    "month with another row (more than one row for a key); "
+                    "joining them would copy the other product's volume"
+                )
+        merged = keyed[0].copy()
+        for frame in keyed[1:]:
+            merged = merged.merge(frame, how="outer", on=keys, validate="one_to_one")
+        rest = [frame for frame in unkeyed if len(frame)]
+        if not rest:
+            return merged
+        return pd.concat([merged, *rest], ignore_index=True)
 
     def _loader_to_standard_columns(self, loader_df: pd.DataFrame) -> pd.DataFrame:
         if loader_df is None or loader_df.empty:
