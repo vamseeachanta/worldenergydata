@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "issue": 127,
+  "assessed_on": "2026-12-22",
+  "question": "Does an official Texas RRC public data set name the drilling contractor and the individual rig for each well?",
+  "conclusion": "coverage_gap_with_partial_contractor_field",
+  "summary": "The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig identifier (no rig name or rig number). The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.",
+  "next_parser_slice": {
+    "source_family": "completion_data",
+    "tables": ["W-2", "G-1"],
+    "native_fields": ["DRILLING_CONTRACTOR_NM", "WORK_COMMENCED_DT", "WORK_COMPLETED_DT", "MEASURED_DEPTH", "VERTICAL_DEPTH", "INTERVALS_DRILLED_BY_CODE"],
+    "keys_to_preserve": ["TRACKING_NO", "PACKET_ID", "API number from the packet header"],
+    "not_supported": "Rig identity. Do not fill rig_name or rig_id from the contractor name. Do not run scripts/vessel_fleet/fuse_and_deduplicate.py on onshore records: it applies offshore hull enrichment."
+  },
+  "sources": [
+    {
+      "source_family": "drilling_permits",
+      "catalog_key": "drilling_permits",
+      "data_page": "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#drilling-permit-data-table",
+      "layout_document": {
+        "title": "Drilling Permit Master plus Latitudes and Longitudes, Magnetic Tape User's Guide (OGA049M)",
+        "url": "https://www.rrc.texas.gov/media/zgccdjpi/drillingpermitmasterpluslatitudeslongitudes_oga049m_july1.pdf",
+        "revision": "First Edition, July 14, 2004",
+        "retrieved_at": "2026-12-22T18:51:45Z",
+        "http_status": 200,
+        "size_bytes": 162000,
+        "sha256": "760a25367df8fb3bd7b240a41d9471953e2ee1eab1878d5367c673548adec874",
+        "pages": 108
+      },
+      "sample_inspected": false,
+      "sample_note": "No data file was read. The layout has no candidate field, so a sample could not change the outcome.",
+      "rig_identity": {
+        "status": "absent",
+        "native_fields": [],
+        "evidence": "No field or definition containing RIG or CONTRACTOR in the 108-page layout. The organisation fields are DA-OPERATOR-NUMBER and DA-OPERATOR-NAME, defined as the operator reported on Form W-1."
+      },
+      "contractor": {
+        "status": "absent",
+        "native_fields": [],
+        "evidence": "Only the operator (P-5 organisation) is named; an operator is not a drilling contractor."
+      },
+      "operator_fields": ["DA-OPERATOR-NUMBER", "DA-OPERATOR-NAME"],
+      "rights": "Public RRC data set; reuse terms not recorded in this assessment. No raw bytes are committed.",
+      "freshness": "Data refreshed nightly per the RRC page; layout guide dated 2004.",
+      "disposition": "unqualified"
+    },
+    {
+      "source_family": "completion_data",
+      "catalog_key": "completion_data",
+      "data_page": "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#completion-data-table",
+      "layout_document": {
+        "title": "Completion Data Subscriptions",
+        "url": "https://www.rrc.texas.gov/media/ltudbyql/cmpldatasubscriptions_usermanual_20171101.pdf",
+        "revision": "Revised November 1, 2017",
+        "retrieved_at": "2026-12-22T18:51:46Z",
+        "http_status": 200,
+        "size_bytes": 408177,
+        "sha256": "ff7a8086c0e98ac76c7042c4f6c6a139a6db5ee59d5f78b6dddf74aaf8b0bb61",
+        "pages": 24
+      },
+      "sample_inspected": false,
+      "sample_note": "No data file was read. Fill rate and spelling of DRILLING_CONTRACTOR_NM are unknown until the parser slice reads a daily file.",
+      "rig_identity": {
+        "status": "absent",
+        "native_fields": [],
+        "evidence": "The G-1 and W-2 column tables list no rig identifier (no rig name or rig number)."
+      },
+      "contractor": {
+        "status": "present_unverified",
+        "native_fields": ["DRILLING_CONTRACTOR_NM"],
+        "type": "String (free text)",
+        "evidence": "G-1 Data table (printed page 7, PDF page 9) and W-2 Data table (printed page 11, PDF page 13) both list DRILLING_CONTRACTOR_NM, type String, no definition given.",
+        "per_table": {
+          "G-1": {"field": "DRILLING_CONTRACTOR_NM", "pdf_page": 9},
+          "W-2": {"field": "DRILLING_CONTRACTOR_NM", "pdf_page": 13}
+        }
+      },
+      "operator_fields": ["OPERATOR_NO", "FRMR_OPERATOR_NAME", "OPERATOR_NAME"],
+      "operator_field_evidence": "Packet Data: OPERATOR_NO, 6 digit, defined as the filing operator (PDF page 5); FRMR_OPERATOR_NAME, String (PDF page 6). P-4 Gas and Oil Gatherer tables: OPERATOR_NAME and OPERATOR_NO name the gatherer or purchaser (PDF pages 18 and 19). None of these is the drilling contractor.",
+      "rights": "Public RRC data set; reuse terms not recorded in this assessment. No raw bytes are committed.",
+      "freshness": "Data refreshed nightly per the RRC page; layout manual revised 2017-11-01.",
+      "disposition": "qualified_for_contractor_only"
+    }
+  ],
+  "still_open": [
+    "Rig identity per well: not in either RRC family; needs another public source.",
+    "Fill rate and name normalisation of DRILLING_CONTRACTOR_NM, from a real daily completion file.",
+    "Reuse terms for RRC completion data before any raw bytes are committed.",
+    "Ingest, provenance-preserving dedup and other states and industry sources."
+  ]
+}

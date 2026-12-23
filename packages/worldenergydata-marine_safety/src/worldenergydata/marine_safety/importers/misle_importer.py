@@ -306,25 +306,30 @@ class MISLEImporter(BaseImporter):
 
         return vessel.vessel_id
 
-    def is_duplicate(self, incident: Incident) -> bool:
-        """
-        Check if incident already exists.
+    # is_duplicate comes from BaseImporter: it also rejects a case number
+    # repeated within one file, which the database cannot see before commit.
 
-        Args:
-            incident: Incident model instance
+    def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
+        """Reject a repeated case number before map_to_model creates a vessel.
 
-        Returns:
-            True if duplicate, False otherwise
+        The key is the one ``map_to_model`` gives the incident: source agency
+        (default USCG) and case number, checked against this run and the
+        database.
         """
+        incident_id = parsed_record.get("source_incident_id")
+        if not incident_id:
+            return False
+        agency = parsed_record.get("source_agency", "USCG")
+        if (str(agency), str(incident_id)) in self._seen_keys:
+            return True
         existing = (
-            self.session.query(Incident)
+            self.session.query(Incident.source_incident_id)
             .filter(
-                Incident.source_agency == incident.source_agency,
-                Incident.source_incident_id == incident.source_incident_id,
+                Incident.source_agency == agency,
+                Incident.source_incident_id == incident_id,
             )
             .first()
         )
-
         return existing is not None
 
     def preview_data(self, num_records: int = 5) -> List[Dict[str, Any]]:
