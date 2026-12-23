@@ -79,7 +79,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/award_asset_links.csv` | 2 | draft | unknown |
 | `cost/curated/contract_awards.csv` | 110 | draft | stale 2026-07-15 |
 | `cost/curated/cost_award_identity.csv` | 2 | draft | unknown |
-| `cost/curated/cost_component_timeseries.csv` | 407 | draft | current 2026-12-18 |
+| `cost/curated/cost_component_timeseries.csv` | 441 | draft | current 2026-12-18 |
 | `cost/curated/cost_event_identity.csv` | 5 | draft | unknown |
 | `cost/curated/cost_project_identity.csv` | 1 | draft | unknown |
 | `cost/curated/cost_requirement_identity.csv` | 8 | draft | unknown |
