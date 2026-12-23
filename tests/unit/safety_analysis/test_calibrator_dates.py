@@ -255,3 +255,117 @@ def test_date_objects_and_timestamps_mix_with_text():
     report = _report(_incidents(dates))
     assert report.dates_unreadable == 0
     assert report.date_range == ("2014-06-30", "2023-06-30")
+
+
+# ---------------------------------------------------------------------------
+# Follow-up round 2 (the second reader, 23 Dec 2026)
+# ---------------------------------------------------------------------------
+
+
+def _assert_all_unreadable(report, n=10):
+    assert report.dates_unreadable == n
+    assert report.dates_missing == 0
+    assert report.date_range == ("", "")
+    assert math.isnan(report.years_covered)
+    assert report.to_dataframe()["incidents_per_year"].isna().all()
+
+
+@pytest.mark.parametrize("word", ["today", "now", " Today ", "NOW", "tomorrow"])
+def test_words_for_the_current_time_are_unreadable(word):
+    # Point 1: pandas reads "today" and "now" as the clock, which states no year.
+    _assert_all_unreadable(_report(_incidents([word] * 10)))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-06-30T00:00:00+00:60",  # offset minutes run 00-59 (RFC 3339 5.6)
+        "2014-06-30T00:00:00+25:00",  # offset hours beyond 24
+        "30 June 2014 23:00:00 XYZ",  # zone name the parser cannot resolve
+    ],
+)
+def test_unusable_time_zones_are_unreadable(text):
+    # Point 2 (and the +25:00 note): no usable UTC offset, so no date.
+    _assert_all_unreadable(_report(_incidents([text] * 10)))
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["2014-06-30T00:00:00+00:60", "2014-06-30T00:00:00+25:00", "9999-12-31"],
+)
+def test_one_bad_value_among_dates_is_counted_not_raised(text):
+    # Notes: a bad offset or a date beyond pandas' range (2262-04-11) is one
+    # unreadable row, not an exception. Span 2015-2023 is 8 * 365 + 2 = 2922
+    # days, 10 / (2922 / 365.25) = 1.2500 per year.
+    report = _report(_incidents([text, *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 1
+    assert report.date_range == ("2015-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 / (2922 / 365.25)] * 2, abs=1e-4)
+    assert round(10 / (2922 / 365.25), 4) == 1.25
+
+
+@pytest.mark.parametrize("text", ["2014-W27-1", "2014W271", "2014-181", "2014181"])
+def test_iso_week_and_ordinal_dates_are_read(text):
+    # Point 3: week 27 Monday of 2014 and day 181 of 2014
+    # (31 + 28 + 31 + 30 + 31 + 30 = 181) are both 30 June 2014.
+    import datetime as dt
+
+    assert dt.date.fromisocalendar(2014, 27, 1) == dt.date(2014, 6, 30)
+    report = _report(_incidents([text, *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([_NINE_YEAR_RATE] * 2, abs=1e-4)
+
+
+def test_zone_examples_and_iso_forms_with_int32_neighbours_refused():
+    # Unusual input: an int32 among new ISO forms is still refused as a number.
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["2014-W27-1", np.int32(2015), *TEN_YEARS[2:]])
+        )
+
+
+def test_empty_refit_clears_the_previous_calibration():
+    # Note: refitting on no rows must not keep the last fit's data-driven scores.
+    c = SafetyCalibrator().fit(_incidents(TEN_YEARS))
+    assert c.assess("subsea_pipeline", "corrosion")["data_driven"] is True
+    c.fit(_incidents([]))
+    result = c.assess("subsea_pipeline", "corrosion")
+    assert result["data_driven"] is False
+    assert result["risk_score"] == pytest.approx(
+        SafetyCalibrator._rule_based_score("subsea_pipeline", "corrosion")
+    )
+
+
+def test_date_object_beyond_pandas_range_is_counted():
+    import datetime as dt
+
+    report = _report(_incidents([dt.date(9999, 12, 31), *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 1
+    assert report.date_range == ("2015-06-30", "2023-06-30")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 00:00 +00:60",
+        "30 June 2014 00:00 +0060",
+        "30 June 2014 00:00 -2500",
+    ],
+)
+def test_written_dates_with_impossible_offsets_are_unreadable(text):
+    # The generic parser accepts these (as +01:00 and -25:00); they are not offsets.
+    _assert_all_unreadable(_report(_incidents([text] * 10)))
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["29 June 2014 19:00 -0500", "2014-06-30T05:30:00+05:30", "2014-06-29T24:00:00"],
+)
+def test_valid_offsets_and_end_of_day_resolve_to_midnight_utc(text):
+    # 19:00 at -05:00 and 05:30 at +05:30 are 00:00 UTC on 30 June; ISO 24:00
+    # on 29 June is the end of that day, also 30 June 00:00.
+    report = _report(_incidents([text, *TEN_YEARS[1:]]))
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert report.years_covered == pytest.approx(3287 / 365.25)

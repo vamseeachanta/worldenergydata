@@ -6,8 +6,10 @@ ABOUTME: SafetyCalibrator.fit(hse_df) -> calibrated risk matrix from incident fr
 from __future__ import annotations
 
 import logging
+import re
+import warnings
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from numbers import Number
 from typing import Optional
 
@@ -24,6 +26,11 @@ from worldenergydata.safety_analysis.skill import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Words pandas reads as the current clock; they state no year.
+_CLOCK_WORDS = frozenset({"today", "now", "yesterday", "tomorrow"})
+# A numeric UTC offset after a time or a space: +HH:MM, +HHMM, -HH:MM.
+_NUMERIC_OFFSET = re.compile(r"(?:(?<=\d)|(?<=\s))[+-](\d{2}):?(\d{2})(?!\d)")
 
 # ---------------------------------------------------------------------------
 # Mapping: (incident_type, sub_key) -> [(asset_type, scenario), ...]
@@ -166,7 +173,8 @@ class SafetyCalibrator:
         if hse_df.empty:
             # No rows, or rows without columns: rule-based scores, and no
             # observed span, so no rate (#2633 follow-up). Every row lacks a
-            # date when the column is absent.
+            # date when the column is absent. A previous fit is cleared.
+            self._calibrated_matrix = {}
             dates_missing = 0 if "incident_date" in hse_df.columns else len(hse_df)
             self._fitted = True
             self._report = CalibrationReport(
@@ -551,30 +559,50 @@ class SafetyCalibrator:
     def _read_dates(values: pd.Series, blank: pd.Series) -> pd.Series:
         """Read each non-blank value as a date; NaT where it is not one.
 
-        ISO 8601 first, for the whole column at once: any mix of date-only and
-        date-time forms, so the result does not depend on which value comes
-        first (pandas otherwise infers one format from the first value and
-        rejects the rest). Other text is then read one value at a time, and
-        only if it states a year. Values with a time zone are moved to UTC and
-        compared as plain UTC times, so they can sit beside values without one.
+        Text is read one value at a time, so the result does not depend on
+        row order (pandas infers one format from the first value and rejects
+        the rest). Date and datetime objects are converted together. Values
+        with a time zone are moved to UTC and compared as plain UTC times, so
+        they can sit beside values without one.
         """
         dates = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
         present = values[~blank]
         if present.empty:
             return dates
-        parsed = pd.to_datetime(
-            present, format="ISO8601", errors="coerce", utc=True
-        ).dt.tz_localize(None)
-        parsed = pd.Series(parsed.to_numpy(), index=present.index)
-        retry = np.flatnonzero(
-            parsed.isna().to_numpy()
-            & present.map(lambda v: isinstance(v, str)).to_numpy(dtype=bool)
-        )
-        texts = present.to_numpy()
-        for pos in retry:
-            parsed.iloc[pos] = SafetyCalibrator._read_free_text_date(texts[pos])
-        dates[~blank] = parsed.to_numpy()
+        is_text = present.map(lambda v: isinstance(v, str)).to_numpy(dtype=bool)
+        out = pd.Series(pd.NaT, index=present.index, dtype="datetime64[ns]")
+        if is_text.any():
+            out[is_text] = [
+                SafetyCalibrator._read_text_date(v) for v in present[is_text]
+            ]
+        if (~is_text).any():
+            objs = present[~is_text]
+            parsed = pd.to_datetime(objs, errors="coerce", utc=True)
+            out[~is_text] = parsed.dt.tz_localize(None).to_numpy()
+        dates[~blank] = out.to_numpy()
         return dates
+
+    @staticmethod
+    def _read_text_date(text: str) -> pd.Timestamp:
+        """Read one date string; NaT unless it gives a year and a usable zone.
+
+        ISO 8601 first (all its calendar forms: 2014-06-30, 2014-W27-1,
+        2014-181), then other written dates. Words for the current time
+        (``today``, ``now``) state no year, so they are unreadable.
+        """
+        text = text.strip()
+        if text.lower() in _CLOCK_WORDS:
+            return pd.NaT
+        try:
+            parsed = _dateutil_parser.isoparse(text)
+        except ValueError as exc:
+            if "time zone offset" in str(exc):
+                # ISO form with an impossible offset (+00:60, +25:00).
+                return pd.NaT
+            return SafetyCalibrator._read_free_text_date(text)
+        except OverflowError:
+            return pd.NaT
+        return SafetyCalibrator._as_utc_timestamp(parsed)
 
     @staticmethod
     def _read_free_text_date(text: str) -> pd.Timestamp:
@@ -583,17 +611,33 @@ class SafetyCalibrator:
         The parser fills missing parts from a default date (pandas uses today),
         so a clock time would become today's date. Parsing against two
         defaults a year apart shows whether the year came from the text.
+        A zone the parser cannot resolve, or a numeric offset outside
+        00:00-23:59, makes the value unreadable rather than a local time.
         """
+        for match in _NUMERIC_OFFSET.finditer(text):
+            if int(match.group(1)) > 23 or int(match.group(2)) > 59:
+                return pd.NaT
         try:
-            first = _dateutil_parser.parse(text, default=datetime(2000, 1, 1))
-            second = _dateutil_parser.parse(text, default=datetime(2001, 1, 1))
-        except (ValueError, OverflowError):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", _dateutil_parser.UnknownTimezoneWarning)
+                first = _dateutil_parser.parse(text, default=datetime(2000, 1, 1))
+                second = _dateutil_parser.parse(text, default=datetime(2001, 1, 1))
+        except (ValueError, OverflowError, _dateutil_parser.UnknownTimezoneWarning):
             return pd.NaT
         if first.year != second.year:
             return pd.NaT
-        if first.tzinfo is not None:
-            first = first.astimezone(timezone.utc).replace(tzinfo=None)
+        return SafetyCalibrator._as_utc_timestamp(first)
+
+    @staticmethod
+    def _as_utc_timestamp(value: datetime) -> pd.Timestamp:
+        """Plain UTC Timestamp; NaT if the offset or the date is out of range."""
         try:
-            return pd.Timestamp(first)
+            if value.tzinfo is not None:
+                offset = value.utcoffset()
+                if offset is None or abs(offset) >= timedelta(hours=24):
+                    return pd.NaT
+                value = value.astimezone(timezone.utc).replace(tzinfo=None)
+            # pandas holds nanoseconds: 1677-09-21 to 2262-04-11 only.
+            return pd.Timestamp(value).as_unit("ns")
         except (ValueError, OverflowError):
             return pd.NaT
