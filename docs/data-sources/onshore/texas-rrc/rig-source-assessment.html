@@ -8,7 +8,7 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.4
 </head>
 <body>
 <h1>Texas RRC rig and contractor source assessment</h1>
-<p><strong>Conclusion: <span id="conclusion">coverage_gap_with_partial_contractor_field</span>.</strong> The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig name or rig number. The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.</p>
+<p><strong>Conclusion: <span id="conclusion">coverage_gap_with_partial_contractor_field</span>.</strong> The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig identifier (no rig name or rig number). The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.</p>
 <p>Assessed 2026-12-22 from the official layout documents only. No data file was read and no raw bytes are committed. Machine-readable record: <code>rig-source-assessment.json</code>.</p>
 <table>
   <tr><th>Source family</th><th>Layout document</th><th>Rig identity</th><th>Drilling contractor</th><th>Disposition</th></tr>
@@ -22,7 +22,7 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.4
   <tr>
     <td><code>completion_data</code></td>
     <td><a href="https://www.rrc.texas.gov/media/ltudbyql/cmpldatasubscriptions_usermanual_20171101.pdf">Completion Data Subscriptions</a><br>Revised November 1, 2017; retrieved 2026-12-22T18:51:46Z; 408177 bytes; SHA-256 <code>ff7a8086c0e98ac76c7042c4f6c6a139a6db5ee59d5f78b6dddf74aaf8b0bb61</code></td>
-    <td>absent: The G-1 and W-2 column tables list no rig name or rig number.</td>
+    <td>absent: The G-1 and W-2 column tables list no rig identifier (no rig name or rig number).</td>
     <td>present_unverified (<span class="contractor-fields" data-source="completion_data">G-1 <code>DRILLING_CONTRACTOR_NM</code>, W-2 <code>DRILLING_CONTRACTOR_NM</code></span>): G-1 Data table (printed page 7, PDF page 9) and W-2 Data table (printed page 11, PDF page 13) both list DRILLING_CONTRACTOR_NM, type String, no definition given.<br>Operator fields, not the contractor: <span class="operator-fields"><code>OPERATOR_NO</code> (filing operator, Packet Data, PDF page 5), <code>FRMR_OPERATOR_NAME</code> (PDF page 6), <code>OPERATOR_NAME</code> (P-4 gatherer or purchaser, PDF pages 18 and 19)</span>.</td>
     <td><strong>qualified_for_contractor_only</strong></td>
   </tr>

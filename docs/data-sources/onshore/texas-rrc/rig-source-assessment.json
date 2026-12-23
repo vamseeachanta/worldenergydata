@@ -4,7 +4,7 @@
   "assessed_on": "2026-12-22",
   "question": "Does an official Texas RRC public data set name the drilling contractor and the individual rig for each well?",
   "conclusion": "coverage_gap_with_partial_contractor_field",
-  "summary": "The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig name or rig number. The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.",
+  "summary": "The completion data set (G-1 and W-2 tables) has a free-text DRILLING_CONTRACTOR_NM field. No official layout in either family has a rig identifier (no rig name or rig number). The drilling permit master has operator fields only. Contractor names can be parsed next; rig identity needs another source.",
   "next_parser_slice": {
     "source_family": "completion_data",
     "tables": ["W-2", "G-1"],
@@ -63,7 +63,7 @@
       "rig_identity": {
         "status": "absent",
         "native_fields": [],
-        "evidence": "The G-1 and W-2 column tables list no rig name or rig number."
+        "evidence": "The G-1 and W-2 column tables list no rig identifier (no rig name or rig number)."
       },
       "contractor": {
         "status": "present_unverified",
