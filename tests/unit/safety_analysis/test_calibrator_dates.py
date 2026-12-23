@@ -567,3 +567,115 @@ def test_round_4_inputs_with_an_int32_neighbour_still_refused():
         SafetyCalibrator().fit(
             _incidents(["30 June 2014 05:30 UTC+05:30", np.int32(2015), *TEN_YEARS[2:]])
         )
+
+
+# Round 5 of the second reader's review of #2642.
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mon, 30 Jun 2014 00:00:00 +0060 (UTC)",
+        "30 June 2014 00:00 +25:00 (GMT)",
+        "2014-06-30T00:00:00+00:60 (UTC)",
+    ],
+)
+def test_trailing_zone_label_does_not_hide_an_impossible_offset(text):
+    # dateutil let the UTC/GMT label reset the offset to zero: 10.0 per year.
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-06-30T00:00:00+00:00 (UTC)",
+        "2014-06-30T00:00:00 +00:00 (UTC)",
+        "Mon, 30 Jun 2014 00:00:00 +0000 (UTC)",
+        "30 June 2014 05:30 +05:30 (UTC)",
+        "30 June 2014 05:30 +0530 (IST)",
+    ],
+)
+def test_trailing_zone_label_after_a_valid_offset_is_read(text):
+    # The numeric zone governs: 05:30 - 05:30 = 00:00 UTC on 30 June.
+    # 3287 days to 2023-06-30, 10 x 365.25 / 3287 = 1.1112 (was 1.2500).
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp("2014-06-30")
+
+
+def test_zone_label_without_a_numeric_offset_is_still_unreadable():
+    # No numeric zone to govern, so the comment is not dropped (as in r4).
+    _assert_all_unreadable(_ten("30 June 2014 00:00 (EST)"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-06-30T00:00:+1Z",
+        "2014-06-30T00:+1:00Z",
+        "2014-06-30T00:00:-1Z",
+        "2014-06-30T00: 1:00Z",
+        "2014-06-30T00:00: 1Z",
+        "2014-06-30T00:1 :00Z",
+    ],
+)
+def test_signed_or_spaced_iso_clock_fields_are_unreadable(text):
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text", ["2014-06-30T00:00:00Z", "2014-06-30T0000Z", "2014-06-30T00Z"]
+)
+def test_two_digit_iso_clock_fields_still_read(text):
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp("2014-06-30")
+
+
+@pytest.mark.parametrize(
+    "text", ["30 June 2014 00:00:0.000000001", "30 June 2014 00:00:00.000000001"]
+)
+def test_unpadded_free_text_seconds_keep_nanoseconds(text):
+    # 3287 days less 1 ns gives 3286 whole days: 10 x 365.25 / 3286 = 1.1115.
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp(
+        "2014-06-30 00:00:00.000000001"
+    )
+    assert list(_rates(_first(text))) == pytest.approx(
+        [10 * 365.25 / 3286] * 2, abs=1e-4
+    )
+
+
+def test_span_wider_than_a_pandas_timedelta_is_counted():
+    # 1677-09-21 00:12:43 to 2023-06-30: 126290 calendar days less the
+    # 00:12:43 start is 126289 whole days, beyond Timedelta.max (106751 days).
+    # 10 x 365.25 / 126289 = 0.0289 per year.
+    report = _first("1677-09-21T00:12:43.145224193Z")
+    assert report.date_range == ("1677-09-21", "2023-06-30")
+    assert report.years_covered == pytest.approx(126289 / 365.25)
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 126289] * 2, abs=1e-4)
+
+
+def test_round_5_inputs_beside_nan_none_and_a_missing_column():
+    dates = [
+        "2014-06-30T00:00:00+00:00 (UTC)",
+        np.nan,
+        None,
+        "Mon, 30 Jun 2014 00:00:00 +0060 (UTC)",
+        "2014-06-30T00:00:+1Z",
+        *TEN_YEARS[5:],
+    ]
+    report = _report(_incidents(dates))
+    assert report.dates_missing == 2
+    assert report.dates_unreadable == 2
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    no_column = _incidents(dates).drop(columns="incident_date")
+    report = _report(no_column)
+    assert report.dates_missing == 10
+    assert math.isnan(report.years_covered)
+
+
+def test_round_5_inputs_with_an_int32_neighbour_still_refused():
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["2014-06-30T00:00:00+00:00 (UTC)", np.int32(2015), *TEN_YEARS[2:]])
+        )

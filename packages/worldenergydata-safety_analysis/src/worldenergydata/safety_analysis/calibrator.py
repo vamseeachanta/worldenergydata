@@ -33,14 +33,21 @@ logger = logging.getLogger(__name__)
 _CLOCK_WORDS = frozenset({"today", "now", "yesterday", "tomorrow"})
 # ISO week date at the start of a value: 2014-W27-1, 2014W271, 2014-W27.
 _ISO_WEEK = re.compile(r"\s*([+-]?\d{4})-?W(\d{2})(?:-?(\d))?")
-# Free text: fraction digits past the sixth, after seconds (SS or HHMMSS).
-_FRACTION = re.compile(r"(?<=\d\d)[.,](\d{7,})")
+# Free text: fraction digits past the sixth, after seconds (S, SS or HHMMSS).
+_FRACTION = re.compile(r"(?<=\d)[.,](\d{7,})")
 # ISO fraction of a second inside the time part.
 _ISO_FRACTION = re.compile(rb"[.,]([0-9]+)")
+# ISO clock: two-digit hours, minutes and seconds, then a fraction, then the
+# zone. dateutil reads each field with ``int``, which takes "+1" and " 1".
+_ISO_CLOCK = re.compile(rb"[0-9]{2}(?::?[0-9]{2}){0,2}(?:[.,][0-9]+)?(?=[-+Zz]|\Z)")
 # ISO offsets: Z, or one sign and unsigned two-digit hours and minutes.
 _ISO_ZONE = re.compile(rb"[Zz]|[+-][0-9]{2}(?::?[0-9]{2})?")
 # A UTC or GMT name just before a signed offset: "UTC+05:30" means +05:30.
 _UTC_PREFIX = re.compile(r"(?<![A-Za-z])(?:UTC|GMT)\s*(?=[+-]\d)")
+# A trailing comment after a signed numeric field: "+0000 (UTC)". RFC 5322
+# section 3.3 lets a comment follow the zone; the numeric zone governs.
+# dateutil would instead let a UTC or GMT label reset the offset to zero.
+_OFFSET_COMMENT = re.compile(r"(?<=[+-]\d)([\d:]*)\s*\([^()]*\)$")
 
 
 class _IsoParser(_IsoParserBase):
@@ -56,6 +63,9 @@ class _IsoParser(_IsoParserBase):
         self.fraction = ""
 
     def _parse_isotime(self, timestr):
+        if _ISO_CLOCK.match(timestr) is None:
+            # Not ISO; the free-text parser gets it (and refuses "00:+1:00").
+            raise ValueError("Malformed ISO time")
         match = _ISO_FRACTION.search(timestr)
         self.fraction = match.group(1).decode() if match else ""
         components = super()._parse_isotime(timestr)
@@ -584,7 +594,10 @@ class SafetyCalibrator:
             return float("nan"), ("", ""), dates_missing, dates_unreadable
         min_date = dates.min()
         max_date = dates.max()
-        years = max((max_date - min_date).days / 365.25, 1.0)
+        # Whole days from integer nanoseconds: a pandas Timedelta stops at
+        # 106751 days, but both ends may sit near opposite pandas limits.
+        days = (max_date.value - min_date.value) // 86_400_000_000_000
+        years = max(days / 365.25, 1.0)
         return (
             years,
             (str(min_date.date()), str(max_date.date())),
@@ -627,7 +640,7 @@ class SafetyCalibrator:
         2014-181), then other written dates. Words for the current time
         (``today``, ``now``) state no year, so they are unreadable.
         """
-        text = text.strip()
+        text = _OFFSET_COMMENT.sub(r"\1", text.strip())
         if text.lower() in _CLOCK_WORDS:
             return pd.NaT
         week = _ISO_WEEK.match(text)
