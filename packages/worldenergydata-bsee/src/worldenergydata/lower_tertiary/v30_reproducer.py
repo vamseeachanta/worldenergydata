@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from pathlib import Path
 
@@ -169,6 +170,24 @@ _OGOR_CODE_WIDTHS = {
     18: ("UNIT_ALOC_SUFFIX", 2),
 }
 
+# Fields whose quotes the loader strips after the duplicate check. The CSV
+# reader already removes valid quoting ("G00001" is G00001), so a quote left
+# in one of these came from malformed text (RFC 4180 section 2, item 5) and
+# would make two records look distinct to the duplicate check (G0000"1 and
+# G00001) and identical after the strip.
+_OGOR_QUOTE_FREE_FIELDS = {
+    0: "LEASE_NUMBER",
+    4: "PRODUCT_CODE",
+    9: "WELL_STAT_CD",
+}
+
+# Numeric BSEE OGOR-A fields checked here for a number or a blank. A shifted
+# record can keep every width (block MC807 fits OPERATOR_NUM) and still put
+# text where BSEE expects a number. Oil has its own check in
+# _parse_oil_volume.
+_OGOR_NUMERIC_FIELDS = {14: "INJECTION_VOLUME"}
+_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
+
 
 def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     """Check every OGOR-A record before pandas reads it; return the record count.
@@ -181,7 +200,9 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     visible, so each one is refused here. Blank lines are skipped, as pandas
     skips them. A UTF-8 byte order mark at the start is dropped, as pandas
     drops it, so it cannot hide a malformed first field (``\ufeff"G0000"1``).
-    A field wider than the BSEE layout allows means the fields have shifted.
+    A field wider than the BSEE layout allows, or text in a numeric field,
+    means the fields have shifted. A quote left inside a key field after CSV
+    parsing means the record is malformed.
     """
     text = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
     reader = csv.reader(text, strict=True)
@@ -206,6 +227,20 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
                         f"{source} line {reader.line_num}: {name} {value!r} is "
                         f"{len(value)} characters, BSEE OGOR-A allows {width}; "
                         "fields are misaligned"
+                    )
+            for index, name in _OGOR_QUOTE_FREE_FIELDS.items():
+                if '"' in record[index]:
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} "
+                        f"{record[index]!r} has a quote inside the field; "
+                        "the record is malformed"
+                    )
+            for index, name in _OGOR_NUMERIC_FIELDS.items():
+                value = record[index].strip()
+                if value and not _NUMBER.fullmatch(value):
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} {value!r} "
+                        "is not a number; fields are misaligned"
                     )
             count += 1
     except csv.Error as exc:

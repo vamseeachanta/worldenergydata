@@ -418,12 +418,16 @@ _R1_WIDTHS = {
         _blank_api_and_drop_final_comma,
         _shorter_operator_blank_api,
         _oil_digits_joined_to_gas,
+        lambda s: _shorter_operator_blank_api(s).replace("AA 001", "MC807"),
     ],
+    ids=["water-api", "blank-api", "short-operator", "gas-join", "five-char-block"],
 )
 def test_shifted_records_loaded_before_width_checks(tmp_path, monkeypatch, change):
     """Show what pandas made of each shifted row with only the r1 widths."""
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     monkeypatch.setattr(v30, "_OGOR_CODE_WIDTHS", _R1_WIDTHS)
+    # r4 point 2 added a numeric check; switch it off to show the old result.
+    monkeypatch.setattr(v30, "_OGOR_NUMERIC_FIELDS", {})
     _archive(tmp_path, ["10", "2,345"])
     _rewrite(tmp_path, _on_line_2(change))
     data = v30.load_ogor_production(2024, 2024)
@@ -446,3 +450,81 @@ def test_full_width_api_and_field_code_still_load(tmp_path, monkeypatch, field):
     data = v30.load_ogor_production(2024, 2024)
     # 10 + 2,345 = 2,355 bbl under A.
     assert _total_a(data) == {"A": 2355.0}
+
+
+def test_stray_quote_in_lease_raises(tmp_path, monkeypatch):
+    """#2645 r4 point 1: an unquoted G0000"1 is malformed CSV (RFC 4180 2.5)."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    _rewrite(tmp_path, lambda s: s + s.replace("G00001", 'G0000"1'))
+    # Before: the duplicate check saw two leases (G00001, G0000"1), the later
+    # quote strip made both G00001 and A = 10 + 10 = 20 bbl.
+    with pytest.raises(ValueError, match="line 2: LEASE_NUMBER 'G0000\"1' has a quote"):
+        v30.load_ogor_production(2024, 2024)
+
+
+@pytest.mark.parametrize(
+    "copy", ['"G00001"', "G00001"], ids=["quoted-lease", "unchanged"]
+)
+def test_quoted_or_repeated_lease_is_one_duplicate(tmp_path, monkeypatch, copy):
+    """Control: a valid quoted copy of the record is the same record."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    _rewrite(tmp_path, lambda s: s + s.replace("G00001", copy))
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.attrs["duplicate_rows_dropped"] == 1
+    # One copy dropped: A = 10 bbl.
+    assert _total_a(data) == {"A": 10.0}
+
+
+def test_shifted_record_with_text_injection_volume_raises(tmp_path, monkeypatch):
+    """#2645 r4 point 2: block MC807 fits OPERATOR_NUM (5 characters)."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2,345"])
+    _rewrite(
+        tmp_path,
+        _on_line_2(lambda s: _shorter_operator_blank_api(s).replace("AA 001", "MC807")),
+    )
+    # Before: every width fitted; oil [10, 2], gas [0, 345], A = 12 bbl
+    # instead of 10 + 2,345 = 2,355 (2,343 short). Field code AA001 lands in
+    # INJECTION_VOLUME, a number in the BSEE layout.
+    with pytest.raises(
+        ValueError, match="line 2: INJECTION_VOLUME 'AA001' is not a number"
+    ):
+        v30.load_ogor_production(2024, 2024)
+
+
+def test_aligned_record_with_five_character_block_still_loads(tmp_path, monkeypatch):
+    """Control for r4 point 2: the same values, separators intact."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2345"])
+    _rewrite(
+        tmp_path,
+        _on_line_2(
+            lambda s: s.replace("Synthetic", "Test Oil")
+            .replace("123456789012", "")
+            .replace("AA 001", "MC807")
+        ),
+    )
+    data = v30.load_ogor_production(2024, 2024)
+    # 10 + 2,345 = 2,355 bbl under A.
+    assert _total_a(data) == {"A": 2355.0}
+
+
+@pytest.mark.parametrize("value", ["", "   ", "0", " 12 ", '"7"', "1.5"])
+def test_blank_or_numeric_injection_volume_still_loads(tmp_path, monkeypatch, value):
+    """Control: blank, padded, quoted and decimal injection volumes are valid."""
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10", "2345"])
+    _rewrite(tmp_path, lambda s: s.replace(",AA001,0,", f",AA001,{value},"))
+    assert _total_a(v30.load_ogor_production(2024, 2024)) == {"A": 2355.0}
+
+
+@pytest.mark.parametrize("value", ["NaN", "abc", "1,2", "inf"])
+def test_nonnumeric_injection_volume_raises(tmp_path, monkeypatch, value):
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    quoted = f'"{value}"' if "," in value else value
+    _rewrite(tmp_path, lambda s: s.replace(",AA001,0,", f",AA001,{quoted},"))
+    with pytest.raises(ValueError, match="line 1: INJECTION_VOLUME"):
+        v30.load_ogor_production(2024, 2024)
