@@ -129,10 +129,18 @@ def main(argv=None):
         f"{'=' * 60}",
         f"Decline Curve Analysis: {ts.field_name}",
         f"Product: {ts.product_type} | Points: {ts.n_after_filter}",
+        f"Periods with overlap-ambiguous producing days (rates are upper "
+        f"bounds): {ts.ambiguous_periods}",
         f"Best model: {comparison.best_model}",
         f"{'=' * 60}",
         comparison.summary_table().to_string(index=False),
     ]
+    if comparison.low_bound_fit is not None:
+        summary_lines.append(
+            f"No-overlap reading ({comparison.best_model}): "
+            f"D={comparison.low_bound_fit.curve.decline_rate:.4f} vs "
+            f"D={comparison.best_fit.curve.decline_rate:.4f} at the upper bound"
+        )
     for line in summary_lines:
         print(line)
         logger.info(line)

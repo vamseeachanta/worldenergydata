@@ -209,18 +209,78 @@ class TestProductionTimeSeries:
         assert ts.n_original == 20
 
 
+def _two_completion_rows(days_and_vols):
+    """Jan-Jun 2020, two completions per month with (days, bbl) each."""
+    rows = []
+    for m in range(1, 7):
+        for days, vol in days_and_vols(m):
+            rows.append(
+                {
+                    "PRODUCTION_DATE": f"2020-{m:02d}-01",
+                    "DAYS_ON_PROD": days,
+                    "MON_O_PROD_VOL": vol,
+                    "BOEM_FIELD": "X",
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def test_field_rate_not_divided_by_completion_count(adapter):
     """c126: summed DAYS_ON_PROD halved the rate of a two-completion field."""
-    rows = [
-        {
-            "PRODUCTION_DATE": f"2020-{m:02d}-01",
-            "DAYS_ON_PROD": 30,
-            "MON_O_PROD_VOL": 30000.0,
-            "BOEM_FIELD": "X",
-        }
-        for m in range(1, 7)
-        for _ in (1, 2)
-    ]
-    ts = adapter.extract_field_production(pd.DataFrame(rows), "X")
-    # 2 x 30,000 bbl in 30 producing days = 2,000 bbl/d, not 1,000.
+    month_days = [31, 29, 31, 30, 31, 30]  # Jan-Jun 2020 (leap year)
+    df = _two_completion_rows(
+        lambda m: [(month_days[m - 1], 1000.0 * month_days[m - 1])] * 2
+    )
+    ts = adapter.extract_field_production(df, "X")
+    # Both completions produced every calendar day, so the field's days are
+    # known: 2 x 1,000 bbl/d = 2,000 bbl/d, not 1,000. No ambiguity.
     np.testing.assert_allclose(ts.rates, 2000.0)
+    np.testing.assert_allclose(ts.rates_low, 2000.0)
+    assert ts.ambiguous_periods == 0
+
+
+def test_non_overlap_possible_gives_bounds_not_a_measured_rate(adapter):
+    """c126 round 2: days 1-15 and 16-30 make 30,000 bbl in 30 days (1,000
+    bbl/d); max days alone reported 30,000/15 = 2,000 as if measured."""
+    df = _two_completion_rows(lambda m: [(15, 15000.0), (15, 15000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    np.testing.assert_allclose(ts.rates, 30000.0 / 15)  # all concurrent
+    # No overlap: min(15 + 15, calendar days); February 2020 has 29.
+    np.testing.assert_allclose(
+        ts.rates_low, [30000.0 / d for d in (30, 29, 30, 30, 30, 30)]
+    )
+    assert ts.ambiguous_periods == 6
+
+
+def test_disjoint_short_runs_are_not_definitely_shut_in(adapter):
+    """c126 round 2: two 3-day runs may cover 6 days, above the 5-day
+    threshold; max(3, 3) < 5 dropped every month as shut in."""
+    df = _two_completion_rows(lambda m: [(3, 3000.0), (3, 3000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    assert ts.shut_in_periods == 0
+    assert ts.ambiguous_shut_in_periods == 6
+    assert ts.n_after_filter == 6
+    np.testing.assert_allclose(ts.rates, 6000.0 / 3)
+    np.testing.assert_allclose(ts.rates_low, 6000.0 / 6)
+
+
+def test_short_single_completion_is_still_shut_in(adapter):
+    """One completion at 3 days is below 5 on any reading: shut in."""
+    df = _two_completion_rows(lambda m: [(3 if m < 3 else 30, 3000.0)])
+    ts = adapter.extract_field_production(df, "X")
+    assert ts.shut_in_periods == 2
+    assert ts.ambiguous_periods == 0
+
+
+def test_ambiguous_periods_reach_the_fit(adapter):
+    """c126 round 2: the fit reports the ambiguity and a lower-bound refit."""
+    from worldenergydata.bsee.analysis.forecasting.decline_analysis import (
+        DeclineAnalysis,
+    )
+
+    df = _two_completion_rows(
+        lambda m: [(15, 15000.0 * np.exp(-0.1 * (m - 1)))] * 2
+    )
+    cmp = DeclineAnalysis().fit_all_models(adapter.extract_field_production(df, "X"))
+    assert cmp.ambiguous_periods == 6
+    assert cmp.low_bound_fit is not None

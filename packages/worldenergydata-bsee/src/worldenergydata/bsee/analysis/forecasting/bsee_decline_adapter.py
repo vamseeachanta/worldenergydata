@@ -38,6 +38,15 @@ class ProductionTimeSeries:
     n_original: int
     n_after_filter: int
     shut_in_periods: int
+    # Producing days are reported per completion (BOEM OGOR-A), with no
+    # dates, so a multi-completion period's field producing days are only
+    # known to lie between the longest single completion's days and the
+    # summed days capped at the calendar days. ``rates`` uses the former
+    # (an upper bound); ``rates_low`` uses the latter (a lower bound).
+    # ``ambiguous_periods`` counts kept periods where the two differ.
+    rates_low: Optional[np.ndarray] = None
+    ambiguous_periods: int = 0
+    ambiguous_shut_in_periods: int = 0
 
 
 def _pick_col(df: pd.DataFrame, candidates: list) -> Optional[str]:
@@ -46,6 +55,27 @@ def _pick_col(df: pd.DataFrame, candidates: list) -> Optional[str]:
         if c in df.columns:
             return c
     return None
+
+
+def _calendar_days(dates: pd.Series, date_col: str) -> pd.Series:
+    """Calendar days in each monthly period, NaN where not a known month.
+
+    Accepts datetimes, ``YYYYMM`` integers/strings and ``YYYY-MM-DD`` strings.
+    Annual ``PROD_YEAR`` periods get no cap.
+    """
+    if date_col == "PROD_YEAR":
+        return pd.Series(np.nan, index=dates.index)
+    if pd.api.types.is_datetime64_any_dtype(dates):
+        parsed = dates
+    else:
+        text = dates.astype(str)
+        parsed = pd.to_datetime(text, format="%Y%m", errors="coerce")
+        rest = parsed.isna()
+        if rest.any():
+            parsed = parsed.where(
+                ~rest, pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
+            )
+    return parsed.dt.days_in_month.astype(float)
 
 
 class BseeDeclineAdapter:
@@ -135,33 +165,48 @@ class BseeDeclineAdapter:
                 f"No date column found. Expected one of: {_DATE_CANDIDATES}"
             )
 
-        # Aggregate by date period: volumes add across wells/completions, but
-        # producing days do not. Summing DAYS_ON_PROD divided the field rate by
-        # the number of completions (two completions at 30 days -> 60 days).
-        # The period's producing days are the most any completion reported.
-        # Modelling choice: completions that produced in different parts of
-        # the same month (e.g. days 1-15 and 16-30) are read at the longest
-        # single completion's days, so such a period's rate is an upper bound.
-        agg_dict = {vol_col: "sum"}
+        # Aggregate by date period. Volumes add across wells/completions;
+        # producing days do not. OGOR-A reports days per completion without
+        # dates, so the period's field producing days lie between the most any
+        # completion reported (all concurrent) and the summed days capped at
+        # the calendar days (no overlap). Both bounds are kept: the rate from
+        # the first is an upper bound, from the second a lower bound.
         if days_col:
-            agg_dict[days_col] = "max"
-
-        grouped = df.groupby(date_col).agg(agg_dict).reset_index()
-        grouped = grouped.sort_values(date_col)
+            grouped = df.groupby(date_col).agg(
+                **{vol_col: (vol_col, "sum")},
+                _days_max=(days_col, "max"),
+                _days_sum=(days_col, "sum"),
+            )
+        else:
+            grouped = df.groupby(date_col).agg({vol_col: "sum"})
+        grouped = grouped.reset_index().sort_values(date_col)
 
         n_original = len(grouped)
 
-        # Convert volume to daily rate if days available
-        if days_col and days_col in grouped.columns:
-            grouped["_rate"] = grouped[vol_col] / grouped[days_col].replace(0, np.nan)
+        ambiguous = pd.Series(False, index=grouped.index)
+        shut_in_mask = pd.Series(False, index=grouped.index)
+        ambiguous_shut_in = 0
+        if days_col:
+            days_low = grouped["_days_max"].astype(float)
+            cap = _calendar_days(grouped[date_col], date_col)
+            days_high = grouped["_days_sum"].astype(float)
+            days_high = days_high.where(cap.isna(), np.minimum(days_high, cap))
+            days_high = np.maximum(days_high, days_low)
+            grouped["_rate"] = grouped[vol_col] / days_low.replace(0, np.nan)
+            grouped["_rate_low"] = grouped[vol_col] / days_high.replace(0, np.nan)
+            ambiguous = days_high > days_low
             unit = f"{product}_per_day"
+            # Shut in only when even the no-overlap reading is below the
+            # threshold; a period that clears it on summed days is ambiguous,
+            # not definitely shut in.
+            shut_in_mask = days_high < self._shut_in_threshold
+            ambiguous_shut_in = int(
+                ((days_low < self._shut_in_threshold) & ~shut_in_mask).sum()
+            )
         else:
             grouped["_rate"] = grouped[vol_col]
-
-        # Detect and exclude shut-in periods
-        shut_in_mask = pd.Series(False, index=grouped.index)
-        if days_col and days_col in grouped.columns:
-            shut_in_mask = grouped[days_col] < self._shut_in_threshold
+            grouped["_rate_low"] = grouped[vol_col]
+        grouped["_ambiguous"] = ambiguous
         shut_in_count = shut_in_mask.sum()
 
         active = grouped[~shut_in_mask].copy()
@@ -175,6 +220,17 @@ class BseeDeclineAdapter:
                 f"Insufficient data after filtering: {n_after} points "
                 f"(need {self._min_points}). Original: {n_original}, "
                 f"shut-in: {shut_in_count}"
+            )
+
+        n_ambiguous = int(active["_ambiguous"].sum())
+        if n_ambiguous:
+            logger.warning(
+                "%s: %d of %d periods have several completions whose producing "
+                "days may or may not overlap; their rates are upper bounds "
+                "(see rates_low for the no-overlap reading)",
+                label,
+                n_ambiguous,
+                n_after,
             )
 
         rates = active["_rate"].values.astype(float)
@@ -191,6 +247,9 @@ class BseeDeclineAdapter:
             n_original=n_original,
             n_after_filter=n_after,
             shut_in_periods=int(shut_in_count),
+            rates_low=active["_rate_low"].values.astype(float),
+            ambiguous_periods=n_ambiguous,
+            ambiguous_shut_in_periods=ambiguous_shut_in,
         )
 
     def _resolve_volume_column(self, df: pd.DataFrame, product: str) -> Tuple[str, str]:
