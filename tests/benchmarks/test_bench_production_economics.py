@@ -37,20 +37,45 @@ KNOWN_GAPS: dict[str, str] = {
     "units-gallon-to-litre": "#2649: UNIT_CONVERSIONS GAL->L is 3.785, not 3.785411784",
     "units-litre-to-barrel": "#2649: UNIT_CONVERSIONS L->BBL is 0.00629, not 0.0062898",
     "units-pound-to-kilogram": "#2649: UNIT_CONVERSIONS LB->KG is 0.4536, not 0.45359237",
-    "units-short-ton-to-tonne": "#2649: UNIT_CONVERSIONS SHORT_TON->TONNE is 0.9072, not 0.90718474",
+    "units-short-ton-to-tonne": (
+        "#2649: UNIT_CONVERSIONS SHORT_TON->TONNE is 0.9072, not 0.90718474"
+    ),
     "units-btu-to-mwh": "#2649: UNIT_CONVERSIONS BTU->MWH is 2.931e-7, not 2.9307107e-7",
     "units-registry-bbl-to-tonne-oil": "#2650: BBL_TO_TONNE 0.136428 is not 1/7.33 = 0.1364256",
-    "npv-fdas-rate-minus-one-refused": "#2651: calculate_npv at -1.0 raises ValueError, not FinancialCalculationError",
+    "npv-fdas-rate-minus-one-refused": (
+        "#2651: calculate_npv at -1.0 raises ValueError, "
+        "not FinancialCalculationError"
+    ),
     "npv-mid-year-nan-rate-refused": "#2652: mid_year_npv returns NaN for a NaN rate",
     "npv-mid-year-nan-cash-flow-refused": "#2652: mid_year_npv returns NaN for a missing year",
-    "mirr-dcf-nan-finance-rate-refused": "#2653: calculate_mirr returns a finite MIRR for a NaN finance rate",
+    "mirr-dcf-nan-finance-rate-refused": (
+        "#2653: calculate_mirr returns a finite MIRR for a NaN finance rate"
+    ),
 }
 
-SOURCE_TYPES = {"textbook", "standard", "regulator", "published_example", "hand_calculation"}
+SOURCE_TYPES = {
+    "textbook",
+    "standard",
+    "regulator",
+    "published_example",
+    "hand_calculation",
+}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
-TOPICS = {"decline-": 10, "eur-": 8, "fit-": 3, "fdas-": 3, "eia-": 2, "mhyp-": 3,
-          "units-": 12, "npv-": 10, "irr-": 8, "mirr-": 5, "payback-": 5, "escalation-": 5}
+TOPICS = {
+    "decline-": 10,
+    "eur-": 8,
+    "fit-": 3,
+    "fdas-": 3,
+    "eia-": 2,
+    "mhyp-": 3,
+    "units-": 12,
+    "npv-": 10,
+    "irr-": 8,
+    "mirr-": 5,
+    "payback-": 5,
+    "escalation-": 5,
+}
 
 
 def _param(case):
@@ -99,7 +124,9 @@ def test_unusual_inputs_are_covered():
 def test_error_cases_name_an_exception():
     for case in CASES:
         if "error" in case["expected"]:
-            assert case["expected"]["error"].endswith(("Error", "Applicable")), case["id"]
+            assert case["expected"]["error"].endswith(("Error", "Applicable")), case[
+                "id"
+            ]
 
 
 def test_topics_are_covered():
@@ -119,3 +146,45 @@ def test_runner_prints_pass_count():
     passed = run.report(results, out=out)
     assert f"{passed}/{len(CASES)} cases pass" in out.getvalue()
     assert passed == len(CASES) - len(KNOWN_GAPS)
+
+
+# Worked calculations the second reader re-derived: (case id, expression as
+# printed in hand_calculation, Python form). The printed expression must stay
+# in the case and must reproduce the stored answer within the case tolerance.
+DERIVATIONS = [
+    (
+        "decline-b2-above-harmonic",
+        "1000/sqrt(1 + 2 x 0.1 x 12)",
+        "1000 / (1 + 2 * 0.1 * 12) ** 0.5",
+        "q",
+    ),
+    (
+        "irr-numpy-financial-negative-rate",
+        "r = 0.74^(1/3) - 1",
+        "0.74 ** (1 / 3) - 1",
+        "irr",
+    ),
+    (
+        "mirr-excel-five-years",
+        "(217,297.49504/120,000)^(1/5) - 1",
+        "(217297.49504 / 120000) ** (1 / 5) - 1",
+        "mirr",
+    ),
+    (
+        "mirr-dcf-schedule-excel-five-years",
+        "(217,297.49504/120,000)^(1/5) - 1",
+        "(217297.49504 / 120000) ** (1 / 5) - 1",
+        "mirr",
+    ),
+]
+
+
+@pytest.mark.parametrize("case_id, printed, expr, output", DERIVATIONS)
+def test_worked_calculation_reproduces_answer(case_id, printed, expr, output):
+    case = next(c for c in CASES if c["id"] == case_id)
+    text = case["hand_calculation"] + " " + case["source"]["ref"]
+    assert printed in " ".join(text.split()), f"{case_id}: derivation not shown"
+    value = eval(expr, {"__builtins__": {}})  # literal arithmetic only
+    assert value == pytest.approx(
+        case["expected"][output], rel=case["tolerance"]["rel"]
+    )

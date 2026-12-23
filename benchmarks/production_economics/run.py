@@ -1,4 +1,6 @@
-"""Run the production and economics benchmark (decline, EUR, units, NPV, IRR, MIRR, payback, escalation).
+"""Run the production and economics benchmark.
+
+Topics: decline, EUR, units, NPV, IRR, MIRR, payback and escalation.
 
 Every case in ``cases.yaml`` goes through the public API of its module. The
 script prints one line per case (PASS or FAIL, worst error against tolerance)
@@ -414,7 +416,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--id", action="append", help="run only these case ids")
-    parser.add_argument("--strict", action="store_true", help="exit 1 if any case fails")
+    parser.add_argument(
+        "--strict", action="store_true", help="exit 1 if any case fails"
+    )
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:

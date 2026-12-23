@@ -171,7 +171,7 @@ cases:
   expected: {q: 542.3261445466404}
   tolerance: {rel: 1.0e-9}
   units: {time: month, initial_rate: bbl/month, nominal_decline: 1/month, b: "-", q: bbl/month}
-  source: {type: textbook, ref: "Arps hyperbolic form; whitson manual s. 2.1.2 (b > 1 is used for transient flow)"}
+  source: {type: textbook, ref: "Arps hyperbolic form for b > 1; Whitson manual, decline curve analysis, s. 2.1.4: 1000/sqrt(1 + 2 x 0.1 x 12) = 542.3261445"}
   hand_calculation: 1 + 2 x 0.1 x 12 = 3.4; q = 1000 / 3.4^0.5 = 1000 / 1.8439089 = 542.326145 bbl/month.
 
 - id: decline-nan-time-refused
@@ -902,7 +902,7 @@ cases:
   tolerance: {rel: 1.0e-8}
   units: {cash_flows: USD, irr: 1/period}
   source: {type: published_example, ref: "NumPy Financial irr docstring example: -0.0955"}
-  hand_calculation: (1 + r)^3 = 100/74, r = 1.3513514^(1/3) - 1 = -0.0954958.
+  hand_calculation: -100 + 74/(1+r)^3 = 0, so (1 + r)^3 = 74/100 and r = 0.74^(1/3) - 1 = -0.0954958.
 
 - id: irr-two-nonnegative-rates-refused
   function: worldenergydata.common.finance:internal_rate_of_return
@@ -1006,8 +1006,8 @@ cases:
   source: {type: published_example, ref: "Microsoft Excel MIRR function example, five years: 13 %"}
   hand_calculation: >-
     FV+ at 12 % = 39,000 x 1.12^4 + 30,000 x 1.12^3 + 21,000 x 1.12^2 + 37,000 x 1.12 + 46,000
-    = 61,368.46 + 42,147.84 + 26,342.40 + 41,440 + 46,000 = 217,298.70; PV- = 120,000;
-    MIRR = (217,298.70/120,000)^(1/5) - 1 = 0.126094.
+    = 61,367.25504 + 42,147.84 + 26,342.40 + 41,440 + 46,000 = 217,297.49504; PV- = 120,000;
+    MIRR = (217,297.49504/120,000)^(1/5) - 1 = 1.8108124587^(1/5) - 1 = 0.12609413 (Excel shows 13 %).
 
 - id: mirr-excel-three-years
   function: worldenergydata.fdas.core.financial:excel_like_mirr
@@ -1067,7 +1067,7 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {schedule: USD, finance_rate: 1/yr, reinvestment_rate: 1/yr, mirr: 1/yr}
   source: {type: published_example, ref: "Microsoft Excel MIRR function example, five years: 13 %"}
-  hand_calculation: Same flows as mirr-excel-five-years; MIRR = 0.126094.
+  hand_calculation: Same flows as mirr-excel-five-years; FV+ = 217,297.49504, PV- = 120,000; MIRR = (217,297.49504/120,000)^(1/5) - 1 = 0.12609413.
 
 - id: mirr-dcf-nan-finance-rate-refused
   function: worldenergydata.economics.dcf:calculate_mirr
