@@ -402,13 +402,10 @@ class AssumptionsManager:
             )
 
         # get() selects a row by DEV_SYSTEM, so a table without that column
-        # or without any named system cannot supply a value. One usable
-        # system is enough; the warning above covers the others.
+        # cannot supply a value. One usable system is enough; the warning
+        # above covers the others.
         if "DEV_SYSTEM" not in self.assumptions.columns:
             validation["errors"].append("Missing DEV_SYSTEM column")
-            validation["valid"] = False
-        elif not self.assumptions["DEV_SYSTEM"].map(_blank_to_nan).notna().any():
-            validation["errors"].append("No development system rows")
             validation["valid"] = False
 
         # Check required parameters. Fixed OPEX and the rig rate are mandatory

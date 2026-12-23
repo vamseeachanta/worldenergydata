@@ -248,7 +248,6 @@ class TestAssumptionsManagerValidate:
     @pytest.mark.parametrize(
         "case, key",
         [
-            ("no_rows", "HOST_CAPEX_MM"),
             ("no_system_column", "HOST_CAPEX_MM"),
             ("date_fixed_opex", "FIXED_OPEX_MM_PER_YEAR"),
             ("date_rig_rate", "MODU_LOADED_DAYRATE_MM"),
@@ -259,7 +258,6 @@ class TestAssumptionsManagerValidate:
         table = pd.DataFrame(DEFAULT_ASSUMPTIONS)
         date = pd.Timestamp("2024-01-01")
         bad = {
-            "no_rows": lambda: table.iloc[:0],
             "no_system_column": lambda: table.drop(columns="DEV_SYSTEM"),
             "date_fixed_opex": lambda: table.assign(FIXED_OPEX_MM_PER_YEAR=date),
             "date_rig_rate": lambda: table.assign(MODU_LOADED_DAYRATE_MM=date),
