@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 from dateutil import parser as _dateutil_parser
 from dateutil.parser._parser import _timelex
+from dateutil.parser.isoparser import isoparser as _IsoParserBase
 
 from worldenergydata.safety_analysis.skill import (
     _ASSET_MODIFIER,
@@ -32,8 +33,41 @@ logger = logging.getLogger(__name__)
 _CLOCK_WORDS = frozenset({"today", "now", "yesterday", "tomorrow"})
 # ISO week date at the start of a value: 2014-W27-1, 2014W271, 2014-W27.
 _ISO_WEEK = re.compile(r"\s*([+-]?\d{4})-?W(\d{2})(?:-?(\d))?")
-# Fractional seconds after HH:MM:SS or a compact HHMMSS time.
-_FRACTION = re.compile(r"(?:(?<=:\d\d)|(?<=T\d{6}))[.,](\d+)")
+# Free text: fraction digits past the sixth, after seconds (SS or HHMMSS).
+_FRACTION = re.compile(r"(?<=\d\d)[.,](\d{7,})")
+# ISO fraction of a second inside the time part.
+_ISO_FRACTION = re.compile(rb"[.,]([0-9]+)")
+# ISO offsets: Z, or one sign and unsigned two-digit hours and minutes.
+_ISO_ZONE = re.compile(rb"[Zz]|[+-][0-9]{2}(?::?[0-9]{2})?")
+# A UTC or GMT name just before a signed offset: "UTC+05:30" means +05:30.
+_UTC_PREFIX = re.compile(r"(?<![A-Za-z])(?:UTC|GMT)\s*(?=[+-]\d)")
+
+
+class _IsoParser(_IsoParserBase):
+    """dateutil's ISO parser that keeps all fraction digits and checks offsets.
+
+    dateutil keeps six fraction digits, so 24:00:00.000000001 passed as
+    midnight, and it reads offset digits with ``int``, so +-1:00 and +00-60
+    passed. One instance per string: ``fraction`` holds that string's digits.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.fraction = ""
+
+    def _parse_isotime(self, timestr):
+        match = _ISO_FRACTION.search(timestr)
+        self.fraction = match.group(1).decode() if match else ""
+        components = super()._parse_isotime(timestr)
+        if components[0] == 24 and self.fraction.strip("0"):
+            raise ValueError("Hour may only be 24 at 24:00:00.000")
+        return components
+
+    def _parse_tzstr(self, tzstr, zero_as_utc=True):
+        if _ISO_ZONE.fullmatch(tzstr) is None:
+            raise ValueError("Malformed ISO time zone offset")
+        return super()._parse_tzstr(tzstr, zero_as_utc=zero_as_utc)
+
 
 # ---------------------------------------------------------------------------
 # Mapping: (incident_type, sub_key) -> [(asset_type, scenario), ...]
@@ -606,36 +640,28 @@ class SafetyCalibrator:
                 )
             except ValueError:
                 return pd.NaT
+        parser = _IsoParser()
         try:
-            parsed = _dateutil_parser.isoparse(text)
+            parsed = parser.isoparse(text)
         except ValueError as exc:
-            if "time zone offset" in str(exc):
-                # ISO form with an impossible offset (+00:60, +25:00).
+            if "time zone offset" in str(exc) or "Hour may only be 24" in str(exc):
+                # ISO form with an impossible offset (+00:60, +25:00, +-1:00)
+                # or a time past 24:00.
                 return pd.NaT
             return SafetyCalibrator._read_free_text_date(text)
         except OverflowError:
             return pd.NaT
-        return SafetyCalibrator._with_nanoseconds(
-            SafetyCalibrator._as_utc_timestamp(parsed), text
+        return SafetyCalibrator._as_utc_timestamp(
+            parsed, SafetyCalibrator._extra_ns(parser.fraction)
         )
 
     @staticmethod
-    def _with_nanoseconds(stamp: pd.Timestamp, text: str) -> pd.Timestamp:
-        """Add back the 7th-9th fraction digits the parser drops.
+    def _extra_ns(fraction: str) -> int:
+        """Nanoseconds in the 7th-9th fraction digits, which dateutil drops.
 
-        dateutil keeps six fraction digits (microseconds); pandas holds
-        nanoseconds. Digits past the ninth are truncated, as are the parser's.
+        Digits past the ninth are truncated, as are the parser's.
         """
-        if pd.isna(stamp):
-            return stamp
-        match = _FRACTION.search(text)
-        if match is None or len(match.group(1)) <= 6:
-            return stamp
-        extra_ns = int(match.group(1)[6:9].ljust(3, "0"))
-        try:
-            return stamp + pd.Timedelta(nanoseconds=extra_ns)
-        except (ValueError, OverflowError):
-            return pd.NaT
+        return int(fraction[6:9].ljust(3, "0")) if len(fraction) > 6 else 0
 
     @staticmethod
     def _read_free_text_date(text: str) -> pd.Timestamp:
@@ -648,14 +674,17 @@ class SafetyCalibrator:
         00:00-23:59 (see ``_has_impossible_offset``), makes the value
         unreadable rather than a local time.
         """
+        # dateutil reads "UTC+3" the POSIX way (UTC-3); drop the name instead.
+        text = _UTC_PREFIX.sub("", text)
         first = SafetyCalibrator._parse_free_text(text, datetime(2000, 1, 1))
         second = SafetyCalibrator._parse_free_text(text, datetime(2001, 1, 1))
         if first is None or second is None or first.year != second.year:
             return pd.NaT
         if SafetyCalibrator._has_impossible_offset(text, first):
             return pd.NaT
-        return SafetyCalibrator._with_nanoseconds(
-            SafetyCalibrator._as_utc_timestamp(first), text
+        match = _FRACTION.search(text)
+        return SafetyCalibrator._as_utc_timestamp(
+            first, SafetyCalibrator._extra_ns(match.group(1) if match else "")
         )
 
     @staticmethod
@@ -679,6 +708,7 @@ class SafetyCalibrator:
         setting that part to 00 then changes the parsed offset. A dashed year
         with no time (06-30-1990) is not an offset, so the offset is unchanged.
         """
+
         def offset(value: datetime):
             try:
                 return value.utcoffset()
@@ -694,7 +724,9 @@ class SafetyCalibrator:
             if len(digits) == 4:
                 bad = [(i + 1, "00" + digits[2:])] if int(digits[:2]) > 23 else []
                 bad += [(i + 1, digits[:2] + "00")] if int(digits[2:]) > 59 else []
-            elif i + 3 < len(tokens) and tokens[i + 2] == ":" and tokens[i + 3].isdigit():
+            elif (
+                i + 3 < len(tokens) and tokens[i + 2] == ":" and tokens[i + 3].isdigit()
+            ):
                 bad = [(i + 1, "00")] if int(digits) > 23 else []
                 bad += [(i + 3, "00")] if int(tokens[i + 3]) > 59 else []
             elif len(digits) <= 2:
@@ -714,8 +746,12 @@ class SafetyCalibrator:
         return False
 
     @staticmethod
-    def _as_utc_timestamp(value: datetime) -> pd.Timestamp:
-        """Plain UTC Timestamp; NaT if the offset or the date is out of range."""
+    def _as_utc_timestamp(value: datetime, extra_ns: int = 0) -> pd.Timestamp:
+        """Plain UTC Timestamp; NaT if the offset or the date is out of range.
+
+        ``extra_ns`` is added before the range check, so the pandas limits
+        apply to the complete time (1677-09-21 00:12:43.145224193 passes).
+        """
         try:
             if value.tzinfo is not None:
                 offset = value.utcoffset()
@@ -723,6 +759,13 @@ class SafetyCalibrator:
                     return pd.NaT
                 value = value.astimezone(timezone.utc).replace(tzinfo=None)
             # pandas holds nanoseconds: 1677-09-21 to 2262-04-11 only.
-            return pd.Timestamp(value).as_unit("ns")
+            # Count nanoseconds in Python integers: pandas casts to ns
+            # before adding, so it would reject the minimum less 1 us.
+            delta = value - datetime(1970, 1, 1)
+            ns = (delta.days * 86_400 + delta.seconds) * 10**9
+            ns += delta.microseconds * 1_000 + extra_ns
+            if not pd.Timestamp.min.value <= ns <= pd.Timestamp.max.value:
+                return pd.NaT
+            return pd.Timestamp(ns, unit="ns")
         except (ValueError, OverflowError):
             return pd.NaT

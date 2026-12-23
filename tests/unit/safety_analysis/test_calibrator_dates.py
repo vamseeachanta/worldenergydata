@@ -448,3 +448,122 @@ def test_nanoseconds_in_iso_text_are_kept():
 )
 def test_fractional_seconds_keep_nanoseconds(text, expected):
     assert SafetyCalibrator._read_text_date(text) == pd.Timestamp(expected)
+
+
+# Round 4 of the second reader's review of #2642.
+
+
+def _first(text):
+    return _report(_incidents([text, *TEN_YEARS[1:]]))
+
+
+def _ten(text):
+    return _report(_incidents([text] * 10))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 05:30 UTC+05:30",
+        "30 June 2014 05:30 UTC +05:30",
+        "30 June 2014 05:30 +05:30",
+        "30 June 2014 03:00 GMT+0300",
+        "29 June 2014 19:00 UTC-05:00",
+        "29 June 2014 19:00 GMT-5",
+    ],
+)
+def test_offset_after_utc_name_is_not_reversed(text):
+    # 05:30 - 05:30, 03:00 - 03:00 and 19:00 + 5 h all give 30 June 00:00 UTC:
+    # 3287 days to 2023-06-30, 10 x 365.25 / 3287 = 1.1112 (reversed: 1.1115).
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert report.years_covered == pytest.approx(3287 / 365.25)
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-06-30T00:00:00+-1:00",
+        "2014-06-30T00:00:00+00-60",
+        "2014-06-30T00:00:00-+01",
+        "2014-06-30T00:00:00+0:00",
+        "2014-06-30T00:00:00+ 1:00",
+    ],
+)
+def test_malformed_iso_offsets_are_unreadable(text):
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "20140630 000000.000000001",
+        "20140630T000000.000000001",
+        "20140630 000000,000000001",
+    ],
+)
+def test_compact_time_keeps_nanoseconds_with_any_separator(text):
+    # 3287 days less 1 ns: .days gives 3286, so 10 x 365.25 / 3286 = 1.1115.
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3286] * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "text", ["2014-06-29T24:00:00.000000001Z", "2014-06-29T240000.0000000001Z"]
+)
+def test_time_past_2400_by_nanoseconds_is_unreadable(text):
+    # The second has its nonzero digit tenth, which pandas cannot hold, but
+    # it is still past 24:00, so it is refused.
+    _assert_all_unreadable(_ten(text))
+
+
+def test_exact_2400_with_nine_zero_digits_is_midnight():
+    report = _first("2014-06-29T24:00:00.000000000Z")
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+
+
+@pytest.mark.parametrize(
+    "text, readable",
+    [
+        ("1677-09-21T00:12:43.145224193Z", True),  # pandas minimum
+        ("1677-09-21T00:12:43.145224999Z", True),
+        ("1677-09-21T00:12:43.145224192Z", False),  # 1 ns below it
+        ("2262-04-11T23:47:16.854775807Z", True),  # pandas maximum
+        ("2262-04-11T23:47:16.854775808Z", False),  # 1 ns above it
+        ("21 September 1677 00:12:43.145224193", True),
+    ],
+)
+def test_pandas_limits_apply_to_the_complete_time(text, readable):
+    # Ten equal dates: zero span, floored to one year, 10 / 1 = 10.0 per year.
+    report = _ten(text)
+    if readable:
+        assert report.dates_unreadable == 0
+        assert list(_rates(report)) == pytest.approx([10.0] * 2)
+    else:
+        _assert_all_unreadable(report)
+
+
+def test_round_4_inputs_beside_nan_and_none():
+    dates = [
+        "30 June 2014 05:30 UTC+05:30",
+        np.nan,
+        None,
+        "2014-06-30T00:00:00+-1:00",
+        "2014-06-29T24:00:00.000000001Z",
+        *TEN_YEARS[5:],
+    ]
+    report = _report(_incidents(dates))
+    assert report.dates_missing == 2
+    assert report.dates_unreadable == 2
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+
+
+def test_round_4_inputs_with_an_int32_neighbour_still_refused():
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["30 June 2014 05:30 UTC+05:30", np.int32(2015), *TEN_YEARS[2:]])
+        )
