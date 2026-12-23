@@ -8,7 +8,7 @@ numbers, skipped and duplicate counts, and the first and last incident date.
 
 It makes no network call and never changes the input. It first copies the
 input once into a private snapshot, hashing it as it copies and checking every
-block: a NUL byte anywhere, a ZIP signature or bytes that are not UTF-8 are
+block: a NUL byte or non-UTF-8 bytes anywhere, or a ZIP signature at offset 0, are
 refused (exit 2). Every later check, the row count, the delimiter, the import
 and the reported SHA-256 use that one snapshot. If the input on disk differs
 from it at the end, the receipt fails. It rejects anything whose header has no
@@ -20,10 +20,13 @@ with the importer's own strict reader (``MISLEImporter.read_header`` and
 quote inside an unquoted field) or a row whose field count differs from the
 header's is refused (exit 2) with no output.
 
-Each output is written in full to a private temporary file beside it, closed,
-and only then published under its name by an operation that never replaces an
-existing file (``os.link``; ``os.rename`` on Windows). An existing file, or one
-another process creates meanwhile, is refused and left untouched (exit 2).
+Each output is written in full, through the descriptor that created it, to a
+file in a private (0700) staging directory beside it, and only then published
+under its name by an operation that never replaces an existing file
+(``os.link``; ``os.rename`` on Windows). An existing file, or one another
+process creates meanwhile, is refused and left untouched (exit 2). So is a
+staging file that another process replaced: it is not written, published or
+deleted.
 Output bytes are written in binary mode, so Windows adds no carriage returns.
 On POSIX, outputs keep ``mkstemp``'s mode: at most 0600 (owner only). On
 Windows that mode bit does not restrict other users: both files inherit the
@@ -148,34 +151,64 @@ def _identity(path: Path) -> tuple[int, int]:
 class PrivateFile:
     """A complete output written under a private name, then published once.
 
-    The private file comes from ``tempfile.mkstemp`` beside the destination:
-    created exclusively, mode 0600 and, on Windows, opened with ``O_BINARY``
-    (so no newline translation). It is written and closed in full before
-    ``publish`` gives it the destination name with an operation that never
-    replaces an existing file: ``os.link`` on POSIX, ``os.rename`` on Windows
-    (which refuses an existing destination). Nothing appears at the
-    destination until the content is complete, and whatever another process
-    put there first is left untouched.
+    Staging happens in a fresh ``tempfile.mkdtemp`` directory beside the
+    destination (mode 0700, so other users cannot enter it), on the same
+    filesystem. The file in it is created with ``O_CREAT | O_EXCL`` (and
+    ``O_BINARY`` on Windows, so no newline translation), mode 0600, and every
+    write goes through the descriptor returned by that create, never by
+    reopening the name. Before publishing, and before removing the staging
+    name, the file at that name must still be the one created; a substituted
+    file is refused and left untouched, neither written, published nor
+    deleted. ``publish`` gives the file the destination name with an
+    operation that never replaces an existing file: ``os.link`` on POSIX,
+    ``os.rename`` on Windows (which refuses an existing destination).
+    Nothing appears at the destination until the content is complete, and
+    whatever another process put there first is left untouched.
     """
 
     def __init__(self, dest: Path):
-        fd, name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
-        os.close(fd)
-        self.path = Path(name)
         self.dest = dest
+        self.folder = Path(
+            tempfile.mkdtemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent)
+        )
+        self.path = self.folder / dest.name
+        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        try:
+            self.fd: int | None = os.open(self.path, flags, 0o600)
+        except BaseException:
+            os.rmdir(self.folder)
+            raise
+        info = os.fstat(self.fd)
+        self.ident = (info.st_dev, info.st_ino)
         self.published = False
 
+    def _staged_is_ours(self) -> bool:
+        try:
+            return _identity(self.path) == self.ident
+        except FileNotFoundError:
+            return False
+
     def write_bytes(self, data: bytes) -> None:
-        with open(self.path, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
+        """Write ``data`` through the creating descriptor (not by name)."""
+        assert self.fd is not None, "already closed"
+        os.lseek(self.fd, 0, os.SEEK_SET)
+        os.ftruncate(self.fd, 0)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(self.fd, view) :]
+        os.fsync(self.fd)
 
     def publish(self) -> None:
-        """Give the closed private file its destination name, or ReceiptError."""
-        ident = _identity(self.path)
+        """Give the staged file its destination name, or ReceiptError."""
+        if not self._staged_is_ours():
+            raise ReceiptError(
+                f"staging file {self.path} was replaced by another process; "
+                f"nothing was published at {self.dest} and the replacement "
+                "was left untouched"
+            )
         try:
             if os.name == "nt":
+                self._close()  # Windows cannot rename a file that is open
                 os.rename(self.path, self.dest)
             else:
                 os.link(self.path, self.dest)
@@ -185,10 +218,9 @@ class PrivateFile:
                 "it was left untouched"
             ) from None
         self.published = True
-        self.ident = ident
-        self.discard()
         if not self.still_published():
             raise ReceiptError(f"{self.dest} was replaced by another process after publishing")
+        self.discard()
 
     def still_published(self) -> bool:
         try:
@@ -196,9 +228,24 @@ class PrivateFile:
         except FileNotFoundError:
             return False
 
+    def _close(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
     def discard(self) -> None:
-        """Remove the private name; every handle on it is already closed."""
-        self.path.unlink(missing_ok=True)
+        """Close the descriptor and remove the staging name and directory.
+
+        A file at the staging name that is not the one created here is left
+        in place, and so is its directory.
+        """
+        self._close()
+        if self._staged_is_ours():
+            self.path.unlink()
+        try:
+            os.rmdir(self.folder)
+        except OSError:  # missing, or something else was put inside it
+            pass
 
 
 def stage_destinations(database: Path, summary: Path) -> tuple[PrivateFile, PrivateFile]:
@@ -281,6 +328,8 @@ def validate_receipt(
         raise ReceiptError("--expected-rows must be zero or more")
     if delimiter is not None and delimiter not in DELIMITER_NAMES:
         raise ReceiptError("--delimiter must be comma or tab")
+    if not hasattr(sqlite3.Connection, "serialize"):
+        raise ReceiptError("Python 3.11 or later is needed (sqlite3 serialize)")
     chosen = DELIMITER_NAMES.get(delimiter) if delimiter else None
     with tempfile.TemporaryDirectory(prefix="misle-receipt-") as folder:
         snapshot, digest = snapshot_input(input_path, Path(folder))
@@ -393,13 +442,14 @@ def _import_and_check(
             summary["importer"] = dict(stats)
         source_db = engine.raw_connection()
         try:
-            with closing(sqlite3.connect(db_file.path)) as target:
-                source_db.driver_connection.backup(target)
+            # The whole database as bytes, written through the staging
+            # descriptor; SQLite never opens the staging name.
+            image = source_db.driver_connection.serialize()
         finally:
             source_db.close()
     finally:
         engine.dispose()
-    # The backup commits (and syncs) the file before the connection closes.
+    db_file.write_bytes(image)
     db_file.publish()
 
     stored_pairs, stored_total = _read_back(database)

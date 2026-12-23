@@ -284,9 +284,13 @@ class MISLEImporter(BaseImporter):
         sources: Dict[str, str] = {}
 
         # Map fields using field mappings; aliases of one field must agree.
+        # A case number has one rule throughout: surrounding spaces are not
+        # part of it, so it is stripped before matching, dedup and storage.
         for misle_field, our_field in self.FIELD_MAPPINGS.items():
             if misle_field in raw_record:
                 value = raw_record[misle_field]
+                if our_field == "source_incident_id" and isinstance(value, str):
+                    value = value.strip()
                 if value and str(value).strip():  # Not empty
                     if (
                         our_field in parsed

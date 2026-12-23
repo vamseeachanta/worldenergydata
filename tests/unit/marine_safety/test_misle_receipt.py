@@ -78,8 +78,9 @@ def test_readback_counts_ids_and_dates(receipt, csv_file, tmp_path):
     on_disk = json.loads((tmp_path / "out" / "summary.json").read_text())
     assert on_disk == json.loads(json.dumps(summary))
     import sqlite3
+    from contextlib import closing
 
-    with sqlite3.connect(tmp_path / "out" / "misle.db") as db:
+    with closing(sqlite3.connect(tmp_path / "out" / "misle.db")) as db:
         stored = db.execute(
             "SELECT source_incident_id, incident_date FROM incidents ORDER BY 1"
         ).fetchall()
@@ -809,3 +810,80 @@ def test_multibyte_character_across_snapshot_blocks_passes(receipt, tmp_path):
     path.write_bytes(head + row + "\u00e9".encode() + b"\r\n")
     out = tmp_path / "out"
     assert _cli(receipt, path, out) == 0
+
+
+# --- Review round 7 (Codex, 23 Dec 2026) -----------------------------------
+
+
+def _counts(db_path):
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(db_path)) as db:
+        return db.execute(
+            "SELECT count(*), count(DISTINCT trim(source_incident_id)), "
+            "(SELECT count(*) FROM vessels) FROM incidents"
+        ).fetchone()
+
+
+@pytest.mark.parametrize("first", [" MC1001 ", "MC1001"])
+def test_padded_case_id_is_one_case(receipt, tmp_path, first):
+    """Point 7.1: one ID rule; padding is stripped before matching and storage."""
+    path = tmp_path / "in.csv"
+    path.write_text(
+        "CASENUMBER,CASE_NUMBER,INCIDENT_DATE,VESSEL_NAME\n"
+        f"{first},MC1001,2015-03-04,ALPHA\n"
+        "MC1001,MC1001,2015-03-04,ALPHA\n",
+        encoding="utf-8",
+    )
+    summary = _run(receipt, path, tmp_path, expected_rows=2)
+    assert summary["status"] == "pass", summary["problems"]
+    assert summary["accepted_ids"] == ["MC1001"]
+    assert summary["duplicate_ids"] == ["MC1001"]
+    stats = summary["importer"]
+    assert (stats["imported"], stats["duplicates"]) == (1, 1)
+    # 1 incident, 1 distinct trimmed ID, 1 vessel (r6 gave 2, 1, 2).
+    assert _counts(tmp_path / "out" / "misle.db") == (1, 1, 1)
+
+
+@pytest.mark.parametrize("which", ["database", "summary"])
+def test_substituted_staging_file_is_refused_untouched(
+    receipt, tmp_path, monkeypatch, which
+):
+    """Point 7.2: a staging file replaced by name is not written, published or
+    deleted; writes go to the descriptor created with the file."""
+    import sqlite3
+    from contextlib import closing
+
+    out = tmp_path / "out"
+    stage = receipt.stage_destinations
+    substitutes = []
+
+    def interleave(*args):
+        db, summary = stage(*args)
+        staged = db if which == "database" else summary
+        substitutes.append(staged.path)
+        staged.path.rename(tmp_path / "moved.tmp")
+        if which == "database":
+            _keep_me(staged.path)
+        else:
+            staged.path.write_bytes(b"keep me")
+        return db, summary
+
+    monkeypatch.setattr(receipt, "stage_destinations", interleave)
+    src = tmp_path / "in.csv"
+    src.write_bytes(b"CASE_NUMBER,INCIDENT_DATE\r\nMC1001,2015-03-04\r\n")
+    assert _cli(receipt, src, out) == 2
+    (sub,) = substitutes
+    if which == "database":
+        assert _kept(sub)
+        assert not (out / "out.db").exists()
+    else:
+        assert sub.read_bytes() == b"keep me"
+        with closing(sqlite3.connect(out / "out.db")) as db:
+            assert db.execute(
+                "SELECT source_incident_id FROM incidents"
+            ).fetchall() == [("MC1001",)]
+    assert not (out / "out.json").exists()
+    # The moved original was written through its descriptor, never the substitute.
+    assert (tmp_path / "moved.tmp").stat().st_size > 0
