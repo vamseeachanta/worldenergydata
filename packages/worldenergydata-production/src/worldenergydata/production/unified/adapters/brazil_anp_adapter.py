@@ -126,12 +126,11 @@ class BrazilAnpAdapter(AbstractProductionAdapter):
             date = pd.to_datetime(loader_df["date"])
             out["year"] = date.dt.year.astype(int)
             out["month"] = date.dt.month.astype(int)
-        out["oil_bbl"] = pd.to_numeric(loader_df["oil_bbl"], errors="coerce")
-        out["gas_mcf"] = pd.to_numeric(loader_df["gas_mcf"], errors="coerce")
-        out["water_bbl"] = pd.to_numeric(loader_df["water_bbl"], errors="coerce")
-        out["condensate_bbl"] = pd.to_numeric(
-            loader_df["condensate_bbl"],
-            errors="coerce",
+        out["oil_bbl"] = self._volume_values(loader_df["oil_bbl"], "oil_bbl")
+        out["gas_mcf"] = self._volume_values(loader_df["gas_mcf"], "gas_mcf")
+        out["water_bbl"] = self._volume_values(loader_df["water_bbl"], "water_bbl")
+        out["condensate_bbl"] = self._volume_values(
+            loader_df["condensate_bbl"], "condensate_bbl"
         )
         out["source"] = "anp_producao_poco"
         return out[list(STANDARD_COLUMNS)]

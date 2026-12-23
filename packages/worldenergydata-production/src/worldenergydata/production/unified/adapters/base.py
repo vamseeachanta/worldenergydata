@@ -11,6 +11,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
@@ -81,6 +82,29 @@ class AbstractProductionAdapter(ABC):
         if missing:
             logger.warning("%d production rows have no field name", missing)
         return names
+
+    @staticmethod
+    def _volume_values(values: pd.Series, column: str) -> pd.Series:
+        """Volumes as float; a blank is unknown (NaN), unreadable text raises.
+
+        ``pd.to_numeric(errors="coerce")`` turned "1,234" or "n/a" into NaN,
+        which every later sum skips, so a total was short by that volume
+        without a message (#2511). A boolean is refused too: it would read
+        as 1 or 0.
+        """
+        text = values.map(lambda v: v.strip() if isinstance(v, str) else v)
+        empty = text.map(lambda v: isinstance(v, str) and not v).astype(bool)
+        blank = text.isna() | empty
+        boolean = text.map(lambda v: isinstance(v, (bool, np.bool_))).astype(bool)
+        parsed = pd.to_numeric(text.mask(blank | boolean), errors="coerce")
+        bad = (parsed.isna() & ~blank) | boolean
+        if bad.any():
+            examples = ", ".join(repr(v) for v in values[bad].head(3))
+            raise ValueError(
+                f"{column} has {int(bad.sum())} unreadable value(s) "
+                f"({examples}); totals would omit them"
+            )
+        return parsed.astype("float64")
 
     def _empty_frame(self) -> pd.DataFrame:
         """Return an empty DataFrame with the standard schema."""
