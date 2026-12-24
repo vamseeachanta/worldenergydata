@@ -49,7 +49,9 @@ def _require_finite_array(name: str, values) -> np.ndarray:
             if entry is not None and (
                 isinstance(entry, _NOT_AMOUNTS) or not isinstance(entry, Real)
             ):
-                raise ValueError(f"{name}[{index}] must be a real number, got {entry!r}")
+                raise ValueError(
+                    f"{name}[{index}] must be a real number, got {entry!r}"
+                )
     elif values.dtype.kind not in "iuf":  # bool, complex, text, dates, timedeltas
         raise ValueError(f"{name} must hold real numbers, got dtype {values.dtype}")
     array = np.asarray(values, dtype=float)  # None becomes NaN, refused below
