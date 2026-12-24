@@ -596,7 +596,9 @@ class TestExactDefinitions:
     def test_factor_matches_definition(self, from_unit, to_unit, expected):
         from worldenergydata.common.constants import convert_units
 
-        assert convert_units(1.0, from_unit, to_unit) == pytest.approx(expected, rel=1e-12)
+        assert convert_units(1.0, from_unit, to_unit) == pytest.approx(
+            expected, rel=1e-12
+        )
 
     def test_both_directions_agree(self):
         """Every pair held both ways multiplies to 1 (no four-figure rounding)."""
