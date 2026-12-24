@@ -3,8 +3,11 @@
 import csv
 import importlib.util
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from worldenergydata.vessel_fleet.dedup.deduplicator import _merge_records
@@ -158,3 +161,46 @@ def test_dropped_named_rigs_matches_normalised_names(tmp_path):
 
     assert dropped == ["West Capella"]
     assert fuse.dropped_named_rigs(tmp_path / "absent.csv", []) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        float("nan"),
+        np.float64("nan"),
+        None,
+        pd.NA,
+        np.int32(7),
+        True,
+        np.bool_(True),
+        1 + 2j,
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+    ],
+)
+def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
+    # #407: hull enrichment turns a missing VESSEL_NAME into NaN; the guard
+    # must not crash, and a non-text value never counts as a kept rig.
+    fuse = load_script("fuse_and_deduplicate")
+    path = _write_curated(tmp_path, ["Kept Rig", "Lost Rig"])
+    records = [
+        {"VESSEL_NAME": value, "RIG_NAME": "Kept Rig"},
+        {"VESSEL_NAME": value, "RIG_NAME": value},
+    ]
+
+    assert fuse.dropped_named_rigs(path, records) == ["Lost Rig"]
+
+
+def test_fuse_guard_reads_rows_without_vessel_name(tmp_path, monkeypatch):
+    # A raw row with only RIG_NAME (as in raw/bsee_war) reaches the guard as NaN.
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    ParquetStore(tmp_path / "raw/bsee_war").save(
+        [{"RIG_NAME": "War Rig", "VESSEL_CATEGORY": "drilling_rig"}], "war.parquet"
+    )
+    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    before = path.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 1
+    assert path.read_bytes() == before
