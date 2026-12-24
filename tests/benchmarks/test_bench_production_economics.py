@@ -33,7 +33,6 @@ for _module in sorted({c["function"].partition(":")[0] for c in CASES}):
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "decline-nan-time-refused": "#2648: common.decline returns NaN for a NaN time",
     "units-gallon-to-litre": "#2649: UNIT_CONVERSIONS GAL->L is 3.785, not 3.785411784",
     "units-litre-to-barrel": "#2649: UNIT_CONVERSIONS L->BBL is 0.00629, not 0.0062898",
     "units-pound-to-kilogram": "#2649: UNIT_CONVERSIONS LB->KG is 0.4536, not 0.45359237",
