@@ -12,6 +12,7 @@ Source: Ported from FDAS generate_financial_summary.py
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from typing import Optional, Tuple
 
 import numpy as np
@@ -52,12 +53,30 @@ class PaybackResult:
 
 
 def _require_finite_cashflows(cashflows) -> np.ndarray:
-    """Refuse a missing (NaN) or infinite cashflow.
+    """Refuse a cashflow that is not a finite real number.
 
-    The Excel-style trimming and the sign masks would otherwise drop such an
-    entry, so a missing month would act as a zero month.
+    Booleans, masked entries, text, complex, date and time values are refused,
+    not converted (#2651). A missing (NaN) or infinite entry is refused because
+    the Excel-style trimming and the sign masks would otherwise drop it, so a
+    missing month would act as a zero month.
     """
-    array = np.asarray(cashflows, dtype=float)
+    if np.ma.is_masked(cashflows):
+        index = int(np.flatnonzero(np.ma.getmaskarray(cashflows))[0])
+        raise FinancialCalculationError(f"cashflows[{index}] is masked (missing)")
+    if isinstance(cashflows, np.ndarray) and cashflows.dtype.kind in "iuf":
+        array = np.asarray(cashflows, dtype=float)
+    else:
+        # A list keeps each entry's own type here; np.asarray would turn True into 1.
+        raw = np.asarray(cashflows, dtype=object)
+        for index, value in enumerate(raw.flat):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                raise FinancialCalculationError(
+                    f"cashflows[{index}] must be a real number, got {value!r}"
+                )
+        try:
+            array = raw.astype(float)
+        except OverflowError as exc:
+            raise FinancialCalculationError(f"cashflows too large: {exc}") from exc
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
         raise FinancialCalculationError(
@@ -204,16 +223,21 @@ def calculate_npv(
     Calculate Net Present Value of cashflow stream.
 
     Args:
-        cashflows: Array of periodic cashflows
-        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), finite
-            and at least -1.0; rates above 1.0 are accepted (PRO-106)
+        cashflows: Array of periodic cashflows, each a finite real number
+            (a NumPy integer or float is accepted; a boolean, masked entry,
+            text, complex, date or time value is refused); a single column
+            of shape (n, 1) is read as one stream
+        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), a
+            finite real number greater than -1.0 (not a boolean); -1.0 has no
+            discount factor (#2651) and rates above 1.0 are accepted (PRO-106)
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
         Net Present Value in the same currency units as cashflows
 
     Raises:
-        FinancialCalculationError: If inputs are invalid
+        FinancialCalculationError: If any input is invalid, including a stream
+            that is not one-dimensional
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
@@ -227,10 +251,17 @@ def calculate_npv(
 
     # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
     # rate, and feeding it back must give zero present value; the former
-    # limit of 1.0 refused it. Below -100 % the discount factor has no meaning.
-    if not (math.isfinite(discount_rate_annual) and discount_rate_annual >= -1.0):
+    # limit of 1.0 refused it. At or below -100 % there is no discount factor.
+    rate = discount_rate_annual
+    if (
+        isinstance(rate, (bool, np.bool_))
+        or not isinstance(rate, Real)
+        or not math.isfinite(rate)
+        or not rate > -1.0
+    ):
         raise FinancialCalculationError(
-            f"Invalid discount rate: {discount_rate_annual}"
+            f"Invalid discount rate: {rate!r}; expected a finite real number "
+            "greater than -1.0"
         )
 
     # Convert annual rate to period rate
@@ -243,7 +274,10 @@ def calculate_npv(
             f"Invalid period: {period}. Must be 'monthly' or 'annual'"
         )
 
-    return net_present_value(cashflows, period_rate)
+    try:
+        return net_present_value(cashflows, period_rate)
+    except ValueError as exc:  # e.g. a (1, n) row is not one stream
+        raise FinancialCalculationError(str(exc)) from exc
 
 
 def calculate_trimmed_npv(

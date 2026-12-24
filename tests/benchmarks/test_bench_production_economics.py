@@ -42,10 +42,6 @@ KNOWN_GAPS: dict[str, str] = {
     ),
     "units-btu-to-mwh": "#2649: UNIT_CONVERSIONS BTU->MWH is 2.931e-7, not 2.9307107e-7",
     "units-registry-bbl-to-tonne-oil": "#2650: BBL_TO_TONNE 0.136428 is not 1/7.33 = 0.1364256",
-    "npv-fdas-rate-minus-one-refused": (
-        "#2651: calculate_npv at -1.0 raises ValueError, "
-        "not FinancialCalculationError"
-    ),
     "npv-mid-year-nan-rate-refused": "#2652: mid_year_npv returns NaN for a NaN rate",
     "npv-mid-year-nan-cash-flow-refused": "#2652: mid_year_npv returns NaN for a missing year",
     "mirr-dcf-nan-finance-rate-refused": (
