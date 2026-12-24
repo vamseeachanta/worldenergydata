@@ -625,3 +625,148 @@ def test_area_note_charts_match_independent_fixture_tallies():
             analysed[source, row["area"]] += row["records"]
     assert parser.counts == analysed
     assert "fixture" in page.lower() and "NOT_EVALUATED" in page
+
+
+def operator_classes(**columns):
+    """Synthetic caller-supplied snapshot: one of the two scenario APIs."""
+    frame = {
+        "API_WELL_NUMBER": ["177114156300"],
+        "OPERATOR_CLASS": ["class-a"],
+        "SOURCE": ["synthetic test snapshot"],
+    }
+    frame.update(columns)
+    return pd.DataFrame(frame)
+
+
+def test_supplied_operator_classes_count_year_area_class_and_code():
+    """Hand tally over area_scenario; API 177114156300 is class-a, 608... unmapped.
+
+    WAR: two 2010/A/COM reports of the mapped API (2 records, 1 well) and one
+    unknown/unknown/NEW report of the unmapped API. EOR: 2010/B/W and
+    2010/unknown/W of the mapped API, and unknown/A/unknown of the unmapped API.
+    Completion: two rows of the mapped API in the ambiguous (unknown) area and
+    one row of the unmapped API in area C. Frequency = count in each bin
+    (NIST/SEMATECH e-Handbook, section 1.3.3.14).
+    """
+    r = activity().analyse(area_scenario(), operator_classes=operator_classes())
+    status = r["operator_class_analysis"]
+    assert status["status"] == "SUPPLIED"
+    assert status["sources"] == ["synthetic test snapshot"]
+
+    def cell(year, area, cls, code, records, wells):
+        return {
+            "year": year,
+            "area": area,
+            "operator_class": cls,
+            "code": code,
+            "records": records,
+            "wells": wells,
+        }
+
+    assert status["counts"]["war"] == [
+        cell("2010", "A", "class-a", "COM", 2, 1),
+        cell("unknown", "unknown", "unknown", "NEW", 1, 1),
+    ]
+    assert status["counts"]["eor"] == [
+        cell("2010", "B", "class-a", "W", 1, 1),
+        cell("2010", "unknown", "class-a", "W", 1, 1),
+        cell("unknown", "A", "unknown", "unknown", 1, 1),
+    ]
+    assert status["counts"]["completion"] == [
+        cell("2010", "C", "unknown", "X", 1, 1),
+        cell("2010", "unknown", "class-a", "X", 2, 1),
+    ]
+    assert status["unknown_class_records"] == {"war": 1, "eor": 1, "completion": 1}
+    for name in ["war", "eor", "completion"]:
+        total = sum(row["records"] for row in status["counts"][name])
+        assert total == r["summary"][name + "_records"]
+
+
+def test_operator_class_mapping_does_not_change_other_results():
+    t = area_scenario()
+    base = activity().analyse(t)
+    supplied = activity().analyse(t, operator_classes=operator_classes())
+    supplied.pop("operator_class_analysis")
+    base.pop("operator_class_analysis")
+    swapped = [x for x in base["limits"] if x not in supplied["limits"]]
+    assert len(swapped) == 1 and "NOT_EVALUATED" in swapped[0]
+    assert activity().OPERATOR_LIMIT in supplied["limits"]
+    supplied.pop("limits")
+    base.pop("limits")
+    assert supplied == base
+
+
+def test_operator_class_numpy_integer_api_and_duplicates():
+    """np.int64 and ".0" APIs equal the text form; exact repeats count once."""
+    import numpy as np
+
+    t = area_scenario()
+    expected = activity().analyse(t, operator_classes=operator_classes())
+    frame = pd.concat([operator_classes()] * 2, ignore_index=True)
+    frame["API_WELL_NUMBER"] = pd.Series(
+        [np.int64(177114156300), "177114156300.0"], dtype=object
+    )
+    assert activity().analyse(t, operator_classes=frame) == expected
+    two_sources = operator_classes(
+        API_WELL_NUMBER=["177114156300"] * 2,
+        OPERATOR_CLASS=["class-a"] * 2,
+        SOURCE=["source b", "source a"],
+    )
+    status = activity().analyse(t, operator_classes=two_sources)[
+        "operator_class_analysis"
+    ]
+    assert status["sources"] == ["source a", "source b"]
+    assert status["counts"] == expected["operator_class_analysis"]["counts"]
+
+
+def _refusals():
+    """Every input column refuses non-text scalars; API and class refuse more."""
+    import datetime as dt
+
+    import numpy as np
+
+    bad = [True, np.bool_(True), np.nan, None, pd.NA, np.ma.masked]
+    bad += [pd.Timedelta(days=1), dt.datetime(2020, 1, 1), complex(1, 0), "", "  "]
+    columns = ["API_WELL_NUMBER", "OPERATOR_CLASS", "SOURCE"]
+    cases = [(column, value) for column in columns for value in bad]
+    apis = ["17711415630", "1771141563OO", "1771-1415-6300", "\uff11" * 12]
+    apis += [177114156300.0, np.int32(123456789)]
+    cases += [("API_WELL_NUMBER", value) for value in apis]
+    return cases + [("OPERATOR_CLASS", v) for v in ["unknown", " Unknown ", 7]]
+
+
+@pytest.mark.parametrize("column,value", _refusals(), ids=repr)
+def test_operator_class_refuses_unusable_entries(column, value):
+    frame = operator_classes()
+    frame[column] = pd.Series([value], dtype=object)
+    with pytest.raises(ValueError, match="operator class"):
+        activity().analyse(area_scenario(), operator_classes=frame)
+
+
+def _bad_mappings():
+    conflict = operator_classes(
+        API_WELL_NUMBER=["177114156300"] * 2,
+        OPERATOR_CLASS=["class-a", "class-b"],
+        SOURCE=["s"] * 2,
+    )
+    missing = [operator_classes().drop(columns=c) for c in operator_classes()]
+    return [
+        operator_classes().iloc[:0],
+        {"177114156300": "class-a"},
+        conflict,
+        *missing,
+    ]
+
+
+@pytest.mark.parametrize("mapping", _bad_mappings())
+def test_operator_class_refuses_empty_missing_conflicting_or_non_frame(mapping):
+    with pytest.raises(ValueError, match="operator class"):
+        activity().analyse(area_scenario(), operator_classes=mapping)
+
+
+def test_report_renders_supplied_operator_class_counts(tmp_path):
+    r = activity().analyse(area_scenario(), operator_classes=operator_classes())
+    report().write_products(r, revision(), tmp_path)
+    page = (tmp_path / "report.html").read_text()
+    assert "SUPPLIED" in page and "synthetic test snapshot" in page
+    assert "<td>class-a</td>" in page
