@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
 from worldenergydata.bsee.analysis.war_activity_codes import load_activity_codes
 from worldenergydata.bsee.data.processors.in_memory import MemoryProcessor
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
@@ -17,6 +18,11 @@ from worldenergydata.bsee.data.utils.api_well_normalizer import (
 )
 
 UNKNOWN = "unknown"
+OPERATOR_LIMIT = (
+    "Operator classes come only from the caller-supplied API12 snapshot and its"
+    " listed sources; they are not historical operator attribution, and unmapped"
+    " records stay unknown."
+)
 
 
 @dataclass(frozen=True)
@@ -180,6 +186,74 @@ def _annual(frame, code, dimensions=("year",)):
         .sort_values([*dimensions, "code"])
         .to_dict("records")
     )
+
+
+def _operator_api(value):
+    message = "operator class API_WELL_NUMBER must be 12 digits as text or an integer"
+    if isinstance(value, str):
+        api = value.strip()
+    else:
+        try:
+            api = str(_integer(value, "operator class API_WELL_NUMBER"))
+        except (TypeError, ValueError) as error:
+            raise ValueError(message) from error
+    if len(api) != 12 or not api.isascii() or not api.isdigit():
+        raise ValueError(message)
+    return api
+
+
+def _operator_classes(frame):
+    """Validate a caller-supplied, sourced API12 to operator-class snapshot.
+
+    Accepted: a nonempty DataFrame with API_WELL_NUMBER (12-digit text or a
+    non-boolean integer, NumPy integers included), OPERATOR_CLASS and SOURCE
+    (nonblank text). Booleans, floats, NaN, None, masked, date, duration and
+    complex entries, and the reserved class ``unknown``, are refused. Exact
+    repeats count once; one API12 with two classes is refused.
+    """
+    columns = ["API_WELL_NUMBER", "OPERATOR_CLASS", "SOURCE"]
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        raise ValueError("operator classes must be a nonempty DataFrame or None")
+    if set(columns) - set(frame.columns):
+        raise ValueError(
+            "operator classes need API_WELL_NUMBER, OPERATOR_CLASS, SOURCE"
+        )
+    rows = set()
+    for api, cls, source in frame[columns].itertuples(index=False):
+        cls = _label(cls, "operator class OPERATOR_CLASS").strip()
+        if cls.lower() == UNKNOWN:
+            raise ValueError("operator class label unknown is reserved for missing")
+        rows.add(
+            (_operator_api(api), cls, _label(source, "operator class SOURCE").strip())
+        )
+    classes = {}
+    for api, cls, _ in sorted(rows):
+        if classes.setdefault(api, cls) != cls:
+            raise ValueError("conflicting operator class for an API12")
+    return classes, sorted({source for *_, source in rows})
+
+
+def _operator_class_counts(frames, mapping):
+    """Records and distinct API12 per year, area, operator class and raw code."""
+    classes, sources = _operator_classes(mapping)
+    counts, unknown = {}, {}
+    for name, (frame, code) in frames.items():
+        labelled = frame.assign(
+            operator_class=frame["API_WELL_NUMBER"].map(classes).fillna(UNKNOWN)
+        )
+        counts[name] = _annual(labelled, code, ("year", "area", "operator_class"))
+        unknown[name] = int(labelled["operator_class"].eq(UNKNOWN).sum())
+    return {
+        "status": "SUPPLIED",
+        "counts": counts,
+        "sources": sources,
+        "unknown_class_records": unknown,
+        "reason": (
+            "Caller-supplied API12 snapshot classes from the listed sources;"
+            " unmapped records stay unknown and historical operator attribution"
+            " is not established."
+        ),
+    }
 
 
 def outlier_flags(values, quantiles):
@@ -348,8 +422,13 @@ def _eor_frames(tables, fields, depths, parameters, quality):
     return eor, comp
 
 
-def analyse(tables, parameters=None):
-    """Reconcile reporting grains and return JSON-compatible characterisation."""
+def analyse(tables, parameters=None, *, operator_classes=None):
+    """Reconcile reporting grains and return JSON-compatible characterisation.
+
+    ``operator_classes`` (see ``_operator_classes``) adds WAR, EOR and
+    completion counts by year, area, operator class and raw code. Without it
+    the operator-class result is NOT_EVALUATED; classes are never inferred.
+    """
     p = parameters or Parameters()
     _validate_tables(tables)
     quality = {}
@@ -389,7 +468,7 @@ def analyse(tables, parameters=None):
             )
     wells, well_thresholds = _well_frequencies(eor, war, p)
     fields_result, field_thresholds = _field_frequencies(wells, p)
-    return _results(
+    result = _results(
         war,
         eor,
         comp,
@@ -401,6 +480,20 @@ def analyse(tables, parameters=None):
         quality,
         p,
     )
+    if operator_classes is not None:
+        result["operator_class_analysis"] = _operator_class_counts(
+            {
+                "war": (war, "WELL_ACTIVITY_CD"),
+                "eor": (eor, "EOR_OPERATION_CD"),
+                "completion": (comp, "COMP_STATUS_CD"),
+            },
+            operator_classes,
+        )
+        result["limits"] = [
+            OPERATOR_LIMIT if x.startswith("Operator-class counts") else x
+            for x in result["limits"]
+        ]
+    return result
 
 
 def _summary_statistics(war, eor, comp, eor_comp, wells, parameters):
