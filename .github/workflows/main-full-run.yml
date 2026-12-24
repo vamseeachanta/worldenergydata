@@ -42,6 +42,9 @@ env:
   # Run every test: tests/conftest.py leaves slow, nightly_only and network
   # tests out of a plain pytest run (the two-minute full default run).
   WED_NIGHTLY: "1"
+  # uv bytecode-compiles every install (uv.toml compile-bytecode = true). Its
+  # 60 s default startup budget timed out on busy shared runners (#2659).
+  UV_COMPILE_BYTECODE_TIMEOUT: "600"
 
 jobs:
   full-suite:
