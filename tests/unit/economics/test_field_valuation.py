@@ -1,6 +1,9 @@
 """Field valuation building blocks against hand-checkable results."""
 
+from datetime import datetime, timedelta
+
 import numpy as np
+import pandas as pd
 import pytest
 
 from worldenergydata.economics.field_valuation import (
@@ -98,6 +101,97 @@ def test_mid_year_npv_and_irr():
     assert mid_year_npv([100.0], 0.10, 3) == pytest.approx(100 / 1.1**3.5)
     assert internal_rate_of_return([-100, 110]) == pytest.approx(0.10, abs=1e-6)
     assert internal_rate_of_return([-100, 50]) is None
+
+
+NAN = float("nan")
+FLOWS = [-100.0, 60.0, 60.0]
+
+
+def test_mid_year_npv_accepts_numpy_integers_and_a_series():
+    # 100 / 1.1**3.5 = 71.6511...; int32 flows, offset and a float32 rate.
+    value = mid_year_npv(np.array([100], dtype=np.int32), np.float32(0.1), np.int32(3))
+    assert value == pytest.approx(100 / 1.1**3.5, rel=1e-6)
+    assert mid_year_npv(pd.Series(FLOWS), 0.1) == pytest.approx(
+        -100 / 1.1**0.5 + 60 / 1.1**1.5 + 60 / 1.1**2.5
+    )
+    assert mid_year_npv(FLOWS, -0.5, -1) == pytest.approx(
+        -100 / 0.5**-0.5 + 60 / 0.5**0.5 + 60 / 0.5**1.5
+    )
+
+
+@pytest.mark.parametrize("rate", [NAN, np.float32("nan"), np.inf, -np.inf])
+def test_mid_year_npv_refuses_a_missing_or_infinite_rate(rate):
+    with pytest.raises(ValueError, match="rate"):
+        mid_year_npv(FLOWS, rate)
+
+
+@pytest.mark.parametrize(
+    "cash_flow",
+    [
+        [-100.0, NAN, 60.0],
+        [-100.0, np.inf, 60.0],
+        [-100.0, None, 60.0],
+        pd.Series([NAN, NAN, NAN]),  # a fully missing column
+        np.ma.masked_array(FLOWS, mask=[False, True, False]),
+    ],
+    ids=["nan", "inf", "none", "all-missing-column", "masked"],
+)
+def test_mid_year_npv_refuses_a_missing_year(cash_flow):
+    with pytest.raises(ValueError, match="cash_flow"):
+        mid_year_npv(cash_flow, 0.1)
+
+
+NOT_REAL = [
+    True,
+    np.bool_(False),
+    None,
+    "0.1",
+    "abc",
+    0.1 + 0j,
+    np.complex128(0.1),
+    datetime(2026, 1, 1),
+    timedelta(days=1),
+    np.datetime64("2026-01-01"),
+    np.timedelta64(1, "D"),
+    np.ma.masked,
+]
+
+
+@pytest.mark.parametrize("value", NOT_REAL, ids=repr)
+@pytest.mark.parametrize("argument", ["rate", "first_year_offset"])
+def test_mid_year_npv_refuses_a_non_real_scalar(argument, value):
+    with pytest.raises(ValueError, match=argument):
+        mid_year_npv(FLOWS, **{"rate": 0.1, argument: value})
+
+
+@pytest.mark.parametrize("value", [v for v in NOT_REAL if v is not None], ids=repr)
+def test_mid_year_npv_refuses_a_non_real_year(value):
+    with pytest.raises(ValueError, match=r"cash_flow\[1\]"):
+        mid_year_npv([-100.0, value, 60.0], 0.1)
+
+
+@pytest.mark.parametrize(
+    "cash_flow",
+    [
+        np.array([True, False]),
+        np.array([1 + 0j, 2 + 0j]),
+        np.array(["1.0", "2.0"]),
+        np.array(["2026-01-01", "2027-01-01"], dtype="datetime64[ns]"),
+        np.array([1, 2], dtype="timedelta64[ns]"),
+        np.ones((3, 1)),  # a column would discount every flow three times
+    ],
+    ids=["bool", "complex", "text", "datetime", "timedelta", "column"],
+)
+def test_mid_year_npv_refuses_a_non_real_array(cash_flow):
+    with pytest.raises(ValueError, match="cash_flow"):
+        mid_year_npv(cash_flow, 0.1)
+
+
+def test_irr_refuses_a_missing_year_or_bound():
+    with pytest.raises(ValueError, match="cash_flow"):
+        internal_rate_of_return([-100.0, NAN, 110.0])
+    with pytest.raises(ValueError, match="rate"):
+        internal_rate_of_return([-100.0, 110.0], low=NAN)
 
 
 def test_economic_life_uses_last_positive_year():
