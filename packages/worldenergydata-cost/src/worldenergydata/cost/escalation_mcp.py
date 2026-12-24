@@ -27,8 +27,11 @@ import csv
 import hashlib
 import io
 import math
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Mapping
+
+import numpy as np
 
 from worldenergydata.cost.escalation import (
     METHOD,
@@ -184,8 +187,9 @@ def _check_payload(payload: object, first: int, last: int) -> tuple[float, int, 
     for field in _FIELDS:
         if field not in payload:
             raise McpInputError(field, "required field missing")
+    # NumPy scalars are Real/Integral; bool and timedelta64 stay refused.
     amount = payload["amount_usd"]
-    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+    if isinstance(amount, (bool, np.timedelta64)) or not isinstance(amount, Real):
         raise McpInputError("amount_usd", "must be a number in USD")
     if not math.isfinite(amount) or not 0 <= amount <= AMOUNT_MAX_USD:
         raise McpInputError(
@@ -194,8 +198,9 @@ def _check_payload(payload: object, first: int, last: int) -> tuple[float, int, 
     years = []
     for field in ("base_year", "target_year"):
         year = payload[field]
-        if isinstance(year, bool) or not isinstance(year, int):
+        if isinstance(year, (bool, np.timedelta64)) or not isinstance(year, Integral):
             raise McpInputError(field, "must be an integer calendar year")
+        year = int(year)
         if not first <= year <= last:
             raise McpInputError(
                 field,
@@ -208,6 +213,10 @@ def _check_payload(payload: object, first: int, last: int) -> tuple[float, int, 
 
 def mcp_tool(payload: dict, *, data_path: Path | None = None) -> dict:
     """Run ``cost_escalation_factor``; refuse invalid input with ``McpInputError``.
+
+    ``amount_usd`` is any finite real and the years are integers, Python or
+    NumPy scalars alike; booleans, ``timedelta64``, complex values, masked
+    entries and text are refused. The result echoes plain ``float``/``int``.
 
     ``data_path`` defaults to the held curated CSV; a bundled snapshot written
     by ``scripts/mcp/build_cost_escalation_snapshot.py`` gives the same result.

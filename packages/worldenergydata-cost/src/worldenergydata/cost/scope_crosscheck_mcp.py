@@ -12,7 +12,8 @@ Input rules:
 * Input outside a field's range, of the wrong type or with an unknown key is
   **refused**: :class:`ScopeInputError` (a ``ValueError``) is raised with the
   field path in ``error.field`` and at the start of the message. Values are
-  never clipped.
+  never clipped. A number is any finite real, NumPy scalars included; booleans,
+  ``timedelta64``, complex values and masked entries are refused.
 * Escalation is the public BLS PPI path only (``public_only=True`` inside
   ``cross_check``). The result is checked after the call: an index path naming
   anything other than the two BLS PPI series raises ``RuntimeError``.
@@ -31,7 +32,10 @@ import json
 import re
 import shutil
 from math import isfinite
+from numbers import Real
 from pathlib import Path
+
+import numpy as np
 
 from . import scope_crosscheck as xc
 from .escalation import TARGET_YEAR
@@ -244,8 +248,8 @@ def _check(value, schema: dict, path: str) -> None:
         return
     if kind in ("number", "integer"):
         if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
+            isinstance(value, (bool, np.timedelta64))
+            or not isinstance(value, Real)
             or not isfinite(value)
         ):
             raise ScopeInputError(path, "must be a finite number")

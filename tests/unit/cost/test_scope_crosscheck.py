@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import scope_crosscheck as xc
@@ -347,6 +348,30 @@ def test_non_usd_quote_is_not_compared(reference):
 def test_invalid_scopes_are_rejected(scope, message, reference):
     with pytest.raises(ValueError, match=message):
         xc.cross_check(scope, reference)
+
+
+def test_numpy_numbers_match_plain_numbers(demo, reference):
+    # Issue 2654: scope_crosscheck._number refused numpy.int64 counts.
+    scope = json.loads(EXAMPLE.read_text())
+    scope["water_depth_m"] = np.uint16(1200)
+    scope["fid_year"] = np.int64(2026)
+    scope["quantities"] = {k: np.int64(v) for k, v in scope["quantities"].items()}
+    for quote in scope["quotes"].values():
+        quote["value"], quote["money_year"] = (
+            np.int32(quote["value"]),
+            np.int16(quote["money_year"]),
+        )
+    result = xc.cross_check(scope, reference)
+    assert json.dumps(result, sort_keys=True) == json.dumps(demo, sort_keys=True)
+    assert type(scope["quantities"]["wells"]) is np.int64  # input not rewritten
+
+
+@pytest.mark.parametrize(
+    "value", [np.bool_(True), np.timedelta64(1), np.complex128(1), np.ma.masked]
+)
+def test_unusual_numbers_are_rejected(value, reference):
+    with pytest.raises(ValueError, match="finite number"):
+        xc.cross_check({"quantities": {"wells": value}}, reference)
 
 
 def test_example_matches_the_input_schema():
