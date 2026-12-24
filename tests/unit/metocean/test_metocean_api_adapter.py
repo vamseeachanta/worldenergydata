@@ -115,6 +115,9 @@ def test_cache_hit_needs_no_backend(tmp_path, stub_backend, monkeypatch):
         {"lat": "60"},
         {"lat": np.ma.masked},
         {"lat": dt.timedelta(1)},
+        {"lat": np.timedelta64(60, "ns")},
+        {"lon": np.timedelta64(4, "D")},
+        {"lat": np.datetime64("2020-01-01")},
         {"lon": dt.datetime(2020, 1, 1)},
         {"lat": 91.0},
         {"lon": -181},
@@ -153,6 +156,77 @@ def test_empty_backend_result_is_refused_and_not_cached(tmp_path, stub_backend):
     finally:
         _StubSeries.import_data = original
     assert list(tmp_path.glob("*.csv")) == []
+
+
+def _serve(days, hours=24, tz=None):
+    """Stub import_data that returns hourly rows for the given days only."""
+
+    def import_data(self, **kwargs):
+        self.calls.append(dict(self.kwargs, cwd=os.getcwd()))
+        index = pd.DatetimeIndex(
+            [t for d in days for t in pd.date_range(d, periods=hours, freq="h")]
+        )
+        if tz is not None:
+            index = index.tz_localize(tz)
+        self.data = pd.DataFrame({"u_0.0m": np.arange(len(index), dtype=float)}, index)
+
+    return import_data
+
+
+def test_missing_day_is_refused_and_not_cached(tmp_path, stub_backend, monkeypatch):
+    # NorKyst800 in metocean-api 1.1.14 skips a day it cannot open and goes on.
+    kwargs = dict(dataset="NorKyst800", start="2018-01-01", end="2018-01-03")
+    monkeypatch.setattr(
+        _StubSeries, "import_data", _serve(["2018-01-01", "2018-01-03"])
+    )
+    with pytest.raises(ValueError, match="2018-01-02"):
+        _fetch(tmp_path, variables=["u"], **kwargs)
+    assert list(tmp_path.glob("*.csv")) == []
+    # After the outage the same request reaches the backend again: 3 x 24 = 72.
+    monkeypatch.setattr(
+        _StubSeries, "import_data", _serve(["2018-01-01", "2018-01-02", "2018-01-03"])
+    )
+    full = _fetch(tmp_path, variables=["u"], **kwargs)
+    assert len(full) == 72 and len(stub_backend) == 2
+    assert len(list(tmp_path.glob("*.csv"))) == 1
+
+
+@pytest.mark.parametrize(
+    "days",
+    [
+        ["2018-01-02", "2018-01-03"],  # first day missing
+        ["2018-01-01", "2018-01-02"],  # last day missing
+        ["2017-12-31", "2018-01-04"],  # only days outside the request
+    ],
+)
+def test_missing_first_or_last_day_is_refused(
+    tmp_path, stub_backend, monkeypatch, days
+):
+    monkeypatch.setattr(_StubSeries, "import_data", _serve(days))
+    with pytest.raises(ValueError, match="missing"):
+        _fetch(tmp_path, dataset="NorKyst800", start="2018-01-01", end="2018-01-03")
+    assert list(tmp_path.glob("*.csv")) == []
+
+
+def test_nat_rows_do_not_count_as_a_served_day(tmp_path, stub_backend, monkeypatch):
+    def import_data(self, **kwargs):
+        index = pd.DatetimeIndex(["2018-01-01T00:00", pd.NaT, "2018-01-03T00:00"])
+        self.data = pd.DataFrame({"u_0.0m": [0.1, np.nan, np.nan]}, index=index)
+
+    monkeypatch.setattr(_StubSeries, "import_data", import_data)
+    with pytest.raises(ValueError, match="1 requested day.*missing: 2018-01-02;"):
+        _fetch(tmp_path, dataset="NorKyst800", start="2018-01-01", end="2018-01-03")
+    assert list(tmp_path.glob("*.csv")) == []
+
+
+def test_utc_aware_index_covering_every_day_is_accepted(
+    tmp_path, stub_backend, monkeypatch
+):
+    monkeypatch.setattr(
+        _StubSeries, "import_data", _serve(["2020-01-31", "2020-02-01"], tz="UTC")
+    )
+    data = _fetch(tmp_path, start="2020-01-31", end="2020-02-01")
+    assert len(data) == 48  # 2 days x 24 hourly steps
 
 
 _HAVE_BACKEND = importlib.util.find_spec("metocean_api") is not None
