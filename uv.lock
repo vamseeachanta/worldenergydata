@@ -3945,6 +3945,27 @@ wheels = [
 ]
 
 [[package]]
+name = "metocean-api"
+version = "1.1.14"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cartopy", version = "0.26.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "dask" },
+    { name = "matplotlib" },
+    { name = "metpy" },
+    { name = "netcdf4", version = "1.7.5", source = { registry = "https://pypi.org/simple" } },
+    { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" } },
+    { name = "pandas" },
+    { name = "pip" },
+    { name = "tqdm" },
+    { name = "xarray", version = "2026.9.0", source = { registry = "https://pypi.org/simple" } },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/19/86/b368b2396866178b6a9946335e822204d75891a808a188f60345f2d91a67/metocean_api-1.1.14.tar.gz", hash = "sha256:64b15cc784c57ef6daa04a306223bf5dcefae0e572cec81555bace99da29329c", size = 40914, upload-time = "2026-04-30T08:03:14.461Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/c6/685670081040e9ce828a2e9dce3f94ca779a1c3f62803163b79efc0c093b/metocean_api-1.1.14-py3-none-any.whl", hash = "sha256:3270d81679ee0ac21a9f90e74ba82afe1f83362478bc9678b65f2f41ff99b9f2", size = 44354, upload-time = "2026-04-30T08:03:13.219Z" },
+]
+
+[[package]]
 name = "metocean-stats"
 version = "1.1.9"
 source = { registry = "https://pypi.org/simple" }
@@ -3972,6 +3993,27 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/4c/17/06afc724532c4dced621542b69f74da7e802531896e7e3b1d9fe1c67de62/metocean_stats-1.1.9.tar.gz", hash = "sha256:b66bab84d984ad470b2ae670b35f5add54b2f1aa585032fb3c328df9528f3bf1", size = 35544714, upload-time = "2025-11-29T06:38:28.77Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/a6/11bb3114a8ddc2e23814a885aae007c22918645e3403a3b59cfdf0267ade/metocean_stats-1.1.9-py3-none-any.whl", hash = "sha256:d62a6cf0b386702c28b622a841aed5a065f2dde1830c0b0ea622ad06f1238b8a", size = 152953, upload-time = "2025-11-29T06:38:26.91Z" },
+]
+
+[[package]]
+name = "metpy"
+version = "1.7.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" } },
+    { name = "pandas" },
+    { name = "pint", version = "0.25.3", source = { registry = "https://pypi.org/simple" } },
+    { name = "pooch" },
+    { name = "pyproj", version = "3.7.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "pyproj", version = "3.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scipy", version = "1.17.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "traitlets" },
+    { name = "xarray", version = "2026.9.0", source = { registry = "https://pypi.org/simple" } },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e7/66/2745f03139abda190010ed94c4f6722688304896ad28b4d02e0455b0263e/metpy-1.7.1.tar.gz", hash = "sha256:cdfd8fdab58bc092a1974c016f2ea3a7715ffdf6a4660b28b0de7049328bce75", size = 13366247, upload-time = "2025-08-29T23:19:54.045Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/89/c3/6b05cc23afc9c466634ba815bfddf529677f8c7e03f5814ccd387dac0ade/metpy-1.7.1-py3-none-any.whl", hash = "sha256:b184a1786a730f7926ec5fa58618cd0935a21f8088a13b268dd7267f9e104efc", size = 424395, upload-time = "2025-08-29T23:19:51.878Z" },
 ]
 
 [[package]]
@@ -5580,6 +5622,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pip"
+version = "26.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/8b/08f444d34df3d628402a0ab6ba23de930808fe69f56f4a6cd25aecbf7609/pip-26.3.1.tar.gz", hash = "sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79", size = 1934584, upload-time = "2026-12-10T06:47:35.631Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl", hash = "sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb", size = 1951159, upload-time = "2026-12-10T06:47:33.919Z" },
+]
+
+[[package]]
 name = "pkginfo"
 version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -5668,6 +5719,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e5/69/882ee5c9d017149285cab114ebeab373308ef0f874fcdac9beb90e0ac4da/ply-3.11.tar.gz", hash = "sha256:00c7c1aaa88358b9c765b6d3000c6eec0ba42abca5351b095321aef446081da3", size = 159130, upload-time = "2018-02-15T19:01:31.097Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a3/58/35da89ee790598a0700ea49b2a66594140f44dec458c07e8e3d4979137fc/ply-3.11-py2.py3-none-any.whl", hash = "sha256:096f9b8350b65ebd2fd1346b12452efe5b9607f7482813ffca50c22722a807ce", size = 49567, upload-time = "2018-02-15T19:01:27.172Z" },
+]
+
+[[package]]
+name = "pooch"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging" },
+    { name = "platformdirs" },
+    { name = "requests", version = "2.34.2", source = { registry = "https://pypi.org/simple" } },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/83/43/85ef45e8b36c6a48546af7b266592dc32d7f67837a6514d111bced6d7d75/pooch-1.9.0.tar.gz", hash = "sha256:de46729579b9857ffd3e741987a2f6d5e0e03219892c167c6578c0091fb511ed", size = 61788, upload-time = "2026-01-30T19:15:09.649Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/2d/d4bf65e47cea8ff2c794a600c4fd1273a7902f268757c531e0ee9f18aa58/pooch-1.9.0-py3-none-any.whl", hash = "sha256:f265597baa9f760d25ceb29d0beb8186c243d6607b0f60b83ecf14078dbc703b", size = 67175, upload-time = "2026-01-30T19:15:08.36Z" },
 ]
 
 [[package]]
@@ -9234,6 +9299,15 @@ wheels = [
 ]
 
 [[package]]
+name = "traitlets"
+version = "5.16.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/2e/a7fbfe268c8a3b32546930c0297c101d65a4a14c304ad5790a9f478f0e4e/traitlets-5.16.1.tar.gz", hash = "sha256:ed900c2b631aa3a112811139fa97b8d2c3bad5e989656bba4b7e52c7852c18c1", size = 166137, upload-time = "2026-08-03T08:32:36.848Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ad/66/0d785f0bc5e4315a96c989bb476d0fc07ea4f85132550c7b156ca2035d52/traitlets-5.16.1-py3-none-any.whl", hash = "sha256:f775618166caa0396c8e337099240f2bd3e5e917d203b2e6fbe21a58d3cb1f6b", size = 86211, upload-time = "2026-08-03T08:32:34.48Z" },
+]
+
+[[package]]
 name = "trame"
 version = "3.13.2"
 source = { registry = "https://pypi.org/simple" }
@@ -10696,6 +10770,9 @@ copernicus = [
     { name = "cdsapi" },
     { name = "copernicusmarine" },
 ]
+metocean-api = [
+    { name = "metocean-api", marker = "python_full_version >= '3.11'" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -10703,6 +10780,7 @@ requires-dist = [
     { name = "cdsapi", marker = "extra == 'copernicus'", specifier = ">=0.7.7" },
     { name = "copernicusmarine", marker = "extra == 'copernicus'" },
     { name = "httpx", specifier = ">=0.25.0,<1.0" },
+    { name = "metocean-api", marker = "python_full_version >= '3.11' and extra == 'metocean-api'", specifier = ">=1.1.14,<1.2" },
     { name = "metocean-stats", specifier = "==1.1.9" },
     { name = "numpy", specifier = ">=2.2.6,<3.0" },
     { name = "pandas", specifier = ">=2.3.3,<3.0" },
@@ -10715,7 +10793,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.9.0,<1.0" },
     { name = "worldenergydata-core", editable = "packages/worldenergydata-core" },
 ]
-provides-extras = ["copernicus"]
+provides-extras = ["copernicus", "metocean-api"]
 
 [[package]]
 name = "worldenergydata-mexico-cnh"
