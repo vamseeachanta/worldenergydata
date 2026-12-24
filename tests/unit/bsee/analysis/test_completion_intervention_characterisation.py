@@ -731,6 +731,10 @@ def _refusals():
     cases = [(column, value) for column in columns for value in bad]
     apis = ["17711415630", "1771141563OO", "1771-1415-6300", "\uff11" * 12]
     apis += [177114156300.0, np.int32(123456789)]
+    # np.timedelta64 subclasses np.signedinteger, so it must be refused by name.
+    apis += [np.timedelta64(177114156300, "ns"), np.timedelta64(177114156300)]
+    apis += [np.timedelta64(1, "s"), np.timedelta64("NaT")]
+    apis += [np.datetime64("2010-01-01"), np.datetime64("NaT")]
     cases += [("API_WELL_NUMBER", value) for value in apis]
     return cases + [("OPERATOR_CLASS", v) for v in ["unknown", " Unknown ", 7]]
 
