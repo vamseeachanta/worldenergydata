@@ -85,6 +85,20 @@ separately. If a download fails, a previously fetched source is retained only
 when its archived bytes, schema and row count still verify; its original
 download date is preserved alongside the new attempt and failure details.
 The command exits nonzero when either verified source is unavailable.
+When the TSB host refuses scripted downloads (HTTP 403), download the
+occurrence CSV in a browser from the TSB open-data page and record it:
+
+```bash
+python3 scripts/marine_safety/incident_inputs.py \
+  --raw-dir "$MARINE_SAFETY_RAW_DIR" \
+  --record-manual canadian_tsb=/path/to/MARSISdb_MDOTW_VW_OCCURRENCE_PUBLIC.csv \
+  --retrieved-utc 2026-12-24T10:00:00Z
+```
+
+This checks the columns, keeps the bytes under their SHA-256, records the row
+count and stated retrieval time with `retrieval_method: manual-browser`, and
+re-derives the counts once both sources verify. Invalid input leaves the
+manifest unchanged.
 The loader requires both sources, the expected columns, matching digests,
 matching source row counts and matching analysis counts. Missing or invalid
 inputs cause a clear error and nonzero exit before report creation. Fetching a
