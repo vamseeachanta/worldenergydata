@@ -39,13 +39,19 @@ RJ-24-75-BARE RJ-24-75-BUOY
 
 
 def test_canonical_width_and_text_preservation():
+    """The 36 records repaired under #1046 stay byte-identical, first and in order.
+
+    Issue #698 grows the catalog by appending rows only, so the pinned digest
+    covers the header and the first 36 records rather than the whole file.
+    """
     raw = (_DATA_DIR / CSV_NAME).read_bytes()
     rows = list(csv.reader(raw.decode().splitlines()))
-    assert len(rows) == 37
+    assert len(rows) >= 37
     assert all(len(row) == 31 for row in rows)
-    assert [row[0] for row in rows[1:]] == EXPECTED_IDS
+    assert [row[0] for row in rows[1:37]] == EXPECTED_IDS
     assert len(set(EXPECTED_IDS)) == 36
-    assert hashlib.sha256(raw.replace(b",", b"")).hexdigest() == TEXT_DIGEST
+    pinned = b"".join(raw.splitlines(keepends=True)[:37])
+    assert hashlib.sha256(pinned.replace(b",", b"")).hexdigest() == TEXT_DIGEST
 
 
 @pytest.mark.parametrize("width", [29, 30, 32])
