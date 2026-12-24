@@ -545,3 +545,46 @@ def test_text_gas_or_water_volume_raises(tmp_path, monkeypatch, column, old, val
     _rewrite(tmp_path, lambda s: s.replace(old, new, 1))
     with pytest.raises(ValueError, match=f"line 1: {column} '{value}' is not a number"):
         v30.load_ogor_production(2024, 2024)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("G00001", " G00001"),
+        ("G00001", "G00001 "),
+        ("G00001", "g00001"),
+        ("G00001", "G0000 1"),
+        (",O,", ",o,"),
+        (",O,", ", O,"),
+        (",08,", ",08 ,"),
+    ],
+    ids=[
+        "lead-space",
+        "trail-space",
+        "lower",
+        "inner-space",
+        "product-lower",
+        "product-space",
+        "status-space",
+    ],
+)
+def test_padded_or_lowercase_copy_is_one_duplicate(tmp_path, monkeypatch, old, new):
+    """#2645 r5 point 1: a copy that differs only in padding or case is a copy.
+
+    Before: the duplicate check ran on the raw codes and saw two keys; the
+    later strip and uppercase made the rows identical, so A = 10 + 10 = 20
+    bbl. The status code is not a key field, so its padded copy shared the
+    key, differed in WELL_STAT_CD and raised DuplicateProductionError.
+    """
+    monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
+    _archive(tmp_path, ["10"])
+    _rewrite(tmp_path, lambda s: s + s.replace(old, new, 1))
+    data = v30.load_ogor_production(2024, 2024)
+    assert data.attrs["duplicate_rows_dropped"] == 1
+    assert len(data) == 1
+    assert data["LEASE_NUMBER"].tolist() == ["G00001"]
+    assert data["PRODUCT_CODE"].tolist() == ["O"]
+    # WELL_STAT_CD is not asserted: pandas reads 08 as the number 8 (base
+    # behaviour, which the classifier's '1' test relies on).
+    # One copy dropped: A = 10 bbl.
+    assert _total_a(data) == {"A": 10.0}

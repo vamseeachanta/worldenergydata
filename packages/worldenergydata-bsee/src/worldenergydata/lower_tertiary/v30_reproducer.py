@@ -170,11 +170,10 @@ _OGOR_CODE_WIDTHS = {
     18: ("UNIT_ALOC_SUFFIX", 2),
 }
 
-# Fields whose quotes the loader strips after the duplicate check. The CSV
-# reader already removes valid quoting ("G00001" is G00001), so a quote left
-# in one of these came from malformed text (RFC 4180 section 2, item 5) and
-# would make two records look distinct to the duplicate check (G0000"1 and
-# G00001) and identical after the strip.
+# Fields whose quotes _normalise_ogor_codes strips. The CSV reader already
+# removes valid quoting ("G00001" is G00001), so a quote left in one of these
+# came from malformed text (RFC 4180 section 2, item 5) and is refused rather
+# than silently removed.
 _OGOR_QUOTE_FREE_FIELDS = {
     0: "LEASE_NUMBER",
     4: "PRODUCT_CODE",
@@ -254,6 +253,32 @@ def _check_ogor_records(handle, source: str, n_fields: int) -> int:
     return count
 
 
+def _normalise_ogor_codes(frame: pd.DataFrame) -> pd.DataFrame:
+    """Strip and uppercase the lease, product and well status codes.
+
+    This runs on each archive before the duplicate check, so two records that
+    differ only in padding or case (`` G00001``, ``g00001``, ``o``) are seen as
+    the same record and one is dropped, not summed twice.
+    """
+    frame["LEASE_NUMBER"] = (
+        frame["LEASE_NUMBER"]
+        .astype(str)
+        .str.strip()
+        .str.replace('"', "", regex=False)
+        .str.replace(" ", "", regex=False)
+        .str.upper()
+    )
+    for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
+        frame[col] = (
+            frame[col]
+            .astype(str)
+            .str.strip()
+            .str.replace('"', "", regex=False)
+            .str.upper()
+        )
+    return frame
+
+
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
     """Load production from BSEE OGOR delimited zip files.
 
@@ -315,6 +340,7 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
                         f"{records} OGOR-A records"
                     )
                 frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
+                frame = _normalise_ogor_codes(frame)
                 logger.info(
                     "%s / %s: %d rows", zip_path.name, member.filename, len(frame)
                 )
@@ -334,26 +360,6 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
     df.attrs["duplicate_rows_dropped"] = sum(
         frame.attrs["duplicate_rows_dropped"] for frame in frames
     )
-
-    # Normalise lease numbers: strip whitespace, remove quotes, uppercase
-    df["LEASE_NUMBER"] = (
-        df["LEASE_NUMBER"]
-        .astype(str)
-        .str.strip()
-        .str.replace('"', "", regex=False)
-        .str.replace(" ", "", regex=False)
-        .str.upper()
-    )
-
-    # Clean OGOR code columns for downstream classification
-    for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
-        df[col] = (
-            df[col]
-            .astype(str)
-            .str.strip()
-            .str.replace('"', "", regex=False)
-            .str.upper()
-        )
 
     # Parse production date to datetime
     df["PRODUCTION_DATE"] = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
