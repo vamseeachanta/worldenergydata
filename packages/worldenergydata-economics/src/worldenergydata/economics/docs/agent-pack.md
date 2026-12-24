@@ -36,7 +36,7 @@ Package metadata classifies development status as Alpha; this is a metadata clas
 | `carbon_cost_usd_per_tonne` | USD/tCO2 | Required | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L284-L302] |
 | `scope1_tco2_per_boe`, `scope2_tco2_per_boe` | tCO2/boe | Required; summed | Constructor. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L286-L302] |
 | `discount_rate` | Fraction per annual period | Required; greater than -1 | `calculate_npv`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L147-L161] |
-| `finance_rate`, `reinvestment_rate` | Fraction per period | Required; no explicit range check | `calculate_mirr`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L185-L238] |
+| `finance_rate`, `reinvestment_rate` | Fraction per period | Required; a real number, finite and greater than -1 (TypeError for a bool, None, text, complex, a date, a masked entry or an array; ValueError for NaN, infinity or -1 and below) | `calculate_mirr`. [packages/worldenergydata-economics/src/worldenergydata/economics/dcf.py:L207-L292] |
 | `carbon_prices`, `search_upper` | USD/tCO2 | Sweep array; search upper default 2000 | Carbon API. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L98-L194] |
 | `swing_fraction` | Dimensionless fraction | Default 0.20; no explicit bound | Tornado API. [packages/worldenergydata-economics/src/worldenergydata/economics/carbon.py:L197-L237] |
 

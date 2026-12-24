@@ -48,9 +48,6 @@ KNOWN_GAPS: dict[str, str] = {
     ),
     "npv-mid-year-nan-rate-refused": "#2652: mid_year_npv returns NaN for a NaN rate",
     "npv-mid-year-nan-cash-flow-refused": "#2652: mid_year_npv returns NaN for a missing year",
-    "mirr-dcf-nan-finance-rate-refused": (
-        "#2653: calculate_mirr returns a finite MIRR for a NaN finance rate"
-    ),
 }
 
 SOURCE_TYPES = {
