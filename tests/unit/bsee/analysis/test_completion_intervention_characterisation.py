@@ -697,13 +697,15 @@ def test_operator_class_mapping_does_not_change_other_results():
 
 
 def test_operator_class_numpy_integer_api_and_duplicates():
-    """np.int64 API equals its string form; exact repeats count once."""
+    """np.int64 and ".0" APIs equal the text form; exact repeats count once."""
     import numpy as np
 
     t = area_scenario()
     expected = activity().analyse(t, operator_classes=operator_classes())
     frame = pd.concat([operator_classes()] * 2, ignore_index=True)
-    frame["API_WELL_NUMBER"] = pd.Series([np.int64(177114156300)] * 2, dtype=object)
+    frame["API_WELL_NUMBER"] = pd.Series(
+        [np.int64(177114156300), "177114156300.0"], dtype=object
+    )
     assert activity().analyse(t, operator_classes=frame) == expected
     two_sources = operator_classes(
         API_WELL_NUMBER=["177114156300"] * 2,
@@ -727,7 +729,7 @@ def _refusals():
     bad += [pd.Timedelta(days=1), dt.datetime(2020, 1, 1), complex(1, 0), "", "  "]
     columns = ["API_WELL_NUMBER", "OPERATOR_CLASS", "SOURCE"]
     cases = [(column, value) for column in columns for value in bad]
-    apis = ["17711415630", "1771141563OO", "1771-1415-6300", "177114156300.0"]
+    apis = ["17711415630", "1771141563OO", "1771-1415-6300", "\uff11" * 12]
     apis += [177114156300.0, np.int32(123456789)]
     cases += [("API_WELL_NUMBER", value) for value in apis]
     return cases + [("OPERATOR_CLASS", v) for v in ["unknown", " Unknown ", 7]]

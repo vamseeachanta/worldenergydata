@@ -188,28 +188,15 @@ def _annual(frame, code, dimensions=("year",)):
     )
 
 
-def _operator_api(value):
-    message = "operator class API_WELL_NUMBER must be 12 digits as text or an integer"
-    if isinstance(value, str):
-        api = value.strip()
-    else:
-        try:
-            api = str(_integer(value, "operator class API_WELL_NUMBER"))
-        except (TypeError, ValueError) as error:
-            raise ValueError(message) from error
-    if len(api) != 12 or not api.isascii() or not api.isdigit():
-        raise ValueError(message)
-    return api
-
-
 def _operator_classes(frame):
     """Validate a caller-supplied, sourced API12 to operator-class snapshot.
 
-    Accepted: a nonempty DataFrame with API_WELL_NUMBER (12-digit text or a
-    non-boolean integer, NumPy integers included), OPERATOR_CLASS and SOURCE
-    (nonblank text). Booleans, floats, NaN, None, masked, date, duration and
-    complex entries, and the reserved class ``unknown``, are refused. Exact
-    repeats count once; one API12 with two classes is refused.
+    Accepted: a nonempty DataFrame with API_WELL_NUMBER (text or a non-boolean
+    integer, NumPy integers included, that the shared API normaliser turns
+    into 12 ASCII digits, so "177114156300.0" is accepted), OPERATOR_CLASS
+    and SOURCE (nonblank text). Booleans, floats, NaN, None, masked, date,
+    duration and complex entries, and the reserved class ``unknown``, are
+    refused. Exact repeats count once; one API12 with two classes is refused.
     """
     columns = ["API_WELL_NUMBER", "OPERATOR_CLASS", "SOURCE"]
     if not isinstance(frame, pd.DataFrame) or frame.empty:
@@ -218,14 +205,19 @@ def _operator_classes(frame):
         raise ValueError(
             "operator classes need API_WELL_NUMBER, OPERATOR_CLASS, SOURCE"
         )
-    rows = set()
+    apis, labels = [], []
     for api, cls, source in frame[columns].itertuples(index=False):
+        if not isinstance(api, str):
+            api = str(_integer(api, "operator class API_WELL_NUMBER"))
         cls = _label(cls, "operator class OPERATOR_CLASS").strip()
         if cls.lower() == UNKNOWN:
             raise ValueError("operator class label unknown is reserved for missing")
-        rows.add(
-            (_operator_api(api), cls, _label(source, "operator class SOURCE").strip())
-        )
+        apis.append(api)
+        labels.append((cls, _label(source, "operator class SOURCE").strip()))
+    apis = normalize_api_well_number(pd.Series(apis, dtype=object))
+    if not apis.str.fullmatch(r"[0-9]{12}", na=False).all():
+        raise ValueError("operator class API_WELL_NUMBER must be 12 digits")
+    rows = {(api, cls, source) for api, (cls, source) in zip(apis, labels)}
     classes = {}
     for api, cls, _ in sorted(rows):
         if classes.setdefault(api, cls) != cls:
