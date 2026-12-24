@@ -267,3 +267,20 @@ def test_second_source_checks_on_the_largest_africa_middle_east_rows(sr, rows):
     missing = [r.project for r in top if not r.has_second_source]
     # Recorded honestly: one of the ten has no independent second source yet.
     assert missing == ["Tamar development drilling phase (Tamar 12 and Tamar 3ST)"]
+
+
+def test_second_source_checks_on_the_largest_europe_rows(sr, rows):
+    top = sr.largest(rows, "europe")
+    assert len(top) == 10
+    assert [r.project for r in top if not r.has_second_source] == []
+
+
+def test_second_source_checks_on_the_largest_americas_rows(sr, rows):
+    top = sr.largest(rows, "americas")
+    missing = [r.project for r in top if not r.has_second_source]
+    # Monument now has one. These three have no independent cost match yet.
+    assert missing == [
+        "Mero initial development (Mero 1-4)",
+        "Shenandoah South",
+        "Buckskin Phase 1A",
+    ]

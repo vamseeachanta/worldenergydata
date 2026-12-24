@@ -88,12 +88,14 @@ EUR-stated rows are not ranked against them. No conversion is made.
 
 | Tranche | Largest USD rows | With a second-source URL |
 |---|---:|---:|
-| americas | 8 | 4 |
+| americas | 8 | 5 |
 | asia-pacific-caspian | 10 | 10 |
-| europe | 10 | 3 |
+| europe | 10 | 10 |
 | africa-middle-east | 10 | 9 |
 
-Table 3. Status on 19 December 2026.
+Table 3. Status on 24 December 2026. Still open: Mero initial development,
+Shenandoah South and Buckskin Phase 1A (americas) and the Tamar drilling phase
+(africa-middle-east). No independent source matching their cost was found.
 
 ## Africa and Middle East tranche
 
