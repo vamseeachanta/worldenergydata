@@ -37,6 +37,7 @@ Revision 2 corrects the comparator selector and cashflow failures in SF1: unknow
 | 1 | 2026-10-16 | Record silent failures and detection gaps; distinguish a pagination regression that encodes row loss from completeness evidence |
 | 2 | 2026-11-13 | Reject unknown comparator selectors and retain signed cashflows; add synthetic regressions and separate current comparator evidence from historical package evidence; record the silent-failure sweep count, command and match dispositions; include the same-day comparator replay addendum |
 | 3 | 2026-12-19 | #795 first slice: offline NSTA fields-theme reader (`field_metadata.py`) gives operator, status and raw dates with coverage and SHA-256 provenance; operator enters `FieldConcept`; `recommendation_ready` stays false and FDP consent is NOT_EVALUATED |
+| 4 | 2026-12-24 | #795 wells slice: offline reader `read_wells_theme_water_depth` gives the median `WATDEP_M` over top holes (`WELLORIGIN`, sidetracks counted once) for a `TARGETFLD`; it fills `FieldConcept.water_depth_m` only when the field-level depth is missing. Not yet wired into the reference chain |
 
 ## 2. Inputs and outputs
 
