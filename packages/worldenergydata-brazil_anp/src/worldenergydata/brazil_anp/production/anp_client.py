@@ -6,6 +6,7 @@ import time
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.brazil_anp.production.well_production import WellProductionLoader
@@ -26,8 +27,58 @@ USER_AGENT = (
 )
 
 
+_CHUNK_BYTES = 64 * 1024
+
+
 class ANPIngestionError(ValueError):
     """The archive cannot establish complete production observations."""
+
+
+class ANPDownloadBudgetExceeded(RuntimeError):
+    """A download would read more bytes than the caller allowed (#1164)."""
+
+
+def _integer(value, name: str) -> int:
+    """Return a Python or NumPy integer as ``int``; refuse every other type.
+
+    Booleans, floats (including NaN), text, None, complex, datetime,
+    timedelta and masked values raise ``TypeError``.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, np.integer)
+    ):
+        raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
+    return int(value)
+
+
+def _byte_budget(max_bytes) -> int | None:
+    if max_bytes is None:
+        return None
+    budget = _integer(max_bytes, "max_bytes")
+    if budget < 0:
+        raise ValueError("max_bytes must not be negative")
+    return budget
+
+
+def _read_capped(response, remaining: int) -> bytes:
+    """Read at most ``remaining`` bytes of a streamed reply, else raise.
+
+    Chunks hold at most ``remaining + 1`` bytes: one byte past the budget
+    proves the reply is too large, and the rest is never read.
+    """
+    body = bytearray()
+    chunk_size = max(1, min(_CHUNK_BYTES, remaining + 1))
+    try:
+        for chunk in response.iter_content(chunk_size=chunk_size):
+            body.extend(chunk)
+            if len(body) > remaining:
+                raise ANPDownloadBudgetExceeded(
+                    f"ANP reply exceeds the remaining download budget of "
+                    f"{remaining} bytes"
+                )
+    finally:
+        response.close()
+    return bytes(body)
 
 
 class ANPClient:
@@ -69,36 +120,67 @@ class ANPClient:
         month: int,
         force_refresh: bool = False,
         encoding: str = "utf-8-sig",
+        max_bytes: int | None = None,
     ) -> pd.DataFrame:
-        """Download one official ANP production-by-well month."""
+        """Download one official ANP production-by-well month.
+
+        ``year`` and ``month`` are Python or NumPy integers (month 1..12).
+        ``max_bytes`` caps the reply body: a non-negative integer, or None
+        for no cap. A reply over the cap raises ``ANPDownloadBudgetExceeded``
+        and writes no cache; a cap of 0 starts no request. A cached month
+        reads no network bytes.
+        """
+        frame, _ = self._fetch_month(
+            year, month, force_refresh, encoding, _byte_budget(max_bytes)
+        )
+        return frame
+
+    def _fetch_month(self, year, month, force_refresh, encoding, budget):
+        """Return the month's frame and the network bytes read for it."""
+        year = _integer(year, "year")
+        month = _integer(month, "month")
+        if not 1 <= month <= 12:
+            raise ValueError("month must be in 1..12")
+        if not isinstance(force_refresh, (bool, np.bool_)):
+            raise TypeError("force_refresh must be a boolean")
+        if not isinstance(encoding, str):
+            raise TypeError("encoding must be a string")
         if not force_refresh and self.is_cached(year, month):
             logger.info("Using cached ANP data for %04d-%02d", year, month)
-            return self.load_cached(year, month, encoding=encoding)
+            return self.load_cached(year, month, encoding=encoding), 0
 
         if requests is None:
             raise RuntimeError("requests library required for downloads")
+        if budget is not None and budget <= 0:
+            raise ANPDownloadBudgetExceeded(
+                f"ANP download budget is spent before {year:04d}-{month:02d}"
+            )
 
         url = self._build_month_url(year, month)
         logger.info("Downloading ANP data from %s", url)
 
-        response = self._get_with_retry(url)
+        if budget is None:
+            content = self._get_with_retry(url).content
+        else:
+            content = _read_capped(self._get_with_retry(url, stream=True), budget)
 
         cache_path = self.cache_dir / self._cache_key(year, month)
-        frame = self._read_zip(response.content, encoding=encoding)
-        cache_path.write_bytes(response.content)
-        return frame
+        frame = self._read_zip(content, encoding=encoding)
+        cache_path.write_bytes(content)
+        return frame, len(content)
 
-    def _get_with_retry(self, url: str):
+    def _get_with_retry(self, url: str, stream: bool = False):
         """GET with a client name; retry network errors, 429 and 5xx.
 
         Waits double on each retry. 4xx answers other than 429 are raised
         at once.
         """
+        extra = {"stream": True} if stream else {}
         for attempt in range(self.max_retries + 1):
             last = attempt >= self.max_retries
             try:
                 response = requests.get(
-                    url, timeout=60, headers={"User-Agent": USER_AGENT}
+                    url, timeout=60, headers={"User-Agent": USER_AGENT}, **extra
                 )
             except OSError as exc:  # requests network errors subclass OSError
                 if last:
@@ -112,6 +194,8 @@ class ANPClient:
                 if not transient or last:
                     response.raise_for_status()
                     return response
+                if stream:
+                    response.close()
                 logger.warning("ANP download got HTTP %d; retrying", status)
             time.sleep(self.retry_delay * (2**attempt))
         raise RuntimeError("unreachable")  # pragma: no cover
@@ -122,22 +206,32 @@ class ANPClient:
         semester: int,
         force_refresh: bool = False,
         encoding: str = "utf-8-sig",
+        max_bytes: int | None = None,
     ) -> pd.DataFrame:
-        """Compatibility wrapper that concatenates the months in a semester."""
+        """Concatenate the six months of a semester (1 or 2).
+
+        ``max_bytes`` caps the network bytes over all six months. Each month
+        may read only ``max_bytes`` minus the bytes already read; once none
+        are left no further request starts. Cached months cost nothing.
+        """
+        semester = _integer(semester, "semester")
         if semester not in (1, 2):
             raise ValueError("semester must be 1 or 2")
+        budget = _byte_budget(max_bytes)
 
         start = 1 if semester == 1 else 7
-        frames = [
-            self.download_month(
-                year=year,
-                month=month,
-                force_refresh=force_refresh,
-                encoding=encoding,
+        frames, spent = [], 0
+        for month in range(start, start + 6):
+            frame, used = self._fetch_month(
+                year,
+                month,
+                force_refresh,
+                encoding,
+                None if budget is None else budget - spent,
             )
-            for month in range(start, start + 6)
-        ]
-        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+            frames.append(frame)
+            spent += used
+        return pd.concat(frames, ignore_index=True)
 
     def _build_month_url(self, year: int, month: int) -> str:
         if not 1 <= int(month) <= 12:
