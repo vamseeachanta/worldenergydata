@@ -52,7 +52,9 @@ def _campaign(n_wells, learning_curve_factor):
 @pytest.mark.parametrize("position, expected", sorted(GAO_UNIT_VALUES.items()))
 def test_gao_unit_formulation_worked_example(position, expected):
     """learning_curve_time reproduces GAO-20-195G p. 378 unit values."""
-    got = BatchDrillingEconomics().learning_curve_time(GAO_FIRST_UNIT, position, GAO_SLOPE)
+    got = BatchDrillingEconomics().learning_curve_time(
+        GAO_FIRST_UNIT, position, GAO_SLOPE
+    )
     assert got == pytest.approx(expected, abs=GAO_ROUNDING_TOLERANCE)
 
 
