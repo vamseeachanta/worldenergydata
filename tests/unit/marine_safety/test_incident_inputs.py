@@ -693,3 +693,112 @@ def test_forbidden_retried_once_with_explicit_agent(
     assert tsb["status"] == ("FETCHED" if retry_succeeds else "NOT_EVALUATED")
     if retry_succeeds:
         assert result["counts"] == manifest["counts"]
+
+
+def test_unusual_values_nan_int32_and_absent_optional_columns():
+    """NaN deaths/types, int32 counts and absent injury columns stay countable."""
+    import numpy as np
+    import pandas as pd
+
+    tsb = pd.DataFrame(
+        {
+            "OccID": np.array([1, 2, 3], dtype=np.int32),
+            "OccDate": ["2020-01-01", None, "bad"],
+            "Summary": ["sank", np.nan, "fire"],
+            "AccIncTypeDisplayEng": ["Sinking", "Fire", np.nan],
+            "TotalDeaths": np.array([np.nan, 1.0, 2.0]),
+        }
+    )
+    dlp = pd.DataFrame(
+        {
+            "BARDID": np.array([7], dtype=np.int64),
+            "Date": [np.nan],
+            "Redactednarrative": [np.nan],
+            "AccidentEvent1": [np.nan],
+            "Numberdeaths": np.array([3], dtype=np.int32),
+        }
+    )
+    counts = module("incident_inputs").analyse_frames(
+        {"canadian_tsb": tsb, "dlp_historical": dlp}
+    )["counts"]
+    assert counts == {
+        "input_rows": 4,
+        "excluded_empty_description_rows": 2,
+        "analysed_rows": 2,
+        "foundering_rows": 1,
+        "fatal_incident_rows": 1,
+    }
+    assert all(type(value) is int for value in counts.values())
+
+
+def blocked_tsb(manifest_path, manifest):
+    """Mark the TSB input as blocked, as in the committed manifest."""
+    source = manifest["sources"][0]
+    download = manifest_path.parent / "browser" / "MARSISdb_OCCURRENCE.csv"
+    download.parent.mkdir()
+    download.write_bytes((manifest_path.parent / source["path"]).read_bytes())
+    source.update(
+        dict.fromkeys(("download_date_utc", "sha256", "row_count"), "NOT_EVALUATED"),
+        status="NOT_EVALUATED",
+        error="HTTP 403: Forbidden",
+    )
+    expected = manifest["counts"]
+    manifest["counts"] = "NOT_EVALUATED"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    return download, expected
+
+
+def test_manual_download_is_recorded_and_agrees(inputs):
+    root, manifest_path, manifest = inputs
+    download, expected = blocked_tsb(manifest_path, manifest)
+    fetcher = module("incident_inputs")
+    fetcher.record_manual_input(
+        root, "canadian_tsb", download, "2026-12-24T10:00:00Z", manifest_path
+    )
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    tsb = saved["sources"][0]
+    digest = hashlib.sha256(download.read_bytes()).hexdigest()
+    assert tsb["status"] == "FETCHED"
+    assert tsb["sha256"] == digest
+    assert tsb["path"] == f"sha256/{digest}/occurrence.csv"
+    assert tsb["row_count"] == 2 and type(tsb["row_count"]) is int
+    assert tsb["download_date_utc"] == "2026-12-24T10:00:00Z"
+    assert tsb["retrieval_method"] == "manual-browser"
+    assert "error" not in tsb
+    assert saved["counts"] == expected
+    assert saved["readiness"] == "count-agreement-only"
+    assert fetcher.load_inputs(root, manifest_path)["counts"] == expected
+
+
+@pytest.mark.parametrize(
+    "case", ["unknown-source", "bad-date", "missing-column", "header-only", "in-repo"]
+)
+def test_manual_download_rejects_bad_input(inputs, case):
+    root, manifest_path, manifest = inputs
+    download, _ = blocked_tsb(manifest_path, manifest)
+    source_id, retrieved = "canadian_tsb", "2026-12-24T10:00:00Z"
+    if case == "unknown-source":
+        source_id = "imo_gisis"
+    elif case == "bad-date":
+        retrieved = "yesterday"
+    elif case == "missing-column":
+        download.write_text("OccID,OccDate\n1,2020-01-01\n", encoding="utf-8")
+    elif case == "header-only":
+        download.write_text(
+            "OccID,OccDate,Summary,AccIncTypeDisplayEng,TotalDeaths\n", encoding="utf-8"
+        )
+    elif case == "in-repo":
+        root = ROOT / "data"
+    before = manifest_path.read_bytes()
+    reason = {
+        "unknown-source": "Unknown incident input",
+        "bad-date": "ISO 8601 UTC",
+        "missing-column": "Required columns missing",
+        "header-only": "no records",
+        "in-repo": "outside the repository",
+    }[case]
+    with pytest.raises(ValueError, match=reason):
+        module("incident_inputs").record_manual_input(
+            root, source_id, download, retrieved, manifest_path
+        )
+    assert manifest_path.read_bytes() == before
