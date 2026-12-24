@@ -351,7 +351,24 @@ class CompaniesQuery:
         return df if df is not None else pd.DataFrame()
 
 
-# Module-level singleton instances for convenience attribute access
-production = ProductionQuery()
-wells = WellsQuery()
-companies = CompaniesQuery()
+# Module-level convenience objects (``api.production``, ``api.wells``,
+# ``api.companies``). Each is built on first access (PEP 562), so importing
+# this module imports no loader and resolves no data directory.
+_LAZY_QUERIES = {
+    "production": ProductionQuery,
+    "wells": WellsQuery,
+    "companies": CompaniesQuery,
+}
+
+
+def __getattr__(name: str) -> Any:
+    factory = _LAZY_QUERIES.get(name)
+    if factory is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    obj = factory()
+    globals()[name] = obj  # later lookups skip __getattr__ and reuse obj
+    return obj
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_LAZY_QUERIES))
