@@ -24,7 +24,7 @@
       },
       "unit_rates": {
         "files": {
-          "data/modules/cost/curated/unit_rates.csv": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+          "data/modules/cost/curated/unit_rates.csv": "bff1b240bbbd1605e8528fc5d5fbf9cb731697c7a4ffd781686c5dc02dca877c"
         },
         "status": "loaded"
       }
@@ -336,7 +336,7 @@
               "to_money_year": 2026
             },
             "id": "inst-culzean-subsea7-2015",
-            "notes": "Award stated as more than USD 150 million; condensate line length not stated, so only the export line is counted.",
+            "notes": "Award stated as more than USD 150 million. The source also gives a 3.6 km pipe-in-pipe (10-inch outer, 6-inch inner) carrying condensate to the FSO; it is a different product from the 22-inch export line, so the rate counts the export line only. Both lines would give 150 / 55.6 = 2.70.",
             "page_reference": "press release body",
             "published": {
               "currency": "USD",
@@ -353,7 +353,7 @@
               "value": null
             },
             "scope": "epci_line",
-            "scope_note": "52 km gas export line to CATS + condensate line + tie-ins",
+            "scope_note": "52 km gas export line to CATS + 3.6 km condensate pipe-in-pipe + tie-ins",
             "source_context": "Culzean",
             "source_title": "Subsea World News",
             "source_url": "https://subseaworldnews.com/2015/09/01/subsea-7-wins-culzean-surf-prize/",
@@ -2568,7 +2568,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/unit_rates.csv",
               "path": "data/modules/cost/curated/unit_rates.csv",
-              "sha256": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+              "sha256": "bff1b240bbbd1605e8528fc5d5fbf9cb731697c7a4ffd781686c5dc02dca877c"
             }
           ],
           "licence": null,

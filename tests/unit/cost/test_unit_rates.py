@@ -186,6 +186,19 @@ def test_pinned_derivations(by_id):
     )
 
 
+def test_culzean_notes_state_the_condensate_line_and_export_only_basis(by_id):
+    # The cited article gives a 22-inch, 52 km export line and a 3.6 km
+    # condensate pipe-in-pipe (#2658); the note must not call the length absent.
+    row = by_id["inst-culzean-subsea7-2015"]
+    assert "not stated" not in row["NOTES"]
+    assert "3.6 km pipe-in-pipe" in row["NOTES"]
+    assert "3.6 km" in row["SCOPE_NOTE"]
+    assert "export line only" in row["NOTES"]
+    # Export-only basis kept: 150 / 52, with the both-lines figure stated.
+    assert row["RATE_LOW"] == f"{150 / 52:.2f}" == "2.88"
+    assert f"150 / 55.6 = {150 / 55.6:.2f}" in row["NOTES"]
+
+
 def test_every_derivation_reproduces_its_rate(rows):
     """Evaluate each formula's arithmetic and compare it with the stored rate."""
     for row in rows:
