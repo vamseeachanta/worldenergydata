@@ -282,3 +282,27 @@ def test_ratio_overflow_is_unknown_and_json_remains_finite():
     assert result["filtered_to_reference_ratio"] is None
     assert "ratio_overflow" in result["reasons"]
     json.dumps(result, allow_nan=False)
+
+
+def test_committed_field_audit_matches_a_fresh_run(tmp_path):
+    """The committed report is what the script writes from committed inputs."""
+    out = tmp_path / "audit.json"
+    status = audit.main(
+        [
+            "--benchmark",
+            str(
+                ROOT
+                / "reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
+            ),
+            "--reserves",
+            str(ROOT / "config/lt_field_reserves.yml"),
+            "--output",
+            str(out),
+        ]
+    )
+    assert status == 0
+    committed = ROOT / "reports/lower_tertiary/data/field_eur_audit.json"
+    assert out.read_text(encoding="utf-8") == committed.read_text(encoding="utf-8")
+    fields = json.loads(out.read_text(encoding="utf-8"))["fields"]
+    assert len(fields) == 7
+    assert not any(f["full_cycle_eligible"] for f in fields.values())
