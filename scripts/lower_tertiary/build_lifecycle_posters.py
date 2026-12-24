@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import numbers
+import re
 import sys
 from functools import cache
 from pathlib import Path
@@ -163,15 +165,27 @@ STATUS = {  # status -> (pill label, CSS hue var for the status pill)
 }
 
 
+_GATE_DATE = re.compile(r"(\d{4})(?:-(0[1-9]|1[0-2]))?")
+
+
 def _year(v):
-    """Parse 'YYYY' or 'YYYY-MM' -> decimal year (mid-month), or None."""
+    """Parse a gate date -> decimal year (mid-month), or None.
+
+    Accepts None, an integer year (Python or NumPy integer, not bool) or the
+    text 'YYYY' / 'YYYY-MM' (month 01-12). Anything else -- bool, float, NaN,
+    complex, date/datetime/timedelta, masked values, padded or malformed text --
+    raises ValueError rather than placing a gate at a guessed year.
+    """
     if v is None:
         return None
-    s = str(v)
-    if "-" in s:
-        y, m = s.split("-")[:2]
-        return int(y) + (int(m) - 0.5) / 12.0
-    return float(s)
+    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+        return float(int(v))
+    m = _GATE_DATE.fullmatch(v) if isinstance(v, str) else None
+    if m is None:
+        raise ValueError(f"gate date must be YYYY or YYYY-MM, got {v!r}")
+    if m.group(2) is None:
+        return float(m.group(1))
+    return int(m.group(1)) + (int(m.group(2)) - 0.5) / 12.0
 
 
 def _pretty(v):
@@ -293,6 +307,19 @@ def facts_to_field(
                 **reference,
                 "phase": "operate",
                 "kind": "nowmark",
+            }
+        )
+
+    if cop is not None:
+        # Issue 770: the projected cessation of production is the Abandon
+        # stage's gate. It is the facts' projection, not a filed date.
+        gates.append(
+            {
+                "year": cop,
+                "phase": "abandon",
+                "lab": "Projected COP",
+                "dt": str(g["projected_cop_year"]),
+                "kind": "sec",
             }
         )
 

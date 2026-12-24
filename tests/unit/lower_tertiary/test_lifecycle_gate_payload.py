@@ -8,6 +8,7 @@ No published field facts or engineering-overlay template are loaded here.
 
 from __future__ import annotations
 
+import datetime as dt
 import importlib.util
 import json
 import re
@@ -15,6 +16,7 @@ from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from worldenergydata.common import fields_registry
@@ -195,3 +197,84 @@ def test_render_preserves_gate_payload(
     assert [gate["year"] for gate in payload["gates"]] == expected_years
     assert field == field_before_render
     assert facts == original
+
+
+# --- Projected COP gate on the Abandon stage (issue #770) ---
+# COP was used only to end the timeline and size the Operating life span;
+# these cases pin the Abandon gate and the date inputs the parser refuses.
+COP_GATE = {
+    "year": 2038,
+    "phase": "abandon",
+    "lab": "Projected COP",
+    "dt": "2038",
+    "kind": "sec",
+}
+
+
+@pytest.mark.parametrize("cop", [2038, "2038", np.int32(2038), np.int64(2038)])
+def test_projected_cop_adds_abandon_gate(builder, facts, cop):
+    facts["gates"]["projected_cop_year"] = cop
+    original = deepcopy(facts)
+
+    field = builder.facts_to_field(facts)
+
+    assert field["gates"][-1] == COP_GATE
+    assert [g["phase"] for g in field["gates"]].count("abandon") == 1
+    # Timeline still ends at COP; 2038 rounds up to the 5-year grid (2040).
+    assert field["axis"]["end"] == 2040
+    assert facts == original
+
+
+def test_projected_cop_year_month_uses_mid_month(builder, facts):
+    facts["gates"]["projected_cop_year"] = "2038-07"
+
+    gate = builder.facts_to_field(facts)["gates"][-1]
+
+    # July midpoint: 2038 + 6.5 / 12 = 2038 + 13/24.
+    assert gate == {**COP_GATE, "year": 2038 + 13 / 24, "dt": "2038-07"}
+
+
+@pytest.mark.parametrize("missing_form", ["omitted", "null"])
+def test_no_cop_means_no_abandon_gate(builder, facts, missing_form):
+    if missing_form == "null":
+        facts["gates"]["projected_cop_year"] = None
+
+    field = builder.facts_to_field(facts)
+
+    assert all(g["phase"] != "abandon" for g in field["gates"])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        float("nan"),
+        2038.0,
+        2038 + 0j,
+        dt.datetime(2038, 1, 1),
+        dt.date(2038, 1, 1),
+        dt.timedelta(days=1),
+        np.ma.masked,
+        "",
+        "20x8",
+        "2038-13",
+        "2038-00",
+        "2038-07-15",
+        " 2038",
+    ],
+    ids=repr,
+)
+def test_malformed_gate_dates_are_refused(builder, facts, bad):
+    facts["gates"]["projected_cop_year"] = bad
+
+    with pytest.raises(ValueError, match="gate date"):
+        builder.facts_to_field(facts)
+
+
+@pytest.mark.parametrize("key", ["discovery_year", "fid_year", "first_oil"])
+def test_other_gates_refuse_booleans_too(builder, facts, key):
+    facts["gates"][key] = True
+
+    with pytest.raises(ValueError, match="gate date"):
+        builder.facts_to_field(facts)
