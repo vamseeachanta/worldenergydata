@@ -7,6 +7,9 @@ sources:
   url: https://www.data.bsee.gov/Production/Files/Rank%20File%20Oil%202024.pdf
 - title: 'Issue 420: requested alternate name, abbreviations and placeholders'
   url: https://github.com/vamseeachanta/worldenergydata/issues/420
+- title: BSEE Company Detail raw data, mv_companies_all.txt, TERM_REMARK name changes
+  edition: 24-DEC-2026
+  url: https://www.data.bsee.gov/Company/Files/CompanyRawData.zip
 default_severity: block
 operator_names:
 - pattern: Shell Offshore Inc.
@@ -147,6 +150,33 @@ operator_aliases:
   severity: block
 - pattern: Oxy
   case_sensitive: true
+  severity: block
+- pattern: Energy Resource Technology
+  case_sensitive: false
+  severity: block
+- pattern: QuarterNorth
+  case_sensitive: true
+  severity: block
+- pattern: Stone Energy
+  case_sensitive: false
+  severity: block
+- pattern: EnVen
+  case_sensitive: true
+  severity: block
+- pattern: Deep Gulf Energy
+  case_sensitive: false
+  severity: block
+- pattern: BHP Billiton
+  case_sensitive: false
+  severity: block
+- pattern: Pure Oil Company
+  case_sensitive: false
+  severity: block
+- pattern: Amerada
+  case_sensitive: true
+  severity: block
+- pattern: California Oil Company
+  case_sensitive: false
   severity: block
 placeholder_patterns:
 - pattern: >-
