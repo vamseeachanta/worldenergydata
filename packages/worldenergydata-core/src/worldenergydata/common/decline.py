@@ -16,11 +16,12 @@ def _check(time, initial_rate, nominal_decline, b=0.0, signed_decline=False):
     Every input must be a finite real number: Python or NumPy integer or float
     (time may also be an array, list or Series of them). NaN, infinity, None,
     masked entries, booleans, complex, datetime, timedelta and text are refused
-    (main returned NaN for a NaN time, #2648). Time, initial_rate and b must be
-    nonnegative; a negative value raised or reversed the rate, and a negative b
-    reaches zero rate in finite time. The exponential form accepts a negative
-    decline as a rising trend, which the well dashboard fits; the hyperbolic
-    base 1 + b*D*t reaches zero then.
+    (main returned NaN for a NaN time, #2648). Time, initial_rate, b and
+    nominal_decline must be nonnegative; a negative value raised or reversed
+    the rate, and a negative b reaches zero rate in finite time. Only the
+    exponential form (signed_decline) accepts a negative decline, as a rising
+    trend, which the well dashboard fits; the hyperbolic base 1 + b*D*t
+    reaches zero then.
     """
     inputs = {"b": b, "initial_rate": initial_rate, "nominal_decline": nominal_decline}
     for name, value in {**inputs, "time": time}.items():
