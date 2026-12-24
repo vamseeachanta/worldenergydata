@@ -19,6 +19,7 @@ source permissions.
 | 1 | 2026-10-25 | Pair imported values with their own origins, reject orphan evidence, and define the shared-source limit for partial enrichment. |
 | 2 | 2026-11-06 | Align synthetic fixtures and expectations with merged main: nullable reservoir measurements, Canada depth provenance and required SODIR attributes. |
 | 3 | 2026-12-21 | Check caller-supplied SODIR terms before each bounded FeatureServer read. |
+| 4 | 2026-12-24 | Add an optional aggregate byte budget to the Brazil ANP monthly and semester downloads. |
 
 ## Scope and method
 
@@ -36,7 +37,8 @@ identities and distinguishable values; no regulator rows are downloaded.
 | SODIR `datasets.py` | Both wellbore and production joins exclude null/blank source identities, reject conflicting supplemental rows, and preserve existing observation columns. Repetition retains source evidence. | No unit conversion or physical eligibility is inferred by the join. |
 | SODIR `feature_service.py` | Remaining-byte transport caps, exact-budget terminal pages, and no request after aggregate exhaustion. | Optional full-document check before metadata and every data page. The caller supplies the reviewed digest and current bytes. Live terms remain unverified. |
 | SODIR, Canada, Spain and UKCS `field_concept.py` | Repeated conversion of supplied metadata preserves depth and source evidence without mutating input. Canada appends `; water_depth=provided` to the supplied source; SODIR, Spain and UKCS retain the exact source string. | These are sparse converters, not re-enrichment functions. Arbitrary origin dictionaries are not mapped into FieldConcept. |
-| Brazil ANP `production/anp_client.py`; UKCS `production/nsta_client.py` | Download paths inspected: response bodies are consumed without an aggregate byte cap or reviewed-terms comparison. | Policy-change and remaining-byte safeguards are NOT_EVALUATED; separate connector changes need reviewed policy evidence and explicit budgets. |
+| Brazil ANP `production/anp_client.py` | Optional `max_bytes` caps a month or a whole semester: each month reads only the remaining bytes, a spent budget starts no request, and an over-budget reply writes no cache. | No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_bytes` the download is unbounded. |
+| UKCS `production/nsta_client.py` | Download path inspected: response bodies are consumed without an aggregate byte cap or reviewed-terms comparison. | Policy-change and remaining-byte safeguards are NOT_EVALUATED; separate connector changes need reviewed policy evidence and explicit budgets. |
 | Canada `production/cnloer_loader.py` | Inspected loader consumes local or injected content; runtime downloading is documented as a follow-on. | Network policy checks are not applicable to this loader. |
 | Spain `production/cores_source.py` | Discovery and workbook-download boundaries inspected. | Workbook validation does not assess changed automation terms or remaining aggregate bytes; these checks are NOT_EVALUATED. |
 | Mexico CNH and West Africa | No FieldConcept adapter or dedicated field-metadata enricher found in the inventory. | API clients and other normalization/lookup paths remain unexamined. |
