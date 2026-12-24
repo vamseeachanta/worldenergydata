@@ -301,6 +301,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
 | `scripts/bsee/build_lease_history_snapshot.py` `build` | Migrated in #1048 follow-up: manifest and the archives it names frozen; each archive digest matched before it is opened; members and sidecar staged and published together |
 | `bsee/analysis/directional_survey_validation.py` `build_record`, `write_record` | Migrated in #1048 follow-up: the five retained inputs and both pinned method files frozen; recorded digests are those of the parsed bytes; the record JSON is staged and published after the closing check |
+| `ukcs/ukcs.py` `Ukcs.build_facts`, `Ukcs.router` | Migrated in #1048 follow-up: the offline CSV or every retained NSTA cache file frozen after retrieval; `raw_sha256` digests are those of the parsed bytes; report and facts staged and published together after the closing check |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -325,7 +326,6 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `cost/project_field_crosswalk.py` `build_manifest`
 - `cost/scope_crosscheck_mcp.py` `build_snapshot`
 - `texas_rrc/operators/io.py`; `texas_rrc/pressure_observations/sources.py` (staged)
-- `ukcs/ukcs.py` `build_facts`
 - `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
 - `scripts/bsee/`: `build_dca_sample.py` (sources.json),
