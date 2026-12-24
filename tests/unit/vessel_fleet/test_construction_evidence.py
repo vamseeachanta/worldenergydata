@@ -410,3 +410,39 @@ def test_spacing_variant_has_explicit_partial_row_cross_reference(bundle):
             and "registry bridge" in candidate["disposition"]
             for candidate in row["candidates"]
         )
+
+
+@pytest.mark.parametrize(
+    ("name", "source_id"), [("Q5000", "helix_q5000"), ("Q7000", "helix_q7000")]
+)
+def test_helix_sheet_supports_name_and_fleet_only(bundle, name, source_id):
+    # Helix data sheet, page 3, "Main characteristics": Vessel Name / Owner rows.
+    row = next(r for r in bundle["vessels"] if r["vessel_name"] == name)
+    source = bundle["sources"][source_id]
+    assert source["publisher"] == "Helix Energy Solutions"
+    assert row["identity_status"] == "partial"
+    assert row["current_name"]["value"] == name
+    assert name in source["quotes"][row["current_name"]["quote_key"]]
+    operator = row["operator"]
+    assert operator["value"] == "Helix Energy Solutions Group, Inc."
+    assert "registered title holder" in operator["qualification"]
+    # The sheet prints no IMO number and no register entry or lifecycle status.
+    assert row["imo"] is row["owner"] is row["status"] is None
+    assert ce.find_by_imo("8772104", bundle=bundle) is None
+
+
+def test_documented_coverage_matches_bundle(bundle):
+    text = (ce.DATA_DIR.parents[4] / "CONSTRUCTION_EVIDENCE.md").read_text(
+        encoding="utf-8"
+    )
+    rows = bundle["vessels"]
+    status = [row["identity_status"] for row in rows]
+    unresearched = sum(row["limitation"] == "not researched" for row in rows)
+    expected = (
+        f"{len(rows)} roster rows, {status.count('resolved')} resolved, "
+        f"{status.count('partial')} partial and {status.count('unresolved')} "
+        f"unresolved.\nThe unresolved rows comprise "
+        f"{status.count('unresolved') - unresearched} researched-unresolved and "
+        f"{unresearched} not researched."
+    )
+    assert expected in text

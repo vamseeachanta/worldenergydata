@@ -497,6 +497,38 @@
       "refetched_at": "2026-10-14T07:59:03.693295+00:00",
       "refetch_sha256": "8a3e55de25b74e85e63b65d2ac5c7a668bb40cd30bc1d8fa2ce0aa482cedab27",
       "refetch_verified": true
+    },
+    "helix_q5000": {
+      "url": "https://helixesg.com/downloads/Helix_Well_Ops_-_Q5000_-_LTR_09-12-2024_FINAL.pdf",
+      "publisher": "Helix Energy Solutions",
+      "retrieved_at": "2026-12-24T19:33:35.030358+00:00",
+      "size_bytes": 3594003,
+      "sha256": "bd3f57e44dd8a857cefccf4732e9ee9b0c1e6e9d7608953087fcdc1f8952f16f",
+      "title": "Helix Well Ops Q5000 data sheet (12 Sep 2024)",
+      "refetched_at": "2026-12-24T19:33:40.637808+00:00",
+      "refetch_sha256": "bd3f57e44dd8a857cefccf4732e9ee9b0c1e6e9d7608953087fcdc1f8952f16f",
+      "refetch_verified": true,
+      "raw_disposition": "not redistributed; permission not established",
+      "quotes": {
+        "name": "Vessel Name Q5000",
+        "operator": "Owner Helix Energy Solutions Group, Inc."
+      }
+    },
+    "helix_q7000": {
+      "url": "https://helixesg.com/downloads/Helix_Well_Ops_-_Q7000_-_LTR_10-11-23_FINAL.pdf",
+      "publisher": "Helix Energy Solutions",
+      "retrieved_at": "2026-12-24T19:33:41.206086+00:00",
+      "size_bytes": 1157534,
+      "sha256": "47a5ec4b93810a220a1faf12787e8ffccfebe135d55f446a00158ba71136ad59",
+      "title": "Helix Well Ops Q7000 data sheet (11 Oct 2023)",
+      "refetched_at": "2026-12-24T19:33:46.700731+00:00",
+      "refetch_sha256": "47a5ec4b93810a220a1faf12787e8ffccfebe135d55f446a00158ba71136ad59",
+      "refetch_verified": true,
+      "raw_disposition": "not redistributed; permission not established",
+      "quotes": {
+        "name": "Vessel Name Q7000",
+        "operator": "Owner Helix Energy Solutions Group, Inc."
+      }
     }
   },
   "vessels": [
@@ -4418,11 +4450,22 @@
     },
     {
       "vessel_name": "Q5000",
-      "identity_status": "unresolved",
+      "identity_status": "partial",
       "imo": null,
-      "current_name": null,
+      "current_name": {
+        "value": "Q5000",
+        "source_id": "helix_q5000",
+        "locator": "Page 3 / Main characteristics / Vessel Name",
+        "quote_key": "name"
+      },
       "owner": null,
-      "operator": null,
+      "operator": {
+        "value": "Helix Energy Solutions Group, Inc.",
+        "source_id": "helix_q5000",
+        "locator": "Page 3 / Main characteristics / Owner",
+        "quote_key": "operator",
+        "qualification": "Publisher data-sheet 'Owner' label; registered title holder and legal operating entity not established."
+      },
       "status": null,
       "aka": [],
       "candidates": [],
@@ -4430,17 +4473,34 @@
       "pipelay": [],
       "crane_evidence": "not established",
       "provenance": "construction_vessels.csv / VESSEL_NAME=Q5000",
-      "limitation": "not researched",
-      "searched": [],
-      "candidate_summary": "not researched"
+      "limitation": "Only the published name and fleet association are accepted. The data sheet prints no IMO number; registry identity, registered title holder and current availability are not established.",
+      "searched": [
+        {
+          "url": "https://helixesg.com/downloads/Helix_Well_Ops_-_Q5000_-_LTR_09-12-2024_FINAL.pdf",
+          "date": "2026-12-24",
+          "locator": "Page 3 / Main characteristics / Vessel Name and Owner rows",
+          "outcome": "Exact vessel name and owner label retrieved; no IMO number printed"
+        }
+      ]
     },
     {
       "vessel_name": "Q7000",
-      "identity_status": "unresolved",
+      "identity_status": "partial",
       "imo": null,
-      "current_name": null,
+      "current_name": {
+        "value": "Q7000",
+        "source_id": "helix_q7000",
+        "locator": "Page 3 / Main characteristics / Vessel Name",
+        "quote_key": "name"
+      },
       "owner": null,
-      "operator": null,
+      "operator": {
+        "value": "Helix Energy Solutions Group, Inc.",
+        "source_id": "helix_q7000",
+        "locator": "Page 3 / Main characteristics / Owner",
+        "quote_key": "operator",
+        "qualification": "Publisher data-sheet 'Owner' label; registered title holder and legal operating entity not established."
+      },
       "status": null,
       "aka": [],
       "candidates": [],
@@ -4448,9 +4508,15 @@
       "pipelay": [],
       "crane_evidence": "not established",
       "provenance": "construction_vessels.csv / VESSEL_NAME=Q7000",
-      "limitation": "not researched",
-      "searched": [],
-      "candidate_summary": "not researched"
+      "limitation": "Only the published name and fleet association are accepted. The data sheet prints no IMO number; registry identity, registered title holder and current availability are not established.",
+      "searched": [
+        {
+          "url": "https://helixesg.com/downloads/Helix_Well_Ops_-_Q7000_-_LTR_10-11-23_FINAL.pdf",
+          "date": "2026-12-24",
+          "locator": "Page 3 / Main characteristics / Vessel Name and Owner rows",
+          "outcome": "Exact vessel name and owner label retrieved; no IMO number printed"
+        }
+      ]
     }
   ],
   "cranes": [
