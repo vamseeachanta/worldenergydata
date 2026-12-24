@@ -2,12 +2,19 @@
 
 Regenerate the saved record after a change to either pinned method file:
 python -m worldenergydata.bsee.analysis.directional_survey_validation --input-dir data/modules/bsee/directional_survey_validation --output docs/data-sources/bsee/analysis/survey/one_well_validation.json
+
+The five retained inputs and the two pinned method files are read once, before
+any check or parse (``freeze_inputs``, issue #1048). Every digest in the record
+is the digest of the bytes actually parsed. The inputs are re-hashed after the
+record is rendered; ``write_record`` stages the JSON and publishes it only after
+that check, so a failed build leaves the previous record unchanged.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +23,8 @@ import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.analysis.well_api12 import WellAPI12
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
+from worldenergydata.common.input_snapshot import freeze_inputs
 
 COLUMNS = [
     "API_WELL_NUMBER",
@@ -34,22 +43,44 @@ COLUMNS = [
 ]
 
 
+INPUT_FILES = (
+    "stations.csv",
+    "source.json",
+    "criteria.json",
+    "revision.json",
+    "execution.json",
+)
+METHOD_FILES = ("well_api12.py", "directional_survey_validation.py")
+RECORD = "record"
+
+
 def digest(path):
     """Return the digest of the retained bytes."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _read_inputs(input_dir):
-    """Verify retained input digests and the predeclared criterion."""
+def _input_paths(input_dir):
+    """Name every input of the record: retained data and pinned method files."""
     root = Path(input_dir)
-    source = json.loads((root / "source.json").read_text(encoding="utf-8"))
-    criteria = json.loads((root / "criteria.json").read_text(encoding="utf-8"))
-    revision = json.loads((root / "revision.json").read_text(encoding="utf-8"))
-    execution = json.loads((root / "execution.json").read_text(encoding="utf-8"))
-    raw_path = root / "stations.csv"
-    if digest(raw_path) != source["data_sha256"]:
+    here = Path(__file__)
+    paths = {name: root / name for name in INPUT_FILES}
+    paths.update({name: here.with_name(name) for name in METHOD_FILES})
+    return paths
+
+
+def _json(frozen, name):
+    return json.loads(frozen.bytes[name].decode("utf-8"))
+
+
+def _read_inputs(frozen):
+    """Verify retained input digests and the predeclared criterion."""
+    source = _json(frozen, "source.json")
+    criteria = _json(frozen, "criteria.json")
+    revision = _json(frozen, "revision.json")
+    execution = _json(frozen, "execution.json")
+    if frozen.sha256["stations.csv"] != source["data_sha256"]:
         raise ValueError("Survey input digest mismatch")
-    if digest(root / "criteria.json") != execution["criteria_sha256"]:
+    if frozen.sha256["criteria.json"] != execution["criteria_sha256"]:
         raise ValueError("Criteria digest mismatch")
     recorded = datetime.fromisoformat(execution["criteria_recorded_at"])
     started = datetime.fromisoformat(execution["first_computation_started_at"])
@@ -57,12 +88,12 @@ def _read_inputs(input_dir):
         raise ValueError("Criteria must precede the first computation")
     if revision["history"][-1]["revision"] != revision["revision"]:
         raise ValueError("Newest history row does not match the declared revision")
-    return root, source, criteria, revision, execution
+    return source, criteria, revision, execution
 
 
-def _load_survey(root, source):
+def _load_survey(raw, source):
     """Read the published stations without changing their values."""
-    survey = pd.read_csv(root / "stations.csv", header=None, names=COLUMNS)
+    survey = pd.read_csv(io.BytesIO(raw), header=None, names=COLUMNS)
     if len(survey) != source["record_count"] or len(survey) < 2:
         raise ValueError("Survey record count mismatch or insufficient stations")
     if not survey["API_WELL_NUMBER"].astype(str).eq(source["api12"]).all():
@@ -156,9 +187,34 @@ def _compare_stations(path, survey, comparisons, criteria):
 
 
 def build_record(input_dir):
-    """Build one limited-purpose public-survey validation record."""
-    root, source, criteria, revision, execution = _read_inputs(input_dir)
-    survey = _load_survey(root, source)
+    """Build one limited-purpose public-survey validation record.
+
+    Raises ``InputIntegrityError`` (a ``ValueError``) with reason ``changed``
+    when an input or method file changes while the record is built.
+    """
+    with freeze_inputs(_input_paths(input_dir)) as frozen:
+        record = _render_record(frozen)
+    return record
+
+
+def write_record(input_dir, output):
+    """Publish the record JSON only after the closing input check passes."""
+    record = {}
+
+    def render(frozen, stage):
+        record.update(_render_record(frozen))
+        text = json.dumps(record, indent=2, allow_nan=False) + "\n"
+        stage.write(RECORD, text.encode("utf-8"))
+
+    snapshot = build_artifacts(_input_paths(input_dir), (RECORD,), render)
+    publish_artifacts(snapshot, {RECORD: Path(output)})
+    return record
+
+
+def _render_record(frozen):
+    """Render the record from frozen bytes only."""
+    source, criteria, revision, execution = _read_inputs(frozen)
+    survey = _load_survey(frozen.bytes["stations.csv"], source)
     path, comparisons = _compute_comparisons(survey, source)
     rows, passed, differences = _compare_stations(path, survey, comparisons, criteria)
     return {
@@ -177,20 +233,8 @@ def build_record(input_dir):
         "source": source,
         "criteria": criteria,
         "execution": execution,
-        "input_digests": {
-            name: digest(root / name)
-            for name in (
-                "stations.csv",
-                "source.json",
-                "criteria.json",
-                "revision.json",
-                "execution.json",
-            )
-        },
-        "method_digests": {
-            "well_api12.py": digest(Path(__file__).with_name("well_api12.py")),
-            "directional_survey_validation.py": digest(__file__),
-        },
+        "input_digests": {name: frozen.sha256[name] for name in INPUT_FILES},
+        "method_digests": {name: frozen.sha256[name] for name in METHOD_FILES},
         "datum": {
             "first_measured_depth_ft": round(float(survey.SURVEY_POINT_MD.iloc[0]), 1),
             "first_published_tvd_ft": round(float(survey.SURVEY_POINT_TVD.iloc[0]), 1),
@@ -212,13 +256,7 @@ def main():
     parser.add_argument("--input-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    record = build_record(args.input_dir)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(record, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    write_record(args.input_dir, args.output)
 
 
 if __name__ == "__main__":

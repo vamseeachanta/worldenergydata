@@ -114,7 +114,7 @@
   },
   "method_digests": {
     "well_api12.py": "8f3c7597b7b82abae99431ebd4a4ba49ab24156501f3e52c35211cfa82ee4183",
-    "directional_survey_validation.py": "51c216340056db0028a7ad787bd89690ef16c3671dc0af828561da4db34fbe3f"
+    "directional_survey_validation.py": "aaeedcf3f9f3db1e8515344192db62fb91168b9a08658a60a6a517c4570e56ef"
   },
   "datum": {
     "first_measured_depth_ft": 0.0,

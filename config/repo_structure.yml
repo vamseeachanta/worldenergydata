@@ -6,6 +6,8 @@ allowed_roots:
   # Standard project roots
   - src
   - packages  # source-agnostic monorepo packages (src->packages reorg, #713/#714)
+  - benchmarks  # scored benchmarks (cases.yaml + run.py), scored by tests/benchmarks
+  - changelog.d  # changelog fragments, one file per change
   - tests
   - docs
   - config

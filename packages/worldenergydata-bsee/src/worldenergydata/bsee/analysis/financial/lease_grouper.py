@@ -5,6 +5,10 @@ Implements grouping logic from V20
 """
 
 import logging
+import math
+import numbers
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -42,13 +46,7 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
         return {}
 
     names = leases_df["DEV_NAME"].to_numpy(dtype=object)
-    blank = pd.isna(names) | np.array(
-        [isinstance(v, str) and not v.strip() for v in names], dtype=bool
-    )
-    keys = np.array(
-        [UNASSIGNED_DEVELOPMENT if b else str(v) for v, b in zip(names, blank)],
-        dtype=object,
-    )
+    keys, blank = _development_keys(names)
     if blank.any():
         logger.warning(
             "%d lease row(s) have no development name; grouped under %s",
@@ -59,12 +57,7 @@ def group_leases_by_development(leases_df: pd.DataFrame) -> Dict[str, pd.DataFra
     groups = {}
     for key in sorted(set(keys)):
         rows = np.flatnonzero(keys == key)
-        named = set(names[rows][~blank[rows]])
-        if len(named) > 1 or (key == UNASSIGNED_DEVELOPMENT and named):
-            raise ValueError(
-                f"lease rows give the same development name {key!r} "
-                f"from different values: {sorted(map(repr, named))}"
-            )
+        _check_development_group(key, names[rows][~blank[rows]])
         groups[key] = leases_df.iloc[rows].copy()
 
     return groups
@@ -76,6 +69,64 @@ UNMAPPED_LEASE = "UNMAPPED"
 
 # Development key for leases with a missing or blank DEV_NAME (#2511).
 UNASSIGNED_DEVELOPMENT = "UNASSIGNED"
+
+
+def _development_keys(names):
+    """Return the group key of each ``DEV_NAME`` value and its blank mask.
+
+    Grouping and well selection both use this, so a key returned by
+    ``group_leases_by_development`` always selects the same leases.
+    """
+    names = np.asarray(names, dtype=object).reshape(-1)
+    blank = pd.isna(names) | np.array(
+        [isinstance(v, str) and not v.strip() for v in names], dtype=bool
+    )
+    keys = np.array(
+        [UNASSIGNED_DEVELOPMENT if b else str(v) for v, b in zip(names, blank)],
+        dtype=object,
+    )
+    return keys, blank
+
+
+def _check_development_group(key, named):
+    """Refuse a group whose real names differ (``1``, ``"1"``) or are blank-keyed."""
+    named = set(named)
+    if len(named) > 1 or (key == UNASSIGNED_DEVELOPMENT and named):
+        raise ValueError(
+            f"lease rows give the same development name {key!r} "
+            f"from different values: {sorted(map(repr, named))}"
+        )
+
+
+def _is_number(value):
+    """True for real numbers (int, float, Decimal, NumPy).
+
+    bool, text and durations (``np.timedelta64`` subclasses a NumPy
+    integer) are not numbers.
+    """
+    if isinstance(value, (bool, np.bool_, np.timedelta64)):
+        return False
+    return isinstance(value, (numbers.Real, Decimal))
+
+
+def _exact(value):
+    """Return a real number as an exact rational, so ``==`` never rounds.
+
+    NumPy would round an int to a float's width (``float16(2048) == 2049``),
+    and ``np.longdouble.item()`` stays a long double, which is only float64
+    wide on Windows. Integer ratios compare exactly on every build. Infinity
+    has no ratio and becomes a signed Python float infinity, which no integer
+    equals (a NumPy ``float16`` infinity would equal ``100000``, which
+    overflows its 65504 limit). NaN is blank and never gets here.
+    """
+    if isinstance(value, numbers.Integral):
+        return int(value)
+    try:
+        return Fraction(*value.as_integer_ratio())
+    except (OverflowError, ValueError):
+        if math.isinf(value):
+            return math.copysign(math.inf, value)
+        raise
 
 
 def _lease_lookup(wells_df, columns):
@@ -298,18 +349,54 @@ class LeaseGrouper:
         Get wells for a specific development
 
         Args:
-            dev_name: Development name
+            dev_name: Development key from ``group_by_development`` (a raw
+                text name such as ``""`` maps to the same key; a raw number
+                matches stored numbers of exactly the same value)
             wells_df: Well data
             leases_df: Lease data
 
         Returns:
             Wells in the development
+
+        Raises:
+            KeyError: if ``leases_df`` has no ``DEV_NAME`` column.
+            ValueError: if the development is one the grouping refuses, or a
+                raw number matches more than one development key.
         """
         if wells_df.empty or leases_df.empty:
             return pd.DataFrame()
+        if "DEV_NAME" not in leases_df.columns:
+            raise KeyError("DEV_NAME")
 
-        # Get leases for development
-        dev_leases = leases_df[leases_df["DEV_NAME"] == dev_name]["LEASE_NUM"].tolist()
+        # Same key as the grouping, so blank and numeric names keep their wells
+        names = leases_df["DEV_NAME"].to_numpy(dtype=object)
+        keys, blank = _development_keys(names)
+        (want,), (want_blank,) = _development_keys([dev_name])
+        if not want_blank and _is_number(dev_name):
+            # A raw number matches numbers of exactly equal value only, so a
+            # name pandas stored as a float still matches (7 -> 7.0), and a
+            # name that only prints alike does not (float16("0.1") != 0.1).
+            query = _exact(dev_name)
+            hit = np.array(
+                [
+                    not b and _is_number(v) and _exact(v) == query
+                    for v, b in zip(names, blank)
+                ],
+                dtype=bool,
+            )
+        else:
+            hit = keys == want
+        matched = sorted(set(keys[hit]))
+        if len(matched) > 1:
+            raise ValueError(
+                f"development name {dev_name!r} matches more than one "
+                f"development: {matched}"
+            )
+        if matched:
+            rows = keys == matched[0]
+            _check_development_group(matched[0], names[rows][~blank[rows]])
+            hit = rows
+        dev_leases = leases_df["LEASE_NUM"][hit].tolist()
 
         # Filter wells by lease
         if "LEASE_NUM" in wells_df.columns:
