@@ -51,9 +51,14 @@ class TestOilUnits:
 
         from worldenergydata.common.units import convert
 
-        for x in (1.0, 7.33, 1.0e6, np.int32(250), np.float32(3.5)):
+        for x in (1.0, 7.33, 1.0e6, np.int32(250)):
             back = convert(convert(x, "tonne_oil", "bbl"), "bbl", "tonne_oil")
             assert back == pytest.approx(float(x), rel=1e-12)
+        # NumPy 2 keeps float32 for float32 * float, so float32 precision applies.
+        back32 = convert(
+            convert(np.float32(3.5), "tonne_oil", "bbl"), "bbl", "tonne_oil"
+        )
+        assert back32 == pytest.approx(3.5, rel=1e-6)
         assert np.isnan(convert(float("nan"), "bbl", "tonne_oil"))
 
     def test_bbl_to_tonne_oil_series_hand_values(self):
