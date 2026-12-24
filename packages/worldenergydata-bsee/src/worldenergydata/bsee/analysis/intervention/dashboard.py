@@ -743,9 +743,7 @@ class InterventionDashboard:
         rt, lag = self._rt(), self._lag()
         hi = min(2025, rt) if rt is not None else 2025
         byr = by[by.index <= hi]
-        left_out = (
-            f" {lag} left out as incomplete (WAR reporting lag)." if lag else ""
-        )
+        left_out = f" {lag} left out as incomplete (WAR reporting lag)." if lag else ""
         if byr.empty:
             nar = (
                 "<p>The annual number of wells requiring intervention is not "
@@ -761,9 +759,7 @@ class InterventionDashboard:
                 f"intervention records).{left_out}</p>"
             )
         if lag and len(ch) > 1:
-            nar += (
-                f"<p><em>The seasonal index includes {lag} records.</em></p>"
-            )
+            nar += f"<p><em>The seasonal index includes {lag} records.</em></p>"
         return {"title": "Addressable Market", "content": nar, "charts": ch}
 
     def _s9(self) -> dict:
@@ -771,9 +767,7 @@ class InterventionDashboard:
         ti = len(idf)
         p = []
         # 9.1
-        none_2015 = (
-            "not established; no intervention records in 2015-2025"
-        )
+        none_2015 = "not established; no intervention records in 2015-2025"
         if ti:
             wl = len(idf[idf["RIG_TYPE"] == "wireline_unit"])
             ww = idf[idf["RIG_TYPE"] == "wireline_unit"]["API_WELL_NUMBER"].nunique()
