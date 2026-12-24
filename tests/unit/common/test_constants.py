@@ -550,3 +550,76 @@ class TestTonneOfOilEquivalent:
         assert toe[EnergyUnits.MMBTU] == pytest.approx(41.868 / 1.055056, rel=1e-12)
         assert toe[EnergyUnits.BTU] == pytest.approx(41.868e6 / 1.055056, rel=1e-12)
         assert toe[EnergyUnits.MWH] == pytest.approx(41.868 / 3.6, rel=1e-12)
+
+
+class TestExactDefinitions:
+    """Volume, mass and energy factors follow the exact unit definitions (#2649).
+
+    Hand values (NIST SP 811 App. B.8/B.9 definitions): 1 gal = 231 in^3 =
+    3.785411784 L; 1 bbl = 42 gal = 158.987294928 L; 1 lb = 0.45359237 kg;
+    short ton 2000 lb, long ton 2240 lb; 1 Btu (IT) = 4.1868 J/(g K) x
+    453.59237 g x 5/9 K = 1055.05585262 J; 1 MWh = 3.6e9 J.
+    """
+
+    @pytest.mark.parametrize(
+        ("from_unit", "to_unit", "expected"),
+        [
+            ("GAL", "L", 3.785411784),
+            ("GAL", "M3", 0.003785411784),
+            ("BBL", "L", 158.987294928),
+            ("BBL", "M3", 0.158987294928),
+            ("L", "BBL", 0.006289810770432105),
+            ("L", "GAL", 0.2641720523581484),
+            ("M3", "BBL", 6.289810770432105),
+            ("M3", "GAL", 264.1720523581484),
+            ("LB", "KG", 0.45359237),
+            ("LB", "TONNE", 0.00045359237),
+            ("KG", "LB", 2.2046226218487757),
+            ("TONNE", "LB", 2204.6226218487757),
+            ("TONNE", "SHORT_TON", 1.1023113109243879),
+            ("TONNE", "LONG_TON", 0.9842065276110606),
+            ("SHORT_TON", "TONNE", 0.90718474),
+            ("SHORT_TON", "LONG_TON", 0.8928571428571429),
+            ("LONG_TON", "TONNE", 1.0160469088),
+            ("BTU", "MWH", 2.930710701722222e-07),
+            ("BTU", "KWH", 2.930710701722222e-04),
+            ("MMBTU", "MWH", 0.2930710701722222),
+            ("MMBTU", "KWH", 293.0710701722222),
+            ("MWH", "BTU", 3412141.633127942),
+            ("MWH", "MMBTU", 3.412141633127942),
+            ("KWH", "BTU", 3412.141633127942),
+            ("KWH", "MMBTU", 0.003412141633127942),
+            ("GJ", "MWH", 0.2777777777777778),
+            ("GJ", "KWH", 277.7777777777778),
+        ],
+    )
+    def test_factor_matches_definition(self, from_unit, to_unit, expected):
+        from worldenergydata.common.constants import convert_units
+
+        assert convert_units(1.0, from_unit, to_unit) == pytest.approx(expected, rel=1e-12)
+
+    def test_both_directions_agree(self):
+        """Every pair held both ways multiplies to 1 (no four-figure rounding)."""
+        from worldenergydata.common.constants import UNIT_CONVERSIONS
+
+        for a, row in UNIT_CONVERSIONS.items():
+            for b, factor in row.items():
+                if a in UNIT_CONVERSIONS.get(b, {}):
+                    back = UNIT_CONVERSIONS[b][a]
+                    assert factor * back == pytest.approx(1.0, rel=1e-12), (a, b)
+
+    def test_numpy_int32_value(self):
+        import numpy as np
+
+        from worldenergydata.common.constants import convert_units
+
+        result = convert_units(np.int32(1000), "GAL", "L")
+        assert result == pytest.approx(3785.411784, rel=1e-12)
+
+    def test_nan_value_propagates(self):
+        """A NaN quantity stays NaN; the factor never hides a missing value."""
+        import math
+
+        from worldenergydata.common.constants import convert_units
+
+        assert math.isnan(convert_units(float("nan"), "LB", "KG"))
