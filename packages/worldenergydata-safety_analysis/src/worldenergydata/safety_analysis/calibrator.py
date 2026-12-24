@@ -709,36 +709,48 @@ class SafetyCalibrator:
 
     @staticmethod
     def _drop_zone_comments(text: str) -> Optional[str]:
-        """Drop the trailing comments after a numeric zone; None if unbalanced.
+        """Drop every comment when a numeric zone remains; None if unbalanced.
 
-        RFC 5322 section 3.3 lets comments follow the zone, repeated and
+        RFC 5322 section 3.3 lets comments sit beside the zone, repeated and
         nested (section 3.2.2), and a backslash pair inside one is a literal
         character (section 3.2.1): "+0530 (India \\) IST)" is one comment.
-        The numeric zone governs; dateutil would let a UTC or GMT label reset
-        it to zero. Comments are dropped only if the parser reads a numeric
-        zone from what is left, so "2014-06-30 (EST)" (no clock, so -30 is part
-        of the date) keeps its unresolved label and stays unreadable.
+        Each comment becomes one space wherever it sits, so a label between
+        two offsets or before a final year cannot hide or reset an offset;
+        the numeric zone governs. Comments are dropped only if the ISO or the
+        free-text parser reads a zone from what is left, so "2014-06-30 (EST)"
+        (no clock, so -30 is part of the date) keeps its unresolved label and
+        stays unreadable.
         """
-        depth, escaped, end = 0, False, 0
+        depth, escaped, pieces, start = 0, False, [], 0
         for i, char in enumerate(text):
             if depth:
                 if escaped:
                     escaped = False
                 elif char == "\\":
                     escaped = True
-                else:
-                    depth += {"(": 1, ")": -1}.get(char, 0)
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                    if not depth:
+                        start = i + 1
             elif char == "(":
+                pieces.append(text[start:i])
                 depth = 1
             elif char == ")":
                 return None
-            elif not char.isspace():
-                end = i + 1
         if depth:
             return None
-        body = text[:end]
-        if body == text:
+        if not pieces:
             return text
+        pieces.append(text[start:])
+        body = " ".join(pieces).strip()
+        try:
+            iso_zone = _IsoParser().isoparse(body).tzinfo is not None
+        except (ValueError, OverflowError):
+            iso_zone = False
+        if iso_zone:
+            return body
         _, zones = SafetyCalibrator._parse_free_text(body, datetime(2000, 1, 1))
         return body if zones else text
 

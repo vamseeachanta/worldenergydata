@@ -878,3 +878,77 @@ def test_round_7_inputs_with_numpy_integer_neighbours_still_refused(number):
         SafetyCalibrator().fit(
             _incidents(["20140630 000000 +0060 (UTC)", number, *TEN_YEARS[2:]])
         )
+
+
+# Round 8 of the second reader's review of #2642.
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "30 June 2014 00:00 +0060 (UTC) +0000",
+        "30 June 2014 00:00 +0000 (UTC) +0060",
+        "Mon Jun 30 00:00:00 +0060 (UTC) 2014",
+        "Mon Jun 30 00:00:00 +0060 2014",
+        "Mon Jun 30 00:00:00 +2500 (GMT) 2014",
+        "2014-06-30T00:00:00+00:00 (UTC) +0060",
+    ],
+)
+def test_comment_between_zones_or_before_the_year_hides_no_offset(text):
+    # Every comment becomes a space, so both offsets are counted and an
+    # impossible one is seen (r7: 10.0 per year from equal dates).
+    _assert_all_unreadable(_ten(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2014-W27-1T00:00:00+00:00 (UTC)",
+        "2014-181T00:00:00+00:00 (UTC)",
+        "2014W271T000000+0000 (UTC)",
+        "Mon Jun 30 05:30:00 +0530 (UTC) 2014",
+        "Mon Jun 30 05:30:00 (IST) +0530 2014",
+    ],
+)
+def test_commented_week_ordinal_and_year_last_dates_read(text):
+    # All mean 30 June 2014 00:00 UTC: 3287 days, 10 x 365.25 / 3287 = 1.1112
+    # (r7: 1.2500 for week and ordinal, 1.1115 for the year-last +0530 form).
+    report = _first(text)
+    assert report.dates_unreadable == 0
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    assert list(_rates(report)) == pytest.approx([10 * 365.25 / 3287] * 2, abs=1e-4)
+    assert SafetyCalibrator._read_text_date(text) == pd.Timestamp("2014-06-30")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["2014-W53-1T00:00:00+00:00 (UTC)", "2014-W27-1T00:00:00+00:60 (UTC)"],
+)
+def test_commented_invalid_week_or_offset_stays_unreadable(text):
+    _assert_all_unreadable(_ten(text))
+
+
+def test_round_8_inputs_beside_nan_none_and_a_missing_column():
+    dates = [
+        "2014-W27-1T00:00:00+00:00 (UTC)",
+        np.nan,
+        None,
+        "30 June 2014 00:00 +0060 (UTC) +0000",
+        "Mon Jun 30 00:00:00 +0060 (UTC) 2014",
+        *TEN_YEARS[5:],
+    ]
+    report = _report(_incidents(dates))
+    assert report.dates_missing == 2
+    assert report.dates_unreadable == 2
+    assert report.date_range == ("2014-06-30", "2023-06-30")
+    report = _report(_incidents(dates).drop(columns="incident_date"))
+    assert report.dates_missing == 10
+    assert math.isnan(report.years_covered)
+
+
+@pytest.mark.parametrize("number", [np.int32(2014), np.int64(2014), np.uint16(2014)])
+def test_round_8_inputs_with_numpy_integer_neighbours_still_refused(number):
+    with pytest.raises(ValueError, match="incident_date"):
+        SafetyCalibrator().fit(
+            _incidents(["2014-181T00:00:00+00:00 (UTC)", number, *TEN_YEARS[2:]])
+        )
