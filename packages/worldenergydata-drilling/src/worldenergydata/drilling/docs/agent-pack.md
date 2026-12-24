@@ -5,7 +5,7 @@
 | Module | drilling |
 | Repository | worldenergydata |
 | Path | `packages/worldenergydata-drilling/src/worldenergydata/drilling` |
-| Pack revision | 8 (input contracts), 2026-11-22 |
+| Pack revision | 9 (duration interpretation), 2026-12-24 |
 | Code revision | `a814fe13149465d1daeb8a06ca2f024b60a335a1` |
 | Cost-contract source revision | `88c983611ff1c892a5fb3bd29bca9e73a9c17085` |
 | Analysis family | EC; Python calculations gate set, AQG r0 section 10 |
@@ -42,6 +42,7 @@ describe the earlier snapshot and do not establish current-source agreement.
 | 6 | 2026-11-04 | Qualify both active break-even table rows as exact-arithmetic results and reference C9 for runtime-dependent floating-point comparisons. |
 | 7 | 2026-11-06 | Correct row 50 to the declared code pin, qualify the CPython output check and retain direct campaign-cost coverage at LC=0.85. |
 | 8 (input contracts) | 2026-11-22 | Link current finite-value, unit, sequence and empty-campaign requirements and their acceptance coverage; retain the historical source snapshot and qualification limits. Authored 2026-11-04 as revision 4 on a parallel branch and renumbered when merged after revisions 4 to 7. |
+| 9 (duration interpretation) | 2026-12-24 | Cite a public source for the unit formulation, add its worked example as independent reference cases and record that the depth-heuristic prose now matches the arithmetic (#1342). |
 
 ## 1. Purpose and scope
 
@@ -114,7 +115,22 @@ These entry points consume in-memory objects and return scalars, dictionaries, l
 | Grouping | Sort by date within rig/field; anchor each first unassigned event; inclusive endpoint `first+DateOffset(months=M)`; windows do not chain; `span_days=(last-first)/Timedelta(days=1)` | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L216-L248] |
 | Learning fit | `x=log(N)`, `y=log(T)`; centered slope `b=sum((x-mean(x))*(y-mean(y)))/sum((x-mean(x))**2)`; raw doubling factor `2**b`; expose filtering, fallback and clipping | [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L259-L328] |
 
-UNVERIFIED: the original duration-law publication, individual-versus-cumulative-average interpretation, and empirical basis of the depth heuristic and default factors have not been independently established; #1342. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L44-L53] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L234-L255] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L1-L341]
+Revision 9 (current source, not the historical pin): `learning_curve_time` is the unit
+formulation of GAO-20-195G, *Cost Estimating and Assessment Guide* (March 2020),
+Appendix VII, p. 378: `Y = A*X**b`, `b = ln(slope)/ln(2)`, Y the value of the Xth unit.
+Each well's duration is an individual value and cost methods sum them. The guide's
+cumulative average formulation (Wright, 1936; p. 379) would give a total of `N*T(N)`.
+`tests/unit/drilling/test_duration_law_reference.py` checks the guide's worked example
+(A=1000, 80 percent: units 2, 3, 4 = 800, 702, 640, tolerance 0.5 for its whole-number
+rounding) and that four wells total 3142, not the cumulative-average 2560. The law is
+dimensionless; the example is applied to days. The current `_estimate_base_well_days`
+docstring states the implemented `+10` day term and empty campaigns are refused by
+validation, so rows 35 and 38 below describe the historical pin only.
+
+UNVERIFIED: the default factor 0.85, the depth-heuristic coefficients (400 ft/day of
+measured depth, 2000 ft/day of water depth, 10 fixed days, 30-day floor) and any
+calibration range for drilling have no public source; GAO-20-195G is a general cost
+guide and does not calibrate drilling; #1342. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L44-L53] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L234-L255]
 
 No governing engineering standard or `Citation` sidecar is declared in these calculation/model definitions; standards-derived certification is not established by these methods. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L1-L255] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L1-L341] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L1-L73]
 
@@ -166,7 +182,7 @@ Revenue break-even and recovery of an added investment are not calculated.
 The following synthetic regression inputs use a 350,000 USD/day rate and a
 20,000,000 USD mobilization. The actual depth heuristic gives
 `20000/400 + 5000/2000 + 10 = 62.5` days, above the 30-day floor. Its calibration
-and the conflicting helper prose remain unqualified under #1342.
+remains unqualified under #1342; the helper prose now matches it (revision 9).
 
 | Wells | LC | Batch cost (USD) | Standalone cost (USD) | Saving (USD) |
 | --- | --- | --- | --- | --- |
