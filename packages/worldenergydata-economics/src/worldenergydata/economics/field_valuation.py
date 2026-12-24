@@ -22,7 +22,7 @@ from worldenergydata.common.decline import hyperbolic_rate
 DAYS_PER_YEAR = 365.0
 
 
-# Real to Python's numbers ABC, but not amounts: True would count as 1.
+# numbers.Real accepts these, but they are not amounts: True would count as 1.
 _NOT_AMOUNTS = (bool, np.bool_, np.timedelta64)
 
 
