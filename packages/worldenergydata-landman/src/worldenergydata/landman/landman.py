@@ -77,12 +77,17 @@ class Landman:
         "drillinginfo",  # Enverus/DrillingInfo (subscription)
         "txdir",  # Texas Direct (subscription)
         "ogorgs",  # Oil & Gas OGS
+        "fixture",  # Packaged synthetic records, ownership only, offline
         "auto",  # Auto-select best available
     ]
 
     # Providers that can search ownership, lease and title records. There are
     # none yet (#924). "auto" picks the first one listed here.
     IMPLEMENTED_PROVIDERS: List[str] = []
+
+    # Providers that serve only packaged synthetic records. "auto" never picks
+    # one; they run only when named.
+    FIXTURE_PROVIDERS = ["fixture"]
 
     def __init__(self):
         """Initialize Landman module."""
@@ -264,6 +269,14 @@ class Landman:
             # Select best available provider based on state and configuration
             provider_name = self._select_best_provider(cfg)
 
+        if (
+            provider_name in self.FIXTURE_PROVIDERS
+            and provider_name not in self._providers
+        ):
+            from .providers.fixture import FixtureProvider
+
+            self._providers[provider_name] = FixtureProvider()
+
         if provider_name not in self._providers:
             # An implemented provider is created here when one is added.
             raise LandmanProviderError.unavailable(
@@ -300,8 +313,17 @@ class Landman:
         data: Dict[str, Any] = {}
         data_types = cfg.get("data_types", ["all"])
 
+        supported = getattr(provider, "operations", None)
         if "all" in data_types:
-            data_types = ["ownership", "leases", "title"]
+            data_types = [
+                kind
+                for kind in ("ownership", "leases", "title")
+                if supported is None or kind in supported
+            ]
+        for data_type in data_types:
+            if supported is not None and data_type not in supported:
+                # Ask for the operation so the provider raises its own error.
+                getattr(provider, f"search_{data_type}")(cfg.get("search", {}))
 
         for data_type in data_types:
             try:
@@ -532,12 +554,20 @@ class Landman:
         return self.VALID_PROVIDERS.copy()
 
     def get_provider_status(self) -> Dict[str, str]:
-        """Return 'implemented' or 'not_implemented' for each accepted name."""
+        """Return 'implemented', 'fixture_only' or 'not_implemented' per name."""
         ready = set(self.IMPLEMENTED_PROVIDERS)
         if ready:
             ready.add("auto")
         return {
-            name: "implemented" if name in ready else "not_implemented"
+            name: (
+                "implemented"
+                if name in ready
+                else (
+                    "fixture_only"
+                    if name in self.FIXTURE_PROVIDERS
+                    else "not_implemented"
+                )
+            )
             for name in self.VALID_PROVIDERS
         }
 
