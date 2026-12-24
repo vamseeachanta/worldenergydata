@@ -63,6 +63,7 @@ class OutputFormat(str, Enum):
 _PROVIDER_STATUS_TEXT = {
     "implemented": "[green]Implemented[/green]",
     "not_implemented": "[yellow]Not implemented[/yellow]",
+    "fixture_only": "[cyan]Synthetic fixture only[/cyan]",
 }
 
 
@@ -106,7 +107,9 @@ def search(
     Search for mineral/lease records by location.
 
     No record provider is implemented yet, so this command reports that and
-    fails. Use county-info to find the county clerk's own search.
+    fails. Use county-info to find the county clerk's own search. The
+    "fixture" provider searches packaged synthetic records offline, for
+    ownership only; they are examples, not county records.
 
     Searches county records for mineral ownership, leases, and title documents
     based on location criteria (state, county, section-township-range).
@@ -570,6 +573,7 @@ def providers(
                         "drillinginfo": "Enverus/DrillingInfo (subscription)",
                         "txdir": "Texas Direct (subscription)",
                         "ogorgs": "Oil & Gas OGS",
+                        "fixture": "Packaged synthetic records (offline)",
                         "auto": "Auto-select best available",
                     }
 

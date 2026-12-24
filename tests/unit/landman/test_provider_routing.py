@@ -9,8 +9,10 @@ from worldenergydata.cli.commands.landman import app
 from worldenergydata.landman.exceptions import ProviderError
 from worldenergydata.landman.landman import Landman
 
+_UNBUILT = [p for p in Landman.VALID_PROVIDERS if p not in Landman.FIXTURE_PROVIDERS]
 
-@pytest.mark.parametrize("provider", Landman.VALID_PROVIDERS)
+
+@pytest.mark.parametrize("provider", _UNBUILT)
 @pytest.mark.parametrize(
     "search", ["search_ownership", "get_lease_records", "get_title_records", "router"]
 )
@@ -49,6 +51,7 @@ def test_provider_json_states_each_status():
     start = result.output.index("{")
     payload, _ = json.JSONDecoder().raw_decode(result.output, start)
     assert payload["providers"] == Landman.VALID_PROVIDERS
+    assert payload["provider_status"].pop("fixture") == "fixture_only"
     assert set(payload["provider_status"].values()) == {"not_implemented"}
 
 
