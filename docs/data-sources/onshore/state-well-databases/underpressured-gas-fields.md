@@ -23,6 +23,7 @@ are empty.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-11-16 | Define the configured-gate summary verdict to distinguish screening from engineering qualification. |
+| 2 | 2026-12-24 | Record the multi-state expansion decision for each surveyed state. |
 
 Table 1. Changes to the report definition.
 
@@ -160,6 +161,37 @@ Notable beyond the analogs:
   gradient 0.1361 psi/ft.
 - Two Texas wells classify normal after the gas-column correction:
   `CARTHAGE (HAYNESVILLE SHALE)` and `HAWKVILLE (AUSTIN CHALK)`.
+
+## Multi-state expansion decision
+
+Each state surveyed in [#711](https://github.com/vamseeachanta/worldenergydata/issues/711)
+has one decision below. The evidence for every row is in
+[`source-catalog.md`](source-catalog.md) (survey of 2026-07-02, with the
+Colorado follow-on lanes added later). "Screen input" means the state has an
+entry in `config/underpressured_screen.yml`. "Gate" names the gate that
+requires it: `validation` (the Hugoton/Panoma analog check), `participation`
+(`required_states`), or `none`. A test keeps both columns in step with the
+config.
+
+| State | Source | Screen input | Gate | Decision | Next lane |
+| --- | --- | --- | --- | --- | --- |
+| KS | KGS gas proration pressures (bulk CSV, frozen 2013) | yes | validation | Keep as the analog anchor; depleted-era, not virgin BHP | KGS DST values, scraped per well |
+| TX | RRC completion packets (wellhead pressure) | yes | participation | Keep as screening-only | Historical Panhandle pressure archive |
+| OK | OCC Form 1002A completions extract, 2010 to present | yes | participation | Keep as screening-only | Pre-2010 legacy workbook; imaged Form 1016 back-pressure tests |
+| CO | ECMC production reports | yes | none | Load and track the warning; out of gating while the bulk pressure columns are empty | Form 5A / FacilityDetail rows ([#751](https://github.com/vamseeachanta/worldenergydata/issues/751)) stay candidate-only until promoted |
+| NM | OCD nightly FTP export | no | none | Defer: pressure is absent from the bulk export | OCR of imaged C-105 / C-122 forms |
+| LA | SONRIS DSS Well set (WELL_TESTS table) | no | none | Defer: the only sanctioned bulk path is a paid extract | Owner purchase decision |
+| WY | WOGCC | no | none | No-go now: Form 10 tests and DSTs are imaged | Document extraction |
+| ND | NDIC | no | none | No-go now: pressures are in scanned well files behind a subscription | Document extraction |
+| UT | OGM | no | none | No-go now: Form 8 completions are imaged | Document extraction |
+| MT | BOGC | no | none | No-go now: completion export fields unverified, likely imaged | Verify the export fields |
+| PA | DEP | no | none | No-go now: no bulk pressure path | None |
+
+Table 2. Multi-state expansion decision.
+
+Thus three states are screened (KS, TX and OK), Colorado is loaded but adds no
+wells, and the other seven need form or PDF parsing, a paid extract or a
+further source check before they can join.
 
 ## Caveats
 
