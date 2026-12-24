@@ -565,7 +565,7 @@ def test_text_gas_or_water_volume_raises(tmp_path, monkeypatch, column, old, val
         "inner-space",
         "product-lower",
         "product-space",
-        "status-space",
+        "status-space-control",
     ],
 )
 def test_padded_or_lowercase_copy_is_one_duplicate(tmp_path, monkeypatch, old, new):
@@ -573,8 +573,8 @@ def test_padded_or_lowercase_copy_is_one_duplicate(tmp_path, monkeypatch, old, n
 
     Before: the duplicate check ran on the raw codes and saw two keys; the
     later strip and uppercase made the rows identical, so A = 10 + 10 = 20
-    bbl. The status code is not a key field, so its padded copy shared the
-    key, differed in WELL_STAT_CD and raised DuplicateProductionError.
+    bbl. Control: the padded status copy already passed before, because pandas
+    reads 08 and "08 " as the number 8.
     """
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     _archive(tmp_path, ["10"])
