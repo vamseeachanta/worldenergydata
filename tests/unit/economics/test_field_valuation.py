@@ -108,7 +108,7 @@ FLOWS = [-100.0, 60.0, 60.0]
 
 
 def test_mid_year_npv_accepts_numpy_integers_and_a_series():
-    # 100 / 1.1**3.5 = 71.6511...; int32 flows, offset and a float32 rate.
+    # 100 / 1.1**3.5 = 71.6351...; int32 flows, offset and a float32 rate.
     value = mid_year_npv(np.array([100], dtype=np.int32), np.float32(0.1), np.int32(3))
     assert value == pytest.approx(100 / 1.1**3.5, rel=1e-6)
     assert mid_year_npv(pd.Series(FLOWS), 0.1) == pytest.approx(
