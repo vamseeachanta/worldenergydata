@@ -31,9 +31,16 @@ logger = logging.getLogger(__name__)
 
 
 def _row_names(row: dict) -> set[str]:
+    """Normalised text names of a row; any non-text value is no name.
+
+    Hull enrichment turns a missing name into NaN, so only ``str`` values
+    count (the rule quality.merge_readiness uses): NaN, None, numbers,
+    booleans, dates and other types never mark a rig as kept.
+    """
     names = set()
     for col in ("VESSEL_NAME", "RIG_NAME"):
-        name = normalize_vessel_name(row.get(col))
+        value = row.get(col)
+        name = normalize_vessel_name(value) if isinstance(value, str) else ""
         if name:
             names.add(name)
     return names

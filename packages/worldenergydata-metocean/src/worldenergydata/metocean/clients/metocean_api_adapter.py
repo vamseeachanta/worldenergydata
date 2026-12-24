@@ -36,7 +36,9 @@ INSTALL_HINT = "pip install 'worldenergydata-metocean[metocean-api]'"
 
 
 def _real(value, name: str) -> float:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    # np.timedelta64 subclasses np.signedinteger, so numbers.Real accepts it.
+    refused = (bool, np.bool_, np.timedelta64, np.datetime64)
+    if isinstance(value, refused) or not isinstance(value, numbers.Real):
         raise TypeError(f"{name} must be a real number, got {value!r}")
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value!r}")
@@ -50,6 +52,16 @@ def _day(value, name: str) -> datetime:
     if not ok:
         raise ValueError(f"{name}: {error}")
     return datetime.strptime(value, DAY_FORMAT)
+
+
+def _missing_days(index, start: str, end: str) -> list[str]:
+    """Requested days (UTC) with no row in ``index``."""
+    stamps = pd.DatetimeIndex(pd.to_datetime(index, errors="coerce"))
+    if stamps.tz is not None:
+        stamps = stamps.tz_convert("UTC").tz_localize(None)
+    served = set(stamps.dropna().normalize())
+    wanted = pd.date_range(start, end, freq="D")
+    return [d.strftime(DAY_FORMAT) for d in wanted if d not in served]
 
 
 def fetch_hindcast(
@@ -71,8 +83,10 @@ def fetch_hindcast(
     backend product parses only this form) with ``start <= end``;
     ``variables`` is a non-empty list of non-empty upstream variable names
     (case kept); ``cache_dir`` is a path. Booleans, NaN, None, masked
-    values, complex numbers, datetime/timedelta objects and malformed text
-    are refused before any I/O.
+    values, complex numbers, datetime/timedelta objects (``np.datetime64``
+    and ``np.timedelta64`` included) and malformed text are refused before
+    any I/O. A backend result with no row on a requested day (NorKyst800
+    skips a day it fails to open) raises ``ValueError`` and is not cached.
 
     The result is cached as CSV in ``cache_dir`` under a hash of the request;
     a cache hit needs no backend. NorKyst800 returns every depth level as
@@ -126,6 +140,13 @@ def fetch_hindcast(
     data = series.data
     if data is None or data.empty:
         raise ValueError(f"metocean-api returned no data for {dataset}")
+    # NorKyst800 skips a day whose file fails to open; never cache a gap.
+    missing = _missing_days(data.index, start, end)
+    if missing:
+        raise ValueError(
+            f"metocean-api returned no rows for {dataset} on {len(missing)} "
+            f"requested day(s), missing: {', '.join(missing)}; nothing was cached"
+        )
     partial = path.with_suffix(".partial")
     data.to_csv(partial)
     partial.replace(path)
