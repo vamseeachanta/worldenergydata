@@ -7,7 +7,7 @@
       416
     ],
     "title": "Seasonal intervention risk windows \u2014 hurricane season x WAR x operations",
-    "generated_at": "2026-07-29T13:47:20Z",
+    "generated_at": "2026-12-24T22:53:38Z",
     "date": "2026-07-05",
     "descriptive_only": true,
     "statistical_significance_claimed": false
@@ -314,5 +314,103 @@
         "count": 10
       }
     ]
+  },
+  "metocean_overlay": {
+    "source": "data/modules/metocean/first_set_percentiles.csv",
+    "source_note": "NOAA NDBC historical standard meteorological archives (https://www.ndbc.noaa.gov/historical_data.shtml), GoM buoys; public domain.",
+    "stations": [
+      "42001",
+      "42002",
+      "42003",
+      "42040"
+    ],
+    "months": [
+      {
+        "month": 1,
+        "label": "Jan",
+        "hs_p50_m": 1.2625,
+        "hs_p90_m": 2.4275,
+        "station_count": 4
+      },
+      {
+        "month": 2,
+        "label": "Feb",
+        "hs_p50_m": 1.22,
+        "hs_p90_m": 2.2675,
+        "station_count": 4
+      },
+      {
+        "month": 3,
+        "label": "Mar",
+        "hs_p50_m": 1.1724999999999999,
+        "hs_p90_m": 2.2875,
+        "station_count": 4
+      },
+      {
+        "month": 4,
+        "label": "Apr",
+        "hs_p50_m": 1.0875,
+        "hs_p90_m": 2.0125,
+        "station_count": 4
+      },
+      {
+        "month": 5,
+        "label": "May",
+        "hs_p50_m": 0.885,
+        "hs_p90_m": 1.61,
+        "station_count": 4
+      },
+      {
+        "month": 6,
+        "label": "Jun",
+        "hs_p50_m": 0.71,
+        "hs_p90_m": 1.3925,
+        "station_count": 4
+      },
+      {
+        "month": 7,
+        "label": "Jul",
+        "hs_p50_m": 0.54,
+        "hs_p90_m": 1.0425,
+        "station_count": 4
+      },
+      {
+        "month": 8,
+        "label": "Aug",
+        "hs_p50_m": 0.515,
+        "hs_p90_m": 1.1325,
+        "station_count": 4
+      },
+      {
+        "month": 9,
+        "label": "Sep",
+        "hs_p50_m": 0.6950000000000001,
+        "hs_p90_m": 1.6749999999999998,
+        "station_count": 4
+      },
+      {
+        "month": 10,
+        "label": "Oct",
+        "hs_p50_m": 1.0575,
+        "hs_p90_m": 2.1875,
+        "station_count": 4
+      },
+      {
+        "month": 11,
+        "label": "Nov",
+        "hs_p50_m": 1.19,
+        "hs_p90_m": 2.29,
+        "station_count": 4
+      },
+      {
+        "month": 12,
+        "label": "Dec",
+        "hs_p50_m": 1.215,
+        "hs_p90_m": 2.38,
+        "station_count": 4
+      }
+    ],
+    "hs_p50_m_in_season_mean": 0.7845833333333334,
+    "hs_p50_m_off_season_mean": 1.1404166666666666
   }
 }
