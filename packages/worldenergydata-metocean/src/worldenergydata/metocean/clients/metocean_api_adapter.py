@@ -68,16 +68,18 @@ def fetch_hindcast(
     ``lat``/``lon`` are finite real numbers (NumPy integers and floats
     included) in degrees within [-90, 90] / [-180, 180]; ``start``/``end``
     are ``YYYY-MM-DD`` strings (whole UTC days, both inclusive; the NORA3
-    backend product parses only this form) with ``start <= end``; ``variables`` is a non-empty
-    list of non-empty upstream variable names (case kept). Booleans, NaN, None, masked values,
-    complex numbers, datetime/timedelta objects and malformed text are
-    refused before any I/O.
+    backend product parses only this form) with ``start <= end``;
+    ``variables`` is a non-empty list of non-empty upstream variable names
+    (case kept); ``cache_dir`` is a path. Booleans, NaN, None, masked
+    values, complex numbers, datetime/timedelta objects and malformed text
+    are refused before any I/O.
 
     The result is cached as CSV in ``cache_dir`` under a hash of the request;
     a cache hit needs no backend. NorKyst800 returns every depth level as
     ``<variable>_<depth>m`` columns; metocean-api 1.1.14 ignores a depth
-    selection for this product, so the adapter offers none. The backend runs with ``cache_dir`` as the
-    working directory, because it writes temporary files to ``./cache``.
+    selection for this product, so the adapter offers none. The backend
+    runs with ``cache_dir`` as the working directory, because it writes
+    temporary files to ``./cache``.
     Raises ``ImportError`` naming the extra when the backend is missing.
     """
     if not isinstance(dataset, str) or dataset not in DATASETS:

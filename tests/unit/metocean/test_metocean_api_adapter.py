@@ -58,6 +58,7 @@ def _fetch(tmp_path, **overrides):
     return adapter.fetch_hindcast(**kwargs)
 
 
+@pytest.mark.slow
 def test_core_imports_without_the_extra():
     code = (
         "import sys; sys.modules['metocean_api'] = None\n"
@@ -186,8 +187,8 @@ def test_network_small_cached_sample(tmp_path, dataset, variables, lat, lon, day
 
 
 def test_skill_example_uses_the_adapter_datasets_only():
-    from pathlib import Path
     import re
+    from pathlib import Path
 
     skill = Path(__file__).resolve().parents[3] / (
         ".claude/skills/metocean-data-fetcher/SKILL.md"
