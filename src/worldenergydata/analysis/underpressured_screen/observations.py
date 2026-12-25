@@ -26,6 +26,11 @@ OKLAHOMA_COLUMN_MAP = {
     "formation_name": "field",
 }
 
+# Well classes on the 16 Tex. Admin. Code 3.79 gas-oil-ratio basis.
+FLUID_GAS = "gas_well"
+FLUID_OIL = "oil_well"
+FLUID_NOT_EVALUATED = "NOT_EVALUATED"
+
 
 def normalize_observations(frame: pd.DataFrame, input_config: dict) -> pd.DataFrame:
     """Normalize one source-specific pressure table to the screen contract."""
@@ -50,6 +55,18 @@ def normalize_observations(frame: pd.DataFrame, input_config: dict) -> pd.DataFr
             normalized["state"] = normalized["state"].fillna(input_config["state"])
     if "screen_observation_priority" not in normalized:
         normalized["screen_observation_priority"] = 0
+    if "fluid_class" in input_config:
+        # A source-wide class, e.g. a gas-proration test program.
+        fluid_class = input_config["fluid_class"]
+        if not isinstance(fluid_class, str) or fluid_class not in {
+            FLUID_GAS,
+            FLUID_OIL,
+        }:
+            raise ValueError(
+                f"{input_config['name']} fluid_class must be "
+                f"{FLUID_GAS!r} or {FLUID_OIL!r}"
+            )
+        normalized["source_fluid_class"] = fluid_class
     _validate_required_columns(normalized, input_config["name"])
     return normalized
 
