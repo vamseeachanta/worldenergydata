@@ -6,16 +6,17 @@ from worldenergydata.vessel_fleet.collectors.fleet_page_collector import (
 
 CONFIG = ContractorConfig(
     name="transocean",
-    fleet_url="https://www.deepwater.com/fleet",
+    # Validated 25 Dec 2026: this table also lists the former Valaris fleet
+    # (valaris.com redirects to deepwater.com).
+    fleet_url="https://www.deepwater.com/our-fleet/our-rigs",
     vessel_category="drilling_rig",
     vessel_type="drilling_rig",
     owner="Transocean Ltd.",
-    table_selector="table.fleet-table",
+    table_selector="table.our-rigs",
     field_mapping={
         "Rig Name": "VESSEL_NAME",
         "Name": "VESSEL_NAME",
         "Rig": "VESSEL_NAME",
-        "Type": "RIG_TYPE",
         "Water Depth": "WATER_DEPTH_RATING_FT",
         "Year Built": "YEAR_BUILT",
         "Design": "RIG_DESIGN",

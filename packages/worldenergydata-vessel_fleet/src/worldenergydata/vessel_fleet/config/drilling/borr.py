@@ -6,7 +6,7 @@ from worldenergydata.vessel_fleet.collectors.fleet_page_collector import (
 
 CONFIG = ContractorConfig(
     name="borr",
-    fleet_url="https://www.bfrdrilling.com/fleet",
+    fleet_url="https://www.borrdrilling.com/our-fleet",
     vessel_category="drilling_rig",
     vessel_type="drilling_rig",
     owner="Borr Drilling Limited",
