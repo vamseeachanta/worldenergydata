@@ -4,6 +4,15 @@ worldenergydata is a Python library and CLI for public energy data. It collects,
 
 Published analyses, each with a one-page PDF: <https://vamseeachanta.github.io/worldenergydata/capabilities/>
 
+## Objective
+
+Public energy data (BSEE, EIA, NOAA, USGS) as clean tables the tools query, every value with its source and retrieval date.
+
+- Serves: More useful MCP tools
+- Measure: Datasets behind a live tool; days since refresh.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
 ## Quick start
 
 Needs Python 3.10 or later and [uv](https://docs.astral.sh/uv/).
