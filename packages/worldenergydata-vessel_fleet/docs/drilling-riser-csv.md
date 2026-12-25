@@ -15,6 +15,7 @@ and identity lookup; it does not establish engineering suitability of the data.
 | 3 | 2026-10-21 | Reject padded IDs and locate missing provenance by physical CSV line so ambiguous or incomplete records can be corrected. |
 | 4 | 2026-10-21 | Reject Unicode format characters in IDs to prevent invisible or directional formatting from creating ambiguous lookups. |
 | 5 | 2026-12-19 | Correct the weight in water of 19 components without buoyancy, and check it against steel (#2298). |
+| 6 | 2026-12-24 | Add the `rcd` component type and two generic riser-integrated rotating control devices (21 in and 18-3/4 in) with numeric fields blank until a public spec sheet is cited (#698). |
 
 ## Input contract and method
 
