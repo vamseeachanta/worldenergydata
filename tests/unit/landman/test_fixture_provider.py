@@ -10,7 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands.landman import app
-from worldenergydata.landman.exceptions import ProviderError
+from worldenergydata.landman.exceptions import LandmanError, ProviderError
 from worldenergydata.landman.landman import Landman
 from worldenergydata.landman.providers.fixture import FixtureProvider
 
@@ -94,10 +94,65 @@ def test_unsupported_operations_raise_a_capability_error(call):
     assert caught.value.details["supported"] == ["ownership", "leases"]
 
 
-def test_router_refuses_an_unsupported_type_before_searching():
+@pytest.mark.parametrize(
+    "data_types",
+    [["ownership", "title"], ["title"], ["all", "title"], ("title", "all")],
+)
+def test_router_refuses_an_unsupported_type_before_searching(monkeypatch, data_types):
+    searched = []
+    monkeypatch.setattr(
+        FixtureProvider, "search_ownership", lambda self, c: searched.append(c) or []
+    )
     with pytest.raises(ProviderError) as caught:
-        Landman().router({"provider": "fixture", "data_types": ["ownership", "title"]})
+        Landman().router(
+            {
+                "provider": "fixture",
+                "data_types": data_types,
+                "search": {"state": "TX", "county": "MIDLAND"},
+            }
+        )
+    assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
     assert caught.value.details["operation"] == "title"
+    assert searched == []
+
+
+@pytest.mark.parametrize(
+    "data_types",
+    [
+        None,
+        "all",
+        "ownership",
+        {"ownership": 1},
+        [math.nan],
+        [np.nan],
+        [None],
+        [True],
+        [np.bool_(True)],
+        [np.int64(0)],
+        [np.timedelta64(1, "D")],
+        [np.ma.masked],
+        [timedelta(days=1)],
+        [datetime(2024, 1, 15)],
+        [date(2024, 1, 15)],
+        [1 + 2j],
+        [b"ownership"],
+        ["OWNERSHIP"],
+        [" ownership"],
+        ["all", ""],
+        [["ownership"]],
+        [np.array(["ownership"])],
+    ],
+)
+def test_router_refuses_data_types_outside_its_domain(data_types):
+    with pytest.raises(LandmanError) as caught:
+        Landman().router(
+            {
+                "provider": "fixture",
+                "data_types": data_types,
+                "search": {"state": "TX", "county": "MIDLAND"},
+            }
+        )
+    assert caught.value.error_code == "LANDMAN_INVALID_DATA_TYPES"
 
 
 def test_router_all_means_the_supported_types():
@@ -157,3 +212,37 @@ def test_cli_providers_table_labels_the_fixture():
     result = CliRunner().invoke(app, ["providers"])
     assert result.exit_code == 0, result.output
     assert "Synthetic fixture only" in result.output
+
+
+@pytest.mark.parametrize("kind", ["leases", "title", "deeds"])
+@pytest.mark.parametrize("fmt", ["table", "json"])
+def test_cli_search_refuses_record_types_other_than_ownership(kind, fmt):
+    result = CliRunner().invoke(
+        app,
+        ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture"]
+        + ["--type", kind, "--format", fmt],
+    )
+    assert result.exit_code == 1
+    assert "PROVIDER_OPERATION_UNSUPPORTED" in result.output
+    assert "SYN-TX-MIDLAND-001" not in result.output
+    assert "Total records found" not in result.output
+
+
+@pytest.mark.parametrize("kind", ["ownership", "all"])
+def test_cli_search_ownership_and_all_still_return_the_record(kind):
+    result = CliRunner().invoke(
+        app,
+        ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture", "--type", kind]
+        + ["--format", "json"],
+    )
+    assert result.exit_code == 0, result.output
+    assert "SYN-TX-MIDLAND-001" in result.output
+
+
+@pytest.mark.parametrize("kind", ["LEASES", "lease", "", "nan"])
+def test_cli_search_refuses_malformed_record_types(kind):
+    result = CliRunner().invoke(
+        app, ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture", "--type", kind]
+    )
+    assert result.exit_code != 0
+    assert "SYN-TX-MIDLAND-001" not in result.output

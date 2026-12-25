@@ -651,5 +651,5 @@ def validate_cause_mapping(cause_data: dict) -> List[str]:
 ## Related Documentation
 
 - [Incident Cause Research](./incident_cause_research.md) - Full analysis and findings
-- [Database Models](../../src/worldenergydata/modules/marine_safety/database/models.py)
-- [Constants](../../src/worldenergydata/modules/marine_safety/constants.py)
+- [Database Models](../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/database/models.py)
+- [Constants](../../../packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/constants.py)

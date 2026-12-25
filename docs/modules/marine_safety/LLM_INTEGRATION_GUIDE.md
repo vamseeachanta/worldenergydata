@@ -772,9 +772,8 @@ for token, weight in zip(tokens, attention_weights):
 - [Hugging Face Transformers Docs](https://huggingface.co/docs/transformers)
 
 ### Example Code
-- [Basic LLM Detection Example](../../examples/marine_safety/llm_detection_example.py)
-- [Batch Processing Example](../../examples/marine_safety/batch_llm_processing.py)
-- [Comparative Analysis Example](../../examples/marine_safety/llm_vs_regex_comparison.py)
+- [Basic LLM Detection Example](../../../examples/marine_safety/llm_detection_example.py)
+- [Batch Processing Example](../../../examples/marine_safety/batch_llm_processing.py)
 
 ### Model Hub
 - [facebook/bart-large-mnli](https://huggingface.co/facebook/bart-large-mnli)
