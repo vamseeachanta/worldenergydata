@@ -332,7 +332,8 @@ def test_war_loader_keeps_uncoded_bores_empty_and_censors(tmp_path):
     assert ex["compl_nonpositive"] == 1
     entries = pn.compute_norms(rows, [], CFG)
     drill = next(
-        e for e in entries
+        e
+        for e in entries
         if e.field_id == "alpha" and e.metric_id == "drill_days_median"
     )
     assert drill.field.value == 20.0

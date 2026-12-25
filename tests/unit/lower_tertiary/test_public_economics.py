@@ -43,7 +43,9 @@ def test_unknown_system_falls_back_to_the_default_row():
 def test_npv_is_zero_when_return_equals_the_monthly_rate():
     annual = 1.1**12 - 1  # monthly rate exactly 10%
     # -100 now, +110 next month: 110 / 1.1 = 100, so NPV = 0
-    assert pe.npv_trimmed(np.array([0.0, -100.0, 110.0, 0.0]), annual) == pytest.approx(0.0)
+    assert pe.npv_trimmed(np.array([0.0, -100.0, 110.0, 0.0]), annual) == pytest.approx(
+        0.0
+    )
 
 
 def test_mirr_of_one_period_doubling():
@@ -55,15 +57,20 @@ def test_mirr_of_one_period_doubling():
 def test_field_capital_is_host_plus_surf_plus_rig_days():
     b = pe.basis_for("subsea15")
     reg = {"dev_system": "subsea15", "leases": ["G1"], "first_oil": "2020-02-01"}
-    ogor = pd.DataFrame({
-        "lease": ["G1", "G1", "G1"],
-        "date": pd.to_datetime(["2020-02-01", "2020-03-01", "2020-03-01"]),
-        "oil": [1000.0, 1000.0, 500.0],
-        "gas": [0.0, 0.0, 0.0],
-        "api": ["A1", "A1", "A2"],
-        "block": ["WR 1", "WR 1", "WR 1"],
-    })
-    wti = pd.Series([50.0, 60.0, 70.0], index=pd.to_datetime(["2020-01-01", "2020-02-01", "2020-03-01"]))
+    ogor = pd.DataFrame(
+        {
+            "lease": ["G1", "G1", "G1"],
+            "date": pd.to_datetime(["2020-02-01", "2020-03-01", "2020-03-01"]),
+            "oil": [1000.0, 1000.0, 500.0],
+            "gas": [0.0, 0.0, 0.0],
+            "api": ["A1", "A1", "A2"],
+            "block": ["WR 1", "WR 1", "WR 1"],
+        }
+    )
+    wti = pd.Series(
+        [50.0, 60.0, 70.0],
+        index=pd.to_datetime(["2020-01-01", "2020-02-01", "2020-03-01"]),
+    )
     bores = [
         {"spud": "2020-01-10", "drilling_days": "10", "completion_days": "5"},
         {"spud": "2020-01-20", "drilling_days": "", "completion_days": ""},
@@ -90,8 +97,12 @@ def test_committed_portfolio_is_on_the_public_basis():
         assert "repro_npv_usd" not in row and "repro_delta_pct" not in row
         basis = pe.basis_for(row["dev_system"]).as_dict()
         assert row["basis"] == basis, row["id"]
-        assert row["capex_usd"] == pytest.approx(row["dnc_usd"] + row["facilities_usd"], abs=0.02)
-        assert row["dnc_usd"] == pytest.approx(row["rig_days"] * basis["rig_rate_usd_per_day"], rel=1e-9)
+        assert row["capex_usd"] == pytest.approx(
+            row["dnc_usd"] + row["facilities_usd"], abs=0.02
+        )
+        assert row["dnc_usd"] == pytest.approx(
+            row["rig_days"] * basis["rig_rate_usd_per_day"], rel=1e-9
+        )
     text = ECON.read_text(encoding="utf-8") + JULIA.read_text(encoding="utf-8")
     for word in ("V30", "golden", "frozen"):
         assert word not in text
@@ -103,5 +114,7 @@ def test_committed_wells_cost_is_war_days_times_default_rate():
     for fid, field in doc.items():
         rate = pe.basis_for(field["dev_system"]).rig_rate_per_day
         assert field["rig_rate_usd_per_day"] == rate
-        assert field["total_rig_days"] == pytest.approx(sum(pe.bore_rig_days(b) for b in war[fid]))
+        assert field["total_rig_days"] == pytest.approx(
+            sum(pe.bore_rig_days(b) for b in war[fid])
+        )
         assert field["dnc_cost_usd"] == pytest.approx(field["total_rig_days"] * rate)
