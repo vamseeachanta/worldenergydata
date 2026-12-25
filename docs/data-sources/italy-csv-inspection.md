@@ -5,7 +5,7 @@
 The complete public CSV passed structural inspection at the time of retrieval
 on 23 November 2026: 3,663 data records span 2004-2026, with no duplicate full
 identity tuples and no exactly empty month cells. The decision remains
-`REVIEW_MAPPING`; FDAS production remains `REQUIRES_MAPPING`. Structure alone
+`REVIEW_MAPPING`; FieldEcon production remains `REQUIRES_MAPPING`. Structure alone
 does not establish numeric meaning, completeness or field readiness.
 
 ## Revision history
@@ -146,7 +146,7 @@ Table 3. Failure-path and assumption inventory, including unchanged package beha
 
 Numeric locale interpretation, annual-total reconciliation, semantic duplicate
 normalization, units and reference conditions, title-to-field relationships,
-FDAS inputs, source registration and any country chain remain outside this
+FieldEcon inputs, source registration and any country chain remain outside this
 slice. Existing dated assessment JSON/HTML remains unchanged. Structural
 success does not establish those requirements. The source catalogs were not
 available in the inspected workspace; no catalog registration or dataset

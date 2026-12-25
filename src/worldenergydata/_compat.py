@@ -33,7 +33,7 @@ import warnings
 _MOVED_MODULES: set[str] = {
     "bsee",
     "canada",
-    "fdas",
+    "fieldecon",
     "hse",
     "landman",
     "lng_terminals",

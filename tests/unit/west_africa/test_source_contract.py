@@ -181,7 +181,7 @@ def test_fiscal_applicability_stays_not_evaluated(register, sources):
 
 
 def test_field_economics_requires_verified_monthly_field_production(register):
-    gate = register["integration"]["fdas_entry_requires"]
+    gate = register["integration"]["fieldecon_entry_requires"]
     assert "verified_monthly_field_production" in gate
     assert "field_metadata" in gate
     forbidden = register["integration"]["forbidden_transforms"]
@@ -238,16 +238,16 @@ def test_publisher_examples_cover_each_family_without_approving_client_routes(so
         assert not row["scheduler_eligible"]
 
 
-def test_field_chain_links_to_existing_fdas_contract(register):
+def test_field_chain_links_to_existing_fieldecon_contract(register):
     integration = register["integration"]
     contract = REPO_ROOT / integration["production_contract"]
     assert contract.is_file()
     code = contract.read_text(encoding="utf-8")
-    assert "def to_fdas_production(" in code
-    assert "FDAS_PRODUCTION_COLUMNS" in code
+    assert "def to_fieldecon_production(" in code
+    assert "FIELDECON_PRODUCTION_COLUMNS" in code
     page = PAGE.read_text(encoding="utf-8")
     assert integration["production_contract"] in page
-    assert "to_fdas_production" in page
+    assert "to_fieldecon_production" in page
 
 
 def _route_checks(row: dict) -> list[dict]:

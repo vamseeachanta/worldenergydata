@@ -1,6 +1,6 @@
 # UKCS reference-chain report
 
-This workflow runs the existing UKCS adapter, FDAS production bridge, sparse
+This workflow runs the existing UKCS adapter, FieldEcon production bridge, sparse
 concept screening and pre-tax cashflow chain. The registered workflow uses only
 a bundled synthetic CSV and requires no network, credentials or licensed solver.
 The report is self-contained HTML with inline CSS and Python-generated SVG.
@@ -83,7 +83,7 @@ Sparse concept rankings demonstrate wiring, not a field-development recommendati
 The facts and HTML disclose the development system, its classification or
 unknown-depth fallback, variable opex rate, assumed first oil (the first selected
 observation, not the field's historical start), cashflow window and applied cost
-totals. Drilling capital uses the FDAS loaded rig day rate. The offline example
+totals. Drilling capital uses the FieldEcon loaded rig day rate. The offline example
 charges 10 days at 0.6 million USD/day, or 6,000,000 USD. Unknown depth uses
 the existing `subsea15` fallback with 12 USD/bbl variable opex. This fallback
 also applies a default host term and adds assumed pre-production months.

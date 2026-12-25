@@ -33,7 +33,7 @@
     "raw_materialization": "Raw materialization",
     "normalized_production_wells": "Normalized production / wells",
     "scheduler_job": "Scheduler job",
-    "fdas_fieldconcept_chain": "FDAS / FieldConcept chain",
+    "fieldecon_fieldconcept_chain": "FieldEcon / FieldConcept chain",
     "report": "Report",
     "blocker_rights": "Blocker / rights"
   },
@@ -86,10 +86,10 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "established",
         "basis": "code_present",
-        "note": "Reference chain (#716): adapter, FDAS production contract, cashflow and FieldConcept recommend(). Pre-tax chain plumbing, not an investment NPV.",
+        "note": "Reference chain (#716): adapter, FieldEcon production contract, cashflow and FieldConcept recommend(). Pre-tax chain plumbing, not an investment NPV.",
         "evidence": [
           "packages/worldenergydata-sodir/src/worldenergydata/sodir/reference_chain.py"
         ]
@@ -156,7 +156,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "established",
         "basis": "code_present",
         "note": "Reference chain (#717). FieldConcept metadata enrichment from the fields and wells themes remains open under #795.",
@@ -225,7 +225,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "established",
         "basis": "code_present",
         "note": "Reference chain (#718).",
@@ -290,7 +290,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "partial",
         "basis": "code_present",
         "note": "Fixture-backed reference chain (#719); pre-tax chain plumbing.",
@@ -355,7 +355,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "partial",
         "basis": "code_present",
         "note": "A production-chain readiness report with explicit qualification gaps exists; the full chain with the Mexico fiscal deck remains under #720.",
@@ -421,7 +421,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "partial",
         "basis": "code_present",
         "note": "Screening-only reference chain (#721): metadata to FieldConcept to recommend() without volumes.",
@@ -494,7 +494,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "established",
         "basis": "code_present",
         "note": "Reference chain (#763).",
@@ -561,10 +561,10 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
-        "note": "No reference chain; the FDAS/PSC field chain remains under #919.",
+        "note": "No reference chain; the FieldEcon/PSC field chain remains under #919.",
         "evidence": [
           "data/international-source-reconciliation.json"
         ]
@@ -624,7 +624,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",
@@ -687,7 +687,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",
@@ -750,7 +750,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",
@@ -816,7 +816,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",
@@ -882,7 +882,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",
@@ -947,7 +947,7 @@
           "config/scheduler/scheduler_config.yml"
         ]
       },
-      "fdas_fieldconcept_chain": {
+      "fieldecon_fieldconcept_chain": {
         "status": "not_established",
         "basis": "repository_absence",
         "note": "No reference chain.",

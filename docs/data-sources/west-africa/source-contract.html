@@ -23,7 +23,7 @@
 <body>
 <h1>Nigeria source contract</h1>
 <p>The reviewed reports support comparisons by terminal, company and country. None supplies the monthly field
-production needed for FDAS. Keep scheduled collection and field economics disabled until the source, unit and
+production needed for FieldEcon. Keep scheduled collection and field economics disabled until the source, unit and
 reuse checks below pass.</p>
 <p>Reviewed 22 December 2026 for #919; publisher hosts checked 24 December 2026. See the <a href="source-contract.json">machine-readable register</a>.</p>
 <p class="warn">All three client routes are blocked. The NUPRC index route returns HTTP 404, and the <a href="https://www.nuprc.gov.ng/reports">reports page</a>
@@ -106,12 +106,12 @@ confirmed by publisher documentation; "-" means no client route is identified, s
 <code>parser_version</code>. The report publication date, the observation period, the retrieval time and any declared
 cadence are kept as separate fields.</p>
 
-<h2>4. Path into FDAS</h2>
-<p>The integration follows the <a href="../../modules/fdas/country-adapter-checklist.md">country adapter checklist</a> (#713, #715) and does not define a new
-economics schema. FDAS entry requires verified monthly field production, field metadata and established rights. The reviewed sources do not meet those requirements.
+<h2>4. Path into FieldEcon</h2>
+<p>The integration follows the <a href="../../modules/fieldecon/country-adapter-checklist.md">country adapter checklist</a> (#713, #715) and does not define a new
+economics schema. FieldEcon entry requires verified monthly field production, field metadata and established rights. The reviewed sources do not meet those requirements.
 Only after those checks should a unified field-month frame enter
-<a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"><code>to_fdas_production</code></a>.
-Use the existing <code>FDAS_PRODUCTION_COLUMNS</code> and preserve missing volumes.</p>
+<a href="../../../packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/adapters/contract.py"><code>to_fieldecon_production</code></a>.
+Use the existing <code>FIELDECON_PRODUCTION_COLUMNS</code> and preserve missing volumes.</p>
 <ol>
 <li>Confirm client routes, current publications, parser units and reuse terms.</li>
 <li>One bounded capture per source whose rights are established, recorded in the manifest.</li>

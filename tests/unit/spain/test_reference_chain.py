@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from worldenergydata.fdas.adapters.contract import FDAS_PRODUCTION_COLUMNS
+from worldenergydata.fieldecon.adapters.contract import FIELDECON_PRODUCTION_COLUMNS
 from worldenergydata.production.unified.adapters.spain_cores_adapter import (
     SpainCoresAdapter,
 )
@@ -66,8 +66,8 @@ def test_reference_chain_forces_onshore_dry_system_and_mismatch_flag():
     assert result["dev_system"] == "dry"
     assert result["pre_tax_metrics"]["onshore_model_mismatch"] is True
     assert result["pre_tax_metrics"]["host_capex_usd"] == 0.0
-    assert list(result["fdas_production"].columns) == list(FDAS_PRODUCTION_COLUMNS)
-    assert list(result["fdas_production"]["YEAR_MONTH"]) == ["2024-01", "2024-02"]
+    assert list(result["fieldecon_production"].columns) == list(FIELDECON_PRODUCTION_COLUMNS)
+    assert list(result["fieldecon_production"]["YEAR_MONTH"]) == ["2024-01", "2024-02"]
     assert result["pre_tax_metrics"]["gross_revenue_usd"] > 0.0
     assert math.isfinite(result["pre_tax_metrics"]["net_cashflow_usd"])
 

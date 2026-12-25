@@ -63,10 +63,10 @@ to upstream contract/readiness issues. Written bytes are read back. The manifest
 is a local bundle index, not the upstream workflow-run schema. The HTML includes
 findings, revision history, annual counts, limitations, and next probes.
 
-Production, FDAS, HSE, duration and population coverage are `NOT_EVALUATED`.
+Production, FieldEcon, HSE, duration and population coverage are `NOT_EVALUATED`.
 No operator-level findings or HSE cross-tabs are emitted. Raw-WAR enrichment,
 authenticated provenance, upstream YAML run manifests and JSONL attempt history,
-wiki routing, and production/FDAS/HSE joins remain follow-up integration work in
+wiki routing, and production/FieldEcon/HSE joins remain follow-up integration work in
 [the workflow issue](https://github.com/vamseeachanta/worldenergydata/issues/452).
 The upstream dependencies remain
 [the manifest contract](https://github.com/vamseeachanta/worldenergydata/issues/450)

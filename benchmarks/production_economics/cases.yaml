@@ -387,13 +387,13 @@ cases:
   hand_calculation: History q = 1000/(1 + 0.025 t)^2 fits back to qi = 1000, Di = 0.05, b = 0.5; EUR = 40,000 x 0.9 = 36,000 bbl.
 
 # ===========================================================================
-# Effective-decline forecasts, worldenergydata.fdas.data.production
+# Effective-decline forecasts, worldenergydata.fieldecon.data.production
 # ProductionForecaster (rows are months 0, 1, 2, ...)
 # ===========================================================================
-- id: fdas-exponential-effective-annual-month-12
-  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+- id: fieldecon-exponential-effective-annual-month-12
+  function: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fieldecon.data.production:ProductionForecaster", args: [null]}
   kwargs: {initial_rate: 10000.0, decline_rate: 0.15, months: 13}
   outputs: {q12: "12"}
   expected: {q12: 8500.0}
@@ -402,10 +402,10 @@ cases:
   source: {type: textbook, ref: "whitson manual s. 2.4 and 2.6: effective decline De over one year, D = -ln(1 - De)"}
   hand_calculation: An effective annual decline of 15 % leaves 85 % of the rate after 12 months; q = 10,000 x 0.85 = 8,500 bbl/month.
 
-- id: fdas-exponential-effective-annual-month-6
-  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+- id: fieldecon-exponential-effective-annual-month-6
+  function: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fieldecon.data.production:ProductionForecaster", args: [null]}
   kwargs: {initial_rate: 10000.0, decline_rate: 0.15, months: {int64: 13}}
   outputs: {q6: "6"}
   expected: {q6: 9219.544457292888}
@@ -414,20 +414,20 @@ cases:
   source: {type: textbook, ref: "whitson manual s. 2.6, D = -ln(1 - De) for exponential decline"}
   hand_calculation: numpy.int64 months; q(6) = 10,000 x 0.85^(6/12) = 10,000 x 0.9219544 = 9,219.544 bbl/month.
 
-- id: fdas-exponential-nan-decline-refused
-  function: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  call: worldenergydata.fdas.data.production:ProductionForecaster.exponential_decline
-  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+- id: fieldecon-exponential-nan-decline-refused
+  function: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  call: worldenergydata.fieldecon.data.production:ProductionForecaster.exponential_decline
+  instance: {new: "worldenergydata.fieldecon.data.production:ProductionForecaster", args: [null]}
   kwargs: {initial_rate: 10000.0, decline_rate: {nan: true}, months: 13}
   expected: {error: ValueError}
   units: {initial_rate: bbl/month, decline_rate: 1/yr, months: month}
   source: {type: hand_calculation, ref: "common.decline contract: a missing decline is refused"}
   hand_calculation: A NaN decline is missing; the forecast must not be a column of NaN.
 
-- id: fdas-hyperbolic-two-years
-  function: worldenergydata.fdas.data.production:ProductionForecaster.hyperbolic_decline
-  call: worldenergydata.fdas.data.production:ProductionForecaster.hyperbolic_decline
-  instance: {new: "worldenergydata.fdas.data.production:ProductionForecaster", args: [null]}
+- id: fieldecon-hyperbolic-two-years
+  function: worldenergydata.fieldecon.data.production:ProductionForecaster.hyperbolic_decline
+  call: worldenergydata.fieldecon.data.production:ProductionForecaster.hyperbolic_decline
+  instance: {new: "worldenergydata.fieldecon.data.production:ProductionForecaster", args: [null]}
   kwargs: {initial_rate: 1000.0, initial_decline: 0.5, b_factor: 0.5, months: 25}
   outputs: {q24: "24"}
   expected: {q24: 444.44444444444446}
@@ -727,7 +727,7 @@ cases:
   hand_calculation: numpy.int64 100 m^3 x 6.2898108 = 628.981 bbl.
 
 # ===========================================================================
-# NPV: common.finance, fdas.api.EconomicsQuery, economics.dcf,
+# NPV: common.finance, fieldecon.api.EconomicsQuery, economics.dcf,
 # economics.field_valuation.mid_year_npv
 # ===========================================================================
 - id: npv-excel-example-2
@@ -765,9 +765,9 @@ cases:
   source: {type: published_example, ref: "Microsoft Excel NPV function, example 2"}
   hand_calculation: An int64 array gives the float answer, 1,922.06 USD.
 
-- id: npv-fdas-annual-excel-example-2
-  function: worldenergydata.fdas.api:EconomicsQuery.npv
-  call: worldenergydata.fdas.api:EconomicsQuery.npv
+- id: npv-fieldecon-annual-excel-example-2
+  function: worldenergydata.fieldecon.api:EconomicsQuery.npv
+  call: worldenergydata.fieldecon.api:EconomicsQuery.npv
   kwargs: {cashflows: [-40000.0, 8000.0, 9200.0, 10000.0, 12000.0, 14500.0, -9000.0], discount_rate: 0.08, period: annual}
   outputs: {npv: ""}
   expected: {npv: -3749.4650870155756}
@@ -776,9 +776,9 @@ cases:
   source: {type: published_example, ref: "Microsoft Excel NPV function, example 2 with a -9,000 loss in year 6: (3,749.47)"}
   hand_calculation: 1,922.06 - 9,000/1.08^6 = 1,922.06 - 5,671.53 = -3,749.47 USD.
 
-- id: npv-fdas-monthly-rate-conversion
-  function: worldenergydata.fdas.api:EconomicsQuery.npv
-  call: worldenergydata.fdas.api:EconomicsQuery.npv
+- id: npv-fieldecon-monthly-rate-conversion
+  function: worldenergydata.fieldecon.api:EconomicsQuery.npv
+  call: worldenergydata.fieldecon.api:EconomicsQuery.npv
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: 0.12682503013196977, period: monthly}
   outputs: {npv: ""}
   expected: {npv: 174.44319669688753}
@@ -789,27 +789,27 @@ cases:
     (1.12682503)^(1/12) - 1 = 0.01; NPV = -1,000 + 300/1.01 + 400/1.01^2 + 500/1.01^3
     = -1,000 + 297.03 + 392.12 + 485.30 = 174.44 USD.
 
-- id: npv-fdas-nan-rate-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.npv
-  call: worldenergydata.fdas.api:EconomicsQuery.npv
+- id: npv-fieldecon-nan-rate-refused
+  function: worldenergydata.fieldecon.api:EconomicsQuery.npv
+  call: worldenergydata.fieldecon.api:EconomicsQuery.npv
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: {nan: true}, period: annual}
   expected: {error: FinancialCalculationError}
   units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
   source: {type: hand_calculation, ref: "documented contract: invalid inputs raise FinancialCalculationError"}
   hand_calculation: A NaN rate is not finite.
 
-- id: npv-fdas-nan-cashflow-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.npv
-  call: worldenergydata.fdas.api:EconomicsQuery.npv
+- id: npv-fieldecon-nan-cashflow-refused
+  function: worldenergydata.fieldecon.api:EconomicsQuery.npv
+  call: worldenergydata.fieldecon.api:EconomicsQuery.npv
   kwargs: {cashflows: [-1000.0, {nan: true}, 400.0, 500.0], discount_rate: 0.1, period: annual}
   expected: {error: FinancialCalculationError}
   units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
   source: {type: hand_calculation, ref: "documented contract: a missing cashflow is refused"}
   hand_calculation: A NaN month is missing, not zero.
 
-- id: npv-fdas-rate-minus-one-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.npv
-  call: worldenergydata.fdas.api:EconomicsQuery.npv
+- id: npv-fieldecon-rate-minus-one-refused
+  function: worldenergydata.fieldecon.api:EconomicsQuery.npv
+  call: worldenergydata.fieldecon.api:EconomicsQuery.npv
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: -1.0, period: annual}
   expected: {error: FinancialCalculationError}
   units: {cashflows: USD, discount_rate: 1/yr, period: "-"}
@@ -880,7 +880,7 @@ cases:
   hand_calculation: A missing year is not a number; the module refuses it elsewhere ("A missing year must not be taxed as a zero").
 
 # ===========================================================================
-# IRR: common.finance, fdas.api.EconomicsQuery, economics.field_valuation
+# IRR: common.finance, fieldecon.api.EconomicsQuery, economics.field_valuation
 # ===========================================================================
 - id: irr-numpy-financial-example-1
   function: worldenergydata.common.finance:internal_rate_of_return
@@ -917,8 +917,8 @@ cases:
     NumPy Financial returns 0.0886, the rate nearest zero.
 
 - id: irr-excel-four-years
-  function: worldenergydata.fdas.api:EconomicsQuery.irr
-  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  function: worldenergydata.fieldecon.api:EconomicsQuery.irr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.irr
   kwargs: {cashflows: [-70000.0, 12000.0, 15000.0, 18000.0, 21000.0], period: annual}
   outputs: {irr: "0"}
   expected: {irr: -0.02124484827341103}
@@ -928,8 +928,8 @@ cases:
   hand_calculation: Root of -70,000 + 12,000 v + 15,000 v^2 + 18,000 v^3 + 21,000 v^4 = 0, v = 1/(1+r); r = -0.0212448.
 
 - id: irr-excel-five-years
-  function: worldenergydata.fdas.api:EconomicsQuery.irr
-  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  function: worldenergydata.fieldecon.api:EconomicsQuery.irr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.irr
   kwargs: {cashflows: [-70000.0, 12000.0, 15000.0, 18000.0, 21000.0, 26000.0], period: annual}
   outputs: {irr: "0", irr_annual: "1"}
   expected: {irr: 0.08663094803653161, irr_annual: 0.08663094803653161}
@@ -939,8 +939,8 @@ cases:
   hand_calculation: Root with the year-5 inflow of 26,000 added, r = 0.0866309; annual cashflows are not compounded again.
 
 - id: irr-excel-two-years
-  function: worldenergydata.fdas.api:EconomicsQuery.irr
-  call: worldenergydata.fdas.api:EconomicsQuery.irr
+  function: worldenergydata.fieldecon.api:EconomicsQuery.irr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.irr
   kwargs: {cashflows: [-70000.0, 12000.0, 15000.0], period: annual}
   outputs: {irr: "0"}
   expected: {irr: -0.4435069413347405}
@@ -949,9 +949,9 @@ cases:
   source: {type: published_example, ref: "Microsoft Excel IRR function example, after two years: -44.4 %"}
   hand_calculation: 15,000 v^2 + 12,000 v - 70,000 = 0 gives v = 1.79698, r = 1/v - 1 = -0.443507.
 
-- id: irr-fdas-monthly-annualised
-  function: worldenergydata.fdas.api:EconomicsQuery.irr
-  call: worldenergydata.fdas.api:EconomicsQuery.irr
+- id: irr-fieldecon-monthly-annualised
+  function: worldenergydata.fieldecon.api:EconomicsQuery.irr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.irr
   kwargs: {cashflows: [-100.0, 39.0, 59.0, 55.0, 20.0], period: monthly}
   outputs: {irr_monthly: "0", irr_annual: "1"}
   expected: {irr_monthly: 0.2809484211599612, irr_annual: 18.515501355949915}
@@ -982,9 +982,9 @@ cases:
   source: {type: published_example, ref: "NumPy Financial irr docstring example: 0.28095"}
   hand_calculation: int64 cash flows give the float root, 0.28094842.
 
-- id: irr-fdas-nan-cashflow-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.irr
-  call: worldenergydata.fdas.api:EconomicsQuery.irr
+- id: irr-fieldecon-nan-cashflow-refused
+  function: worldenergydata.fieldecon.api:EconomicsQuery.irr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.irr
   kwargs: {cashflows: [-100.0, {nan: true}, 59.0, 55.0, 20.0], period: annual}
   expected: {error: FinancialCalculationError}
   units: {cashflows: USD, period: "-"}
@@ -992,11 +992,11 @@ cases:
   hand_calculation: A NaN flow is missing; no rate can be computed.
 
 # ===========================================================================
-# MIRR: fdas.core.financial.excel_like_mirr, fdas.api, economics.dcf
+# MIRR: fieldecon.core.financial.excel_like_mirr, fieldecon.api, economics.dcf
 # ===========================================================================
 - id: mirr-excel-five-years
-  function: worldenergydata.fdas.core.financial:excel_like_mirr
-  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  function: worldenergydata.fieldecon.core.financial:excel_like_mirr
+  call: worldenergydata.fieldecon.core.financial:excel_like_mirr
   kwargs: {cashflows: {array: [-120000.0, 39000.0, 30000.0, 21000.0, 37000.0, 46000.0]},
            discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
   outputs: {mirr: "0"}
@@ -1010,8 +1010,8 @@ cases:
     MIRR = (217,297.49504/120,000)^(1/5) - 1 = 1.8108124587^(1/5) - 1 = 0.12609413 (Excel shows 13 %).
 
 - id: mirr-excel-three-years
-  function: worldenergydata.fdas.core.financial:excel_like_mirr
-  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  function: worldenergydata.fieldecon.core.financial:excel_like_mirr
+  call: worldenergydata.fieldecon.core.financial:excel_like_mirr
   kwargs: {cashflows: {array: [-120000.0, 39000.0, 30000.0, 21000.0]},
            discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
   outputs: {mirr: "0"}
@@ -1022,8 +1022,8 @@ cases:
   hand_calculation: FV+ = 39,000 x 1.2544 + 30,000 x 1.12 + 21,000 = 103,521.6; MIRR = (103,521.6/120,000)^(1/3) - 1 = -0.0480447.
 
 - id: mirr-numpy-financial-two-outflows
-  function: worldenergydata.fdas.core.financial:excel_like_mirr
-  call: worldenergydata.fdas.core.financial:excel_like_mirr
+  function: worldenergydata.fieldecon.core.financial:excel_like_mirr
+  call: worldenergydata.fieldecon.core.financial:excel_like_mirr
   kwargs: {cashflows: {array: [-100.0, 50.0, -60.0, 70.0]},
            discount_rate_annual: 0.1, reinvestment_rate_annual: 0.12, period: annual}
   outputs: {mirr: "0"}
@@ -1035,9 +1035,9 @@ cases:
     FV+ = 50 x 1.12^2 + 70 = 132.72; PV- = 100 + 60/1.1^2 = 149.5868;
     MIRR = (132.72/149.5868)^(1/3) - 1 = -0.0390937.
 
-- id: mirr-fdas-monthly-annualised
-  function: worldenergydata.fdas.api:EconomicsQuery.mirr
-  call: worldenergydata.fdas.api:EconomicsQuery.mirr
+- id: mirr-fieldecon-monthly-annualised
+  function: worldenergydata.fieldecon.api:EconomicsQuery.mirr
+  call: worldenergydata.fieldecon.api:EconomicsQuery.mirr
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], discount_rate: 0.12682503013196977}
   outputs: {mirr_monthly: "0", mirr_annual: "1"}
   expected: {mirr_monthly: 0.06561104332388545, mirr_annual: 1.143801405226268}
@@ -1092,13 +1092,13 @@ cases:
     MIRR comes back as if the rate had been given.
 
 # ===========================================================================
-# Payback: fdas.api.EconomicsQuery and common.finance.payback_point
+# Payback: fieldecon.api.EconomicsQuery and common.finance.payback_point
 # Rule (module docstring, PRO-142): the first period at which the cumulative
 # cash flow, having been below zero, is back at zero or above.
 # ===========================================================================
-- id: payback-fdas-annual
-  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
-  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+- id: payback-fieldecon-annual
+  function: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
+  call: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], period: annual}
   outputs: {periods: "0", years: "1"}
   expected: {periods: 3, years: 3.0}
@@ -1107,9 +1107,9 @@ cases:
   source: {type: hand_calculation, ref: "payback rule of the module docstring"}
   hand_calculation: Cumulative -1,000, -700, -300, +200; first at or above zero at period 3 = 3 years.
 
-- id: payback-fdas-monthly-years
-  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
-  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+- id: payback-fieldecon-monthly-years
+  function: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
+  call: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
   kwargs: {cashflows: [-1000.0, 300.0, 400.0, 500.0], period: monthly}
   outputs: {periods: "0", years: "1"}
   expected: {periods: 3, years: 0.25}
@@ -1119,8 +1119,8 @@ cases:
   hand_calculation: Payback at month 3 = 3/12 = 0.25 years.
 
 - id: payback-not-reached
-  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
-  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  function: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
+  call: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
   kwargs: {cashflows: [-1000.0, 300.0, 400.0], period: annual}
   outputs: {periods: "0", years: "1"}
   expected: {periods: 3, years: .inf}
@@ -1129,8 +1129,8 @@ cases:
   hand_calculation: Cumulative -1,000, -700, -300 never recovers; documented result (3, inf).
 
 - id: payback-no-investment-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
-  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  function: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
+  call: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
   kwargs: {cashflows: [100.0, 200.0], period: annual}
   expected: {error: PaybackNotApplicable}
   units: {cashflows: USD, period: "-"}
@@ -1158,8 +1158,8 @@ cases:
   hand_calculation: Cumulative -100, +50, -50; payback at 1, below zero again at 2 (an abandonment cost).
 
 - id: payback-nan-refused
-  function: worldenergydata.fdas.api:EconomicsQuery.payback_period
-  call: worldenergydata.fdas.api:EconomicsQuery.payback_period
+  function: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
+  call: worldenergydata.fieldecon.api:EconomicsQuery.payback_period
   kwargs: {cashflows: [-100.0, {nan: true}, 200.0], period: annual}
   expected: {error: FinancialCalculationError}
   units: {cashflows: USD, period: "-"}

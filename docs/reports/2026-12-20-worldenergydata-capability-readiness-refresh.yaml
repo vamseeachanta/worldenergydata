@@ -311,14 +311,14 @@ modules:
   docs_files_matched: 0
   lane: docs-stale
   lane_reason: source and tests present, not in MODULE_INDEX.md or module-manifest.yaml
-- module: fdas
+- module: fieldecon
   source_paths:
-  - packages/worldenergydata-fdas/src/worldenergydata/fdas
+  - packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon
   in_module_index: true
   in_manifest: true
   catalog_status: nonempty
   cli_families:
-  - fdas
+  - fieldecon
   scheduler_jobs: []
   test_files_matched: 43
   tests_collected: 1047

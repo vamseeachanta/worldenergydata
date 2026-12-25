@@ -1,7 +1,7 @@
 """PRO-106 regressions: one test per correction, each failing on main.
 
 Inputs are synthetic. Expected values are hand calculations stated beside
-each assertion; FDAS defaults come from ``fdas.core.config``.
+each assertion; FieldEcon defaults come from ``fieldecon.core.config``.
 """
 
 from __future__ import annotations
@@ -73,13 +73,13 @@ def test_bsee_chunk_boe_uses_mcf_not_thousandths():
 
 
 # ---------------------------------------------------------------------------
-# 2. fdas: fixed operating cost and facilities
+# 2. fieldecon: fixed operating cost and facilities
 # ---------------------------------------------------------------------------
 
 
-def _fdas_rows(timeline):
-    from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-    from worldenergydata.fdas.core.config import AssumptionsManager
+def _fieldecon_rows(timeline):
+    from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+    from worldenergydata.fieldecon.core.config import AssumptionsManager
 
     production = pd.DataFrame(
         {
@@ -97,8 +97,8 @@ def _fdas_rows(timeline):
     return engine, {row.year_month: row for row in rows}
 
 
-def test_fdas_fixed_opex_is_charged_over_the_producing_period():
-    engine, rows = _fdas_rows({"drilling_monthly": {"2025-01": 1.0}})
+def test_fieldecon_fixed_opex_is_charged_over_the_producing_period():
+    engine, rows = _fieldecon_rows({"drilling_monthly": {"2025-01": 1.0}})
     # subsea15 FIXED_OPEX_MM_PER_YEAR = 25: 25e6 / 12 per month, including
     # the shut-in month between the first and last producing months.
     for month in ("2025-01", "2025-02", "2025-03"):
@@ -106,9 +106,9 @@ def test_fdas_fixed_opex_is_charged_over_the_producing_period():
     assert rows["2024-12"].fixed_opex_usd == 0.0  # host CAPEX month, pre-oil
 
 
-def test_fdas_fixed_opex_covers_a_month_missing_from_production_rows():
-    from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-    from worldenergydata.fdas.core.config import AssumptionsManager
+def test_fieldecon_fixed_opex_covers_a_month_missing_from_production_rows():
+    from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+    from worldenergydata.fieldecon.core.config import AssumptionsManager
 
     rows = CashflowEngine(AssumptionsManager(), "subsea15").generate_monthly_cashflow(
         pd.DataFrame(
@@ -126,23 +126,23 @@ def test_fdas_fixed_opex_covers_a_month_missing_from_production_rows():
     assert total == pytest.approx(3 * 25.0e6 / 12.0)
 
 
-def test_fdas_facilities_capex_uses_wells_or_is_reported_missing():
-    engine, rows = _fdas_rows(
+def test_fieldecon_facilities_capex_uses_wells_or_is_reported_missing():
+    engine, rows = _fieldecon_rows(
         {"drilling_monthly": {"2025-01": 1.0}, "completions_monthly": {"2024-11": 2}}
     )
     # subsea15 SURF_PER_WELL_MM = 8: 2 wells x 8 million USD.
     assert rows["2024-11"].facilities_capex_usd == pytest.approx(16.0e6)
     assert engine.cost_notes == []
 
-    engine, rows = _fdas_rows({"drilling_monthly": {"2025-01": 1.0}})
+    engine, rows = _fieldecon_rows({"drilling_monthly": {"2025-01": 1.0}})
     assert sum(r.facilities_capex_usd for r in rows.values()) == 0.0
     assert len(engine.cost_notes) == 1
     assert "facilities CAPEX not included" in engine.cost_notes[0]
 
 
-def test_fdas_convenience_frame_carries_the_cost_notes():
-    from worldenergydata.fdas.analysis.cashflow import generate_monthly_cashflow
-    from worldenergydata.fdas.core.config import AssumptionsManager
+def test_fieldecon_convenience_frame_carries_the_cost_notes():
+    from worldenergydata.fieldecon.analysis.cashflow import generate_monthly_cashflow
+    from worldenergydata.fieldecon.core.config import AssumptionsManager
 
     frame = generate_monthly_cashflow(
         pd.DataFrame({"YEAR_MONTH": ["2025-01"], "MONTHLY_OIL_BBL": [100.0]}),
@@ -187,8 +187,8 @@ def test_brazil_royalty_has_no_cliff_at_a_band_edge():
     assert above - below < 10.0
 
 
-def test_fdas_npv_accepts_an_internal_rate_above_100_percent():
-    from worldenergydata.fdas.core.financial import calculate_irr, calculate_npv
+def test_fieldecon_npv_accepts_an_internal_rate_above_100_percent():
+    from worldenergydata.fieldecon.core.financial import calculate_irr, calculate_npv
 
     cashflows = np.array([-100.0, 250.0])
     _, annual = calculate_irr(cashflows, period="annual")
@@ -212,7 +212,7 @@ def test_bsee_economic_metrics_npv_returns_a_value():
 
 
 def test_norway_effective_tax_matches_the_recorded_marginal_rate():
-    from worldenergydata.fdas.fiscal import get_fiscal_terms
+    from worldenergydata.fieldecon.fiscal import get_fiscal_terms
     from worldenergydata.sodir.npv_norway import (
         NorwayNPVCalculator,
         NorwegianFinancialParameters,

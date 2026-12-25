@@ -7,7 +7,7 @@ The checks hold for any valid input: present value at 0 % is the plain sum, the 
 
 | Function | Identity | Main | Corrected |
 |---|---|---|---|
-| `fdas.analysis.cashflow.CashflowEngine.generate_monthly_cashflow` | host CAPEX rows add up to the deck's 300 million USD | 300 (million-USD figures added as USD) | 3.0e8 USD |
+| `fieldecon.analysis.cashflow.CashflowEngine.generate_monthly_cashflow` | host CAPEX rows add up to the deck's 300 million USD | 300 (million-USD figures added as USD) | 3.0e8 USD |
 | `sodir.npv_norway.NorwayNPVCalculator` (`_build_capex_dataframe`) | a CAPEX schedule in million USD lowers the USD present value | 1,700 million USD moved NPV by 874 USD | converted to USD; `summary()["npv_mmusd"]` is now in million USD |
 | `NorwayNPVCalculator._calculate_profitability_index` | each benefit is discounted in its own year | 1.04247 (positive flows re-indexed from year 0) | 0.86154 |
 | `sodir.forecasting.ProductionForecaster.calculate_eur` | history is counted once | 10,286.5 for a 5,516.6 case | forecast starts after the fitted history |
@@ -21,11 +21,11 @@ The UKCS reference report keeps its scale-defect notice when its committed facts
 
 PRO-106 closes the items below; see `identity-leftovers-2026-12-20.md`.
 
-- `fdas` cashflow: `fixed_opex_usd` and `facilities_capex_usd` are written as 0.0, although `FIXED_OPEX_MM_PER_YEAR` and `SURF_PER_WELL_MM` are read. The applied basis needs an owner decision.
+- `fieldecon` cashflow: `fixed_opex_usd` and `facilities_capex_usd` are written as 0.0, although `FIXED_OPEX_MM_PER_YEAR` and `SURF_PER_WELL_MM` are read. The applied basis needs an owner decision.
 - `production.forecast.decline.ArpsDeclineCurve.simulate`: `cumulative_bbl` runs over the whole horizon and can exceed `eur_bbl` (9,508 against 5,000 for qi 1,000, Di 0.1, limit 500). The docstring states this; one object still reports both numbers.
 - `brazil_anp` concession royalty: a band rate applies to all revenue, so net income falls by 2.7 % between 5,000 and 5,001 bpd. The bands are flagged as illustrative.
 - `sodir` Norwegian tax: the special tax is applied to income × (1 − 0.22), which gives 65.68 %; the code comment expects about 78 %. The applicable rule and rate are not established here, because the tax act was not consulted.
-- `fdas.core.financial`: an annual internal rate above 100 % cannot be fed back into `calculate_npv`, which refuses rates outside −1 to 1.
+- `fieldecon.core.financial`: an annual internal rate above 100 % cannot be fed back into `calculate_npv`, which refuses rates outside −1 to 1.
 - `bsee.reports.comprehensive.models.EconomicMetrics.calculate_npv` raises `IndexError` on every call.
 
 ## Unit constants
@@ -49,4 +49,4 @@ The 6 Mcf/boe convention is a different energy-equivalence basis, not a rounding
 
 ## Checks that held
 
-Present value at 0 % equals the sum for every NPV function tested: common, economics (DCF and mid-year), fdas (monthly, annual and trimmed), bsee and sodir. Feeding each internal rate back in gives a present value within 1e-12, apart from the fdas domain limit above. Prepending a zero year divides the present value by (1 + r). Present value does not fall with price in the DCF schedule, the fdas engine or sodir. In the decline functions, `annual_average_rates`, `programme_rate` and the fdas cumulative match independent sums.
+Present value at 0 % equals the sum for every NPV function tested: common, economics (DCF and mid-year), fieldecon (monthly, annual and trimmed), bsee and sodir. Feeding each internal rate back in gives a present value within 1e-12, apart from the fieldecon domain limit above. Prepending a zero year divides the present value by (1 + r). Present value does not fall with price in the DCF schedule, the fieldecon engine or sodir. In the decline functions, `annual_average_rates`, `programme_rate` and the fieldecon cumulative match independent sums.

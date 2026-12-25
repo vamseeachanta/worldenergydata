@@ -2113,10 +2113,10 @@ modules:
     documentation:
       readme: data/modules/bsee/README.md
       data_dictionary: data/modules/bsee/DATA_DICTIONARY.md
-  fdas:
-    name: fdas
+  fieldecon:
+    name: fieldecon
     description: Floating production data advisory system
-    path: data/modules/fdas
+    path: data/modules/fieldecon
     domains:
     - drilling
     datasets: []

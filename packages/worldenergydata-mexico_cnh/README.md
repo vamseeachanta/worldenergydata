@@ -9,7 +9,7 @@ shared `worldenergydata.common` layer.
 
 Production ingestion can use the public SENER workbook without Selenium.
 `BulkProductionClient` discovers and retains raw XLSX bytes with a digest receipt;
-`SenerProductionAdapter` normalizes observed monthly volumes and checks FDAS
+`SenerProductionAdapter` normalizes observed monthly volumes and checks FieldEcon
 input completeness. Fiscal economics and concept screening remain explicitly
 `NOT_EVALUATED` when their required inputs are missing.
 

@@ -55,9 +55,9 @@ from worldenergydata.cost.timeseries.schema import (
 from worldenergydata.cost.timeseries.series import annual_means
 from worldenergydata.economics import field_valuation as fv
 from worldenergydata.eia_us.analysis.basin_decline import arps_hyperbolic
-from worldenergydata.fdas.adapters.bsee_adapter import AdapterError, ProductionAdapter
-from worldenergydata.fdas.core.config import classify_dev_system_by_depth
-from worldenergydata.fdas.data.production import (
+from worldenergydata.fieldecon.adapters.bsee_adapter import AdapterError, ProductionAdapter
+from worldenergydata.fieldecon.core.config import classify_dev_system_by_depth
+from worldenergydata.fieldecon.data.production import (
     ProductionProcessingError,
     ProductionProcessor,
 )
@@ -540,12 +540,12 @@ TABLES = {
     # On main the groupby sum read the NaN month as 0 bbl; in a six-month
     # probe at 10,000 bbl/month and 75 USD/bbl, NPV fell from 2.249 to 1.873
     # million USD without a warning.
-    "fdas ProductionProcessor": (
+    "fieldecon ProductionProcessor": (
         lambda: ProductionProcessor(_production([1e4, NAN, 1e4, 1e4])),
         ProductionProcessingError,
         "OIL_VOLUME is missing",
     ),
-    "fdas ProductionAdapter.aggregate_monthly": (
+    "fieldecon ProductionAdapter.aggregate_monthly": (
         lambda: _adapter([1e4, NAN, 1e4, 1e4]).aggregate_monthly(),
         AdapterError,
         "OIL_VOLUME is missing",

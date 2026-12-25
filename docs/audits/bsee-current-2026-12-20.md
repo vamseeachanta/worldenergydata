@@ -24,7 +24,7 @@ counts for the deleted tables come from the same comparisons run once on main.
 | `completions/completion_properties.csv` | 100 | 97 completions more than 10 km from the bottom hole (median 172 km) | deleted |
 | `geology/geology_markers.csv` | 100 | 47 markers below total MD | deleted |
 | `geology/hydrocarbon_bearing_interval.csv` | 100 | 19 intervals below total MD | deleted |
-| `data/modules/fdas/enhanced/wells/well_data_enhanced.csv` | 57,281 | copy of the old well table; 57,181 rows without a well number | deleted |
+| `data/modules/fieldecon/enhanced/wells/well_data_enhanced.csv` | 57,281 | copy of the old well table; 57,181 rows without a well number | deleted |
 | `wells/well_data.csv` | 57,533 | rebuilt by #2386; one row per well number | kept |
 | `operations/well_activity_summary.csv` | 100 | names agree for 100 rows; earliest activity 1 day before spud | kept, tested |
 | `operations/well_activity_bop_tests.csv` | 100 | earliest test 1 day before spud | kept, tested |
@@ -32,7 +32,7 @@ counts for the deleted tables come from the same comparisons run once on main.
 | `infrastructure/all_bsee_blocks.csv` | 100 | field codes, 22 distinct; no well number | kept; not a well table |
 | `wells/well_directional_surveys.csv` | 3 lines | Git LFS pointer, not data | kept; needs a download |
 
-Table 1. Tables under `bsee/current/` and the FDAS copy, with the action taken.
+Table 1. Tables under `bsee/current/` and the FieldEcon copy, with the action taken.
 
 The ten samples carried the same 100 well numbers in the same order. Their well
 names agree with BSEE for 82 of 100 rows, so a name check alone does not expose
@@ -41,14 +41,14 @@ them; the depth, date and location comparisons do.
 ## Readers
 
 - **Catalogs.** `data/catalog.yaml`, `data/catalog/data-catalog.yml`, the BSEE and
-  FDAS `schema.yaml` and `_metadata.json` no longer list the deleted files; totals
+  FieldEcon `schema.yaml` and `_metadata.json` no longer list the deleted files; totals
   are reduced by 11 datasets and 4,710,394 bytes.
 - **Dashboard.** `load_production_data` reads `production/production.csv`. The
   sample had no volume columns, so the loader already refused it; it now reports
   the file as not found, with the same configuration message.
 - **`notebooks/quickstart_bsee.py`.** The production section read the sample; it
   now states that the repository holds no production volumes.
-- **FDAS copy.** No package code read it. `scripts/fdas/fdas_enhance_bsee_data.py`
+- **FieldEcon copy.** No package code read it. `scripts/fieldecon/fieldecon_enhance_bsee_data.py`
   wrote it and imports a module path that no longer exists.
 - Legacy migration scripts under `scripts/bsee/migration/` and
   `scripts/bsee_migration/` name the old files in path maps; they do not read them.

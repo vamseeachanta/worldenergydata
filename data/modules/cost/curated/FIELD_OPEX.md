@@ -88,7 +88,7 @@ It is an index, not a cost, and is not copied here.
   schema held here carries yearly investments but no operating cost, and NSTA
   field-level operating cost has not been confirmed as published in a
   machine-readable form with suitable reuse terms (see the issue stop note).
-- Replacing the uncited FDAS, cash-flow and NPV defaults. That needs values first.
+- Replacing the uncited FieldEcon, cash-flow and NPV defaults. That needs values first.
 
 ## Terms of use
 

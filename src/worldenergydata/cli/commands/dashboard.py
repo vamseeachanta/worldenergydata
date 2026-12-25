@@ -16,7 +16,7 @@ console = Console()
 
 app = typer.Typer(
     name="dashboard",
-    help="Launch the Plotly Dash BSEE/FDAS web dashboard",
+    help="Launch the Plotly Dash BSEE/FieldEcon web dashboard",
     no_args_is_help=False,
 )
 
@@ -34,7 +34,7 @@ def dashboard(
         help="Show labelled synthetic sample data where real data files are missing",
     ),
 ) -> None:
-    """Start the interactive GOM dashboard (BSEE production + FDAS incidents)."""
+    """Start the interactive GOM dashboard (BSEE production + FieldEcon incidents)."""
     import os
 
     from worldenergydata.common.exceptions import DataSourceNotConfiguredError

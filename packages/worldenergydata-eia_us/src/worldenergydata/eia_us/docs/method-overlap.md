@@ -78,7 +78,7 @@ file digest. These bounded searches cannot establish algorithmic uniqueness.
   delegates to that model. `ShaleDeclineAnalyzer.fit` supplies bounds to
   SciPy, raises `DeclineFitError` on optimizer failure and evaluates RMSE
   and R-squared before the forecast switch. The production rate selector,
-  FDAS and the current dashboard call shared rates in `common.decline`.
+  FieldEcon and the current dashboard call shared rates in `common.decline`.
   The legacy dashboard and the UKCS, Brazil and SODIR fitters retain their
   own expressions. Shared rates alone do not establish equivalent fits.
 - **Fiscal arithmetic.** Federal, Texas and North Dakota methods compute

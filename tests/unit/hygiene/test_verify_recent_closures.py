@@ -655,12 +655,12 @@ def test_cli_claims_only_from_checkboxes():
     body = (
         "Run `worldenergydata bsee refresh` in prose.\n"
         "- [x] `worldenergydata bsee  production --lease 1` works\n"
-        "- [ ] `worldenergydata fdas npv` and `worldenergydata` respond\n"
+        "- [ ] `worldenergydata fieldecon npv` and `worldenergydata` respond\n"
         "- [x] `worldenergydata bsee production` again\n"
     )
     assert extract_cli_claims(body) == [
         "worldenergydata bsee production --lease 1",
-        "worldenergydata fdas npv",
+        "worldenergydata fieldecon npv",
         "worldenergydata",
         "worldenergydata bsee production",
     ]
@@ -671,9 +671,9 @@ def test_cli_claims_only_from_checkboxes():
     [
         ("worldenergydata", ()),
         ("worldenergydata bsee production --lease 1", ("bsee", "production")),
-        ("worldenergydata fdas calculate-mirr", ("fdas", "calculate-mirr")),
+        ("worldenergydata fieldecon calculate-mirr", ("fieldecon", "calculate-mirr")),
         # Positional arguments end the command path (docs/CLI.md examples).
-        ("worldenergydata fdas classify 5000", ("fdas", "classify")),
+        ("worldenergydata fieldecon classify 5000", ("fieldecon", "classify")),
         ("worldenergydata bsee lease-history MC 252", ("bsee", "lease-history")),
         ("worldenergydata a b c d", ("a", "b", "c")),
         # Shell metacharacters make the claim invalid; nothing is run.

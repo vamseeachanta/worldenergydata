@@ -25,7 +25,7 @@ A blank MCP cell means no identified tool. Review intervals are targets.
 |---|---|---|---|---|---|
 | BSEE wells and production | Deckhand Chronicles | `bsee_production_lookup` | Draft | Quarterly | Use the rebuilt borehole table. Reconcile OGOR-A vintages. |
 | BSEE leases, Atlas and reserves | Lower Tertiary | | Draft | Quarterly or annual | Verify joins and external editions. |
-| FDAS and oil prices | Field economics | | Draft | Quarterly, prices monthly or annual | Use the EIA series and verify well enrichment before reuse. |
+| FieldEcon and oil prices | Field economics | | Draft | Quarterly, prices monthly or annual | Use the EIA series and verify well enrichment before reuse. |
 | Cost, awards and revisions | Megaprojects | | Draft | Quarterly, abandonment monthly | Recheck July disclosures and reconcile staging. |
 | LNG terminals and campus pipeline | Megaprojects | | Draft | Quarterly | Reconcile the historical seed with the project and campus registers. |
 | Frontier basins | Frontier deepwater | | Draft | Quarterly | Refresh the June list and date each citation. |

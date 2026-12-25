@@ -115,5 +115,5 @@ def inspect_csv(data: bytes, *, expected_sha256: str, max_bytes: int) -> dict:
         "granularity": "concession",
         "numeric_interpretation": "NOT_EVALUATED",
         "decision": assessment.decision,
-        "fdas_production": assessment.fdas_production,
+        "fieldecon_production": assessment.fieldecon_production,
     }

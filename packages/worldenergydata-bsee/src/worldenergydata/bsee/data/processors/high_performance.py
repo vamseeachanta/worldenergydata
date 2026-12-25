@@ -256,7 +256,7 @@ class OptimizedProcessor:
 
         # Calculate total BOE if needed
         if "GAS_VOLUME" in chunk.columns and "OIL_VOLUME" in chunk.columns:
-            # PRO-106: GAS_VOLUME is Mcf (OGOR; docs/modules/fdas/USER-GUIDE.md),
+            # PRO-106: GAS_VOLUME is Mcf (OGOR; docs/modules/fieldecon/USER-GUIDE.md),
             # so the former ÷ 6000 understated gas boe by a factor of 1,000.
             chunk["BOE_TOTAL"] = chunk["OIL_VOLUME"] + (
                 chunk["GAS_VOLUME"] / MCF_PER_BOE_REPORTING

@@ -47,7 +47,7 @@ method and answer with an offline synthetic example.</li>
 <li>No engineering equation or conversion constant will be introduced. The test subtotal
 will follow direct arithmetic: 10.5 + 2.5 = 13.0 bbl; an unknown value will remain unknown.</li>
 <li>Later slices will qualify full histories, field crosswalks, scheduler acceptance,
-FieldConcept metadata and country fiscal decks before FDAS results are emitted.</li>
+FieldConcept metadata and country fiscal decks before FieldEcon results are emitted.</li>
 </ul>
 <h2>Ranked source dispositions</h2>
 <p>The order below is the proposed implementation order after the current probes.
@@ -144,7 +144,7 @@ ambiguous group-only text, malformed separators and signed adjustments are rejec
 pending qualification. Missing volume columns are schema failures; null values stay unknown.
 Oil and gas are not joined, contracts are not combined, and missing water is never zero-filled.</p>
 <h2>Analysis and scheduler boundary</h2>
-<p>The existing country contract normalizes unified production columns for FDAS.
+<p>The existing country contract normalizes unified production columns for FieldEcon.
 These observations deliberately precede that contract: water coverage, cross-commodity
 joining, source completeness, well metadata, field crosswalks and fiscal inputs are
 not established. No empty or fabricated cashflow is emitted. Scheduler registration

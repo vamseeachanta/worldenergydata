@@ -53,7 +53,7 @@ def load_v30_leases() -> pd.DataFrame:
 
 
 def _normalise_lease_numbers(df: pd.DataFrame) -> pd.DataFrame:
-    """Normalise the FDAS lease-number column in-place-compatible form."""
+    """Normalise the FieldEcon lease-number column in-place-compatible form."""
     df = df.copy()
     df["LEASE_NUM"] = (
         df["LEASE_NUM"]
@@ -378,7 +378,7 @@ def reproduce_v30_production(
     ogor_df = load_ogor_production(start_year=2000, end_year=end_year)
 
     # Apply V30 time window: the V30 production data covers Sep 2000 through
-    # May 2025 (the latest OGOR data FDAS had when building V30).
+    # May 2025 (the latest OGOR data FieldEcon had when building V30).
     upper_date = end_date if end_date is not None else "2025-05-31"
     ogor_df = ogor_df[
         (ogor_df["date"] >= "2000-09-01") & (ogor_df["date"] <= upper_date)
@@ -387,7 +387,7 @@ def reproduce_v30_production(
     dev_production = aggregate_production_by_development(ogor_df, leases_df)
 
     # Load per-development first_oil dates from golden baseline to exclude
-    # pre-first-oil test/exploration production that FDAS excluded in V30.
+    # pre-first-oil test/exploration production that FieldEcon excluded in V30.
     baseline = load_golden_baseline() if baseline is None else baseline
     first_oil_map = _build_first_oil_map(baseline)
 

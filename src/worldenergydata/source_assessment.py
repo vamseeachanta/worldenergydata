@@ -2,7 +2,7 @@
 
 Gate basis: https://github.com/vamseeachanta/worldenergydata/issues/753 (2026),
 Decision gate: field/well production OR field metadata usable by the adapters.
-Monthly resolution is additionally required for the monthly FDAS input branch.
+Monthly resolution is additionally required for the monthly FieldEcon input branch.
 Concessions require a verified field mapping; public access does not grant reuse.
 """
 
@@ -55,7 +55,7 @@ class SourceAssessment:
     """Capability disposition; PROMOTE is a candidate, not execution approval."""
 
     decision: str
-    fdas_production: str
+    fieldecon_production: str
     field_concept: str
     raw_redistribution: str
     reason: str

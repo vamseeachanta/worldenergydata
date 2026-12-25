@@ -18,7 +18,7 @@
 <p>The UKCS loader extracts separate condensate volume and operational streams
 from source-supported PPRS fields. Missing measurements remain <code>NaN</code>.
 The unified adapter retains its existing columns and passes condensate through;
-FDAS receives its existing oil, gas and water schema.</p>
+FieldEcon receives its existing oil, gas and water schema.</p>
 
 <h2>Revision history</h2>
 <table>
@@ -87,14 +87,14 @@ for both months. No measured production is supplied by this example.</p>
 <p>The fixture <code>tests/fixtures/ukcs/pprs_components.json</code> exercises
 the inspected field names using synthetic values. Tests independently calculate
 the expected conversions and cover explicit zeros, absent fields, nulls,
-non-mapping cases, annual incompleteness and the adapter-to-FDAS bridge.</p>
+non-mapping cases, annual incompleteness and the adapter-to-FieldEcon bridge.</p>
 
 <h2>Compatibility and limits</h2>
 <p>The loader adds component columns; consumers selecting by column name retain
 the existing fields. Empty frames carry the extended schema. Older normalized
 loaders without condensate remain supported by the adapter, with unknown
 condensate output. <code>STANDARD_COLUMNS</code> is unchanged; operational
-streams and NGL stay on the UKCS loader surface. FDAS has no condensate input,
+streams and NGL stay on the UKCS loader surface. FieldEcon has no condensate input,
 so separate condensate revenue is not established by this change.</p>
 <p>The existing crude-oil mass factor and legacy thousand-tonne oil/water
 conversions are retained for compatibility. These are approximate and do not

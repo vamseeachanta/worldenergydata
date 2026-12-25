@@ -155,10 +155,10 @@ def test_independent_blockers(source, tmp_path, options, reason):
 
 
 def test_local_only_requires_explicit_permission(source, tmp_path):
-    result = probe(source, tmp_path, source="fdas", local_only=True, allow_local=True)
+    result = probe(source, tmp_path, source="fieldecon", local_only=True, allow_local=True)
     assert result["usable"] is True
     assert result["local_only"] is True
-    assert result["source"] == "fdas"
+    assert result["source"] == "fieldecon"
     assert result["publication_eligibility"] == "not_evaluated"
 
 

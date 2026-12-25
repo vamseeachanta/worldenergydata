@@ -289,7 +289,7 @@ package paths. Its counted search remains inapplicable.
 
 The regional loaders share checks but own their layouts and volume arithmetic.
 DPR delegates loading and independently repeats the basin net-change addition.
-The production rate selector, FDAS and the dashboard delegate to shared rate
+The production rate selector, FieldEcon and the dashboard delegate to shared rate
 functions. The EIA US equation, legacy dashboard and country fitters compute
 their own rates. The [method review](method-overlap.md) links the regeneration
 command, classification evidence and limits.

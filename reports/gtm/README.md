@@ -2,7 +2,7 @@
 
 This directory also contains the [decommissioning market outlook](decommissioning-market-outlook-2026-07-05.html),
 [seasonal intervention risk windows](seasonal-intervention-risk-windows-2026-07-05.html),
-[field-development economics](2026-05-04-fdas-field-development-economics.html),
+[field-development economics](2026-05-04-fieldecon-field-development-economics.html),
 [production decline forecast](2026-05-04-gtm-production-decline-forecast.html),
 and [Lower Tertiary portfolio economics](2026-06-17-lower-tertiary-portfolio-economics.html).
 Each artifact documents its own inputs and qualification limits.
@@ -19,7 +19,7 @@ shows the inputs, method and a worked answer. Both outputs run offline.
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
-| Initial | 2026-10-20 | Cited historical disclosures and descriptive cohorts expose the FDAS analytics surface. |
+| Initial | 2026-10-20 | Cited historical disclosures and descriptive cohorts expose the FieldEcon analytics surface. |
 | Interface | 2026-11-12 | Registered offline YAML invocation and portable issue references; source data unchanged. |
 | Cohort basis | 2026-11-12 | Excluded supplemental derived calibration rows from cohort statistics and outliers because their amounts and years are manufactured. |
 | Presentation | 2026-11-13 | Added tabular notebook views and pending qualification badges; source data unchanged. |

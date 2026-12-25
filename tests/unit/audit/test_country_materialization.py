@@ -46,7 +46,7 @@ DIMENSIONS = (
     "raw_materialization",
     "normalized_production_wells",
     "scheduler_job",
-    "fdas_fieldconcept_chain",
+    "fieldecon_fieldconcept_chain",
     "report",
     "blocker_rights",
 )
@@ -173,8 +173,8 @@ def test_spain_keeps_its_own_layout(rows, contract):
 
 
 def test_fixture_and_screening_chains_are_not_full_chains(rows):
-    assert rows["Canada"]["fdas_fieldconcept_chain"]["status"] == "partial"
-    assert rows["Australia"]["fdas_fieldconcept_chain"]["status"] == "partial"
+    assert rows["Canada"]["fieldecon_fieldconcept_chain"]["status"] == "partial"
+    assert rows["Australia"]["fieldecon_fieldconcept_chain"]["status"] == "partial"
     assert (
         rows["Australia"]["normalized_production_wells"]["status"] == "not_established"
     )

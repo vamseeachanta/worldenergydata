@@ -590,32 +590,32 @@ worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,b,negative,1000.0,
 worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,di,negative,1000.0,1000.0,unchanged,fixed: refused (PRO-86)
 worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,qi,negative,-1000.0,1000.0,changed number,fixed: refused (PRO-86)
 worldenergydata.eia_us.analysis.basin_decline,arps_hyperbolic,t,negative,1088.95905842336,1000.0,changed number,fixed: refused (PRO-86)
-worldenergydata.fdas.core.cashflow_mcp,mcp_tool,payload.cashflows[0],negative,inputs.cashflows[0]=-1.0,inputs.cashflows[0]=-1000.0,changed number,harmless: a cash flow is signed; an outlay is negative
-worldenergydata.fdas.core.cashflow_mcp,mcp_tool,payload.cashflows[1],negative,inputs.cashflows[1]=-1100.0,inputs.cashflows[1]=1100.0,changed number,harmless: a cash flow is signed; an outlay is negative
-worldenergydata.fdas.core.financial,calculate_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[0],NaN,[0]=4.0,[0]=0.0,changed number,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[0],negative,[0]=1.0,[0]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[1],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[2],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[3],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_payback_period,cashflows[3],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[0],NaN,2.145998168285694,2.2255525461068326,changed number,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[3],NaN,1.3846561308531182,2.2255525461068326,changed number,fixed: refused (PRO-74)
-worldenergydata.fdas.core.financial,calculate_trimmed_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[0],NaN,first_nonzero_index=1.0,first_nonzero_index=0.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[0],negative,sum=2.1,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[1],negative,sum=1.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[2],negative,sum=0.8999999999999999,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[3],NaN,last_nonzero_index=2.0,last_nonzero_index=3.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
-worldenergydata.fdas.core.financial,validate_cashflow_stream,cashflows[3],negative,sum=0.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.cashflow_mcp,mcp_tool,payload.cashflows[0],negative,inputs.cashflows[0]=-1.0,inputs.cashflows[0]=-1000.0,changed number,harmless: a cash flow is signed; an outlay is negative
+worldenergydata.fieldecon.core.cashflow_mcp,mcp_tool,payload.cashflows[1],negative,inputs.cashflows[1]=-1100.0,inputs.cashflows[1]=1100.0,changed number,harmless: a cash flow is signed; an outlay is negative
+worldenergydata.fieldecon.core.financial,calculate_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[0],NaN,[0]=4.0,[0]=0.0,changed number,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[0],negative,[0]=1.0,[0]=0.0,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[1],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[2],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[3],NaN,[0]=0.0,[0]=0.0,unchanged,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_payback_period,cashflows[3],negative,[0]=0.0,[0]=0.0,unchanged,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[0],NaN,2.145998168285694,2.2255525461068326,changed number,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[0],negative,1.8255525461068327,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[1],negative,1.281678233425139,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[2],negative,0.8001145970822896,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[3],NaN,1.3846561308531182,2.2255525461068326,changed number,fixed: refused (PRO-74)
+worldenergydata.fieldecon.core.financial,calculate_trimmed_npv,cashflows[3],negative,0.5437597155994038,2.2255525461068326,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[0],NaN,first_nonzero_index=1.0,first_nonzero_index=0.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[0],negative,sum=2.1,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[1],negative,sum=1.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[2],negative,sum=0.8999999999999999,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[3],NaN,last_nonzero_index=2.0,last_nonzero_index=3.0,changed number,fixed: NaN counted as an entry and reported in missing_count (PRO-74)
+worldenergydata.fieldecon.core.financial,validate_cashflow_stream,cashflows[3],negative,sum=0.5,sum=2.5,changed number,"harmless: signed cash-flow amount; a negative value is a credit, refund or loss"
 worldenergydata.field_development.concept,build_concept,fdp_issue,negative,fdp_issue=-962.0,fdp_issue=962.0,changed number,harmless: issue number label; not used in the calculation
 worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.erosion_high_gor_scf_stb,NaN,4.0,4.0,unchanged,fixed: refused (PRO-86)
 worldenergydata.field_development.flow_assurance,seabed_temperature_c,th.erosion_high_gor_scf_stb,negative,4.0,4.0,unchanged,fixed: refused (PRO-86)

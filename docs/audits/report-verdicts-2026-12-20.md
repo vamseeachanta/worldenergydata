@@ -242,19 +242,19 @@ Shared helper added: `packages/worldenergydata-core/src/worldenergydata/common/r
 
 | Writer (path:function) | Probes | Result | Correction |
 |---|---|---|---|
-| fdas/reports/excel_generator.py:ExcelReportGenerator.create_project_summary_sheet | None, NaN, absent key, -NPV, no IRR, inf payback, 2.5 y payback, 8 % rate | corrected | IRR/MIRR/payback written as words ("does not exist: ...", "not defined: ...", "not reached", "not evaluated: not supplied"); NPV label carries the evaluated discount rate; payback format 0.0 |
-| fdas/reports/excel_generator.py:create_cashflow_detail_sheet | NaN month | corrected | missing cell reads "not evaluated" |
-| fdas/reports/excel_generator.py:create_production_summary_sheet | NaN month | corrected | missing cell reads "not evaluated" |
-| fdas/reports/excel_generator.py:create_capex_summary_sheet | None amount | corrected | missing row "not evaluated"; total label "total over 2 of 3 categories; 1 without data" |
-| fdas/reports/excel_generator.py:CURRENCY_FORMAT | exact zero | corrected | zero section prints 0, not the accounting dash |
-| fdas/reports/excel_generator.py:format_financial_summary | None IRR, NaN MIRR, inf payback, -NPV | corrected | words instead of TypeError / "nan%" / "inf"; NPV keeps "-$" |
-| fdas/reports/excel_generator.py:FDASReportBuilder.build_complete_report | via the sheets above | corrected | (inherits) |
-| fdas/fdas.py:FDAS._run_field_npv (metrics CSV + summary JSON) | no IRR, NaN MIRR, inf payback | corrected | `npv/irr/mirr/payback_status` columns; `metric_status` in JSON (payback null no longer silent) |
-| fdas/fdas.py:FDAS._run_npv_sensitivity (matrix CSV) | losing case | corrected | `irr_status`, `payback_status` columns |
-| fdas/reports/v50_workbook.py:write_v50_workbook | None, NaN, inf | correct | refuses non-finite; NotApplicable needs a reason |
-| fdas/core/cashflow_mcp.py:cashflow_metrics JSON | no IRR, inf payback | correct | null + `undefined` reason per field |
-| fdas/__init__.py, fdas/api.py, core/financial.py docstring prints | - | unreachable | docstring examples only |
-| fdas/adapters/bsee_adapter.py to_csv exports | - | left: input-data export, not a result report; not probed |
+| fieldecon/reports/excel_generator.py:ExcelReportGenerator.create_project_summary_sheet | None, NaN, absent key, -NPV, no IRR, inf payback, 2.5 y payback, 8 % rate | corrected | IRR/MIRR/payback written as words ("does not exist: ...", "not defined: ...", "not reached", "not evaluated: not supplied"); NPV label carries the evaluated discount rate; payback format 0.0 |
+| fieldecon/reports/excel_generator.py:create_cashflow_detail_sheet | NaN month | corrected | missing cell reads "not evaluated" |
+| fieldecon/reports/excel_generator.py:create_production_summary_sheet | NaN month | corrected | missing cell reads "not evaluated" |
+| fieldecon/reports/excel_generator.py:create_capex_summary_sheet | None amount | corrected | missing row "not evaluated"; total label "total over 2 of 3 categories; 1 without data" |
+| fieldecon/reports/excel_generator.py:CURRENCY_FORMAT | exact zero | corrected | zero section prints 0, not the accounting dash |
+| fieldecon/reports/excel_generator.py:format_financial_summary | None IRR, NaN MIRR, inf payback, -NPV | corrected | words instead of TypeError / "nan%" / "inf"; NPV keeps "-$" |
+| fieldecon/reports/excel_generator.py:FieldEconReportBuilder.build_complete_report | via the sheets above | corrected | (inherits) |
+| fieldecon/fieldecon.py:FieldEcon._run_field_npv (metrics CSV + summary JSON) | no IRR, NaN MIRR, inf payback | corrected | `npv/irr/mirr/payback_status` columns; `metric_status` in JSON (payback null no longer silent) |
+| fieldecon/fieldecon.py:FieldEcon._run_npv_sensitivity (matrix CSV) | losing case | corrected | `irr_status`, `payback_status` columns |
+| fieldecon/reports/v50_workbook.py:write_v50_workbook | None, NaN, inf | correct | refuses non-finite; NotApplicable needs a reason |
+| fieldecon/core/cashflow_mcp.py:cashflow_metrics JSON | no IRR, inf payback | correct | null + `undefined` reason per field |
+| fieldecon/__init__.py, fieldecon/api.py, core/financial.py docstring prints | - | unreachable | docstring examples only |
+| fieldecon/adapters/bsee_adapter.py to_csv exports | - | left: input-data export, not a result report; not probed |
 | well_production_dashboard/views_main.py:WellDetailView.create_economic_section | no IRR, never payback, NaN month, -NPV | corrected | IRR "does not exist (...)", payback "not reached within N months", NaN month "not evaluated: k of n periods without data", NPV "-$" |
 | well_production_dashboard/views_financial.py:EconomicMetricsCalculator.calculate_irr / calculate_payback_period | no sign change, never payback, NaN | corrected | NaN instead of 0.0; +inf instead of series length; NaN for missing flow |
 | well_production_dashboard/views_financial.py:create_waterfall_chart | - | left: calculation (taxes fixed at 25 % of revenue even for a loss) |
@@ -299,7 +299,7 @@ Shared helper added: `packages/worldenergydata-core/src/worldenergydata/common/r
 
 ### Corrections (test, wrong output on main — each test seen failing against the HEAD files)
 
-tests/unit/fdas/test_report_verdicts_pro123.py
+tests/unit/fieldecon/test_report_verdicts_pro123.py
 - test_summary_sheet_states_undefined_metrics_not_blank — IRR, MIRR, payback-never-reached cells blank.
 - test_summary_sheet_missing_key_is_not_zero — absent IRR/MIRR/payback written as 0.0.
 - test_summary_sheet_npv_label_uses_the_discount_rate — label "NPV (10% discount)" for an 8 % NPV.
@@ -371,7 +371,7 @@ Existing tests changed (old expectation encoded the defect or pinned exact dict)
 9. excel_generator labels NPV/CAPEX "$MM" while calculate_all_metrics returns cash-flow currency units; the builder has no unit parameter.
 10. small_operator_screen onepager: window oil total does not state how many month-rows were blank.
 11. reports/field_benchmark/_facts.json not regenerated: a fresh build (offline, seconds) adds `oil_months`/`oil_months_missing` per row and a new timestamp; index.html differs only in the timestamp (no current row has missing months).
-12. Outside the group: docs/modules/fdas/USER-GUIDE.md example prints "NPV (10% discount)" and a "PROFITABLE" badge for npv > 0; src/worldenergydata/cli/commands/fdas.py (fdas CLI printer) is in another group.
+12. Outside the group: docs/modules/fieldecon/USER-GUIDE.md example prints "NPV (10% discount)" and a "PROFITABLE" badge for npv > 0; src/worldenergydata/cli/commands/fieldecon.py (fieldecon CLI printer) is in another group.
 13. The new core module routes the PR gate to the full tree. The session plugin reports "Repository tree preservation failed" on every run because other agents edit the shared tree; it does not fail tests.
 14. Not probed in depth: production/forecast cli/router, analysis/underpressured_screen, us_onshore_readiness, onshore_join_readiness.
 
@@ -401,9 +401,9 @@ TOT = total over rows with missing values, HL = headline vs table agreement.
 | canada/analysis/analysis.py:_analyze_summary | TOT (failed province) | corrected | Provinces with `error` were dropped silently. They are now listed in `provinces_failed`. |
 | canada/analysis/analysis.py:get_top_producers, _analyze_* pending | — | correct | These return [] or `pending_implementation`, which reads as not done. |
 | brazil_anp/production/field_production.py:get_field_summary | NaN, EM, TOT | corrected | All-NaN oil gave total 0.0 and now gives NaN. Added `oil_months_reported` and `oil_months_missing`. |
-| cli/commands/fdas.py:calculate_all | N, NaN, NPV-, IRR∅, PB∞, PB0 | corrected | PB0 printed "0.0 years" and now reads "Not applicable (no negative cashflow)". When the payback metric errored the row was silently omitted; it is now "Not established (reason)". IRR/MIRR/NPV give the reason, and extra IRR roots are listed. NPV- and PB∞ ("Never") were already correct. |
-| cli/commands/fdas.py:analyze | missing data → verdict | corrected | Printed a green "Analysis Ready" and "Analysis completed" with no production, NPV, IRR or payback computed. Now "Not evaluated …". JSON gets `economics: not_evaluated`. |
-| cli/commands/fdas.py:calculate_npv / calculate_irr / calculate_mirr | NPV-, IRR∅, NaN | correct | Sign kept. IRR∅ ends in an error with exit 1. MIRR NaN → "Cannot calculate". |
+| cli/commands/fieldecon.py:calculate_all | N, NaN, NPV-, IRR∅, PB∞, PB0 | corrected | PB0 printed "0.0 years" and now reads "Not applicable (no negative cashflow)". When the payback metric errored the row was silently omitted; it is now "Not established (reason)". IRR/MIRR/NPV give the reason, and extra IRR roots are listed. NPV- and PB∞ ("Never") were already correct. |
+| cli/commands/fieldecon.py:analyze | missing data → verdict | corrected | Printed a green "Analysis Ready" and "Analysis completed" with no production, NPV, IRR or payback computed. Now "Not evaluated …". JSON gets `economics: not_evaluated`. |
+| cli/commands/fieldecon.py:calculate_npv / calculate_irr / calculate_mirr | NPV-, IRR∅, NaN | correct | Sign kept. IRR∅ ends in an error with exit 1. MIRR NaN → "Cannot calculate". |
 | cli/commands/sodir.py:analyze (portfolio summary, closing line) | N, NaN, TOT, failure | corrected | Missing/NaN totals printed "0.0"/"nan" and now read "Not established". Totals give their coverage. A field that was asked for and not found printed "Analysis completed successfully" and now prints "Analysis incomplete …". |
 | cli/commands/sodir.py:collect, status (API table) | pending types; hard-coded badge | corrected | "Data collection completed successfully" printed even with types pending. The API endpoint table showed hard-coded green "Available" without any check and now shows "Not checked". |
 | cli/commands/texas_rrc.py:collect; canada.py:collect; mexico_cnh.py:scrape/download | pending types | corrected | Same success line with pending items. Now uses the shared `cli/verdicts.py:completion_line`. |
@@ -433,7 +433,7 @@ All tests below were run against the HEAD versions of the touched source files; 
   - `test_calculate_all_no_investment_payback_is_not_zero_years`: "Payback Period │ 0.0 years".
   - `test_calculate_all_missing_payback_row_is_shown`: payback row omitted (NaN input).
   - `test_calculate_all_irr_without_sign_change_states_reason`: fails on main because `summary_metric_rows` does not exist. The main output in the probe was "N/A" with no reason.
-  - `test_fdas_analyze_does_not_report_ready_without_economics`: green "Analysis Ready" / "Analysis completed".
+  - `test_fieldecon_analyze_does_not_report_ready_without_economics`: green "Analysis Ready" / "Analysis completed".
   - `test_sodir_portfolio_total_states_coverage_and_missing_reads_not_zero`: probe of main's inline code gave "0.0 BCF" / "nan%" with no coverage. The test fails on main because the helper is absent.
   - `test_sodir_analyze_missing_field_is_not_success`: "Analysis completed successfully" after a field KeyError. The helper is absent on main.
   - `test_bsee_data_retrieval_missing_is_not_zero_and_empty_is_not_available`: "0" + "Not found"; an empty frame showed "Available".
@@ -473,7 +473,7 @@ New helper: `src/worldenergydata/cli/verdicts.py` (`completion_line`).
 - Committed byte outputs not regenerated:
   - `reports/field_development/spain_cores.html` needs `--cache-root`, which is not in the repo. It is already stale against main's renderer: the committed page still uses `Number(value || 0)`, which shows null as 0.
   - `reports/ukcs_reference/index.html` and `_facts.json` are an NSTA-live build, so a fixture rebuild would replace live data. They lack `months_absent_in_span`.
-- Calculation defects in fdas (outside the group, `fdas/core/financial.py`):
+- Calculation defects in fieldecon (outside the group, `fieldecon/core/financial.py`):
   - `calculate_payback_period` returns 0 for all-positive or first-non-negative flows.
   - It returns the first crossing even when the cumulative later goes negative again: [-1000, 5000, -5000] → 1.0 years.
   - With NaN input the IRR error says "no rate gives NPV zero" rather than naming the non-finite input.

@@ -1,12 +1,12 @@
 """The repo's NPV, IRR and MIRR implementations give one answer (refs #832).
 
-Several stacks compute the same measure: economics.dcf, fdas.core.financial
-(behind fdas.api and the CLI), bsee cash_flow_calculator and
+Several stacks compute the same measure: economics.dcf, fieldecon.core.financial
+(behind fieldecon.api and the CLI), bsee cash_flow_calculator and
 common.finance. Until one is chosen as the standard and callers move to it,
 this test pins them to each other and to numpy-financial on the same flows,
 so a change to one that the others do not share fails here.
 
-The one known convention difference is kept visible: fdas excel_like_mirr
+The one known convention difference is kept visible: fieldecon excel_like_mirr
 trims leading and trailing zero periods, the others do not.
 """
 
@@ -24,10 +24,10 @@ from worldenergydata.common.finance import internal_rate_of_return, net_present_
 from worldenergydata.economics.dcf import CashFlowSchedule
 from worldenergydata.economics.dcf import calculate_mirr as dcf_mirr
 from worldenergydata.economics.dcf import calculate_npv as dcf_npv
-from worldenergydata.fdas.api import EconomicsQuery
-from worldenergydata.fdas.core.financial import calculate_irr as fdas_irr
-from worldenergydata.fdas.core.financial import calculate_npv as fdas_npv
-from worldenergydata.fdas.core.financial import excel_like_mirr
+from worldenergydata.fieldecon.api import EconomicsQuery
+from worldenergydata.fieldecon.core.financial import calculate_irr as fieldecon_irr
+from worldenergydata.fieldecon.core.financial import calculate_npv as fieldecon_npv
+from worldenergydata.fieldecon.core.financial import excel_like_mirr
 
 # Streams without leading or trailing zero periods, so trimming changes nothing.
 FLOWS = {
@@ -54,7 +54,7 @@ def test_npv_agrees_across_implementations(name):
     flows = np.array(FLOWS[name])
     expected = npf.npv(FINANCE, flows)
     assert dcf_npv(_schedule(FLOWS[name]), FINANCE).npv == pytest.approx(expected)
-    assert fdas_npv(flows, FINANCE, period="annual") == pytest.approx(expected)
+    assert fieldecon_npv(flows, FINANCE, period="annual") == pytest.approx(expected)
     assert EconomicsQuery.npv(flows, FINANCE, period="annual") == pytest.approx(
         expected
     )
@@ -66,7 +66,7 @@ def test_monthly_npv_uses_the_compounded_monthly_rate():
     flows = np.array(FLOWS["conventional"])
     monthly = 1.10 ** (1 / 12) - 1
     expected = npf.npv(monthly, flows)
-    assert fdas_npv(flows, 0.10, period="monthly") == pytest.approx(expected)
+    assert fieldecon_npv(flows, 0.10, period="monthly") == pytest.approx(expected)
     assert bsee_npv(flows, monthly) == pytest.approx(expected)
 
 
@@ -103,7 +103,7 @@ def test_irr_agrees_across_implementations(name):
     flows = np.array(FLOWS[name])
     expected = npf.irr(flows)
     assert internal_rate_of_return(flows) == pytest.approx(expected)
-    period_irr, annual_irr = fdas_irr(flows, period="annual")
+    period_irr, annual_irr = fieldecon_irr(flows, period="annual")
     assert period_irr == pytest.approx(expected)
     assert annual_irr == pytest.approx(expected)
     assert EconomicsQuery.irr(flows, period="annual")[0] == pytest.approx(expected)

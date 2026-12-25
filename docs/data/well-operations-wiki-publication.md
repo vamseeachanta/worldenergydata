@@ -32,7 +32,7 @@ is inferred from a directory name or public-looking URL.
 | `no-publish` | Missing, malformed, unknown, mixed, denied, duplicate or unsupported evidence; failed or unevaluated safety status. |
 
 A failed public gate does not implicitly authorize a private destination.
-FDAS, HSE, marine, vendor and ambiguous inputs cannot pass the public gate.
+FieldEcon, HSE, marine, vendor and ambiguous inputs cannot pass the public gate.
 Only generated insights, dataset summaries and methodology content are eligible;
 raw data, copied vendor data, private facts and standards-derived text are
 blocked by content classification. Private routing is a logical proposal only;

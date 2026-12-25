@@ -1,7 +1,7 @@
 """Norway SODIR reference-chain runner (#716).
 
 Minimal vertical slice:
-``SodirAdapter.fetch`` -> ``to_fdas_production`` -> ``CashflowEngine`` and
+``SodirAdapter.fetch`` -> ``to_fieldecon_production`` -> ``CashflowEngine`` and
 ``sodir_field_to_concept`` -> ``recommend``. The economics output is explicitly
 pre-tax chain plumbing, not a Norway investment NPV headline.
 """
@@ -13,12 +13,12 @@ from typing import Any, Dict, Optional
 
 import pandas as pd
 
-from worldenergydata.fdas.adapters.contract import to_fdas_production
-from worldenergydata.fdas.adapters.field_concept_normalizer import (
+from worldenergydata.fieldecon.adapters.contract import to_fieldecon_production
+from worldenergydata.fieldecon.adapters.field_concept_normalizer import (
     dev_system_from_water_depth_m,
 )
-from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-from worldenergydata.fdas.core.config import AssumptionsManager
+from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+from worldenergydata.fieldecon.core.config import AssumptionsManager
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.production.unified.query import ProductionQuery
 from worldenergydata.sodir.field_concept import build_norway_field_concept
@@ -44,7 +44,7 @@ def run_norway_reference_chain(
         oil_price_usd_bbl: flat oil-price deck for the plumbing run.
 
     Returns:
-        Dictionary with unified/FDAS production, FieldConcept, ranked concepts,
+        Dictionary with unified/FieldEcon production, FieldConcept, ranked concepts,
         and finite pre-tax cashflow metrics labeled as chain plumbing.
 
     Raises:
@@ -58,14 +58,14 @@ def run_norway_reference_chain(
             end=end,
         )
     )
-    fdas_production = to_fdas_production(unified)
-    first_oil = _first_oil_date(fdas_production)
+    fieldecon_production = to_fieldecon_production(unified)
+    first_oil = _first_oil_date(fieldecon_production)
     field_concept = build_norway_field_concept(field_meta)
     ranked_concepts = recommend(field_concept)
 
     wti_prices = {
         str(year_month): oil_price_usd_bbl
-        for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
+        for year_month in fieldecon_production.get("YEAR_MONTH", pd.Series(dtype="object"))
     }
     dev_system = dev_system_from_water_depth_m(field_concept.water_depth_m)
     if dev_system == "unknown":
@@ -73,7 +73,7 @@ def run_norway_reference_chain(
 
     engine = CashflowEngine(AssumptionsManager(), dev_system=dev_system)
     cashflows = engine.generate_monthly_cashflow(
-        fdas_production,
+        fieldecon_production,
         {"drilling_monthly": {}},
         wti_prices,
         first_oil,
@@ -82,7 +82,7 @@ def run_norway_reference_chain(
     return {
         "field_name": field_name,
         "unified_production": unified,
-        "fdas_production": fdas_production,
+        "fieldecon_production": fieldecon_production,
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
@@ -92,10 +92,10 @@ def run_norway_reference_chain(
     }
 
 
-def _first_oil_date(fdas_production: pd.DataFrame) -> datetime:
-    if fdas_production.empty:
+def _first_oil_date(fieldecon_production: pd.DataFrame) -> datetime:
+    if fieldecon_production.empty:
         raise ValueError("production is empty; cannot determine first-oil date")
-    first_period = str(fdas_production["YEAR_MONTH"].min())
+    first_period = str(fieldecon_production["YEAR_MONTH"].min())
     return datetime.strptime(first_period, "%Y-%m")
 
 

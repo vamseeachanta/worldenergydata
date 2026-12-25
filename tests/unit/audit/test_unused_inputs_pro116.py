@@ -1,6 +1,6 @@
 """Misspelled keys in the other registry workflows (PRO-116, worldenergydata #2506).
 
-PRO-103 made fdas, production_forecast, cost and offline sodir refuse an
+PRO-103 made fieldecon, production_forecast, cost and offline sodir refuse an
 unknown key. On main the other workflows, and the ``meta``,
 ``file_management`` and ``default`` sections of all of them, still accepted
 one without a message: it fell back to a default (``analysis.metod``,
@@ -176,9 +176,9 @@ REFUSED = {
         "log_levl",
         "log_level",
     ),
-    # meta, file_management and fdas field in the PRO-103 workflows.
-    "fdas field.nam": (
-        "fdas-field-npv",
+    # meta, file_management and fieldecon field in the PRO-103 workflows.
+    "fieldecon field.nam": (
+        "fieldecon-field-npv",
         _set(("field", "nam"), "Other"),
         "nam",
         "development_system",

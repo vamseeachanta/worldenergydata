@@ -8,7 +8,7 @@
 | common | not_applicable | missing | 0 | 0 |  |  |  | none |
 | cost | full | full | 0 | 0 |  |  |  | none |
 | eia_us | runtime_fetched | fresh | 0 | 789493 | 2026-12-18T20:17:39.458204+00:00 | 2026-12-18T20:17:39.458204+00:00 |  | none |
-| fdas | not_applicable | not_applicable | 1 | 0 | 2026-05-15 |  |  | none |
+| fieldecon | not_applicable | not_applicable | 1 | 0 | 2026-05-15 |  |  | none |
 | frontier_basins | full | full | 0 | 0 | 2026-06-26 |  |  | none |
 | hse | sample | fresh | 0 | 482663 | 2026-12-18T19:57:11.043408+00:00 | 2026-12-18T19:57:11.109712+00:00 |  | none |
 | landman | not_applicable | missing | 0 | 0 |  |  |  | none |

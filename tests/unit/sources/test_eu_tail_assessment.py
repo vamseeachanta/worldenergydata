@@ -35,7 +35,7 @@ def test_verified_monthly_series_meets_gate(field_monthly, granularity):
     """Hand evaluation: verified AND monthly AND (field OR well) = true."""
     result = assess_source(replace(field_monthly, production_granularity=granularity))
     assert result.decision == "PROMOTE"
-    assert result.fdas_production == "CANDIDATE"
+    assert result.fieldecon_production == "CANDIDATE"
     # Public access cannot override the separate reproduction restriction.
     assert result.raw_redistribution == "PERMISSION_REQUIRED"
 
@@ -44,7 +44,7 @@ def test_concession_is_not_silently_a_field(field_monthly):
     """Hand evaluation: concession lacks a verified field mapping => review."""
     source = replace(field_monthly, production_granularity="concession")
     assert assess_source(source).decision == "REVIEW_MAPPING"
-    assert assess_source(source).fdas_production == "REQUIRES_MAPPING"
+    assert assess_source(source).fieldecon_production == "REQUIRES_MAPPING"
     mapped = replace(source, concession_field_mapping=True)
     assert assess_source(mapped).decision == "PROMOTE"
 
@@ -68,7 +68,7 @@ def test_nonmonthly_series_cannot_feed_monthly_cashflow(field_monthly, frequency
     """Hand evaluation: monthly=false => monthly production unavailable/unknown."""
     result = assess_source(replace(field_monthly, production_frequency=frequency))
     expected = "NOT_EVALUATED" if frequency == "unknown" else "UNAVAILABLE"
-    assert result.fdas_production == expected
+    assert result.fieldecon_production == expected
 
 
 def test_field_metadata_alone_meets_either_branch_of_gate(field_monthly):
@@ -82,7 +82,7 @@ def test_field_metadata_alone_meets_either_branch_of_gate(field_monthly):
         )
     )
     assert result.decision == "PROMOTE"
-    assert result.fdas_production == "UNAVAILABLE"
+    assert result.fieldecon_production == "UNAVAILABLE"
     assert result.field_concept == "CANDIDATE"
 
 
@@ -173,20 +173,20 @@ def test_worked_example_uses_the_same_assessment():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     result = module.summarize(EVIDENCE)
-    assert result["italy_unmig"]["fdas_production"] == "REQUIRES_MAPPING"
+    assert result["italy_unmig"]["fieldecon_production"] == "REQUIRES_MAPPING"
     assert result["spain_cores"]["raw_redistribution"] == "PERMISSION_REQUIRED"
-    assert result["spain_cores"]["fdas_production"] == "NOT_EVALUATED"
+    assert result["spain_cores"]["fieldecon_production"] == "NOT_EVALUATED"
 
 
-def test_annual_asset_production_qualifies_chain_but_not_monthly_fdas(field_monthly):
+def test_annual_asset_production_qualifies_chain_but_not_monthly_fieldecon(field_monthly):
     """Issue gate is asset production OR metadata; monthly fit is independent.
 
     Hand evaluation: verified annual field series=true for the chain, but
-    annual != monthly, so no monthly FDAS production is established.
+    annual != monthly, so no monthly FieldEcon production is established.
     """
     result = assess_source(replace(field_monthly, production_frequency="annual"))
     assert result.decision == "PROMOTE"
-    assert result.fdas_production == "UNAVAILABLE"
+    assert result.fieldecon_production == "UNAVAILABLE"
 
 
 def _example_module():

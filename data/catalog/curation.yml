@@ -1237,14 +1237,14 @@ modules:
       known_gaps: Redistribution review pending. Notice only.
       license: Unverified
       update_frequency: on_demand
-  fdas:
-    module: fdas
-    owner_job: FDAS data review
+  fieldecon:
+    module: fieldecon
+    owner_job: FieldEcon data review
     article_series: Lower Tertiary
     update_frequency: quarterly
     license: Unverified
     datasets: []
-    legacy_source: Historical FDAS inventory. The enhanced well sample was withdrawn.
+    legacy_source: Historical FieldEcon inventory. The enhanced well sample was withdrawn.
   fields_international:
     module: fields_international
     owner_job: International field review

@@ -54,7 +54,7 @@ def _check_top_level_keys(cfg, basename):
     options are merged, so ``Cashflow`` or ``cash-flow`` is refused as well.
     The top level, ``meta``, ``file_management`` and ``default`` are checked
     here; each router checks the sections it reads. Routers with a declared
-    key set: fdas, production_forecast, cost, pipeline_safety, marine_safety,
+    key set: fieldecon, production_forecast, cost, pipeline_safety, marine_safety,
     federal_acreage, ukcs and the offline (csv) bsee, sodir and texas_rrc
     workflows.
     """
@@ -65,8 +65,8 @@ def _check_top_level_keys(cfg, basename):
     )
 
     meta_keys = META_KEYS
-    if basename == "fdas":
-        from worldenergydata.fdas.fdas import TOP_LEVEL_KEYS as keys
+    if basename == "fieldecon":
+        from worldenergydata.fieldecon.fieldecon import TOP_LEVEL_KEYS as keys
     elif basename == "production_forecast":
         from worldenergydata.production.forecast.router import TOP_LEVEL_KEYS as keys
     elif basename == "cost":
@@ -219,11 +219,11 @@ def engine(
         landman_app = Landman()
         cfg_base = landman_app.router(cfg_base)
 
-    elif basename in ["fdas"]:
-        from worldenergydata.fdas.fdas import FDAS
+    elif basename in ["fieldecon"]:
+        from worldenergydata.fieldecon.fieldecon import FieldEcon
 
-        fdas_app = FDAS()
-        cfg_base = fdas_app.router(cfg_base)
+        fieldecon_app = FieldEcon()
+        cfg_base = fieldecon_app.router(cfg_base)
 
     elif basename in ["pipeline_safety"]:
         from worldenergydata.pipeline_safety.pipeline_safety import PipelineSafety

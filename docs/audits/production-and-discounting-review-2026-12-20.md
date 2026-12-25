@@ -50,7 +50,7 @@ Both now use the monthly equivalent of 10% per year, about 0.7974%.
   alone cannot establish an NPV.
 - A missing well or block left a subtotal of 1. An incomplete lease or
   interval showed 31. A missing well report left cumulative oil of 31 then
-  60 bbl. Those totals are now unknown. The FDAS pivot keeps the gap.
+  60 bbl. Those totals are now unknown. The FieldEcon pivot keeps the gap.
 - An empty production frame counted as one reporting well and now counts
   as zero. An unreported field tied a reported zero for first place.
   It is now unranked. Missing expenses, drilling differences and empty

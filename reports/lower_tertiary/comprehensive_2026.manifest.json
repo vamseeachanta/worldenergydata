@@ -78,12 +78,12 @@
       "size_bytes": 19173
     },
     {
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/api.py",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/api.py",
       "sha256": "897cc3ff9ee63b57ee5017fa79389016f5d496bb1b98c8a576d7402900afcdf0",
       "size_bytes": 10934
     },
     {
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/core/financial.py",
       "sha256": "c00a6b575772c385891788ba05906ffb06d22de8bfc7f5ba908bdab4fdb0f0fb",
       "size_bytes": 12612
     },

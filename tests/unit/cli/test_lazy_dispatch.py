@@ -11,7 +11,7 @@ EXPECTED_FAMILIES = (
     "dashboard",
     "eia",
     "marine-safety",
-    "fdas",
+    "fieldecon",
     "hse",
     "lower-tertiary",
     "sodir",
@@ -36,7 +36,7 @@ EXPECTED_INFO_ORDER = (
     "dashboard",
     "eia",
     "marine-safety",
-    "fdas",
+    "fieldecon",
     "hse",
     "lower-tertiary",
     "forecast",
@@ -103,7 +103,7 @@ def test_bare_import_stays_within_startup_budget():
     _startup_probe(None)
 
 
-@pytest.mark.parametrize("family", ["landman", "fdas"])
+@pytest.mark.parametrize("family", ["landman", "fieldecon"])
 def test_family_help_loads_only_selected_family(family):
     _startup_probe([family, "--help"], family)
 
@@ -164,7 +164,7 @@ def test_registry_preserves_names_orders_and_info_text():
     ("family", "commands"),
     [
         ("landman", ("search", "lookup", "county-info", "providers", "status")),
-        ("fdas", ("calculate-npv", "calculate-mirr", "analyze")),
+        ("fieldecon", ("calculate-npv", "calculate-mirr", "analyze")),
     ],
 )
 def test_dispatch_reaches_native_family_commands(family, commands):

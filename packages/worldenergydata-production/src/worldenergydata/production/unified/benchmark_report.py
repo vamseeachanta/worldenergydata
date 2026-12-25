@@ -3,7 +3,7 @@
 Provenance-badged benchmark across the unified production regions, REUSING the
 tested analytics: ``cross_basin.compare_peak_rates`` / ``fiscal_sensitivity``
 (per-country ``_FISCAL_REGIMES``, illustrative), ``router.RegionRouter``, and
-``fdas.core.config.classify_dev_system_by_depth``.
+``fieldecon.core.config.classify_dev_system_by_depth``.
 
 Design (Option A — never label mock as real). Only US/GoM has a real data path
 today; other adapters return MOCK rows. Provenance is FAIL-CLOSED: a region is
@@ -67,7 +67,7 @@ logger = logging.getLogger(__name__)
 # different economics views (#832); a reader must not compare their numbers.
 # This report: discounted post-tax cash flow over historical production, no
 # capex. The country chains (``<country>/reference_chain.py``): undiscounted
-# pre-tax cash flow through the FDAS CashflowEngine.
+# pre-tax cash flow through the FieldEcon CashflowEngine.
 ECONOMICS_LABEL = "historical_post_tax_discounted_no_capex"
 COUNTRY_CHAIN_LABEL = "chain_plumbing_pre_tax"
 
@@ -155,7 +155,7 @@ def concept_mix_by_region(depth_by_field: dict) -> dict[str, dict[str, int]]:
     Returns:
         ``{region: {"dry": n, "subsea15": n, "subsea20": n, "unknown": n}}``.
     """
-    from worldenergydata.fdas.core.config import classify_dev_system_by_depth
+    from worldenergydata.fieldecon.core.config import classify_dev_system_by_depth
 
     mix: dict[str, dict[str, int]] = {}
     for region, fields in (depth_by_field or {}).items():

@@ -1,10 +1,10 @@
 """Opt-in API12 monthly cash-flow export that reconciles to the scalar NPV.
 
 Issue #46 (monthly cash-flow export from the NPV repository story). The rows
-are the cash flows the FDAS NPV path discounts: CAPEX at period 0, then one
+are the cash flows the FieldEcon NPV path discounts: CAPEX at period 0, then one
 row per operating month, receipts at month ends. The discount factor uses the
 monthly equivalent of the annual effective rate, (1 + r) ** (1 / 12) - 1, the
-convention of ``fdas.core.financial.calculate_npv``. The cumulative present
+convention of ``fieldecon.core.financial.calculate_npv``. The cumulative present
 value of the last row equals the NPV that path returns.
 """
 

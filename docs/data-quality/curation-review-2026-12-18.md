@@ -62,7 +62,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `bsee/current/wells/well_data.csv` | BSEE; US public domain | Not recorded; BSEE updates daily | 57,281 | 57,181 rows have no well number; the other 100 mix different wells | Units documented; no source file or date | Strict xfail | D | #2342 |
 | `bsee/current/` samples with a shared well list (ten tables) | BSEE; US public domain | Not recorded | 100 each | Same 100 well numbers pasted beside unrelated rows; `production.csv` has no volumes | Units documented; no source file or date | Strict xfail | D | #2342 |
 | `bsee/current/infrastructure/all_bsee_blocks.csv` | BSEE; US public domain | Not recorded | 100 | 78 repeated rows; 22 distinct blocks | Name says all blocks; it is a sample | No | D | #2342 |
-| `fdas/enhanced/wells/well_data_enhanced.csv` | Copy of `well_data.csv` | Not recorded | 57,281 | Same fault | Says it is enhanced; adds one column | No | D | #2342 |
+| `fieldecon/enhanced/wells/well_data_enhanced.csv` | Copy of `well_data.csv` | Not recorded | 57,281 | Same fault | Says it is enhanced; adds one column | No | D | #2342 |
 | `bsee/current/operations/` activity summary, test pressures, tree height (three tables) | BSEE; US public domain | Not recorded | 100 each | Test pressures: 24 repeats, 28% blank | Units documented; no source file or date | One of three | C | #2342 |
 | `bsee/current/wells/well_directional_surveys.csv` | BSEE; US public domain | Not recorded | 100 stations, 2 wells | None blank or repeated in the real file | Committed as a Git LFS pointer, so a plain read fails | Strict xfail (new) | C | #2342 |
 | `bsee/paleowells/` | BSEE paleontology text file | File date not recorded | 6,362 | 110 repeats, also in the source text; 3% blank | No source address or date | Yes | C | Record the source |
@@ -105,7 +105,7 @@ Pull request #2257 proposes a curation standard and an inventory. This review ad
 | `cost/curated/` data centre campuses and sources | Company and press pages | 16 Dec 2026 | 47 and 81 | 15 sources could not be opened; 25% blank | Links held | Yes | B | #2261 |
 | `cost/staging/` project registers (three tables) | Company and press pages | 12 Nov 2026 | 33, 43 and 66 | 37 to 44% blank; 14 empty columns | Links held; not merged into the curated tables | Routing test only | C | #1897 |
 | `field_development/past_projects.yml` | Derived from files in this repository | Nov 2026 | Reference list | Not profiled (YAML) | Source files named for each entry | Yes | B | None |
-| Fiscal decks in `fdas` (US Gulf, UK, Norway) | Tax law and regulator pages | Nov 2026; yearly | 3 decks | Not profiled (YAML) | Sources listed | Yes | B | Yearly check |
+| Fiscal decks in `fieldecon` (US Gulf, UK, Norway) | Tax law and regulator pages | Nov 2026; yearly | 3 decks | Not profiled (YAML) | Sources listed | Yes | B | Yearly check |
 | Day rates in cost and field economics settings | Press and company pages | 24 Feb 2026; quarterly | Settings | Some rates are stand-ins | Marked as stand-ins | Yes | B | Refresh |
 
 ### Assets and companies, held

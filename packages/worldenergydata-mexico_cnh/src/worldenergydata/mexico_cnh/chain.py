@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from html import escape
 
-from worldenergydata.fdas.adapters.contract import FdasInputs
+from worldenergydata.fieldecon.adapters.contract import FieldEconInputs
 
 from .bulk import LISTING_URL, ProductionWorkbook
 from .production import SenerProductionAdapter
@@ -15,7 +15,7 @@ from .production import SenerProductionAdapter
 @dataclass(frozen=True)
 class ChainResult:
     checks: dict[str, str]
-    fdas: FdasInputs | None
+    fieldecon: FieldEconInputs | None
     html: str
 
 
@@ -26,32 +26,32 @@ def run_chain(
     basin: str | None = None,
     location: str | None = None,
 ) -> ChainResult:
-    """Normalize observations, qualify FDAS inputs and render the remaining gaps.
+    """Normalize observations, qualify FieldEcon inputs and render the remaining gaps.
 
     PASS qualifies only the named stage. Fiscal economics, forecasts and concept
     screening cannot be established from historical production alone.
     """
     bundle = None
-    fdas_status = "NOT_EVALUATED"
+    fieldecon_status = "NOT_EVALUATED"
     try:
         adapter = SenerProductionAdapter(observed, basin=basin, location=location)
         if water_bbl is not None:
-            fdas_status = "FAIL"
-        bundle = adapter.fdas_inputs(water_bbl=water_bbl)
-        fdas_status = "PASS"
+            fieldecon_status = "FAIL"
+        bundle = adapter.fieldecon_inputs(water_bbl=water_bbl)
+        fieldecon_status = "PASS"
         production_reason = "Complete oil, gas and caller-supplied water volumes."
     except ValueError as exc:
         production_reason = str(exc)
     checks = {
         "production": "PASS",
-        "fdas_inputs": fdas_status,
+        "fieldecon_inputs": fieldecon_status,
         "freshness": "NOT_EVALUATED",
         "concept_screening": "NOT_EVALUATED",
         "economics": "NOT_EVALUATED",
     }
     reasons = {
         "production": _production_reason(observed.production),
-        "fdas_inputs": production_reason,
+        "fieldecon_inputs": production_reason,
         "freshness": "Source vintage is retained; no current-use freshness criterion is supplied.",
         "concept_screening": "Water depth, reserves and development metadata are required.",
         "economics": "A sourced Mexico contract fiscal deck, forecast, prices and costs are required."

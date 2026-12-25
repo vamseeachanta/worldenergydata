@@ -274,7 +274,7 @@ def render_report_html(facts) -> str:
     )
     costs = (facts.get("cashflow_basis") or {}).get("applied_costs_usd", {})
     drilling_note = (
-        "Drilling capital uses the supplied monthly drilling days and the default FDAS rig rate."
+        "Drilling capital uses the supplied monthly drilling days and the default FieldEcon rig rate."
         if costs.get("drilling_capex")
         else "Explicit drilling and development capital inputs are not supplied."
     )

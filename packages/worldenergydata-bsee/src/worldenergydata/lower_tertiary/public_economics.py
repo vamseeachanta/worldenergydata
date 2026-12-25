@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from worldenergydata.fdas.core.config import AssumptionsManager, normalize_dev_system
+from worldenergydata.fieldecon.core.config import AssumptionsManager, normalize_dev_system
 
 PROJECT_ROOT = Path(__file__).resolve().parents[5]
 WTI_CSV = PROJECT_ROOT / "data/wti-monthly.csv"

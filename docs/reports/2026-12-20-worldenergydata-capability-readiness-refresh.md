@@ -48,7 +48,7 @@ left for its own change, as the issue asks.
    `packages/*/src/worldenergydata/`, `tests/` and `docs/`. The SHA-256 of each input is in the YAML.
 2. `uv sync --frozen --all-extras --python 3.12`, then `pytest --collect-only -q tests`: 39,350 tests,
    0 errors, 160 s. A sync with only `--extra dev` leaves out `jsonschema` and fails one module
-   (`tests/unit/fdas/test_cashflow_mcp.py`); CI installs all extras, so that is not a defect.
+   (`tests/unit/fieldecon/test_cashflow_mcp.py`); CI installs all extras, so that is not a defect.
 3. Command-line families are read from `COMMAND_FAMILIES` in `src/worldenergydata/cli/registry.py` (21
    families). Scheduler jobs and their `enabled` flags are read from `scheduler_config.yml` (12 jobs, 11
    enabled). The owner of each job was read from the job file's import.
@@ -84,7 +84,7 @@ subject and scheduler behaviour #351's; neither is scored here. No download was 
 | `canada` | `packages/worldenergydata-canada/src/worldenergydata/canada` | yes | yes | absent | `canada` | - | 673 | indexed, tests collected, CLI family or enabled scheduler job |
 | `common` | `packages/worldenergydata-core/src/worldenergydata/common` | yes | yes | absent | - | - | 980 | shared infrastructure with collected tests |
 | `eia_us` | `packages/worldenergydata-eia_us/src/worldenergydata/eia_us` | yes | yes | absent | - | `eia_us_refresh` | 414 | indexed, tests collected, CLI family or enabled scheduler job |
-| `fdas` | `packages/worldenergydata-fdas/src/worldenergydata/fdas` | yes | yes | nonempty | `fdas` | - | 1,047 | indexed, tests collected, CLI family or enabled scheduler job |
+| `fieldecon` | `packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon` | yes | yes | nonempty | `fieldecon` | - | 1,047 | indexed, tests collected, CLI family or enabled scheduler job |
 | `landman` | `packages/worldenergydata-landman/src/worldenergydata/landman` | yes | yes | absent | `landman` | - | 635 | indexed, tests collected, CLI family or enabled scheduler job |
 | `lng_terminals` | `packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals` | yes | yes | nonempty | `lng-terminals` | `lng_terminals_refresh` (off) | 489 | indexed, tests collected, CLI family or enabled scheduler job |
 | `lower_tertiary` | `packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary` | yes | yes | absent | `lower-tertiary` | - | 1,311 | indexed, tests collected, CLI family or enabled scheduler job |

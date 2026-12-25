@@ -382,7 +382,7 @@ class TestNorwayNPVCalculations:
         assert "corporate_tax" in taxes
         assert "total_tax" in taxes
         # PRO-106: 22 % CIT and 56 % special tax on the same base, the 78 %
-        # marginal regime recorded in fdas/fiscal/decks/norway.yml.
+        # marginal regime recorded in fieldecon/fiscal/decks/norway.yml.
         expected_corporate = taxable_income * 0.22
         expected_petroleum = taxable_income * 0.56
         expected_total = expected_corporate + expected_petroleum

@@ -9,7 +9,7 @@ output on main is quoted.
 Rule: a rate must match the row period. Monthly rows take the monthly equivalent of the
 yearly rate, m = (1 + r)^(1/12) - 1, so twelve monthly factors equal one yearly factor.
 Search: every `(1 + rate) ** t`, `npf.npv`, `net_present_value`, `discounted_cash_flows`,
-`mid_year_npv` and FDAS `calculate_npv`/`EconomicsQuery.npv` call in tracked Python files.
+`mid_year_npv` and FieldEcon `calculate_npv`/`EconomicsQuery.npv` call in tracked Python files.
 
 | File:function | Row period | Rate basis | Verdict |
 |---|---|---|---|
@@ -21,9 +21,9 @@ Search: every `(1 + rate) ** t`, `npf.npv`, `net_present_value`, `discounted_cas
 | ukcs/analysis/cross_basin_example.py:CrossBasinComparator._compute | month | nominal r / 12 | **Fixed**: (1 + r)^(1/12) - 1; three tests that pinned 0.12/12 = 1 % now use 1.01^12 - 1 |
 | lower_tertiary/npv.py:summarize_field_financials | calendar month from first oil | (1 + r)^(1/12) - 1 | Correct |
 | bsee/analysis/financial/cash_flow_calculator.py:calculate_financial_metrics, calculate_npv, MIRR | month | get_monthly_discount_rate = (1 + r)^(1/12) - 1 (finance and reinvest rates likewise) | Correct |
-| fdas/core/financial.py:calculate_npv, calculate_trimmed_npv, excel_like_mirr, calculate_all_metrics | `period` argument (monthly/annual) | (1 + r)^(1/12) - 1 for monthly | Correct |
-| fdas/core/cashflow_mcp.py:mcp_tool; fdas/api.py:EconomicsQuery; fdas/analysis/cashflow.py:calculate_npv; fdas/fdas.py router | via fdas.core.financial with explicit period | as above | Correct |
-| bsee/analysis/production_api12.py:calculate_npv / calculate_npv_with_citations; npv_sensitivity_export.py | monthly, period passed to FDAS | as above | Correct |
+| fieldecon/core/financial.py:calculate_npv, calculate_trimmed_npv, excel_like_mirr, calculate_all_metrics | `period` argument (monthly/annual) | (1 + r)^(1/12) - 1 for monthly | Correct |
+| fieldecon/core/cashflow_mcp.py:mcp_tool; fieldecon/api.py:EconomicsQuery; fieldecon/analysis/cashflow.py:calculate_npv; fieldecon/fieldecon.py router | via fieldecon.core.financial with explicit period | as above | Correct |
+| bsee/analysis/production_api12.py:calculate_npv / calculate_npv_with_citations; npv_sensitivity_export.py | monthly, period passed to FieldEcon | as above | Correct |
 | lower_tertiary/v30_financial_reproducer.py (NPV and MIRR loops) | month | (1 + r)^(1/12) - 1 | Correct |
 | lower_tertiary/portfolio_economics.py:analyze_field | year | period="annual" | Correct |
 | scripts/all_fields_economics.py, scripts/julia_field_granular_economics.py (npv, mirr) | month | (1 + r)^(1/12) - 1 | Correct |
@@ -33,7 +33,7 @@ Search: every `(1 + rate) ** t`, `npf.npv`, `net_present_value`, `discounted_cas
 | economics/field_valuation.py:mid_year_npv; scripts/economics/bp_gulf (via mid_year_npv) | year, mid-year timing | yearly | Correct |
 | bsee/reports/comprehensive/templates/economic_tables.py (sensitivity tables, matrix), economic_well_analysis.py:analyze_individual_well_economics, economic_template.py:add_economic_forecast, economic_models.py:NPVAnalysis, comprehensive/models.py:calculate_npv | year (10- or 20-year projections, `years_from_start`) | yearly (npf.npv) | Correct |
 | field_development/integrations.py:_rough_npv | year | period="annual" | Correct |
-| examples/decline_npv.py, examples/fdas_complete_workflow.py, notebooks/quickstart_fdas.py, notebooks/lease_npv_walkthrough.py, scripts/gtm/generate_fdas_gtm_report.py | year (or monthly passed to FDAS with default monthly) | matches | Correct |
+| examples/decline_npv.py, examples/fieldecon_complete_workflow.py, notebooks/quickstart_fieldecon.py, notebooks/lease_npv_walkthrough.py, scripts/gtm/generate_fieldecon_gtm_report.py | year (or monthly passed to FieldEcon with default monthly) | matches | Correct |
 | drilling/batch_economics/economics.py:batch_vs_standalone_npv | — | rate accepted and ignored (documented undiscounted cost) | No discounting loop |
 | common/finance.py:discounted_cash_flows, net_present_value | any | rate per period (documented) | Correct (authoritative adapter) |
 | src/worldenergydata/modules/well_production_dashboard/well_detail_views.py:calculate_npv | month | 0.10 per row (same error) | Unreachable: `worldenergydata.modules.*` redirects to the bsee package copy (fixed above). Not changed |
@@ -110,9 +110,9 @@ every row has 0 missing months) and a new `generated_utc`.
 |---|---|---|---|
 | Well dashboard NPV, monthly rows, -100 then +121 at month 12 (test) | -61.446 (10 % a month) | 10.000 (10 % a year), basis stated | main pessimistic for invest-then-earn streams; optimistic for streams with late costs (abandonment) |
 | cross-basin example NPV, -1.1875 at month 12, 10 % (test) | -1.074 940 | -1.079 545 | main optimistic for a late loss, pessimistic for a late gain |
-| FDAS payback, [100, 200, 300] | 0 periods, 0.0 years | not applicable | main optimistic (immediate payback) |
-| FDAS payback, [-1000, 5000, -5000] | 1.0 years | 1.0 years + "falls below zero again at period 2" | main optimistic (omission) |
-| FDAS payback, [0, -1000, 2000] | period 0 | period 2 | main optimistic |
+| FieldEcon payback, [100, 200, 300] | 0 periods, 0.0 years | not applicable | main optimistic (immediate payback) |
+| FieldEcon payback, [-1000, 5000, -5000] | 1.0 years | 1.0 years + "falls below zero again at period 2" | main optimistic (omission) |
+| FieldEcon payback, [0, -1000, 2000] | period 0 | period 2 | main optimistic |
 | Drilling break-even, M = 0, LC = 1 | 1 well | refused (NoBreakEvenError, reason) | main optimistic |
 | Hull `validate` with a failed dimension check | exit 0 | exit 1 | main optimistic |
 | Buckskin "Avg Water Depth" card | 6,800 ft (constant) | mean WATER_DEPTH of the wellbore table, "(n of m wells)", or "not reported" | not established: the constant had no source |
@@ -131,7 +131,7 @@ every row has 0 missing months) and a new `generated_utc`.
 - `reports/lower_tertiary/comprehensive_2026.*`: rebuilt offline into a scratch directory;
   the Markdown is identical apart from the generated stamps (annual streams start with CAPEX,
   so the payback definition change does not move them). Not rewritten.
-- `reports/gtm/2026-05-04-fdas-field-development-economics.html`: scenarios recomputed;
+- `reports/gtm/2026-05-04-fieldecon-field-development-economics.html`: scenarios recomputed;
   payback 6.0 / 9.0 / 10.0 / 5.0 years unchanged. Not rewritten.
 - Julia life-to-date (`data/economics/julia_life_to_date`): `analyse()` rerun; no month lacks
   cash flow, NPV Status "evaluated", numbers unchanged.
@@ -143,10 +143,10 @@ every row has 0 missing months) and a new `generated_utc`.
 
 ## 4. Items 2, 4, 5, 6
 
-- Payback (`fdas/core/financial.py`): `payback_analysis` returns the first period at which
+- Payback (`fieldecon/core/financial.py`): `payback_analysis` returns the first period at which
   the cumulative cash flow, having been below zero, is back at zero or above; never below
   zero is not applicable (`calculate_payback_period` raises `PaybackNotApplicable`); a later
-  dip is stated. Test: tests/unit/fdas/test_pro142_payback.py.
+  dip is stated. Test: tests/unit/fieldecon/test_pro142_payback.py.
 - Hull `validate` exits 1 on a dimension FAIL. Test:
   tests/unit/vessel_hull_models/test_pro142_validate_exit.py.
 - Drilling `break_even_n_wells` raises `NoBreakEvenError` with the reason. Test:

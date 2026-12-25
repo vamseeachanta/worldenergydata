@@ -315,15 +315,15 @@ worldenergydata marine-safety info
 
 ---
 
-## FDAS Module
+## FieldEcon Module
 
 Field Development Analysis System.
 
 ```bash
-worldenergydata fdas --help
+worldenergydata fieldecon --help
 ```
 
-### `fdas calculate-npv`
+### `fieldecon calculate-npv`
 
 Calculate Net Present Value.
 
@@ -334,12 +334,12 @@ Calculate Net Present Value.
 --period, -p [monthly|annual]  Cashflow period [default: monthly]
 
 # Examples
-worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300,400,500]"
-worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.08
-worldenergydata fdas calculate-npv --cashflows "[-5000,1000,1500,2000]" --period annual
+worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300,400,500]"
+worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.08
+worldenergydata fieldecon calculate-npv --cashflows "[-5000,1000,1500,2000]" --period annual
 ```
 
-### `fdas calculate-mirr`
+### `fieldecon calculate-mirr`
 
 Calculate Modified Internal Rate of Return.
 
@@ -350,11 +350,11 @@ Calculate Modified Internal Rate of Return.
 --reinvestment-rate FLOAT     Annual reinvestment rate
 
 # Examples
-worldenergydata fdas calculate-mirr --cashflows "[-1000,100,200,300,400,500]"
-worldenergydata fdas calculate-mirr --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
+worldenergydata fieldecon calculate-mirr --cashflows "[-1000,100,200,300,400,500]"
+worldenergydata fieldecon calculate-mirr --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
 ```
 
-### `fdas calculate-irr`
+### `fieldecon calculate-irr`
 
 Calculate Internal Rate of Return.
 
@@ -364,11 +364,11 @@ Calculate Internal Rate of Return.
 --period, -p [monthly|annual]  Cashflow period [default: monthly]
 
 # Examples
-worldenergydata fdas calculate-irr --cashflows "[-1000,100,200,300,400,500]"
-worldenergydata fdas calculate-irr --cashflows "[-5000,2000,2000,2000]" --period annual
+worldenergydata fieldecon calculate-irr --cashflows "[-1000,100,200,300,400,500]"
+worldenergydata fieldecon calculate-irr --cashflows "[-5000,2000,2000,2000]" --period annual
 ```
 
-### `fdas calculate-all`
+### `fieldecon calculate-all`
 
 Calculate all financial metrics.
 
@@ -379,11 +379,11 @@ Calculate all financial metrics.
 --period, -p [monthly|annual]  Cashflow period [default: monthly]
 
 # Examples
-worldenergydata fdas calculate-all --cashflows "[-1000,100,200,300,400,500]"
-worldenergydata fdas calculate-all --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
+worldenergydata fieldecon calculate-all --cashflows "[-1000,100,200,300,400,500]"
+worldenergydata fieldecon calculate-all --cashflows "[-5000,1000,1500,2000]" --discount-rate 0.12
 ```
 
-### `fdas analyze`
+### `fieldecon analyze`
 
 Perform comprehensive field development analysis.
 
@@ -400,12 +400,12 @@ Perform comprehensive field development analysis.
 --verbose, -v             Enable verbose output
 
 # Examples
-worldenergydata fdas analyze --field "Thunder Horse" --discount-rate 0.10
-worldenergydata fdas analyze --lease OCS-G-12345 --oil-price 80
-worldenergydata fdas analyze --field "Jack" --dev-system subsea20 --verbose
+worldenergydata fieldecon analyze --field "Thunder Horse" --discount-rate 0.10
+worldenergydata fieldecon analyze --lease OCS-G-12345 --oil-price 80
+worldenergydata fieldecon analyze --field "Jack" --dev-system subsea20 --verbose
 ```
 
-### `fdas classify`
+### `fieldecon classify`
 
 Classify development system by water depth.
 
@@ -414,17 +414,17 @@ Classify development system by water depth.
 WATER_DEPTH               Water depth in feet (required)
 
 # Examples
-worldenergydata fdas classify 500    # shelf
-worldenergydata fdas classify 5000   # deepwater
-worldenergydata fdas classify 10000  # ultra_deepwater
+worldenergydata fieldecon classify 500    # shelf
+worldenergydata fieldecon classify 5000   # deepwater
+worldenergydata fieldecon classify 10000  # ultra_deepwater
 ```
 
-### `fdas info`
+### `fieldecon info`
 
 Display module information.
 
 ```bash
-worldenergydata fdas info
+worldenergydata fieldecon info
 ```
 
 ---

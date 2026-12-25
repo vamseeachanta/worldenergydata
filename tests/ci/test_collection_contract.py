@@ -50,7 +50,7 @@ def test_duplicate_basenames_collect(pytester, monkeypatch):
 @pytest.mark.parametrize(
     "relative_path",
     [
-        "tests/modules/fdas/integration/test_end_to_end.py",
+        "tests/modules/fieldecon/integration/test_end_to_end.py",
         "tests/modules/sodir-integration/test_api_client.py",
         "tests/modules/sodir-integration/test_cross_regional_validation.py",
         "tests/modules/sodir-integration/test_integration.py",

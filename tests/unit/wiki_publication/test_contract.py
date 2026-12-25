@@ -124,7 +124,7 @@ def test_bundle_gaps_fail_closed(bundle, changes):
     [
         {"source_id": ""},
         {"dataset_version": ""},
-        {"domain": "fdas"},
+        {"domain": "fieldecon"},
         {"domain": "hse"},
         {"domain": "marine"},
         {"source_class": "unknown"},

@@ -12,8 +12,8 @@ from worldenergydata.canada.field_concept import (
     resolve_canada_dev_system,
 )
 from worldenergydata.canada.reference_chain import run_canada_reference_chain
-from worldenergydata.fdas.adapters.contract import FDAS_PRODUCTION_COLUMNS
-from worldenergydata.fdas.core.config import DEFAULT_ASSUMPTIONS, AssumptionsManager
+from worldenergydata.fieldecon.adapters.contract import FIELDECON_PRODUCTION_COLUMNS
+from worldenergydata.fieldecon.core.config import DEFAULT_ASSUMPTIONS, AssumptionsManager
 from worldenergydata.production.unified.adapters.canada_adapter import CanadaAdapter
 
 
@@ -69,8 +69,8 @@ def test_reference_chain_hibernia_is_dry_gbs_and_revenue_positive():
     assert result["dev_system"] == "dry"
     assert result["pre_tax_metrics"]["dev_system_source"] == "field_concept_override"
     assert result["dev_system_source"] == "field_concept_override"
-    assert list(result["fdas_production"].columns) == list(FDAS_PRODUCTION_COLUMNS)
-    assert list(result["fdas_production"]["YEAR_MONTH"]) == ["2024-01", "2024-02"]
+    assert list(result["fieldecon_production"].columns) == list(FIELDECON_PRODUCTION_COLUMNS)
+    assert list(result["fieldecon_production"]["YEAR_MONTH"]) == ["2024-01", "2024-02"]
     assert result["pre_tax_metrics"]["gross_revenue_usd"] > 0.0
     assert math.isfinite(result["pre_tax_metrics"]["net_cashflow_usd"])
 

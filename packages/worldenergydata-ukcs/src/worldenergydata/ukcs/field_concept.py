@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Optional
 
-from worldenergydata.fdas.adapters.field_concept_normalizer import (
+from worldenergydata.fieldecon.adapters.field_concept_normalizer import (
     FieldMapEntry,
     FieldMetaMapping,
     number_from,

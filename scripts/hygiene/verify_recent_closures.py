@@ -244,8 +244,8 @@ def cli_words(command: str) -> tuple[str, ...] | None:
     Pure. The path is the leading run of plain lower-case command words, at
     most ``MAX_CLI_WORDS`` of them. The first option (``-x``), number,
     upper-case value or other non-command token starts the arguments, which
-    are dropped because only ``--help`` is run: ``worldenergydata fdas
-    classify 5000`` gives ``("fdas", "classify")``. Returns ``None`` when the
+    are dropped because only ``--help`` is run: ``worldenergydata fieldecon
+    classify 5000`` gives ``("fieldecon", "classify")``. Returns ``None`` when the
     command does not start with the program name or any token carries a shell
     metacharacter, so nothing unexpected is passed to the executable.
     """

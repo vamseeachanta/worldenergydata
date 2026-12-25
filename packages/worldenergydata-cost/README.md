@@ -57,7 +57,7 @@ A missing year returns `NOT_EVALUATED`, `value=None`, and a reason. Exact
 repeated rows and non-finite matching values also return `NOT_EVALUATED`.
 A sourced zero remains an evaluated zero. Requests are returned as unique years
 in ascending order. No carry-forward, interpolation, currency conversion,
-inflation adjustment, stage allocation, or FDAS assumption replacement occurs.
+inflation adjustment, stage allocation, or FieldEcon assumption replacement occurs.
 Real-price queries require a basis year; nominal queries require `None`.
 
 After a curated CSV refresh, reload it with `read_timeseries_csv` and rebuild

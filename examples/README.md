@@ -5,7 +5,7 @@
 | File | Safety Class | Notes |
 |------|-------------|-------|
 | `decline_npv.py` | `bounded-safe` | Synthetic decline and NPV calculations; no data, network, or credentials required |
-| `fdas_complete_workflow.py` | `fixture-only` | Pure financial calculations, no data or network |
+| `fieldecon_complete_workflow.py` | `fixture-only` | Pure financial calculations, no data or network |
 | `validation_examples.py` | `fixture-only` | Validation logic only, no external I/O |
 | `metocean/endpoint_station_day.py` | `fixture-only` | Replays bundled station-day responses offline; `--live` makes outbound requests and requires `--user-agent` and `--timeout` |
 | `marine_safety_cause_visualization_demo.py` | `data-required` | Requires local marine safety DB |
@@ -18,7 +18,7 @@
 | `bsee_compliance_charts.py` | `bounded-safe` | Synthetic compliance inputs; writes charts to the output folder given |
 | `cost/normalize_annual_disclosures.py` | `bounded-safe` | Synthetic disclosures; needs the cost package dependencies |
 | `explorer_visualization_demo.py` | `bounded-safe` | Synthetic API replay; writes only to the directory given |
-| `fdas/country_wells.py` | `bounded-safe` | Synthetic DataVic-shaped well and drilling CAPEX |
+| `fieldecon/country_wells.py` | `bounded-safe` | Synthetic DataVic-shaped well and drilling CAPEX |
 | `hse/reporting_incidence_rates.py` | `bounded-safe` | Synthetic counts and exposure hours |
 | `international_sources.py` | `bounded-safe` | Synthetic Colombia ANH monthly values; the source URL is cited, not fetched |
 | `mexico_cnh/production_chain.py` | `bounded-safe` | Synthetic SENER-layout workbook written to `--output-dir` |
@@ -90,7 +90,7 @@ Without the variable set, these scripts print a skip message and exit 0.
 
 ```bash
 # Safe — no prerequisites
-uv run python examples/fdas_complete_workflow.py
+uv run python examples/fieldecon_complete_workflow.py
 uv run python examples/validation_examples.py
 
 # Requires local data (run `make data` first)

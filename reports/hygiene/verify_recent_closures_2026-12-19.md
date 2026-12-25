@@ -118,7 +118,7 @@ https://github.com/vamseeachanta/worldenergydata/issues/313
 - `src/worldenergydata/modules/bsee/analysis/type_curves/blasingame.py`
 - `src/worldenergydata/modules/bsee/analysis/type_curves/fetkovich.py`
 - `src/worldenergydata/modules/bsee/analysis/type_curves/models.py`
-- `src/worldenergydata/fdas/core/financial.py`
+- `src/worldenergydata/fieldecon/core/financial.py`
 - `tests/unit/cost/test_proxy_comparison.py`
 - `.claude/handoff-2026-04-17-ci-cleanup.md`
 

@@ -1,6 +1,6 @@
 """KC-deepwater ingest fidelity (#842).
 
-The canonical FDAS extractor (``docs/modules/bsee/analysis/production/FDAS_V30/
+The canonical FieldEcon extractor (``docs/modules/bsee/analysis/production/FDAS_V30/
 extract_drilling_completion_days.py``) now reads the raw BSEE WAR ``.bin``
 pickles on the data share directly, and the lease list gained Buckskin's six
 Keathley Canyon leases (``leases_v21_kc.csv``).

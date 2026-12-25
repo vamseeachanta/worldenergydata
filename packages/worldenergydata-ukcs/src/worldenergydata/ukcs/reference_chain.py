@@ -1,7 +1,7 @@
 """UKCS NSTA reference-chain runner (#717).
 
 Minimal vertical slice:
-``UkcsAdapter.fetch`` -> ``to_fdas_production`` -> ``CashflowEngine`` and
+``UkcsAdapter.fetch`` -> ``to_fieldecon_production`` -> ``CashflowEngine`` and
 ``build_uk_field_concept`` -> ``recommend``. The economics output is explicitly
 pre-tax chain plumbing, not a UK investment NPV headline.
 """
@@ -15,13 +15,13 @@ from typing import Any, Dict, Optional
 
 import pandas as pd
 
-from worldenergydata.fdas.adapters.contract import to_fdas_production
-from worldenergydata.fdas.adapters.field_concept_normalizer import (
+from worldenergydata.fieldecon.adapters.contract import to_fieldecon_production
+from worldenergydata.fieldecon.adapters.field_concept_normalizer import (
     dev_system_from_water_depth_m,
 )
-from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-from worldenergydata.fdas.core.config import AssumptionsManager
-from worldenergydata.fdas.fiscal import get_fiscal_terms
+from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+from worldenergydata.fieldecon.core.config import AssumptionsManager
+from worldenergydata.fieldecon.fiscal import get_fiscal_terms
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.production.unified.query import ProductionQuery
 from worldenergydata.ukcs.field_concept import (
@@ -61,15 +61,15 @@ def run_ukcs_reference_chain(
             end=end,
         )
     )
-    fdas_production = to_fdas_production(unified)
-    first_oil = _first_oil_date(fdas_production)
+    fieldecon_production = to_fieldecon_production(unified)
+    first_oil = _first_oil_date(fieldecon_production)
     if fields_metadata is None:
         field_concept = build_uk_field_concept(field_meta)
     else:
         field_concept = ukcs_field_to_concept_with_metadata(field_meta, fields_metadata)
     ranked_concepts = recommend(field_concept)
 
-    price_deck = dict.fromkeys(fdas_production["YEAR_MONTH"], oil_price_usd_bbl)
+    price_deck = dict.fromkeys(fieldecon_production["YEAR_MONTH"], oil_price_usd_bbl)
     dev_system = dev_system_from_water_depth_m(field_concept.water_depth_m)
     fallback = dev_system == "unknown"
     if fallback:
@@ -82,7 +82,7 @@ def run_ukcs_reference_chain(
         fiscal_terms=get_fiscal_terms("uk"),
     )
     cashflows = engine.generate_monthly_cashflow(
-        fdas_production,
+        fieldecon_production,
         drilling_timeline,
         price_deck,
         first_oil,
@@ -92,7 +92,7 @@ def run_ukcs_reference_chain(
     return {
         "field_name": field_name,
         "unified_production": unified,
-        "fdas_production": fdas_production,
+        "fieldecon_production": fieldecon_production,
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
@@ -111,7 +111,7 @@ def run_ukcs_reference_chain(
                 if fallback
                 else "classified from water_depth_m"
             ),
-            "assumptions_source": "FDAS DEFAULT_ASSUMPTIONS",
+            "assumptions_source": "FieldEcon DEFAULT_ASSUMPTIONS",
             "oil_price_usd_bbl": oil_price_usd_bbl,
             "variable_opex_usd_per_bbl": assumptions.get(
                 dev_system, "VARIABLE_OPEX_$/BBL", 12.0
@@ -167,10 +167,10 @@ def _validate_drilling_timeline(timeline: dict[str, dict[str, float]]) -> None:
         raise ValueError("drilling_timeline requires an active drilling month")
 
 
-def _first_oil_date(fdas_production: pd.DataFrame) -> datetime:
-    if fdas_production.empty:
+def _first_oil_date(fieldecon_production: pd.DataFrame) -> datetime:
+    if fieldecon_production.empty:
         raise ValueError("No production observations for the selected field and period")
-    first_period = str(fdas_production["YEAR_MONTH"].min())
+    first_period = str(fieldecon_production["YEAR_MONTH"].min())
     return datetime.strptime(first_period, "%Y-%m")
 
 

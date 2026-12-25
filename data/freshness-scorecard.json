@@ -81,8 +81,8 @@
       "scheduler_last_success_ts": "2026-12-18T20:17:39.458204+00:00",
       "refresh_interval_days": 30
     },
-    "fdas": {
-      "module": "fdas",
+    "fieldecon": {
+      "module": "fieldecon",
       "catalog_status": "not_applicable",
       "freshness_status": "not_applicable",
       "fixture_readiness": "none",

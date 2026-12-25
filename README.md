@@ -19,9 +19,9 @@ These commands need no data and no network:
 
 ```bash
 uv run worldenergydata info
-uv run worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
-uv run worldenergydata fdas calculate-all --cashflows "[-5000,1000,1500,2000]"
-uv run worldenergydata fdas classify 5000
+uv run worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
+uv run worldenergydata fieldecon calculate-all --cashflows "[-5000,1000,1500,2000]"
+uv run worldenergydata fieldecon classify 5000
 ```
 
 ## Data
@@ -46,7 +46,7 @@ Every module is a sub-command: `worldenergydata <module> <command>`. Run `worlde
 | Module | Source or purpose | Needs |
 |---|---|---|
 | `bsee` | US offshore wells, production, infrastructure and documents | Local BSEE data |
-| `fdas` | Field development economics: NPV, IRR, MIRR, water-depth class | Nothing |
+| `fieldecon` | Field development economics: NPV, IRR, MIRR, water-depth class | Nothing |
 | `forecast` | Arps decline-curve fit, EUR and production forecast | A CSV of month and rate |
 | `lower-tertiary` | Portfolio analyses of 10 Gulf Lower Tertiary fields | Local BSEE data |
 | `hse`, `safety-analysis` | BSEE incident queries and safety analysis | Local data |
@@ -59,7 +59,7 @@ Every module is a sub-command: `worldenergydata <module> <command>`. Run `worlde
 | `lng-terminals` | Global LNG terminal dataset | Network |
 | `cost-check` | Comparable-based scope cost ranges as JSON | A scope file |
 | `cost-crosscheck` | Scope quantities and quotes against unit-rate, register and OPEX ranges, with source rows | A scope file |
-| `dashboard` | Plotly Dash BSEE/FDAS dashboard | Local BSEE data |
+| `dashboard` | Plotly Dash BSEE/FieldEcon dashboard | Local BSEE data |
 | `status`, `info`, `version` | Data freshness, module list, version | Nothing |
 
 Examples that need local BSEE data:

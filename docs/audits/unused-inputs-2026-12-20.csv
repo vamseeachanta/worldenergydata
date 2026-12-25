@@ -32,32 +32,32 @@ bsee-well-comparison,1,data.lease_data,changed,changed the result,used
 bsee-well-comparison,1,data.production_data,changed,refused (TypeError),open: refused with TypeError that does not name the key
 bsee-well-comparison,1,data.groups.0.bottom_block.number,changed,changed the result,used
 bsee-well-comparison,1,analysis.flag,changed,changed the result,used
-fdas-field-npv,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-field-npv,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-field-npv,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-field-npv,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-field-npv,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-field-npv,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
-fdas-field-npv,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
-fdas-field-npv,1,cashflow.discount_rate,changed,changed the result,used
-fdas-field-npv,1,analysis.flag,changed,changed the result,used
-fdas-npv-sensitivity,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-npv-sensitivity,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-npv-sensitivity,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
-fdas-npv-sensitivity,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,sensitivity.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
-fdas-npv-sensitivity,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
-fdas-npv-sensitivity,1,cashflow.discount_rate,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.base_capex,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.oil_price,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.production_bbl_per_period,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.opex_per_period,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.periods,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.price_multipliers,changed,changed the result,used
-fdas-npv-sensitivity,1,sensitivity.rate_multipliers,changed,changed the result,used
-fdas-npv-sensitivity,1,analysis.flag,changed,changed the result,used
+fieldecon-field-npv,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
+fieldecon-field-npv,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-field-npv,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-field-npv,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-field-npv,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
+fieldecon-field-npv,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
+fieldecon-field-npv,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
+fieldecon-field-npv,1,cashflow.discount_rate,changed,changed the result,used
+fieldecon-field-npv,1,analysis.flag,changed,changed the result,used
+fieldecon-npv-sensitivity,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
+fieldecon-npv-sensitivity,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-npv-sensitivity,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-npv-sensitivity,1,field.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
+fieldecon-npv-sensitivity,1,cashflow.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
+fieldecon-npv-sensitivity,1,sensitivity.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-103)
+fieldecon-npv-sensitivity,1,analysis.zz_misspelled_key,added,changed the result,fixed: refused with a message (PRO-103)
+fieldecon-npv-sensitivity,1,file_management.flag,changed,refused (KeyError),fixed: refused with a message that names the key (PRO-116)
+fieldecon-npv-sensitivity,1,cashflow.discount_rate,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.base_capex,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.oil_price,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.production_bbl_per_period,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.opex_per_period,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.periods,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.price_multipliers,changed,changed the result,used
+fieldecon-npv-sensitivity,1,sensitivity.rate_multipliers,changed,changed the result,used
+fieldecon-npv-sensitivity,1,analysis.flag,changed,changed the result,used
 pipeline-safety-ffs,1,zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 pipeline-safety-ffs,1,meta.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)
 pipeline-safety-ffs,1,file_management.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-116)

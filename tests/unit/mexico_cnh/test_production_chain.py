@@ -9,7 +9,7 @@ from worldenergydata.production.unified.query import ProductionQuery
 from .test_bulk_production import workbook
 
 
-def test_adapter_filters_and_requires_water_for_fdas(tmp_path):
+def test_adapter_filters_and_requires_water_for_fieldecon(tmp_path):
     """February oil=2*1000*29=58000; supplied water is explicitly synthetic."""
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     adapter = SenerProductionAdapter(observed)
@@ -18,9 +18,9 @@ def test_adapter_filters_and_requires_water_for_fdas(tmp_path):
     assert adapter.available_fields() == ["EXAMPLE"]
     assert adapter.date_range() == ("2024-02", "2024-02")
     with pytest.raises(ValueError, match="water"):
-        adapter.fdas_inputs()
+        adapter.fieldecon_inputs()
     water = {("EXAMPLE", 2024, 2): 7.0}
-    bundle = adapter.fdas_inputs(water_bbl=water)
+    bundle = adapter.fieldecon_inputs(water_bbl=water)
     assert bundle.production.iloc[0].MONTHLY_WATER_BBL == 7
     assert bundle.production.iloc[0].MONTHLY_OIL_BBL == 58000
     assert bundle.metadata["sha256"] == observed.sha256
@@ -91,24 +91,24 @@ def test_report_does_not_claim_economics_or_screening(tmp_path):
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     result = run_chain(observed)
     assert result.checks["production"] == "PASS"
-    assert result.checks["fdas_inputs"] == "NOT_EVALUATED"
+    assert result.checks["fieldecon_inputs"] == "NOT_EVALUATED"
     assert result.checks["economics"] == "NOT_EVALUATED"
     assert result.checks["concept_screening"] == "NOT_EVALUATED"
     assert "Revision history" in result.html
     assert observed.sha256 in result.html
     assert "water" in result.html
-    assert result.fdas is None
+    assert result.fieldecon is None
     supplied = run_chain(observed, water_bbl={("EXAMPLE", 2024, 2): 7})
-    assert supplied.checks["fdas_inputs"] == "PASS"
+    assert supplied.checks["fieldecon_inputs"] == "PASS"
     assert supplied.checks["economics"] == "NOT_EVALUATED"
-    assert supplied.fdas.production.iloc[0].MONTHLY_GAS_MCF == 87000
+    assert supplied.fieldecon.production.iloc[0].MONTHLY_GAS_MCF == 87000
 
 
 @pytest.mark.parametrize("water", [-1, float("nan"), float("inf")])
-def test_invalid_water_cannot_qualify_fdas(tmp_path, water):
+def test_invalid_water_cannot_qualify_fieldecon(tmp_path, water):
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     with pytest.raises(ValueError, match="finite"):
-        SenerProductionAdapter(observed).fdas_inputs(
+        SenerProductionAdapter(observed).fieldecon_inputs(
             water_bbl={("EXAMPLE", 2024, 2): water}
         )
 
@@ -147,12 +147,12 @@ def test_ambiguous_field_identity_is_reported_and_can_be_scoped(tmp_path):
     other["basin"] = "Other basin"
     ambiguous = replace(observed, production=pd.concat([observed.production, other]))
     report = run_chain(ambiguous)
-    assert report.checks["fdas_inputs"] == "NOT_EVALUATED"
+    assert report.checks["fieldecon_inputs"] == "NOT_EVALUATED"
     assert "ambiguous" in report.html
     scoped = SenerProductionAdapter(ambiguous, basin="Basin", location="Terrestre")
     assert len(scoped.fetch(ProductionQuery(regions=["mexico"]))) == 1
     assert (
-        scoped.fdas_inputs(water_bbl={("EXAMPLE", 2024, 2): 7}).metadata["basin"]
+        scoped.fieldecon_inputs(water_bbl={("EXAMPLE", 2024, 2): 7}).metadata["basin"]
         == "Basin"
     )
 
@@ -173,7 +173,7 @@ def test_worked_example_runs_and_checks_its_answer(tmp_path):
 def test_boolean_water_is_not_a_measurement(tmp_path):
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     with pytest.raises(ValueError, match="water"):
-        SenerProductionAdapter(observed).fdas_inputs(
+        SenerProductionAdapter(observed).fieldecon_inputs(
             water_bbl={("EXAMPLE", 2024, 2): False}
         )
 
@@ -209,19 +209,19 @@ def test_fetch_preserves_unknown_operator_contributions(tmp_path, liquids_only):
 def test_non_numeric_water_is_rejected(tmp_path, water):
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     with pytest.raises(ValueError, match="water.*numeric"):
-        SenerProductionAdapter(observed).fdas_inputs(
+        SenerProductionAdapter(observed).fieldecon_inputs(
             water_bbl={("EXAMPLE", 2024, 2): water}
         )
 
 
 @pytest.mark.parametrize("water", [-1, float("nan"), "7", None])
-def test_evaluated_fdas_failure_is_reported(tmp_path, water):
+def test_evaluated_fieldecon_failure_is_reported(tmp_path, water):
     from worldenergydata.mexico_cnh.chain import run_chain
 
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
     result = run_chain(observed, water_bbl={("EXAMPLE", 2024, 2): water})
-    assert result.checks["fdas_inputs"] == "FAIL"
-    assert result.fdas is None
+    assert result.checks["fieldecon_inputs"] == "FAIL"
+    assert result.fieldecon is None
     assert "FAIL" in result.html
 
 
@@ -229,4 +229,4 @@ def test_missing_supplied_water_is_a_failed_check(tmp_path):
     from worldenergydata.mexico_cnh.chain import run_chain
 
     observed = load_production_workbook(workbook(tmp_path / "source.xlsx"))
-    assert run_chain(observed, water_bbl={}).checks["fdas_inputs"] == "FAIL"
+    assert run_chain(observed, water_bbl={}).checks["fieldecon_inputs"] == "FAIL"

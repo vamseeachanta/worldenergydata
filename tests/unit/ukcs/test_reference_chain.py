@@ -5,7 +5,7 @@ import math
 import pandas as pd
 import pytest
 
-from worldenergydata.fdas.adapters.contract import FDAS_PRODUCTION_COLUMNS
+from worldenergydata.fieldecon.adapters.contract import FIELDECON_PRODUCTION_COLUMNS
 from worldenergydata.production.unified.adapters.ukcs_adapter import UkcsAdapter
 from worldenergydata.ukcs.production.field_production import UKCSFieldProductionLoader
 from worldenergydata.ukcs.reference_chain import (
@@ -96,7 +96,7 @@ def test_reference_chain_returns_labeled_finite_pre_tax_metrics_and_zero_royalty
     result = run_ukcs_reference_chain(**chain_inputs, oil_price_usd_bbl=75.0)
 
     assert result["economics_label"] == "chain_plumbing_pre_tax"
-    assert list(result["fdas_production"].columns) == list(FDAS_PRODUCTION_COLUMNS)
+    assert list(result["fieldecon_production"].columns) == list(FIELDECON_PRODUCTION_COLUMNS)
     assert result["pre_tax_metrics"]["months"] >= 2
     assert result["pre_tax_metrics"]["royalty_usd"] == pytest.approx(0.0)
     assert result["pre_tax_metrics"]["gross_revenue_usd"] > 0.0
@@ -114,12 +114,12 @@ def test_drilling_cost_includes_months_before_first_oil(chain_inputs):
         "last_period": "1975-10",
         "row_count": 3,
     }
-    # FDAS dry defaults are 0.6 million USD per day and 8 USD/bbl opex.
+    # FieldEcon dry defaults are 0.6 million USD per day and 8 USD/bbl opex.
     drilling = (2 + 1.5) * 600_000
     assert basis["applied_costs_usd"]["drilling_capex"] == pytest.approx(drilling)
-    barrels = result["fdas_production"]["MONTHLY_OIL_BBL"].sum()
+    barrels = result["fieldecon_production"]["MONTHLY_OIL_BBL"].sum()
     # PRO-106: dry fixed OPEX of 10 million USD/year over the producing months.
-    producing = (result["fdas_production"]["MONTHLY_OIL_BBL"] > 0).sum()
+    producing = (result["fieldecon_production"]["MONTHLY_OIL_BBL"] > 0).sum()
     fixed = producing * 10.0e6 / 12.0
     assert basis["applied_costs_usd"]["fixed_opex"] == pytest.approx(fixed)
     assert result["pre_tax_metrics"]["net_cashflow_usd"] == pytest.approx(

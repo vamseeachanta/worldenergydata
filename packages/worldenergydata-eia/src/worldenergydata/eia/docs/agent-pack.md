@@ -253,7 +253,7 @@ The discovery index below records whole-word `eia` and `EIA` matches. Historical
 - [docs/reports/2026-04-26-worldenergydata-scheduler-safe-probe-results.md:L58-L60]
 - [docs/reports/2026-04-27-plan-354-adversarial-review.md:L8-L10]
 - [docs/reports/cli-smoke-report-2026-05-11.md:L15-L17]
-- [docs/research/bsee-fdas-integration-summary.md:L300-L302]
+- [docs/research/bsee-fieldecon-integration-summary.md:L300-L302]
 
 Codenaming follow-up: 1 discovery file with identifying names is omitted from the public reading index; [issue pending (8)](ISSUES_DRAFT.md#draft-8).
 

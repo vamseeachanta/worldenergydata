@@ -1,0 +1,4 @@
+module: fieldecon
+description: Field Development Analysis System - no table held (well_data_enhanced.csv deleted, #2342)
+datasets: []
+binary_stores: []

@@ -18,10 +18,10 @@ Runs only `bounded-safe` and `fixture-only` commands (no network, no credentials
 worldenergydata --help
 worldenergydata version
 worldenergydata info
-worldenergydata fdas --help
-worldenergydata fdas calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
-worldenergydata fdas calculate-all --cashflows "[-5000,1000,1500,2000]"
-worldenergydata fdas classify 5000
+worldenergydata fieldecon --help
+worldenergydata fieldecon calculate-npv --cashflows "[-1000,100,200,300]" --discount-rate 0.10
+worldenergydata fieldecon calculate-all --cashflows "[-5000,1000,1500,2000]"
+worldenergydata fieldecon classify 5000
 worldenergydata lower-tertiary --help
 worldenergydata marine-safety --help
 worldenergydata bsee --help

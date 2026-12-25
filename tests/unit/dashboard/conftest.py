@@ -1,4 +1,4 @@
-"""Dashboard tests run without the BSEE/FDAS data files, so they opt in to
+"""Dashboard tests run without the BSEE/FieldEcon data files, so they opt in to
 the labelled synthetic sample data explicitly. Tests of the strict default
 remove the setting with ``monkeypatch.delenv``."""
 

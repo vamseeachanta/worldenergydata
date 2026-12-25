@@ -36,7 +36,7 @@ Background: the [readiness refresh of 20 Dec 2026](docs/reports/2026-12-20-world
 
 | Module | Region | Key Data Types | Status |
 |--------|--------|---------------|--------|
-| `fdas` | Gulf of Mexico | NPV, MIRR, IRR, cashflow, development systems | stable |
+| `fieldecon` | Gulf of Mexico | NPV, MIRR, IRR, cashflow, development systems | stable |
 
 ## Environment and Metocean Modules
 
@@ -82,7 +82,7 @@ records their test counts and command-line families. `Distribution` is the folde
 | `spain` | Spain CORES production loaders and field-concept normaliser (#763); owns `spain_cores_refresh` | `worldenergydata-spain` |
 | `west_africa` | Nigeria NUPRC production PDFs and EITI payment and production data | `worldenergydata-west_africa` |
 | `kansas_kgs` | Kansas Geological Survey well, pressure and observation ingestion; `kansas-kgs` command | `worldenergydata-kansas_kgs` |
-| `international_sources` | Bounded discovery of other regulators (Argentina, Colombia, Italy); metadata only, not qualified FDAS inputs | `src` |
+| `international_sources` | Bounded discovery of other regulators (Argentina, Colombia, Italy); metadata only, not qualified FieldEcon inputs | `src` |
 | `eia` | EIA API v2 client for weekly petroleum and gas feeds, bulk and monthly energy series; `eia` command. Its relation to `eia_us` is under Command-Line Families | `worldenergydata-eia` |
 | `baker_hughes` | Baker Hughes weekly rig counts from the Excel downloads | `worldenergydata-baker_hughes` |
 | `federal_acreage` | Fixture-first federal lease-position and acreage evidence | `src` |
@@ -129,7 +129,7 @@ records their test counts and command-line families. `Distribution` is the folde
 |--------|---------|--------------|
 | `cli` | The `worldenergydata` command line: entry point and command-family registry | `src` |
 | `citations` | Immutable citation sidecars and fail-closed wiki metadata checks | `worldenergydata-core` |
-| `dashboard` | Plotly Dash application for BSEE and FDAS data; `dashboard` command | `worldenergydata-dashboard` |
+| `dashboard` | Plotly Dash application for BSEE and FieldEcon data; `dashboard` command | `worldenergydata-dashboard` |
 | `workflow_api` | Deterministic workflow API returning the assetutilities result envelope | `src` |
 | `modules` | Compatibility shim for the old `worldenergydata.modules.<name>` imports; emits a deprecation warning | `src` |
 
@@ -234,7 +234,7 @@ from worldenergydata.safety_analysis import SafetyDataLoader, RiskScorer
 
 ### Run field economics
 ```python
-from worldenergydata.fdas import calculate_npv, calculate_all_metrics
+from worldenergydata.fieldecon import calculate_npv, calculate_all_metrics
 results = calculate_all_metrics(cashflows, discount_rate=0.10)
 ```
 

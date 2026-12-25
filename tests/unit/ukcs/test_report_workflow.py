@@ -318,7 +318,7 @@ def test_cashflow_defaults_and_window_are_reconcilable(
     assert costs["variable_opex"] == pytest.approx(
         sum(row["oil_bbl"] for row in facts["production_history"]) * rate
     )
-    # Two days at the FDAS dry or subsea15 rate of 0.6 or 0.8 million USD/day.
+    # Two days at the FieldEcon dry or subsea15 rate of 0.6 or 0.8 million USD/day.
     assert costs["drilling_capex"] == pytest.approx(drilling)
     # PRO-106: fixed OPEX (dry 10, subsea15 25 million USD/year) runs over the
     # two producing months; SURF is omitted without a well count and noted.

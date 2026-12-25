@@ -28,7 +28,7 @@ No published number changes. None of the three becomes a required dependency.
   `pipeline_safety` handle the other incident sources.
 - `packages/worldenergydata-eia` and `eia_us`: our own EIA API v2 client (`client.py`, paging and retry),
   bulk files and weekly series ingestion.
-- `packages/worldenergydata-cost`, `economics`, `fdas`: cost observations, NPV, IRR and MIRR, field economics.
+- `packages/worldenergydata-cost`, `economics`, `fieldecon`: cost observations, NPV, IRR and MIRR, field economics.
 - `packages/worldenergydata-production`: a unified production store, Arps decline forecasting and a SODIR adapter.
 - `packages/worldenergydata-lng_terminals`, `subsea`, `vessel_fleet`: LNG and offshore asset tables (Parquet through pyarrow).
 - Tracked public data: `data/modules/bsee/current/wells/well_data.csv` (57,533 rows) and curated cost and HSE CSVs.

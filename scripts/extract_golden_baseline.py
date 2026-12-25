@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ABOUTME: Extracts golden baseline numbers from FDAS's V30 financial_project_summary.xlsx
+ABOUTME: Extracts golden baseline numbers from FieldEcon's V30 financial_project_summary.xlsx
 ABOUTME: Outputs structured YAML for use in repeatability tests (WRK-009)
 """
 from __future__ import annotations

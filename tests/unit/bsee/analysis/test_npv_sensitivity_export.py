@@ -56,7 +56,7 @@ def test_csv_matches_independent_monthly_reference_and_preserves_inputs(
     assert len(rows) == 3
     assert [float(row["discount_rate_annual"]) for row in rows] == [0.05, 0.10, 0.15]
     for row, rate in zip(rows, [0.05, 0.10, 0.15]):
-        # Immediate CAPEX and end-of-month receipts, derived without FDAS.
+        # Immediate CAPEX and end-of-month receipts, derived without FieldEcon.
         monthly_rate = (1 + rate) ** (1 / 12) - 1
         expected = -1000 + 800 / (1 + monthly_rate) + 2600 / (1 + monthly_rate) ** 2
         assert float(row["npv"]) == pytest.approx(expected, rel=1e-10, abs=1e-8)

@@ -363,7 +363,7 @@ class NorwayNPVCalculator:
         taxes["corporate_tax"] = taxable_income * self.params.corporate_tax_rate
 
         # Special petroleum tax. PRO-106: the source recorded in this
-        # repository (fdas/fiscal/decks/norway.yml, norskpetroleum.no
+        # repository (fieldecon/fiscal/decks/norway.yml, norskpetroleum.no
         # petroleum-tax page, deck effective 2026-07-03) gives a 78 % marginal
         # regime of 22 % CIT + 56 % special tax. Applying 56 % to income after
         # CIT gave 65.68 %, so the 56 % now applies to the same base. The tax

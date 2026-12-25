@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 LOG = ROOT / "config/analysis/lower_tertiary/v50_assumptions_change_log.html"
-EVIDENCE = ROOT / "reports/lower_tertiary/fdas_revision_comparison.md"
+EVIDENCE = ROOT / "reports/lower_tertiary/fieldecon_revision_comparison.md"
 
 
 class CostTableParser(HTMLParser):

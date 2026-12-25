@@ -14,7 +14,7 @@ bounded Argentina discovery, Colombia monthly samples and remaining access limit
 
 [International country materialization matrix](country-materialization.html) (provisional,
 #918) shows, for 14 countries, the evidence for source discovery, raw materialization,
-normalized production and wells, scheduler job, FDAS chain, report and rights. It is generated
+normalized production and wells, scheduler job, FieldEcon chain, report and rights. It is generated
 from [`country-materialization.json`](country-materialization.json) by
 `python scripts/audit/build_country_materialization.py`.
 

@@ -9,9 +9,9 @@ from worldenergydata.bsee.analysis.financial.cash_flow_calculator import (
 )
 from worldenergydata.economics.dcf import CashFlowSchedule
 from worldenergydata.economics.dcf import calculate_npv as schedule_npv
-from worldenergydata.fdas.core.financial import calculate_npv as fdas_npv
-from worldenergydata.fdas.core.financial import calculate_trimmed_npv
-from worldenergydata.fdas.data.production import ProductionForecaster
+from worldenergydata.fieldecon.core.financial import calculate_npv as fieldecon_npv
+from worldenergydata.fieldecon.core.financial import calculate_trimmed_npv
+from worldenergydata.fieldecon.data.production import ProductionForecaster
 from worldenergydata.production.forecast import ArpsDeclineCurve
 
 
@@ -32,7 +32,7 @@ def test_npv_adapters_keep_time_zero():
     result = schedule_npv(schedule, 0.1)
     assert result.npv == pytest.approx(10)
     np.testing.assert_allclose(result.discounted_cash_flows, [-100, 110])
-    assert fdas_npv(flows, 0.1, period="annual") == pytest.approx(10)
+    assert fieldecon_npv(flows, 0.1, period="annual") == pytest.approx(10)
     assert bsee_npv(flows, 0.1) == pytest.approx(10)
     assert EconomicMetricsCalculator().calculate_npv(flows, 0.1) == pytest.approx(10)
     assert WellMetrics.calculate_npv(flows.tolist(), 0.1) == pytest.approx(10)
@@ -59,21 +59,21 @@ def test_field_npv_keeps_capex_in_first_period():
 def test_monthly_conversion_and_trimming():
     """Hand calculation: annual r=.1 and 12 monthly periods discount 121 to 110.
 
-    Twelve months per year is the calendar convention of the FDAS adapter.
+    Twelve months per year is the calendar convention of the FieldEcon adapter.
     Leading zeros remain periods: [0,-100,121] at r=.1 gives 10/1.1.
     Explicit trimming instead gives 10 at its re-based time zero.
     Equation: NumPy Financial 1.0.0 (2019), npv Notes.
     """
     flows = np.zeros(13)
     flows[0], flows[12] = -100, 121
-    assert fdas_npv(flows, 0.1) == pytest.approx(10)
+    assert fieldecon_npv(flows, 0.1) == pytest.approx(10)
     padded = np.array([0, -100, 121, 0])
-    assert fdas_npv(padded, 0.1, "annual") == pytest.approx(10 / 1.1)
+    assert fieldecon_npv(padded, 0.1, "annual") == pytest.approx(10 / 1.1)
     assert calculate_trimmed_npv(padded, 0.1, "annual") == pytest.approx(10)
 
 
 @pytest.mark.parametrize("effective_decline,answer", [(0, 100), (0.75, 25), (1, 0)])
-def test_fdas_effective_annual_decline(effective_decline, answer):
+def test_fieldecon_effective_annual_decline(effective_decline, answer):
     """Hand calculation at one year: 100*(1-effective decline).
 
     Manual section 2.1.1 at one year (accessed 2026-10-19), D=-ln(1-d).
@@ -86,7 +86,7 @@ def test_fdas_effective_annual_decline(effective_decline, answer):
     assert rates[12] == pytest.approx(answer)
 
 
-def test_fdas_nominal_hyperbolic_decline():
+def test_fieldecon_nominal_hyperbolic_decline():
     """At one year qi=100,D=1,b=.5: 100/(1+.5)**2=100/2.25.
 
     For b=0,D=ln(4), q=100/4=25. Manual sections 2.1.1–2.1.2.

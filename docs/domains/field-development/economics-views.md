@@ -5,13 +5,13 @@ questions and their numbers must not be compared.
 
 | | Field benchmark | Country reference chains |
 |---|---|---|
-| Code | `production/unified/benchmark_report.py` with `cross_basin.fiscal_sensitivity` | `<country>/reference_chain.py` (Brazil, Canada, Norway, Spain, UK; Australia is a no-production placeholder) through the FDAS `CashflowEngine` |
+| Code | `production/unified/benchmark_report.py` with `cross_basin.fiscal_sensitivity` | `<country>/reference_chain.py` (Brazil, Canada, Norway, Spain, UK; Australia is a no-production placeholder) through the FieldEcon `CashflowEngine` |
 | Label | `historical_post_tax_discounted_no_capex` (`meta.economics_label` in `reports/field_benchmark/_facts.json`) | `chain_plumbing_pre_tax` (`economics_label` in each chain's result) |
 | Tax | Post-tax, simplified per-country fiscal approximations | Pre-tax |
 | Discounting | Monthly at the fixed 10 % rate | Undiscounted totals |
 | Period | Historical production only | Production the loader returns |
-| Capex | Excluded | FDAS cost model |
-| Purpose | Rank regions on a common historical cash-flow proxy | Prove the loader → FDAS chain for each country |
+| Capex | Excluded | FieldEcon cost model |
+| Purpose | Rank regions on a common historical cash-flow proxy | Prove the loader → FieldEcon chain for each country |
 
 Decision (22 Dec 2026): keep both, labelled; do not re-point the benchmark at
 the chains. The chains return different keys per country, and the benchmark

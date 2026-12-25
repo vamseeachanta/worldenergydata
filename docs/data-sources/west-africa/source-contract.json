@@ -650,8 +650,8 @@
     ]
   },
   "integration": {
-    "governed_by": "docs/modules/fdas/country-adapter-checklist.md (#713, #715)",
-    "fdas_entry_requires": [
+    "governed_by": "docs/modules/fieldecon/country-adapter-checklist.md (#713, #715)",
+    "fieldecon_entry_requires": [
       "verified_monthly_field_production",
       "field_metadata",
       "rights_established"
@@ -667,11 +667,11 @@
     "sequence": [
       "1. Confirm client routes, parser units, current releases and reuse terms before scheduling.",
       "2. One bounded capture per source whose rights are established, recorded in the manifest",
-      "3. A field-level production source, if one exists; without it the FDAS chain stops at step 2",
+      "3. A field-level production source, if one exists; without it the FieldEcon chain stops at step 2",
       "4. Checklist steps (a) to (f): production adapter, FieldMetaMapping, transform check, refresh job, source-refresh contract, conformance fixture",
       "5. PSC terms from a cited contract or statute, with clause references, before any economics result"
     ],
-    "production_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"
+    "production_contract": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/adapters/contract.py"
   },
   "answers": {
     "field_level_production": "No verified field-month production in the reviewed publications.",

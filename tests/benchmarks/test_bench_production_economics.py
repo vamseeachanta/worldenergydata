@@ -55,7 +55,7 @@ TOPICS = {
     "decline-": 10,
     "eur-": 8,
     "fit-": 3,
-    "fdas-": 3,
+    "fieldecon-": 3,
     "eia-": 2,
     "mhyp-": 3,
     "units-": 12,

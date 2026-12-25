@@ -56,7 +56,7 @@ def test_complete_report_retains_concession_status_and_provenance(bom):
     assert result["mineral_categories"] == ["GAS", "OLIO"]
     assert result["granularity"] == "concession"
     assert result["decision"] == "REVIEW_MAPPING"
-    assert result["fdas_production"] == "REQUIRES_MAPPING"
+    assert result["fieldecon_production"] == "REQUIRES_MAPPING"
     assert result["numeric_interpretation"] == "NOT_EVALUATED"
     assert result["duplicates"] == []
     assert json.loads(json.dumps(result)) == result

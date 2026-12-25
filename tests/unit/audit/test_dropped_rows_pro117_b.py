@@ -22,7 +22,7 @@ DATED = "SerialRegRawData/mv_serreg_lease_owner_remarks.txt"
 PRESENT = "LeaseOwnerRawData/mv_lease_owners_main.txt"
 
 
-# -- fdas production processor -------------------------------------------------
+# -- fieldecon production processor -------------------------------------------------
 
 
 def _production(**overrides):
@@ -38,7 +38,7 @@ def _production(**overrides):
 
 def test_production_processor_text_volume_fix():
     """Before: "1,234" + "5" summed to the string "1,2345", not 1,239 bbl."""
-    from worldenergydata.fdas.data.production import (
+    from worldenergydata.fieldecon.data.production import (
         ProductionProcessingError,
         ProductionProcessor,
     )
@@ -50,7 +50,7 @@ def test_production_processor_text_volume_fix():
 
 def test_production_processor_plain_text_numbers_are_kept():
     """Numbers stored as text without a separator keep their values."""
-    from worldenergydata.fdas.data.production import ProductionProcessor
+    from worldenergydata.fieldecon.data.production import ProductionProcessor
 
     df = _production(OIL_VOLUME=["1000", "1200", "800"])
     monthly = ProductionProcessor(df).aggregate_monthly()
@@ -60,7 +60,7 @@ def test_production_processor_plain_text_numbers_are_kept():
 
 def test_production_processor_missing_key_fix():
     """Before: the W2 row (800 of 3,000 bbl, 26.7 %) left every grouped total."""
-    from worldenergydata.fdas.data.production import (
+    from worldenergydata.fieldecon.data.production import (
         ProductionProcessingError,
         ProductionProcessor,
     )
@@ -78,7 +78,7 @@ def test_production_processor_missing_key_fix():
 
 def test_production_processor_blank_date_fix():
     """Before: a blank PROD_DATE row (1,200 of 3,000 bbl) left the monthly total."""
-    from worldenergydata.fdas.data.production import (
+    from worldenergydata.fieldecon.data.production import (
         ProductionProcessingError,
         ProductionProcessor,
     )
@@ -89,7 +89,7 @@ def test_production_processor_blank_date_fix():
 
 
 def test_production_processor_unreadable_date_names_the_column():
-    from worldenergydata.fdas.data.production import (
+    from worldenergydata.fieldecon.data.production import (
         ProductionProcessingError,
         ProductionProcessor,
     )
@@ -101,7 +101,7 @@ def test_production_processor_unreadable_date_names_the_column():
 
 def test_production_processor_boundary_leap_day_and_month_end():
     """Leap day and month end fall in their own month; nothing is dropped."""
-    from worldenergydata.fdas.data.production import ProductionProcessor
+    from worldenergydata.fieldecon.data.production import ProductionProcessor
 
     df = _production(
         API_WELL_NUMBER=["W1", "W1", "W1"],
@@ -112,12 +112,12 @@ def test_production_processor_boundary_leap_day_and_month_end():
     assert [str(p) for p in monthly["YEAR_MONTH"]] == ["2024-01", "2024-02"]
 
 
-# -- fdas BSEE production adapter ----------------------------------------------
+# -- fieldecon BSEE production adapter ----------------------------------------------
 
 
 def test_production_adapter_unmapped_lease_fix(tmp_path):
     """Before: an unmapped lease (DEV_NAME None) lost 800 of 3,000 bbl (26.7 %)."""
-    from worldenergydata.fdas.adapters.bsee_adapter import (
+    from worldenergydata.fieldecon.adapters.bsee_adapter import (
         AdapterError,
         LeaseMapping,
         ProductionAdapter,
@@ -141,7 +141,7 @@ def test_production_adapter_unmapped_lease_fix(tmp_path):
 
 def test_production_adapter_quoted_thousands_fix(tmp_path):
     """Before: "1,234" read as text and the monthly sum became "1,2345"."""
-    from worldenergydata.fdas.adapters.bsee_adapter import (
+    from worldenergydata.fieldecon.adapters.bsee_adapter import (
         AdapterError,
         ProductionAdapter,
     )
@@ -159,7 +159,7 @@ def test_production_adapter_quoted_thousands_fix(tmp_path):
         adapter.aggregate_monthly(by="LEASE_NUMBER")
 
 
-# -- fdas unified-to-FDAS contract ---------------------------------------------
+# -- fieldecon unified-to-FieldEcon contract ---------------------------------------------
 
 
 def _unified(oil):
@@ -178,28 +178,28 @@ def _unified(oil):
 
 def test_contract_thousands_separator_fix():
     """Before: "1,234" became NaN, so 1,234 of 1,239 bbl (99.6 %) left the total."""
-    from worldenergydata.fdas.adapters.contract import (
-        FdasContractError,
-        to_fdas_production,
+    from worldenergydata.fieldecon.adapters.contract import (
+        FieldEconContractError,
+        to_fieldecon_production,
     )
 
-    with pytest.raises(FdasContractError, match=r"oil_bbl.*'1,234'"):
-        to_fdas_production(_unified(["1,234", "5"]))
+    with pytest.raises(FieldEconContractError, match=r"oil_bbl.*'1,234'"):
+        to_fieldecon_production(_unified(["1,234", "5"]))
 
 
 def test_contract_blank_volume_stays_absent():
-    from worldenergydata.fdas.adapters.contract import to_fdas_production
+    from worldenergydata.fieldecon.adapters.contract import to_fieldecon_production
 
-    out = to_fdas_production(_unified([None, 5.0]))
+    out = to_fieldecon_production(_unified([None, 5.0]))
     assert out["MONTHLY_OIL_BBL"].isna().tolist() == [True, False]
 
 
-# -- fdas cash flow --------------------------------------------------------------
+# -- fieldecon cash flow --------------------------------------------------------------
 
 
 def _engine():
-    from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-    from worldenergydata.fdas.core.config import AssumptionsManager
+    from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+    from worldenergydata.fieldecon.core.config import AssumptionsManager
 
     return CashflowEngine(AssumptionsManager(), "subsea15")
 
@@ -209,7 +209,7 @@ def test_cashflow_duplicate_month_fix():
 
     1,000 of 1,500 bbl (66.7 %) and 70,000 of 105,000 USD revenue were lost.
     """
-    from worldenergydata.fdas.analysis.cashflow import CashflowError
+    from worldenergydata.fieldecon.analysis.cashflow import CashflowError
 
     production = pd.DataFrame(
         {"YEAR_MONTH": ["2025-01", "2025-01"], "MONTHLY_OIL_BBL": [1000.0, 500.0]}

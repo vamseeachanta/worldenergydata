@@ -28,7 +28,7 @@ members = [
     "worldenergydata-economics",
     "worldenergydata-eia",
     "worldenergydata-eia-us",
-    "worldenergydata-fdas",
+    "worldenergydata-fieldecon",
     "worldenergydata-kansas-kgs",
     "worldenergydata-landman",
     "worldenergydata-lng-terminals",
@@ -9992,7 +9992,7 @@ dependencies = [
     { name = "worldenergydata-economics" },
     { name = "worldenergydata-eia" },
     { name = "worldenergydata-eia-us" },
-    { name = "worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon" },
     { name = "worldenergydata-kansas-kgs" },
     { name = "worldenergydata-landman" },
     { name = "worldenergydata-lng-terminals" },
@@ -10209,7 +10209,7 @@ requires-dist = [
     { name = "worldenergydata-economics", editable = "packages/worldenergydata-economics" },
     { name = "worldenergydata-eia", editable = "packages/worldenergydata-eia" },
     { name = "worldenergydata-eia-us", editable = "packages/worldenergydata-eia_us" },
-    { name = "worldenergydata-fdas", editable = "packages/worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon", editable = "packages/worldenergydata-fieldecon" },
     { name = "worldenergydata-kansas-kgs", editable = "packages/worldenergydata-kansas_kgs" },
     { name = "worldenergydata-landman", editable = "packages/worldenergydata-landman" },
     { name = "worldenergydata-lng-terminals", editable = "packages/worldenergydata-lng_terminals" },
@@ -10343,7 +10343,7 @@ dependencies = [
     { name = "sqlalchemy", version = "2.0.58", source = { registry = "https://pypi.org/simple" }, extra = ["asyncio"], marker = "python_full_version < '3.11'" },
     { name = "sqlalchemy", version = "2.1.9", source = { registry = "https://pypi.org/simple" }, extra = ["asyncio"], marker = "python_full_version >= '3.11'" },
     { name = "worldenergydata-core" },
-    { name = "worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon" },
     { name = "worldenergydata-metocean" },
     { name = "worldenergydata-reporting" },
     { name = "worldenergydata-sodir" },
@@ -10384,7 +10384,7 @@ requires-dist = [
     { name = "seaborn", specifier = ">=0.13.0,<1.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.49,<3.0" },
     { name = "worldenergydata-core", editable = "packages/worldenergydata-core" },
-    { name = "worldenergydata-fdas", editable = "packages/worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon", editable = "packages/worldenergydata-fieldecon" },
     { name = "worldenergydata-metocean", editable = "packages/worldenergydata-metocean" },
     { name = "worldenergydata-reporting", editable = "packages/worldenergydata-reporting" },
     { name = "worldenergydata-sodir", editable = "packages/worldenergydata-sodir" },
@@ -10593,9 +10593,9 @@ requires-dist = [
 ]
 
 [[package]]
-name = "worldenergydata-fdas"
+name = "worldenergydata-fieldecon"
 version = "0.1.0"
-source = { editable = "packages/worldenergydata-fdas" }
+source = { editable = "packages/worldenergydata-fieldecon" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -10803,7 +10803,7 @@ dependencies = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "worldenergydata-core" },
-    { name = "worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon" },
     { name = "worldenergydata-production" },
 ]
 
@@ -10812,7 +10812,7 @@ requires-dist = [
     { name = "openpyxl", specifier = ">=3.1.0,<4.0" },
     { name = "pandas", specifier = ">=2.3.3,<3.0" },
     { name = "worldenergydata-core", editable = "packages/worldenergydata-core" },
-    { name = "worldenergydata-fdas", editable = "packages/worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon", editable = "packages/worldenergydata-fieldecon" },
     { name = "worldenergydata-production", editable = "packages/worldenergydata-production" },
 ]
 
@@ -11027,7 +11027,7 @@ dependencies = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "worldenergydata-core" },
-    { name = "worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon" },
     { name = "worldenergydata-production" },
 ]
 
@@ -11036,7 +11036,7 @@ requires-dist = [
     { name = "openpyxl", specifier = ">=3.1.0,<4.0" },
     { name = "pandas", specifier = ">=2.3.3,<3.0" },
     { name = "worldenergydata-core", editable = "packages/worldenergydata-core" },
-    { name = "worldenergydata-fdas", editable = "packages/worldenergydata-fdas" },
+    { name = "worldenergydata-fieldecon", editable = "packages/worldenergydata-fieldecon" },
     { name = "worldenergydata-production", editable = "packages/worldenergydata-production" },
 ]
 

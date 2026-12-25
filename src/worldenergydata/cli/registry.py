@@ -24,8 +24,8 @@ COMMAND_FAMILIES: dict[str, CommandFamily] = {
     ),
     "dashboard": CommandFamily(
         module="worldenergydata.cli.commands.dashboard",
-        help="Launch the Plotly Dash BSEE/FDAS web dashboard",
-        info_desc="Plotly Dash BSEE/FDAS web dashboard (server)",
+        help="Launch the Plotly Dash BSEE/FieldEcon web dashboard",
+        info_desc="Plotly Dash BSEE/FieldEcon web dashboard (server)",
         key_commands="launch",
     ),
     "eia": CommandFamily(
@@ -40,8 +40,8 @@ COMMAND_FAMILIES: dict[str, CommandFamily] = {
         info_desc="Marine safety incident data",
         key_commands="scrape, stats, export, db",
     ),
-    "fdas": CommandFamily(
-        module="worldenergydata.cli.commands.fdas",
+    "fieldecon": CommandFamily(
+        module="worldenergydata.cli.commands.fieldecon",
         help="Field Development Analysis System",
         info_desc="Field Development Analysis System",
         key_commands="calculate-npv, calculate-mirr, analyze",
@@ -165,7 +165,7 @@ INFO_ROW_ORDER: tuple[str, ...] = (
     "dashboard",
     "eia",
     "marine-safety",
-    "fdas",
+    "fieldecon",
     "hse",
     "lower-tertiary",
     "forecast",

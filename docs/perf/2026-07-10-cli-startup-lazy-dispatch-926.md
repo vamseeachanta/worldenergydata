@@ -132,7 +132,7 @@ Table 2. Largest self-time contributors in each captured import-time profile.
 
 `tests/unit/cli/test_lazy_dispatch.py` uses isolated Python subprocesses and
 forbids network connection and name-resolution attempts. Bare import, root help,
-Landman help and FDAS help load none of:
+Landman help and FieldEcon help load none of:
 
 - `pandas`, `numpy`, `pydantic`;
 - `worldenergydata.common`, `worldenergydata.safety_analysis`;
@@ -142,7 +142,7 @@ Each family probe additionally requires its selected command module and rejects
 all other command-family modules. Bare import and root help load no families.
 No unit assertion depends on wall-clock performance. The smoke checks in
 `tests/unit/cli/test_cli_smoke.py` run the console script installed beside the
-running interpreter, including Landman and FDAS help, and fail when it is
+running interpreter, including Landman and FieldEcon help, and fail when it is
 missing. They run in the PR gate since 18 Dec 2026; their 60-second limit only
 guards against a hang. The selected-family import checks described above are in
 `tests/unit/cli/test_lazy_dispatch.py`.

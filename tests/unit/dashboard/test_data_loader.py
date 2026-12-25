@@ -5,7 +5,7 @@ TDD: Tests written BEFORE implementation.
 Covers:
   - BSEE production data loading
   - BSEE platform/well location data loading
-  - FDAS incident data loading
+  - FieldEcon incident data loading
   - Sample/fallback data generation when real data absent
 """
 
@@ -125,7 +125,7 @@ class TestLoadPlatformData:
 
 
 # ---------------------------------------------------------------------------
-# FDAS incident data tests
+# FieldEcon incident data tests
 # ---------------------------------------------------------------------------
 
 
@@ -211,7 +211,7 @@ class TestNoSilentSyntheticFallback:
         from worldenergydata.dashboard import data_loader
 
         monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
-        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path = tmp_path / "modules" / "fieldecon" / "incidents.csv"
         path.parent.mkdir(parents=True)
         path.write_text("NO_DATE_COLUMN\n1\n", encoding="utf-8")
         with pytest.raises(DataSourceNotConfiguredError, match="failed to read"):
@@ -237,7 +237,7 @@ class TestNoSilentSyntheticFallback:
         from worldenergydata.dashboard import data_loader
 
         monkeypatch.delenv(data_loader.SYNTHETIC_ENV_VAR, raising=False)
-        path = tmp_path / "modules" / "fdas" / "incidents.csv"
+        path = tmp_path / "modules" / "fieldecon" / "incidents.csv"
         path.parent.mkdir(parents=True)
         path.write_text(
             "INCIDENT_DATE,INCIDENT_TYPE,SEVERITY,AREA_NAME\n"

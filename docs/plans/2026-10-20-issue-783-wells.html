@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Country wells input plan</title>
 <main><h1>Country wells input plan</h1>
-<p>The implementation will supply per-well inputs for FDAS without inferring
+<p>The implementation will supply per-well inputs for FieldEcon without inferring
 active drilling days from milestone dates.</p>
 <h2>Revision history</h2>
 <table><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr>
@@ -20,7 +20,7 @@ dates, unknown units, duplicate records, truncated exports, interval overlap,
 leap days, year boundaries, missing coverage and nonzero drilling CAPEX.</p>
 <h2>Basis</h2>
 <p>DataVic WFS DescribeFeatureType (observed 2026-10-20) will govern source field
-names. The existing FDAS CashflowEngine.calculate_drilling_capex method will
+names. The existing FieldEcon CashflowEngine.calculate_drilling_capex method will
 govern multiplication of activity days by a caller-supplied daily rate.
 Expected allocations will follow independent calendar counts in test docstrings.
 No default duration, rate or engineering acceptance limit will be introduced.</p>
@@ -28,6 +28,6 @@ No default duration, rate or engineering acceptance limit will be introduced.</p
 <p>The design will guard against treating rig release as a drilling endpoint,
 assigning fields by name similarity, assuming water-depth units, double counting
 overlapping intervals, and admitting partial coverage to cashflow. It will avoid
-an FDAS dependency on BSEE or Australia. Cross-provider review will remain pending
+an FieldEcon dependency on BSEE or Australia. Cross-provider review will remain pending
 for the draft pull request because this execution will not call other models.</p>
 </main></html>

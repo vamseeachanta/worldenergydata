@@ -304,7 +304,7 @@ temporary_exceptions:
       - reports/field_development/portfolio/tobago.html
       - reports/field_development/showcase/index.html
       - reports/gtm/2026-05-04-bsee-field-analysis-comprehensive.html
-      - reports/gtm/2026-05-04-fdas-field-development-economics.html
+      - reports/gtm/2026-05-04-fieldecon-field-development-economics.html
       - reports/gtm/2026-05-04-gtm-production-decline-forecast.html
       - reports/gtm/decommissioning-market-outlook-2026-07-05.html
       - reports/gtm/decommissioning-market-outlook-2026-07-05.json
@@ -399,7 +399,7 @@ temporary_exceptions:
       - reports/modules/marketing/VALIDATION_REPORT.md
       - reports/modules/marketing/marketing_brochure_bsee_data_integration.md
       - reports/modules/marketing/marketing_brochure_economic_evaluation_npv_analysis.md
-      - reports/modules/marketing/marketing_brochure_fdas_field_data_analysis_system.md
+      - reports/modules/marketing/marketing_brochure_fieldecon_field_data_analysis_system.md
       - reports/modules/marketing/marketing_brochure_field-specific_analysis.md
       - reports/modules/marketing/marketing_brochure_marine_safety_incident_analysis.md
       - reports/modules/marketing/marketing_brochure_web_scraping_infrastructure.md
@@ -439,7 +439,7 @@ temporary_exceptions:
       - reports/lower_tertiary/data/julia_granular_economics.json
       - reports/lower_tertiary/data/julia_wells.json
       - reports/lower_tertiary/data/lt_war_dc_days.csv
-      - reports/lower_tertiary/data/fdas_rig_days_qa.csv
+      - reports/lower_tertiary/data/fieldecon_rig_days_qa.csv
       # BSEE WAR activity-code definitions page (#1065)
       - reports/lower_tertiary/war-activity-codes.html
       - reports/lower_tertiary/data/war_activity_code_frequency.csv

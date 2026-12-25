@@ -105,7 +105,7 @@
 ## Related Files
 
 - **Interactive Report:** `reports/lower_tertiary_field_summary.html`
-- **Production Data:** `results/fdas_production/e_production_by_development_*.csv`
+- **Production Data:** `results/fieldecon_production/e_production_by_development_*.csv`
 - **Field Configs:** `config/analysis/lower_tertiary/fields/`
 - **Lease Mapping:** `config/analysis/lower_tertiary/lease_mapping_fdas.yml`
 - **Economic Params:** `config/analysis/lower_tertiary/economic_assumptions.yml`

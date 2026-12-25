@@ -49,7 +49,7 @@ is applied. Gas equivalent does not establish saleable gas, calorific value or
 condensate volume. This output is not yet an input to `CanadaAdapter`, which
 requires canonical sales-gas and liquid volumes. Revenue evaluation remains
 `NOT_EVALUATED` pending an explicit sales-volume basis, currency-consistent
-prices and applicable fiscal terms. Existing FDAS gas-revenue support can be
+prices and applicable fiscal terms. Existing FieldEcon gas-revenue support can be
 used once those inputs are established.
 
 [CNSOER Website Terms of Use](https://cnsoer.ca/website-terms-of-use)

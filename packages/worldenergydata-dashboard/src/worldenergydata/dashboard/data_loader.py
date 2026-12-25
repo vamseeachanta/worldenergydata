@@ -1,5 +1,5 @@
 """
-Dashboard data loader — BSEE production, platform, and FDAS incident data.
+Dashboard data loader — BSEE production, platform, and FieldEcon incident data.
 
 Each public function returns a pandas DataFrame with a guaranteed schema.
 When a real data file is absent or unreadable the loader raises
@@ -219,9 +219,9 @@ def load_incident_data(
     allow_synthetic: Optional[bool] = None,
 ) -> pd.DataFrame:
     """
-    Load FDAS incident severity data.
+    Load FieldEcon incident severity data.
 
-    Attempts to read from <data_dir>/modules/fdas/incidents.csv.
+    Attempts to read from <data_dir>/modules/fieldecon/incidents.csv.
     Raises DataSourceNotConfiguredError when the file is missing or unreadable,
     unless synthetic data is explicitly allowed (see `allow_synthetic`).
 
@@ -236,7 +236,7 @@ def load_incident_data(
           SEVERITY, AREA_NAME, OPERATOR, DESCRIPTION
     """
     root = _data_root(data_dir)
-    csv_path = root / "modules" / "fdas" / "incidents.csv"
+    csv_path = root / "modules" / "fieldecon" / "incidents.csv"
 
     return _load_or_sample(
         "dashboard.incidents",
@@ -401,7 +401,7 @@ def _sample_platform_data(n_records: int = 60) -> pd.DataFrame:
 
 def _sample_incident_data(n_records: int = 150) -> pd.DataFrame:
     """
-    Generate synthetic FDAS incident data for heatmap visualisation.
+    Generate synthetic FieldEcon incident data for heatmap visualisation.
 
     Args:
         n_records: Number of rows to generate.

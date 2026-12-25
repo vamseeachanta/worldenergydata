@@ -979,7 +979,7 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/fdas/adapters/test_registration_checklist.py",
+            "path": "tests/unit/fieldecon/adapters/test_registration_checklist.py",
             "classification": "test_consumer"
           },
           {
@@ -1344,7 +1344,7 @@
             "classification": "in_package"
           },
           {
-            "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
+            "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/data/production.py",
             "classification": "reviewed_overlap",
             "symbols": [
               "<module>",
@@ -1408,7 +1408,7 @@
             ]
           },
           {
-            "path": "scripts/gtm/generate_fdas_gtm_report.py",
+            "path": "scripts/gtm/generate_fieldecon_gtm_report.py",
             "classification": "caller",
             "symbols": [
               "<module>",
@@ -1469,7 +1469,7 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/fdas/data/test_production.py",
+            "path": "tests/unit/fieldecon/data/test_production.py",
             "classification": "test_consumer"
           },
           {
@@ -1666,7 +1666,7 @@
             "classification": "test_consumer"
           },
           {
-            "path": "tests/unit/fdas/fiscal/test_deck_parity.py",
+            "path": "tests/unit/fieldecon/fiscal/test_deck_parity.py",
             "classification": "test_consumer"
           }
         ],
@@ -2075,7 +2075,7 @@
     },
     {
       "family": "decline",
-      "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/data/production.py",
+      "path": "packages/worldenergydata-fieldecon/src/worldenergydata/fieldecon/data/production.py",
       "symbol": "ProductionForecaster.hyperbolic_decline",
       "relation": "delegates",
       "basis": "Converts month indices to years and calls the shared rate.",

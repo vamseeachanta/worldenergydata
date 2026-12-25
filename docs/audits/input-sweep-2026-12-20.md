@@ -32,8 +32,8 @@ It does not establish that the DataFrame aggregations are free of the same defec
 | `economics.field_valuation.economic_life` | A NaN year ended the economic life early | Refused |
 | `economics.field_valuation.modified_hyperbolic_rate` | b < 0 returned a rate of 0.0; a NaN terminal decline was ignored | Refused |
 | `economics.field_valuation.tax_deductions` | amortisation_years < 1 deducted nothing of the capitalised part | Refused, as is an expensed fraction outside 0 to 1 |
-| `fdas.core.financial` NPV, trimmed NPV, MIRR, payback | Trimming dropped a NaN month at either end like a zero month | `FinancialCalculationError` names the entry |
-| `fdas.core.financial.validate_cashflow_stream` | A NaN entry was not counted | Counted as an entry and reported in `missing_count` |
+| `fieldecon.core.financial` NPV, trimmed NPV, MIRR, payback | Trimming dropped a NaN month at either end like a zero month | `FinancialCalculationError` names the entry |
+| `fieldecon.core.financial.validate_cashflow_stream` | A NaN entry was not counted | Counted as an entry and reported in `missing_count` |
 | `brazil_anp` PSA government take and `PSARegime` | `max(0.0, NaN)` reported zero profit oil | Refused, as are negative amounts and a share outside 0 to 1 |
 | `marine_safety.importers.imo_parser.calculate_severity` | A NaN fatality count gave severity 1 or 2 | Refused; the importer already logs and skips that record |
 | `common.decline.hyperbolic_rate` | b < 0 returned a rate of 0.0 | Refused |
@@ -41,6 +41,6 @@ It does not establish that the DataFrame aggregations are free of the same defec
 
 Harmless rows carry their reason: signed cash-flow amounts, period labels the calculation does not read, negative prices and rates that are valid scenario inputs, and a missing water depth that is already counted as unknown.
 
-PRO-86 also tested a missing value in one row of a small table. The fdas production processor and BSEE adapter summed a NaN volume as zero, and a six-month probe moved NPV from 2.249 to 1.873 million USD. Both now refuse it, as do the Arps decline fit and the cost annual means.
+PRO-86 also tested a missing value in one row of a small table. The fieldecon production processor and BSEE adapter summed a NaN volume as zero, and a six-month probe moved NPV from 2.249 to 1.873 million USD. Both now refuse it, as do the Arps decline fit and the cost annual means.
 A rerun on the PRO-86 branch returns 359 findings, against 786 before. 352 of them are rows of this list, each with a status. The other 7 are not in the list. 5 come from the `wellpath_visualization` plotting helpers, which take signed coordinates and a size. The other 2 come from `validate_cashflow_stream`, which since PRO-74 reports a NaN entry in `missing_count`.
 Mark a row harmless only with a reason.

@@ -32,9 +32,9 @@ def _card(html, label):
 
 
 @pytest.fixture(autouse=True)
-def _fdas():
-    pytest.importorskip("worldenergydata.fdas.core.config")
-    pytest.importorskip("worldenergydata.fdas.api")
+def _fieldecon():
+    pytest.importorskip("worldenergydata.fieldecon.core.config")
+    pytest.importorskip("worldenergydata.fieldecon.api")
 
 
 def test_unevaluated_npv_and_capex_cards_say_not_evaluated():

@@ -197,7 +197,7 @@
   "cashflow_basis": {
     "development_system": "subsea15",
     "development_system_basis": "fallback: water depth unknown",
-    "assumptions_source": "FDAS DEFAULT_ASSUMPTIONS",
+    "assumptions_source": "FieldEcon DEFAULT_ASSUMPTIONS",
     "oil_price_usd_bbl": 75.0,
     "variable_opex_usd_per_bbl": 12.0,
     "assumed_first_oil": "2025-01",

@@ -63,30 +63,30 @@ def _rename(section, old, new):
 
 REFUSED = {
     # The NPV fell back to the 0.10 default discount rate.
-    "fdas cashflow.discount_rat": (
-        "fdas-field-npv",
+    "fieldecon cashflow.discount_rat": (
+        "fieldecon-field-npv",
         _rename("cashflow", "discount_rate", "discount_rat"),
         "discount_rat",
     ),
     # The sensitivity matrix fell back to the 0.10 default and annual periods.
-    "fdas top-level cashflw": (
-        "fdas-npv-sensitivity",
+    "fieldecon top-level cashflw": (
+        "fieldecon-npv-sensitivity",
         _rename(None, "cashflow", "cashflw"),
         "cashflw",
     ),
     # Review of #2508: a capitalised or hyphenated section was exempt as an engine key.
-    "fdas top-level Cashflow": (
-        "fdas-npv-sensitivity",
+    "fieldecon top-level Cashflow": (
+        "fieldecon-npv-sensitivity",
         _rename(None, "cashflow", "Cashflow"),
         "Cashflow",
     ),
-    "fdas top-level cash-flow": (
-        "fdas-npv-sensitivity",
+    "fieldecon top-level cash-flow": (
+        "fieldecon-npv-sensitivity",
         _rename(None, "cashflow", "cash-flow"),
         "cash-flow",
     ),
-    "fdas sensitivity.oil_prices": (
-        "fdas-npv-sensitivity",
+    "fieldecon sensitivity.oil_prices": (
+        "fieldecon-npv-sensitivity",
         _set(("sensitivity", "oil_prices"), 70.0),
         "oil_prices",
     ),
@@ -134,7 +134,7 @@ def test_forecast_months_sets_the_written_forecast(tmp_path):
 
 def test_example_workflows_still_run(tmp_path):
     for workflow_id in (
-        "fdas-field-npv",
+        "fieldecon-field-npv",
         "production-forecast-arps",
         "cost-disclosure-benchmark",
     ):

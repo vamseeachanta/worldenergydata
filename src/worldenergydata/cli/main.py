@@ -7,7 +7,7 @@ application with Rich console output.
 
 Architecture:
     The CLI uses a modular architecture where each domain module (bsee,
-    marine-safety, fdas) provides its own Typer sub-application that is
+    marine-safety, fieldecon) provides its own Typer sub-application that is
     registered with the main app.
 
 Usage:
@@ -23,13 +23,13 @@ Usage:
     worldenergydata bsee analyze --field "MC252"
     worldenergydata bsee report --block 759 --format excel
     worldenergydata marine-safety stats --source uscg
-    worldenergydata fdas calculate-npv --discount-rate 0.10
+    worldenergydata fieldecon calculate-npv --discount-rate 0.10
 
 Modules:
     bsee          - BSEE (Bureau of Safety and Environmental Enforcement) data
                     including well production, directional surveys, and reports
     marine-safety - Marine safety incident data from USCG, NTSB, MAIB, TSB
-    fdas          - Field Development Analysis System for NPV, MIRR, IRR
+    fieldecon          - Field Development Analysis System for NPV, MIRR, IRR
 
 Global Commands:
     version       - Display version information

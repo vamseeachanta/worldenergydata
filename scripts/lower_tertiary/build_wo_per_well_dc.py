@@ -56,7 +56,7 @@ DEV_OF_LEASE = {
     "St Malo": "Jack St Malo",
 }
 
-# Frozen from the article's Table 1 as tabulated by FDAS
+# Frozen from the article's Table 1 as tabulated by FieldEcon
 # (email 2026-07-05, "GLOBAL NEED for DRY TREES" thread): bores incl.
 # sidetracks, producer wells, total D&C days. Big Foot was excluded there.
 WO_ARTICLE = {

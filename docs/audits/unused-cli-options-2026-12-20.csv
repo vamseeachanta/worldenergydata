@@ -111,34 +111,34 @@ eia sync,output,inspected,read,used
 eia sync,state_dir,inspected,read,used
 eia sync,verbose,inspected,read,used
 eia sync,--zz-misspelled-option,added,refused (exit 2),refused
-fdas analyze,field,inspected,read,used
-fdas analyze,lease,inspected,read,used
-fdas analyze,dev_system,inspected,read,used
-fdas analyze,discount_rate,inspected,read,used
-fdas analyze,oil_price,inspected,read,used
-fdas analyze,gas_price,inspected,read,used
-fdas analyze,royalty_rate,inspected,read,used
-fdas analyze,output,inspected,read,used
-fdas analyze,verbose,inspected,read,used
-fdas analyze,--zz-misspelled-option,added,refused (exit 2),refused
-fdas calculate-all,cashflows,inspected,read,used
-fdas calculate-all,discount_rate,inspected,read,used
-fdas calculate-all,period,inspected,read,used
-fdas calculate-all,--zz-misspelled-option,added,refused (exit 2),refused
-fdas calculate-irr,cashflows,inspected,read,used
-fdas calculate-irr,period,inspected,read,used
-fdas calculate-irr,--zz-misspelled-option,added,refused (exit 2),refused
-fdas calculate-mirr,cashflows,inspected,read,used
-fdas calculate-mirr,discount_rate,inspected,read,used
-fdas calculate-mirr,reinvestment_rate,inspected,read,used
-fdas calculate-mirr,--zz-misspelled-option,added,refused (exit 2),refused
-fdas calculate-npv,cashflows,inspected,read,used
-fdas calculate-npv,discount_rate,inspected,read,used
-fdas calculate-npv,period,inspected,read,used
-fdas calculate-npv,--zz-misspelled-option,added,refused (exit 2),refused
-fdas classify,water_depth,inspected,read,used
-fdas classify,--zz-misspelled-option,added,refused (exit 2),refused
-fdas info,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon analyze,field,inspected,read,used
+fieldecon analyze,lease,inspected,read,used
+fieldecon analyze,dev_system,inspected,read,used
+fieldecon analyze,discount_rate,inspected,read,used
+fieldecon analyze,oil_price,inspected,read,used
+fieldecon analyze,gas_price,inspected,read,used
+fieldecon analyze,royalty_rate,inspected,read,used
+fieldecon analyze,output,inspected,read,used
+fieldecon analyze,verbose,inspected,read,used
+fieldecon analyze,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon calculate-all,cashflows,inspected,read,used
+fieldecon calculate-all,discount_rate,inspected,read,used
+fieldecon calculate-all,period,inspected,read,used
+fieldecon calculate-all,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon calculate-irr,cashflows,inspected,read,used
+fieldecon calculate-irr,period,inspected,read,used
+fieldecon calculate-irr,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon calculate-mirr,cashflows,inspected,read,used
+fieldecon calculate-mirr,discount_rate,inspected,read,used
+fieldecon calculate-mirr,reinvestment_rate,inspected,read,used
+fieldecon calculate-mirr,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon calculate-npv,cashflows,inspected,read,used
+fieldecon calculate-npv,discount_rate,inspected,read,used
+fieldecon calculate-npv,period,inspected,read,used
+fieldecon calculate-npv,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon classify,water_depth,inspected,read,used
+fieldecon classify,--zz-misspelled-option,added,refused (exit 2),refused
+fieldecon info,--zz-misspelled-option,added,refused (exit 2),refused
 hse incidents query,operator,inspected,read,used
 hse incidents query,year,inspected,read,used
 hse incidents query,severity,inspected,read,used

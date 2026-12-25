@@ -30,7 +30,7 @@ WEEKLY = Path("docs/modules/bsee/analysis/rig_days")
 TABLES = Path(FDAS_V30_LEGACY_PATH)
 EXPORT = TABLES / "drilling_and_completion_days_v21_kc.csv"
 WORKBOOK = TABLES / "drilling_and_completion_days.xlsx"
-QA = Path("reports/lower_tertiary/data/fdas_rig_days_qa.csv")
+QA = Path("reports/lower_tertiary/data/fieldecon_rig_days_qa.csv")
 BENCHMARK = Path(
     "reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
 )

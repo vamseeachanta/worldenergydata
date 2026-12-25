@@ -6,11 +6,11 @@ This note closes the open items in `identity-sweep-2026-12-20.md` (job PRO-106, 
 
 | Item | Before | After | Effect on NPV |
 |---|---|---|---|
-| fdas fixed operating cost | `fixed_opex_usd` written as 0.0 | `FIXED_OPEX_MM_PER_YEAR` / 12 in every month from the first to the last producing month (oil or gas), including a month with no production row | NPV falls by the present value of the fixed cost. For 10 years of production at 10 %: dry 64.726, subsea15 161.814 and subsea20 258.902 million USD. |
-| fdas facilities CAPEX | `facilities_capex_usd` written as 0.0 | `SURF_PER_WELL_MM` × wells when the timeline supplies `completions_monthly`. Without it the cost is left out, and `engine.cost_notes`, the convenience frame's `attrs["cost_notes"]` and each reference chain's `cost_notes` say so. | NPV falls by the present value of the SURF cost when wells are supplied. No shipped caller supplies wells yet, so the note is recorded and the value is unchanged. |
+| fieldecon fixed operating cost | `fixed_opex_usd` written as 0.0 | `FIXED_OPEX_MM_PER_YEAR` / 12 in every month from the first to the last producing month (oil or gas), including a month with no production row | NPV falls by the present value of the fixed cost. For 10 years of production at 10 %: dry 64.726, subsea15 161.814 and subsea20 258.902 million USD. |
+| fieldecon facilities CAPEX | `facilities_capex_usd` written as 0.0 | `SURF_PER_WELL_MM` × wells when the timeline supplies `completions_monthly`. Without it the cost is left out, and `engine.cost_notes`, the convenience frame's `attrs["cost_notes"]` and each reference chain's `cost_notes` say so. | NPV falls by the present value of the SURF cost when wells are supplied. No shipped caller supplies wells yet, so the note is recorded and the value is unchanged. |
 | `ArpsDeclineCurve.simulate` | `cumulative_bbl` summed rates below the economic limit: 9,508 bbl against an EUR of 5,000 bbl | Only months at or above the limit are counted: 4,289.9 bbl for the same case. `rate_bbl` is unchanged. | None. `simulate` returns no NPV, and EUR is unchanged. |
 | `brazil_anp` concession royalty | One band rate applied to all revenue, so the royalty rose from 5 % to 7.5 % between 5,000 and 5,001 bpd | Bands are applied to slices of the rate and the royalty uses the blended rate, which is continuous | At or below 5,000 bpd there is no change. Above that the royalty is lower: at 20,000 bpd it is 7.5 % instead of 10 %. Net income on 100 million gross rises by 2.5 million × (1 − 0.34) = 1.65 million when special participation does not change. The bands remain illustrative. |
-| `fdas.core.financial.calculate_npv` | Refused annual rates above 1.0 | Accepts any finite rate at or above −1.0 | None for rates up to 100 %. Feeding back an internal rate above 100 % now gives zero present value instead of an error. |
+| `fieldecon.core.financial.calculate_npv` | Refused annual rates above 1.0 | Accepts any finite rate at or above −1.0 | None for rates up to 100 %. Feeding back an internal rate above 100 % now gives zero present value instead of an error. |
 | `bsee EconomicMetrics.calculate_npv` | `IndexError` on every call (`npf.npv` returns a scalar) | Returns the NPV of `net_income` at the end of each year for `years_from_start` years | A value now exists where none could be computed: 173.554 for 100 a year over 2 years at 10 %. |
 | `sodir NorwayNPVCalculator.calculate_taxes` | 56 % special tax on income × (1 − 0.22): total 65.68 % | 56 % on the same base as the 22 % CIT: total 78 % | After-tax cash falls by 12.32 % of positive taxable income in each year. NPV falls by 12.32 % of the present value of that income. |
 | bsee `high_performance.py` `BOE_TOTAL` | `GAS_VOLUME / 6000` with gas in Mcf | `GAS_VOLUME / 6` | None. The column feeds no NPV and no committed output. |
@@ -63,7 +63,7 @@ Three places use a factor from neither basis or have an unconfirmed unit. They a
 
 ## Norwegian tax rate
 
-- The repository records one source: `fdas/fiscal/decks/norway.yml`. Its `source_url` is the norskpetroleum.no petroleum-tax page, `effective_date` is 2026-07-03, and the note reads "78% marginal regime (22% CIT + 56% special petroleum tax)".
+- The repository records one source: `fieldecon/fiscal/decks/norway.yml`. Its `source_url` is the norskpetroleum.no petroleum-tax page, `effective_date` is 2026-07-03, and the note reads "78% marginal regime (22% CIT + 56% special petroleum tax)".
 - `npv_norway.py` gave 65.68 %, which disagrees with that record. It now gives 78 %, which equals the deck's `marginal_rate`. The test compares the calculator with the deck.
 - The record is a summary page. The petroleum tax act was not consulted, so the deck's three rates are confirmed only against that page.
 
@@ -74,5 +74,5 @@ These Norwegian rates have no recorded source and are not confirmed:
 
 ## Not changed
 
-- An fdas `sliding_scale` royalty deck still applies one band rate to all revenue. No shipped deck uses it, and `test_deck_parity` now checks that rule directly.
+- An fieldecon `sliding_scale` royalty deck still applies one band rate to all revenue. No shipped deck uses it, and `test_deck_parity` now checks that rule directly.
 - Facilities CAPEX for shipped reference chains is still left out, because they have no well count. Each result now says so.

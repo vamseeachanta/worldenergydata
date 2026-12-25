@@ -1,7 +1,7 @@
 """Canada C-NLOER reference-chain runner (#719).
 
 Minimal vertical slice mirroring the merged Norway (#716) / Spain (#763) chains:
-``CanadaAdapter.fetch`` -> ``to_fdas_production`` -> ``CashflowEngine`` and
+``CanadaAdapter.fetch`` -> ``to_fieldecon_production`` -> ``CashflowEngine`` and
 ``build_canada_field_concept`` -> ``recommend``. Economics are explicitly pre-tax
 chain plumbing, not a Canada investment NPV headline.
 
@@ -25,9 +25,9 @@ from worldenergydata.canada.field_concept import (
     build_canada_field_concept,
     resolve_canada_dev_system,
 )
-from worldenergydata.fdas.adapters.contract import to_fdas_production
-from worldenergydata.fdas.analysis.cashflow import CashflowEngine
-from worldenergydata.fdas.core.config import AssumptionsManager
+from worldenergydata.fieldecon.adapters.contract import to_fieldecon_production
+from worldenergydata.fieldecon.analysis.cashflow import CashflowEngine
+from worldenergydata.fieldecon.core.config import AssumptionsManager
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.production.unified.query import ProductionQuery
 
@@ -70,18 +70,18 @@ def run_canada_reference_chain(
             end=end,
         )
     )
-    fdas_production = to_fdas_production(unified)
-    first_oil = _first_oil_date(fdas_production)
+    fieldecon_production = to_fieldecon_production(unified)
+    first_oil = _first_oil_date(fieldecon_production)
     ranked_concepts = recommend(field_concept)
 
     price_deck = {
         str(year_month): oil_price_usd_bbl
-        for year_month in fdas_production.get("YEAR_MONTH", pd.Series(dtype="object"))
+        for year_month in fieldecon_production.get("YEAR_MONTH", pd.Series(dtype="object"))
     }
 
     engine = CashflowEngine(AssumptionsManager(), dev_system=dev_system)
     cashflows = engine.generate_monthly_cashflow(
-        fdas_production,
+        fieldecon_production,
         {"drilling_monthly": {}},
         price_deck,
         first_oil,
@@ -90,7 +90,7 @@ def run_canada_reference_chain(
     return {
         "field_name": field_name,
         "unified_production": unified,
-        "fdas_production": fdas_production,
+        "fieldecon_production": fieldecon_production,
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
         "economics_label": "chain_plumbing_pre_tax",
@@ -103,10 +103,10 @@ def run_canada_reference_chain(
     }
 
 
-def _first_oil_date(fdas_production: pd.DataFrame) -> datetime:
-    if fdas_production.empty:
+def _first_oil_date(fieldecon_production: pd.DataFrame) -> datetime:
+    if fieldecon_production.empty:
         raise ValueError("production is empty; cannot determine first-oil date")
-    first_period = str(fdas_production["YEAR_MONTH"].min())
+    first_period = str(fieldecon_production["YEAR_MONTH"].min())
     return datetime.strptime(first_period, "%Y-%m")
 
 

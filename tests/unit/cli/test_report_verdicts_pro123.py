@@ -6,7 +6,7 @@ import pandas as pd
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands import bsee as bsee_cli
-from worldenergydata.cli.commands import fdas as fdas_cli
+from worldenergydata.cli.commands import fieldecon as fieldecon_cli
 from worldenergydata.cli.commands import sodir as sodir_cli
 from worldenergydata.cli.verdicts import completion_line
 
@@ -15,7 +15,7 @@ runner = CliRunner()
 
 def _calculate_all(cashflows: str) -> str:
     result = runner.invoke(
-        fdas_cli.app, ["calculate-all", "-c", cashflows, "-p", "annual"]
+        fieldecon_cli.app, ["calculate-all", "-c", cashflows, "-p", "annual"]
     )
     assert result.exit_code == 0, result.output
     return " ".join(result.output.split())
@@ -37,7 +37,7 @@ def test_calculate_all_missing_payback_row_is_shown() -> None:
 
 def test_calculate_all_irr_without_sign_change_states_reason() -> None:
     rows = dict(
-        fdas_cli.summary_metric_rows(
+        fieldecon_cli.summary_metric_rows(
             {
                 "npv": 529.75,
                 "irr_annual": None,
@@ -60,12 +60,12 @@ def test_calculate_all_negative_npv_and_never_payback() -> None:
     assert "Never" in output
 
 
-def test_fdas_analyze_does_not_report_ready_without_economics() -> None:
+def test_fieldecon_analyze_does_not_report_ready_without_economics() -> None:
     # Main showed a green "Analysis Ready" and "Analysis completed" although no
     # production, NPV, IRR or payback was computed.
-    assert "Analysis Ready" not in fdas_cli.ANALYZE_STATUS_TEXT
-    assert "Not evaluated" in fdas_cli.ANALYZE_STATUS_TEXT
-    assert "not evaluated" in fdas_cli.ANALYZE_CLOSING_TEXT
+    assert "Analysis Ready" not in fieldecon_cli.ANALYZE_STATUS_TEXT
+    assert "Not evaluated" in fieldecon_cli.ANALYZE_STATUS_TEXT
+    assert "not evaluated" in fieldecon_cli.ANALYZE_CLOSING_TEXT
 
 
 def test_sodir_portfolio_total_states_coverage_and_missing_reads_not_zero() -> None:
