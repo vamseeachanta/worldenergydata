@@ -95,7 +95,7 @@ Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season.
 
 ## Near-surface current by month (DATA, NDBC)
 
-Mean over stations 42049, 42050, 42051 of each buoy's monthly current-speed percentiles at 2 m depth (`data/modules/metocean/ndbc_tabs_current_monthly.csv`; TABS buoys (Texas A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/); data terms not confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, and 42043 is left out because its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault. No reading is screened: single readings up to 6.7 m/s remain, and dropping readings above 2.5 m/s moves no monthly mean by more than 0.002 m/s.)
+Mean over stations 42049, 42050, 42051 of each buoy's monthly current-speed percentiles at 2 m depth (`data/modules/metocean/ndbc_tabs_current_monthly.csv`; TABS buoys (Texas A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/); data terms not confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, and 42043 is left out because its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault. No reading is screened: readings up to 6.7 m/s, including runs of several hours, remain, and dropping readings above 2.5 m/s moves no monthly mean by more than 0.002 m/s.)
 
 | Month | Speed p50 (m/s) | Speed p90 (m/s) | Stations |
 |---|---:|---:|---:|
@@ -147,4 +147,4 @@ PYTHONPATH=src python3 reports/gtm/seasonal_intervention_risk_windows.py
 ```
 Deterministic: emits the `.json` sidecar (all figures), this `.md`, and the `.html`. Every number above is in the JSON.
 
-*Generated 2026-12-25T01:53:54Z · data as of 2026-07-05 · aggregate-only.*
+*Generated 2026-12-25T04:16:41Z · data as of 2026-07-05 · aggregate-only.*

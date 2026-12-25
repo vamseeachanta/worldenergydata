@@ -146,5 +146,6 @@ sha256 (pass `--refresh` to accept a new file set). Only these three upper-coast
 chosen; TABS buoys 42044, 42045 and 42048 are in the archive but were not processed. Buoy
 42043 is left out: its January 2011 data hold multi-day runs of 1.3 m/s and more, peaking
 at 2.30 m/s, that look like a sensor fault. The files carry no QC flags, and no other
-reading is screened: single readings up to 6.7 m/s remain. Dropping readings above 2.5 m/s
+reading is screened: readings up to 6.7 m/s remain, including runs of several hours (42050:
+9.5 h to 5.25 m/s on 21 August 2010; 42051: 8 h to 4.56 m/s on 21 December 2012). Dropping readings above 2.5 m/s
 moves no monthly mean in the report by more than 0.002 m/s.

@@ -302,8 +302,8 @@ CURRENT_SOURCE_NOTE = (
     "confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were "
     "chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, "
     "and 42043 is left out because its 2011 file holds multi-day runs near "
-    "2 m/s that look like a sensor fault. No reading is screened: single "
-    "readings up to 6.7 m/s remain, and dropping readings above 2.5 m/s moves "
+    "2 m/s that look like a sensor fault. No reading is screened: readings "
+    "up to 6.7 m/s, including runs of several hours, remain, and dropping readings above 2.5 m/s moves "
     "no monthly mean by more than 0.002 m/s."
 )
 _CURRENT_COLS = ("station_id", "month", "speed_p50_m_s", "speed_p90_m_s")

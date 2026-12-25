@@ -126,6 +126,14 @@ def test_payload_and_memo_carry_the_current_overlay(report):
     assert "Near-surface current by month" in report.render_html(payload)
 
 
+def test_source_note_discloses_sustained_runs(report):
+    # The kept files hold runs of several hours above 1.3 m/s (42050, 21 Aug 2010:
+    # 20 readings, 9.5 h, to 5.25 m/s), not only single spikes.
+    note = report.CURRENT_SOURCE_NOTE
+    assert "including runs of several hours" in note
+    assert "single readings" not in note
+
+
 def test_builder_parses_and_skips_missing_speeds(tmp_path, monkeypatch):
     import gzip
 
