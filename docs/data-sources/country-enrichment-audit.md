@@ -20,6 +20,7 @@ source permissions.
 | 2 | 2026-11-06 | Align synthetic fixtures and expectations with merged main: nullable reservoir measurements, Canada depth provenance and required SODIR attributes. |
 | 3 | 2026-12-21 | Check caller-supplied SODIR terms before each bounded FeatureServer read. |
 | 4 | 2026-12-24 | Add an optional aggregate byte budget to the Brazil ANP monthly and semester downloads. |
+| 5 | 2026-12-24 | Add an optional aggregate byte budget to the Spain CORES workbook downloads. |
 
 ## Scope and method
 
@@ -40,7 +41,7 @@ identities and distinguishable values; no regulator rows are downloaded.
 | Brazil ANP `production/anp_client.py` | Optional `max_bytes` caps a month or a whole semester: each month reads only the remaining bytes, a spent budget starts no request, and an over-budget reply writes no cache. | No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_bytes` the download is unbounded. |
 | UKCS `production/nsta_client.py` | Download path inspected: response bodies are consumed without an aggregate byte cap or reviewed-terms comparison. | Policy-change and remaining-byte safeguards are NOT_EVALUATED; separate connector changes need reviewed policy evidence and explicit budgets. |
 | Canada `production/cnloer_loader.py` | Inspected loader consumes local or injected content; runtime downloading is documented as a follow-on. | Network policy checks are not applicable to this loader. |
-| Spain `production/cores_source.py` | Discovery and workbook-download boundaries inspected. | Workbook validation does not assess changed automation terms or remaining aggregate bytes; these checks are NOT_EVALUATED. |
+| Spain `production/cores_source.py` | Optional `max_bytes` caps the workbook bytes of one download or a whole refresh: each workbook reads only the remaining bytes, a spent budget starts no request, and an over-budget reply writes no file. | The statistics page is not counted. No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_bytes` the download is unbounded. |
 | Mexico CNH and West Africa | No FieldConcept adapter or dedicated field-metadata enricher found in the inventory. | API clients and other normalization/lookup paths remain unexamined. |
 
 BSEE, EIA, service-specific Canadian clients, legacy SODIR transport, Spain's
