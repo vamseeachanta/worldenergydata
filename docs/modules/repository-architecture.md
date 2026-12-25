@@ -12,7 +12,7 @@ Double-colon suffixes identify symbols, with work IDs selecting entries in `SPEC
 Source line ranges outside Tables 3 and 4 belong to the initial inspection; use the named
 files and symbols when reading newer revisions.
 
-The tree contains **313 report HTML files and zero API capability HTML pages**,
+The tree contains **311 report HTML files and zero API capability HTML pages**,
 enumerated in [report-inventory.csv](report-inventory.csv).
 The former API capability directory was intentionally removed by
 [PR 1141](https://github.com/vamseeachanta/worldenergydata/pull/1141).
@@ -233,7 +233,6 @@ The index exists in this tree; the one-pagers therefore meet the current rule.
 | `reports/lower_tertiary/lifecycle/norms/*.html` | `reports/lower_tertiary/lifecycle/index.html`, `reports/lower_tertiary/lifecycle/norms` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/drilling_insights.html` | `reports/lower_tertiary/drilling_insights.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/dc-drilldown.html` | `reports/lower_tertiary/dc-drilldown.html` | `scripts/build_pages.py::build_lower_tertiary` |
-| `reports/lower_tertiary/fdas-rig-days-validation.html` | `reports/lower_tertiary/fdas-rig-days-validation.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/war-activity-codes.html` | `reports/lower_tertiary/war-activity-codes.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/lower_tertiary/wo-april-2026-qaqc-hub.html` | `reports/lower_tertiary/wo-april-2026-qaqc-hub.html` | `scripts/build_pages.py::build_lower_tertiary` |
 | `reports/field_development/showcase/index.html` | `reports/field_development/showcase/index.html` | `scripts/build_pages.py::build_field_development` |
@@ -262,11 +261,11 @@ are not counted. Re-evaluate the builder and its gates when the tree changes.
 
 | Classification | HTML files |
 | --- | --- |
-| current | 273 |
+| current | 272 |
 | superseded | 0 |
 | unverified | 5 |
 | one-off | 3 |
-| undetermined | 32 |
+| undetermined | 31 |
 
 Table 5. Reproduced counts; per-file evidence is in [report-inventory.csv](report-inventory.csv).
 

@@ -728,22 +728,95 @@ def _load_quarantine(path: Path = _QUARANTINE_FILE) -> Dict[str, tuple]:
     return entries
 
 
-def _tests_needing_absent_workbooks():
-    """Entries of requires_fdas_v30.txt, or nothing when the V30 folder is present.
+# Tests that read the private workbooks (see worldenergydata.private_data).
+# They are skipped when that folder is absent, as on public CI.
+# A file path covers every test in it.
+_NEEDS_PRIVATE_WORKBOOKS = frozenset(
+    (
+        "tests/integration/test_kc_ingest_fidelity.py",
+        "tests/test_build_pages.py::test_calendar_insight_download_and_labels",
+        "tests/test_completion_reconciliation.py::test_big_foot_is_wed_only",
+        "tests/test_completion_reconciliation.py::test_bore_deltas_flagged_days_match_not_full_match",
+        "tests/test_completion_reconciliation.py::test_buckskin_is_wo_only",
+        "tests/test_completion_reconciliation.py::test_day_deltas_flagged_for_investigation",
+        "tests/test_completion_reconciliation.py::test_exact_matches_flagged",
+        "tests/test_completion_reconciliation.py::test_like_for_like_totals",
+        "tests/test_completion_reconciliation.py::test_union_covers_eleven_developments",
+        "tests/test_completion_reconciliation.py::test_verification_html_renders",
+        "tests/test_completion_reconciliation.py::test_wed_grand_totals",
+        "tests/test_completion_reconciliation.py::test_wed_per_development_totals",
+        "tests/unit/bsee/analysis/test_field_revenue.py::test_load_hh_monthly_reads_real_deck",
+        "tests/unit/bsee/analysis/test_field_revenue.py::test_load_wti_monthly_reads_real_deck",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_committed_csv_recomputes_row_for_row",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_milestone_missing_dates_stay_unavailable",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_milestone_reproduces_each_published_source",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_new_csv_columns_append_and_statistics_keep_three_bases_paired",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_summary_statistics_are_json_serializable",
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py::test_zero_without_dates_is_not_published_by_rule",
+        "tests/unit/cost/test_big_foot_cost_lineage.py",
+        "tests/unit/cost/test_big_foot_cost_map.py::test_thirty_eight_wellbores_does_not_fill_blank_sanctioned_well_count",
+        "tests/unit/cost/test_big_foot_cost_output_hardening.py",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_big_foot_output_contains_all_required_accounting_lanes",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_big_foot_outputs_are_byte_deterministic",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_checked_in_outputs_regenerate_from_manifest_producer",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_fdas_bridge_and_opex_separation_render_exactly",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_manifest_avoids_self_referential_hash",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_manifest_pins_schema_inputs_ids_scenarios_and_workbook_fields",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_observed_and_allocated_values_are_visually_and_semantically_distinct",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_output_preserves_unknown_and_unmapped_findings",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_owner_decision_and_external_send_remain_pending",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_producer_commit_must_contain_exact_builder",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_report_rejects_unsafe_urls_and_escapes_source_text",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_report_trace_has_no_interpolated_years",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_source_workbooks_are_byte_unchanged_after_build",
+        "tests/unit/cost/test_big_foot_cost_outputs.py::test_workbook_metadata_and_absolute_paths_are_not_published",
+        "tests/unit/field_development/test_phase_norms.py::test_golden_reconciliation_against_drilling_insights",
+        "tests/unit/lower_tertiary/test_buckskin_v50_report.py::test_fdas_comparison_replaces_buckskin_wed_placeholder",
+        "tests/unit/lower_tertiary/test_buckskin_v50_report.py::test_v50_kc_dnc_input_exists_with_buckskin_totals",
+        "tests/unit/lower_tertiary/test_calendar_reporting.py::test_committed_calendar_page_matches_builder",
+        "tests/unit/lower_tertiary/test_calendar_reporting.py::test_phase_norm_rebuild_preserves_provenance_note",
+        "tests/unit/lower_tertiary/test_calendar_reporting.py::test_phase_norm_source_digests_match_committed_bytes",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_absent_engineering_pages_are_honest_gaps",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_committed_page_is_regenerable",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_every_block_belongs_to_exactly_one_field",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_page_preserves_source_provenance",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_rollups_tie_to_the_matrix",
+        "tests/unit/lower_tertiary/test_dc_drilldown.py::test_tree_shape",
+        "tests/unit/lower_tertiary/test_dc_republication_audit.py::test_committed_reference_and_population_are_audited_without_republishing",
+        "tests/unit/lower_tertiary/test_dc_surface_audit.py::test_existing_artifacts_are_compared_without_running_generators",
+        "tests/unit/lower_tertiary/test_extended_production.py",
+        "tests/unit/lower_tertiary/test_frozen_dc_metadata.py",
+        "tests/unit/lower_tertiary/test_frozen_metadata_byte_binding.py",
+        "tests/unit/lower_tertiary/test_repeatability_v30.py",
+        "tests/unit/lower_tertiary/test_v30_benchmarks.py",
+        "tests/unit/lower_tertiary/test_v50_assumptions_log.py",
+        "tests/unit/lower_tertiary/test_v50_baseline.py",
+        "tests/unit/lower_tertiary/test_war_methodology.py::test_drilldown_note_is_last_panel_inside_main_container",
+        "tests/unit/lower_tertiary/test_war_methodology.py::test_selected_surfaces_disclose_all_limits",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_846_suspect_bores_flagged",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_committed_markdown_is_regenerable",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_drill_completion_split_totals",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_every_development_ties_to_matrix",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_markdown_carries_matrix_numbers",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_markdown_carries_resolution_section",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_producer_markers_join",
+        "tests/unit/lower_tertiary/test_wo_per_well_dc.py::test_universe_pinned",
+        "tests/unit/lower_tertiary/test_wti_prices.py::TestLocalSnapshot::test_no_month_supplied_by_both_sources_with_different_values",
+        "tests/unit/lower_tertiary/test_wti_prices.py::TestLocalSnapshot::test_real_v30_offline_extension",
+        "tests/unit/lower_tertiary/test_wti_prices.py::TestWtiInputGuard::test_committed_snapshot_is_consumable",
+        "tests/unit/lower_tertiary/test_wti_prices.py::TestWtiInputGuard::test_missing_explicit_path",
+        "tests/unit/lower_tertiary/test_wti_prices.py::TestWtiInputGuard::test_omitted_path",
+    )
+)
 
-    The FDAS V30 workbooks live in the private llm-wiki-fdas repository
-    (worldenergydata.private_data.fdas_v30_dir); public CI has no copy.
-    """
+
+def _tests_needing_absent_workbooks():
+    """The private-workbook tests, or nothing when the private folder is present."""
     from worldenergydata.private_data import fdas_v30_dir
 
-    manifest = Path(__file__).parent / "requires_fdas_v30.txt"
-    # Synthetic pytest projects copy these hooks without the workbook tests.
-    if not manifest.is_file() or fdas_v30_dir().is_dir():
+    if fdas_v30_dir().is_dir():
         return frozenset()
-    lines = manifest.read_text(encoding="utf-8")
-    return frozenset(
-        line for line in lines.splitlines() if line and not line.startswith("#")
-    )
+    return _NEEDS_PRIVATE_WORKBOOKS
 
 
 def pytest_collection_modifyitems(config, items):
