@@ -105,8 +105,7 @@ passes the existing validation gate. Thus even an empty screen can pass if
 neither gate requires evidence. Interpret the verdict alongside `era_note`,
 `source_warnings`, state/source counts and input/loaded row counts.
 
-These fields do not change the calculations, thresholds or historical results
-below. Synthetic verdict tests establish gate behavior, not real analog recovery.
+These fields do not change the calculations, thresholds or results below. Synthetic verdict tests establish gate behavior, not real analog recovery.
 
 ### Non-finite pressure or depth
 
@@ -186,9 +185,12 @@ the split does not exclude gas-condensate character.
 
 Notable beyond the analogs:
 
-- **Greenwood Gas Area** (Morton County, KS) remains the most extreme entry:
-  233 wells, median gradient 0.0181 psi/ft (about 4% of the 0.433 psi/ft
-  hydrostatic limit), with 51 wells (22%) at near-vacuum.
+- **Greenwood Gas Area** (Morton County, KS): 233 wells, median gradient
+  0.0181 psi/ft (about 4% of the 0.433 psi/ft hydrostatic limit), with 51
+  wells (22%) at near-vacuum. Of the named fields among the 40 largest of the
+  178 ranked, it has the lowest median and the highest near-vacuum share; the
+  other 138 fields were not checked. The `(unmatched)` row (wells with no
+  field match) has a lower median, 0.0157 psi/ft.
 - **Mississippian** and **Woodford** are the largest Oklahoma completion-test
   entries. They are screening-only formation-name buckets, not yet a
   field-development architecture model.

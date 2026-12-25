@@ -377,11 +377,13 @@ def ranking_table_markdown(ranking: pd.DataFrame) -> str:
     if missing:
         raise ValueError(f"ranking lacks columns: {missing}")
     fields = ranking["field"]
-    bad_field = ~fields.map(
+    # object first: on an empty pandas ``string`` column (the ranking parquet's
+    # dtype) map() keeps ``string`` and ``.any()`` raises TypeError.
+    bad_field = ~fields.astype(object).map(
         lambda v: isinstance(v, str)
         and bool(v.strip())
         and not any(c in v for c in "|\n\r")
-    )
+    ).astype(bool)
     if bad_field.any():
         raise ValueError("field must be non-empty text without '|' or line breaks")
     values = {}

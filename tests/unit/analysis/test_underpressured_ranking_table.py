@@ -81,6 +81,53 @@ def test_empty_ranking_gives_header_only():
     ]
 
 
+def test_empty_string_dtype_field_gives_header_only():
+    # run_screen writes the ranking parquet with ``field`` as pandas string
+    # dtype; an empty slice of that frame must still render a header.
+    empty = _ranking().astype({"field": "string"}).iloc[0:0]
+    assert ranking_table_markdown(empty).splitlines() == [
+        RANKING_TABLE_HEADER,
+        "| --- | ---: | ---: | --- | ---: | ---: |",
+    ]
+
+
+def test_string_dtype_field_with_na_is_refused():
+    ranking = _ranking().astype({"field": "string"})
+    ranking.loc[1, "field"] = pd.NA
+    with pytest.raises(ValueError, match="field must be non-empty text"):
+        ranking_table_markdown(ranking)
+
+
+def test_empty_ranking_after_parquet_round_trip(tmp_path):
+    from worldenergydata.analysis.underpressured_screen.screen import (
+        FLUID_GAS,
+        _parquet_safe_frame,
+        rank_fields,
+    )
+
+    wells = pd.DataFrame(
+        {
+            "well_key": ["w1"],
+            "field": ["GREENWOOD GAS AREA"],
+            "bhp_gradient_psi_ft": [0.02],
+            "near_vacuum": [False],
+            "test_year": [1996],
+            "state": ["KS"],
+            "era": ["depleted"],
+            "fluid_class": [FLUID_GAS],
+        }
+    )
+    ranking = rank_fields(wells, {"min_wells_per_field": 5})
+    assert ranking.empty
+    path = tmp_path / "ranking.parquet"
+    _parquet_safe_frame(ranking).to_parquet(path)
+    loaded = pd.read_parquet(path)
+    assert ranking_table_markdown(loaded).splitlines() == [
+        RANKING_TABLE_HEADER,
+        "| --- | ---: | ---: | --- | ---: | ---: |",
+    ]
+
+
 @pytest.mark.parametrize(
     "column", ["well_count", "near_vacuum_wells", "fluid_evaluated_wells"]
 )
