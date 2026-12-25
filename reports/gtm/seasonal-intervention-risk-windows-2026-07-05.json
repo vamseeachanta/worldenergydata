@@ -7,7 +7,7 @@
       416
     ],
     "title": "Seasonal intervention risk windows \u2014 hurricane season x WAR x operations",
-    "generated_at": "2026-12-25T01:05:06Z",
+    "generated_at": "2026-12-25T01:53:54Z",
     "date": "2026-07-05",
     "descriptive_only": true,
     "statistical_significance_claimed": false
@@ -415,7 +415,7 @@
   },
   "current_overlay": {
     "source": "data/modules/metocean/ndbc_tabs_current_monthly.csv",
-    "source_note": "NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/), TABS buoys on the Texas-Louisiana shelf, 2010-2021; public domain. 42043 is left out: its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault.",
+    "source_note": "TABS buoys (Texas A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/); data terms not confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, and 42043 is left out because its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault. No reading is screened: single readings up to 6.7 m/s remain, and dropping readings above 2.5 m/s moves no monthly mean by more than 0.002 m/s.",
     "depth_m": 2.0,
     "stations": [
       "42049",
@@ -426,7 +426,7 @@
       {
         "month": 1,
         "label": "Jan",
-        "speed_p50_m_s": 0.205,
+        "speed_p50_m_s": 0.20516666666666664,
         "speed_p90_m_s": 0.4676666666666667,
         "station_count": 3
       },
@@ -440,7 +440,7 @@
       {
         "month": 3,
         "label": "Mar",
-        "speed_p50_m_s": 0.22566666666666668,
+        "speed_p50_m_s": 0.22583333333333333,
         "speed_p90_m_s": 0.48900000000000005,
         "station_count": 3
       },
@@ -454,8 +454,8 @@
       {
         "month": 5,
         "label": "May",
-        "speed_p50_m_s": 0.19766666666666666,
-        "speed_p90_m_s": 0.454,
+        "speed_p50_m_s": 0.1978333333333333,
+        "speed_p90_m_s": 0.45383333333333337,
         "station_count": 3
       },
       {
@@ -483,21 +483,21 @@
         "month": 9,
         "label": "Sep",
         "speed_p50_m_s": 0.17400000000000002,
-        "speed_p90_m_s": 0.446,
+        "speed_p90_m_s": 0.4460333333333333,
         "station_count": 3
       },
       {
         "month": 10,
         "label": "Oct",
         "speed_p50_m_s": 0.18733333333333335,
-        "speed_p90_m_s": 0.4486666666666667,
+        "speed_p90_m_s": 0.44880000000000003,
         "station_count": 3
       },
       {
         "month": 11,
         "label": "Nov",
         "speed_p50_m_s": 0.18066666666666667,
-        "speed_p90_m_s": 0.391,
+        "speed_p90_m_s": 0.39103333333333334,
         "station_count": 3
       },
       {
@@ -509,6 +509,6 @@
       }
     ],
     "speed_p50_m_s_in_season_mean": 0.1743888888888889,
-    "speed_p50_m_s_off_season_mean": 0.2192222222222222
+    "speed_p50_m_s_off_season_mean": 0.21930555555555553
   }
 }

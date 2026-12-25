@@ -4,7 +4,7 @@ Hand-worked expectations from the retained public NDBC TABS percentiles
 (data/modules/metocean/ndbc_tabs_current_monthly.csv, stations 42049, 42050,
 42051, 2 m depth):
 
-Jan p50 = (0.301 + 0.145 + 0.169) / 3 = 0.615 / 3 = 0.205 m/s
+Jan p50 = (0.301 + 0.145 + 0.1695) / 3 = 0.6155 / 3 = 0.205167 m/s (shown 0.21)
 Jul p50 = (0.174 + 0.203 + 0.110) / 3 = 0.487 / 3 = 0.16233 m/s
 Jan p90 = (0.632 + 0.342 + 0.429) / 3 = 1.403 / 3 = 0.46767 m/s
 """
@@ -45,7 +45,7 @@ def test_retained_monthly_means_match_hand_values(report):
     assert ov["stations"] == ["42049", "42050", "42051"]
     months = {row["month"]: row for row in ov["months"]}
     assert [row["month"] for row in ov["months"]] == list(range(1, 13))
-    assert months[1]["speed_p50_m_s"] == pytest.approx(0.205)
+    assert months[1]["speed_p50_m_s"] == pytest.approx(0.6155 / 3)
     assert months[7]["speed_p50_m_s"] == pytest.approx(0.487 / 3)
     assert months[1]["speed_p90_m_s"] == pytest.approx(1.403 / 3)
     assert all(row["station_count"] == 3 for row in ov["months"])
@@ -121,7 +121,7 @@ def test_payload_and_memo_carry_the_current_overlay(report):
     assert payload["current_overlay"]["stations"] == ["42049", "42050", "42051"]
     md = report.render_md(payload)
     assert "## Near-surface current by month (DATA, NDBC)" in md
-    assert "| Jan | 0.20 | 0.47 | 3 |" in md
+    assert "| Jan | 0.21 | 0.47 | 3 |" in md
     assert "No current overlay" not in md
     assert "Near-surface current by month" in report.render_html(payload)
 
@@ -147,3 +147,53 @@ def test_builder_parses_and_skips_missing_speeds(tmp_path, monkeypatch):
     assert rows[0]["speed_p50_m_s"] == pytest.approx(0.115)  # (0.11 + 0.12) / 2
     assert rows[0]["speed_p90_m_s"] == pytest.approx(0.127)  # 0.12 + 0.7 * 0.01
     assert manifest[0]["valid_readings"] == 4
+
+
+def _builder():
+    sys.path.insert(0, str(ROOT / "reports/gtm"))
+    try:
+        import build_tabs_current_monthly as builder
+    finally:
+        sys.path.pop(0)
+    return builder
+
+
+def test_retained_csv_keeps_full_precision():
+    text = CURRENTS.read_text(encoding="utf-8")
+    assert "42051,1,2.0,11662,9,0.1695,0.429" in text
+
+
+def test_main_refuses_empty_dir_and_leaves_outputs(tmp_path, monkeypatch):
+    builder = _builder()
+    monkeypatch.setattr(builder, "REPO_ROOT", str(tmp_path))
+    for rel in (builder.CURRENT_CSV, builder.CURRENT_MANIFEST):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("keep\n", encoding="utf-8")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ValueError, match="nothing written"):
+        builder.main(["x", str(empty)])
+    with pytest.raises(ValueError, match="nothing written"):
+        builder.main(["x", str(empty), "--refresh"])
+    for rel in (builder.CURRENT_CSV, builder.CURRENT_MANIFEST):
+        assert (tmp_path / rel).read_text(encoding="utf-8") == "keep\n"
+
+
+def test_check_refuses_partial_or_changed_files():
+    builder = _builder()
+    rows = [{"station_id": "42049"}]
+    retained = {"a.gz": "11", "b.gz": "22"}
+    builder.check(
+        rows,
+        [{"file": "a.gz", "sha256": "11"}, {"file": "b.gz", "sha256": "22"}],
+        retained,
+    )
+    with pytest.raises(ValueError, match=r"missing \['b.gz'\]"):
+        builder.check(rows, [{"file": "a.gz", "sha256": "11"}], retained)
+    with pytest.raises(ValueError, match=r"sha256 changed \['b.gz'\]"):
+        builder.check(
+            rows,
+            [{"file": "a.gz", "sha256": "11"}, {"file": "b.gz", "sha256": "99"}],
+            retained,
+        )
+    builder.check(rows, [{"file": "a.gz", "sha256": "11"}], retained, refresh=True)

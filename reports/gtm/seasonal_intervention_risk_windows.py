@@ -296,10 +296,15 @@ def load_wave_overlay(path):
 #: (ndbc_tabs_current_manifest.csv lists every source file and its sha256).
 CURRENT_SOURCE = "data/modules/metocean/ndbc_tabs_current_monthly.csv"
 CURRENT_SOURCE_NOTE = (
-    "NOAA NDBC historical ADCP archive "
-    "(https://www.ndbc.noaa.gov/data/historical/adcp/), TABS buoys on the "
-    "Texas-Louisiana shelf, 2010-2021; public domain. 42043 is left out: its "
-    "2011 file holds multi-day runs near 2 m/s that look like a sensor fault."
+    "TABS buoys (Texas A&M GERG for the Texas General Land Office), distributed "
+    "by the NOAA NDBC historical ADCP archive "
+    "(https://www.ndbc.noaa.gov/data/historical/adcp/); data terms not "
+    "confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were "
+    "chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, "
+    "and 42043 is left out because its 2011 file holds multi-day runs near "
+    "2 m/s that look like a sensor fault. No reading is screened: single "
+    "readings up to 6.7 m/s remain, and dropping readings above 2.5 m/s moves "
+    "no monthly mean by more than 0.002 m/s."
 )
 _CURRENT_COLS = ("station_id", "month", "speed_p50_m_s", "speed_p90_m_s")
 

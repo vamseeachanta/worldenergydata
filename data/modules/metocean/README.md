@@ -134,10 +134,17 @@ of tables in the publication.
 ## TABS near-surface currents (`ndbc_tabs_current_monthly.csv`)
 
 Monthly p50/p90 of current speed at 2 m depth for TABS buoys 42049, 42050 and 42051
-(Texas-Louisiana shelf, 2010-2021). Source: NOAA NDBC historical ADCP archive,
-<https://www.ndbc.noaa.gov/data/historical/adcp/>, retrieved 24 December 2026; NOAA data are
-in the public domain (<https://www.weather.gov/disclaimer>). `ndbc_tabs_current_manifest.csv`
-lists each file with its URL and sha256. Rebuild with
-`python3 reports/gtm/build_tabs_current_monthly.py <download-dir>`. Buoy 42043 is left out:
-its 2011 file holds multi-day runs of 1.3-2.1 m/s that look like a sensor fault. The files
-carry no QC flags, and no other reading is screened.
+(upper Texas-Louisiana shelf, 2010-2021), kept at 6 decimals. Source: TABS buoys (Texas
+A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP
+archive, <https://www.ndbc.noaa.gov/data/historical/adcp/>, retrieved 24 December 2026.
+The data terms are not confirmed: NDBC's station pages credit Texas A&M and the Texas GLO,
+and the NWS public-domain notice (<https://www.weather.gov/disclaimer>) excludes material
+"specifically noted otherwise". `ndbc_tabs_current_manifest.csv` lists each file with its
+URL and sha256. Rebuild with `python3 reports/gtm/build_tabs_current_monthly.py
+<download-dir>`; it writes nothing unless the files found match the manifest by name and
+sha256 (pass `--refresh` to accept a new file set). Only these three upper-coast buoys were
+chosen; TABS buoys 42044, 42045 and 42048 are in the archive but were not processed. Buoy
+42043 is left out: its January 2011 data hold multi-day runs of 1.3 m/s and more, peaking
+at 2.30 m/s, that look like a sensor fault. The files carry no QC flags, and no other
+reading is screened: single readings up to 6.7 m/s remain. Dropping readings above 2.5 m/s
+moves no monthly mean in the report by more than 0.002 m/s.
