@@ -34,6 +34,10 @@ RESERVED_ROYALTY_MODELS = ()
 # Fiscal oil revenue consumes wti/brent; gas markers require a separate seam.
 SUPPORTED_PRICE_MARKERS = ("wti", "brent", "gas_hh", "gas_ttf")
 
+# Optional deck gas marker (#824). It names which caller-supplied USD/Mcf
+# series prices gas; the deck carries no price, FX rate or heating value.
+SUPPORTED_GAS_PRICE_MARKERS = ("gas_hh", "gas_ttf")
+
 
 class FiscalTermsError(Exception):
     """Base class for fiscal-terms failures."""
@@ -113,7 +117,8 @@ class FiscalTerms:
     """Country fiscal regime with pre-tax revenue and discounting support.
 
     Consumed by the cashflow engine:
-        country, royalty, price_marker, discount_rate; currency must be USD
+        country, royalty, price_marker, gas_price_marker, discount_rate;
+        currency must be USD
 
     Declarative metadata:
         income_tax, notes
@@ -133,6 +138,7 @@ class FiscalTerms:
     # Pricing and discount inputs; tax metadata remains declarative.
     currency: str = "USD"
     price_marker: str = "wti"
+    gas_price_marker: Optional[str] = None
     discount_rate: Optional[float] = None
     income_tax: Dict[str, object] = field(default_factory=dict)
     notes: str = ""
