@@ -24,6 +24,16 @@ REPAIRED = [
     "docs/knowledge-base/bsee/query-interfaces/pipeline-query.md",
     "docs/knowledge-base/bsee/query-interfaces/platform-query.md",
     "docs/knowledge-base/bsee/regions/alaska.md",
+    "docs/data/DATA_MAP.md",
+    "docs/data/LOCAL_DATA_PATTERN.md",
+    "docs/data-sources/equipment/x_tree/x_tree.md",
+    "docs/modules/bsee/data-refresh-architecture/README.md",
+    "docs/modules/marine_safety/LLM_INTEGRATION_GUIDE.md",
+    "docs/modules/marine_safety/cause_mapping_reference.md",
+    "docs/reference/index.md",
+    "docs/reference/petroleum-domain/petrophysics-fundamentals.md",
+    "docs/reference/petroleum-domain/reserves-classification.md",
+    "docs/reference/petroleum-domain/well-performance-ipr.md",
 ]
 
 

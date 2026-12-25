@@ -203,8 +203,8 @@ git commit -m "chore: configure Git LFS for large data files"
 ## 📚 Supporting Documentation
 
 ### Key Documents
-- **[DATA_DICTIONARY.md](../bsee/DATA_DICTIONARY.md)** - Field definitions for BSEE data
-- **[README.md](../bsee/README.md)** - BSEE module overview
+- **[DATA_DICTIONARY.md](../../data/modules/bsee/DATA_DICTIONARY.md)** - Field definitions for BSEE data
+- **[README.md](../../data/modules/bsee/README.md)** - BSEE module overview
 - **[DATA_INVENTORY_ANALYSIS.md](DATA_INVENTORY_ANALYSIS.md)** - Detailed inventory and cleanup analysis
 
 ### Code References
