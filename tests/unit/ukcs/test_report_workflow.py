@@ -380,3 +380,85 @@ def test_live_refresh_mode_and_unretained_source_are_visible(cfg, force_refresh)
     assert "cannot be re-derived from the digest alone" in visible
     assert "Force refresh requested: " + str(bool(force_refresh)).lower() in visible
     assert "cache retrieval, not source publication or proof of freshness" in visible
+
+
+def _mutate_after_first_read(monkeypatch, path, replacement):
+    """Rewrite ``path`` right after the workflow's first CSV parse (issue #1048)."""
+    real = pd.read_csv
+    calls = []
+
+    def read_then_mutate(*args, **kwargs):
+        frame = real(*args, **kwargs)
+        if not calls:
+            calls.append(True)
+            path.write_text(replacement)
+        return frame
+
+    monkeypatch.setattr(pd, "read_csv", read_then_mutate)
+    return calls
+
+
+def _changed_rows(path):
+    return path.read_text().replace("1000", "9999")
+
+
+def test_csv_input_changed_mid_build_is_refused_and_outputs_kept(cfg, monkeypatch):
+    import hashlib
+
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    source = Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv"
+    first = route(copy.deepcopy(cfg))["ukcs"]
+    outputs = {
+        name: Path(first[name]).read_bytes() for name in ("report_html", "facts_json")
+    }
+    parsed = source.read_bytes()
+    calls = _mutate_after_first_read(monkeypatch, source, _changed_rows(source))
+    try:
+        result = route(cfg)
+    except InputIntegrityError as error:
+        assert error.reason == "changed"
+        assert error.identity == "production.csv"
+    else:  # the build may only succeed by attesting the bytes it parsed
+        recorded = read_facts(result)["source"]["raw_sha256"]["production.csv"]
+        assert (
+            recorded == hashlib.sha256(parsed).hexdigest()
+        ), "facts attest bytes the report was not rendered from"
+        pytest.fail("an input changed during the build and the build succeeded")
+    assert calls
+    for name, previous in outputs.items():
+        assert Path(first[name]).read_bytes() == previous
+
+
+def test_live_cache_changed_mid_build_is_refused(cfg, monkeypatch):
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+    from worldenergydata.ukcs.production.nsta_client import NSTAClient
+
+    raw = pd.read_csv(Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv")
+    cache = Path(cfg["Analysis"]["analysis_root_folder"]) / "cache"
+
+    def download(self, year, dataset="monthly", force_refresh=False, max_records=None):
+        raw.to_csv(self.cache_dir / f"nsta_production_{year}_monthly.csv", index=False)
+        return raw
+
+    monkeypatch.setattr(NSTAClient, "download", download)
+    cfg["data"] = {"source": "nsta_live", "cache_dir": "cache", "year": 2024}
+    target = cache / "nsta_production_2024_monthly.csv"
+    _mutate_after_first_read(
+        monkeypatch, target, raw.assign(OILPRODMAS=9999).to_csv(index=False)
+    )
+    with pytest.raises(InputIntegrityError) as caught:
+        route(cfg)
+    assert caught.value.reason == "changed"
+    assert caught.value.identity == target.name
+    assert not Path(cfg["Analysis"]["result_folder"]).exists()
+
+
+def test_recorded_digest_is_of_the_parsed_bytes(cfg):
+    import hashlib
+
+    source = Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv"
+    facts = read_facts(route(cfg))
+    assert facts["source"]["raw_sha256"] == {
+        "production.csv": hashlib.sha256(source.read_bytes()).hexdigest()
+    }

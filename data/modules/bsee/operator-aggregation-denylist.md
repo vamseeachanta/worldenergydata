@@ -22,7 +22,32 @@ Source-truncated labels are retained as printed. `operator_aliases` includes
 shortened public names from those rows, spacing variants of Exxon Mobil, and
 BP America, WPX, EOG and OXY explicitly requested in issue 420. The latter are
 policy additions, not assertions of ranking, ownership or corporate succession.
-A complete historical alias inventory is not established. Unlisted names,
+
+Nine aliases are former names of listed operators. Each comes from a name-change
+remark (`TERM_REMARK`) in BSEE's
+[Company Detail raw data](https://www.data.bsee.gov/Company/Files/CompanyRawData.zip),
+file `mv_companies_all.txt`, retrieved 24-Dec-2026.
+
+| Listed operator | BSEE company no. | Former name in BSEE remark | Alias |
+| --- | --- | --- | --- |
+| Talos ERT LLC | 02899 | Energy Resource Technology GOM, LLC (2018) | Energy Resource Technology |
+| Talos QN Exploration LLC | 03672 | QuarterNorth Energy LLC (2024) | QuarterNorth |
+| Talos Petroleum LLC | 01834 | Stone Energy Corporation (2018) | Stone Energy |
+| Talos Energy Ventures, LLC | 03026 | EnVen Energy Ventures, LLC (2023) | EnVen |
+| Kosmos Energy Gulf of Mexico Operating, LLC | 03362 | Deep Gulf Energy III, LLC (2018) | Deep Gulf Energy |
+| Woodside Energy (GOM) Inc. | 02010 | BHP Billiton Petroleum (GOM) Inc. (2022) | BHP Billiton |
+| Union Oil Company of California | 00058 (merged into 00003) | The Pure Oil Company (1965) | Pure Oil Company |
+| Hess Corporation | 00059 | Amerada Petroleum Corporation (date blank) | Amerada |
+| Chevron U.S.A. Inc. | 00078 | California Oil Company (1965) | California Oil Company |
+
+Table 1. Former names from BSEE name-change remarks.
+
+`BHP` by itself is not listed, because in well reports it usually means
+bottom-hole pressure. The remaining remarks for the listed company numbers
+(for example Chevron Oil Company and Amerada Hess Corporation) are already
+matched by an existing alias; the other listed operators have none.
+Acquisitions recorded only outside BSEE, such as parent-company mergers, are
+not included. A complete historical alias inventory is not established. Unlisted names,
 misspellings, encoded text and indirect identifiers require manual review.
 
 ## Schema
@@ -41,7 +66,7 @@ The YAML mirrors the workspace list's section-of-entry format:
 | `regex` | Boolean extension; true explicitly enables Python regular expressions |
 | `description` | Optional descriptive metadata; never printed |
 
-Table 1. Policy metadata and rule fields.
+Table 2. Policy metadata and rule fields.
 
 Literal words are escaped and joined by one or more whitespace characters,
 including line breaks, tabs and non-breaking spaces. Word boundaries prevent
@@ -112,7 +137,7 @@ directory, so each result covers one file.
 | Phase 1B assessment | `docs/analysis/bsee/intervention-hse-phase1b.md` | 0 | No blocking match |
 | Whole `reports/hse/` directory (14 files) | Default `--reports` | 1 | 4 blocking lines, all in `wrk013_hse_mishap_analysis.md` |
 
-Table 2. Checker results by memo.
+Table 3. Checker results by memo.
 
 `tests/legal/test_operator_aggregation_memos.py` repeats the two memo scans in
 CI with the local half of the union (this list and `.legal-deny-list.yaml`).

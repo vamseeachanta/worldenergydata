@@ -195,8 +195,9 @@ def _operator_classes(frame):
     integer, NumPy integers included, that the shared API normaliser turns
     into 12 ASCII digits, so "177114156300.0" is accepted), OPERATOR_CLASS
     and SOURCE (nonblank text). Booleans, floats, NaN, None, masked, date,
-    duration and complex entries, and the reserved class ``unknown``, are
-    refused. Exact repeats count once; one API12 with two classes is refused.
+    duration (``np.timedelta64`` included) and complex entries, and the
+    reserved class ``unknown``, are refused. Exact repeats count once; one
+    API12 with two classes is refused.
     """
     columns = ["API_WELL_NUMBER", "OPERATOR_CLASS", "SOURCE"]
     if not isinstance(frame, pd.DataFrame) or frame.empty:

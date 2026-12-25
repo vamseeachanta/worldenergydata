@@ -53,7 +53,7 @@ class TestLandmanConstants:
         assert len(Landman.VALID_DATA_TYPES) == 7
 
     def test_providers_count(self):
-        assert len(Landman.VALID_PROVIDERS) == 5
+        assert len(Landman.VALID_PROVIDERS) == 6
 
 
 # ---------------------------------------------------------------------------
