@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from worldenergydata.vessel_fleet.collectors.base import BaseCollector
+from worldenergydata.vessel_fleet.collectors.scrape_parser import (
+    parse_water_depth_string,
+)
 from worldenergydata.vessel_fleet.parsers.html import (
     extract_key_value_pairs,
     extract_tables,
@@ -86,6 +89,13 @@ class FleetPageCollector(BaseCollector):
         for html_col, schema_field in self.config.field_mapping.items():
             value = row.get(html_col)
             if value and value.strip():
+                if schema_field == "WATER_DEPTH_RATING_FT":
+                    # Pages give text such as "12,000 ft."; keep feet as a
+                    # float, and leave out text that is not a depth.
+                    depth = parse_water_depth_string(value)
+                    if depth is not None:
+                        record[schema_field] = depth
+                    continue
                 record[schema_field] = value.strip()
                 if schema_field == "VESSEL_NAME":
                     has_name = True

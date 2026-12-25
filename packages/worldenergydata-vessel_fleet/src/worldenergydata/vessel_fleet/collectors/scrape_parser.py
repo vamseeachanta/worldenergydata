@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -77,10 +78,14 @@ def parse_water_depth_string(value: Optional[str]) -> Optional[float]:
     """Parse water depth strings like '12,000 ft' to float.
 
     Handles commas, 'ft', 'ft.' suffixes, and extra whitespace.
-    Returns None for non-numeric or empty inputs.
+    Accepts str (NumPy str_ included) or None. Returns None for None,
+    blank or non-numeric text, and for text that is not a finite depth of
+    zero or more ("nan", "inf", "-10 ft"). Raises TypeError for other types.
     """
     if value is None:
         return None
+    if not isinstance(value, str):
+        raise TypeError(f"water depth must be text, got {type(value).__name__}")
     s = value.strip()
     if not s:
         return None
@@ -91,9 +96,12 @@ def parse_water_depth_string(value: Optional[str]) -> Optional[float]:
     if not s:
         return None
     try:
-        return float(s)
+        depth = float(s)
     except ValueError:
         return None
+    if not math.isfinite(depth) or depth < 0:
+        return None
+    return depth
 
 
 # ---------------------------------------------------------------------------

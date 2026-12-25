@@ -14,16 +14,41 @@ Rate convention: USD per one unit of the local currency, as quoted in the
 Reserve Bank of Australia statistical table F11.1 "Exchange Rates", column
 "A$1=USD" (units USD, daily, type Indicative, source WM/Reuters; read
 2026-12-25 from https://www.rba.gov.au/statistics/tables/csv/f11.1-data.csv).
-That column's reuse terms are not established here: the RBA site licenses
-its own material under CC BY 4.0 but lists third-party material as excluded,
-and the column names WM/Reuters as its source. The monthly averaging basis
-(daily mean, month end) is also the caller's choice; none is applied here.
+Reuse terms of that column (``RBA_F11_1_AUD_USD``, read 2026-12-25 from
+the RBA Copyright and Disclaimer Notice, https://www.rba.gov.au/copyright/):
+its source row names WM/Reuters, so it is Third Party Material under Notice
+s 2 and outside the RBA's CC BY 4.0 grant. Notice s 2 and s 5 require the
+consent of the third party, or its published licence terms, before such data
+are reproduced or published. The third party's terms are not established
+here, so no rate is committed and every rate stays a caller input. The
+monthly averaging basis (daily mean, month end) is also the caller's choice;
+none is applied here.
 """
 
 from collections.abc import Mapping
 from math import isfinite
 
 from .gas_revenue import _validate_month
+
+# Published facts of the F11.1 column, then the reuse status that follows from
+# the RBA Notice. Redistribution needs the third party's consent (inference
+# from Notice s 2 and s 5; the third party's own terms are not established).
+RBA_F11_1_AUD_USD = {
+    "table": "F11.1 Exchange Rates",
+    "url": "https://www.rba.gov.au/statistics/tables/csv/f11.1-data.csv",
+    "column": "A$1=USD",
+    "series_id": "FXRUSD",
+    "units": "USD",
+    "frequency": "Daily",
+    "type": "Indicative",
+    "source": "WM/Reuters",
+    "retrieved": "2026-12-25",
+    "terms_url": "https://www.rba.gov.au/copyright/",
+    "clauses": "Notice s 2 (Excluded Material: Third Party Material), "
+    "s 5 (Financial Data terms), s 3 (attribution)",
+    "cc_by_4_0": False,
+    "redistribution": "needs third-party consent",
+}
 
 
 def monthly_prices_to_usd(
