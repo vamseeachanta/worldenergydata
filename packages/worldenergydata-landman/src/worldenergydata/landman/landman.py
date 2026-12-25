@@ -89,6 +89,15 @@ class Landman:
     # one; they run only when named.
     FIXTURE_PROVIDERS = ["fixture"]
 
+    # Package sources that are not search providers (#924). reference_only:
+    # embedded county clerk details, shown by 'county-info'. configured_only:
+    # listed in config/landman.yml, but 'search' cannot route to them.
+    SOURCE_STATUS = {
+        "county_reference": "reference_only",
+        "blm": "configured_only",
+        "state_gis": "configured_only",
+    }
+
     def __init__(self):
         """Initialize Landman module."""
         self.module_name = "landman"
@@ -202,9 +211,23 @@ class Landman:
             )
 
         # Validate data types if specified
+        # Accepted: a list or tuple whose entries are text in VALID_DATA_TYPES.
+        # Anything else (None, a bare string, NaN, bools, NumPy scalars,
+        # masked entries, dates, timedeltas, complex) is refused here.
         if "data_types" in cfg:
+            if not isinstance(cfg["data_types"], (list, tuple)):
+                raise LandmanValidationError(
+                    message=(
+                        f"data_types must be a list of {self.VALID_DATA_TYPES}, "
+                        f"not {type(cfg['data_types']).__name__}"
+                    ),
+                    error_code="LANDMAN_INVALID_DATA_TYPES",
+                    details={"invalid_types": [cfg["data_types"]]},
+                )
             invalid_types = [
-                dt for dt in cfg["data_types"] if dt not in self.VALID_DATA_TYPES
+                dt
+                for dt in cfg["data_types"]
+                if not isinstance(dt, str) or dt not in self.VALID_DATA_TYPES
             ]
             if invalid_types:
                 raise LandmanValidationError(
@@ -314,16 +337,22 @@ class Landman:
         data_types = cfg.get("data_types", ["all"])
 
         supported = getattr(provider, "operations", None)
+        # Refuse every named type the provider lacks before expanding "all",
+        # so ["all", "leases"] cannot drop "leases" without a word.
+        for data_type in data_types:
+            if (
+                data_type != "all"
+                and supported is not None
+                and data_type not in supported
+            ):
+                # Ask for the operation so the provider raises its own error.
+                getattr(provider, f"search_{data_type}")(cfg.get("search", {}))
         if "all" in data_types:
             data_types = [
                 kind
                 for kind in ("ownership", "leases", "title")
                 if supported is None or kind in supported
             ]
-        for data_type in data_types:
-            if supported is not None and data_type not in supported:
-                # Ask for the operation so the provider raises its own error.
-                getattr(provider, f"search_{data_type}")(cfg.get("search", {}))
 
         for data_type in data_types:
             try:
@@ -570,6 +599,10 @@ class Landman:
             )
             for name in self.VALID_PROVIDERS
         }
+
+    def get_source_status(self) -> Dict[str, str]:
+        """Return 'reference_only' or 'configured_only' per package source."""
+        return dict(self.SOURCE_STATUS)
 
     def get_valid_states(self) -> Dict[str, str]:
         """Return dictionary of valid US state codes."""

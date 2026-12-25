@@ -162,4 +162,3 @@
 - [Area Codes](area-codes.md) - Complete area/protraction reference
 - [Block Numbering](block-numbering.md) - Block system explained
 - [Region Codes](../common/region-codes.md) - Region definitions
-- [Company Identifiers](../company/company-fields.md) - Operator codes

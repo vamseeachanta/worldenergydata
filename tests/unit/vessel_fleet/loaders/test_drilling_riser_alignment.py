@@ -240,6 +240,12 @@ def test_type_specific_anchors(component_id: str, anchors: dict):
 )
 def test_every_row_follows_type_layout(kind, empty_columns, numeric_columns):
     df = DrillingRiserLoader().get_by_type(kind)
+    if kind == "flex_joint":
+        # Generic intermediate rows (#698) carry no numbers yet; the
+        # intermediate-flex test checks that they stay blank.
+        assert df["POSITION"].isin(["upper", "intermediate", "lower"]).all()
+        df = df[df["POSITION"] != "intermediate"]
+        assert len(df) == 4
     assert not df.empty
     assert df.iloc[:, empty_columns].isna().all().all()
     for field in numeric_columns:

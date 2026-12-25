@@ -222,6 +222,5 @@ Based on knowledge base creation, these codebase updates are recommended:
 
 ## Related Documents
 
-- [Scraper URLs](scraper-urls.md) - Complete URL inventory
 - [Data Sources Index](../data-sources/index.md) - Master URL registry
 - [Borehole Fields](../data-dictionaries/wells/borehole-fields.md) - Field definitions

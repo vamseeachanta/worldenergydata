@@ -24,6 +24,7 @@ are empty.
 | --- | --- | --- |
 | 1 | 2026-11-16 | Define the configured-gate summary verdict to distinguish screening from engineering qualification. |
 | 2 | 2026-12-24 | Record the multi-state expansion decision for each surveyed state. |
+| 3 | 2026-12-24 | Add the gas-well / oil-well class and the field gas-well share to give the ranking its gas character. |
 
 Table 1. Changes to the report definition.
 
@@ -60,7 +61,24 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
 5. **Field ranking** (>=5 wells) plus a **validation gate**: the run fails
    unless Hugoton and Panoma appear in the top 10 classified severely
    under-pressured.
-6. **Participation gate**: Texas and Oklahoma must be loaded and screened.
+6. **Gas character**: each observation gets `fluid_class` (`gas_well`,
+   `oil_well` or `NOT_EVALUATED`). The split follows
+   [16 Tex. Admin. Code §3.79](https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-3-79),
+   items (11)(B) and (18): one barrel or more of oil per 100,000 cubic feet
+   of gas is an oil well; a higher gas-oil ratio is a gas well. The test
+   rates `gas_mcf_per_day` and `oil_bbl_per_day` decide it (Oklahoma
+   carries both). Kansas is tagged `gas_well` from the config because the
+   KCC gas proration program tests gas wells (inference; the file has no oil
+   rate). Rates that are not finite, non-negative real numbers, missing rate
+   columns, and tests with neither gas nor oil give `NOT_EVALUATED`. The
+   field ranking adds `fluid_evaluated_wells` and `gas_well_share` (gas
+   wells over evaluated wells; null when none is evaluated), and
+   `screen_summary.json` adds `fluid_class_counts`. The Texas gas-well
+   limit is a regulatory class, not a fluid-phase test: a gas-condensate
+   well with a ratio at or below 100,000 scf/bbl counts as `oil_well`, so
+   `gas_well` is the conservative reading of gas character. These columns are defined
+   here; the run of 2026-07-03 below predates them and has no values yet.
+7. **Participation gate**: Texas and Oklahoma must be loaded and screened.
    Colorado is loaded and warning-tracked, but is not gate-required until a
    real pressure-bearing source is available.
 

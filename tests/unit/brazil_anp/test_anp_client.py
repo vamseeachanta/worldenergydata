@@ -326,6 +326,11 @@ _REFUSED = [
     dt.timedelta(days=1),
     dt.datetime(2023, 1, 1),
     np.ma.masked,
+    # np.timedelta64 subclasses np.signedinteger, so it needs its own refusal.
+    np.timedelta64(1, "ns"),
+    np.timedelta64(2023, "Y"),
+    np.timedelta64(1, "D"),
+    np.timedelta64("NaT"),
 ]
 
 
@@ -362,7 +367,10 @@ def test_download_month_refuses_out_of_domain_inputs(mock_requests, kwargs, tmp_
     mock_requests.get.assert_not_called()
 
 
-@pytest.mark.parametrize("bad", [True, 1.0, -1, "1"])
+@pytest.mark.parametrize(
+    "bad",
+    [True, 1.0, -1, "1", float("nan"), np.timedelta64(1, "ns"), np.timedelta64("NaT")],
+)
 @patch(_REQ)
 def test_download_semester_refuses_bad_budget_and_semester(
     mock_requests, bad, tmp_path

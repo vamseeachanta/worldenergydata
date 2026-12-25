@@ -85,6 +85,20 @@ _GJ_PER_MMBTU = 1.055056
 #: Tonne of oil equivalent, GJ: 10^7 kcal (IT) = 41.868 GJ, the IEA definition.
 _TOE_GJ = 41.868
 
+#: Exact unit definitions (NIST SP 811, App. B.8 and B.9). Every volume, mass and
+#: Btu-to-watt-hour factor below is derived from these, so both directions agree.
+#: Litres per U.S. gallon: 231 in^3 x (0.0254 m/in)^3 = 3.785411784 L.
+_L_PER_GAL = 3.785411784
+#: Litres per barrel: 42 U.S. gallons = 158.987294928 L.
+_L_PER_BBL = 42 * _L_PER_GAL
+#: Kilograms per avoirdupois pound.
+_KG_PER_LB = 0.45359237
+_LB_PER_SHORT_TON = 2000.0
+_LB_PER_LONG_TON = 2240.0
+#: Joules per Btu (International Table): 4.1868 J/(g K) x 453.59237 g x 5/9 K.
+_J_PER_BTU = 1055.05585262
+_J_PER_KWH = 3.6e6
+
 _MCF_TO_MMBTU = GAS_HEAT_CONTENT_BTU_PER_CF / 1000.0
 
 #: BOE per thousand cubic feet of gas, 0.17862 (1 BOE is 5.598 MCF).
@@ -100,27 +114,27 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.MMBTU: 1e-6,
         EnergyUnits.THERM: 1e-5,
         EnergyUnits.GJ: _GJ_PER_MMBTU / 1e6,
-        EnergyUnits.MWH: 2.931e-7,
-        EnergyUnits.KWH: 2.931e-4,
+        EnergyUnits.MWH: _J_PER_BTU / (_J_PER_KWH * 1e3),
+        EnergyUnits.KWH: _J_PER_BTU / _J_PER_KWH,
     },
     EnergyUnits.MMBTU: {
         EnergyUnits.BTU: 1e6,
         EnergyUnits.MMBTU: 1.0,
         EnergyUnits.THERM: 10.0,
         EnergyUnits.GJ: _GJ_PER_MMBTU,
-        EnergyUnits.MWH: 0.2931,
-        EnergyUnits.KWH: 293.1,
+        EnergyUnits.MWH: _J_PER_BTU * 1e6 / (_J_PER_KWH * 1e3),
+        EnergyUnits.KWH: _J_PER_BTU * 1e6 / _J_PER_KWH,
     },
     EnergyUnits.MWH: {
-        EnergyUnits.BTU: 3412141.63,
-        EnergyUnits.MMBTU: 3.412,
+        EnergyUnits.BTU: _J_PER_KWH * 1e3 / _J_PER_BTU,
+        EnergyUnits.MMBTU: _J_PER_KWH * 1e3 / _J_PER_BTU / 1e6,
         EnergyUnits.KWH: 1000.0,
         EnergyUnits.GJ: 3.6,
         EnergyUnits.MWH: 1.0,
     },
     EnergyUnits.KWH: {
-        EnergyUnits.BTU: 3412.14,
-        EnergyUnits.MMBTU: 0.003412,
+        EnergyUnits.BTU: _J_PER_KWH / _J_PER_BTU,
+        EnergyUnits.MMBTU: _J_PER_KWH / _J_PER_BTU / 1e6,
         EnergyUnits.KWH: 1.0,
         EnergyUnits.MWH: 0.001,
         EnergyUnits.GJ: 0.0036,
@@ -129,15 +143,15 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
         EnergyUnits.BTU: 1e6 / _GJ_PER_MMBTU,
         EnergyUnits.MMBTU: 1.0 / _GJ_PER_MMBTU,
         EnergyUnits.GJ: 1.0,
-        EnergyUnits.MWH: 0.2778,
-        EnergyUnits.KWH: 277.78,
+        EnergyUnits.MWH: 1.0 / 3.6,
+        EnergyUnits.KWH: 1e3 / 3.6,
     },
     # Oil volume conversions
     EnergyUnits.BARREL: {
         EnergyUnits.BARREL: 1.0,
         EnergyUnits.GALLON: 42.0,
-        EnergyUnits.LITER: 158.987,
-        EnergyUnits.CUBIC_METER: 0.158987,
+        EnergyUnits.LITER: _L_PER_BBL,
+        EnergyUnits.CUBIC_METER: _L_PER_BBL / 1e3,
     },
     EnergyUnits.BARREL_OIL: {
         EnergyUnits.BARREL_OIL: 1.0,
@@ -150,19 +164,19 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
     EnergyUnits.GALLON: {
         EnergyUnits.GALLON: 1.0,
         EnergyUnits.BARREL: 1 / 42,
-        EnergyUnits.LITER: 3.785,
-        EnergyUnits.CUBIC_METER: 0.003785,
+        EnergyUnits.LITER: _L_PER_GAL,
+        EnergyUnits.CUBIC_METER: _L_PER_GAL / 1e3,
     },
     EnergyUnits.LITER: {
         EnergyUnits.LITER: 1.0,
-        EnergyUnits.GALLON: 0.2642,
-        EnergyUnits.BARREL: 0.00629,
+        EnergyUnits.GALLON: 1.0 / _L_PER_GAL,
+        EnergyUnits.BARREL: 1.0 / _L_PER_BBL,
         EnergyUnits.CUBIC_METER: 0.001,
     },
     EnergyUnits.CUBIC_METER: {
         EnergyUnits.CUBIC_METER: 1.0,
-        EnergyUnits.BARREL: 6.2898,
-        EnergyUnits.GALLON: 264.172,
+        EnergyUnits.BARREL: 1e3 / _L_PER_BBL,
+        EnergyUnits.GALLON: 1e3 / _L_PER_GAL,
         EnergyUnits.LITER: 1000.0,
     },
     # Gas volume conversions
@@ -232,31 +246,31 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
     EnergyUnits.TONNE: {
         EnergyUnits.TONNE: 1.0,
         EnergyUnits.KILOGRAM: 1000.0,
-        EnergyUnits.POUND: 2204.62,
-        EnergyUnits.SHORT_TON: 1.1023,
-        EnergyUnits.LONG_TON: 0.9842,
+        EnergyUnits.POUND: 1e3 / _KG_PER_LB,
+        EnergyUnits.SHORT_TON: 1e3 / (_LB_PER_SHORT_TON * _KG_PER_LB),
+        EnergyUnits.LONG_TON: 1e3 / (_LB_PER_LONG_TON * _KG_PER_LB),
     },
     EnergyUnits.KILOGRAM: {
         EnergyUnits.KILOGRAM: 1.0,
         EnergyUnits.TONNE: 0.001,
-        EnergyUnits.POUND: 2.20462,
+        EnergyUnits.POUND: 1.0 / _KG_PER_LB,
     },
     EnergyUnits.POUND: {
         EnergyUnits.POUND: 1.0,
-        EnergyUnits.KILOGRAM: 0.4536,
-        EnergyUnits.TONNE: 0.0004536,
+        EnergyUnits.KILOGRAM: _KG_PER_LB,
+        EnergyUnits.TONNE: _KG_PER_LB / 1e3,
     },
     EnergyUnits.SHORT_TON: {
         EnergyUnits.SHORT_TON: 1.0,
-        EnergyUnits.TONNE: 0.9072,
-        EnergyUnits.POUND: 2000.0,
-        EnergyUnits.LONG_TON: 0.8929,
+        EnergyUnits.TONNE: _LB_PER_SHORT_TON * _KG_PER_LB / 1e3,
+        EnergyUnits.POUND: _LB_PER_SHORT_TON,
+        EnergyUnits.LONG_TON: _LB_PER_SHORT_TON / _LB_PER_LONG_TON,
     },
     EnergyUnits.LONG_TON: {
         EnergyUnits.LONG_TON: 1.0,
-        EnergyUnits.TONNE: 1.016,
-        EnergyUnits.POUND: 2240.0,
-        EnergyUnits.SHORT_TON: 1.12,
+        EnergyUnits.TONNE: _LB_PER_LONG_TON * _KG_PER_LB / 1e3,
+        EnergyUnits.POUND: _LB_PER_LONG_TON,
+        EnergyUnits.SHORT_TON: _LB_PER_LONG_TON / _LB_PER_SHORT_TON,
     },
 }
 

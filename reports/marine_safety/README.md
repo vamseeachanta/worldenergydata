@@ -97,8 +97,13 @@ python3 scripts/marine_safety/incident_inputs.py \
 
 This checks the columns, keeps the bytes under their SHA-256, records the row
 count and stated retrieval time with `retrieval_method: manual-browser`, and
-re-derives the counts once both sources verify. Invalid input leaves the
-manifest unchanged.
+re-derives the counts once both sources verify. Earlier counts are cleared
+first, and each source is checked as the loader checks it (inside the raw
+directory, digest and row count), so if the other source does not verify the
+counts read `NOT_EVALUATED` and the command exits nonzero. A later scripted
+fetch that is refused and reuses the recorded bytes keeps
+`retrieval_method: manual-browser`; a successful scripted download drops it.
+Invalid input leaves the manifest unchanged.
 The loader requires both sources, the expected columns, matching digests,
 matching source row counts and matching analysis counts. Missing or invalid
 inputs cause a clear error and nonzero exit before report creation. Fetching a

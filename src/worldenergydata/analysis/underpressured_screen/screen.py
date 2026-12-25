@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -24,12 +25,20 @@ import pandas as pd
 import yaml
 
 from worldenergydata.analysis.underpressured_screen.observations import (
+    FLUID_GAS,
+    FLUID_NOT_EVALUATED,
+    FLUID_OIL,
     load_observations,
 )
 
 TIER_NORMAL = "normal"
 TIER_MILD = "mildly_underpressured"
 TIER_SEVERE = "severely_underpressured"
+
+# 16 Tex. Admin. Code 3.79, items (11)(B) and (18): a well producing one barrel
+# or more of oil per 100,000 cubic feet of gas is an oil well; above that ratio
+# it is a gas well. https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-3-79
+GAS_WELL_MIN_GOR_SCF_PER_BBL = 100_000.0
 
 
 def load_config(config_path: str | Path) -> dict:
@@ -103,6 +112,48 @@ def classify_tiers(frame: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     return frame
 
 
+def classify_fluid(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add ``fluid_class``: gas well, oil well or NOT_EVALUATED.
+
+    A non-null ``source_fluid_class`` (set from the input config) wins.
+    Otherwise the test rates decide: ``gas_mcf_per_day * 1000`` scf against
+    ``oil_bbl_per_day``; more than 100,000 scf per barrel (including gas with
+    no oil) is a gas well, otherwise an oil well. Accepted rates are finite,
+    non-negative real numbers, NumPy integer and float types included.
+    Booleans, complex numbers, text, datetimes, timedeltas, None, NaN, NA and
+    infinities are not rates, so they give NOT_EVALUATED, as do a missing
+    column and a test with neither gas nor oil.
+    """
+    frame = frame.copy()
+    gas_scf = _rate_values(frame, "gas_mcf_per_day") * 1000.0
+    oil_bbl = _rate_values(frame, "oil_bbl_per_day")
+    evaluated = gas_scf.notna() & oil_bbl.notna() & ((gas_scf > 0) | (oil_bbl > 0))
+    is_gas = gas_scf > GAS_WELL_MIN_GOR_SCF_PER_BBL * oil_bbl
+    fluid = pd.Series(
+        np.where(is_gas, FLUID_GAS, FLUID_OIL), index=frame.index, dtype=object
+    )
+    fluid[~evaluated] = FLUID_NOT_EVALUATED
+    if "source_fluid_class" in frame:
+        source = frame["source_fluid_class"]
+        fluid = fluid.where(source.isna(), source)
+    frame["fluid_class"] = fluid
+    return frame
+
+
+def _rate_values(frame: pd.DataFrame, column: str) -> pd.Series:
+    """Finite non-negative real rates as floats; anything else becomes NaN."""
+    if column not in frame or pd.api.types.is_bool_dtype(frame[column].dtype):
+        return pd.Series(np.nan, index=frame.index, dtype=float)
+
+    def rate(value: object) -> float:
+        if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
+            return np.nan
+        value = float(value)
+        return value if np.isfinite(value) and value >= 0 else np.nan
+
+    return frame[column].astype(object).map(rate).astype(float)
+
+
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per well: its earliest test with a usable gradient."""
     usable = frame[frame["bhp_gradient_psi_ft"].notna()].copy()
@@ -125,6 +176,23 @@ def rank_fields(wells: pd.DataFrame, settings: dict) -> pd.DataFrame:
         states=("state", lambda s: ",".join(sorted(s.dropna().unique()))),
         era=("era", lambda s: ",".join(sorted(s.dropna().unique()))),
     ).reset_index()
+    if "fluid_class" in wells:
+        fluid = wells["fluid_class"]
+        counts = (
+            pd.DataFrame(
+                {
+                    "field": wells["field"].fillna("(unmatched)"),
+                    "evaluated": fluid.isin([FLUID_GAS, FLUID_OIL]),
+                    "gas": fluid.eq(FLUID_GAS),
+                }
+            )
+            .groupby("field")[["evaluated", "gas"]]
+            .sum()
+        )
+        evaluated = ranking["field"].map(counts["evaluated"]).astype(int)
+        gas = ranking["field"].map(counts["gas"]).astype(float)
+        ranking["fluid_evaluated_wells"] = evaluated
+        ranking["gas_well_share"] = (gas / evaluated).where(evaluated > 0)
     ranking = ranking[ranking["well_count"] >= settings["min_wells_per_field"]]
     return ranking.sort_values("well_count", ascending=False).reset_index(drop=True)
 
@@ -191,7 +259,7 @@ def build_screen_summary(
         if not isinstance(gate.get("passed"), bool):
             raise ValueError(f"{name}.passed must be a boolean")
     tier_counts = wells["pressure_tier"].value_counts().to_dict()
-    return {
+    summary = {
         "screening_status": (
             "pass"
             if validation_gate["passed"] and participation_gate["passed"]
@@ -216,13 +284,18 @@ def build_screen_summary(
         "loaded_row_counts": load_summary.get("loaded_row_counts", {}),
         "source_warnings": load_summary.get("source_warnings", {}),
     }
+    if "fluid_class" in wells:
+        summary["fluid_class_counts"] = _counts(wells["fluid_class"])
+    return summary
 
 
 def run_screen(config_path: str | Path) -> dict:
     config = load_config(config_path)
     observations, load_summary = load_observations(config["inputs"])
-    enriched = classify_tiers(
-        estimate_bhp(observations, config["bhp_estimate"]), config["tiers"]
+    enriched = classify_fluid(
+        classify_tiers(
+            estimate_bhp(observations, config["bhp_estimate"]), config["tiers"]
+        )
     )
     wells = earliest_per_well(enriched)
     ranking = apply_field_tier(
