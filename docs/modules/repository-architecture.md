@@ -12,7 +12,7 @@ Double-colon suffixes identify symbols, with work IDs selecting entries in `SPEC
 Source line ranges outside Tables 3 and 4 belong to the initial inspection; use the named
 files and symbols when reading newer revisions.
 
-The tree contains **310 report HTML files and zero API capability HTML pages**,
+The tree contains **308 report HTML files and zero API capability HTML pages**,
 enumerated in [report-inventory.csv](report-inventory.csv).
 The former API capability directory was intentionally removed by
 [PR 1141](https://github.com/vamseeachanta/worldenergydata/pull/1141).
@@ -169,9 +169,9 @@ The builder's descriptions establish stated provenance, not freshness or numeric
 
 | Mermaid node | Work ID or field dimension | Provenance stated by surviving builder or implementation |
 | --- | --- | --- |
-| economics | `economics-` prefix (seven work IDs) | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id_prefix="economics-"]` |
-| portfolio | `portfolio` | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id="portfolio"]` |
-| benchmark | `benchmark` | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id="benchmark"]` |
+| economics | `economics-` prefix (seven work IDs) | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id_prefix="economics-"]` |
+| portfolio | `portfolio` | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id="portfolio"]` |
+| benchmark | `benchmark` | Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax basis · Price: historical West Texas Intermediate monthly prices; cost: recorded drilling, completion, facilities and operating assumptions; `scripts/capabilities/build_onepagers.py::SPECS[id="benchmark"]` |
 | completion | `completion` | Bureau of Safety and Environmental Enforcement Well Activity Reports · data as of: 2025-08-03 (latest recorded completion activity in the reference workbook; acquisition cut-off not recorded); `scripts/capabilities/build_onepagers.py::SPECS[id="completion"]` |
 | well_path | `well-path` | Bureau of Safety and Environmental Enforcement directional surveys and well metadata · data as of: 2026-02-11 (survey-file vintage in the manifest); well-metadata file vintage: 2025-07-31; source acquisition cut-off not recorded; `scripts/capabilities/build_onepagers.py::SPECS[id="well-path"]` |
 | fd_showcase | `fd-showcase` | SubseaIQ commercial offshore-field catalogue; Bureau of Safety and Environmental Enforcement asset records · data as of: 2014 (approximate catalogue baseline; acquisition cut-off not recorded) · pre-tax basis · Price: supplied field oil-price inputs; cost: development-system assumptions and qualitative concept adjustments; `scripts/capabilities/build_onepagers.py::SPECS[id="fd-showcase"]` |
@@ -265,7 +265,7 @@ are not counted. Re-evaluate the builder and its gates when the tree changes.
 | superseded | 0 |
 | unverified | 5 |
 | one-off | 3 |
-| undetermined | 30 |
+| undetermined | 28 |
 
 Table 5. Reproduced counts; per-file evidence is in [report-inventory.csv](report-inventory.csv).
 
