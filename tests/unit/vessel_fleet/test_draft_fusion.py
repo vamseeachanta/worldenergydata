@@ -206,13 +206,13 @@ def test_fuse_guard_reads_rows_without_vessel_name(tmp_path, monkeypatch):
     assert path.read_bytes() == before
 
 
-_HULL_COLUMNS = [
-    "HULL_NAME", "RIG_TYPE", "IMO_NUMBER", "IMO_SOURCE_URL", "OWNER", "RIG_STATUS",
-    "STATUS_DATE", "OWNER_BASIS", "SOURCE_URL", "SOURCE_LOCATOR", "ACCESS_DATE", "NOTES",
-]
-_LINK_COLUMNS = [
-    "RIG_NAME", "HULL_NAME", "LINK_BASIS", "SOURCE_URL", "ACCESS_DATE", "REASON_UNRESOLVED",
-]
+_HULL_COLUMNS = (
+    "HULL_NAME RIG_TYPE IMO_NUMBER IMO_SOURCE_URL OWNER RIG_STATUS STATUS_DATE"
+    " OWNER_BASIS SOURCE_URL SOURCE_LOCATOR ACCESS_DATE NOTES"
+).split()
+_LINK_COLUMNS = (
+    "RIG_NAME HULL_NAME LINK_BASIS SOURCE_URL ACCESS_DATE REASON_UNRESOLVED"
+).split()
 
 
 def _write_hull_tables(tmp_path, hulls, links=()):
@@ -223,8 +223,22 @@ def _write_hull_tables(tmp_path, hulls, links=()):
         writer = csv.writer(handle)
         writer.writerow(_HULL_COLUMNS)
         for name in hulls:
-            writer.writerow([name, "jack_up", "", "", "Owner Co", "active_fleet",
-                             "", "fleet_page", url, "", "2026-12-18", ""])
+            writer.writerow(
+                [
+                    name,
+                    "jack_up",
+                    "",
+                    "",
+                    "Owner Co",
+                    "active_fleet",
+                    "",
+                    "fleet_page",
+                    url,
+                    "",
+                    "2026-12-18",
+                    "",
+                ]
+            )
     with (curated / "rig_name_links.csv").open("w", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(_LINK_COLUMNS)
@@ -249,4 +263,3 @@ def test_fuse_keeps_rigs_listed_only_in_hull_table(tmp_path, monkeypatch):
     assert by_name["Hull Only Rig"]["DATA_SOURCE"] == "rig_hulls"
     assert by_name["Hull Only Rig"]["OWNER"] == "Owner Co"
     assert by_name["Rig"]["HULL_NAME"] == "Rig"
-
