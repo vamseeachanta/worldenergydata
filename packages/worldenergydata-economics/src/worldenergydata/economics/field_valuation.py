@@ -12,6 +12,7 @@ Conventions
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Real
 
 import numpy as np
 from scipy.optimize import brentq, least_squares
@@ -21,14 +22,62 @@ from worldenergydata.common.decline import hyperbolic_rate
 DAYS_PER_YEAR = 365.0
 
 
+# numbers.Real accepts these, but they are not amounts: True would count as 1.
+_NOT_AMOUNTS = (bool, np.bool_, np.timedelta64)
+
+
+def _unwrap_zero_d(value):
+    """Return the scalar inside a 0-d unmasked integer or float array, as
+    ``np.where`` returns; return any other value unchanged for the type check."""
+    if (
+        isinstance(value, np.ndarray)
+        and value.ndim == 0
+        and value.dtype.kind in "iuf"
+        and not np.ma.is_masked(value)
+    ):
+        return value[()]  # the scalar itself; .item() would round a longdouble
+    return value
+
+
 def _require(name: str, value: float, minimum: float = 0.0) -> None:
-    """Refuse a missing (NaN) or infinite value, or one below *minimum*."""
-    if not (np.isfinite(value) and value >= minimum):
+    """Refuse a non-real, missing (NaN) or infinite value, or one below *minimum*.
+
+    Accepted: a ``numbers.Real`` (int, float, Fraction, NumPy integer or float)
+    or a 0-d unmasked integer or float array, as ``np.where`` returns. Refused:
+    booleans, timedeltas, text, None, complex, dates, masked entries, arrays
+    with more than one dimension, and a value no float can hold (``10**400``).
+    Only the check accepts a ``Fraction``: some callers then compute with it
+    as given and return an object array, or raise TypeError (``range``).
+    """
+    value = _unwrap_zero_d(value)
+    if isinstance(value, _NOT_AMOUNTS) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    try:
+        number = float(value)  # a Fraction or a huge int has no np.isfinite
+    except OverflowError:
+        raise ValueError(f"{name} is too large for a float") from None
+    if not (np.isfinite(number) and number >= minimum):
         raise ValueError(f"{name} must be finite and at least {minimum}, got {value}")
 
 
 def _require_finite_array(name: str, values) -> np.ndarray:
-    array = np.asarray(values, dtype=float)
+    """Return *values* as floats; refuse a masked, non-real, NaN or infinite entry."""
+    if np.ma.is_masked(values):
+        index = int(np.flatnonzero(np.ma.getmaskarray(values))[0])
+        raise ValueError(f"{name}[{index}] is masked, so the entry is missing")
+    if not isinstance(values, np.ndarray) or values.dtype.kind == "O":
+        # A list keeps each entry's own type; asarray would turn True into 1.0.
+        for index, entry in enumerate(np.asarray(values, dtype=object).ravel()):
+            entry = _unwrap_zero_d(entry)  # a list of np.where results
+            if entry is not None and (
+                isinstance(entry, _NOT_AMOUNTS) or not isinstance(entry, Real)
+            ):
+                raise ValueError(
+                    f"{name}[{index}] must be a real number, got {entry!r}"
+                )
+    elif values.dtype.kind not in "iuf":  # bool, complex, text, dates, timedeltas
+        raise ValueError(f"{name} must hold real numbers, got dtype {values.dtype}")
+    array = np.asarray(values, dtype=float)  # None becomes NaN, refused below
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
         # The flat index: a 0-d input (None, a NaN) or a 2-D one has no
@@ -335,10 +384,19 @@ def economic_life(revenue, opex) -> int:
 
 
 def mid_year_npv(cash_flow, rate: float, first_year_offset: float = 0.0) -> float:
-    """Present value with flow *i* received at ``first_year_offset + i + 0.5``."""
+    """Present value with flow *i* received at ``first_year_offset + i + 0.5``.
+
+    *cash_flow* is one finite real amount per year (a 1-D sequence; a missing
+    year is refused, not counted as zero). *rate* is a finite real above -1.
+    *first_year_offset* is a finite real of either sign, in years.
+    """
+    cash_flow = _require_finite_array("cash_flow", cash_flow)
+    if cash_flow.ndim != 1:
+        raise ValueError(f"cash_flow must be one-dimensional, got {cash_flow.shape}")
+    _require("rate", rate, minimum=-np.inf)
     if rate <= -1.0:
         raise ValueError("rate must be greater than -1")
-    cash_flow = np.asarray(cash_flow, dtype=float)
+    _require("first_year_offset", first_year_offset, minimum=-np.inf)
     return float(
         np.sum(
             cash_flow
