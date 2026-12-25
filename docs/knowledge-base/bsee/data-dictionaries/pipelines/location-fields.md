@@ -169,7 +169,4 @@ Available export options:
 
 ## Related Documents
 
-- [Permit Fields](permit-fields.md) - Pipeline permit data
-- [ROW Descriptions](row-descriptions.md) - Right-of-Way data
-- [Product Codes](product-codes.md) - Pipeline product types
 - [GIS Catalog](../../gis-catalog/index.md) - Pre-built pipeline shapefiles

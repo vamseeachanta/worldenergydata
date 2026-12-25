@@ -22,7 +22,10 @@ from worldenergydata.bsee.pipeline.field_component_details import (
     _text,
     segment_anchor_ids,
 )
-from worldenergydata.bsee.pipeline.field_facility_symbols import structure_symbol
+from worldenergydata.bsee.pipeline.field_facility_symbols import (
+    PLATFORM_STRUCTURE,
+    structure_symbol,
+)
 
 _ENDPOINTS = ("origin", "destination")
 
@@ -120,10 +123,13 @@ def render_facility_details(
             if listed
             else "<p>No segment endpoint names this facility.</p>"
         )
+        # A table without an asset_type column holds structure rows only.
+        symbol = structure_symbol(
+            row.get("structure_type"), row.get("asset_type", PLATFORM_STRUCTURE)
+        )
         parts.append(
             f'<details class="facility" id="facility-{number}">'
-            f"<summary>{structure_symbol(row.get('structure_type'))} "
-            f"Facility {number}: {summary}</summary>"
+            f"<summary>{symbol} Facility {number}: {summary}</summary>"
             f"<p>Source: {_esc(row.get('source_table')) or 'unavailable'}; "
             f"complex ID {_esc(row.get('complex_id')) or 'unavailable'}.</p>"
             f"{body}</details>"

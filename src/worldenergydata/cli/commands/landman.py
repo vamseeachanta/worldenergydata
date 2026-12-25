@@ -161,6 +161,25 @@ def search(
                     task, advance=10, description="[cyan]Loading Landman module..."
                 )
 
+                # This command searches and shows ownership records only, so
+                # "all" means ownership; leases, title and deeds are refused
+                # before any search rather than answered with ownership rows.
+                if record_type not in (RecordType.ownership, RecordType.all):
+                    from worldenergydata.landman.exceptions import ProviderError
+
+                    raise ProviderError(
+                        message=(
+                            f"'search --type {record_type.value}' is not "
+                            "supported: this command searches ownership only"
+                        ),
+                        error_code="PROVIDER_OPERATION_UNSUPPORTED",
+                        details={
+                            "provider": provider,
+                            "operation": record_type.value,
+                            "supported": ["ownership"],
+                        },
+                    )
+
                 landman = Landman()
 
                 # Build legal description if components provided
