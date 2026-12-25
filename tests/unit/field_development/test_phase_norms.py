@@ -7,7 +7,6 @@ import openpyxl
 import pytest
 
 from worldenergydata.field_development import phase_norms as pn
-from worldenergydata.private_data import fdas_v30_path
 
 # ---------------------------------------------------------------------------
 # fixtures
@@ -272,17 +271,73 @@ def test_norms_json_schema_complete_and_deterministic(xlsx_path, bench_csv, tmp_
         assert {"field_id", "stage", "metric_id", "unit", "field_status"} <= set(e)
 
 
-# 9 — golden reconciliation contract (against the published drilling-insights
-#     figure; uses the REAL repo workbook)
+# 9 — golden reconciliation contract: the committed WAR day counts reproduce
+#     the drill and completion medians pinned in config/phase_norms.yml
 
 
-def test_golden_reconciliation_against_drilling_insights():
+def _committed_war_rows():
     cfg = pn.load_config(pn.DEFAULT_CONFIG_PATH)
-    rows, _ = pn.load_lt_population(fdas_v30_path(cfg["sources"]["lt_dc_xlsx"]), cfg)
+    rows, exclusions = pn.load_war_population(
+        pn.repo_root() / cfg["sources"]["lt_dc_csv"], cfg
+    )
+    return cfg, rows, exclusions
+
+
+def test_golden_reconciliation_against_war_counts():
+    cfg, rows, _ = _committed_war_rows()
     drill = [r["drill_days"] for r in rows if r["drill_days"] is not None]
-    med = pn.median(drill)
+    compl = [r["compl_days"] for r in rows if r["compl_days"] is not None]
     assert len(drill) == cfg["golden"]["drill_population_n"]
-    assert med == pytest.approx(cfg["golden"]["drill_play_median_days"], abs=0.05)
+    assert pn.median(drill) == pytest.approx(
+        cfg["golden"]["drill_play_median_days"], abs=0.05
+    )
+    assert len(compl) == cfg["golden"]["completion_population_n"]
+    assert pn.median(compl) == pytest.approx(
+        cfg["golden"]["completion_play_median_days"], abs=0.05
+    )
+    pn.assert_golden(rows, cfg)
+
+
+def test_phase_norms_read_war_counts_not_a_workbook():
+    cfg, rows, _ = _committed_war_rows()
+    assert cfg["sources"]["lt_dc_csv"].endswith("lt_war_dc_days.csv")
+    assert "lt_dc_xlsx" not in cfg["sources"]
+    assert {r["field_id"] for r in rows} <= set(cfg["field_ids"])
+
+
+def test_war_loader_keeps_uncoded_bores_empty_and_censors(tmp_path):
+    p = tmp_path / "war.csv"
+    p.write_text(
+        "field_id,surf_lease,api12,well_name,spud,td,drilling_days,"
+        "completion_days,md_ft,tvd_ft,days_status\n"
+        "alpha,G1,608100000001,A1,,,10,20,,10000,war_covered\n"
+        "alpha,G1,608100000002,A2,,,30,,,15000,war_covered\n"
+        "beta,G2,608100000003,B1,,,,,,,no_war_activity\n"
+        "beta,G2,608100000004,B2,,,2000,0,,15000,war_covered\n"
+        "zeta,G9,608100000005,Z1,,,5,5,,1000,war_covered\n",
+        encoding="utf-8",
+    )
+    rows, ex = pn.load_war_population(p, CFG)
+    assert [r["api"] for r in rows] == [
+        "608100000001",
+        "608100000002",
+        "608100000003",
+        "608100000004",
+    ]
+    assert [r["drill_days"] for r in rows] == [10.0, 30.0, None, None]
+    assert [r["compl_days"] for r in rows] == [20.0, None, None, None]
+    assert rows[0]["drill_days_per_kft"] == pytest.approx(1.0)
+    assert ex["unmapped_lease"] == 1
+    assert ex["drill_over_max"] == 1
+    assert ex["compl_nonpositive"] == 1
+    entries = pn.compute_norms(rows, [], CFG)
+    drill = next(
+        e for e in entries
+        if e.field_id == "alpha" and e.metric_id == "drill_days_median"
+    )
+    assert drill.field.value == 20.0
+    assert drill.field.population == pn.WAR_POP
+    assert drill.field.basis == pn.BASIS_WAR_DAYS
 
 
 # 10 — lease-name split mapping (Cascade/Chinook, Jack/St Malo analogue)

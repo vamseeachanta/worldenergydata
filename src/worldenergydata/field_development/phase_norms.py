@@ -9,8 +9,10 @@ serialized to ``_norms.json`` for the poster generator and stage pages.
 
 Methodological contract (plan r3, owner-approved play-norms-only v1):
 
-- single duration basis: ``calendar_days`` (the V30 workbook's day columns are
-  TD-minus-spud calendar spans for the vast majority of rows);
+- single duration basis: ``war_rig_days`` -- drilling and completion days per
+  wellbore counted from public BSEE Well Activity Reports by
+  ``worldenergydata.bsee.analysis.war_rig_days`` (see
+  ``scripts/lower_tertiary/build_lt_war_dc_days.py``);
 - a field is never part of its own baseline (leave-one-field-out);
 - deltas are computed only within one basis AND one population;
 - thin populations degrade to explicit states — no number is ever fabricated;
@@ -35,9 +37,12 @@ STAGES = ("drill", "complete", "produce", "workover", "abandon")
 DEFAULT_CONFIG_PATH = "config/phase_norms.yml"
 
 # metric_id -> (stage, source population, unit, aggregation, value key)
-XLSX_POP = "xlsx_wellbores"
+WAR_POP = "war_wellbores"
+#: Former name of the duration population, kept for callers.
+XLSX_POP = WAR_POP
 BENCH_POP = "benchmark_wells"
 BASIS_DAYS = "calendar_days"
+BASIS_WAR_DAYS = "war_rig_days"
 BASIS_RATIO = "ratio"
 BASIS_SHARE = "count_share"
 
@@ -70,9 +75,9 @@ METRICS = {
 }
 
 METRIC_BASIS = {
-    "drill_days_median": BASIS_DAYS,
+    "drill_days_median": BASIS_WAR_DAYS,
     "drill_days_per_kft_median": BASIS_RATIO,
-    "completion_days_median": BASIS_DAYS,
+    "completion_days_median": BASIS_WAR_DAYS,
     "uptime_median": BASIS_RATIO,
     "decline_median": BASIS_RATIO,
     "cum_oil_median": BASIS_RATIO,
@@ -181,6 +186,81 @@ def _num(v) -> float | None:
         return float(v)
     except (TypeError, ValueError):
         return None
+
+
+def _new_exclusions() -> dict:
+    return {
+        "blank_or_totals": 0,
+        "unmapped_lease": 0,
+        "drill_nonpositive": 0,
+        "drill_over_max": 0,
+        "compl_nonpositive": 0,
+        "compl_over_max": 0,
+    }
+
+
+def _censor(value, kind: str, max_days: float, exclusions: dict):
+    v = _num(value)
+    if v is None:
+        return None
+    if v <= 0:
+        exclusions[f"{kind}_nonpositive"] += 1
+        return None
+    if v > max_days:
+        exclusions[f"{kind}_over_max"] += 1
+        return None
+    return v
+
+
+def _population_row(field_id, lease, api, drill, compl, tvd) -> dict:
+    per_kft = None
+    if drill is not None and tvd and tvd > 0:
+        per_kft = drill / (tvd / 1000.0)
+    return {
+        "field_id": field_id,
+        "lease_name": lease,
+        "api": normalize_api(api),
+        "drill_days": drill,
+        "compl_days": compl,
+        "tvd_ft": tvd,
+        "drill_days_per_kft": per_kft,
+    }
+
+
+def load_war_population(csv_path: str | Path, cfg: dict):
+    """Load the LT wellbore population from our WAR day counts.
+
+    ``csv_path`` is ``reports/lower_tertiary/data/lt_war_dc_days.csv``, built
+    from public BSEE borehole and WAR files by
+    ``scripts/lower_tertiary/build_lt_war_dc_days.py``. A bore whose WAR weeks
+    carry no drilling (or completion) code has an empty value there and stays
+    ``None`` here; non-positive or over-``max_days`` values are censored and
+    counted. Returns ``(rows, exclusions)`` shaped like
+    :func:`load_lt_population`.
+    """
+    known = set(cfg["field_ids"])
+    max_days = cfg["max_days"]
+    exclusions = _new_exclusions()
+    rows = []
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        for raw in csv.DictReader(fh):
+            field_id = (raw.get("field_id") or "").strip()
+            if field_id not in known:
+                exclusions["unmapped_lease"] += 1
+                continue
+            drill = _censor(raw.get("drilling_days"), "drill", max_days, exclusions)
+            compl = _censor(raw.get("completion_days"), "compl", max_days, exclusions)
+            rows.append(
+                _population_row(
+                    field_id,
+                    (raw.get("surf_lease") or "").strip(),
+                    raw.get("api12"),
+                    drill,
+                    compl,
+                    _num(raw.get("tvd_ft")),
+                )
+            )
+    return rows, exclusions
 
 
 def load_lt_population(xlsx_path: str | Path, cfg: dict):
@@ -556,14 +636,24 @@ def write_norms_json(entries, provenance, out_path: str | Path, chips=None) -> N
 
 
 def assert_golden(lt_rows, cfg: dict) -> None:
-    """Fail the build if the recomputed play drill median drifts from the
-    published drilling-insights figure."""
+    """Fail the build if the recomputed play drill population or median drifts
+    from the figures pinned in ``config/phase_norms.yml`` (``golden``)."""
     drill = [r["drill_days"] for r in lt_rows if r["drill_days"] is not None]
     med = median(drill)
     want_n = cfg["golden"]["drill_population_n"]
     want_med = cfg["golden"]["drill_play_median_days"]
     if len(drill) != want_n or abs(med - want_med) > 0.05:
         raise GoldenMismatchError(
-            f"drill population n={len(drill)} median={med} vs published "
+            f"drill population n={len(drill)} median={med} vs pinned "
             f"n={want_n} median={want_med} — reconcile filters before publishing"
         )
+    if "completion_population_n" in cfg["golden"]:
+        compl = [r["compl_days"] for r in lt_rows if r["compl_days"] is not None]
+        c_med = median(compl) if compl else None
+        c_n = cfg["golden"]["completion_population_n"]
+        c_want = cfg["golden"]["completion_play_median_days"]
+        if len(compl) != c_n or c_med is None or abs(c_med - c_want) > 0.05:
+            raise GoldenMismatchError(
+                f"completion population n={len(compl)} median={c_med} vs pinned "
+                f"n={c_n} median={c_want} — reconcile filters before publishing"
+            )

@@ -27,7 +27,6 @@ sys.path.insert(0, str(REPO / "scripts"))
 import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 
 from worldenergydata.field_development import phase_norms as pn  # noqa: E402
-from worldenergydata.private_data import fdas_v30_path  # noqa: E402
 
 
 def _crumb(stage: str) -> str:
@@ -46,10 +45,11 @@ STAGE_TITLES = {
 }
 
 STAGE_POP_NOTE = {
-    "drill": "Population: FDAS V30 Lower Tertiary development wellbores "
-    "(calendar TD−spud days; curated workbook, TOTALS/blank rows dropped).",
-    "complete": "Population: FDAS V30 Lower Tertiary development wellbores "
-    "with completion-day values.",
+    "drill": "Population: Lower Tertiary wellbores on the fields' surface leases "
+    "(drilling days counted from public BSEE Well Activity Reports; bores with "
+    "no drilling-coded WAR week are left out, not counted as zero).",
+    "complete": "Population: Lower Tertiary wellbores on the fields' surface "
+    "leases with completion-coded BSEE WAR weeks.",
     "produce": "Population: producing LT wells in the well benchmark "
     "(survivor population — fields without producing wells show no data).",
     "workover": "Population: producing LT wells in the well benchmark; "
@@ -264,7 +264,7 @@ def render_stage_page(
 {_crumb(stage)}
 <h1>{esc(STAGE_TITLES[stage])}</h1>
 <p class="sub">Field vs Lower Tertiary play (leave-one-field-out) · basis:
-calendar days where durations apply · country baselines
+BSEE WAR rig days where durations apply · country baselines
 <span class="badge roadmap">ROADMAP — drilling-well database #681</span></p>
 <div class="card thesis">{insight}</div>
 <p class="note">{esc(STAGE_POP_NOTE[stage])}</p>
@@ -280,13 +280,13 @@ provenance in <a href="../_norms.json">_norms.json</a> · issue
 def main() -> int:
     cfg = pn.load_config()
     src = cfg["sources"]
-    xlsx = fdas_v30_path(src["lt_dc_xlsx"])
+    dc_csv = REPO / src["lt_dc_csv"]
     bench_csv = REPO / src["benchmark_csv"]
     well_data = REPO / src["well_data_csv"]
     facts = json.loads((REPO / src["facts_json"]).read_text(encoding="utf-8"))
     display_names = {f["id"]: f["name"] for f in facts}
 
-    lt_rows, exclusions = pn.load_lt_population(xlsx, cfg)
+    lt_rows, exclusions = pn.load_war_population(dc_csv, cfg)
     bench_rows = pn.load_benchmark(bench_csv, cfg)
 
     pn.assert_golden(lt_rows, cfg)
@@ -299,8 +299,8 @@ def main() -> int:
     provenance = pn.build_provenance(
         sources=[
             {
-                "path": src["lt_dc_xlsx"],
-                "sha256": pn.sha256_of(xlsx),
+                "path": src["lt_dc_csv"],
+                "sha256": pn.sha256_of(dc_csv),
                 "rows_used": len(lt_rows),
             },
             {
@@ -315,8 +315,9 @@ def main() -> int:
             "abandon_context": abandon_ctx,
             "config": "config/phase_norms.yml",
             "revision_note": (
-                "2026-10-20: Refresh benchmark source digest after calendar-column "
-                "header rename; source data cells and norm values are unchanged."
+                "2026-12-24: Drilling and completion durations are now counted "
+                "from public BSEE Well Activity Reports (lt_war_dc_days.csv) on "
+                "the WAR rig-day basis; drill and complete norm values changed."
             ),
         },
     )

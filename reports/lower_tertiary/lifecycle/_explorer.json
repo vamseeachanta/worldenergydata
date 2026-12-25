@@ -420,24 +420,24 @@
       "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375)",
       "norms": [
         {
-          "delta_play_pct": -22.3,
+          "delta_play_pct": -28.6,
           "href": "norms/drill.html#big_foot",
-          "n": 24,
-          "play_n": 160,
+          "n": 27,
+          "play_n": 163,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 36.5
+          "value": 35.0
         },
         {
-          "delta_play_pct": 12.1,
+          "delta_play_pct": -17.4,
           "href": "norms/complete.html#big_foot",
-          "n": 25,
-          "play_n": 161,
+          "n": 12,
+          "play_n": 61,
           "stage": "complete",
           "state": "ok",
           "unit": "days",
-          "value": 37.0
+          "value": 54.5
         },
         {
           "delta_play_pct": -1.8,
@@ -978,24 +978,24 @@
       "provenance": "Primary facts (operator, capex $5.6B, plateau 75 mbopd, GOR 1100 scf/bbl, opex $15/boe, first oil 2024-08, data through 2024-12-31) from in-repo anchor.yml. Life-cycle dates corroborated by public sources: discovery well Anchor-2 drilled 2014 (Green Canyon 807, ~5,180 ft), FID December 2019 (~$5.7B sanction), first oil August 2024 — world's first 20,000-psi HPHT deepwater development on a semisubmersible FPU, Lower Tertiary Wilcox play. Working interests NOT_EVALUATED: the undated field split conflicts with current BSEE lease assignments retrieved 2026-10-11, approved 2020-01-27. The two leases record 62.86% for the operator and 37.14% across the other two legal entities; the extract does not establish a reconciled field-level split. water depth ~5,180 (block-level estimate). projected end-of-production and lease year not confidently sourced; no notable incident.",
       "norms": [
         {
-          "delta_play_pct": 10.9,
+          "delta_play_pct": 12.8,
           "href": "norms/drill.html#anchor",
-          "n": 13,
-          "play_n": 171,
+          "n": 15,
+          "play_n": 175,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 51.0
+          "value": 53.0
         },
         {
-          "delta_play_pct": 16.1,
+          "delta_play_pct": -8.1,
           "href": "norms/complete.html#anchor",
-          "n": 13,
-          "play_n": 173,
+          "n": 6,
+          "play_n": 67,
           "stage": "complete",
-          "state": "ok",
+          "state": "low_n",
           "unit": "days",
-          "value": 36.0
+          "value": 57.0
         },
         {
           "delta_play_pct": -1.4,
@@ -1457,24 +1457,24 @@
       "provenance": "Life-cycle dates from public sources (Offshore Technology, Offshore Magazine, OGJ, Heerema, Rigzone); economics (capex $2.9B, plateau 75 mbopd, GOR 1400 scf/bbl, opex $18/boe) and data through from in-repo YAML. First oil and operator match the reconciled field YAML (issue 747). Working interests NOT_EVALUATED: MP Gulf of Mexico entity ownership is not field working interest. The YAML partners_by_field references P4 (annual report, FY2018) describe separate field interests; a combined-field allocation is not established. LOW CONFIDENCE: FID year (sanction ~mid-2000s, no firm public citation — not available), lease year and projected end-of-production (not available); water depth 8,200 ft is the Cascade value (Chinook ~8,600 ft); capex is a YAML assumption not independently verified.",
       "norms": [
         {
-          "delta_play_pct": 47.8,
+          "delta_play_pct": 18.4,
           "href": "norms/drill.html#cascade_chinook",
           "n": 14,
-          "play_n": 170,
+          "play_n": 176,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 68.0
+          "value": 58.0
         },
         {
-          "delta_play_pct": 31.8,
+          "delta_play_pct": 50.9,
           "href": "norms/complete.html#cascade_chinook",
-          "n": 14,
-          "play_n": 172,
+          "n": 5,
+          "play_n": 68,
           "stage": "complete",
-          "state": "ok",
+          "state": "low_n",
           "unit": "days",
-          "value": 43.5
+          "value": 86.0
         },
         {
           "delta_play_pct": 0.4,
@@ -3058,24 +3058,24 @@
       "provenance": "Facts from in-repo YAML (operator, capex $7.5B, opex $15/boe, plateau 94 mbopd, GOR 1200, status producing, data through 2024-12-31). Life-cycle dates from public sources: St. Malo discovered Oct 2003 and Jack Jul 2004 (discovery year=2003, earliest of pair); FID/sanction Oct 2010; first oil per Chevron press release Dec 2014 (\"2014-12\") — this matches the reconciled field YAML (issue 747). Water depth ~7000 ft at the FPU (Jack WR758/759 ~7000 ft, St. Malo WR678). host = Semisubmersible FPU. projected end-of-production not confidently estimable. lease year not available; no schedule-driving incident. Working interests NOT_EVALUATED: the combined co-owner split is unverified in the field YAML. Its partners_by_field references P7 (annual report, FY2014) establish separate operator interests, not a combined-field allocation or a current complete co-owner list.",
       "norms": [
         {
-          "delta_play_pct": -28.3,
+          "delta_play_pct": -28.6,
           "href": "norms/drill.html#jack_st_malo",
-          "n": 65,
-          "play_n": 119,
+          "n": 61,
+          "play_n": 129,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 38.0
+          "value": 35.0
         },
         {
-          "delta_play_pct": -21.2,
+          "delta_play_pct": 8.2,
           "href": "norms/complete.html#jack_st_malo",
-          "n": 65,
-          "play_n": 121,
+          "n": 29,
+          "play_n": 44,
           "stage": "complete",
           "state": "ok",
           "unit": "days",
-          "value": 26.0
+          "value": 66.0
         },
         {
           "delta_play_pct": 2.6,
@@ -3463,24 +3463,24 @@
       "provenance": "Primary facts (capex $4.7B, plateau 34 mbopd, GOR 1000, opex $18/boe, first oil, WI 50/50) from in-repo julia.yml; first oil = BSEE OGOR-A first production (2016-03) per YAML — note ExxonMobil press release states production start April 2016. Operator corrected to ExxonMobil (YAML flagged its \"Equinor\" operator field as disputed; public record = ExxonMobil-operated, Equinor/Statoil 50% partner). Discovery 2007, FID May 2013, water depth 7000+ ft, Walker Ridge blocks, and Jack/St. Malo tieback from Offshore Technology and operator/trade press. lease year and projected end-of-production not confidently sourced.",
       "norms": [
         {
-          "delta_play_pct": 108.7,
+          "delta_play_pct": 63.8,
           "href": "norms/drill.html#julia",
           "n": 9,
-          "play_n": 175,
+          "play_n": 181,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 96.0
+          "value": 77.0
         },
         {
-          "delta_play_pct": 220.0,
+          "delta_play_pct": 23.8,
           "href": "norms/complete.html#julia",
-          "n": 9,
-          "play_n": 177,
+          "n": 6,
+          "play_n": 67,
           "stage": "complete",
-          "state": "ok",
+          "state": "low_n",
           "unit": "days",
-          "value": 96.0
+          "value": 75.5
         },
         {
           "delta_play_pct": 2.0,
@@ -3877,24 +3877,19 @@
       "provenance": "Discovery 2006 (Keathley Canyon 292, Lower Tertiary Wilcox), FID/sanction July 30 2024 (BP 100%, Devon's original 30% exited), first oil targeted 2029 but left blank as no oil has flowed and the Aug-2025 BOEM DPP rejection likely pushes it out. Public sanctioned figures used over YAML where they diverge: plateau/nameplate 80 mbopd (YAML said 120) and capex ~$5bn for Phase 1 (<$5B per BP; YAML total CAPEX 10000 = $10bn is a full-field/multi-phase estimate). GOR 1000 scf/bbl and data through 2024-12-31 from YAML. Water depth ~6,000 ft, 20,000-psi semisubmersible FPU. Low-confidence: capex (phase-1 vs full-field ambiguity), water depth (rounded), lease year unknown, opex unknown.",
       "norms": [
         {
-          "delta_play_pct": -21.3,
+          "delta_play_pct": 0.0,
           "href": "norms/drill.html#kaskida",
           "n": 7,
-          "play_n": 177,
+          "play_n": 183,
           "stage": "drill",
           "state": "low_n",
           "unit": "days",
-          "value": 37.0
+          "value": 49.0
         },
         {
-          "delta_play_pct": 39.4,
           "href": "norms/complete.html#kaskida",
-          "n": 7,
-          "play_n": 179,
           "stage": "complete",
-          "state": "low_n",
-          "unit": "days",
-          "value": 46.0
+          "state": "no_data"
         },
         {
           "href": "norms/produce.html#kaskida",
@@ -4345,24 +4340,19 @@
       "provenance": "Basis: in-repo YAML (superseded TotalEnergies pre-FID case) reconciled against current public record. North Platte was discovered 2012 (Cobalt/Total, Garden Banks). TotalEnergies (then 60% op, Equinor 40%) withdrew Feb 2022; Shell bought 51% and took operatorship from Equinor (49%), redesigned and renamed the project \"Sparta.\" Shell took FID Dec 2023; first oil projected 2028 (left blank — not yet producing). Water depth ~4,265 ft, subsalt Wilcox, newbuild semisubmersible FPU (8 subsea wells) with ~90,000 boe/d peak (~75 mbopd oil plateau; GOR 1100 scf/bbl from YAML). LOW-CONFIDENCE: capex — YAML's $6B reflects the abandoned TotalEnergies ~$5-7B concept, not Shell's simplified Sparta scope (not publicly disclosed), so not available; opex and projected COP year not publicly defensible.",
       "norms": [
         {
-          "delta_play_pct": 0.0,
+          "delta_play_pct": 10.5,
           "href": "norms/drill.html#north_platte",
           "n": 12,
-          "play_n": 172,
+          "play_n": 178,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 46.5
+          "value": 52.5
         },
         {
-          "delta_play_pct": -27.4,
           "href": "norms/complete.html#north_platte",
-          "n": 12,
-          "play_n": 174,
           "stage": "complete",
-          "state": "ok",
-          "unit": "days",
-          "value": 26.5
+          "state": "no_data"
         },
         {
           "href": "norms/produce.html#north_platte",
@@ -5051,24 +5041,24 @@
       "provenance": "Base facts (operator, capex, plateau, GOR, data through) from in-repo YAML; discovery 2009 (Anadarko Shenandoah-1, WR52), FID/sanction Aug 2021 (Beacon+Navitas), and actual first oil (first of 4 wells online 25 Jul 2025; ramped to 100 kbopd plateau Oct 2025) from public sources — first oil corrected to 2025-07 vs YAML's placeholder 2025-10. Current WI (Beacon 31% op / Navitas 49% / HEQ 20%) post-2021 restructuring. CAPEX 1.8 is YAML-stated and largely reflects pre-development E&A spend (LOW CONFIDENCE for full development cost); OPEX and projected end-of-production, not available (not defensibly sourced); water depth ~5,800 ft.",
       "norms": [
         {
-          "delta_play_pct": 50.0,
+          "delta_play_pct": -1.0,
           "href": "norms/drill.html#shenandoah",
-          "n": 17,
-          "play_n": 167,
+          "n": 22,
+          "play_n": 168,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 69.0
+          "value": 48.5
         },
         {
-          "delta_play_pct": -44.1,
+          "delta_play_pct": 36.9,
           "href": "norms/complete.html#shenandoah",
-          "n": 17,
-          "play_n": 169,
+          "n": 4,
+          "play_n": 69,
           "stage": "complete",
-          "state": "ok",
+          "state": "low_n",
           "unit": "days",
-          "value": 19.0
+          "value": 83.5
         },
         {
           "delta_play_pct": -10.7,
@@ -5421,24 +5411,24 @@
       "provenance": "Capex ($3.8bn), plateau (50 mbopd), GOR (850 scf/bbl), opex ($15/boe), first oil (2016-09) and status from in-repo stones.yml (Shell FPSO development config). Discovery (2005), FID/sanction (May 2013, Shell 100% owner-operator), Walker Ridge Block 508, ~9,500 ft water depth, and Turritella/Stones FPSO host (world's deepest FPSO) confirmed via Offshore Technology, Offshore Magazine, and NS Energy public sources. lease year and projected end-of-production unknown; no notable schedule-driving incident identified.",
       "norms": [
         {
-          "delta_play_pct": 54.3,
+          "delta_play_pct": 2.1,
           "href": "norms/drill.html#stones",
           "n": 21,
-          "play_n": 163,
+          "play_n": 169,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 71.0
+          "value": 49.0
         },
         {
-          "delta_play_pct": 54.0,
+          "delta_play_pct": -32.3,
           "href": "norms/complete.html#stones",
-          "n": 22,
-          "play_n": 164,
+          "n": 11,
+          "play_n": 62,
           "stage": "complete",
           "state": "ok",
           "unit": "days",
-          "value": 48.5
+          "value": 45.0
         },
         {
           "delta_play_pct": -8.1,
@@ -5768,7 +5758,7 @@
         {
           "href": "norms/complete.html#tiber",
           "stage": "complete",
-          "state": "insufficient"
+          "state": "no_data"
         },
         {
           "href": "norms/produce.html#tiber",

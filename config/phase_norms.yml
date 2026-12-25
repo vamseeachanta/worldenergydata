@@ -13,16 +13,21 @@ max_days: 1000        # duration censor ceiling (calendar days)
 join_coverage_min: 0.9
 
 sources:
-  lt_dc_xlsx: docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx
+  # Per-bore drilling/completion days from public BSEE WAR files
+  # (scripts/lower_tertiary/build_lt_war_dc_days.py).
+  lt_dc_csv: reports/lower_tertiary/data/lt_war_dc_days.csv
   benchmark_csv: reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv
   well_data_csv: data/modules/bsee/current/wells/well_data.csv
   facts_json: reports/lower_tertiary/lifecycle/_facts.json
 
 # Golden reconciliation contract: the recomputed play-wide drill population and
-# median MUST match the published drilling-insights figures (build fails on drift).
+# median MUST match these figures, counted from lt_war_dc_days.csv (public BSEE
+# WAR, 2026-12-24 download; build fails on drift). Completion is pinned too.
 golden:
-  drill_population_n: 184
-  drill_play_median_days: 46.5
+  drill_population_n: 190
+  drill_play_median_days: 49.0
+  completion_population_n: 73
+  completion_play_median_days: 61.0
 
 field_ids:
   - big_foot

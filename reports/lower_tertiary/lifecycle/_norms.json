@@ -2,24 +2,24 @@
   "chips": {
     "anchor": [
       {
-        "delta_play_pct": 10.9,
+        "delta_play_pct": 12.8,
         "href": "norms/drill.html#anchor",
-        "n": 13,
-        "play_n": 171,
+        "n": 15,
+        "play_n": 175,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 51.0
+        "value": 53.0
       },
       {
-        "delta_play_pct": 16.1,
+        "delta_play_pct": -8.1,
         "href": "norms/complete.html#anchor",
-        "n": 13,
-        "play_n": 173,
+        "n": 6,
+        "play_n": 67,
         "stage": "complete",
-        "state": "ok",
+        "state": "low_n",
         "unit": "days",
-        "value": 36.0
+        "value": 57.0
       },
       {
         "delta_play_pct": -1.4,
@@ -49,24 +49,24 @@
     ],
     "big_foot": [
       {
-        "delta_play_pct": -22.3,
+        "delta_play_pct": -28.6,
         "href": "norms/drill.html#big_foot",
-        "n": 24,
-        "play_n": 160,
+        "n": 27,
+        "play_n": 163,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 36.5
+        "value": 35.0
       },
       {
-        "delta_play_pct": 12.1,
+        "delta_play_pct": -17.4,
         "href": "norms/complete.html#big_foot",
-        "n": 25,
-        "play_n": 161,
+        "n": 12,
+        "play_n": 61,
         "stage": "complete",
         "state": "ok",
         "unit": "days",
-        "value": 37.0
+        "value": 54.5
       },
       {
         "delta_play_pct": -1.8,
@@ -96,24 +96,24 @@
     ],
     "cascade_chinook": [
       {
-        "delta_play_pct": 47.8,
+        "delta_play_pct": 18.4,
         "href": "norms/drill.html#cascade_chinook",
         "n": 14,
-        "play_n": 170,
+        "play_n": 176,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 68.0
+        "value": 58.0
       },
       {
-        "delta_play_pct": 31.8,
+        "delta_play_pct": 50.9,
         "href": "norms/complete.html#cascade_chinook",
-        "n": 14,
-        "play_n": 172,
+        "n": 5,
+        "play_n": 68,
         "stage": "complete",
-        "state": "ok",
+        "state": "low_n",
         "unit": "days",
-        "value": 43.5
+        "value": 86.0
       },
       {
         "delta_play_pct": 0.4,
@@ -143,24 +143,24 @@
     ],
     "jack_st_malo": [
       {
-        "delta_play_pct": -28.3,
+        "delta_play_pct": -28.6,
         "href": "norms/drill.html#jack_st_malo",
-        "n": 65,
-        "play_n": 119,
+        "n": 61,
+        "play_n": 129,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 38.0
+        "value": 35.0
       },
       {
-        "delta_play_pct": -21.2,
+        "delta_play_pct": 8.2,
         "href": "norms/complete.html#jack_st_malo",
-        "n": 65,
-        "play_n": 121,
+        "n": 29,
+        "play_n": 44,
         "stage": "complete",
         "state": "ok",
         "unit": "days",
-        "value": 26.0
+        "value": 66.0
       },
       {
         "delta_play_pct": 2.6,
@@ -190,24 +190,24 @@
     ],
     "julia": [
       {
-        "delta_play_pct": 108.7,
+        "delta_play_pct": 63.8,
         "href": "norms/drill.html#julia",
         "n": 9,
-        "play_n": 175,
+        "play_n": 181,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 96.0
+        "value": 77.0
       },
       {
-        "delta_play_pct": 220.0,
+        "delta_play_pct": 23.8,
         "href": "norms/complete.html#julia",
-        "n": 9,
-        "play_n": 177,
+        "n": 6,
+        "play_n": 67,
         "stage": "complete",
-        "state": "ok",
+        "state": "low_n",
         "unit": "days",
-        "value": 96.0
+        "value": 75.5
       },
       {
         "delta_play_pct": 2.0,
@@ -237,24 +237,19 @@
     ],
     "kaskida": [
       {
-        "delta_play_pct": -21.3,
+        "delta_play_pct": 0.0,
         "href": "norms/drill.html#kaskida",
         "n": 7,
-        "play_n": 177,
+        "play_n": 183,
         "stage": "drill",
         "state": "low_n",
         "unit": "days",
-        "value": 37.0
+        "value": 49.0
       },
       {
-        "delta_play_pct": 39.4,
         "href": "norms/complete.html#kaskida",
-        "n": 7,
-        "play_n": 179,
         "stage": "complete",
-        "state": "low_n",
-        "unit": "days",
-        "value": 46.0
+        "state": "no_data"
       },
       {
         "href": "norms/produce.html#kaskida",
@@ -274,24 +269,19 @@
     ],
     "north_platte": [
       {
-        "delta_play_pct": 0.0,
+        "delta_play_pct": 10.5,
         "href": "norms/drill.html#north_platte",
         "n": 12,
-        "play_n": 172,
+        "play_n": 178,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 46.5
+        "value": 52.5
       },
       {
-        "delta_play_pct": -27.4,
         "href": "norms/complete.html#north_platte",
-        "n": 12,
-        "play_n": 174,
         "stage": "complete",
-        "state": "ok",
-        "unit": "days",
-        "value": 26.5
+        "state": "no_data"
       },
       {
         "href": "norms/produce.html#north_platte",
@@ -311,24 +301,24 @@
     ],
     "shenandoah": [
       {
-        "delta_play_pct": 50.0,
+        "delta_play_pct": -1.0,
         "href": "norms/drill.html#shenandoah",
-        "n": 17,
-        "play_n": 167,
+        "n": 22,
+        "play_n": 168,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 69.0
+        "value": 48.5
       },
       {
-        "delta_play_pct": -44.1,
+        "delta_play_pct": 36.9,
         "href": "norms/complete.html#shenandoah",
-        "n": 17,
-        "play_n": 169,
+        "n": 4,
+        "play_n": 69,
         "stage": "complete",
-        "state": "ok",
+        "state": "low_n",
         "unit": "days",
-        "value": 19.0
+        "value": 83.5
       },
       {
         "delta_play_pct": -10.7,
@@ -358,24 +348,24 @@
     ],
     "stones": [
       {
-        "delta_play_pct": 54.3,
+        "delta_play_pct": 2.1,
         "href": "norms/drill.html#stones",
         "n": 21,
-        "play_n": 163,
+        "play_n": 169,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 71.0
+        "value": 49.0
       },
       {
-        "delta_play_pct": 54.0,
+        "delta_play_pct": -32.3,
         "href": "norms/complete.html#stones",
-        "n": 22,
-        "play_n": 164,
+        "n": 11,
+        "play_n": 62,
         "stage": "complete",
         "state": "ok",
         "unit": "days",
-        "value": 48.5
+        "value": 45.0
       },
       {
         "delta_play_pct": -8.1,
@@ -412,7 +402,7 @@
       {
         "href": "norms/complete.html#tiber",
         "stage": "complete",
-        "state": "insufficient"
+        "state": "no_data"
       },
       {
         "href": "norms/produce.html#tiber",
@@ -462,25 +452,25 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 16.1,
+      "delta_play_pct": -8.1,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 13,
-        "population": "xlsx_wellbores",
-        "value": 36.0
+        "basis": "war_rig_days",
+        "n": 6,
+        "population": "war_wellbores",
+        "value": 57.0
       },
       "field_id": "anchor",
-      "field_status": "ok",
+      "field_status": "low_n",
       "metric_id": "completion_days_median",
       "play": {
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 173,
-          "population": "xlsx_wellbores",
-          "value": 31.0
+          "basis": "war_rig_days",
+          "n": 67,
+          "population": "war_wellbores",
+          "value": 62.0
         },
         "reason": null,
         "status": "ok"
@@ -496,13 +486,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 10.9,
+      "delta_play_pct": 12.8,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 13,
-        "population": "xlsx_wellbores",
-        "value": 51.0
+        "basis": "war_rig_days",
+        "n": 15,
+        "population": "war_wellbores",
+        "value": 53.0
       },
       "field_id": "anchor",
       "field_status": "ok",
@@ -511,10 +501,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 171,
-          "population": "xlsx_wellbores",
-          "value": 46.0
+          "basis": "war_rig_days",
+          "n": 175,
+          "population": "war_wellbores",
+          "value": 47.0
         },
         "reason": null,
         "status": "ok"
@@ -530,13 +520,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 9.1,
+      "delta_play_pct": 12.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 13,
-        "population": "xlsx_wellbores",
-        "value": 1.8
+        "n": 15,
+        "population": "war_wellbores",
+        "value": 1.87
       },
       "field_id": "anchor",
       "field_status": "ok",
@@ -546,9 +536,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 171,
-          "population": "xlsx_wellbores",
-          "value": 1.65
+          "n": 175,
+          "population": "war_wellbores",
+          "value": 1.67
         },
         "reason": null,
         "status": "ok"
@@ -710,13 +700,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 12.1,
+      "delta_play_pct": -17.4,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 25,
-        "population": "xlsx_wellbores",
-        "value": 37.0
+        "basis": "war_rig_days",
+        "n": 12,
+        "population": "war_wellbores",
+        "value": 54.5
       },
       "field_id": "big_foot",
       "field_status": "ok",
@@ -725,10 +715,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 161,
-          "population": "xlsx_wellbores",
-          "value": 33.0
+          "basis": "war_rig_days",
+          "n": 61,
+          "population": "war_wellbores",
+          "value": 66.0
         },
         "reason": null,
         "status": "ok"
@@ -744,13 +734,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -22.3,
+      "delta_play_pct": -28.6,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 24,
-        "population": "xlsx_wellbores",
-        "value": 36.5
+        "basis": "war_rig_days",
+        "n": 27,
+        "population": "war_wellbores",
+        "value": 35.0
       },
       "field_id": "big_foot",
       "field_status": "ok",
@@ -759,10 +749,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 160,
-          "population": "xlsx_wellbores",
-          "value": 47.0
+          "basis": "war_rig_days",
+          "n": 163,
+          "population": "war_wellbores",
+          "value": 49.0
         },
         "reason": null,
         "status": "ok"
@@ -778,13 +768,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -5.4,
+      "delta_play_pct": -6.5,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 24,
-        "population": "xlsx_wellbores",
-        "value": 1.57
+        "n": 27,
+        "population": "war_wellbores",
+        "value": 1.58
       },
       "field_id": "big_foot",
       "field_status": "ok",
@@ -794,9 +784,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 160,
-          "population": "xlsx_wellbores",
-          "value": 1.66
+          "n": 163,
+          "population": "war_wellbores",
+          "value": 1.69
         },
         "reason": null,
         "status": "ok"
@@ -970,25 +960,25 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 31.8,
+      "delta_play_pct": 50.9,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 14,
-        "population": "xlsx_wellbores",
-        "value": 43.5
+        "basis": "war_rig_days",
+        "n": 5,
+        "population": "war_wellbores",
+        "value": 86.0
       },
       "field_id": "cascade_chinook",
-      "field_status": "ok",
+      "field_status": "low_n",
       "metric_id": "completion_days_median",
       "play": {
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 172,
-          "population": "xlsx_wellbores",
-          "value": 33.0
+          "basis": "war_rig_days",
+          "n": 68,
+          "population": "war_wellbores",
+          "value": 57.0
         },
         "reason": null,
         "status": "ok"
@@ -1004,13 +994,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 47.8,
+      "delta_play_pct": 18.4,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
+        "basis": "war_rig_days",
         "n": 14,
-        "population": "xlsx_wellbores",
-        "value": 68.0
+        "population": "war_wellbores",
+        "value": 58.0
       },
       "field_id": "cascade_chinook",
       "field_status": "ok",
@@ -1019,10 +1009,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 170,
-          "population": "xlsx_wellbores",
-          "value": 46.0
+          "basis": "war_rig_days",
+          "n": 176,
+          "population": "war_wellbores",
+          "value": 49.0
         },
         "reason": null,
         "status": "ok"
@@ -1038,13 +1028,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 54.7,
+      "delta_play_pct": 37.8,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
         "n": 14,
-        "population": "xlsx_wellbores",
-        "value": 2.49
+        "population": "war_wellbores",
+        "value": 2.26
       },
       "field_id": "cascade_chinook",
       "field_status": "ok",
@@ -1054,9 +1044,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 170,
-          "population": "xlsx_wellbores",
-          "value": 1.61
+          "n": 176,
+          "population": "war_wellbores",
+          "value": 1.64
         },
         "reason": null,
         "status": "ok"
@@ -1230,13 +1220,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -21.2,
+      "delta_play_pct": 8.2,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 65,
-        "population": "xlsx_wellbores",
-        "value": 26.0
+        "basis": "war_rig_days",
+        "n": 29,
+        "population": "war_wellbores",
+        "value": 66.0
       },
       "field_id": "jack_st_malo",
       "field_status": "ok",
@@ -1245,10 +1235,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 121,
-          "population": "xlsx_wellbores",
-          "value": 33.0
+          "basis": "war_rig_days",
+          "n": 44,
+          "population": "war_wellbores",
+          "value": 61.0
         },
         "reason": null,
         "status": "ok"
@@ -1264,13 +1254,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -28.3,
+      "delta_play_pct": -28.6,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 65,
-        "population": "xlsx_wellbores",
-        "value": 38.0
+        "basis": "war_rig_days",
+        "n": 61,
+        "population": "war_wellbores",
+        "value": 35.0
       },
       "field_id": "jack_st_malo",
       "field_status": "ok",
@@ -1279,10 +1269,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 119,
-          "population": "xlsx_wellbores",
-          "value": 53.0
+          "basis": "war_rig_days",
+          "n": 129,
+          "population": "war_wellbores",
+          "value": 49.0
         },
         "reason": null,
         "status": "ok"
@@ -1298,13 +1288,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -29.9,
+      "delta_play_pct": -18.8,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 65,
-        "population": "xlsx_wellbores",
-        "value": 1.36
+        "n": 61,
+        "population": "war_wellbores",
+        "value": 1.47
       },
       "field_id": "jack_st_malo",
       "field_status": "ok",
@@ -1314,9 +1304,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 119,
-          "population": "xlsx_wellbores",
-          "value": 1.94
+          "n": 129,
+          "population": "war_wellbores",
+          "value": 1.81
         },
         "reason": null,
         "status": "ok"
@@ -1490,25 +1480,25 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 220.0,
+      "delta_play_pct": 23.8,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 9,
-        "population": "xlsx_wellbores",
-        "value": 96.0
+        "basis": "war_rig_days",
+        "n": 6,
+        "population": "war_wellbores",
+        "value": 75.5
       },
       "field_id": "julia",
-      "field_status": "ok",
+      "field_status": "low_n",
       "metric_id": "completion_days_median",
       "play": {
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 177,
-          "population": "xlsx_wellbores",
-          "value": 30.0
+          "basis": "war_rig_days",
+          "n": 67,
+          "population": "war_wellbores",
+          "value": 61.0
         },
         "reason": null,
         "status": "ok"
@@ -1524,13 +1514,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 108.7,
+      "delta_play_pct": 63.8,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
+        "basis": "war_rig_days",
         "n": 9,
-        "population": "xlsx_wellbores",
-        "value": 96.0
+        "population": "war_wellbores",
+        "value": 77.0
       },
       "field_id": "julia",
       "field_status": "ok",
@@ -1539,10 +1529,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 175,
-          "population": "xlsx_wellbores",
-          "value": 46.0
+          "basis": "war_rig_days",
+          "n": 181,
+          "population": "war_wellbores",
+          "value": 47.0
         },
         "reason": null,
         "status": "ok"
@@ -1558,13 +1548,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 92.5,
+      "delta_play_pct": 50.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
         "n": 9,
-        "population": "xlsx_wellbores",
-        "value": 3.1
+        "population": "war_wellbores",
+        "value": 2.49
       },
       "field_id": "julia",
       "field_status": "ok",
@@ -1574,9 +1564,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 175,
-          "population": "xlsx_wellbores",
-          "value": 1.61
+          "n": 181,
+          "population": "war_wellbores",
+          "value": 1.66
         },
         "reason": null,
         "status": "ok"
@@ -1750,28 +1740,16 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 39.4,
-      "field": {
-        "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 7,
-        "population": "xlsx_wellbores",
-        "value": 46.0
-      },
+      "delta_play_pct": null,
+      "field": null,
       "field_id": "kaskida",
-      "field_status": "low_n",
+      "field_status": "no_data",
       "metric_id": "completion_days_median",
       "play": {
-        "method": "leave_one_field_out",
-        "metric": {
-          "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 179,
-          "population": "xlsx_wellbores",
-          "value": 33.0
-        },
-        "reason": null,
-        "status": "ok"
+        "method": null,
+        "metric": null,
+        "reason": "no field-side metric (no_data)",
+        "status": "unavailable"
       },
       "stage": "complete",
       "unit": "days"
@@ -1784,13 +1762,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -21.3,
+      "delta_play_pct": 0.0,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
+        "basis": "war_rig_days",
         "n": 7,
-        "population": "xlsx_wellbores",
-        "value": 37.0
+        "population": "war_wellbores",
+        "value": 49.0
       },
       "field_id": "kaskida",
       "field_status": "low_n",
@@ -1799,10 +1777,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 177,
-          "population": "xlsx_wellbores",
-          "value": 47.0
+          "basis": "war_rig_days",
+          "n": 183,
+          "population": "war_wellbores",
+          "value": 49.0
         },
         "reason": null,
         "status": "ok"
@@ -1818,13 +1796,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -29.1,
+      "delta_play_pct": -12.2,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
         "n": 7,
-        "population": "xlsx_wellbores",
-        "value": 1.22
+        "population": "war_wellbores",
+        "value": 1.51
       },
       "field_id": "kaskida",
       "field_status": "low_n",
@@ -1834,8 +1812,8 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 177,
-          "population": "xlsx_wellbores",
+          "n": 183,
+          "population": "war_wellbores",
           "value": 1.72
         },
         "reason": null,
@@ -1962,28 +1940,16 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -27.4,
-      "field": {
-        "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 12,
-        "population": "xlsx_wellbores",
-        "value": 26.5
-      },
+      "delta_play_pct": null,
+      "field": null,
       "field_id": "north_platte",
-      "field_status": "ok",
+      "field_status": "no_data",
       "metric_id": "completion_days_median",
       "play": {
-        "method": "leave_one_field_out",
-        "metric": {
-          "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 174,
-          "population": "xlsx_wellbores",
-          "value": 36.5
-        },
-        "reason": null,
-        "status": "ok"
+        "method": null,
+        "metric": null,
+        "reason": "no field-side metric (no_data)",
+        "status": "unavailable"
       },
       "stage": "complete",
       "unit": "days"
@@ -1996,13 +1962,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 0.0,
+      "delta_play_pct": 10.5,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
+        "basis": "war_rig_days",
         "n": 12,
-        "population": "xlsx_wellbores",
-        "value": 46.5
+        "population": "war_wellbores",
+        "value": 52.5
       },
       "field_id": "north_platte",
       "field_status": "ok",
@@ -2011,10 +1977,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 172,
-          "population": "xlsx_wellbores",
-          "value": 46.5
+          "basis": "war_rig_days",
+          "n": 178,
+          "population": "war_wellbores",
+          "value": 47.5
         },
         "reason": null,
         "status": "ok"
@@ -2030,13 +1996,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -8.9,
+      "delta_play_pct": 9.6,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
         "n": 12,
-        "population": "xlsx_wellbores",
-        "value": 1.53
+        "population": "war_wellbores",
+        "value": 1.82
       },
       "field_id": "north_platte",
       "field_status": "ok",
@@ -2046,9 +2012,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 172,
-          "population": "xlsx_wellbores",
-          "value": 1.68
+          "n": 178,
+          "population": "war_wellbores",
+          "value": 1.66
         },
         "reason": null,
         "status": "ok"
@@ -2174,25 +2140,25 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -44.1,
+      "delta_play_pct": 36.9,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 17,
-        "population": "xlsx_wellbores",
-        "value": 19.0
+        "basis": "war_rig_days",
+        "n": 4,
+        "population": "war_wellbores",
+        "value": 83.5
       },
       "field_id": "shenandoah",
-      "field_status": "ok",
+      "field_status": "low_n",
       "metric_id": "completion_days_median",
       "play": {
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 169,
-          "population": "xlsx_wellbores",
-          "value": 34.0
+          "basis": "war_rig_days",
+          "n": 69,
+          "population": "war_wellbores",
+          "value": 61.0
         },
         "reason": null,
         "status": "ok"
@@ -2208,13 +2174,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 50.0,
+      "delta_play_pct": -1.0,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 17,
-        "population": "xlsx_wellbores",
-        "value": 69.0
+        "basis": "war_rig_days",
+        "n": 22,
+        "population": "war_wellbores",
+        "value": 48.5
       },
       "field_id": "shenandoah",
       "field_status": "ok",
@@ -2223,10 +2189,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 167,
-          "population": "xlsx_wellbores",
-          "value": 46.0
+          "basis": "war_rig_days",
+          "n": 168,
+          "population": "war_wellbores",
+          "value": 49.0
         },
         "reason": null,
         "status": "ok"
@@ -2242,13 +2208,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 49.1,
+      "delta_play_pct": -9.3,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 17,
-        "population": "xlsx_wellbores",
-        "value": 2.4
+        "n": 22,
+        "population": "war_wellbores",
+        "value": 1.56
       },
       "field_id": "shenandoah",
       "field_status": "ok",
@@ -2258,9 +2224,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 167,
-          "population": "xlsx_wellbores",
-          "value": 1.61
+          "n": 168,
+          "population": "war_wellbores",
+          "value": 1.72
         },
         "reason": null,
         "status": "ok"
@@ -2434,13 +2400,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 54.0,
+      "delta_play_pct": -32.3,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
-        "n": 22,
-        "population": "xlsx_wellbores",
-        "value": 48.5
+        "basis": "war_rig_days",
+        "n": 11,
+        "population": "war_wellbores",
+        "value": 45.0
       },
       "field_id": "stones",
       "field_status": "ok",
@@ -2449,10 +2415,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 164,
-          "population": "xlsx_wellbores",
-          "value": 31.5
+          "basis": "war_rig_days",
+          "n": 62,
+          "population": "war_wellbores",
+          "value": 66.5
         },
         "reason": null,
         "status": "ok"
@@ -2468,13 +2434,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 54.3,
+      "delta_play_pct": 2.1,
       "field": {
         "aggregation": "median",
-        "basis": "calendar_days",
+        "basis": "war_rig_days",
         "n": 21,
-        "population": "xlsx_wellbores",
-        "value": 71.0
+        "population": "war_wellbores",
+        "value": 49.0
       },
       "field_id": "stones",
       "field_status": "ok",
@@ -2483,10 +2449,10 @@
         "method": "leave_one_field_out",
         "metric": {
           "aggregation": "median",
-          "basis": "calendar_days",
-          "n": 163,
-          "population": "xlsx_wellbores",
-          "value": 46.0
+          "basis": "war_rig_days",
+          "n": 169,
+          "population": "war_wellbores",
+          "value": 48.0
         },
         "reason": null,
         "status": "ok"
@@ -2502,13 +2468,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 72.3,
+      "delta_play_pct": 19.9,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
         "n": 21,
-        "population": "xlsx_wellbores",
-        "value": 2.74
+        "population": "war_wellbores",
+        "value": 1.99
       },
       "field_id": "stones",
       "field_status": "ok",
@@ -2518,9 +2484,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 163,
-          "population": "xlsx_wellbores",
-          "value": 1.59
+          "n": 169,
+          "population": "war_wellbores",
+          "value": 1.66
         },
         "reason": null,
         "status": "ok"
@@ -2697,12 +2663,12 @@
       "delta_play_pct": null,
       "field": null,
       "field_id": "tiber",
-      "field_status": "insufficient",
+      "field_status": "no_data",
       "metric_id": "completion_days_median",
       "play": {
         "method": null,
         "metric": null,
-        "reason": "no field-side metric (insufficient)",
+        "reason": "no field-side metric (no_data)",
         "status": "unavailable"
       },
       "stage": "complete",
@@ -2844,26 +2810,26 @@
   "provenance": {
     "abandon_context": {
       "caveat": "All-GoM boreholes across every vintage since the 1940s; the vintage mix (shallow-shelf era dominates) makes this a context number, not a norm for young deepwater fields.",
-      "n": 57278,
-      "pa_n": 33688,
-      "share_pct": 58.8
+      "n": 57533,
+      "pa_n": 34378,
+      "share_pct": 59.8
     },
     "config": "config/phase_norms.yml",
     "exclusions": {
-      "blank_or_totals": 2,
-      "compl_nonpositive": 31,
+      "blank_or_totals": 0,
+      "compl_nonpositive": 0,
       "compl_over_max": 0,
-      "drill_nonpositive": 33,
+      "drill_nonpositive": 0,
       "drill_over_max": 0,
       "unmapped_lease": 0
     },
-    "join_coverage": 0.9821,
-    "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged.",
+    "join_coverage": 1.0,
+    "revision_note": "2026-12-24: Drilling and completion durations are now counted from public BSEE Well Activity Reports (lt_war_dc_days.csv) on the WAR rig-day basis; drill and complete norm values changed.",
     "sources": [
       {
-        "path": "docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx",
-        "rows_used": 217,
-        "sha256": "3ecfa1128b33edf73db3a793f8839c98c50bc27184487a8af579c5ef22795e7f"
+        "path": "reports/lower_tertiary/data/lt_war_dc_days.csv",
+        "rows_used": 250,
+        "sha256": "faadec9ebc03df27170bf8fa1ac7da2cbd4764b1542e8893795c6f3c89a88483"
       },
       {
         "path": "reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv",
