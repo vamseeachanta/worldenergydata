@@ -10,6 +10,7 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 # Pages whose broken links have been repaired; add a page once its links are fixed.
 REPAIRED = [
+    "docs/research/docs/research/fdas-integration-index.md",
     "docs/data-sources/README.md",
     "docs/knowledge-base/bsee/README.md",
     "docs/knowledge-base/bsee/data-dictionaries/index.md",
@@ -24,6 +25,19 @@ REPAIRED = [
     "docs/knowledge-base/bsee/query-interfaces/pipeline-query.md",
     "docs/knowledge-base/bsee/query-interfaces/platform-query.md",
     "docs/knowledge-base/bsee/regions/alaska.md",
+    "docs/data/DATA_MAP.md",
+    "docs/data/LOCAL_DATA_PATTERN.md",
+    "docs/data-sources/equipment/x_tree/x_tree.md",
+    "docs/modules/bsee/data-refresh-architecture/README.md",
+    "docs/modules/marine_safety/LLM_INTEGRATION_GUIDE.md",
+    "docs/modules/marine_safety/cause_mapping_reference.md",
+    "docs/reference/index.md",
+    "docs/reference/petroleum-domain/petrophysics-fundamentals.md",
+    "docs/reference/petroleum-domain/reserves-classification.md",
+    "docs/reference/petroleum-domain/well-performance-ipr.md",
+    "docs/user-guide/index.md",
+    "docs/analysis-guides/index.md",
+    "docs/examples/index.md",
 ]
 
 

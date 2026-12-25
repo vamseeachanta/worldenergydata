@@ -13,11 +13,14 @@ from worldenergydata.vessel_fleet.loaders.drilling_riser_loader import (
     DrillingRiserLoader,
 )
 
-# Hand check, to one decimal (kips):
-#   21 in:   10 ft 3.0 -> 2.61 -> 2.6; 20 ft 6.0 -> 5.22 -> 5.2;
-#            25 ft 7.5 -> 6.52 -> 6.5
-#   18.75 in: 10 ft 2.4 -> 2.09 -> 2.1; 20 ft 4.8 -> 4.17 -> 4.2;
-#            25 ft 6.0 -> 5.22 -> 5.2; 40 ft 9.6 -> 8.35 -> 8.3
+# Hand check: air -> exact water (3 dp) -> CSV (1 dp), kips:
+#   21 in:   10 ft 3.0 -> 2.608 -> 2.6; 20 ft 6.0 -> 5.217 -> 5.2;
+#            25 ft 7.5 -> 6.521 -> 6.5
+#   18.75 in: 10 ft 2.4 -> 2.087 -> 2.1; 20 ft 4.8 -> 4.173 -> 4.2;
+#            25 ft 6.0 -> 5.217 -> 5.2; 40 ft 9.6 -> 8.346 -> 8.3
+# API withdrew Spec 16R (couplings only) on 1 May 2018; its content moved to
+# API Spec 16F, 2nd edition (API notice to 16R licensees, 8 Jan 2018).
+CURRENT_SPEC = "API Spec 16F"
 NEW_PUPS = {
     "RJ-21-10-PUP": (21.0, 10.0, 3.0, 2.6),
     "RJ-21-20-PUP": (21.0, 20.0, 6.0, 5.2),
@@ -53,6 +56,10 @@ def test_pup_variant_values(catalog, component_id):
     assert row["WEIGHT_AIR_KIPS"] == air
     assert row["WEIGHT_WATER_KIPS"] == water
     assert row["BUOYANCY_COVERAGE_PCT"] == 0
+    assert row["DATA_SOURCE"] == CURRENT_SPEC
+    # Pro rata by length spreads the two end couplings over the length, so the
+    # row must say a short pup may weigh more than this.
+    assert "end couplings" in row["NOTES"]
     assert water == pytest.approx(air * (1 - 1025 / 7850), abs=0.05)
 
 
@@ -63,11 +70,22 @@ def test_generic_pups_share_one_weight_per_foot(catalog, od):
         & catalog["OD_IN"].eq(od)
         & catalog["MANUFACTURER"].isna()
     ]
+    compared = [
+        "LENGTH_FT",
+        "WEIGHT_AIR_KIPS",
+        "ID_IN",
+        "WALL_THICKNESS_IN",
+        "GRADE",
+        "CONNECTION_TYPE",
+        "PRESSURE_RATING_PSI",
+    ]
+    # nunique() drops NaN, so a blank field would hide; refuse blanks first.
+    assert pups[compared].notna().all().all()
     per_foot = pups["WEIGHT_AIR_KIPS"] / pups["LENGTH_FT"]
-    assert per_foot.round(6).nunique() == 1
-    # Each bore family copies the parent pup's section, grade and rating.
-    for column in ("ID_IN", "WALL_THICKNESS_IN", "GRADE", "PRESSURE_RATING_PSI"):
-        assert pups[column].nunique() == 1, column
+    assert per_foot.round(6).nunique(dropna=False) == 1
+    # Each bore family copies the parent pup's section, grade, end and rating.
+    for column in compared[2:]:
+        assert pups[column].nunique(dropna=False) == 1, column
 
 
 def test_existing_component_ids_are_kept(catalog):

@@ -60,3 +60,21 @@ upgraded to newer editions. No source rows or grids are redistributed. Live
 retrieval, digest readback, coordinate transformation and curated field linkage
 remain later slices. The earlier NOPTA service licence boundary remains as
 recorded in `data/nopta_wells_note.md`.
+
+## STTM ex ante hub prices (INT651)
+
+`inspect_sttm_ex_ante_csv(raw, max_bytes=..., max_rows=...)` in
+`worldenergydata.australia.sttm_prices` reads the AEMO Short Term Trading Market
+report `int651_v1_ex_ante_market_price_rpt_1`, a member of the daily archives at
+<https://nemweb.com.au/Reports/CURRENT/STTM/> (header observed 2026-12-25 in
+`Day01.zip`). Each row is one gas date at one STTM hub. Values are kept as
+published, as `Decimal`; administered-price rows are kept and flagged. Header
+drift, malformed rows, non-finite prices and duplicate gas date/hub keys raise
+`ValueError`. `hub_series(inspection, "SYD")` returns one hub's
+(gas date, price) pairs in gas-date order.
+
+Not established: the units and currency (the CSV header states neither), the
+report's reuse terms, the hub and averaging basis of an Australian fiscal-deck
+gas marker, and the exchange-rate basis to the USD fiscal engine (#824). No live
+retrieval is performed and no source rows are committed; the tests use synthetic
+rows with the observed header.

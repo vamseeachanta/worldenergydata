@@ -238,6 +238,6 @@ unzip -o "$OUTPUT_DIR/APDRawData.zip" -d "$OUTPUT_DIR/"
 ## Codebase Integration
 
 These files are downloaded by:
-- `src/worldenergydata/modules/bsee/data/scrapers/bsee_web.py`
-- `src/worldenergydata/modules/bsee/paleowells/data_downloader.py`
-- `src/worldenergydata/modules/bsee/data/refresh/data_refresh_enhanced.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/paleowells/data_downloader.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/data_refresh_enhanced.py`
