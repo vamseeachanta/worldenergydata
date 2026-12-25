@@ -1,6 +1,6 @@
 # Subsea equipment geometry investigation
 
-The companion `subsea_equipment_observations.csv` records eleven public-source
+The companion `subsea_equipment_observations.csv` records twenty-nine public-source
 observations, one untranscribed research entry and eight explicit gaps. The observations support source discovery
 and preliminary stack-up investigation. Suitability as engineering analysis
 inputs is NOT_EVALUATED: configuration, assembly boundaries and mass basis
@@ -14,6 +14,7 @@ require confirmation from drawings. No universal geometry range is established.
 
 | B | 2026-10-21 | Distinguish known untranscribed research from bounded-search gaps; correct component weight provenance. |
 | C | 2026-12-24 | Transcribe the four BSEE-hosted regulator-report values; narrow the untranscribed entry to the contractor-sheet weights. |
+| D | 2026-12-24 | Transcribe the subsea flex-joint outer diameter, estimated weight and angular spring rate for six ratings from the manufacturer-hosted manual. |
 
 ## Dataset contract
 
@@ -64,6 +65,15 @@ used. Each row carries its public URL, document, page/table and retrieval date.
   passages state neither bore, rating, ton type nor air/water basis, and the
   report does not reconcile 2 x 190 with 400. The four values are recorded as
   published, without bore or rating in their class and without derivation.
+- [Oil States Technical Manual for Subsea FlexJoint Assembly](https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf),
+  TM-0001 Rev. L, 19 May 2015, retrieved 2026-12-24. Table 1.2 (pp.1-7 to
+  1-12) gives, for each of the 2.0, 2.5, 3.0, 3.5, 5.0 and 6.0 ksi joints,
+  one Maximum Outer Diameter, one Estimated Final Weight and one Angular
+  Spring Rate stated at 10 degrees rotation. Each value covers every bore the
+  table lists for that rating, 18-3/4 in included. The US customary values
+  are transcribed, as the manual says they govern. The outer diameter is not
+  treated as a drag diameter. The weight is the source's own estimate on an
+  unstated basis. Overall heights (Table 1.1) are not transcribed.
 - The 2026-10-11 research record in the linked subsea geometry investigation
   also identifies contractor rig-sheet whole-stack weights (rows 1 and 4).
   That entry stays NOT_TRANSCRIBED: transcription needs a restricted-label
@@ -86,7 +96,7 @@ whole-stack weights remain NOT_TRANSCRIBED. Assembly boundaries, configuration
 and mass basis remain unverified for analysis; a published weight is not
 automatically a dry mass. The eight gaps, including separate LMRP height and
 mass for the 18-3/4 in 15,000 psi class, remain NOT_FOUND. Frame widths, submerged
-mass and flex-joint stiffness also require further evidence beyond the CSV
+mass and flex-joint stiffness away from 10 degrees also require further evidence beyond the CSV
 rows. Derived hydrodynamic checks remain NOT_EVALUATED pending sourced geometry
 and an applicable method.
 

@@ -27,11 +27,13 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import re
-import shutil
 from math import isfinite
 from pathlib import Path
+
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
 
 from . import scope_crosscheck as xc
 from .escalation import TARGET_YEAR
@@ -392,7 +394,12 @@ def _manifest_series(root: Path, components) -> list[dict]:
     path = root / MANIFEST
     if not path.is_file():
         return []
-    manifest = json.loads(path.read_text(encoding="utf-8"))
+    return _series(json.loads(path.read_text(encoding="utf-8")), components)
+
+
+def _series(manifest: dict | None, components) -> list[dict]:
+    if manifest is None:
+        return []
     return [
         {
             "component": s["component"],
@@ -524,29 +531,51 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _rows(raw: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""))
+    rows = list(reader)
+    return reader.fieldnames, rows
+
+
 def build_snapshot(out_dir: Path | str, root: Path | str | None = None) -> dict:
     """Write the curated CSVs the tool reads plus ``snapshot.json``; return the sidecar.
 
     The cost index table is written filtered to the public BLS PPI rows the tool
     may use; UCCI and other rows are left out. No network access.
+
+    ``out_dir`` and ``root`` are paths (``str`` or ``os.PathLike``); ``root``
+    ``None`` means the checkout. Every input (the six CSVs, the cost index
+    table and, when present, the reference-series manifest) is frozen by
+    :func:`~worldenergydata.common.artifact_snapshot.build_artifacts` before it
+    is parsed; copies, row counts, dates and digests all come from those bytes.
+    The outputs are staged and published together only after every input is
+    re-hashed unchanged, so a missing or changed input raises
+    :class:`~worldenergydata.common.input_snapshot.InputIntegrityError` and
+    leaves the files already in ``out_dir`` as they were.
     """
     base = Path(root) if root is not None else _default_root()
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    files = []
-    for name, paths in _SNAPSHOT_CSVS.items():
-        for rel in paths:
-            source = base / rel
-            target = out / rel.name
-            shutil.copyfile(source, target)
-            rows = _read_rows(source)
+    sources = [(name, rel) for name, paths in _SNAPSHOT_CSVS.items() for rel in paths]
+    inputs = {rel.as_posix(): base / rel for _, rel in sources}
+    inputs[xc.INDICES.as_posix()] = base / xc.INDICES
+    if (base / MANIFEST).is_file():
+        inputs[MANIFEST.as_posix()] = base / MANIFEST
+    output_ids = [rel.name for _, rel in sources] + [PUBLIC_INDEX_CSV, "snapshot.json"]
+    sidecar = {}
+
+    def render(frozen, stage):
+        files = []
+        for name, rel in sources:
+            raw = frozen.bytes[rel.as_posix()]
+            stage.write(rel.name, raw)
+            _, rows = _rows(raw)
             files.append(
                 {
                     "path": rel.name,
                     "table": name,
                     "source_path": rel.as_posix(),
                     "address": REPO_URL + rel.as_posix(),
-                    "sha256": _sha(target),
+                    "sha256": stage.sha256[rel.name],
                     "rows": len(rows),
                     "source_addresses": sorted(
                         {r.get("SOURCE_URL", "").strip() for r in rows} - {""}
@@ -556,46 +585,56 @@ def build_snapshot(out_dir: Path | str, root: Path | str | None = None) -> dict:
                     "licence_note": TABLES[name]["licence_note"],
                 }
             )
-    index_source = base / xc.INDICES
-    with open(index_source, newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        fieldnames = reader.fieldnames
-        index_rows = [r for r in reader if r["COMPONENT"] in PUBLIC_INDEX_COMPONENTS]
-    target = out / PUBLIC_INDEX_CSV
-    with open(target, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
+        fieldnames, rows = _rows(frozen.bytes[xc.INDICES.as_posix()])
+        index_rows = [r for r in rows if r["COMPONENT"] in PUBLIC_INDEX_COMPONENTS]
+        text = io.StringIO(newline="")
+        writer = csv.DictWriter(text, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(index_rows)
-    files.append(
-        {
-            "path": PUBLIC_INDEX_CSV,
-            "table": "cost_indices",
-            "source_path": xc.INDICES.as_posix(),
-            "source_sha256": _sha(index_source),
-            "address": REPO_URL + xc.INDICES.as_posix(),
-            "filter": f"COMPONENT in {list(PUBLIC_INDEX_COMPONENTS)}",
-            "sha256": _sha(target),
-            "rows": len(index_rows),
-            "source_addresses": sorted({r["SOURCE_URL"].strip() for r in index_rows}),
-            **_dates(index_rows),
-            "series": _manifest_series(base, PUBLIC_INDEX_COMPONENTS),
-            "licence": None,
-            "licence_note": TABLES["cost_indices"]["licence_note"],
-        }
-    )
-    sidecar = _canonical(
-        {
-            "tool": TOOL_NAME,
-            "tool_version": TOOL_VERSION,
-            "function": {"name": FUNCTION, "schema_version": xc.SCHEMA_VERSION},
-            "licence": {
-                "code": "MIT (repository LICENSE)",
-                "data": f"{_DATA_TERMS} {_NO_TERMS}",
-            },
-            "files": sorted(files, key=lambda f: f["path"]),
-        }
-    )
-    (out / "snapshot.json").write_text(
-        json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+        stage.write(PUBLIC_INDEX_CSV, text.getvalue().encode("utf-8"))
+        manifest = frozen.bytes.get(MANIFEST.as_posix())
+        files.append(
+            {
+                "path": PUBLIC_INDEX_CSV,
+                "table": "cost_indices",
+                "source_path": xc.INDICES.as_posix(),
+                "source_sha256": frozen.sha256[xc.INDICES.as_posix()],
+                "address": REPO_URL + xc.INDICES.as_posix(),
+                "filter": f"COMPONENT in {list(PUBLIC_INDEX_COMPONENTS)}",
+                "sha256": stage.sha256[PUBLIC_INDEX_CSV],
+                "rows": len(index_rows),
+                "source_addresses": sorted(
+                    {r["SOURCE_URL"].strip() for r in index_rows}
+                ),
+                **_dates(index_rows),
+                "series": _series(
+                    None if manifest is None else json.loads(manifest.decode("utf-8")),
+                    PUBLIC_INDEX_COMPONENTS,
+                ),
+                "licence": None,
+                "licence_note": TABLES["cost_indices"]["licence_note"],
+            }
+        )
+        sidecar.update(
+            _canonical(
+                {
+                    "tool": TOOL_NAME,
+                    "tool_version": TOOL_VERSION,
+                    "function": {
+                        "name": FUNCTION,
+                        "schema_version": xc.SCHEMA_VERSION,
+                    },
+                    "licence": {
+                        "code": "MIT (repository LICENSE)",
+                        "data": f"{_DATA_TERMS} {_NO_TERMS}",
+                    },
+                    "files": sorted(files, key=lambda f: f["path"]),
+                }
+            )
+        )
+        text = json.dumps(sidecar, indent=2, sort_keys=True) + "\n"
+        stage.write("snapshot.json", text.encode("utf-8"))
+
+    snapshot = build_artifacts(inputs, output_ids, render)
+    publish_artifacts(snapshot, {identity: out / identity for identity in output_ids})
     return sidecar
