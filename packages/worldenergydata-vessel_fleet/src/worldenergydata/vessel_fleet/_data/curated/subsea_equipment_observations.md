@@ -1,6 +1,6 @@
 # Subsea equipment geometry investigation
 
-The companion `subsea_equipment_observations.csv` records forty-nine public-source
+The companion `subsea_equipment_observations.csv` records sixty-four public-source
 observations, one untranscribed research entry and eight explicit gaps. The observations support source discovery
 and preliminary stack-up investigation. Suitability as engineering analysis
 inputs is NOT_EVALUATED: configuration, assembly boundaries and mass basis
@@ -16,6 +16,7 @@ require confirmation from drawings. No universal geometry range is established.
 | C | 2026-12-24 | Transcribe the four BSEE-hosted regulator-report values; narrow the untranscribed entry to the contractor-sheet weights. |
 | D | 2026-12-24 | Transcribe the subsea flex-joint outer diameter, estimated weight and angular spring rate for six ratings from the manufacturer-hosted manual. |
 | E | 2026-12-25 | Transcribe the twenty published 18-3/4 in subsea flex-joint overall heights (Table 1.1) by rating and end flanges. |
+| F | 2026-12-25 | Transcribe the outer diameter, estimated weight and angular spring rate of the five diverter (upper) flex joints from the manufacturer-hosted manual. |
 
 ## Dataset contract
 
@@ -80,6 +81,20 @@ used. Each row carries its public URL, document, page/table and retrieval date.
   written as its exact decimal (60-1/4 in is 60.25 in). Cells printed as
   a dash or NA are not transcribed, and no height is filled in for them.
   The table footnote bases the dimensions on API 6B or 6BX flanges.
+- [Oil States Technical Manual for Diverter II FlexJoint Assembly](https://oilstates.com/wp-content/uploads/Diverter-Flexible-Joint-Technical-Manual.pdf),
+  TM-0005 Rev. G, 5 June 2015, retrieved 2026-12-25. Table 1.2 (pp.1-5 to
+  1-9) gives, for each of the Diverter II -1, -2, -3, -5 and -8 joints, one
+  Maximum Outer Diameter, one Estimated Final Weight and one Angular Spring
+  Rate stated at 15 degrees rotation. The -1 and -2 joints have a 23 in
+  bore; the -3, -5 and -8 joints have a 21 in bore. All five list a 500 psi
+  maximum operating pressure, so each class also carries the published
+  Maximum Tension (500,000 lb to 4,000,000 lb), which is what separates
+  -1 from -2 and -3 from -5. The US customary values are transcribed, as
+  the manual says they govern. The 15 degree spring rates are a separate
+  parameter from the subsea joints' 10 degree rates and are not compared
+  with them. Each outer diameter equals Table 1.1 Dim. C; the other two
+  envelope dimensions (Dim. A and B) are not transcribed, because the
+  figure that defines them was not read in this pass.
 - The 2026-10-11 research record in the linked subsea geometry investigation
   also identifies contractor rig-sheet whole-stack weights (rows 1 and 4).
   That entry stays NOT_TRANSCRIBED: transcription needs a restricted-label
@@ -102,8 +117,8 @@ whole-stack weights remain NOT_TRANSCRIBED. Assembly boundaries, configuration
 and mass basis remain unverified for analysis; a published weight is not
 automatically a dry mass. The eight gaps, including separate LMRP height and
 mass for the 18-3/4 in 15,000 psi class, remain NOT_FOUND. Frame widths, submerged
-mass and flex-joint stiffness away from 10 degrees also require further evidence beyond the CSV
-rows. Derived hydrodynamic checks remain NOT_EVALUATED pending sourced geometry
+mass and subsea flex-joint stiffness away from 10 degrees also require further evidence beyond the CSV
+rows. Diverter flex-joint lengths depend on end connections and are not published in the manual. Derived hydrodynamic checks remain NOT_EVALUATED pending sourced geometry
 and an applicable method.
 
 Further collection will require manufacturer drawings with defined assembly

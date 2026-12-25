@@ -18,6 +18,7 @@ and identity lookup; it does not establish engineering suitability of the data.
 | 6 | 2026-12-24 | Add the `rcd` component type and two generic riser-integrated rotating control devices (21 in and 18-3/4 in) with numeric fields blank until a public spec sheet is cited (#698). |
 | 7 | 2026-12-24 | Add the `aid` and `flow_spool` component types and four generic MPD rows (an annular isolation device and a flow spool for 21 in and 18-3/4 in risers), cited to API RP 92S, with numeric fields blank until a public spec sheet is cited (#698). |
 | 8 | 2026-12-24 | Add two generic intermediate flex joints (`FJ-INT-21`, `FJ-INT-18.75`), typed `flex_joint` with `POSITION` `intermediate`, cited to API Spec 16F, with numeric fields blank until a public spec sheet is cited (#698). |
+| 9 | 2026-12-25 | Add the `termination_joint` and `keel_joint` component types and four generic rows (`TERM-21`, `TERM-18.75`, `KEEL-21`, `KEEL-18.75`), cited to API Spec 16Q (2nd edition, 2017), with numeric fields blank until a public spec sheet is cited (#698). |
 
 ## Input contract and method
 
