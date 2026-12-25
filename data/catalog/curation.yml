@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-21'
 total_modules: 20
-total_datasets: 229
+total_datasets: 228
 modules:
   bsee:
     module: bsee
@@ -793,16 +793,6 @@ modules:
       availability: tracked
       known_gaps: Mixed access dates from 2026-07-15. Review older rows.
       owner_job: scripts/cost/build_cost_revision_trails.py
-    - name: fdas_project_cost_crosswalk
-      path: data/modules/cost/curated/fdas_project_cost_crosswalk.csv
-      format: csv
-      description: FDAS project links
-      row_count: 23
-      source: SOURCE_PROVENANCE
-      last_refreshed: null
-      status: draft
-      availability: tracked
-      known_gaps: Derived evidence. No independent refresh date.
     - name: project_asset_requirements
       path: data/modules/cost/curated/project_asset_requirements.csv
       format: csv

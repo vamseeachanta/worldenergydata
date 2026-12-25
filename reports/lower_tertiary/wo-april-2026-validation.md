@@ -3,7 +3,7 @@
 **Status:** validated 2026-07-06 · all 4 tables dispositioned
 **Benchmark name:** "World Oil April 2026 article" (World Oil Lower-Tertiary series, part 2; BSEE-derived data thru Nov 2025)
 **Canonical model artifact:** `docs/modules/bsee/analysis/production/FDAS_V30/financial_project_summary.xlsx` (+ assumptions in `lease_assumptions.xlsx`)
-**Model basis:** the worldenergydata ("wed") toolset is the canonical model going forward. It reproduces the frozen **V30** baseline (2025-09-29) to within ±0.1 % and carries the extended **V50** production window (through 2026-04) on one code path. Economics below are quoted on the **V50 (latest-OGOR-A)** basis, with the frozen V30 reference shown alongside; **D&C days are version-independent** (identical under V30 and V50). Full three-revision comparison, script differences, missed-file inventory and bug review: [FDAS revision comparison](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html) (§6.1).
+**Model basis:** the worldenergydata ("wed") toolset is the canonical model going forward. It reproduces the frozen **V30** baseline (2025-09-29) to within ±0.1 % and carries the extended **V50** production window (through 2026-04) on one code path. Economics below are quoted on the **V50 (latest-OGOR-A)** basis, with the frozen V30 reference shown alongside; **D&C days are version-independent** (identical under V30 and V50). Full three-revision comparison, script differences, missed-file inventory and bug review: FDAS revision comparison (§6.1).
 **Live reconciliation page:** [/completion/verification.html](https://vamseeachanta.github.io/worldenergydata/completion/verification.html)
 
 ---
@@ -39,7 +39,7 @@ The article's four tables **are this repository's FDAS V30 model output**: `fina
 
 ## 3. Field-level D&C reconciliation (Table 1)
 
-> **On the latest (V50/wed) basis, D&C is fully reconciled: V50 = wed to the day, Δ = 0 for every field** (same byte-identical extractor, same WAR). The per-field **drilling / completion / D&C** split (V30 / V50 / wed + discrepancy) is on the [comparison page §4.4](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html). The table below reconciles our extraction against the **article as published**. For the bore-by-bore drill-down behind every row (spud, TD date, drilling/completion split, producer and sidetrack markers), see the [per-well D&C days listing](https://vamseeachanta.github.io/worldenergydata/wo-april-2026-per-well-dc.html).
+> **On the latest (V50/wed) basis, D&C is fully reconciled: V50 = wed to the day, Δ = 0 for every field** (same byte-identical extractor, same WAR). The per-field **drilling / completion / D&C** split (V30 / V50 / wed + discrepancy) is on the comparison page §4.4. The table below reconciles our extraction against the **article as published**. For the bore-by-bore drill-down behind every row (spud, TD date, drilling/completion split, producer and sidetrack markers), see the [per-well D&C days listing](https://vamseeachanta.github.io/worldenergydata/wo-april-2026-per-well-dc.html).
 
 Our full-raw candidate extraction (canonical extractor reading raw BSEE WAR `.bin`; wed PR [#851](https://github.com/vamseeachanta/worldenergydata/pull/851), issue [#842](https://github.com/vamseeachanta/worldenergydata/issues/842)) vs the article, total D&C days:
 
@@ -221,7 +221,7 @@ Discovery + first-production dates now sourced from BSEE Deepwater Qualified Fie
 
 ### 6.1 Revision lineage (V30 → V50 → wed) and canonical basis
 
-The full three-way comparison — scripts, inputs, months of BSEE data, result tables, script-by-script differences, the missed-file inventory, and an adversarial bug review — is its own living page: **[FDAS revision comparison](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html)**. Summary:
+The full three-way comparison — scripts, inputs, months of BSEE data, result tables, script-by-script differences, the missed-file inventory, and an adversarial bug review — is its own living page: **FDAS revision comparison**. Summary:
 
 | Dimension | V30 (2025-09-29) | V50 (2026-06-26) | wed (2026-07-06) |
 |---|---|---|---|
@@ -233,7 +233,7 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | Result workbook | shipped .xlsx | **none shipped** | YAML + markdown reports |
 | Portfolio NPV @10 % | −$8,327.8 MM | −$7,895.3 MM (+$432.5 MM) | reproduces both |
 
-**FDAS's V50 script has now been run and reconciled field-by-field against wed** (2026-07-07; full tables on the [comparison page §4.4–§4.6](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html)). Headline result, to verify D&C and financials on the latest (V50/wed) basis:
+**FDAS's V50 script has now been run and reconciled field-by-field against wed** (2026-07-07; full tables on the comparison page §4.4–§4.6). Headline result, to verify D&C and financials on the latest (V50/wed) basis:
 
 | Check | Result |
 |---|---|
@@ -271,4 +271,4 @@ The full three-way comparison — scripts, inputs, months of BSEE data, result t
 | 2026-07-06 | KC deepwater ingest landed (PR #851): canonical extractor reads raw WAR `.bin`; Buckskin becomes a matched row (§3); Anchor fidelity pinned exactly by test. Benchmark renamed to "World Oil April 2026 article" everywhere (PR #852). This report committed (PR #853). |
 | 2026-07-06 | BOEM reserves + discovery ingest landed (#847 / PR #861, plan #854 with two adversarial review rounds): annual Table 4 workbook + Deepwater Qualified Fields on refresh cadence; curated per-development table with citation columns; **Stones reserves discrepancy surfaced** (§5.1). Follow-on source family filed as #855. |
 | 2026-07-06 | Delta-increase analysis added (§3.1): current 2026-02-19 WAR vintage vs the article's Nov-2025 cutoff yields **+53 D&C days** (Big Foot +33, Stones +20), all post-TD well-servicing; Table 1 gains a **Δ since Nov '25** column. Section permalinks + an "On this page" contents nav added to the page. |
-| 2026-07-06 | Migrated the model basis to **V50 (latest OGOR-A)** with V30 as the frozen reference; added §6.1 revision lineage and a full companion page ([FDAS revision comparison](https://vamseeachanta.github.io/worldenergydata/fdas-revision-comparison.html)) covering the three-revision comparison, V30→V50 script differences, missed-file inventory, and an adversarial bug review of the wed scripts (V30/V50 source archives backed up to `/mnt/ace/.../fdas_revisions/`). Surfaced two reconciliation items for the article team: pre-tax vs after-tax, and 13 changed V50 cost cells. |
+| 2026-07-06 | Migrated the model basis to **V50 (latest OGOR-A)** with V30 as the frozen reference; added §6.1 revision lineage and a full companion page (FDAS revision comparison) covering the three-revision comparison, V30→V50 script differences, missed-file inventory, and an adversarial bug review of the wed scripts (V30/V50 source archives backed up to `/mnt/ace/.../fdas_revisions/`). Surfaced two reconciliation items for the article team: pre-tax vs after-tax, and 13 changed V50 cost cells. |
