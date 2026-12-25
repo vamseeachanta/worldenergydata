@@ -46,7 +46,6 @@ def test_relative_links_point_at_published_pages():
     }
     expected = {
         "index.html",
-        "wo-april-2026-validation.html",
         "wo-april-2026-per-well-dc.html",
         "war-activity-codes.html",
         "completion/verification.html",

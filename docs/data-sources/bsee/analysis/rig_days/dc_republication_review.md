@@ -91,8 +91,6 @@ rerun on confirmed inputs.
 
 `scripts/lower_tertiary/dc_surface_audit.py` compares retained source counts with:
 
-- The validation reconciliation matrix: development membership, bore count and
-  D&C total.
 - The per-well listing: bore membership and drilling/completion/D&C values,
   plus development summary counts.
 - The drill-down embedded JSON: bore identity, development attribution and

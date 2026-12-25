@@ -32,7 +32,7 @@ Not applicable (public-domain US federal data; no engineering standard consumed)
 - `docs/plans/2026-05-04-issue-129-boem-bsee-cli-refresh.md` — prior BOEM/BSEE refresh CLI work.
 - `docs/plans/2026-05-03-issue-374-...big-foot-north-platte.md`, `...issue-375-per-field-economics-10-lt-fields.md` — LT curation + citation follow-ups (#361).
 - `docs/data/bsee-source-catalog.md` — dataset → URL → code-home catalog (new source must be added).
-- `reports/lower_tertiary/wo-april-2026-validation.md` (PR #853) — the Table 4 validation this ingest firms up.
+- The Table 4 validation page this ingest firmed up (PR #853) has since been removed from the repository.
 - Related issues: #847 (this), #844 (cost time-series), #842 (KC ingest), #361 (citation contract).
 
 ### Gaps identified
@@ -65,7 +65,7 @@ Not applicable (public-domain US federal data; no engineering standard consumed)
 3. **Curated layer:** `data/modules/offshore_assets/curated/lt_reserves_discovery.csv` + companion `LT_RESERVES_DISCOVERY.md`, built by new `scripts/field_development/build_lt_reserves_discovery.py`: per-LT-development recoverable reserves (proved + indicated EOGR, cumulative production) from FieldReserves joined to discovery/first-production dates from deepqual, keyed on `FIELD_NAME_CODE`, with a `DEV_NAME` column bridging to the 11 LT development names (Anchor, Big Foot, Buckskin, Cascade Chinook, Jack St Malo, Julia, Kaskida, North Platte, Shenandoah, Stones, Tiber).
 4. **Citation:** each curated row carries `SOURCE_NAME`, `SOURCE_URL`, `SOURCE_VINTAGE` (e.g. `31-Dec-2023`), `ACCESS_DATE` columns (LNG `SourceCitation` field shape flattened to CSV); companion MD documents provenance + the "2023 vintage — Anchor/Shenandoah may be unbooked; pre-FID fields absent" caveat verbatim. STOIIP explicitly NOT included (stays operator/announced, separately cited — owner decision).
 5. **Catalog:** entries in `data/catalog/source-registry.yml` and `docs/data/bsee-source-catalog.md`.
-6. **Validation hook:** the WO Table 4 cross-check table appended to `reports/lower_tertiary/wo-april-2026-validation.md` §5 follow-up (BOEM recoverable vs WO/operator figures for Anchor 440 / JSM 500 / Stones 250).
+6. **Validation hook:** the WO Table 4 cross-check table appended to the Table 4 validation page (since removed) §5 follow-up (BOEM recoverable vs WO/operator figures for Anchor 440 / JSM 500 / Stones 250).
 
 ## Pseudocode (T2)
 

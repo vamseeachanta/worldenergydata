@@ -1,8 +1,7 @@
 # World Oil April 2026 — per-well D&C days listing
 
-One row per wellbore behind the field-level D&C reconciliation matrix in
-[the validation page, section 3](wo-april-2026-validation.html) — the
-"listing" requested in the QA/QC review so each development's total can
+One row per wellbore behind the field-level D&C reconciliation matrix —
+the "listing" requested in the QA/QC review so each development's total can
 be audited bore by bore against the article's Table 1.
 
 ## Definitions and basis

@@ -17,7 +17,6 @@ from io import StringIO
 from pathlib import Path
 
 LOCAL_SURFACES = {
-    "validation": Path("reports/lower_tertiary/wo-april-2026-validation.md"),
     "listing": Path("reports/lower_tertiary/wo-april-2026-per-well-dc.md"),
     "drilldown": Path("reports/lower_tertiary/dc-drilldown.html"),
     "vintage": Path("reports/lower_tertiary/data/dc_vintage_diff.csv"),
@@ -131,17 +130,6 @@ def _expected(bores):
 
 
 def _markdown(surface, text, by_bore, by_dev):
-    if surface == "validation":
-        columns = {"bores": "WED bores", "dc_days": "WED D&C"}
-        return _compare(
-            {name: {key: row[key] for key in columns} for name, row in by_dev.items()},
-            _index(
-                _tables(text, {"Development", *columns.values()}),
-                "Development",
-                columns,
-            ),
-            "development",
-        )
     columns = {
         "bores": "Bores (wed)",
         "drilling_days": "Drilling",
@@ -240,7 +228,7 @@ def audit_surfaces(root: Path, bores: list[dict]) -> dict:
             try:
                 text = content.decode("utf-8")
                 reader = (
-                    _markdown if surface in {"validation", "listing"} else _structured
+                    _markdown if surface == "listing" else _structured
                 )
                 snapshot["findings"] = reader(surface, text, by_bore, by_dev)
                 snapshot["status"] = "MISMATCH" if snapshot["findings"] else "MATCH"

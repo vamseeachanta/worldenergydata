@@ -24,11 +24,6 @@ def snapshots(tmp_path):
     ]
     for path in surfaces.LOCAL_SURFACES.values():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / surfaces.LOCAL_SURFACES["validation"]).write_text(
-        "| Development | WED bores | WED D&C |\n|---|---:|---:|\n"
-        "| **synthetic** | **2** | **16** |\n",
-        encoding="utf-8",
-    )
     (tmp_path / surfaces.LOCAL_SURFACES["listing"]).write_text(
         "| Development | Bores (wed) | Drilling | Completion | D&C (wed) |\n"
         "|---|---:|---:|---:|---:|\n| [synthetic](#synthetic) | 2 | 6 | 10 | 16 |\n\n"
@@ -65,11 +60,11 @@ def test_matching_local_counts_do_not_certify_external_publication(snapshots):
     result = surfaces.audit_surfaces(*snapshots)
     assert result["status"] == "NOT_EVALUATED"
     assert result["local_status"] == "MATCH"
-    assert [s["status"] for s in result["surfaces"]] == ["MATCH"] * 4 + [
+    assert [s["status"] for s in result["surfaces"]] == ["MATCH"] * 3 + [
         "NOT_EVALUATED",
         "NOT_EVALUATED",
     ]
-    for snapshot in result["surfaces"][:4]:
+    for snapshot in result["surfaces"][:3]:
         assert len(snapshot["sha256"]) == 64
         assert snapshot["findings"] == []
         assert not snapshot["path"].startswith("/")
@@ -78,7 +73,6 @@ def test_matching_local_counts_do_not_certify_external_publication(snapshots):
 @pytest.mark.parametrize(
     "surface,old,new",
     [
-        ("validation", "**16**", "**17**"),
         ("listing", "| 2 | 6 | 10 | 16 |", "| 2 | 6 | 10 | 17 |"),
         ("listing", "| 100000000001 | 6 |", "| 100000000001 | 7 |"),
         ("drilldown", '"drill": 6', '"drill": 7'),
@@ -117,7 +111,7 @@ def test_population_or_malformed_snapshot_cannot_match(snapshots, problem):
     path.write_text(content)
     result = surfaces.audit_surfaces(root, bores)
     assert result["local_status"] == "MISMATCH"
-    assert result["surfaces"][3]["status"] in {"MISMATCH", "INVALID"}
+    assert result["surfaces"][2]["status"] in {"MISMATCH", "INVALID"}
 
 
 def test_missing_snapshots_stay_not_evaluated(tmp_path):
@@ -137,10 +131,6 @@ def test_nulls_are_not_compared_as_zero(snapshots):
 @pytest.mark.parametrize(
     "surface,identity,duplicate",
     [
-        ("validation", "Development", column)
-        for column in ("Development", "WED bores", "WED D&C")
-    ]
-    + [
         ("listing", "Development", column)
         for column in (
             "Development",
@@ -205,7 +195,7 @@ def test_duplicate_csv_headers_cannot_match(snapshots, duplicate):
             row.insert(position, "999")  # Contradictory value hidden by DictReader.
             writer.writerow(row)
     result = surfaces.audit_surfaces(root, bores)
-    assert result["surfaces"][3]["status"] == "INVALID"
+    assert result["surfaces"][2]["status"] == "INVALID"
     assert result["local_status"] == "MISMATCH"
 
 
@@ -227,7 +217,7 @@ def test_csv_row_width_must_match_header(snapshots, problem):
         writer.writerow(columns)
         writer.writerows(rows)
     result = surfaces.audit_surfaces(root, bores)
-    assert result["surfaces"][3]["status"] == "INVALID"
+    assert result["surfaces"][2]["status"] == "INVALID"
     assert result["local_status"] == "MISMATCH"
 
 
@@ -236,15 +226,17 @@ def test_csv_allows_unique_additional_columns_with_complete_rows(snapshots):
     path = root / surfaces.LOCAL_SURFACES["vintage"]
     lines = path.read_text(encoding="utf-8").splitlines()
     path.write_text(lines[0] + ",note\n" + "\n".join(line + "," for line in lines[1:]))
-    assert surfaces.audit_surfaces(root, bores)["surfaces"][3]["status"] == "MATCH"
+    assert surfaces.audit_surfaces(root, bores)["surfaces"][2]["status"] == "MATCH"
 
 
 @pytest.mark.parametrize("malformed", ["1,6", "16,", ",16", "0,16", "1,,6", "1,6.0"])
 def test_malformed_numeric_grouping_cannot_match(snapshots, malformed):
     root, bores = snapshots
-    path = root / surfaces.LOCAL_SURFACES["validation"]
+    path = root / surfaces.LOCAL_SURFACES["listing"]
     path.write_text(
-        path.read_text(encoding="utf-8").replace("**16**", f"**{malformed}**")
+        path.read_text(encoding="utf-8").replace(
+            "| 10 | 16 |\n\n", f"| 10 | **{malformed}** |\n\n"
+        )
     )
     result = surfaces.audit_surfaces(root, bores)
     assert result["surfaces"][0]["status"] == "INVALID"

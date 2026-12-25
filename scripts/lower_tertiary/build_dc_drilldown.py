@@ -680,7 +680,6 @@ def build_html(payload: dict) -> str:
     <nav class="capability" aria-label="D&amp;C QA/QC navigation">
       <a href="wo-april-2026-qaqc-hub.html">Hub</a>
       <a href="#/" class="active">Drill-down</a>
-      <a href="wo-april-2026-validation.html">Matrix</a>
       <a href="wo-april-2026-per-well-dc.html">Full listing</a>
       <a href="field-atlas/">Atlas</a>
       <a href="https://huggingface.co/datasets/aceengineer/worldenergydata-explorer" class="ext">Data</a>

@@ -379,7 +379,6 @@ temporary_exceptions:
       - reports/lower_tertiary/stones_npv_stackup.html
       - reports/lower_tertiary/wo-april-2026-per-well-dc.md
       - reports/lower_tertiary/wo-april-2026-qaqc-hub.html
-      - reports/lower_tertiary/wo-april-2026-validation.md
       - reports/lower_tertiary/lt_field_eur_audit.json
       - reports/capabilities/LAYOUT.md
       - reports/lower_tertiary/wrk010_latest_data_report.md

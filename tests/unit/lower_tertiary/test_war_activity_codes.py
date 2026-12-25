@@ -239,7 +239,6 @@ def test_relative_links_point_at_published_pages(page):
     assert rel == {
         "index.html",
         "wo-april-2026-qaqc-hub.html",
-        "wo-april-2026-validation.html",
     }
 
 

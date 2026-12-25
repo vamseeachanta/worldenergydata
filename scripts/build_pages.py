@@ -580,32 +580,6 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
             newline="\n",
         )
 
-    # --- World Oil April 2026 validation page (durable QA/QC record) ---
-    val_md = REPORTS / "lower_tertiary" / "wo-april-2026-validation.md"
-    if val_md.exists():
-        (PUBLIC / "wo-april-2026-validation.html").write_text(
-            page(
-                "World Oil April 2026 Article — Validation",
-                "All four article tables validated against the BSEE-derived model: "
-                "reconciliation, article errata, BOEM cross-check, and change log.",
-                _toc(val_md.read_text(encoding="utf-8"))
-                + md_to_html(val_md.read_text(encoding="utf-8"))
-                + methodology_html(),
-                provenance=(
-                    "Every WED number is computed by repository code from BSEE/BOEM raw "
-                    "data (WAR, OGOR-A, Reserves Inventory, Deepwater Qualified Fields); "
-                    "modeled and operator-announced columns are flagged, not recomputed."
-                ),
-                data_limits=(
-                    "The BOEM cross-check table uses the 31-Dec-2023 vintage, with a note "
-                    "on the 31-Dec-2024 vintage below it; STOIIP has no government source and "
-                    "is deliberately excluded."
-                ),
-            ),
-            encoding="utf-8",
-            newline="\n",
-        )
-
     # --- D&C drill-down explorer (committed self-contained page) ---
     drill_html = REPORTS / "lower_tertiary" / "dc-drilldown.html"
     if drill_html.exists():
@@ -1131,13 +1105,6 @@ def build_index() -> None:
             "<p>One entry point to the whole reconciliation &mdash; matrix, "
             "per-well listing, drilling-days resolution, lineage, and "
             "provenance, each badged by evidence weight.</p></a>"
-        )
-    if (PUBLIC / "wo-april-2026-validation.html").exists():
-        cards.append(
-            '<a class="card" href="wo-april-2026-validation.html">'
-            "<h3>World Oil Article Validation &rarr;</h3>"
-            "<p>QA/QC of the April 2026 Lower-Tertiary article against the "
-            "BSEE-derived model &mdash; reconciliation, errata, and change log.</p></a>"
         )
     if (PUBLIC / "wo-april-2026-per-well-dc.html").exists():
         cards.append(

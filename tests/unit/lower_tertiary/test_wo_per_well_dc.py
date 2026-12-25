@@ -1,7 +1,7 @@
 """Pins for the per-well D&C listing (wo-april-2026-per-well-dc.md).
 
-Locks the bore-level listing to the field-level reconciliation matrix in
-wo-april-2026-validation.md section 3: same developments, same subtotals,
+Locks the bore-level listing to the field-level reconciliation matrix:
+same developments, same subtotals,
 same 253-bore / 25,404-day universe.
 """
 
@@ -14,8 +14,8 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "lower_tertiary" / "build_wo_per_well_dc.py"
 OUT_MD = REPO / "reports" / "lower_tertiary" / "wo-april-2026-per-well-dc.md"
 
-# Development -> (bores, D&C days) exactly as published in the validation
-# matrix (section 3) on the V50/wed basis.
+# Development -> (bores, D&C days) exactly as published in the reconciliation
+# matrix on the V50/wed basis.
 MATRIX = {
     "Anchor": (17, 1825),
     "Buckskin": (25, 2056),

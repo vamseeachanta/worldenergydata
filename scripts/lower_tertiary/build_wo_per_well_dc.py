@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Build the per-well D&C days listing for the World Oil April 2026 QA/QC.
 
-Companion drill-down to the field-level reconciliation matrix in
-``reports/lower_tertiary/wo-april-2026-validation.md`` (section 3): one row per
+Companion drill-down to the field-level D&C reconciliation matrix: one row per
 wellbore so each development's D&C total can be audited bore by bore against
 the article's Table 1.
 
@@ -284,9 +283,8 @@ def build_markdown(devs: dict[str, list[dict]], vintage: dict[str, list[dict]]) 
     lines = [
         "# World Oil April 2026 — per-well D&C days listing",
         "",
-        "One row per wellbore behind the field-level D&C reconciliation matrix in",
-        "[the validation page, section 3](wo-april-2026-validation.html) — the",
-        '"listing" requested in the QA/QC review so each development\'s total can',
+        "One row per wellbore behind the field-level D&C reconciliation matrix —",
+        'the "listing" requested in the QA/QC review so each development\'s total can',
         "be audited bore by bore against the article's Table 1.",
         "",
         "## Definitions and basis",
