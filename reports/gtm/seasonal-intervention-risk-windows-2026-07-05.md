@@ -93,6 +93,27 @@ Mean over stations 42001, 42002, 42003, 42040 of each buoy's monthly significant
 
 Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season.
 
+## Near-surface current by month (DATA, NDBC)
+
+Mean over stations 42049, 42050, 42051 of each buoy's monthly current-speed percentiles at 2 m depth (`data/modules/metocean/ndbc_tabs_current_monthly.csv`; NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/), TABS buoys on the Texas-Louisiana shelf, 2010-2021; public domain. 42043 is left out: its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault.)
+
+| Month | Speed p50 (m/s) | Speed p90 (m/s) | Stations |
+|---|---:|---:|---:|
+| Jan | 0.20 | 0.47 | 3 |
+| Feb | 0.24 | 0.52 | 3 |
+| Mar | 0.23 | 0.49 | 3 |
+| Apr | 0.26 | 0.56 | 3 |
+| May | 0.20 | 0.45 | 3 |
+| Jun | 0.21 | 0.49 | 3 |
+| Jul | 0.16 | 0.37 | 3 |
+| Aug | 0.13 | 0.31 | 3 |
+| Sep | 0.17 | 0.45 | 3 |
+| Oct | 0.19 | 0.45 | 3 |
+| Nov | 0.18 | 0.39 | 3 |
+| Dec | 0.18 | 0.42 | 3 |
+
+Mean monthly p50 speed: 0.17 m/s in hurricane season, 0.22 m/s off season.
+
 ## Lower-risk operating windows (read-through)
 
 - The Atlantic hurricane season (Jun 1 - Nov 30; source: NOAA National Hurricane Center — official Atlantic hurricane season (Jun 1-Nov 30) and climatological peak (mid-Aug to mid-Oct). Public knowledge.) concentrates storm-evacuation, weather-deferral, and crew-fatigue overlap risk in Jun–Nov, peaking Aug - Oct.
@@ -109,7 +130,7 @@ Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season.
 
 - **No HSE incident data** locally (0-byte db stub; no raw INCINV) — the incident-rate-by-season half of #427's scope is deferred to when INCINV lands.
 
-- **No current overlay**: the retained NDBC set holds waves only. Monthly p50/p90 Hs describe typical seas, not hurricane extremes; calm summer months still carry the storm risk above.
+- **Typical conditions only**: monthly p50/p90 Hs and current speed describe typical seas, not hurricane extremes; calm summer months still carry the storm risk above. The currents are shelf buoys at 2 m depth and do not show deepwater Loop Current events.
 
 ## Cross-links
 
@@ -126,4 +147,4 @@ PYTHONPATH=src python3 reports/gtm/seasonal_intervention_risk_windows.py
 ```
 Deterministic: emits the `.json` sidecar (all figures), this `.md`, and the `.html`. Every number above is in the JSON.
 
-*Generated 2026-12-24T22:53:38Z · data as of 2026-07-05 · aggregate-only.*
+*Generated 2026-12-25T01:05:06Z · data as of 2026-07-05 · aggregate-only.*

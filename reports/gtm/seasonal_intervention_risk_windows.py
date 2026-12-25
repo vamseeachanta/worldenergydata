@@ -12,7 +12,8 @@ HARD SEPARATION OF DATA vs ASSUMPTIONS:
   - Every "data" figure traces to LOCAL BSEE WAR-derived CSVs (paths in SOURCES).
     These are the activity-period START dates of real GoM well-operation records.
   - The monthly wave overlay traces to the retained public NDBC buoy
-    percentiles in WAVE_SOURCE (waves only; no current data is retained).
+    percentiles in WAVE_SOURCE; the monthly current overlay to the retained
+    NDBC TABS 2 m current-speed percentiles in CURRENT_SOURCE.
   - The ONLY non-data inputs are the Atlantic hurricane-season calendar dates
     (Jun 1-Nov 30 season, Aug-Oct peak). These are PUBLIC KNOWLEDGE (NOAA/NHC
     climatology) carried in ASSUMPTIONS and surfaced verbatim. Nothing else is
@@ -222,14 +223,14 @@ WAVE_SOURCE_NOTE = (
 _WAVE_COLS = ("station_id", "period_kind", "season", "height_p50_m", "height_p90_m")
 
 
-def _positive_height(text, where):
-    """Finite metres > 0 from CSV text; anything else raises ValueError."""
+def _positive_height(text, where, what="height"):
+    """Finite number > 0 from CSV text; anything else raises ValueError."""
     try:
         v = float(text)
     except (TypeError, ValueError):
-        raise ValueError(f"{where}: height {text!r} is not a number") from None
+        raise ValueError(f"{where}: {what} {text!r} is not a number") from None
     if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"{where}: height {text!r} must be finite and > 0")
+        raise ValueError(f"{where}: {what} {text!r} must be finite and > 0")
     return v
 
 
@@ -288,6 +289,75 @@ def load_wave_overlay(path):
         "months": months,
         "hs_p50_m_in_season_mean": sum(ins) / len(ins),
         "hs_p50_m_off_season_mean": sum(off) / len(off),
+    }
+
+
+#: Public NDBC TABS buoy 2 m current-speed percentiles retained in the repo
+#: (ndbc_tabs_current_manifest.csv lists every source file and its sha256).
+CURRENT_SOURCE = "data/modules/metocean/ndbc_tabs_current_monthly.csv"
+CURRENT_SOURCE_NOTE = (
+    "NOAA NDBC historical ADCP archive "
+    "(https://www.ndbc.noaa.gov/data/historical/adcp/), TABS buoys on the "
+    "Texas-Louisiana shelf, 2010-2021; public domain. 42043 is left out: its "
+    "2011 file holds multi-day runs near 2 m/s that look like a sensor fault."
+)
+_CURRENT_COLS = ("station_id", "month", "speed_p50_m_s", "speed_p90_m_s")
+
+
+def load_current_overlay(path):
+    """Monthly mean of station p50/p90 near-surface current speed (m/s).
+
+    ``path`` must be a str or os.PathLike; a missing file returns None.
+    ``month`` must be the text 1-12; speeds finite and > 0, p90 >= p50;
+    each month needs at least one station and no station-month repeats.
+    """
+    if isinstance(path, bytes) or not isinstance(path, (str, os.PathLike)):
+        raise TypeError(f"path must be str or os.PathLike, not {type(path).__name__}")
+    if not os.path.exists(path):
+        return None
+    by_month = {m: {} for m in range(1, 13)}
+    with open(path, encoding="utf-8", newline="") as f:
+        r = csv.DictReader(f)
+        missing = [c for c in _CURRENT_COLS if c not in (r.fieldnames or [])]
+        if missing:
+            raise ValueError(f"{path}: missing column(s) {', '.join(missing)}")
+        for row in r:
+            stn, month = row["station_id"].strip(), (row["month"] or "").strip()
+            if not (month.isdigit() and 1 <= int(month) <= 12):
+                raise ValueError(f"{stn} {month!r}: not a calendar month")
+            where = f"{stn} month {int(month)}"
+            if stn in by_month[int(month)]:
+                raise ValueError(f"{where}: duplicate station-month row")
+            p50 = _positive_height(row["speed_p50_m_s"], where, "speed")
+            p90 = _positive_height(row["speed_p90_m_s"], where, "speed")
+            if p90 < p50:
+                raise ValueError(f"{where}: p90 below p50")
+            by_month[int(month)][stn] = (p50, p90)
+    months = []
+    for m, rows in by_month.items():
+        if not rows:
+            raise ValueError(f"{path}: no station row for month {m}")
+        vals = list(rows.values())
+        months.append(
+            {
+                "month": m,
+                "label": MONTH_ABBR[m],
+                "speed_p50_m_s": sum(v[0] for v in vals) / len(vals),
+                "speed_p90_m_s": sum(v[1] for v in vals) / len(vals),
+                "station_count": len(vals),
+            }
+        )
+    season = set(ASSUMPTIONS["atlantic_hurricane_season"]["season_months"])
+    ins = [mm["speed_p50_m_s"] for mm in months if mm["month"] in season]
+    off = [mm["speed_p50_m_s"] for mm in months if mm["month"] not in season]
+    return {
+        "source": CURRENT_SOURCE,
+        "source_note": CURRENT_SOURCE_NOTE,
+        "depth_m": 2.0,
+        "stations": sorted({s for rows in by_month.values() for s in rows}),
+        "months": months,
+        "speed_p50_m_s_in_season_mean": sum(ins) / len(ins),
+        "speed_p50_m_s_off_season_mean": sum(off) / len(off),
     }
 
 
@@ -390,6 +460,9 @@ def compute():
             ],
         },
         "metocean_overlay": load_wave_overlay(os.path.join(REPO_ROOT, WAVE_SOURCE)),
+        "current_overlay": load_current_overlay(
+            os.path.join(REPO_ROOT, CURRENT_SOURCE)
+        ),
     }
     return payload
 
@@ -516,6 +589,27 @@ def render_md(p):
             f"hurricane season, {wo['hs_p50_m_off_season_mean']:.2f} m off season.\n"
         )
 
+    co = p.get("current_overlay")
+    if co:
+        L.append("## Near-surface current by month (DATA, NDBC)\n")
+        L.append(
+            f"Mean over stations {', '.join(co['stations'])} of each buoy's monthly "
+            f"current-speed percentiles at {co['depth_m']:g} m depth "
+            f"(`{co['source']}`; {co['source_note']})\n"
+        )
+        L.append("| Month | Speed p50 (m/s) | Speed p90 (m/s) | Stations |")
+        L.append("|---|---:|---:|---:|")
+        for mm in co["months"]:
+            L.append(
+                f"| {mm['label']} | {mm['speed_p50_m_s']:.2f} | "
+                f"{mm['speed_p90_m_s']:.2f} | {mm['station_count']} |"
+            )
+        L.append(
+            f"\nMean monthly p50 speed: {co['speed_p50_m_s_in_season_mean']:.2f} m/s "
+            f"in hurricane season, {co['speed_p50_m_s_off_season_mean']:.2f} m/s off "
+            "season.\n"
+        )
+
     L.append("## Lower-risk operating windows (read-through)\n")
     L.append(
         f"- The Atlantic hurricane season ({hs['season_label']}; source: {hs['source']}) "
@@ -553,9 +647,10 @@ def render_md(p):
         "incident-rate-by-season half of #427's scope is deferred to when INCINV lands.\n"
     )
     L.append(
-        "- **No current overlay**: the retained NDBC set holds waves only. Monthly "
-        "p50/p90 Hs describe typical seas, not hurricane extremes; calm summer "
-        "months still carry the storm risk above.\n"
+        "- **Typical conditions only**: monthly p50/p90 Hs and current speed "
+        "describe typical seas, not hurricane extremes; calm summer months still "
+        "carry the storm risk above. The currents are shelf buoys at 2 m depth "
+        "and do not show deepwater Loop Current events.\n"
     )
 
     L.append("## Cross-links\n")
@@ -646,6 +741,23 @@ def render_html(p):
             f'</tbody></table><div class="data-note">Stations '
             f"{esc(', '.join(wo['stations']))}; {esc(wo['source_note'])} Typical "
             "seas only, not hurricane extremes.</div></div>"
+        )
+
+    co = p.get("current_overlay")
+    current_html = ""
+    if co:
+        crows = "".join(
+            f"<tr><td>{mm['label']}</td><td>{mm['speed_p50_m_s']:.2f}</td>"
+            f"<td>{mm['speed_p90_m_s']:.2f}</td><td>{mm['station_count']}</td></tr>"
+            for mm in co["months"]
+        )
+        current_html = (
+            '<div class="section"><h2>Near-surface current by month (data, NDBC)</h2>'
+            '<table class="data-table"><thead><tr><th>Month</th><th>Speed p50 (m/s)'
+            f"</th><th>Speed p90 (m/s)</th><th>Stations</th></tr></thead><tbody>{crows}"
+            f'</tbody></table><div class="data-note">Stations '
+            f"{esc(', '.join(co['stations']))} at {co['depth_m']:g} m; "
+            f"{esc(co['source_note'])}</div></div>"
         )
 
     def kpi(label, value, unit="", note=""):
@@ -780,6 +892,8 @@ significance test — that awaits the INCINV/HSE data (#416).</p>
 </div>
 
 {wave_html}
+
+{current_html}
 
 <div class="section"><h2>5 · Local data sources (data)</h2>
 <table class="data-table"><thead><tr><th>Source</th><th>Path</th><th>Rows</th><th>Parseable dates</th></tr></thead>

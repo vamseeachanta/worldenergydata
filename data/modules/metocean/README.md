@@ -130,3 +130,14 @@ of tables in the publication.
 - `metocean_regional_extremes.csv` — not distributed; Regional metocean extremes by parameter and return period.
 - `metocean_hs_tp_occurrence.csv` — not distributed; Joint wave-height and peak-period occurrence.
 - `metocean_temperature_ranges.csv` — not distributed; Air and sea temperature ranges by area.
+
+## TABS near-surface currents (`ndbc_tabs_current_monthly.csv`)
+
+Monthly p50/p90 of current speed at 2 m depth for TABS buoys 42049, 42050 and 42051
+(Texas-Louisiana shelf, 2010-2021). Source: NOAA NDBC historical ADCP archive,
+<https://www.ndbc.noaa.gov/data/historical/adcp/>, retrieved 24 December 2026; NOAA data are
+in the public domain (<https://www.weather.gov/disclaimer>). `ndbc_tabs_current_manifest.csv`
+lists each file with its URL and sha256. Rebuild with
+`python3 reports/gtm/build_tabs_current_monthly.py <download-dir>`. Buoy 42043 is left out:
+its 2011 file holds multi-day runs of 1.3-2.1 m/s that look like a sensor fault. The files
+carry no QC flags, and no other reading is screened.
