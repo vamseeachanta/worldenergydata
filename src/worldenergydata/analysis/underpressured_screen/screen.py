@@ -121,8 +121,9 @@ def classify_fluid(frame: pd.DataFrame) -> pd.DataFrame:
     ``oil_bbl_per_day``; more than 100,000 scf per barrel (including gas with
     no oil) is a gas well, otherwise an oil well. Accepted rates are finite,
     non-negative real numbers, NumPy integer and float types included.
-    Booleans, complex numbers, text, datetimes, timedeltas, None, NaN, NA and
-    infinities are not rates, so they give NOT_EVALUATED, as do a missing
+    Booleans, complex numbers, text, datetimes, timedeltas (``np.timedelta64``
+    included), None, NaN, NA, infinities and numbers too large for a float
+    are not rates, so they give NOT_EVALUATED, as do a missing
     column and a test with neither gas nor oil.
     """
     frame = frame.copy()
@@ -142,15 +143,26 @@ def classify_fluid(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def _rate_values(frame: pd.DataFrame, column: str) -> pd.Series:
-    """Finite non-negative real rates as floats; anything else becomes NaN."""
+    """Finite non-negative real rates as floats; anything else becomes NaN.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes an
+    ``isinstance`` test on ``Real``; NumPy scalars are therefore also held to
+    integer or float dtype kinds. Values too large for a float (``10**400``)
+    become NaN, and ``-0.0`` becomes ``0.0``.
+    """
     if column not in frame or pd.api.types.is_bool_dtype(frame[column].dtype):
         return pd.Series(np.nan, index=frame.index, dtype=float)
 
     def rate(value: object) -> float:
         if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
             return np.nan
-        value = float(value)
-        return value if np.isfinite(value) and value >= 0 else np.nan
+        if isinstance(value, np.generic) and value.dtype.kind not in "iuf":
+            return np.nan
+        try:
+            value = float(value)
+        except (OverflowError, TypeError, ValueError):
+            return np.nan
+        return value + 0.0 if np.isfinite(value) and value >= 0 else np.nan
 
     return frame[column].astype(object).map(rate).astype(float)
 
@@ -343,15 +355,20 @@ def ranking_table_markdown(ranking: pd.DataFrame) -> str:
     """Render field-ranking rows as the results report's Markdown table.
 
     Takes the frame from ``rank_fields`` (slice it first, e.g. ``.head(10)``).
-    ``field`` must be non-empty text. The three counts must be finite,
-    non-negative whole numbers and the gradients finite and non-negative
-    (NumPy integer and float types accepted). ``gas_well_share`` must lie in
-    [0, 1], give a whole number of gas wells when multiplied by
-    ``fluid_evaluated_wells`` (checked with ``math.isclose``, rel_tol 1e-9),
-    and is null exactly when no well is evaluated; that row shows ``n/a``.
+    ``field`` must be non-empty text with no ``|`` or line break (either
+    would break the table). The three counts must be finite, non-negative
+    whole numbers, with ``near_vacuum_wells`` and ``fluid_evaluated_wells``
+    at most ``well_count``. The gradients must be finite and non-negative,
+    with P10 <= median <= P90; ``-0.0`` prints as ``0.0000``. NumPy integer
+    and float types are accepted; ``np.timedelta64`` and ``np.datetime64``
+    are not, and neither is a number too large for a float.
+    ``gas_well_share`` must lie in [0, 1], give a whole number of gas wells
+    when multiplied by ``fluid_evaluated_wells`` (checked with
+    ``math.isclose``, rel_tol 1e-9), and is null exactly when no well is
+    evaluated; that row shows ``n/a``.
     Booleans, complex numbers, text, datetimes, timedeltas, None, NaN, NA,
     masked entries and infinities raise ``ValueError``; so do a missing
-    column and more evaluated wells than wells.
+    column and the count and order breaches above.
     """
     if not isinstance(ranking, pd.DataFrame):
         raise TypeError("ranking must be a pandas DataFrame")
@@ -360,9 +377,13 @@ def ranking_table_markdown(ranking: pd.DataFrame) -> str:
     if missing:
         raise ValueError(f"ranking lacks columns: {missing}")
     fields = ranking["field"]
-    bad_field = ~fields.map(lambda v: isinstance(v, str) and bool(v.strip()))
+    bad_field = ~fields.map(
+        lambda v: isinstance(v, str)
+        and bool(v.strip())
+        and not any(c in v for c in "|\n\r")
+    )
     if bad_field.any():
-        raise ValueError("field must be non-empty text")
+        raise ValueError("field must be non-empty text without '|' or line breaks")
     values = {}
     for column in (*_RANKING_COUNT_COLUMNS, *_RANKING_REAL_COLUMNS):
         values[column] = _rate_values(ranking, column)
@@ -374,6 +395,17 @@ def ranking_table_markdown(ranking: pd.DataFrame) -> str:
     evaluated = values["fluid_evaluated_wells"]
     if (evaluated > values["well_count"]).any():
         raise ValueError("fluid_evaluated_wells exceeds well_count")
+    if (values["near_vacuum_wells"] > values["well_count"]).any():
+        raise ValueError("near_vacuum_wells exceeds well_count")
+    median = values["median_gradient_psi_ft"]
+    if (
+        (values["p10_gradient_psi_ft"] > median)
+        | (median > values["p90_gradient_psi_ft"])
+    ).any():
+        raise ValueError(
+            "gradients must satisfy p10_gradient_psi_ft <= "
+            "median_gradient_psi_ft <= p90_gradient_psi_ft"
+        )
     share = _rate_values(ranking, "gas_well_share")
     share_given = (
         ranking["gas_well_share"]

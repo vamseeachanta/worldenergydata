@@ -64,6 +64,11 @@ def test_numpy_integer_rates_are_accepted():
         dt.datetime(2020, 1, 1),
         dt.timedelta(days=1),
         pd.Timedelta(days=1),
+        np.timedelta64(5, "ns"),
+        np.timedelta64(5),
+        np.timedelta64(5, "D"),
+        np.datetime64("2020-01-01"),
+        pytest.param(10**400, id="10**400"),
     ],
 )
 def test_non_rate_values_are_not_evaluated(bad):

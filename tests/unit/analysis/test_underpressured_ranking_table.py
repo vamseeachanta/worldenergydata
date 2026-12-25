@@ -99,6 +99,13 @@ def test_empty_ranking_gives_header_only():
         "12",
         dt.datetime(2026, 1, 1),
         dt.timedelta(days=1),
+        np.timedelta64(3705, "ns"),
+        np.timedelta64(3705),
+        np.timedelta64(3705, "Y"),
+        np.timedelta64(1, "D"),
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"),
+        pytest.param(10**400, id="10**400"),
     ],
 )
 def test_bad_counts_are_refused(column, bad):
@@ -119,7 +126,22 @@ def test_bad_counts_are_refused(column, bad):
 )
 @pytest.mark.parametrize(
     "bad",
-    [np.nan, None, np.inf, -0.1, True, 1j, "0.1", dt.timedelta(days=1)],
+    [
+        np.nan,
+        None,
+        np.inf,
+        -0.1,
+        True,
+        1j,
+        "0.1",
+        dt.timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        np.timedelta64(0, "ns"),
+        np.timedelta64(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        pytest.param(10**400, id="10**400"),
+    ],
 )
 def test_bad_fractions_and_gradients_are_refused(column, bad):
     frame = _ranking()
@@ -148,6 +170,9 @@ def test_masked_entry_is_refused():
         {"gas_well_share": [0.5, 0.5]},  # share with no evaluated well
         {"gas_well_share": [0.3333, np.nan]},  # 1,233.21 wells: not whole
         {"fluid_evaluated_wells": [3706, 0], "well_count": [3705, 16]},
+        {"near_vacuum_wells": [3706, 0]},  # more near-vacuum wells than wells
+        {"p10_gradient_psi_ft": [0.2, 0.1]},  # P10 above the median
+        {"p90_gradient_psi_ft": [0.1, 0.2]},  # P90 below the median
     ],
 )
 def test_inconsistent_gas_counts_are_refused(overrides):
@@ -158,12 +183,29 @@ def test_inconsistent_gas_counts_are_refused(overrides):
         ranking_table_markdown(frame)
 
 
-@pytest.mark.parametrize("field", [None, np.nan, "", 7, True])
+@pytest.mark.parametrize("field", [None, np.nan, "", 7, True, "A|B", "A\nB", "A\rB"])
 def test_bad_field_names_are_refused(field):
     frame = _ranking()
     frame["field"] = pd.Series([field, "X"], dtype=object)
     with pytest.raises(ValueError, match="field"):
         ranking_table_markdown(frame)
+
+
+def test_negative_zero_gradient_prints_as_zero():
+    frame = _ranking(
+        median_gradient_psi_ft=[-0.0, 0.136058], p10_gradient_psi_ft=[-0.0, 0.1]
+    )
+    row = ranking_table_markdown(frame).splitlines()[2]
+    assert "| 0.0000 | 0.000–0.370 |" in row
+    assert "-0.0" not in row
+
+
+def test_numpy_int32_and_float32_gradients_are_accepted():
+    frame = _ranking(
+        well_count=np.array([3705, 16], dtype=np.int32),
+        median_gradient_psi_ft=np.array([0.131207, 0.136058], dtype=np.float32),
+    )
+    assert "| WOODFORD | 3,705 | 0.1312 |" in ranking_table_markdown(frame)
 
 
 def test_missing_column_is_refused():

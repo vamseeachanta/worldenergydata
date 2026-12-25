@@ -180,8 +180,9 @@ Source counts after earliest-observation selection:
 Table 2. Top ten fields by well count, rendered by
 `ranking_table_markdown(ranking.head(10))`. Kansas gas-well counts come from
 the config tag (inference), not from test rates. Most Oklahoma completion
-wells test at or below 100,000 scf/bbl, so they are regulatory oil wells;
-this does not exclude gas-condensate character.
+wells test at or below 100,000 scf/bbl, so they are oil wells on the Texas
+§3.79 line (step 6); Oklahoma's own well definitions were not checked, and
+the split does not exclude gas-condensate character.
 
 Notable beyond the analogs:
 
