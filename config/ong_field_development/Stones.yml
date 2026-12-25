@@ -25,14 +25,6 @@ analysis:
   vintages:
   - v30
   - latest
-validated_economics:
-  total_oil_bbl: 83657789
-  revenue_usd: 5582443248.58
-  capex_usd: 6231600000
-  npv10_usd: -1479469165.42
-  mirr_annual: 0.027
-  producers: 10
-  wellbores: 22
 public_metadata:
   operator: Shell
   partners: Shell 100% field WI (Turritella FPSO is a separate vessel JV)
@@ -44,4 +36,3 @@ public_metadata:
 provenance:
   boem_source: aceengineercode/config/ong_field_development/RDS_Stones.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
-  economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

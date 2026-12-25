@@ -1,7 +1,7 @@
 """Synthetic byte-binding checks; no historical workbook is opened here.
 
-Policy citation: docs/data-sources/bsee/analysis/rig_days/
-frozen_dc_provenance.md, Metadata contract. These tests establish loader
+Policy citation: the provenance note kept with the workbook in the private
+repository, Metadata contract. These tests establish loader
 behaviour, not historical reproduction or a new counting rule.
 """
 

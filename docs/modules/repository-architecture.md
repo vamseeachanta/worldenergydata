@@ -12,7 +12,7 @@ Double-colon suffixes identify symbols, with work IDs selecting entries in `SPEC
 Source line ranges outside Tables 3 and 4 belong to the initial inspection; use the named
 files and symbols when reading newer revisions.
 
-The tree contains **311 report HTML files and zero API capability HTML pages**,
+The tree contains **310 report HTML files and zero API capability HTML pages**,
 enumerated in [report-inventory.csv](report-inventory.csv).
 The former API capability directory was intentionally removed by
 [PR 1141](https://github.com/vamseeachanta/worldenergydata/pull/1141).
@@ -265,7 +265,7 @@ are not counted. Re-evaluate the builder and its gates when the tree changes.
 | superseded | 0 |
 | unverified | 5 |
 | one-off | 3 |
-| undetermined | 31 |
+| undetermined | 30 |
 
 Table 5. Reproduced counts; per-file evidence is in [report-inventory.csv](report-inventory.csv).
 

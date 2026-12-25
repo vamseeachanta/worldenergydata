@@ -35,9 +35,20 @@ BENCHMARK_CSV = (
     / "lower_tertiary"
     / "lt_well_benchmark_lower_tertiary_2010_latest.csv"
 )
-V_BASELINES = [
-    PROJECT_ROOT / "config" / "analysis" / "lower_tertiary" / "latest_baseline.yml",
-]
+# Project ids and display names the lower-tertiary baseline scripts write
+# (public field names only; the baseline files are kept in a private repository).
+BASELINE_PROJECTS = {
+    "jack_st_malo": "Jack St Malo",
+    "stones": "Stones",
+    "julia": "Julia",
+    "big_foot": "Big Foot",
+    "cascade_chinook": "Cascade Chinook",
+    "anchor": "Anchor",
+    "shenandoah": "Shenandoah",
+    "north_platte": "North Platte",
+    "kaskida": "Kaskida",
+    "tiber": "Tiber",
+}
 
 # The 7 distinct free-text field names the benchmark CSV carries (r1-enumerated).
 # kaskida / north_platte / tiber have no benchmark rows. "Cascade Chinook" and
@@ -189,15 +200,9 @@ class TestCrossConfigCoherence:
 
     def test_v30_v50_baseline_projects_all_resolve(self, reg):
         """AUDIT: every field the V30/V50/latest gold-standard scripts name resolves."""
-        for path in V_BASELINES:
-            projects = yaml.safe_load(path.read_text()).get("projects", {})
-            for pid, pv in projects.items():
-                assert reg.by_id(pid) is not None, f"{path.name}: id {pid} unresolved"
-                dn = pv.get("display_name")
-                if dn:
-                    assert (
-                        reg.resolve(dn) == pid
-                    ), f"{path.name}: display {dn!r} did not resolve to {pid}"
+        for pid, dn in BASELINE_PROJECTS.items():
+            assert reg.by_id(pid) is not None, f"id {pid} unresolved"
+            assert reg.resolve(dn) == pid, f"display {dn!r} did not resolve to {pid}"
 
 
 @unit

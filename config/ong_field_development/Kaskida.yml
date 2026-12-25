@@ -27,16 +27,7 @@ analysis:
   vintages:
   - v30
   - latest
-validated_economics:
-  total_oil_bbl: 0
-  revenue_usd: null
-  capex_usd: 925100000
-  npv10_usd: -625020726.74
-  mirr_annual: null
-  producers: null
-  wellbores: 7
 public_metadata: {}
 provenance:
   boem_source: aceengineercode/config/ong_field_development/Kaskida.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
-  economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

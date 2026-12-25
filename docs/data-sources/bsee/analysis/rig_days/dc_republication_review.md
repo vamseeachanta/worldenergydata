@@ -21,10 +21,11 @@ population, labels coverage, records input digests and keeps all methods:
 - **Milestone:** drilling is TD minus spud; completion is the inclusive union of
   reported intervals clipped at TD. Unreported gaps add no completion days.
   Source: issue #1064, revised decision of 2026-10-12, and
-  [day basis comparison, Rule and conventions](day_basis_comparison.md#rule-and-conventions).
+  the module docstring of
+  `worldenergydata.bsee.analysis.ratified_day_basis_comparison`.
 - **Activity code:** separate DRL and COM interval unions. Other codes remain in
   the granular breakdown; PND is not assigned an inferred meaning.
-  Source: the same comparison, Rule and conventions, and
+  Source: the same module docstring, and
   [WAR interval method](rig_days_by_WAR.md).
 - **Interim:** inclusive spud-to-TD and inclusive TD-to-last-reported-end calendar
   spans. TD appears in both phases and calendar gaps remain included.

@@ -29,14 +29,6 @@ analysis:
   vintages:
   - v30
   - latest
-validated_economics:
-  total_oil_bbl: 34322807
-  revenue_usd: 2326873535.6
-  capex_usd: 3873600000
-  npv10_usd: -1474083632.85
-  mirr_annual: -0.0176
-  producers: 3
-  wellbores: 14
 public_metadata:
   operator: Petrobras America
   partners: 'Cascade: Petrobras 100; Chinook: Petrobras 66.67/TotalEnergies 33.33'
@@ -48,4 +40,3 @@ public_metadata:
 provenance:
   boem_source: aceengineercode/config/ong_field_development/Cascade.yml + Chinook.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
-  economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

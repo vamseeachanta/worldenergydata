@@ -110,11 +110,12 @@ def test_interim_preferred_formula_and_missing_dates():
 
 
 def test_committed_csv_recomputes_row_for_row():
+    table = NOTES / "day_basis_comparison.csv"
+    if not table.is_file():
+        pytest.skip("the committed comparison table is kept in a private repository")
     module = comparison_module()
     generated = module.build_comparison(REPO)
-    with (NOTES / "day_basis_comparison.csv").open(
-        newline="", encoding="utf-8"
-    ) as stream:
+    with table.open(newline="", encoding="utf-8") as stream:
         committed = list(csv.DictReader(stream))
     assert committed == module.csv_rows(generated)
     assert any(
