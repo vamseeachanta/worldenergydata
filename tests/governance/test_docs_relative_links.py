@@ -34,6 +34,9 @@ REPAIRED = [
     "docs/reference/petroleum-domain/petrophysics-fundamentals.md",
     "docs/reference/petroleum-domain/reserves-classification.md",
     "docs/reference/petroleum-domain/well-performance-ipr.md",
+    "docs/user-guide/index.md",
+    "docs/analysis-guides/index.md",
+    "docs/examples/index.md",
 ]
 
 
