@@ -6,6 +6,8 @@ deterministic and fast. No network: the HTTP client is a stub returning
 synthetic responses or raising synthetic errors.
 """
 
+import email.utils
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -13,7 +15,7 @@ import httpx
 import pytest
 
 from worldenergydata.marine_safety.constants import DataSource
-from worldenergydata.marine_safety.exceptions import HTTPError
+from worldenergydata.marine_safety.exceptions import HTTPError, RateLimitError
 from worldenergydata.marine_safety.scrapers import base_scraper
 from worldenergydata.marine_safety.scrapers.base_scraper import BaseScraper
 
@@ -107,3 +109,45 @@ def test_server_errors_stop_after_max_retries():
             scraper._make_request("")
     assert scraper.client.request.call_count == 4
     assert [c.args[0] for c in sleep.call_args_list] == [5.0, 10.0, 20.0]
+
+
+
+# Retry-After (RFC 9110, section 10.2.3): delay-seconds or an HTTP-date.
+def _rate_limited(header, replies):
+    request = httpx.Request("GET", URL)
+    if header == "in 120 s":
+        header = email.utils.formatdate(time.time() + 120, usegmt=True)
+    headers = {} if header is None else {"Retry-After": header}
+    obj = _scraper([])
+    obj.logger = MagicMock()  # its module logger crashes on warning (separate issue)
+    obj.client.request.side_effect = [
+        httpx.Response(code, headers=headers, request=request) for code in replies
+    ]
+    return obj
+
+
+@pytest.mark.parametrize(
+    "header, low, high",
+    [
+        ("120", 120.0, 120.0),
+        (None, 60.0, 60.0),
+        ("-5", 60.0, 60.0),
+        ("Wed, 21 Oct 2015 07:28:00 GMT", 0.0, 0.0),  # past date: no wait
+        ("in 120 s", 115.0, 120.0),  # the date drops the fraction of a second
+    ],
+)
+def test_rate_limit_waits_for_retry_after(header, low, high):
+    obj = _rate_limited(header, [429, 200])
+    with patch.object(base_scraper.time, "sleep") as sleep:
+        assert obj._make_request("").status_code == 200
+    (wait,) = [c.args[0] for c in sleep.call_args_list]
+    assert low <= wait <= high
+
+
+def test_rate_limit_error_carries_whole_seconds_from_an_http_date():
+    obj = _rate_limited("in 120 s", [429] * 4)
+    with patch.object(base_scraper.time, "sleep"):
+        with pytest.raises(RateLimitError) as info:
+            obj._make_request("")
+    assert isinstance(info.value.details["retry_after"], int)
+    assert 115 < info.value.details["retry_after"] <= 120
