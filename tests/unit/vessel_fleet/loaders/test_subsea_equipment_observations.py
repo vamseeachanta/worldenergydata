@@ -58,7 +58,9 @@ def test_provenance_and_shape(rows):
             assert row["value"] == row["status"]
             assert row["confidence"] == "NOT_EVALUATED"
         else:
-            assert row["confidence"] == "A"
+            assert row["confidence"] in {"A", "B"}
+            if row["confidence"] == "B":
+                assert urlparse(row["source_url"]).netloc == "www.bsee.gov"
             assert row["range"] == "NOT_REPORTED"
             if row["unit"] != "ft_in":
                 assert Decimal(row["value"]).is_finite()
@@ -111,7 +113,9 @@ def test_modular_published_values(rows, identifier, value, unit):
 def test_gaps_remain_explicit(rows):
     gaps = {row["observation_id"] for row in rows if row["status"] == "NOT_FOUND"}
     assert gaps == {
+        "BOP-HEIGHT-GAP",
         "LMRP-HEIGHT-GAP",
+        "LMRP-MASS-GAP",
         "SSTT-HEIGHT-GAP",
         "RETAINER-HEIGHT-GAP",
         "THRT-HEIGHT-GAP",
@@ -153,12 +157,55 @@ def test_known_research_is_untranscribed_not_missing(rows):
     pending = {
         row["observation_id"]: row for row in rows if row["status"] == "NOT_TRANSCRIBED"
     }
-    assert set(pending) == {"BOP-HEIGHT-GAP", "BOP-MASS-GAP", "LMRP-MASS-GAP"}
+    assert set(pending) == {"BOP-MASS-GAP"}
     for row in pending.values():
         assert row["source_url"] == (
             "https://github.com/vamseeachanta/worldenergydata/issues/1140"
         )
         assert "2026-10-11" in row["source_locator"]
+        assert "rows 1 and 4" in row["source_locator"]
         assert "restricted-label" in row["notes"]
         assert "mass basis" in row["notes"]
         assert row["range"] == "NOT_REPORTED"
+
+
+DNV_URL = (
+    "https://www.bsee.gov/sites/bsee.gov/files/research-guidance-manuals-or-"
+    "best-practices/fact-sheet/dnvreportvoli1.pdf"
+)
+
+
+@pytest.mark.parametrize(
+    "identifier,value,unit,page",
+    [
+        ("DNV-STACK-HEIGHT", "57", "ft", "p.15"),
+        ("DNV-STACK-WEIGHT", "400", "ton_unspecified", "p.15"),
+        ("DNV-LMRP-WEIGHT", "190", "ton_unspecified", "p.21"),
+        ("DNV-LOWER-BOP-WEIGHT", "190", "ton_unspecified", "p.21"),
+    ],
+)
+def test_bsee_hosted_dnv_report_values(rows, identifier, value, unit, page):
+    """DNV Report EP030842, Vol. I, 20 March 2011, hosted by BSEE.
+
+    p.15: stacked units "approximately 57 feet in overall height with a
+    combined weight of approximately 400 tons". p.21 section 5.5: the two
+    units "weigh approximately 190 tons each". 2 x 190 = 380, not 400; the
+    source does not reconcile them, so no row is derived from another.
+    """
+    row = next(row for row in rows if row["observation_id"] == identifier)
+    assert (row["value"], row["unit"], row["status"]) == (value, unit, "REPORTED")
+    assert row["source_url"] == DNV_URL
+    assert row["confidence"] == "B"
+    assert row["source_locator"].startswith(page)
+    assert "approximately" in row["notes"]
+    assert "bore and rating not stated" in row["notes"]
+    if unit == "ton_unspecified":
+        assert "ton type and air/water basis not stated" in row["notes"]
+        assert "mass" not in row["parameter"]
+
+
+def test_no_deployment_names(rows):
+    """Issue 1140 acceptance: no rig, vessel, field or well names."""
+    text = " ".join(" ".join(row.values()) for row in rows).lower()
+    for name in ("horizon", "stena", "conqueror", "macondo", "deepwater "):
+        assert name not in text
