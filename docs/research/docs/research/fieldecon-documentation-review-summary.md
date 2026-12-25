@@ -213,7 +213,7 @@ Run global find/replace on remaining files:
    sed -i 's/V30 reference/FieldEcon reference/g' fieldecon-implementation-plan.md
 
    # In fieldecon-code-comparison.md
-   sed -i 's/FDAS V30/FieldEcon/g' fieldecon-code-comparison.md
+   sed -i 's/<old name> V30/FieldEcon/g' fieldecon-code-comparison.md
    sed -i 's/V30 /FieldEcon /g' fieldecon-code-comparison.md
    ```
 
@@ -420,7 +420,7 @@ sed -i 's/compare against V30 reference/compare against FieldEcon reference/g' \
 
 # Fix code comparison (preserve directory paths)
 cd docs/research
-sed -i 's/FDAS V30/FieldEcon/g' fieldecon-code-comparison.md
+sed -i 's/<old name> V30/FieldEcon/g' fieldecon-code-comparison.md
 sed -i 's/ V30 / FieldEcon /g' fieldecon-code-comparison.md
 
 # Preserve actual directory name
