@@ -9,6 +9,9 @@ Sources (accessed 2026-10-19):
   https://www.ngdc.noaa.gov/thredds/catalog/crm/catalog.xml
 * OPeNDAP User Guide, section 4.4.2, Constraints (undated online edition):
   https://opendap.github.io/documentation/UserGuideComprehensive.html
+* NOAA THREDDS ASCII reply for crm_vol3 z[0:1:1][0:1:1] (accessed 2026-12-25;
+  recorded in tests/fixtures/coastal_relief):
+  https://www.ngdc.noaa.gov/thredds/dodsC/crm/crm_vol3.nc.ascii?z%5B0:1:1%5D%5B0:1:1%5D
 """
 
 from __future__ import annotations
@@ -173,8 +176,12 @@ def plan_crm_subset(
 
 
 _SOURCE_ID = "noaa_ncei_coastal_relief"
-# A DAP2 ASCII response opens with the request's DDS ("Dataset {"); OPeNDAP
-# User Guide, cited above. HTML error pages and netCDF bytes do not.
+# NOAA's THREDDS server opens its ASCII reply with the request's DDS
+# ("Dataset {"): observed reply cited above, accessed 2026-12-25. This is a
+# property of that server, not of DAP2: the OPeNDAP User Guide, section 4.3.1,
+# says its ASCII response carries no DDS, so a server using that form is
+# refused (fails closed). HTML error pages, DAP "Error {" documents and netCDF
+# bytes do not start with this prefix either.
 _DAP_ASCII_PREFIX = b"Dataset {"
 _CHUNK_BYTES = 64 * 1024
 
@@ -229,7 +236,8 @@ def fetch_crm_subset(
     endpoint. ``max_bytes`` is a caller budget on the response body; the
     transfer stops and nothing is kept once it is exceeded. Redirects and
     non-200 replies are refused, an existing ``out_path`` is never replaced,
-    and the body must start like a DAP2 ASCII response. ``session`` is an
+    and the body must start with ``Dataset {`` as NOAA's THREDDS ASCII
+    reply does (not a general DAP2 rule; see ``_DAP_ASCII_PREFIX``). ``session`` is an
     injectable ``requests.Session``-alike so tests stay offline.
 
     The receipt records URL, UTC retrieval time, byte count and SHA-256. It
