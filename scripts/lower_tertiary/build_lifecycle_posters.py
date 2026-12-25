@@ -223,6 +223,43 @@ def _span_txt(a, b, label, extra=""):
     return f"{label} ~{yrs} yr{extra}"
 
 
+# Timeline span labels (issue 770, second read): the template centres each
+# label on its span, so two short adjacent spans can overprint. Labels are
+# placed in rows at the narrowest track width the template allows (``.tl``
+# min-width 760px): a pair kept apart there stays apart on any wider screen,
+# because the label pixels are fixed while the gap between centres grows.
+# Width per label = 10px monospace at ~0.62em per character, plus the
+# template's 6px padding each side; GAP is the clear space kept between.
+TL_MIN_PX = 760
+SPAN_CHAR_PX = 6.2
+SPAN_PAD_PX = 12
+SPAN_GAP_PX = 8
+
+
+def _assign_span_rows(spans: list[dict], start: float, end: float) -> list[dict]:
+    """Give each span a ``row`` (0 = on the axis, 1+ = below the year ticks).
+
+    Inputs are built by ``facts_to_field`` from values ``_year`` has already
+    accepted (finite floats), so no further domain check is made here. Greedy:
+    each label, left to right, takes the lowest row whose labels it clears.
+    """
+    rows: list[list[tuple[float, float]]] = []
+    placed = []
+    for s in spans:
+        mid = 3 + (((s["from"] + s["to"]) / 2 - start) / (end - start)) * 94
+        centre = mid / 100 * TL_MIN_PX
+        half = (len(s["txt"]) * SPAN_CHAR_PX + SPAN_PAD_PX) / 2
+        for r, labels in enumerate(rows):
+            if all(abs(centre - c) >= half + h + SPAN_GAP_PX for c, h in labels):
+                break
+        else:
+            r = len(rows)
+            rows.append([])
+        rows[r].append((centre, half))
+        placed.append({**s, "row": r})
+    return placed
+
+
 def facts_to_field(
     f: dict, *, reference_date: str | None = None, lease_panel: dict | None = None
 ) -> dict:
@@ -351,6 +388,8 @@ def facts_to_field(
                 "txt": _span_txt(first, cop, "Operating life", " proj."),
             }
         )
+
+    spans = _assign_span_rows(spans, start, end)
 
     metrics = []
     if f.get("water_depth_ft") is not None:

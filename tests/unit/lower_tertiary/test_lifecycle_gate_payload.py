@@ -46,8 +46,18 @@ FIRST_OIL = {
     "dt": "2025",
     "kind": "now",
 }
-DISCOVERY_TO_FID = {"from": 2020, "to": 2022, "txt": "Discovery→FID ~2 yr"}
-FID_TO_FIRST_OIL = {"from": 2022, "to": 2025, "txt": "FID→first oil ~3 yr"}
+DISCOVERY_TO_FID = {
+    "from": 2020,
+    "to": 2022,
+    "txt": "Discovery→FID ~2 yr",
+    "row": 0,
+}
+FID_TO_FIRST_OIL = {
+    "from": 2022,
+    "to": 2025,
+    "txt": "FID→first oil ~3 yr",
+    "row": 0,
+}
 
 
 @pytest.fixture
@@ -117,6 +127,11 @@ def test_gate_spans_match_hand_dates(builder, facts, date_format):
 
     expected_gates = deepcopy([DISCOVERY, FID, FIRST_OIL])
     expected_spans = deepcopy([DISCOVERY_TO_FID, FID_TO_FIRST_OIL])
+    # Axis 2015-2045. Midpoints 2021 and 2023.5 sit at 3 + 6/30 x 94 = 21.8 %
+    # and 3 + 8.5/30 x 94 = 29.63 %, 59.5 px apart on the 760 px track; two
+    # 19-character labels need (19 x 6.2 + 12) + 8 = 137.8 px, so the second
+    # drops to row 1. (Month form shifts both by the same 13/24 yr.)
+    expected_spans[1]["row"] = 1
     if date_format == "year-month":
         # Independent midpoint arithmetic, with twelve months per year.
         for gate, date in zip(expected_gates, ["2020-07", "2022-07", "Jul 2025"]):
@@ -313,3 +328,51 @@ def test_published_big_foot_cop_matches_its_source(builder, facts):
     assert (field["axis"]["start"], field["axis"]["end"]) == (2000, 2055)
     # Operating life: 2053 - (2018 + 10.5/12) = 34.125, shown as ~34 yr.
     assert any(s["txt"].startswith("Operating life ~34 yr") for s in field["spans"])
+
+
+def _label_box(builder, field, span):
+    """Pixel centre and half-width of a span label on the narrowest track."""
+    start, end = field["axis"]["start"], field["axis"]["end"]
+    mid = 3 + (((span["from"] + span["to"]) / 2 - start) / (end - start)) * 94
+    half = (len(span["txt"]) * builder.SPAN_CHAR_PX + builder.SPAN_PAD_PX) / 2
+    return mid / 100 * builder.TL_MIN_PX, half
+
+
+def test_big_foot_span_labels_do_not_overprint(builder, facts):
+    """Second read, round 2: on axis 2000-2055 Big Foot's first two labels
+    collide. Midpoints 2008 and 2014.4375 sit at 16.67 % and 27.67 %, 83.6 px
+    apart at 760 px; 19 + 33 characters need (129.8 + 216.6) / 2 + 8 = 181.2 px.
+    So "FID→first oil" drops to row 1; "Operating life" (64.4 %) stays on row 0.
+    """
+    published = json.loads(
+        (PROJECT_ROOT / "reports/lower_tertiary/lifecycle/_facts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    big_foot = next(f for f in published if f["id"] == "big_foot")
+    facts["gates"] = deepcopy(big_foot["gates"])
+    field = builder.facts_to_field(facts)
+    assert [(s["txt"], s["row"]) for s in field["spans"]] == [
+        ("Discovery→FID ~4 yr", 0),
+        ("FID→first oil ~9 yr (incl. delay)", 1),
+        ("Operating life ~34 yr proj.", 0),
+    ]
+
+
+def test_published_span_labels_in_one_row_never_overlap(builder):
+    """Every published record: labels sharing a row clear each other."""
+    published = json.loads(
+        (PROJECT_ROOT / "reports/lower_tertiary/lifecycle/_facts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    for record in published:
+        rec = {**record, "id": "synthetic"}
+        field = builder.facts_to_field(rec)
+        spans = field["spans"]
+        for i, a in enumerate(spans):
+            for b in spans[i + 1 :]:
+                if a["row"] != b["row"]:
+                    continue
+                (ca, ha), (cb, hb) = (_label_box(builder, field, s) for s in (a, b))
+                assert abs(ca - cb) >= ha + hb + builder.SPAN_GAP_PX, record["id"]

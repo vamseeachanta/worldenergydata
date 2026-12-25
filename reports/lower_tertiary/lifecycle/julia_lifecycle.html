@@ -124,7 +124,9 @@
   .tl-gate.sec { background: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .tl-gate.now { background: var(--accent); box-shadow: 0 0 0 1px var(--accent),
     0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
-  .tl-flag { position: absolute; bottom: 44px; transform: translateX(-50%);
+  /* Flag foot 88px from the track top (= bottom:44px at the 132px height), so a
+     taller track for dropped span labels does not push the flags onto the axis. */
+  .tl-flag { position: absolute; bottom: calc(100% - 88px); transform: translateX(-50%);
     text-align: center; width: 128px; }
   .tl-flag .lab { font-size: 12px; font-weight: 700; line-height: 1.15; }
   .tl-flag .dt { font-family: var(--mono); font-size: 11px; color: var(--accent-ink);
@@ -519,12 +521,14 @@ const FIELD = {
     {
       "from": 2007.0,
       "to": 2013.0,
-      "txt": "Discovery→FID ~6 yr"
+      "txt": "Discovery→FID ~6 yr",
+      "row": 0
     },
     {
       "from": 2013.0,
       "to": 2016.2083333333333,
-      "txt": "FID→first oil ~3 yr (incl. delay)"
+      "txt": "FID→first oil ~3 yr (incl. delay)",
+      "row": 1
     }
   ],
   "workingInterest": [
@@ -966,13 +970,17 @@ $("f-metrics").innerHTML = FIELD.metrics.map(m =>
   `<div class="metric"><div class="k">${m.k}</div><div class="v">${m.v} <small>${m.u}</small></div></div>`
 ).join("");
 
-/* timeline */
+/* timeline: a span label in row 1+ (set by the builder so it cannot overprint
+   its neighbour) drops below the year ticks, 14px per row; the track grows. */
+{ const r = Math.max(0, ...FIELD.spans.map(s => s.row || 0));
+  if (r) $("f-timeline").style.height = `${136 + 14 * r}px`; }
 $("f-timeline").innerHTML =
   `<div class="tl-axis"></div>` +
   FIELD.axis.ticks.map(y => `<div class="tl-year" style="left:${pos(y)}%">${y}</div>`).join("") +
   FIELD.spans.map(s => {
     const l = pos(s.from), w = pos(s.to) - pos(s.from);
-    return `<div class="tl-span" style="left:${l}%; width:${w}%"><div class="bar"></div><span class="txt">${s.txt}</span></div>`;
+    const drop = s.row ? ` style="top:${22 + 14 * s.row}px"` : "";
+    return `<div class="tl-span" style="left:${l}%; width:${w}%"><div class="bar"></div><span class="txt"${drop}>${s.txt}</span></div>`;
   }).join("") +
   FIELD.gates.map(g => {
     if (g.kind === "nowmark") {
