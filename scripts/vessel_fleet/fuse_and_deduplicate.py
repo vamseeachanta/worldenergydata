@@ -20,6 +20,7 @@ sys.path.insert(0, str(_PROJECT_ROOT / "src"))
 from worldenergydata.vessel_fleet.dedup.deduplicator import deduplicate_fleet
 from worldenergydata.vessel_fleet.dedup.normalizer import normalize_vessel_name
 from worldenergydata.vessel_fleet.ownership import apply_ownership
+from worldenergydata.vessel_fleet import rig_hulls
 from worldenergydata.vessel_fleet.quality.validator import validate_fleet
 from worldenergydata.vessel_fleet.quality.completeness import fleet_completeness_report
 from worldenergydata.vessel_fleet.storage.parquet import ParquetStore
@@ -64,6 +65,22 @@ def dropped_named_rigs(existing_csv: Path, new_records: list[dict]) -> list[str]
             if names and not names & kept:
                 dropped.append(row.get("RIG_NAME") or row.get("VESSEL_NAME") or "")
     return sorted(set(dropped))
+
+
+def apply_hull_tables(drilling_df, curated_dir: Path):
+    """Fill hull facts and add each listed hull the raw sources lack.
+
+    Reads ``rig_hulls.csv`` and ``rig_name_links.csv`` from ``curated_dir``
+    (as ``apply_rig_ownership.py`` does for the packaged table), so a rebuild
+    keeps the rigs that come only from the hull table (#407). A directory
+    without both tables leaves the frame unchanged.
+    """
+    tables = ("rig_hulls.csv", "rig_name_links.csv")
+    if not all((curated_dir / name).exists() for name in tables):
+        return drilling_df
+    return rig_hulls.add_missing_hulls(
+        rig_hulls.apply_hulls(drilling_df, curated_dir), curated_dir
+    )
 
 
 def main() -> int:
@@ -126,6 +143,7 @@ def main() -> int:
         drilling_df = populate_hull_forms(drilling_df)
         drilling_df = populate_estimated_dimensions(drilling_df)
         drilling_df = apply_ownership(drilling_df)
+        drilling_df = apply_hull_tables(drilling_df, data_dir / "curated")
         drilling = drilling_df.to_dict("records")
         hull_filled = drilling_df["HULL_FORM_TYPE"].notna().sum()
         logger.info("Hull form populated: %d/%d", hull_filled, len(drilling))
