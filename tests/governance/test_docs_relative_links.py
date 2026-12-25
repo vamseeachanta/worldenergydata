@@ -22,5 +22,9 @@ def _relative_targets(page):
 @pytest.mark.parametrize("name", REPAIRED)
 def test_relative_links_resolve(name):
     page = ROOT / name
-    broken = [t for t in _relative_targets(page) if "\\" in t or not (page.parent / t).exists()]
+    broken = [
+        t
+        for t in _relative_targets(page)
+        if "\\" in t or not (page.parent / t).exists()
+    ]
     assert broken == [], f"{name}: {broken}"
