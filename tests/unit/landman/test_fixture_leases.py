@@ -141,6 +141,13 @@ def test_royalty_and_term_on_their_limits_are_accepted(tmp_path):
         {"gross_acres": True},
         {"status": "leased"},
         {"effective_date": "2024-13-01"},
+        {"effective_date": False},  # falsy values are not "no date"
+        {"expiration_date": ""},
+        {"expiration_date": False},
+        {"recorded_date": 0},
+        {"recorded_date": 0.0},
+        {"effective_date": []},
+        {"expiration_date": {}},
         {"lessee": ""},
         {"county": None},
         {"lease_id": 7},
@@ -150,6 +157,14 @@ def test_royalty_and_term_on_their_limits_are_accepted(tmp_path):
 def test_a_bad_fixture_lease_is_refused(tmp_path, field):
     with pytest.raises(ValueError):
         _provider(tmp_path, **field)
+
+
+@pytest.mark.parametrize("key", ["effective_date", "expiration_date", "recorded_date"])
+def test_a_null_lease_date_means_no_date(tmp_path, key):
+    lease = _provider(tmp_path, **{key: None}).search_leases(
+        {"state": "TX", "county": "MIDLAND"}
+    )[0]
+    assert getattr(lease, key) is None
 
 
 def test_leases_that_are_not_a_list_are_refused(tmp_path):

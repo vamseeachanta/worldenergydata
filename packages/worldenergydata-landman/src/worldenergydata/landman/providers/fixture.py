@@ -82,7 +82,8 @@ class FixtureProvider:
     def _checked_lease(self, row: Any) -> Dict[str, Any]:
         """Accept a lease of text fields, a decimal royalty 0 to 0.5 (0.1875 is
         3/16), whole term years 1 to 99, acres above 0 to 1,000,000, a known
-        status and ISO dates; booleans and unknown fields are refused."""
+        status and ISO dates (null means no date); booleans, other non-text
+        dates and unknown fields are refused."""
         if not isinstance(row, dict) or set(row) - set(_LEASE_FIELDS):
             raise ValueError(f"Bad fixture lease fields: {row!r}")
         for key in _LEASE_TEXT:
@@ -189,7 +190,7 @@ class FixtureProvider:
         try:
             fields["status"] = LeaseStatus(row.get("status", "unknown"))
             for key in ("effective_date", "expiration_date", "recorded_date"):
-                if row.get(key):
+                if row.get(key) is not None:  # only null means no date
                     fields[key] = date.fromisoformat(row[key])
         except (TypeError, ValueError) as exc:
             raise ValueError(f"Bad fixture lease {row['lease_id']}: {exc}") from exc
