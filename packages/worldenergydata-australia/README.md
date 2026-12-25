@@ -74,7 +74,11 @@ drift, malformed rows, non-finite prices and duplicate gas date/hub keys raise
 (gas date, price) pairs in gas-date order.
 
 Not established: the units and currency (the CSV header states neither), the
-report's reuse terms, the hub and averaging basis of an Australian fiscal-deck
-gas marker, and the exchange-rate basis to the USD fiscal engine (#824). No live
+report's reuse terms, and the hub and averaging basis of an Australian
+fiscal-deck gas marker. The exchange rate to the USD fiscal engine is a caller
+input (`worldenergydata.fdas.analysis.fx_basis`, #824). The RBA F11.1
+`A$1=USD` column names WM/Reuters as its source, so the RBA Copyright and
+Disclaimer Notice s 2 excludes it from CC BY 4.0 (read 2026-12-25); its rates
+are not committed here. No live
 retrieval is performed and no source rows are committed; the tests use synthetic
 rows with the observed header.
