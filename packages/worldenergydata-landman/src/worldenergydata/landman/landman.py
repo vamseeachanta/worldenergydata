@@ -89,6 +89,15 @@ class Landman:
     # one; they run only when named.
     FIXTURE_PROVIDERS = ["fixture"]
 
+    # Package sources that are not search providers (#924). reference_only:
+    # embedded county clerk details, shown by 'county-info'. configured_only:
+    # listed in config/landman.yml, but 'search' cannot route to them.
+    SOURCE_STATUS = {
+        "county_reference": "reference_only",
+        "blm": "configured_only",
+        "state_gis": "configured_only",
+    }
+
     def __init__(self):
         """Initialize Landman module."""
         self.module_name = "landman"
@@ -570,6 +579,10 @@ class Landman:
             )
             for name in self.VALID_PROVIDERS
         }
+
+    def get_source_status(self) -> Dict[str, str]:
+        """Return 'reference_only' or 'configured_only' per package source."""
+        return dict(self.SOURCE_STATUS)
 
     def get_valid_states(self) -> Dict[str, str]:
         """Return dictionary of valid US state codes."""

@@ -64,6 +64,8 @@ _PROVIDER_STATUS_TEXT = {
     "implemented": "[green]Implemented[/green]",
     "not_implemented": "[yellow]Not implemented[/yellow]",
     "fixture_only": "[cyan]Synthetic fixture only[/cyan]",
+    "reference_only": "[dim]Reference only[/dim]",
+    "configured_only": "[dim]Configured only[/dim]",
 }
 
 
@@ -537,6 +539,7 @@ def providers(
 
                 # Get provider information
                 provider_status = landman.get_provider_status()
+                source_status = landman.get_source_status()
                 valid_data_types = landman.get_valid_data_types()
                 supported_states = county_ref.get_supported_states()
 
@@ -552,6 +555,7 @@ def providers(
                     result = {
                         "providers": list(provider_status),
                         "provider_status": provider_status,
+                        "source_status": source_status,
                         "data_types": valid_data_types,
                         "supported_states": supported_states,
                         "counties": [c.to_dict() for c in counties],
@@ -560,7 +564,7 @@ def providers(
                 else:
                     # Display providers table
                     providers_table = Table(
-                        title="Record Search Providers",
+                        title="Record Search Providers and Sources",
                         show_header=True,
                         header_style="bold cyan",
                     )
@@ -575,9 +579,13 @@ def providers(
                         "ogorgs": "Oil & Gas OGS",
                         "fixture": "Packaged synthetic records (offline)",
                         "auto": "Auto-select best available",
+                        "county_reference": "County clerk details (county-info)",
+                        "blm": "BLM records; search cannot route here",
+                        "state_gis": "State GIS; search cannot route here",
                     }
 
-                    for prov, state_name in provider_status.items():
+                    rows = {**provider_status, **source_status}
+                    for prov, state_name in rows.items():
                         desc = provider_descriptions.get(prov, "Data provider")
                         providers_table.add_row(
                             prov, desc, _PROVIDER_STATUS_TEXT[state_name]
@@ -712,6 +720,7 @@ def status(
 
                 status_data["module_loaded"] = True
                 status_data["provider_status"] = landman.get_provider_status()
+                status_data["source_status"] = landman.get_source_status()
                 status_data["supported_states"] = county_ref.get_supported_states()
                 status_data["data_types"] = landman.get_valid_data_types()
 
@@ -835,14 +844,15 @@ def status(
         if verbose and provider_status:
             console.print("\n")
             providers_table = Table(
-                title="Record Search Providers",
+                title="Record Search Providers and Sources",
                 show_header=True,
                 header_style="bold cyan",
             )
             providers_table.add_column("Provider")
             providers_table.add_column("Status")
 
-            for prov, state_name in provider_status.items():
+            rows = {**provider_status, **status_data.get("source_status", {})}
+            for prov, state_name in rows.items():
                 providers_table.add_row(prov, _PROVIDER_STATUS_TEXT[state_name])
 
             console.print(providers_table)

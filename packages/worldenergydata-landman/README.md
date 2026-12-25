@@ -25,3 +25,20 @@ Recorder access and title-chain feasibility metadata are available through
 [county recorder coverage guide](../../docs/data-sources/onshore/county-recorder-coverage.md)
 and the [offline example](../../examples/landman/recorder_coverage.py).
 The catalog performs no record acquisition and makes no title-completeness claim.
+
+## Provider and source labels
+
+`worldenergydata landman providers` (table and `--format json`) and
+`worldenergydata landman status --verbose` label each name:
+
+| Label | Names | Meaning |
+|---|---|---|
+| Implemented | none yet | `search` can route to it |
+| Synthetic fixture only | `fixture` | Packaged synthetic records, ownership only, offline; named explicitly |
+| Not implemented | `county_records`, `drillinginfo`, `txdir`, `ogorgs`, `auto` | Accepted provider name; `search` fails with `PROVIDER_UNAVAILABLE` |
+| Reference only | `county_reference` | Embedded county clerk details, shown by `county-info`; no record search |
+| Configured only | `blm`, `state_gis` | Listed in `config/landman.yml`; `search` cannot route to them |
+
+The JSON keeps search providers under `provider_status` and the other package
+sources under `source_status`, so the "N of M provider names work" count in
+`status` covers search providers only.
