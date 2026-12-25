@@ -258,4 +258,81 @@ def test_oil_states_subsea_flex_joint_values(rows, rating, page, od, weight, spr
 
 def test_oil_states_rows_are_complete(rows):
     ids = {row["observation_id"] for row in rows if row["source_url"] == OSI_URL}
-    assert len(ids) == 18
+    assert len(ids) == 38
+
+
+# TM-0001 Rev. L Table 1.1, 18-3/4 in column: (rating, top, bottom, height
+# printed). "—" and "NA" cells are not transcribed; 6.0 ksi 5K/10K is "—".
+OSI_HEIGHTS = [
+    ("2_0", "1-5", "5K", "5K", "60-1/4"),
+    ("2_0", "1-5", "10K", "10K", "64-3/4"),
+    ("2_0", "1-5", "15K", "15K", "68"),
+    ("2_5", "1-5", "5K", "5K", "60-1/4"),
+    ("2_5", "1-5", "10K", "10K", "64-3/4"),
+    ("2_5", "1-5", "15K", "15K", "68"),
+    ("3_0", "1-6", "5K", "5K", "60-1/4"),
+    ("3_0", "1-6", "10K", "10K", "64-3/4"),
+    ("3_0", "1-6", "15K", "15K", "68"),
+    ("3_5", "1-6", "5K", "10K", "64"),
+    ("3_5", "1-6", "10K", "10K", "67"),
+    ("3_5", "1-6", "10K", "15K", "69"),
+    ("3_5", "1-6", "15K", "15K", "71"),
+    ("5_0", "1-6", "5K", "10K", "71-1/4"),
+    ("5_0", "1-6", "10K", "10K", "74-1/4"),
+    ("5_0", "1-6", "10K", "15K", "76-1/4"),
+    ("5_0", "1-6", "15K", "15K", "78-1/4"),
+    ("6_0", "1-6", "10K", "10K", "84-1/4"),
+    ("6_0", "1-6", "10K", "15K", "86-1/4"),
+    ("6_0", "1-6", "15K", "15K", "88-1/4"),
+]
+
+
+def _mixed_inches(printed):
+    whole, _, fraction = printed.partition("-")
+    if not fraction:
+        return Decimal(whole)
+    numerator, denominator = fraction.split("/")
+    return Decimal(whole) + Decimal(numerator) / Decimal(denominator)
+
+
+@pytest.mark.parametrize("rating,page,top,bottom,printed", OSI_HEIGHTS)
+def test_oil_states_flex_joint_overall_heights(
+    rows, rating, page, top, bottom, printed
+):
+    """Oil States TM-0001 Rev. L, Table 1.1 Overall Heights, 18-3/4 in bore.
+
+    The printed mixed fraction is written as its exact decimal (60-1/4 in
+    is 60.25 in); no unit conversion. Heights depend on the API flanges.
+    """
+    by_id = {row["observation_id"]: row for row in rows}
+    row = by_id[f"OSI-SFJ-{rating}KSI-HEIGHT-{top}-{bottom}"]
+    psi = str(int(Decimal(rating.replace("_", ".")) * 1000))
+    assert (row["parameter"], row["unit"], row["status"]) == (
+        "overall_height_typical",
+        "in",
+        "REPORTED",
+    )
+    assert Decimal(row["value"]) == _mixed_inches(printed)
+    assert row["equipment_class"] == (
+        f"subsea_flex_joint-18_3_4in-{psi}psi-generation_unstated"
+    )
+    assert row["source_url"] == OSI_URL
+    assert "TM-0001 Rev. L" in row["source_document"]
+    assert row["source_locator"].startswith(f"p.{page} Table 1.1 Overall Heights")
+    assert f"top {top[:-1]},000 psi API flange" in row["source_locator"]
+    assert f"bottom {bottom[:-1]},000 psi API flange" in row["source_locator"]
+    assert f"printed {printed} in" in row["notes"]
+    assert "API 6B or 6BX" in row["notes"]
+    assert "NOT_EVALUATED" in row["notes"]
+    assert row["retrieved_on"] == "2026-12-25"
+
+
+def test_oil_states_heights_cover_only_published_cells(rows):
+    heights = [row for row in rows if row["parameter"] == "overall_height_typical"]
+    assert len(heights) == len(OSI_HEIGHTS) == 20
+    assert {row["observation_id"] for row in heights} == {
+        f"OSI-SFJ-{r}KSI-HEIGHT-{t}-{b}" for r, _, t, b, _ in OSI_HEIGHTS
+    }
+    assert "OSI-SFJ-6_0KSI-HEIGHT-5K-10K" not in {row["observation_id"] for row in rows}
+    for row in heights:
+        assert Decimal(row["value"]) * 4 == int(Decimal(row["value"]) * 4)

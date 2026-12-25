@@ -1,6 +1,6 @@
 # Subsea equipment geometry investigation
 
-The companion `subsea_equipment_observations.csv` records twenty-nine public-source
+The companion `subsea_equipment_observations.csv` records forty-nine public-source
 observations, one untranscribed research entry and eight explicit gaps. The observations support source discovery
 and preliminary stack-up investigation. Suitability as engineering analysis
 inputs is NOT_EVALUATED: configuration, assembly boundaries and mass basis
@@ -15,6 +15,7 @@ require confirmation from drawings. No universal geometry range is established.
 | B | 2026-10-21 | Distinguish known untranscribed research from bounded-search gaps; correct component weight provenance. |
 | C | 2026-12-24 | Transcribe the four BSEE-hosted regulator-report values; narrow the untranscribed entry to the contractor-sheet weights. |
 | D | 2026-12-24 | Transcribe the subsea flex-joint outer diameter, estimated weight and angular spring rate for six ratings from the manufacturer-hosted manual. |
+| E | 2026-12-25 | Transcribe the twenty published 18-3/4 in subsea flex-joint overall heights (Table 1.1) by rating and end flanges. |
 
 ## Dataset contract
 
@@ -73,7 +74,12 @@ used. Each row carries its public URL, document, page/table and retrieval date.
   table lists for that rating, 18-3/4 in included. The US customary values
   are transcribed, as the manual says they govern. The outer diameter is not
   treated as a drag diameter. The weight is the source's own estimate on an
-  unstated basis. Overall heights (Table 1.1) are not transcribed.
+  unstated basis. Table 1.1 (pp.1-5 and 1-6) gives typical overall
+  heights by top and bottom API flange rating; the twenty published cells
+  of the 18-3/4 in column are transcribed, with each printed mixed fraction
+  written as its exact decimal (60-1/4 in is 60.25 in). Cells printed as
+  a dash or NA are not transcribed, and no height is filled in for them.
+  The table footnote bases the dimensions on API 6B or 6BX flanges.
 - The 2026-10-11 research record in the linked subsea geometry investigation
   also identifies contractor rig-sheet whole-stack weights (rows 1 and 4).
   That entry stays NOT_TRANSCRIBED: transcription needs a restricted-label
