@@ -65,6 +65,12 @@ entries in `constants.py` follow from 1,055.056 J per Btu (NIST SP 811, B.8): Bt
 rise by 0.053 % (1.0545 to 1.055056 GJ per MMBTU), BOE and barrel of oil to GJ fall by 0.011 %
 (6.12 to 6.1193), and GJ to Btu and MMBTU change by less than 0.002 %.
 
+Release note, 25 Dec 2026 (#2785): the GJ entries now use the exact International Table Btu,
+1,055.05585262 J, the same Btu as the watt-hour entries, so a route through GJ and one through
+MWh agree. MMBTU to GJ moves from 1.055056 to 1.05505585262 (-1.4e-7, about -0.000014 %); every
+Btu, MMBTU, BOE, barrel-of-oil and MCF to GJ entry falls by the same fraction, and GJ to Btu or
+MMBTU and TOE to Btu, MMBTU or BOE rise by it. All changes are below NIST's seven-figure rounding.
+
 Release note, 20 Dec 2026 (PRO-116, #2506): two gas-to-BOE factors had no stated basis and are
 withdrawn; neither is replaced by one of the named bases above, because that choice is not recorded.
 
