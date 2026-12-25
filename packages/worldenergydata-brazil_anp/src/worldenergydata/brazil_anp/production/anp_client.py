@@ -42,9 +42,11 @@ def _integer(value, name: str) -> int:
     """Return a Python or NumPy integer as ``int``; refuse every other type.
 
     Booleans, floats (including NaN), text, None, complex, datetime,
-    timedelta and masked values raise ``TypeError``.
+    timedelta and masked values raise ``TypeError``. ``np.timedelta64``
+    (NaT too) is refused by name: NumPy makes it a subclass of
+    ``np.signedinteger``, so the integer check alone would let it in.
     """
-    if isinstance(value, (bool, np.bool_)) or not isinstance(
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(
         value, (int, np.integer)
     ):
         raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
