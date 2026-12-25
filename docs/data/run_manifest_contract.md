@@ -11,6 +11,7 @@ that supplied declarations pass this contract; it never grants publication right
 | Initial | 2026-11-16 | Define validated records before discovery and execution adapters. |
 | 1 | 2026-11-17 | Require limitations and clarify YAML types, errors and screening criteria. |
 | 2 | 2026-11-17 | Specify source translations so publication adapters preserve classification checks. |
+| 3 | 2026-12-24 | Add the readiness-probe translation so probe blockers reach manifest screening. |
 
 ## Record and serialization
 
@@ -81,6 +82,17 @@ adapter must supply the publication scope, findings, aggregate data vintage,
 source and bundle review decisions, license-check date and clean-run evidence.
 Translations establish declaration compatibility only; publication checks remain
 required, and this manifest cannot supply approval. No adapter is implemented here.
+
+## Readiness probe translation
+
+`source_readiness.manifest_dataset_ref()` turns one unmodified `probe_source()`
+result and caller provenance into a `SourceDatasetRef`. Probe `lfs_stub` and
+`empty` keep their names; available local-only data becomes `external_only`,
+stale data `stale`, and other available data `real`. `missing`, `invalid`,
+`unreadable` and `unsupported` have no state and raise `ValueError`. Every probe
+reason, plus `provenance_not_supplied` for a null declaration, becomes
+`unavailable_reason`, so `readiness()` stays blocked. Entity mappings are not
+carried; version 1 has no entity field.
 
 ## Scanner ownership and later slices
 
