@@ -22,6 +22,7 @@ source permissions.
 | 4 | 2026-12-24 | Add an optional aggregate byte budget to the Brazil ANP monthly and semester downloads. |
 | 5 | 2026-12-24 | Add an optional aggregate byte budget to the Spain CORES workbook downloads. |
 | 6 | 2026-12-24 | Add an optional aggregate byte budget to the Mexico CNH bulk workbook download, covering discovery and the workbook. |
+| 7 | 2026-12-25 | Add an optional aggregate byte budget to the Nigeria NUPRC PDF downloads. |
 
 ## Scope and method
 
@@ -44,7 +45,8 @@ identities and distinguishable values; no regulator rows are downloaded.
 | Canada `production/cnloer_loader.py` | Inspected loader consumes local or injected content; runtime downloading is documented as a follow-on. | Network policy checks are not applicable to this loader. |
 | Spain `production/cores_source.py` | Optional `max_bytes` caps the workbook bytes of one download or a whole refresh: each workbook reads only the remaining bytes, a spent budget starts no request, and an over-budget reply writes no file. | The statistics page is not counted. No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_bytes` the download is unbounded. |
 | Mexico CNH `bulk_client.py` | Each response was capped by `max_bytes`, but discovery and the workbook could each read it, so one download read up to twice the budget. Optional `max_total_bytes` caps one `download()`: the workbook reads only what discovery left, a spent budget starts no request, and an over-budget reply writes no file. | No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_total_bytes` each response keeps its own cap. |
-| Mexico CNH and West Africa | No FieldConcept adapter or dedicated field-metadata enricher found in the inventory. | API clients and other normalization/lookup paths remain unexamined. |
+| West Africa Nigeria `nigeria/nuprc_client.py` | PDF replies were read whole with no byte cap. Optional `max_total_bytes` caps every `download_pdf` call of one client: each PDF streams only the remaining bytes, a spent budget starts no request, and an over-budget reply is not cached. Cache hits and retried error bodies cost nothing. | The report-index scrape (`list_report_urls`) is not counted. No reviewed-terms comparison; policy-change safeguards are NOT_EVALUATED. Without `max_total_bytes` the download is unbounded. |
+| Mexico CNH and West Africa | No FieldConcept adapter or dedicated field-metadata enricher found in the inventory. | West Africa EITI API client and other normalization/lookup paths remain unexamined. |
 
 BSEE, EIA, service-specific Canadian clients, legacy SODIR transport, Spain's
 `production/cores_live.py` oil/gas merge, and non-country enrichment engines

@@ -16,9 +16,13 @@ import hashlib
 import io
 import logging
 import math
+import numbers
+import operator
 import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlsplit
+
+import numpy as np
 
 try:
     import requests
@@ -60,6 +64,14 @@ class NuprcAPIError(Exception):
         self.status_code = status_code
 
 
+class NuprcDownloadBudgetExceeded(NuprcAPIError):
+    """A PDF download would read more bytes than the caller allowed (#1164)."""
+
+
+def _is_bool(value: Any) -> bool:
+    return isinstance(value, (bool, np.bool_))
+
+
 class NuprcClient:
     """
     HTTP client for downloading NUPRC production report PDFs.
@@ -68,20 +80,83 @@ class NuprcClient:
     - PDF download with in-memory caching
     - Configurable timeout and retry
     - Link scraping for report index page
+    - Optional byte budget over all downloads (``max_total_bytes``)
+
+    Inputs: ``base_url`` non-blank text; ``timeout`` a finite real number of
+    seconds > 0; ``cache_enabled`` a Python or NumPy boolean; ``max_retries``
+    and ``max_total_bytes`` Python or NumPy integers >= 0 (``max_total_bytes``
+    may be None, meaning no cap). Booleans are refused where a number is
+    expected; NaN, text, bytes, complex, dates, timedeltas and masked values
+    are refused.
+
+    With ``max_total_bytes`` set, each PDF may read only the bytes the earlier
+    replies left; once none are left no request starts, and an over-budget
+    reply raises :class:`NuprcDownloadBudgetExceeded` without being cached.
+    Cache hits and the bodies of retried error replies cost nothing.
     """
 
     def __init__(
         self,
         base_url: str = NUPRC_BASE_URL,
-        timeout: int = 30,
+        timeout: float = 30,
         cache_enabled: bool = True,
         max_retries: int = 2,
+        max_total_bytes: Optional[int] = None,
     ):
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError("base_url must be non-blank text")
+        if (
+            _is_bool(timeout)
+            or not isinstance(timeout, numbers.Real)
+            or not math.isfinite(timeout)
+            or timeout <= 0
+        ):
+            raise ValueError("timeout must be a finite number of seconds > 0")
+        if not _is_bool(cache_enabled):
+            raise TypeError("cache_enabled must be a boolean")
         self.base_url = base_url
-        self.timeout = timeout
-        self.cache_enabled = cache_enabled
-        self.max_retries = max_retries
+        self.timeout = float(timeout)
+        self.cache_enabled = bool(cache_enabled)
+        self.max_retries = self._count(max_retries, "max_retries")
+        self.max_total_bytes = (
+            None
+            if max_total_bytes is None
+            else self._count(max_total_bytes, "max_total_bytes")
+        )
+        self.bytes_read = 0
         self._cache: Dict[str, bytes] = {}
+
+    @staticmethod
+    def _count(value: Any, name: str) -> int:
+        """Return ``value`` as an ``int`` >= 0; refuse non-integers."""
+        if _is_bool(value):
+            raise TypeError(f"{name} must be an integer, got bool")
+        try:
+            count = operator.index(value)
+        except TypeError:
+            raise TypeError(
+                f"{name} must be an integer, got {type(value).__name__}"
+            ) from None
+        if count < 0:
+            raise ValueError(f"{name} must not be negative")
+        return count
+
+    def _read_within_budget(self, resp: Any, url: str) -> bytes:
+        """Stream a 200 reply, reading at most one byte past the budget."""
+        remaining = self.max_total_bytes - self.bytes_read
+        payload = bytearray()
+        try:
+            for chunk in resp.iter_content(chunk_size=min(65536, remaining + 1)):
+                payload += chunk
+                self.bytes_read += len(chunk)
+                if len(payload) > remaining:
+                    raise NuprcDownloadBudgetExceeded(
+                        f"{url} exceeds the caller byte budget of "
+                        f"{self.max_total_bytes}"
+                    )
+        finally:
+            resp.close()
+        return bytes(payload)
 
     def _cache_key(self, url: str) -> str:
         return hashlib.md5(url.encode()).hexdigest()
@@ -98,7 +173,11 @@ class NuprcClient:
 
         Raises:
             NuprcAPIError: On HTTP error or network failure.
+            NuprcDownloadBudgetExceeded: When ``max_total_bytes`` is spent.
+            ValueError: When ``url`` is not non-blank text.
         """
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("url must be non-blank text")
         cache_key = self._cache_key(url)
         if self.cache_enabled and cache_key in self._cache:
             logger.debug("Cache hit for %s", url)
@@ -110,9 +189,22 @@ class NuprcClient:
                 if requests is None:
                     raise NuprcAPIError("requests library not installed")
 
-                resp = requests.get(url, timeout=self.timeout)
+                budgeted = self.max_total_bytes is not None
+                if budgeted and self.bytes_read >= self.max_total_bytes:
+                    raise NuprcDownloadBudgetExceeded(
+                        f"byte budget of {self.max_total_bytes} is spent "
+                        f"before {url}"
+                    )
+                if budgeted:
+                    resp = requests.get(url, timeout=self.timeout, stream=True)
+                else:
+                    resp = requests.get(url, timeout=self.timeout)
                 if resp.status_code == 200:
-                    data = resp.content
+                    data = (
+                        self._read_within_budget(resp, url)
+                        if budgeted
+                        else resp.content
+                    )
                     if self.cache_enabled:
                         self._cache[cache_key] = data
                     return data
@@ -121,6 +213,8 @@ class NuprcClient:
                 if (
                     resp.status_code >= 500 or resp.status_code == 429
                 ) and attempt < self.max_retries:
+                    if budgeted:
+                        resp.close()
                     last_error = NuprcAPIError(
                         f"HTTP {resp.status_code} downloading {url}",
                         status_code=resp.status_code,
@@ -133,6 +227,8 @@ class NuprcClient:
                     )
                     continue
 
+                if budgeted:
+                    resp.close()
                 raise NuprcAPIError(
                     f"HTTP {resp.status_code} downloading {url}",
                     status_code=resp.status_code,
