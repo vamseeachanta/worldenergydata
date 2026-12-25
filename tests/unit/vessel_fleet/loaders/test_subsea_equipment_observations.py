@@ -336,3 +336,89 @@ def test_oil_states_heights_cover_only_published_cells(rows):
     assert "OSI-SFJ-6_0KSI-HEIGHT-5K-10K" not in {row["observation_id"] for row in rows}
     for row in heights:
         assert Decimal(row["value"]) * 4 == int(Decimal(row["value"]) * 4)
+
+
+OSI_DIVERTER_URL = (
+    "https://oilstates.com/wp-content/uploads/"
+    "Diverter-Flexible-Joint-Technical-Manual.pdf"
+)
+
+# TM-0005 Rev. G, 5 June 2015, Table 1.2, one page per model:
+# (model, page, bore in, maximum tension lb, OD in, weight lb, spring ft-lb/deg)
+OSI_DIVERTER = [
+    ("1", "1-5", "23", "500000", "36.25", "9000", "6630"),
+    ("2", "1-6", "23", "1000000", "36.25", "9500", "6630"),
+    ("3", "1-7", "21", "2000000", "39.62", "11500", "13140"),
+    ("5", "1-8", "21", "2500000", "39.62", "11500", "13140"),
+    ("8", "1-9", "21", "4000000", "43.52", "15000", "14200"),
+]
+
+
+@pytest.mark.parametrize("model,page,bore,tension,od,weight,spring", OSI_DIVERTER)
+def test_oil_states_diverter_flex_joint_values(
+    rows, model, page, bore, tension, od, weight, spring
+):
+    """Oil States TM-0005 Rev. G, Diverter II FlexJoint, Table 1.2.
+
+    US customary values as printed (the manual states they govern):
+    Maximum Outer Diameter (in), Estimated Final Weight (lb) and Angular
+    Spring Rate (ft-lb/deg) @ 15 degrees rotation. Not converted. The class
+    keys on bore, 500 psi maximum operating pressure and maximum tension,
+    because models -1/-2 and -3/-5 differ only in tension.
+    """
+    by_id = {row["observation_id"]: row for row in rows}
+    expected = {
+        "OD": ("maximum_outer_diameter", od, "in", "Maximum Outer Diameter"),
+        "WEIGHT": (
+            "estimated_final_weight_as_published",
+            weight,
+            "lb",
+            "Estimated Final Weight",
+        ),
+        "SPRING": (
+            "angular_spring_rate_at_15deg",
+            spring,
+            "ft_lb_per_deg",
+            "Angular Spring Rate",
+        ),
+    }
+    for key, (parameter, value, unit, label) in expected.items():
+        row = by_id[f"OSI-DFJ-{model}-{key}"]
+        assert (row["parameter"], row["value"], row["unit"], row["status"]) == (
+            parameter,
+            value,
+            unit,
+            "REPORTED",
+        )
+        assert row["equipment_class"] == (
+            f"diverter_flex_joint-{bore}in-500psi-{tension}lb_tension"
+            "-generation_unstated"
+        )
+        assert row["source_url"] == OSI_DIVERTER_URL
+        assert "TM-0005 Rev. G; 5 June 2015" in row["source_document"]
+        assert row["source_locator"] == (
+            f"p.{page} Table 1.2 Performance Characteristics; "
+            f"Diverter II -{model} Flexible Joint; {label}"
+        )
+        assert row["confidence"] == "A"
+        assert row["retrieved_on"] == "2026-12-25"
+        assert "NOT_EVALUATED" in row["notes"]
+    assert "not a drag diameter" in by_id[f"OSI-DFJ-{model}-OD"]["notes"]
+    assert "basis unspecified" in by_id[f"OSI-DFJ-{model}-WEIGHT"]["notes"]
+    assert "15 degrees" in by_id[f"OSI-DFJ-{model}-SPRING"]["notes"]
+
+
+def test_oil_states_diverter_rows_are_complete(rows):
+    ids = {
+        row["observation_id"] for row in rows if row["source_url"] == OSI_DIVERTER_URL
+    }
+    assert ids == {
+        f"OSI-DFJ-{m[0]}-{k}" for m in OSI_DIVERTER for k in ("OD", "WEIGHT", "SPRING")
+    }
+    assert len(ids) == 15
+    # Subsea (10 deg) and diverter (15 deg) spring rates stay separate parameters.
+    assert not any(
+        row["parameter"] == "angular_spring_rate_at_10deg"
+        for row in rows
+        if row["source_url"] == OSI_DIVERTER_URL
+    )
