@@ -5,11 +5,11 @@
 
 | Document | Audience | Purpose | Size |
 |----------|----------|---------|------|
-| [Executive Summary](fdas-executive-summary.md) | Management | Decision making, approvals | 12KB |
+| [Executive Summary](../../fdas-executive-summary.md) | Management | Decision making, approvals | 12KB |
 | Implementation Plan | Engineers | Technical roadmap, tasks | 16KB |
-| [BSEE Integration](bsee-fdas-integration-summary.md) | Data Team | Required data changes | 8.5KB |
+| [BSEE Integration](../../bsee-fdas-integration-summary.md) | Data Team | Required data changes | 8.5KB |
 | Code Comparison | Developers | Code quality, refactoring | 19KB |
-| [Quick Reference](fdas-quick-reference.md) | Everyone | Quick lookup, formulas | 6.4KB |
+| [Quick Reference](../../fdas-quick-reference.md) | Everyone | Quick lookup, formulas | 6.4KB |
 
 **Total Documentation:** 5 files, 62KB
 
@@ -19,8 +19,8 @@
 
 ### 👔 Management / Decision Makers
 **Start here:**
-1. [Executive Summary](fdas-executive-summary.md) - Overview, timeline, cost-benefit
-2. [Quick Reference](fdas-quick-reference.md) - Key facts and metrics
+1. [Executive Summary](../../fdas-executive-summary.md) - Overview, timeline, cost-benefit
+2. [Quick Reference](../../fdas-quick-reference.md) - Key facts and metrics
 
 **Key Sections:**
 - Cost-benefit analysis: $38K dev cost, >250x ROI potential
@@ -40,7 +40,7 @@
 
 ### 📊 Data Engineers / Data Team
 **Start here:**
-1. [BSEE Integration Summary](bsee-fdas-integration-summary.md) - Data requirements
+1. [BSEE Integration Summary](../../bsee-fdas-integration-summary.md) - Data requirements
 2. Implementation Plan - Section: "BSEE Input File Changes"
 
 **Key Sections:**
@@ -61,8 +61,8 @@
 
 ### 📖 New Team Members
 **Start here:**
-1. [Quick Reference](fdas-quick-reference.md) - Overview and basics
-2. [Executive Summary](fdas-executive-summary.md) - Context and goals
+1. [Quick Reference](../../fdas-quick-reference.md) - Overview and basics
+2. [Executive Summary](../../fdas-executive-summary.md) - Context and goals
 
 ---
 
@@ -355,17 +355,17 @@ data/modules/fdas/config/
 ## Quick Links
 
 **Start Here Based on Your Role:**
-- 👔 **Manager:** [Executive Summary →](fdas-executive-summary.md)
+- 👔 **Manager:** [Executive Summary →](../../fdas-executive-summary.md)
 - 👨‍💻 **Developer:** Implementation Plan →
-- 📊 **Data Engineer:** [BSEE Integration →](bsee-fdas-integration-summary.md)
+- 📊 **Data Engineer:** [BSEE Integration →](../../bsee-fdas-integration-summary.md)
 - 🧪 **QA:** Testing Sections →
-- 📖 **New Member:** [Quick Reference →](fdas-quick-reference.md)
+- 📖 **New Member:** [Quick Reference →](../../fdas-quick-reference.md)
 
 **Common Tasks:**
-- Need formulas? → [Quick Reference](fdas-quick-reference.md#key-financial-formulas)
-- Need timeline? → [Executive Summary](fdas-executive-summary.md#timeline--resources)
+- Need formulas? → [Quick Reference](../../fdas-quick-reference.md#key-financial-formulas)
+- Need timeline? → [Executive Summary](../../fdas-executive-summary.md#timeline--resources)
 - Need architecture? → Implementation Plan
-- Need data changes? → [BSEE Integration](bsee-fdas-integration-summary.md#required-bsee-file-changes)
+- Need data changes? → [BSEE Integration](../../bsee-fdas-integration-summary.md#required-bsee-file-changes)
 - Need code samples? → Code Comparison
 
 ---
