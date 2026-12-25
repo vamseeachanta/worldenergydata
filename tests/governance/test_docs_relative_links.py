@@ -9,7 +9,22 @@ ROOT = Path(__file__).resolve().parents[2]
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 # Pages whose broken links have been repaired; add a page once its links are fixed.
-REPAIRED = ["docs/data-sources/README.md"]
+REPAIRED = [
+    "docs/data-sources/README.md",
+    "docs/knowledge-base/bsee/README.md",
+    "docs/knowledge-base/bsee/data-dictionaries/index.md",
+    "docs/knowledge-base/bsee/data-dictionaries/leasing/lease-fields.md",
+    "docs/knowledge-base/bsee/data-dictionaries/pipelines/location-fields.md",
+    "docs/knowledge-base/bsee/data-dictionaries/platforms/structure-fields.md",
+    "docs/knowledge-base/bsee/data-dictionaries/production/production-fields.md",
+    "docs/knowledge-base/bsee/data-sources/raw-data-downloads.md",
+    "docs/knowledge-base/bsee/gis-catalog/index.md",
+    "docs/knowledge-base/bsee/integration/codebase-mapping.md",
+    "docs/knowledge-base/bsee/query-interfaces/index.md",
+    "docs/knowledge-base/bsee/query-interfaces/pipeline-query.md",
+    "docs/knowledge-base/bsee/query-interfaces/platform-query.md",
+    "docs/knowledge-base/bsee/regions/alaska.md",
+]
 
 
 def _relative_targets(page):
