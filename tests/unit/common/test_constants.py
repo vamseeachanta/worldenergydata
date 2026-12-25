@@ -504,7 +504,7 @@ class TestGasHeatContent:
 
 
 class TestGigajoule:
-    """Every Btu-based GJ entry follows from 1,055.05585262 J per Btu (IT), NIST SP 811 B.8 (#2785)."""
+    """Every Btu-based GJ entry uses 1,055.05585262 J per IT Btu, NIST SP 811 B.8 (#2785)."""
 
     @pytest.mark.parametrize(
         "unit, btu", [("BTU", 1.0), ("MMBTU", 1e6), ("BOE", 5.8e6), ("BBL_OIL", 5.8e6)]
