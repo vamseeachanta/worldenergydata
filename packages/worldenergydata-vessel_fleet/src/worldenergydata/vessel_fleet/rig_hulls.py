@@ -46,8 +46,14 @@ def rig_key(name: Any) -> str:
 
 
 def imo_is_valid(number: Any) -> bool:
-    """True for seven digits whose last digit matches the IMO check digit."""
-    if not isinstance(number, str) or not re.fullmatch(r"\d{7}", number):
+    """True for seven ASCII digits, the first not 0, whose last digit matches
+    the IMO check digit.
+
+    ``\\d`` alone would accept any Unicode decimal digit (fullwidth,
+    Arabic-Indic), and "0000000" passes the check digit (sum 0, check 0), but
+    neither is an allocated IMO number.
+    """
+    if not isinstance(number, str) or not re.fullmatch(r"[1-9][0-9]{6}", number):
         return False
     total = sum(int(digit) * weight for digit, weight in zip(number, range(7, 1, -1)))
     return total % 10 == int(number[6])
