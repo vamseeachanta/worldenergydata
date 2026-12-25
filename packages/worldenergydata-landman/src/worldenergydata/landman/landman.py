@@ -77,7 +77,7 @@ class Landman:
         "drillinginfo",  # Enverus/DrillingInfo (subscription)
         "txdir",  # Texas Direct (subscription)
         "ogorgs",  # Oil & Gas OGS
-        "fixture",  # Packaged synthetic records, ownership only, offline
+        "fixture",  # Packaged synthetic records, ownership and leases, offline
         "auto",  # Auto-select best available
     ]
 

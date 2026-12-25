@@ -83,21 +83,21 @@ def test_missing_state_or_county_is_refused(key):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda m: m.get_lease_records("TX", "MIDLAND", provider="fixture"),
         lambda m: m.get_title_records("TX", "MIDLAND", provider="fixture"),
+        lambda m: FixtureProvider().search_deeds({}),
     ],
 )
 def test_unsupported_operations_raise_a_capability_error(call):
     with pytest.raises(ProviderError) as caught:
         call(Landman())
     assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
-    assert caught.value.details["supported"] == ["ownership"]
+    assert caught.value.details["supported"] == ["ownership", "leases"]
 
 
 def test_router_refuses_an_unsupported_type_before_searching():
     with pytest.raises(ProviderError) as caught:
-        Landman().router({"provider": "fixture", "data_types": ["ownership", "leases"]})
-    assert caught.value.details["operation"] == "leases"
+        Landman().router({"provider": "fixture", "data_types": ["ownership", "title"]})
+    assert caught.value.details["operation"] == "title"
 
 
 def test_router_all_means_the_supported_types():
@@ -105,7 +105,7 @@ def test_router_all_means_the_supported_types():
         {"provider": "fixture", "search": {"state": "TX", "county": "MIDLAND"}}
     )
     assert cfg["landman"]["status"] == "completed"
-    assert cfg["landman"]["record_count"] == 1
+    assert cfg["landman"]["record_count"] == 2  # one ownership, one lease
 
 
 @pytest.mark.parametrize(

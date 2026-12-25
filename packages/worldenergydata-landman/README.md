@@ -34,7 +34,7 @@ The catalog performs no record acquisition and makes no title-completeness claim
 | Label | Names | Meaning |
 |---|---|---|
 | Implemented | none yet | `search` can route to it |
-| Synthetic fixture only | `fixture` | Packaged synthetic records, ownership only, offline; named explicitly |
+| Synthetic fixture only | `fixture` | Packaged synthetic records, ownership and leases, offline; named explicitly |
 | Not implemented | `county_records`, `drillinginfo`, `txdir`, `ogorgs`, `auto` | Accepted provider name; `search` fails with `PROVIDER_UNAVAILABLE` |
 | Reference only | `county_reference` | Embedded county clerk details, shown by `county-info`; no record search |
 | Configured only | `blm`, `state_gis` | Listed in `config/landman.yml`; `search` cannot route to them |
