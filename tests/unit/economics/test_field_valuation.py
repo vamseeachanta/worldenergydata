@@ -137,6 +137,59 @@ def test_zero_d_arrays_are_accepted_by_every_scalar_check():
     assert tax_deductions([10.0, 0.0], 0.5, np.array(2)) == pytest.approx([7.5, 2.5])
 
 
+def test_a_list_of_zero_d_arrays_is_accepted_by_every_array_check():
+    # np.where and np.asarray return 0-d arrays; a list of them is one year each.
+    expected = -100 / 1.1**0.5 + 60 / 1.1**1.5 + 60 / 1.1**2.5  # 3.93993
+    zero_d = [np.asarray(x) for x in FLOWS]
+    assert mid_year_npv(zero_d, 0.1) == pytest.approx(expected)
+    where = [np.where(True, x, 0.0) for x in FLOWS]
+    assert mid_year_npv(where, 0.1) == pytest.approx(expected)
+    int32 = [np.array(int(x), dtype=np.int32) for x in FLOWS]
+    assert mid_year_npv(int32, 0.1) == pytest.approx(expected)
+    # 110 / 1.1**1.5 = 100 / 1.1**0.5, so the IRR is 0.1.
+    irr = internal_rate_of_return([np.array(-100.0), np.array(110.0)])
+    assert irr == pytest.approx(0.10, abs=1e-6)
+    # 10 x 0.5 = 5 expensed at once, the other 5 over 2 years: [7.5, 2.5].
+    deductions = tax_deductions([np.array(10.0), 0.0], 0.5, 2)
+    assert deductions == pytest.approx([7.5, 2.5])
+    # Revenue 10 - opex 5 = 5 > 0 in year 0, then 4 - 5 < 0: a life of 1 year.
+    assert economic_life([np.array(10.0), 4.0], [5.0, 5.0]) == 1
+    wells = decline_offset_programme(
+        [np.array(1.0), 0.5, 0.2], 2.0, [1, 1, 1], [1, 0.5, 0.2]
+    )
+    assert wells == pytest.approx([1, 1, 0])
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        np.array(True),
+        np.array(1 + 0j),
+        np.array(np.timedelta64(1, "D")),
+        np.array(np.datetime64("2026-01-01")),
+        np.array("60"),
+        np.array(None, dtype=object),
+        np.ma.masked_array(60.0, mask=True),
+        np.ma.masked,
+        np.array(np.nan),
+    ],
+    ids=[
+        "0d-bool",
+        "0d-complex",
+        "0d-timedelta",
+        "0d-datetime",
+        "0d-text",
+        "0d-none",
+        "0d-masked",
+        "masked-constant",
+        "0d-nan",
+    ],
+)
+def test_mid_year_npv_refuses_an_unusable_zero_d_year(entry):
+    with pytest.raises(ValueError, match=r"cash_flow\[1\]"):
+        mid_year_npv([-100.0, entry, 60.0], 0.1)
+
+
 @pytest.mark.parametrize(
     "value",
     [

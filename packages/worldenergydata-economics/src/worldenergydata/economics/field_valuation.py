@@ -26,6 +26,19 @@ DAYS_PER_YEAR = 365.0
 _NOT_AMOUNTS = (bool, np.bool_, np.timedelta64)
 
 
+def _unwrap_zero_d(value):
+    """Return the scalar inside a 0-d unmasked integer or float array, as
+    ``np.where`` returns; return any other value unchanged for the type check."""
+    if (
+        isinstance(value, np.ndarray)
+        and value.ndim == 0
+        and value.dtype.kind in "iuf"
+        and not np.ma.is_masked(value)
+    ):
+        return value[()]  # the scalar itself; .item() would round a longdouble
+    return value
+
+
 def _require(name: str, value: float, minimum: float = 0.0) -> None:
     """Refuse a non-real, missing (NaN) or infinite value, or one below *minimum*.
 
@@ -33,14 +46,10 @@ def _require(name: str, value: float, minimum: float = 0.0) -> None:
     or a 0-d unmasked integer or float array, as ``np.where`` returns. Refused:
     booleans, timedeltas, text, None, complex, dates, masked entries, arrays
     with more than one dimension, and a value no float can hold (``10**400``).
+    Only the check accepts a ``Fraction``: some callers then compute with it
+    as given and return an object array, or raise TypeError (``range``).
     """
-    if (
-        isinstance(value, np.ndarray)
-        and value.ndim == 0
-        and value.dtype.kind in "iuf"
-        and not np.ma.is_masked(value)
-    ):
-        value = value[()]  # the scalar itself; .item() would round a longdouble
+    value = _unwrap_zero_d(value)
     if isinstance(value, _NOT_AMOUNTS) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
     try:
@@ -59,6 +68,7 @@ def _require_finite_array(name: str, values) -> np.ndarray:
     if not isinstance(values, np.ndarray) or values.dtype.kind == "O":
         # A list keeps each entry's own type; asarray would turn True into 1.0.
         for index, entry in enumerate(np.asarray(values, dtype=object).ravel()):
+            entry = _unwrap_zero_d(entry)  # a list of np.where results
             if entry is not None and (
                 isinstance(entry, _NOT_AMOUNTS) or not isinstance(entry, Real)
             ):
