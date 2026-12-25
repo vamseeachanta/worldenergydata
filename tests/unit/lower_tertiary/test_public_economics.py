@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from worldenergydata.fdas.core.config import DEFAULT_ASSUMPTIONS
 from worldenergydata.lower_tertiary import public_economics as pe
 
 REPO = Path(__file__).resolve().parents[3]
@@ -22,17 +21,23 @@ WELLS = REPO / "reports/lower_tertiary/data/all_fields_wells.json"
 JULIA = REPO / "reports/lower_tertiary/data/julia_granular_economics.json"
 
 
-def _default(system: str, name: str) -> float:
-    return DEFAULT_ASSUMPTIONS[name][DEFAULT_ASSUMPTIONS["DEV_SYSTEM"].index(system)]
-
-
 def test_tieback_reads_the_subsea15_engine_defaults():
+    # The engine's default table, subsea15 row: host 300 MM, SURF 8 MM per well,
+    # MODU 0.8 MM/day, fixed opex 25 MM/yr, variable opex 12 USD/bbl, 10 %.
     b = pe.basis_for("tieback15")
     assert b.dev_system == "subsea15"
-    assert b.host_capex == _default("subsea15", "HOST_CAPEX_MM") * 1e6
-    assert b.surf_per_well == _default("subsea15", "SURF_PER_WELL_MM") * 1e6
-    assert b.rig_rate_per_day == _default("subsea15", "MODU_LOADED_DAYRATE_MM") * 1e6
+    assert b.host_capex == 300e6
+    assert b.surf_per_well == 8e6
+    assert b.rig_rate_per_day == 0.8e6
+    assert b.fixed_opex_per_year == 25e6
+    assert b.variable_opex_per_bbl == 12.0
+    assert b.discount_annual == 0.10
     assert b.royalty == pytest.approx(0.1875)  # source-note-v2 royalty
+
+
+def test_unknown_system_falls_back_to_the_default_row():
+    assert pe.basis_for(None).dev_system == "default"
+    assert pe.basis_for("dry").host_capex == 0.0
 
 
 def test_npv_is_zero_when_return_equals_the_monthly_rate():

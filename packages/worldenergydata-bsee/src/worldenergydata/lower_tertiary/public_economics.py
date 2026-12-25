@@ -10,7 +10,7 @@ Every input is public or a default written in this repository:
   counted from public BSEE Well Activity Reports.
 * Royalty, operating costs, host and SURF capital, rig day rate and discount
   rate: the fields engine's built-in table ``AssumptionsManager(version=
-  "source-note-v2")`` (``worldenergydata.fdas.core.config.DEFAULT_ASSUMPTIONS``).
+  "source-note-v2")`` (its ``DEFAULT_ASSUMPTIONS`` in the engine's core config).
 
 These are screening defaults, not any operator's costs. Capital is
 ``HOST_CAPEX + SURF_PER_WELL x producers + (drilling + completion days) x
