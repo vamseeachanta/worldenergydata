@@ -182,7 +182,7 @@ class TestLoggerAdapter:
 
         msg, kwargs = adapter.process("Test", {"extra": {"source": "api"}})
 
-        assert kwargs["extra"]["module"] == "bsee"
+        assert kwargs["extra"]["wed_module"] == "bsee"
         assert kwargs["extra"]["source"] == "api"
 
     def test_adapter_without_extra(self):
@@ -194,7 +194,7 @@ class TestLoggerAdapter:
 
         msg, kwargs = adapter.process("Test", {})
 
-        assert kwargs["extra"]["module"] == "sodir"
+        assert kwargs["extra"]["wed_module"] == "sodir"
 
     def test_adapter_empty_context(self):
         """Test adapter works with empty context."""
@@ -422,3 +422,77 @@ class TestLoggingIntegration:
         assert data["level"] == "WARNING"
         assert data["message"] == "JSON test"
         assert data["context"]["count"] == 42
+
+
+class TestReservedContextKeys:
+    """Context keys that clash with LogRecord attributes must not crash (#2739)."""
+
+    def _capture(self, json_output=False):
+        from worldenergydata.common.logging import (
+            StructuredFormatter,
+            configure_logging,
+        )
+
+        stream = StringIO()
+        handler = logging.StreamHandler(stream)
+        handler.setLevel(logging.DEBUG)
+        handler.setFormatter(StructuredFormatter(json_output=json_output))
+        configure_logging(level="DEBUG", handlers=[handler])
+        return stream
+
+    def test_module_logger_logs_through_real_handler(self):
+        from worldenergydata.common.logging import get_module_logger
+
+        stream = self._capture()
+        get_module_logger("marine_safety", "x").warning("hi")
+
+        output = stream.getvalue()
+        assert "hi" in output
+        assert "wed_module=marine_safety" in output
+        assert "component=x" in output
+
+    def test_module_logger_without_component_json(self):
+        from worldenergydata.common.logging import get_module_logger
+
+        stream = self._capture(json_output=True)
+        get_module_logger("bsee").info("loaded")
+
+        data = json.loads(stream.getvalue().strip())
+        assert data["message"] == "loaded"
+        assert data["context"]["wed_module"] == "bsee"
+        assert data["context"]["component"] is None
+        # The real LogRecord attribute is not overwritten by the context.
+        assert data["module"] == "test_logging"
+
+    @pytest.mark.parametrize(
+        "key", ["module", "name", "msg", "args", "lineno", "message", "asctime"]
+    )
+    def test_reserved_call_extra_is_renamed(self, key):
+        from worldenergydata.common.logging import get_logger
+
+        stream = self._capture()
+        get_logger("worldenergydata.test.reserved").info("ok", extra={key: "v"})
+
+        output = stream.getvalue()
+        assert "ok" in output
+        assert f"wed_{key}=v" in output
+
+    def test_get_logger_documented_context_example(self):
+        from worldenergydata.common.logging import get_logger
+
+        stream = self._capture()
+        logger = get_logger("worldenergydata.test.doc", context={"module": "bsee"})
+        logger.info("Loading data", extra={"source": "production"})
+
+        output = stream.getvalue()
+        assert "wed_module=bsee" in output
+        assert "source=production" in output
+        assert logger.extra["module"] == "bsee"
+
+    def test_non_reserved_keys_unchanged(self):
+        from worldenergydata.common.logging import LoggerAdapter
+
+        adapter = LoggerAdapter(logging.getLogger("test.adapter4"), {"source": "api"})
+        _, kwargs = adapter.process("m", {"extra": {"count": 1}})
+
+        assert kwargs["extra"] == {"source": "api", "count": 1}
