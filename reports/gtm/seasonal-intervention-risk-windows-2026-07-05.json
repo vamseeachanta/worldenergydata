@@ -7,7 +7,7 @@
       416
     ],
     "title": "Seasonal intervention risk windows \u2014 hurricane season x WAR x operations",
-    "generated_at": "2026-12-24T22:53:38Z",
+    "generated_at": "2026-12-25T04:16:41Z",
     "date": "2026-07-05",
     "descriptive_only": true,
     "statistical_significance_claimed": false
@@ -412,5 +412,103 @@
     ],
     "hs_p50_m_in_season_mean": 0.7845833333333334,
     "hs_p50_m_off_season_mean": 1.1404166666666666
+  },
+  "current_overlay": {
+    "source": "data/modules/metocean/ndbc_tabs_current_monthly.csv",
+    "source_note": "TABS buoys (Texas A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP archive (https://www.ndbc.noaa.gov/data/historical/adcp/); data terms not confirmed. Upper Texas-Louisiana shelf buoys 42049, 42050 and 42051 were chosen, 2010-2021; TABS buoys 42044, 42045 and 42048 were not processed, and 42043 is left out because its 2011 file holds multi-day runs near 2 m/s that look like a sensor fault. No reading is screened: readings up to 6.7 m/s, including runs of several hours, remain, and dropping readings above 2.5 m/s moves no monthly mean by more than 0.002 m/s.",
+    "depth_m": 2.0,
+    "stations": [
+      "42049",
+      "42050",
+      "42051"
+    ],
+    "months": [
+      {
+        "month": 1,
+        "label": "Jan",
+        "speed_p50_m_s": 0.20516666666666664,
+        "speed_p90_m_s": 0.4676666666666667,
+        "station_count": 3
+      },
+      {
+        "month": 2,
+        "label": "Feb",
+        "speed_p50_m_s": 0.24466666666666667,
+        "speed_p90_m_s": 0.5246666666666667,
+        "station_count": 3
+      },
+      {
+        "month": 3,
+        "label": "Mar",
+        "speed_p50_m_s": 0.22583333333333333,
+        "speed_p90_m_s": 0.48900000000000005,
+        "station_count": 3
+      },
+      {
+        "month": 4,
+        "label": "Apr",
+        "speed_p50_m_s": 0.26166666666666666,
+        "speed_p90_m_s": 0.5563333333333333,
+        "station_count": 3
+      },
+      {
+        "month": 5,
+        "label": "May",
+        "speed_p50_m_s": 0.1978333333333333,
+        "speed_p90_m_s": 0.45383333333333337,
+        "station_count": 3
+      },
+      {
+        "month": 6,
+        "label": "Jun",
+        "speed_p50_m_s": 0.21166666666666667,
+        "speed_p90_m_s": 0.49033333333333334,
+        "station_count": 3
+      },
+      {
+        "month": 7,
+        "label": "Jul",
+        "speed_p50_m_s": 0.16233333333333333,
+        "speed_p90_m_s": 0.36633333333333334,
+        "station_count": 3
+      },
+      {
+        "month": 8,
+        "label": "Aug",
+        "speed_p50_m_s": 0.13033333333333333,
+        "speed_p90_m_s": 0.306,
+        "station_count": 3
+      },
+      {
+        "month": 9,
+        "label": "Sep",
+        "speed_p50_m_s": 0.17400000000000002,
+        "speed_p90_m_s": 0.4460333333333333,
+        "station_count": 3
+      },
+      {
+        "month": 10,
+        "label": "Oct",
+        "speed_p50_m_s": 0.18733333333333335,
+        "speed_p90_m_s": 0.44880000000000003,
+        "station_count": 3
+      },
+      {
+        "month": 11,
+        "label": "Nov",
+        "speed_p50_m_s": 0.18066666666666667,
+        "speed_p90_m_s": 0.39103333333333334,
+        "station_count": 3
+      },
+      {
+        "month": 12,
+        "label": "Dec",
+        "speed_p50_m_s": 0.18066666666666667,
+        "speed_p90_m_s": 0.41733333333333333,
+        "station_count": 3
+      }
+    ],
+    "speed_p50_m_s_in_season_mean": 0.1743888888888889,
+    "speed_p50_m_s_off_season_mean": 0.21930555555555553
   }
 }

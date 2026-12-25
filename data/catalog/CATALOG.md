@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-24
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -166,6 +166,8 @@ Historical counts come from earlier inventories.
 | `metocean/first_set.json` | 4 | draft | unknown |
 | `metocean/first_set_percentiles.csv` | 56 | draft | current 2026-10-14 |
 | `metocean/first_set_unique_timestamp_percentiles.csv` | 56 | draft | current 2026-10-14 |
+| `metocean/ndbc_tabs_current_manifest.csv` | 33 | draft | current 2026-12-24 |
+| `metocean/ndbc_tabs_current_monthly.csv` | 36 | draft | current 2026-12-24 |
 | `metocean/table_sources.json` | 8 | draft | unknown |
 | `metocean/table_sources.json#/tables/api_rp2met_gom_extremes_by_region.csv` | not established | draft / external | unknown |
 | `metocean/table_sources.json#/tables/api_rp2met_hurricane_gom_extremes.csv` | not established | draft / external | unknown |
