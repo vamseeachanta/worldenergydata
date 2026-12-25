@@ -410,3 +410,65 @@ def test_spacing_variant_has_explicit_partial_row_cross_reference(bundle):
             and "registry bridge" in candidate["disposition"]
             for candidate in row["candidates"]
         )
+
+
+HOS_8K_URL = (
+    "https://www.sec.gov/Archives/edgar/data/866829/"
+    "000119312526383687/d117247d8k.htm"
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "source_id"), [("Q5000", "helix_q5000"), ("Q7000", "helix_q7000")]
+)
+def test_helix_sheet_supports_name_and_fleet_only(bundle, name, source_id):
+    # Helix data sheet, page 3, "Main characteristics": Vessel Name / Owner rows.
+    row = next(r for r in bundle["vessels"] if r["vessel_name"] == name)
+    source = bundle["sources"][source_id]
+    assert source["publisher"] == "Helix Energy Solutions"
+    assert row["identity_status"] == "partial"
+    assert row["current_name"]["value"] == name
+    assert name in source["quotes"][row["current_name"]["quote_key"]]
+    operator = row["operator"]
+    assert operator["value"] == "Helix Energy Solutions Group, Inc."
+    assert "registered title holder" in operator["qualification"]
+    # The label is as printed on the dated sheet; the entity was renamed after
+    # the merger (Hornbeck Offshore Services, Inc. Form 8-K, Explanatory Note).
+    sheet_date = {"Q5000": "12 Sep 2024", "Q7000": "11 Oct 2023"}[name]
+    assert f"as printed on the {sheet_date} sheet" in operator["qualification"]
+    assert (
+        "renamed Hornbeck Offshore Services, Inc. on 1 Sep 2026"
+        in operator["qualification"]
+    )
+    assert HOS_8K_URL in operator["qualification"]
+    # The sheet prints no IMO number and no register entry or lifecycle status.
+    assert row["imo"] is row["owner"] is row["status"] is None
+    roster_imo = {"Q5000": "8772104", "Q7000": "9710359"}[name]
+    assert ce.find_by_imo(roster_imo, bundle=bundle) is None
+
+
+def test_doc_states_helix_rename(bundle):
+    text = (ce.DATA_DIR.parents[4] / "CONSTRUCTION_EVIDENCE.md").read_text(
+        encoding="utf-8"
+    )
+    flat = " ".join(text.split())
+    assert "as printed on the 12 Sep 2024 and 11 Oct 2023 sheets" in flat
+    assert "renamed Hornbeck Offshore Services, Inc. on 1 September 2026" in flat
+    assert HOS_8K_URL in flat
+
+
+def test_documented_coverage_matches_bundle(bundle):
+    text = (ce.DATA_DIR.parents[4] / "CONSTRUCTION_EVIDENCE.md").read_text(
+        encoding="utf-8"
+    )
+    rows = bundle["vessels"]
+    status = [row["identity_status"] for row in rows]
+    unresearched = sum(row["limitation"] == "not researched" for row in rows)
+    expected = (
+        f"{len(rows)} roster rows, {status.count('resolved')} resolved, "
+        f"{status.count('partial')} partial and {status.count('unresolved')} "
+        f"unresolved.\nThe unresolved rows comprise "
+        f"{status.count('unresolved') - unresearched} researched-unresolved and "
+        f"{unresearched} not researched."
+    )
+    assert expected in text
