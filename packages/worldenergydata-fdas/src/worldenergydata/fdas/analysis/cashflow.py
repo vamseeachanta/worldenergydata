@@ -366,6 +366,38 @@ class CashflowEngine:
             )
         return revenue
 
+    def _select_gas_prices(
+        self,
+        gas_prices: Optional[Dict[str, float]],
+        by_marker: Optional[Dict[str, Dict[str, float]]],
+    ) -> Optional[Dict[str, float]]:
+        """Resolve the USD/Mcf gas series from the deck's gas marker (#824)."""
+        marker = self.fiscal_terms.gas_price_marker if self.fiscal_terms else None
+        if by_marker is None:
+            if marker is not None and gas_prices is not None:
+                raise CashflowError(
+                    f"Fiscal deck gas_price_marker is {marker}; supply "
+                    "gas_prices_by_marker instead of an unlabelled gas_prices series"
+                )
+            return gas_prices
+        if gas_prices is not None:
+            raise CashflowError(
+                "Give either gas_prices or gas_prices_by_marker, not both"
+            )
+        if marker is None:
+            raise CashflowError(
+                "gas_prices_by_marker needs a fiscal deck with a gas_price_marker"
+            )
+        self._require_usd()
+        if not isinstance(by_marker, Mapping) or marker not in by_marker:
+            raise CashflowError(f"Missing gas price series for marker {marker}")
+        prices = by_marker[marker]
+        if not isinstance(prices, Mapping):
+            raise CashflowError(
+                f"Invalid {marker} gas price series: expected a mapping"
+            )
+        return prices
+
     def _require_usd(self) -> None:
         if self.fiscal_terms is not None and self.fiscal_terms.currency != "USD":
             raise CashflowError(
@@ -584,6 +616,7 @@ class CashflowEngine:
         gas_prices: Optional[Dict[str, float]] = None,
         *,
         oil_prices_by_marker: Optional[Dict[str, Dict[str, float]]] = None,
+        gas_prices_by_marker: Optional[Dict[str, Dict[str, float]]] = None,
     ) -> List[MonthlyCashflowModel]:
         """
         Generate complete monthly cashflow projection.
@@ -599,6 +632,12 @@ class CashflowEngine:
                 or escalation is applied; no deck preserves legacy oil output.
             oil_prices_by_marker: Explicit marker-keyed monthly USD/BBL series,
                 passed to calculate_revenue. Required for a Brent fiscal deck.
+            gas_prices_by_marker: Marker-keyed monthly realized USD/Mcf series
+                (#824). The fiscal deck's ``gas_price_marker`` selects one;
+                it is then priced as ``gas_prices``. Give either this or
+                ``gas_prices``, not both. A deck that names a gas marker
+                refuses an unlabelled ``gas_prices`` series. No FX, heating
+                value or marker basis conversion is applied.
 
         Returns:
             List of MonthlyCashflowModel objects
@@ -663,6 +702,8 @@ class CashflowEngine:
             if self._uses_sliding_scale()
             else None
         )
+
+        gas_prices = self._select_gas_prices(gas_prices, gas_prices_by_marker)
 
         # Calculate revenue and costs. Validate gas only when explicitly priced.
         gas_volumes: Dict[str, float] = {}
@@ -817,6 +858,7 @@ def generate_monthly_cashflow(
         first_oil_date,
         gas_prices=kwargs.get("gas_prices"),
         oil_prices_by_marker=kwargs.get("oil_prices_by_marker"),
+        gas_prices_by_marker=kwargs.get("gas_prices_by_marker"),
     )
 
     # Convert to DataFrame; omitted cost lines travel beside the rows.
