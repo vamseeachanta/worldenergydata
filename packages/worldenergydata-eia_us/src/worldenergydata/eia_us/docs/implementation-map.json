@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "worldenergydata",
-  "revision": "fcf774ded3c4e6e4f8083f365cf82dbf9b6180f2",
+  "revision": "0a7a4d0b1dad4cd8895df17e5975085ee25902ed",
   "status": "reviewed",
   "scope": "Package-local registry for EIA US. Counted families follow the section 9 ranking. External acceptance is not established.",
   "external_map": {
@@ -1193,9 +1193,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "arps_hyperbolic",
-          "line": 62,
-          "end_line": 89,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 63,
+          "end_line": 90,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "independent",
           "basis": "Evaluates the monthly Arps equation locally, including the exponential limit.",
           "targets": []
@@ -1203,9 +1203,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel.__init__",
-          "line": 110,
-          "end_line": 138,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 111,
+          "end_line": 139,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "helper",
           "basis": "Initialises the model or loader.",
           "targets": []
@@ -1213,9 +1213,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel.predict",
-          "line": 140,
-          "end_line": 162,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 141,
+          "end_line": 163,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "independent",
           "basis": "Samples local rates from month zero, optionally switches to a terminal tail and clips negative values.",
           "targets": [
@@ -1226,9 +1226,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "HyperbolicDeclineModel._apply_terminal_switch",
-          "line": 164,
-          "end_line": 179,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 165,
+          "end_line": 180,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "independent",
           "basis": "Joins an exponential tail at the analytical nominal decline crossing, independent of forecast horizon.",
           "targets": [
@@ -1238,9 +1238,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineResult.predict",
-          "line": 199,
-          "end_line": 201,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 200,
+          "end_line": 202,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "delegates",
           "basis": "Returns self.model.predict(n_months); no independent forecast.",
           "targets": [
@@ -1250,9 +1250,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineAnalyzer.fit",
-          "line": 217,
-          "end_line": 282,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 218,
+          "end_line": 295,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "independent",
           "basis": "Sets guesses and bounds for SciPy curve_fit. Raises DeclineFitError on optimizer failure. Computes RMSE and calls R-squared on the unswitched objective.",
           "targets": [
@@ -1263,9 +1263,9 @@
         {
           "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
           "symbol": "ShaleDeclineAnalyzer._r_squared",
-          "line": 285,
-          "end_line": 295,
-          "file_sha256": "5f40e6f23d2fce9ab6dbfc71148c80cdbb77a63f7085f34ae98c66a17f317fc6",
+          "line": 298,
+          "end_line": 308,
+          "file_sha256": "f3520dd30bca70cdea33813747fdc3c662316a0db363d1078e0756c95eaa3d4b",
           "relation": "independent",
           "basis": "Computes unclipped R-squared with a separate constant-observation convention.",
           "targets": []
@@ -1286,6 +1286,13 @@
             "symbols": [
               "<module>",
               "hyperbolic_decline"
+            ]
+          },
+          {
+            "path": "benchmarks/production_economics/run.py",
+            "classification": "caller",
+            "symbols": [
+              "_arps_fit"
             ]
           },
           {
@@ -1469,11 +1476,23 @@
             "classification": "test_consumer"
           },
           {
+            "path": "tests/unit/eia_us/test_decline_review.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/eia_us/test_implementation_map.py",
+            "classification": "test_consumer"
+          },
+          {
             "path": "tests/unit/fieldecon/data/test_production.py",
             "classification": "test_consumer"
           },
           {
             "path": "tests/unit/production/forecast/test_decline.py",
+            "classification": "test_consumer"
+          },
+          {
+            "path": "tests/unit/production/forecast/test_decline_petbox_crosscheck.py",
             "classification": "test_consumer"
           },
           {
@@ -1498,7 +1517,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "arps_hyperbolic",
             "lines": [
-              62
+              63
             ],
             "classification": "independent"
           },
@@ -1506,7 +1525,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "HyperbolicDeclineModel",
             "lines": [
-              95
+              96
             ],
             "classification": "class"
           },
@@ -1514,7 +1533,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "HyperbolicDeclineModel.predict",
             "lines": [
-              156
+              157
             ],
             "classification": "independent"
           },
@@ -1522,7 +1541,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "HyperbolicDeclineModel._apply_terminal_switch",
             "lines": [
-              174
+              175
             ],
             "classification": "independent"
           },
@@ -1530,8 +1549,8 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "ShaleDeclineResult",
             "lines": [
-              186,
-              195
+              187,
+              196
             ],
             "classification": "class"
           },
@@ -1539,7 +1558,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "ShaleDeclineResult.predict",
             "lines": [
-              200
+              201
             ],
             "classification": "delegates"
           },
@@ -1547,7 +1566,7 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "ShaleDeclineAnalyzer",
             "lines": [
-              214
+              215
             ],
             "classification": "class"
           },
@@ -1555,12 +1574,12 @@
             "path": "packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/basin_decline.py",
             "symbol": "ShaleDeclineAnalyzer.fit",
             "lines": [
-              223,
-              233,
-              257,
-              271,
-              273,
-              277
+              224,
+              237,
+              270,
+              284,
+              286,
+              290
             ],
             "classification": "independent"
           }
@@ -1824,9 +1843,9 @@
       "relation": "independent",
       "basis": "Reads weekly feeds through the bulk download and record extraction path.",
       "targets": [],
-      "line": 149,
-      "end_line": 157,
-      "file_sha256": "92f8d1ae5b2e9d65559f44f55c1db35bbbe4c344a18b556f445fca06f34f2b01"
+      "line": 171,
+      "end_line": 179,
+      "file_sha256": "b15942c38bd6887e2f3420768dfd727635cc629f7b213a186c8d37d4d5122622"
     },
     {
       "family": "retrieval-cache",
@@ -2002,9 +2021,9 @@
       "targets": [],
       "synthetic": true,
       "source": "eia_us_mock",
-      "line": 78,
-      "end_line": 115,
-      "file_sha256": "a4aae36ee4190943b04e99ebc5f354363cd25c5a7c9645cd3d8177bef46aceb1"
+      "line": 80,
+      "end_line": 117,
+      "file_sha256": "a53cb57e7331a419f95a003aa313b65c1677cb2250e131bc016568d45e1713b4"
     },
     {
       "family": "normalisation-aggregation",
@@ -2020,8 +2039,8 @@
       "synthetic": true,
       "source": "eia_us_mock",
       "line": 41,
-      "end_line": 69,
-      "file_sha256": "a4aae36ee4190943b04e99ebc5f354363cd25c5a7c9645cd3d8177bef46aceb1"
+      "end_line": 71,
+      "file_sha256": "a53cb57e7331a419f95a003aa313b65c1677cb2250e131bc016568d45e1713b4"
     },
     {
       "family": "decline",
@@ -2082,9 +2101,9 @@
       "targets": [
         "hyperbolic_rate"
       ],
-      "line": 396,
-      "end_line": 413,
-      "file_sha256": "1d938a5fcee4b812404ed0cbe9c6b6755cdc0a301b80d3241b10fec71351252e"
+      "line": 395,
+      "end_line": 412,
+      "file_sha256": "79b79b34a26f0f78f9ec797362729d4a1d1659eaef2811eed7f4a5ecdfc04321"
     },
     {
       "family": "decline",
@@ -2095,9 +2114,9 @@
       "targets": [
         "hyperbolic_rate"
       ],
-      "line": 66,
-      "end_line": 79,
-      "file_sha256": "fc7787757dba36bf3f0afa2d8ca748648dd7eef087642eefb2e93639328d60b1"
+      "line": 71,
+      "end_line": 84,
+      "file_sha256": "ddf41111152d95dc4ec4fb34db939e3bc6e7b2fc31b2dac7eb2b14021547d0d7"
     },
     {
       "family": "decline",
@@ -2153,7 +2172,7 @@
       "symbol": "ProductionForecaster._fit_hyperbolic_decline",
       "line": 195,
       "end_line": 233,
-      "file_sha256": "748394b01aae6a72ad1248c76a7d79d70ed26370ad088cf6ed6ae62bc24de046",
+      "file_sha256": "f0239e570ed2726082312a0f4239289af7852bffdba85c9ea4f8c5385b2acf3c",
       "relation": "independent",
       "basis": "Own curve_fit and local hyperbolic function.",
       "targets": []
