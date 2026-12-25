@@ -93,3 +93,6 @@ examples/underwriting/blm-nm/** text eol=lf
 
 # Issue #2342: the survey sample is real CSV, not an LFS object; keep its exact bytes.
 data/modules/bsee/current/wells/well_directional_surveys.csv -text
+
+# Issue #935: the recorded NOAA CRM subset is checked against its SHA-256.
+tests/fixtures/coastal_relief/*.ascii -text
