@@ -1,6 +1,7 @@
 """Field valuation building blocks against hand-checkable results."""
 
 from datetime import datetime, timedelta
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -117,6 +118,54 @@ def test_mid_year_npv_accepts_numpy_integers_and_a_series():
     assert mid_year_npv(FLOWS, -0.5, -1) == pytest.approx(
         -100 / 0.5**-0.5 + 60 / 0.5**0.5 + 60 / 0.5**1.5
     )
+    # -100/1.1**0.5 + 60/1.1**1.5 + 60/1.1**2.5 = -95.346 + 52.007 + 47.279 = 3.940
+    expected = -100 / 1.1**0.5 + 60 / 1.1**1.5 + 60 / 1.1**2.5
+    assert mid_year_npv(FLOWS, Fraction(1, 10)) == pytest.approx(expected)
+    # A 0-d array, as np.where or np.asarray returns, is one number.
+    assert mid_year_npv(FLOWS, np.asarray(0.1)) == pytest.approx(expected)
+    assert mid_year_npv(FLOWS, np.where(True, 0.1, 0.12)) == pytest.approx(expected)
+    assert mid_year_npv(FLOWS, 0.1, np.array(0, dtype=np.int32)) == pytest.approx(
+        expected
+    )
+
+
+def test_zero_d_arrays_are_accepted_by_every_scalar_check():
+    assert annual_average_rates(1000.0, 0.1, 0.5, np.array(0.0), 2) == pytest.approx(
+        annual_average_rates(1000.0, 0.1, 0.5, 0.0, 2)
+    )
+    # 10 x 0.5 = 5 expensed at once, the other 5 over 2 years: [7.5, 2.5].
+    assert tax_deductions([10.0, 0.0], 0.5, np.array(2)) == pytest.approx([7.5, 2.5])
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        10**400,  # finite, but no float holds it
+        Fraction(10**400),
+        np.array(True),
+        np.array(1 + 0j),
+        np.array(np.timedelta64(1, "D")),
+        np.array(None, dtype=object),
+        np.array(0.1, dtype=object),
+        np.ma.masked_array(0.1, mask=True),
+        np.array([0.1]),
+    ],
+    ids=[
+        "int-10**400",
+        "fraction-10**400",
+        "0d-bool",
+        "0d-complex",
+        "0d-timedelta",
+        "0d-none",
+        "0d-object",
+        "0d-masked",
+        "1-element-array",
+    ],
+)
+@pytest.mark.parametrize("argument", ["rate", "first_year_offset"])
+def test_mid_year_npv_refuses_an_unusable_scalar_with_value_error(argument, value):
+    with pytest.raises(ValueError, match=argument):
+        mid_year_npv(FLOWS, **{"rate": 0.1, argument: value})
 
 
 @pytest.mark.parametrize("rate", [NAN, np.float32("nan"), np.inf, -np.inf])

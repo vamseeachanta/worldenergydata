@@ -29,12 +29,25 @@ _NOT_AMOUNTS = (bool, np.bool_, np.timedelta64)
 def _require(name: str, value: float, minimum: float = 0.0) -> None:
     """Refuse a non-real, missing (NaN) or infinite value, or one below *minimum*.
 
-    Non-real means anything that is not a ``numbers.Real``, plus booleans and
-    timedeltas: text, None, complex, dates and masked entries are refused.
+    Accepted: a ``numbers.Real`` (int, float, Fraction, NumPy integer or float)
+    or a 0-d unmasked integer or float array, as ``np.where`` returns. Refused:
+    booleans, timedeltas, text, None, complex, dates, masked entries, arrays
+    with more than one dimension, and a value no float can hold (``10**400``).
     """
+    if (
+        isinstance(value, np.ndarray)
+        and value.ndim == 0
+        and value.dtype.kind in "iuf"
+        and not np.ma.is_masked(value)
+    ):
+        value = value[()]  # the scalar itself; .item() would round a longdouble
     if isinstance(value, _NOT_AMOUNTS) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    if not (np.isfinite(value) and value >= minimum):
+    try:
+        number = float(value)  # a Fraction or a huge int has no np.isfinite
+    except OverflowError:
+        raise ValueError(f"{name} is too large for a float") from None
+    if not (np.isfinite(number) and number >= minimum):
         raise ValueError(f"{name} must be finite and at least {minimum}, got {value}")
 
 
