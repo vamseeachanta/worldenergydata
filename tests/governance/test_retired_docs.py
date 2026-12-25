@@ -16,4 +16,6 @@ RETIRED = ["docs/modules/fdas/DEPLOYMENT-CHECKLIST.md"]
 
 @pytest.mark.parametrize("name", RETIRED)
 def test_retired_doc_is_absent(name):
-    assert not (ROOT / name).exists(), f"{name} was retired; restore it only with its code paths repaired"
+    assert not (
+        ROOT / name
+    ).exists(), f"{name} was retired; restore it only with its code paths repaired"
