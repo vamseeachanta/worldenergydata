@@ -1,6 +1,6 @@
 # Subsea equipment geometry investigation
 
-The companion `subsea_equipment_observations.csv` records sixty-four public-source
+The companion `subsea_equipment_observations.csv` records seventy-four public-source
 observations, one untranscribed research entry and eight explicit gaps. The observations support source discovery
 and preliminary stack-up investigation. Suitability as engineering analysis
 inputs is NOT_EVALUATED: configuration, assembly boundaries and mass basis
@@ -17,6 +17,7 @@ require confirmation from drawings. No universal geometry range is established.
 | D | 2026-12-24 | Transcribe the subsea flex-joint outer diameter, estimated weight and angular spring rate for six ratings from the manufacturer-hosted manual. |
 | E | 2026-12-25 | Transcribe the twenty published 18-3/4 in subsea flex-joint overall heights (Table 1.1) by rating and end flanges. |
 | F | 2026-12-25 | Transcribe the outer diameter, estimated weight and angular spring rate of the five diverter (upper) flex joints from the manufacturer-hosted manual. |
+| G | 2026-12-25 | Transcribe the diverter flex-joint envelope Dim. A and Dim. B (Table 1.1, Figure 1-2) for the five joints. |
 
 ## Dataset contract
 
@@ -92,9 +93,13 @@ used. Each row carries its public URL, document, page/table and retrieval date.
   -1 from -2 and -3 from -5. The US customary values are transcribed, as
   the manual says they govern. The 15 degree spring rates are a separate
   parameter from the subsea joints' 10 degree rates and are not compared
-  with them. Each outer diameter equals Table 1.1 Dim. C; the other two
-  envelope dimensions (Dim. A and B) are not transcribed, because the
-  figure that defines them was not read in this pass.
+  with them. Each outer diameter equals Table 1.1 Dim. C. Table 1.1
+  (p.1-4) also prints Dim. A and Dim. B for each joint, transcribed in
+  inches as printed (43.46 to 50.63 in and 37.08 to 46.24 in). Figure 1-2
+  labels them only by letter: it draws both along the joint axis, A between
+  the outermost drawn ends and B between the housing end faces. The manual
+  says unit length depends on the end connections; the figure draws none,
+  so A is assumed to exclude them and is not an installed length.
 - The 2026-10-11 research record in the linked subsea geometry investigation
   also identifies contractor rig-sheet whole-stack weights (rows 1 and 4).
   That entry stays NOT_TRANSCRIBED: transcription needs a restricted-label
@@ -118,7 +123,7 @@ and mass basis remain unverified for analysis; a published weight is not
 automatically a dry mass. The eight gaps, including separate LMRP height and
 mass for the 18-3/4 in 15,000 psi class, remain NOT_FOUND. Frame widths, submerged
 mass and subsea flex-joint stiffness away from 10 degrees also require further evidence beyond the CSV
-rows. Diverter flex-joint lengths depend on end connections and are not published in the manual. Derived hydrodynamic checks remain NOT_EVALUATED pending sourced geometry
+rows. Diverter flex-joint lengths with end connections fitted are not published in the manual. Derived hydrodynamic checks remain NOT_EVALUATED pending sourced geometry
 and an applicable method.
 
 Further collection will require manufacturer drawings with defined assembly

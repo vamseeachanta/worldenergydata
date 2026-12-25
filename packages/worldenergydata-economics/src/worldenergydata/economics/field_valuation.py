@@ -31,7 +31,10 @@ def _require_finite_array(name: str, values) -> np.ndarray:
     array = np.asarray(values, dtype=float)
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
-        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+        # The flat index: a 0-d input (None, a NaN) or a 2-D one has no
+        # entry at array[index].
+        where = name if array.ndim == 0 else f"{name}[{index}]"
+        raise ValueError(f"{where} must be finite, got {array.flat[index]}")
     return array
 
 
@@ -350,8 +353,11 @@ def internal_rate_of_return(
     """IRR of a spend-then-earn stream, or None if NPV keeps its sign on [low, high].
 
     The search starts at zero because late abandonment spend creates a second,
-    meaningless root at strongly negative rates.
+    meaningless root at strongly negative rates. An empty or all-zero stream
+    has NPV 0 at every rate, so no rate is its IRR and the answer is None.
     """
     if mid_year_npv(cash_flow, low) * mid_year_npv(cash_flow, high) > 0:
+        return None
+    if not np.any(np.asarray(cash_flow, dtype=float)):
         return None
     return float(brentq(lambda r: mid_year_npv(cash_flow, r), low, high))

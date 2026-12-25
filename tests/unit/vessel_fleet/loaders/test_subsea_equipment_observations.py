@@ -413,12 +413,66 @@ def test_oil_states_diverter_rows_are_complete(rows):
         row["observation_id"] for row in rows if row["source_url"] == OSI_DIVERTER_URL
     }
     assert ids == {
-        f"OSI-DFJ-{m[0]}-{k}" for m in OSI_DIVERTER for k in ("OD", "WEIGHT", "SPRING")
+        f"OSI-DFJ-{m[0]}-{k}"
+        for m in OSI_DIVERTER
+        for k in ("OD", "WEIGHT", "SPRING", "DIM-A", "DIM-B")
     }
-    assert len(ids) == 15
+    assert len(ids) == 15 + 10
     # Subsea (10 deg) and diverter (15 deg) spring rates stay separate parameters.
     assert not any(
         row["parameter"] == "angular_spring_rate_at_10deg"
         for row in rows
         if row["source_url"] == OSI_DIVERTER_URL
     )
+
+
+# TM-0005 Rev. G, Table 1.1 Envelope Dimensions, p.1-4, as printed (in):
+# (model, Dim. 'A', Dim. 'B', Dim. 'C'). Figure 1-2 draws A and B along the
+# joint axis and C across it.
+OSI_DIVERTER_ENVELOPE = [
+    ("1", "43.46", "37.08", "36.25"),
+    ("2", "43.46", "37.08", "36.25"),
+    ("3", "46.86", "40.86", "39.62"),
+    ("5", "46.86", "40.86", "39.62"),
+    ("8", "50.63", "46.24", "43.52"),
+]
+
+
+@pytest.mark.parametrize("model,dim_a,dim_b,dim_c", OSI_DIVERTER_ENVELOPE)
+def test_oil_states_diverter_envelope_dimensions(rows, model, dim_a, dim_b, dim_c):
+    """Oil States TM-0005 Rev. G, Table 1.1 and Figure 1-2, p.1-4.
+
+    Dim. A and Dim. B are transcribed as printed, in inches, without
+    conversion. Dim. C is already held as the Table 1.2 maximum outer
+    diameter, so it is checked against that row and not added twice.
+    """
+    by_id = {row["observation_id"]: row for row in rows}
+    bore, tension = {m[0]: (m[2], m[3]) for m in OSI_DIVERTER}[model]
+    for key, parameter, value in (
+        ("A", "envelope_dim_a_axial_overall", dim_a),
+        ("B", "envelope_dim_b_axial_housing", dim_b),
+    ):
+        row = by_id[f"OSI-DFJ-{model}-DIM-{key}"]
+        assert (row["parameter"], row["value"], row["unit"], row["status"]) == (
+            parameter,
+            value,
+            "in",
+            "REPORTED",
+        )
+        assert row["equipment_class"] == (
+            f"diverter_flex_joint-{bore}in-500psi-{tension}lb_tension"
+            "-generation_unstated"
+        )
+        assert row["source_url"] == OSI_DIVERTER_URL
+        assert "TM-0005 Rev. G; 5 June 2015" in row["source_document"]
+        assert row["source_locator"] == (
+            "p.1-4 Table 1.1 Envelope Dimensions and Figure 1-2; "
+            f"Diverter II -{model}; Dim. '{key}'"
+        )
+        assert row["confidence"] == "A"
+        assert row["retrieved_on"] == "2026-12-25"
+        assert "end connections" in row["notes"]
+        assert "NOT_EVALUATED" in row["notes"]
+    assert by_id[f"OSI-DFJ-{model}-OD"]["value"] == dim_c
+    # As drawn, the housing (B) sits inside the overall axial envelope (A).
+    assert Decimal(dim_b) < Decimal(dim_a)

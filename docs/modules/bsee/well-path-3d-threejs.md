@@ -12,8 +12,8 @@ Interactive 3D rendering of directional well trajectories in the browser using
 happens in the browser; the Python side only serialises the payload into an HTML
 template and writes the file.
 
-- Module: `src/worldenergydata/bsee/visualization/well_path_threejs.py`
-- Template: `src/worldenergydata/bsee/visualization/templates/well_path_threejs.html`
+- Module: `packages/worldenergydata-bsee/src/worldenergydata/bsee/visualization/well_path_threejs.py`
+- Template: `packages/worldenergydata-bsee/src/worldenergydata/bsee/visualization/templates/well_path_threejs.html`
 - Three.js version pinned: **0.160.0** (r160)
 
 ## Input contract
