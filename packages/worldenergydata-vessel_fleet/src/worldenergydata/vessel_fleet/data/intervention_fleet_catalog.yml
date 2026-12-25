@@ -63,7 +63,7 @@ by_asset_class:
     count: 1044
     water_depth_capability_ft:
       min: 270.0
-      max: 9843.0
+      max: 492.0
     named_flagship_units: []
   heavy_intervention_semi:
     count: 3

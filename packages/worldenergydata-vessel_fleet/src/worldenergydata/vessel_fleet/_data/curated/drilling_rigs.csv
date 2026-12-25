@@ -765,7 +765,7 @@ HELIX Q4000,semi_submersible,active_fleet,Hornbeck Offshore Services,,8767123,,,
 HELIX Q5000,semi_submersible,active_fleet,Hornbeck Offshore Services,,8772104,,,,,104.0,78.0,45000.0,,,,95.0,9/9/2023 11:59:00 PM,1/1/2017 12:01:00 AM,WR,,bsee_war,True,HELIX Q5000,drilling_rig,,,semi_sub,semi_sub_100m,21.0,generic,,,,,,,,,,,,,,,,Q5000
 HELIZ Q4000,semi_submersible,,,,,,,,4889.0,104.0,78.0,45000.0,,,,1.0,5/3/2009,5/3/2009,AC,,bsee_war,True,HELIZ Q4000,drilling_rig,,,semi_sub,semi_sub_100m,21.0,generic,,,,,,,,,,,,,,,,
 HELMERICH & PAYNE 108,platform_rig,,,,,,,,,,,,,,,7.0,9/30/1999,1/2/1999,SP,,bsee_war,True,HELMERICH & PAYNE 108,drilling_rig,,,,,,,,,,,,,,,,,,,,,,
-HERCULES,jack_up,,,,,Cyprus,9843.0,35006.0,34.0,70.0,76.0,55133.0,,,2008.0,6.0,2/3/1998,1/18/1998,VR,,bsee_war,True,HERCULES,drilling_rig,,,jackup,jackup_70m,5.5,measured,,,,5732.0,,,,,,,,180.0,80.0,,,
+HERCULES,jack_up,,,,,,,,34.0,70.0,76.0,16000.0,,,,6.0,2/3/1998,1/18/1998,VR,,bsee_war,True,HERCULES,drilling_rig,,,jackup,jackup_70m,5.5,generic,,,,,,,,,,,,,,,,
 HERCULES 10,jack_up,,,,,,,,,70.0,76.0,16000.0,,,,3.0,9/7/1998,10/14/2003,EI,,bsee_war,True,HERCULES 10,drilling_rig,,,jackup,jackup_70m,5.5,generic,,,,,,,,,,,,,,,,
 HERCULES 101,jack_up,,,,,,,,,70.0,76.0,16000.0,,,,3.0,12/6/2008 11:59:00 PM,1/4/2009 12:01:00 AM,MP,,bsee_war,True,HERCULES 101,drilling_rig,,,jackup,jackup_70m,5.5,generic,,,,,,,,,,,,,,,,
 HERCULES 11,jack_up,,,,,,,,160.0,70.0,76.0,16000.0,,,,35.0,9/9/2006 11:59:00 PM,1/1/2006 12:01:00 AM,ST,,bsee_war,True,HERCULES 11,drilling_rig,,,jackup,jackup_70m,5.5,generic,,,,,,,,,,,,,,,,

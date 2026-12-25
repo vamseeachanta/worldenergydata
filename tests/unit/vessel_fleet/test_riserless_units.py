@@ -1,8 +1,9 @@
 """Named riserless (RLWI) units across the seed and the vendor roster (#591).
 
 The expected hulls are counted by hand from the two committed YAML files:
-the seed types 4 units ``rlwi_monohull``, the roster types 7, and two
-(Island Constructor, Island Wellserver) share an IMO number: 4 + 7 - 2 = 9.
+the seed types 6 units ``rlwi_monohull``, the roster types 9, and six
+(Seawell, Well Enhancer, Island Performer, Island Wellserver, Island
+Constructor, Skandi Constructor) share an IMO number: 6 + 9 - 6 = 9.
 """
 
 import datetime
