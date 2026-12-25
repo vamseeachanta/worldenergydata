@@ -342,10 +342,8 @@ export TRANSFORMERS_VERBOSITY=error
 
 After successful installation:
 
-1. **Read the documentation**: Check `docs/LLM_USAGE.md` for usage examples
-2. **Explore examples**: See `examples/llm/` directory for sample code
-3. **Configure models**: Review `config/llm/` for model configuration options
-4. **Run tests**: Execute `pytest tests/llm/` to verify installation
+1. **Explore examples**: See `examples/llm_classification_demo.py`, `examples/marine_safety/llm_detection_example.py` and `examples/marine_safety/batch_llm_processing.py`
+2. **Run tests**: Execute `pytest tests/unit/marine_safety/analysis/test_llm_classifier.py tests/modules/field_development/test_llm_completion.py` to verify installation
 
 ## Getting Help
 

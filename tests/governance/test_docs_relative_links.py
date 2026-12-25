@@ -10,6 +10,7 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 # Pages whose broken links have been repaired; add a page once its links are fixed.
 REPAIRED = [
+    "docs/research/docs/research/fdas-integration-index.md",
     "docs/data-sources/README.md",
     "docs/knowledge-base/bsee/README.md",
     "docs/knowledge-base/bsee/data-dictionaries/index.md",
@@ -34,6 +35,9 @@ REPAIRED = [
     "docs/reference/petroleum-domain/petrophysics-fundamentals.md",
     "docs/reference/petroleum-domain/reserves-classification.md",
     "docs/reference/petroleum-domain/well-performance-ipr.md",
+    "docs/user-guide/index.md",
+    "docs/analysis-guides/index.md",
+    "docs/examples/index.md",
 ]
 
 
