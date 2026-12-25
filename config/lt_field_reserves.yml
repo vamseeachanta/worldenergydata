@@ -29,7 +29,9 @@ fields:
     eur_mmbbl: 500          # "more than 500 MMboe" combined Jack+St.Malo
     basis: "500+ MMboe recoverable, combined development (original)"
     confidence: high
-    source: "https://www.chevron.com/what-we-do/energy/oil-and-natural-gas/assets/jack-stmalo"
+    # Chevron 2016 factsheet: "anticipated to recover in excess of 500 million
+    # oil-equivalent barrels". The live asset page now says "up to 500 million".
+    source: "https://web.archive.org/web/20250504082929/https://www.chevron.com/-/media/chevron/projects/documents/Jack-St-Malo-Factsheet-2016.pdf"
     note: >-
       Floor figure; St. Malo Stage-4 waterflood adds ~175 MMboe incremental, so
       true ultimate is higher. Field has already produced ~439 MMbbl.
@@ -38,7 +40,9 @@ fields:
     eur_mmbbl: 250          # Shell "250+ MMboe recoverable", Phase 1
     basis: "250+ MMboe recoverable, Phase 1 (NOT the >2 Bboe in-place)"
     confidence: med_high
-    source: "https://www.prnewswire.com/news-releases/shell-starts-production-at-stones-in-the-gulf-of-mexico-300322718.html"
+    # Shell FID release, 8 May 2013: "more than 250 million boe of recoverable
+    # resources" (first phase) and "over 2 billion boe of oil in place".
+    source: "https://www.prnewswire.com/news-releases/shell-moves-forward-on-new-gulf-of-mexico-development-at-stones-206577141.html"
     note: "Do not confuse with ~2 Bboe resource in-place."
 
   big_foot:
@@ -59,7 +63,10 @@ fields:
     eur_mmbbl: 332          # NSAI independent 2P oil reserve, field-level
     basis: "332 MMbbl oil 2P (Netherland Sewell independent report, YE2023)"
     confidence: high
-    source: "https://navitaspet.com/wp-content/uploads/2024/02/NSAI-Shenandoah-2023.pdf"
+    # NSAI letter to Navitas, 27 Feb 2024: gross (100%) 2P oil 332,639.6 MBBL
+    # (152,102.2 proved undeveloped + 180,537.4 probable) as of 31 Dec 2023.
+    # The original navitaspet.com URL returns 404; this is the archived copy.
+    source: "https://web.archive.org/web/20260114162730/https://navitaspet.com/wp-content/uploads/2024/02/NSAI-Shenandoah-2023.pdf"
     note: >-
       Cleanest apples-to-apples (oil bbl, independent auditor). Whole hub
       (incl. Monument + Shenandoah South) ~600 MMboe if a broader boundary is
@@ -70,7 +77,9 @@ fields:
     status: pending
     basis: "no published recoverable EUR (only ~6 Bbbl resource IN-PLACE, != EUR)"
     confidence: none
-    source: "https://corporate.exxonmobil.com/news/news-releases/2016/0419_exxonmobil-starts-production-at-julia-oil-field-in-the-gulf-of-mexico"
+    # Statoil sanction release, 8 May 2013: "nearly six billion barrels of
+    # resource in place"; it gives no recoverable figure.
+    source: "https://www.prnewswire.com/news-releases/statoil-sanctions-the-julia-field-development-in-the-gulf-of-mexico-206504111.html"
     note: "Surface 'full-cycle pending published reserves' placeholder, not a value."
 
   cascade_chinook:
