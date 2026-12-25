@@ -2,8 +2,8 @@
   "schema_version": 1,
   "issue": "#919",
   "title": "Nigeria source register and storage contract",
-  "status": "Public reports reviewed. Client routes and redistribution rights remain unconfirmed.",
-  "checked_on": "2026-12-22",
+  "status": "Publisher hosts checked on 24 Dec 2026. All three client routes are blocked, and no redistribution licence has been found.",
+  "checked_on": "2026-12-24",
   "base_revision": "origin/main 489a91a",
   "scope": "The register separates the assumptions in the repository clients from evidence in specific public editions. No report values are redistributed.",
   "vocabulary": {
@@ -18,7 +18,25 @@
       "blocked": "a named missing item stops capture",
       "gap": "no client route for the requested feed. A cited publication may cover only part of the need."
     },
-    "not_established": "the value is unknown; the named evidence is missing"
+    "not_established": "the value is unknown; the named evidence is missing",
+    "blocked_by": "the evidence that stops capture for a blocked row; required when readiness is blocked"
+  },
+  "publisher_api_index": {
+    "eiti": {
+      "url": "https://eiti.org/api",
+      "retrieved_on": "2026-12-24",
+      "documented_paths": [
+        "/api/v2.0/country_status",
+        "/api/v2.0/gfs_code",
+        "/api/v2.0/implementing_country",
+        "/api/v2.0/indicator",
+        "/api/v2.0/indicator_value",
+        "/api/v2.0/organisation",
+        "/api/v2.0/revenue",
+        "/api/v2.0/summary_data",
+        "/api/v2.0/validation_data"
+      ]
+    }
   },
   "sources": [
     {
@@ -28,7 +46,7 @@
       "url": "https://www.nuprc.gov.ng/oil-production-status-report/",
       "url_status": "candidate",
       "data_type": "crude oil and condensate production status report (report index page plus linked report files)",
-      "format": "PDF confirmed for the February 2026 example. The client index route remains unconfirmed.",
+      "format": "PDF confirmed for the February 2026 example. The client index route returned HTTP 404 on 24 Dec 2026.",
       "native_grain": {
         "level": "blend",
         "period": "month",
@@ -41,15 +59,15 @@
         "publication_lag": "not_established",
         "repository_assumption": "monthly (config/source_freshness_register.yml repo_cadence)"
       },
-      "access": "public web page without login according to the client design; not verified in this run",
+      "access": "The report index at https://www.nuprc.gov.ng/reports opens without sign-in, but the browser builds its report list ('Loading reports...'). The static HTML has no report links, so the client's HTML scrape cannot discover reports there.",
       "rights": {
         "status": "not_established",
-        "licence": "not_established",
+        "licence": "none stated",
         "attribution": "not_established",
-        "redistribution": "not_established",
-        "note": "No terms of use or licence statement has been read. Redistribution of report files and extracted tables is not established."
+        "redistribution": "not granted by any text read",
+        "note": "The site footer reads '© 2026 Nigerian Upstream Petroleum Regulatory Commission. All rights reserved.' (home and /reports pages, read 24 Dec 2026). No licence or terms-of-use page was found. Raw files and extracted tables stay out of this public repository."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "evidence": [
         {
           "kind": "repository_code",
@@ -83,6 +101,20 @@
           "limit": "The month headings do not establish the kbd input required by the client. Do not combine blend totals with their components.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
           "publisher": "NUPRC"
+        },
+        {
+          "kind": "route_check",
+          "url": "https://www.nuprc.gov.ng/oil-production-status-report/",
+          "checked_on": "2026-12-24",
+          "http_status": 404,
+          "finding": "The client route redirects to the same path without the trailing slash, which returns 404."
+        },
+        {
+          "kind": "route_check",
+          "url": "https://www.nuprc.gov.ng/reports",
+          "checked_on": "2026-12-24",
+          "http_status": 200,
+          "finding": "The reports index exists. Its list is built in the browser and the static HTML has no report links."
         }
       ],
       "supported_uses": [
@@ -98,8 +130,12 @@
         "fiscal_terms"
       ],
       "scheduler_eligible": false,
-      "readiness": "candidate",
-      "next_step": "Read the report index page and site terms; record licence, cadence, the newest report period and one report file's SHA-256."
+      "readiness": "blocked",
+      "next_step": "Find the data endpoint the /reports page loads, or ask NUPRC for one; ask NUPRC for reuse terms before keeping any file.",
+      "blocked_by": [
+        "Client index route returns HTTP 404 (24 Dec 2026).",
+        "No reuse licence; the site footer reserves all rights."
+      ]
     },
     {
       "source_id": "eiti-production",
@@ -120,15 +156,15 @@
         "observed": "FY 2023 annual report",
         "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
       },
-      "access": "public JSON API according to the client design; not verified in this run",
+      "access": "The client host data.eiti.org returned HTTP 403 on 24 Dec 2026. The documented public API is https://eiti.org/api/v2.0.",
       "rights": {
         "status": "not_established",
-        "licence": "not_established",
+        "licence": "none stated in the API documentation",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No EITI licence text has been read in this run."
+        "note": "The EITI API documentation states no licence. The EITI Open data policy recommends CC BY 4.0 to implementing countries; that is not a licence for eiti.org data."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "evidence": [
         {
           "kind": "repository_code",
@@ -170,6 +206,40 @@
           "limit": "This edition does not establish an API release schedule.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
           "publisher": "EITI"
+        },
+        {
+          "kind": "route_check",
+          "url": "https://data.eiti.org/",
+          "checked_on": "2026-12-24",
+          "http_status": 403,
+          "finding": "The host named in EITI_BASE_URL refuses the request (HTTP 403)."
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/api",
+          "retrieved_on": "2026-12-24",
+          "locator": "EITI API Documentation (Swagger 2.0 description embedded in the page)",
+          "format": "HTML",
+          "grain": "API resource index",
+          "period": "current edition on the retrieval date",
+          "establishes": "The documented API is served from eiti.org under /api/v2.0. It lists revenue, indicator_value and summary_data resources, among others. Fiscal-year coverage follows the summary data.",
+          "limit": "No /production or /payments path and no data.eiti.org host are documented. The description carries no licence or terms-of-service field. Response keys are not checked against a live response.",
+          "access": "Public page read without sign-in.",
+          "publisher": "EITI",
+          "api_index": "eiti"
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/documents/eiti-open-data-policy",
+          "retrieved_on": "2026-12-24",
+          "locator": "EITI Open data policy (2023 EITI Standard, Part 1, section 7), recommendation (f)",
+          "format": "HTML",
+          "grain": "policy text",
+          "period": "2023 EITI Standard",
+          "establishes": "The policy recommends that implementing countries release data under an open licence, preferably CC BY 4.0.",
+          "limit": "It is a recommendation to implementing countries, not a licence grant for data served by eiti.org.",
+          "access": "Public page read without sign-in.",
+          "publisher": "EITI"
         }
       ],
       "supported_uses": [
@@ -181,8 +251,13 @@
         "monthly_production"
       ],
       "scheduler_eligible": false,
-      "readiness": "candidate",
-      "next_step": "Read the EITI data portal documentation and licence; confirm or replace the route; record the newest Nigeria fiscal year held."
+      "readiness": "blocked",
+      "next_step": "Move the client to the documented /api/v2.0/indicator_value resource in a separate change, after one live response confirms its keys and units; ask data@eiti.org for reuse terms.",
+      "blocked_by": [
+        "Client host data.eiti.org returns HTTP 403 (24 Dec 2026).",
+        "The client path is not in the publisher's API index; the nearest documented resource is indicator_value or summary_data.",
+        "No licence is stated for API data."
+      ]
     },
     {
       "source_id": "eiti-payments",
@@ -203,15 +278,15 @@
         "observed": "FY 2023 annual report",
         "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
       },
-      "access": "public JSON API according to the client design; not verified in this run",
+      "access": "The client host data.eiti.org returned HTTP 403 on 24 Dec 2026. The documented public API is https://eiti.org/api/v2.0.",
       "rights": {
         "status": "not_established",
-        "licence": "not_established",
+        "licence": "none stated in the API documentation",
         "attribution": "not_established",
         "redistribution": "not_established",
-        "note": "No EITI licence text has been read in this run."
+        "note": "The EITI API documentation states no licence. The EITI Open data policy recommends CC BY 4.0 to implementing countries; that is not a licence for eiti.org data."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-24",
       "evidence": [
         {
           "kind": "repository_code",
@@ -253,6 +328,27 @@
           "limit": "This edition does not establish an API release schedule.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
           "publisher": "EITI"
+        },
+        {
+          "kind": "route_check",
+          "url": "https://data.eiti.org/",
+          "checked_on": "2026-12-24",
+          "http_status": 403,
+          "finding": "The host named in EITI_BASE_URL refuses the request (HTTP 403)."
+        },
+        {
+          "kind": "publisher_documentation",
+          "url": "https://eiti.org/api",
+          "retrieved_on": "2026-12-24",
+          "locator": "EITI API Documentation (Swagger 2.0 description embedded in the page)",
+          "format": "HTML",
+          "grain": "API resource index",
+          "period": "current edition on the retrieval date",
+          "establishes": "The documented API is served from eiti.org under /api/v2.0. It lists revenue, indicator_value and summary_data resources, among others. Fiscal-year coverage follows the summary data.",
+          "limit": "No /production or /payments path and no data.eiti.org host are documented. The description carries no licence or terms-of-service field. Response keys are not checked against a live response.",
+          "access": "Public page read without sign-in.",
+          "publisher": "EITI",
+          "api_index": "eiti"
         }
       ],
       "supported_uses": [
@@ -264,8 +360,13 @@
         "fiscal_terms"
       ],
       "scheduler_eligible": false,
-      "readiness": "candidate",
-      "next_step": "Same publisher review as eiti-production; payments are reported amounts, not contract terms."
+      "readiness": "blocked",
+      "next_step": "Move the client to the documented /api/v2.0/revenue resource in a separate change, after one live response confirms its keys and units; ask data@eiti.org for reuse terms.",
+      "blocked_by": [
+        "Client host data.eiti.org returns HTTP 403 (24 Dec 2026).",
+        "The client path is not in the publisher's API index; the nearest documented resource is revenue.",
+        "No licence is stated for API data."
+      ]
     },
     {
       "source_id": "nigeria-wells",

@@ -802,3 +802,163 @@ def test_manual_download_rejects_bad_input(inputs, case):
             root, source_id, download, retrieved, manifest_path
         )
     assert manifest_path.read_bytes() == before
+
+
+NEWER_TSB = (
+    "OccID,OccDate,Summary,AccIncTypeDisplayEng,TotalDeaths\n"
+    "A,2020-01-01,hatch failure,Sinking,1\n"
+    "B,2020-01-02,,Collision,0\n"
+    "C,2020-01-06,engine room fire,Fire,3\n"
+    "D,2020-01-07,took on water,Sinking,0\n"
+)
+
+
+def record_newer_tsb(root, manifest_path):
+    """Record a 4-row TSB export over a manifest whose counts were derived."""
+    download = root / "browser" / "MARSISdb_OCCURRENCE.csv"
+    download.parent.mkdir(exist_ok=True)
+    download.write_text(NEWER_TSB, encoding="utf-8", newline="\n")
+    return download
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["missing-dir", "row-count", "row-count-nan", "escape", "bytes", "missing-column"],
+)
+def test_manual_rerecord_drops_stale_counts_when_other_source_fails(inputs, damage):
+    """#2662 follow-up: no stale counts, readiness or exit 0 beside a new input."""
+    import shutil
+    import subprocess
+    import sys
+
+    root, manifest_path, manifest = inputs
+    manifest["readiness"] = "count-agreement-only"
+    dlp = manifest["sources"][1]
+    if damage == "missing-dir":
+        shutil.rmtree(root / "dlp_historical")
+    elif damage == "row-count":
+        dlp["row_count"] = 99
+    elif damage == "row-count-nan":
+        dlp["row_count"] = float("nan")
+    elif damage == "escape":
+        outside = root.parent / f"{root.name}-outside.csv"
+        outside.write_bytes((root / dlp["path"]).read_bytes())
+        dlp["path"] = f"../{outside.name}"
+    elif damage == "bytes":
+        (root / dlp["path"]).write_text("tampered\n", encoding="utf-8")
+    elif damage == "missing-column":
+        path = root / dlp["path"]
+        path.write_text("BARDID,Date\nC,2020-01-03\n", encoding="utf-8")
+        dlp["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        dlp["row_count"] = 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    download = record_newer_tsb(root, manifest_path)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/marine_safety/incident_inputs.py"),
+            "--raw-dir",
+            str(root),
+            "--manifest",
+            str(manifest_path),
+            "--record-manual",
+            f"canadian_tsb={download}",
+            "--retrieved-utc",
+            "2026-12-24T10:00:00Z",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    tsb = saved["sources"][0]
+    assert tsb["row_count"] == 4
+    assert tsb["sha256"] == hashlib.sha256(download.read_bytes()).hexdigest()
+    assert saved["counts"] == "NOT_EVALUATED"
+    assert saved["readiness"] == "unavailable"
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+
+
+def test_manual_rerecord_rederives_counts_from_new_bytes(inputs):
+    """Both sources verify: counts come from the new TSB file, worked by hand.
+
+    TSB A (Sinking, 1 death), B (empty), C (Fire, 3), D (Sinking, 0) plus DLP
+    C (Collision, 0), D (Capsizing, 2), E (blank): 7 input rows, 2 excluded,
+    5 analysed, 3 foundering (A, D, DLP D), 3 fatal (A, C, DLP D).
+    """
+    root, manifest_path, manifest = inputs
+    manifest["readiness"] = "count-agreement-only"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    download = record_newer_tsb(root, manifest_path)
+    fetcher = module("incident_inputs")
+    result = fetcher.record_manual_input(
+        root, "canadian_tsb", download, "2026-12-24T10:00:00Z", manifest_path
+    )
+    expected = {
+        "input_rows": 7,
+        "excluded_empty_description_rows": 2,
+        "analysed_rows": 5,
+        "foundering_rows": 3,
+        "fatal_incident_rows": 3,
+    }
+    assert result["counts"] == expected
+    assert result["readiness"] == "count-agreement-only"
+    assert all(type(value) is int for value in result["counts"].values())
+    assert fetcher.load_inputs(root, manifest_path)["counts"] == expected
+
+
+@pytest.mark.parametrize(
+    ("tsb_status", "dlp_status"), [(403, 200), (403, 403), (200, 200)]
+)
+def test_scripted_fetch_after_manual_record_keeps_provenance(
+    inputs, monkeypatch, tsb_status, dlp_status
+):
+    """#2662 follow-up: a 403 reuse keeps retrieval_method; a download drops it."""
+    root, manifest_path, manifest = inputs
+    download, expected = blocked_tsb(manifest_path, manifest)
+    fetcher = module("incident_inputs")
+    for item, definition in zip(manifest["sources"], fetcher.SOURCES):
+        item["url"] = definition["url"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    fetcher.record_manual_input(
+        root, "canadian_tsb", download, "2026-12-24T10:00:00Z", manifest_path
+    )
+    tsb_bytes = download.read_bytes()
+    dlp_bytes = (root / manifest["sources"][1]["path"]).read_bytes()
+
+    class Response:
+        def __init__(self, url):
+            self.tsb = "tsb.gc.ca" in url
+            self.status_code = tsb_status if self.tsb else dlp_status
+            self.reason = "Forbidden" if self.status_code == 403 else "OK"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                from requests import HTTPError
+
+                raise HTTPError(response=self)
+
+        def iter_content(self, chunk_size):
+            yield tsb_bytes if self.tsb else dlp_bytes
+
+    monkeypatch.setattr(fetcher, "get", lambda url, **kwargs: Response(url))
+    result = fetcher.fetch_inputs(root, manifest_path)
+    tsb, dlp = result["sources"]
+    assert tsb["status"] == "FETCHED"
+    if tsb_status == 403:
+        assert tsb["error"].startswith("HTTP 403")
+        assert tsb["download_date_utc"] == "2026-12-24T10:00:00Z"
+        assert tsb["retrieval_method"] == "manual-browser"
+    else:
+        assert "error" not in tsb
+        assert "retrieval_method" not in tsb
+    assert tsb["sha256"] == hashlib.sha256(tsb_bytes).hexdigest()
+    assert result["counts"] == expected
+    assert "retrieval_method" not in dlp
+    assert json.loads(manifest_path.read_text(encoding="utf-8")) == result

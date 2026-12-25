@@ -31,8 +31,11 @@ It compares each field with the cited observation before any edit.
 It also gives the resulting values and the signed change in million tonnes
 per year (MTPA). A missing baseline has no numeric change.
 
-The loader accepts both country names and three-letter codes so that it
-can return every row, including those without a capacity.
+The loader accepts both country names and three-letter codes, so rows
+without a capacity still load. It skips the rows whose
+`verification_status` is `unverified` and logs their IDs; pass
+`TerminalLoader(path, include_unverified=True)` to load them too. A
+status other than `verified` or `unverified` rejects the row.
 
 The review is sorted by original capacity, largest first, with missing values
 last. Both rows tied at 3.6 MTPA are included in the first 101. All 101
@@ -40,9 +43,9 @@ have direct page readings. Of those, 34 capacities agree, 15 differ and
 52 comparisons are **not established**. Vopak, for example, describes
 Altamira’s import terminal but does not confirm a floating unit.
 
-Across the list, **220 of 227** rows are verified. The review has 222 page
-readings and four indexed excerpts. Shenzhen Yingde lacks a qualifying
-source. Each date records when the page or excerpt was read. Older reports
+Across the list, **221 of 227** rows are verified. The review has 222 page
+readings and four indexed excerpts. Six rows have no qualifying source and
+stay in the CSV with their search notes; Shenzhen Yingde has no page at all. Each date records when the page or excerpt was read. Older reports
 describe conditions at publication. Excerpts, uncertain identities and regional press leads alone
 cannot verify fields or trigger edits. Source licences are **not established**.
 Only factual observations, references and original notes are recorded.

@@ -3,13 +3,15 @@
 The existing terrain catalog records NOAA NCEI Coastal Relief Model access
 endpoints. `worldenergydata.field_development.coastal_relief` discovers the
 numbered volumes from saved THREDDS catalog XML and plans small OPeNDAP ASCII
-requests. It performs no network access and writes no raster data.
+requests. Only `fetch_crm_subset` contacts NOAA, and only when called; nothing else
+performs network access or writes raster data.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-19 | Document discovery and bounded index planning for coastal data access. |
+| Fetch receipt | 2026-12-24 | Add bounded fetch of a planned subset with a SHA-256 receipt (issue #935). |
 
 ## Discovery
 
@@ -63,15 +65,38 @@ refuses a request above the required caller-supplied `max_cells` budget. The
 returned URL percent-encodes brackets for transport. An ASCII grid response
 includes coordinate maps; it is not a netCDF file.
 
+## Fetching a planned subset and recording its hash
+
+`fetch_crm_subset` executes one URL from `plan_crm_subset` and writes the body to
+a new file outside the repository. It accepts only `crm_vol*.nc.ascii?` requests
+on the catalogued OPeNDAP endpoint, refuses redirects and non-200 replies, stops
+once the caller's `max_bytes` budget is exceeded, never replaces an existing file,
+and requires the body to begin with a DAP2 ASCII `Dataset {` header.
+
+```python
+import json
+from pathlib import Path
+
+from worldenergydata.field_development.coastal_relief import fetch_crm_subset
+
+# max_bytes and timeout are caller-chosen operational budgets.
+receipt = fetch_crm_subset(url, Path("crm_vol3_subset.ascii"), max_bytes=65536, timeout=60)
+print(json.dumps(receipt.to_dict(), indent=2))
+```
+
+The receipt records the source ID, request URL, file name, byte count, SHA-256
+and UTC retrieval time. Record it next to any subset used downstream. A receipt
+proves which bytes were received, not their datum, sign or suitability.
+
 ## Limits and later work
 
 - Dimension lengths and grid order are required inputs from inspected metadata;
   the planner cannot authenticate those inputs or detect subsequent source changes.
 - Cell budgets bound selected grid values, not response bytes or server resources.
-- No geographic bounding-box conversion, remote fetch, retry or resumable cache
-  is included. Source resolution is not treated as a navigation or design tolerance.
+- No geographic bounding-box conversion, retry or resumable cache is included. Source resolution is not treated as a navigation or design tolerance.
 - Vertical datum, elevation sign, missing values and suitability remain
   `NOT_EVALUATED`. The planner does not convert elevations to positive depths.
+- No recorded NOAA subset or its hash is in the repository yet (issue #935).
 - A later reader must qualify these conventions before integrating CRM with
   `bathymetry_grid.py`, whose current netCDF reader expects different variables.
 

@@ -341,11 +341,6 @@ CATALOG_CONTRACTS = (
         ("scripts/pages_scope.py", (PAGES_CONTRACTS[1],)),
         (".github/workflows/pages.yml", PAGES_CONTRACTS),
         (
-            "config/analysis/lower_tertiary/v50_assumptions_change_log.html",
-            PAGES_CONTRACTS,
-        ),
-        ("reports/lower_tertiary/fdas_revision_comparison.md", PAGES_CONTRACTS),
-        (
             "src/worldenergydata/field_development/catalog_integration.py",
             CATALOG_CONTRACTS,
         ),

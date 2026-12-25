@@ -1,7 +1,7 @@
 """NOAA CRM volume discovery and bounded OPeNDAP request planning.
 
-No network access or raster download occurs here. Catalog XML and dimension
-lengths must be supplied from inspected source metadata; no spatial resolution,
+Only ``fetch_crm_subset`` touches the network, and only when called. Catalog
+XML and dimension lengths must be supplied from inspected source metadata; no spatial resolution,
 vertical datum, depth sign, or engineering suitability is inferred.
 
 Sources (accessed 2026-10-19):
@@ -13,13 +13,18 @@ Sources (accessed 2026-10-19):
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Callable
 from urllib.parse import quote
 from xml.parsers import expat
 
-from .terrain import load_terrain_sources
+import requests
+
+from .terrain import TerrainFetchError, load_terrain_sources
 
 # Namespace, volume naming and urlPath pattern: NOAA catalog cited above.
 _NAMESPACE = "http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0"
@@ -165,3 +170,102 @@ def plan_crm_subset(
         raise ValueError("subset exceeds max_cells")
     projection = grid_name + rows.projection() + columns.projection()
     return volume.opendap_url + ".ascii?" + quote(projection, safe=":")
+
+
+_SOURCE_ID = "noaa_ncei_coastal_relief"
+# A DAP2 ASCII response opens with the request's DDS ("Dataset {"); OPeNDAP
+# User Guide, cited above. HTML error pages and netCDF bytes do not.
+_DAP_ASCII_PREFIX = b"Dataset {"
+_CHUNK_BYTES = 64 * 1024
+
+
+@dataclass(frozen=True)
+class CrmSubsetReceipt:
+    """Where a fetched subset came from, when, and its size and SHA-256."""
+
+    url: str
+    path: Path
+    size_bytes: int
+    sha256: str
+    retrieved_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready record; keeps the file name only, not a local path."""
+        return {
+            "source_id": _SOURCE_ID,
+            "url": self.url,
+            "filename": self.path.name,
+            "size_bytes": self.size_bytes,
+            "sha256": self.sha256,
+            "retrieved_at": self.retrieved_at,
+        }
+
+
+def _check_planned_url(url: str, catalog_path: Path | None) -> None:
+    source = load_terrain_sources(catalog_path)[_SOURCE_ID]
+    if source["status"] != "verified":
+        raise ValueError("CRM terrain source is not verified")
+    prefix = source["endpoints"]["opendap_template"].split("{volume}")[0]
+    if not url.startswith(prefix):
+        raise ValueError("URL is not on the catalogued CRM OPeNDAP endpoint")
+    volume, sep, query = url[len(prefix) :].partition(".nc.ascii?")
+    if not sep or not query or not re.fullmatch(r"crm_vol[1-9][0-9]*", volume):
+        raise ValueError("URL is not a planned CRM ASCII subset request")
+
+
+def fetch_crm_subset(
+    url: str,
+    out_path: Path,
+    *,
+    max_bytes: int,
+    timeout: float,
+    session: requests.Session | None = None,
+    catalog_path: Path | None = None,
+    now: Callable[[], datetime] | None = None,
+) -> CrmSubsetReceipt:
+    """Fetch one planned ASCII subset to a new file and return its receipt.
+
+    ``url`` must come from :func:`plan_crm_subset` for the catalogued OPeNDAP
+    endpoint. ``max_bytes`` is a caller budget on the response body; the
+    transfer stops and nothing is kept once it is exceeded. Redirects and
+    non-200 replies are refused, an existing ``out_path`` is never replaced,
+    and the body must start like a DAP2 ASCII response. ``session`` is an
+    injectable ``requests.Session``-alike so tests stay offline.
+
+    The receipt records URL, UTC retrieval time, byte count and SHA-256. It
+    does not qualify datum, sign, units or engineering suitability.
+    """
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
+        raise ValueError("max_bytes must be a positive integer")
+    _check_planned_url(url, catalog_path)
+    out_path = Path(out_path)
+    if out_path.exists():
+        raise FileExistsError(f"refusing to replace {out_path.name}")
+
+    http = session or requests
+    retrieved = (now or (lambda: datetime.now(timezone.utc)))()
+    response = http.get(url, stream=True, allow_redirects=False, timeout=timeout)
+    try:
+        if response.status_code != 200:
+            raise TerrainFetchError(
+                f"CRM subset request returned HTTP {response.status_code}"
+            )
+        body = bytearray()
+        for chunk in response.iter_content(chunk_size=_CHUNK_BYTES):
+            body.extend(chunk)
+            if len(body) > max_bytes:
+                raise TerrainFetchError("CRM subset response exceeds max_bytes")
+    finally:
+        response.close()
+    if not bytes(body).startswith(_DAP_ASCII_PREFIX):
+        raise TerrainFetchError("CRM subset response is not a DAP ASCII body")
+
+    with open(out_path, "xb") as handle:
+        handle.write(body)
+    return CrmSubsetReceipt(
+        url=url,
+        path=out_path,
+        size_bytes=len(body),
+        sha256=hashlib.sha256(body).hexdigest(),
+        retrieved_at=retrieved.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )

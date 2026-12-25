@@ -115,7 +115,8 @@ def test_loader_keeps_shared_id_and_field_level_sources():
     from worldenergydata.lng_terminals.cost_comparison import PLANT_ALIASES
     from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
 
-    terminals = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
+    loader = TerminalLoader(SEED, include_unverified=True)
+    terminals = {t.terminal_id: t for t in loader.load()}
     # Alias rows repeat another row's plant, so the loader drops them.
     expected = {row["terminal_id"] for row in _rows(SEED)} - set(PLANT_ALIASES)
     assert set(terminals) == expected

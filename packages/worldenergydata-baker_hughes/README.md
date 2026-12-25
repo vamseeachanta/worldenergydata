@@ -27,6 +27,25 @@ labels (for example `Total`) are kept in order and are **not** detected, so addi
 up all rows can count rigs twice. A `complete` status covers only the checks it
 lists; it does not show that rows are unique or independent.
 
+## Workbook evidence
+
+`generate_workbook_evidence(path)` in `worldenergydata.baker_hughes.report`
+returns a JSON-ready dictionary with the file's SHA-256 digest and byte size, and
+four checks that stay `NOT_EVALUATED`: source revision, depth units, independent
+expected counts and signed QA evidence. The overall status is always
+`NOT_EVALUATED`. The path and file name are left out of the result.
+
+| Input | Accepted | Otherwise |
+| --- | --- | --- |
+| `path` | `str` or `os.PathLike` naming a readable file, of any content | Other types raise `TypeError`; a missing file, a directory or empty text raises `InputIntegrityError` (a `ValueError`) with reason `unreadable` |
+
+Table 2. Input rule for `generate_workbook_evidence`.
+
+The digest follows [FIPS 180-4 (August 2015)](https://csrc.nist.gov/pubs/fips/180-4/upd1/final).
+It identifies bytes only: the function does not read the workbook, check the
+publisher or a signature, or tie the file to a loaded DataFrame. Qualifying the
+workbook remains open in #1336.
+
 ## Distributed documentation
 
 The wheel and source archive include the

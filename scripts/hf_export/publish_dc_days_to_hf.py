@@ -41,6 +41,7 @@ if __package__ in (None, ""):
 from lower_tertiary.dc_provenance import (
     aggregate_provenance,
     carries_basis,
+    require_published_basis,
     validate_day_schema,
     validate_vintage_row,
 )
@@ -283,6 +284,9 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("intensity previews require --dry-run; publication is not enabled")
 
     tables = build_tables(intensity_denominator=args.intensity_denominator)
+    if args.intensity_denominator is None:
+        for table in tables.values():
+            require_published_basis(table.to_dict("records"))
     assert len(tables["dc_bores"]) == 253
     assert len(tables["dc_vintage_diff"]) == 253
     assert int(tables["dc_development_summary"]["dc_days_wed"].sum()) == 25404

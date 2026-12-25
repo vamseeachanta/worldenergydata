@@ -66,6 +66,10 @@ class BulkProductionClient:
     Discovery fails on absent or multiple candidates. An explicit trusted URL
     can select a reviewed release; numeric media IDs are never ordered as dates.
     The expanded archive budget defaults to ten times the download byte budget.
+    ``max_bytes`` caps each response. Optional ``max_total_bytes`` caps one
+    ``download()`` call: the workbook may read only what discovery left, a
+    spent budget starts no request, and an over-budget reply writes no file.
+    Both take a positive Python ``int``; ``None`` leaves the total unbounded.
     Elapsed transfer time is checked between reads; a blocking socket operation
     can take up to the socket timeout before the elapsed budget is checked again.
     """
@@ -76,6 +80,7 @@ class BulkProductionClient:
         timeout: float,
         max_bytes: int,
         max_uncompressed_bytes=None,
+        max_total_bytes=None,
         opener=None,
     ):
         if not math.isfinite(timeout) or timeout <= 0:
@@ -94,11 +99,28 @@ class BulkProductionClient:
             or max_uncompressed_bytes <= 0
         ):
             raise ValueError("max_uncompressed_bytes must be a positive integer")
+        if max_total_bytes is not None and (
+            isinstance(max_total_bytes, bool)
+            or not isinstance(max_total_bytes, int)
+            or max_total_bytes <= 0
+        ):
+            raise ValueError("max_total_bytes must be a positive integer or None")
+        self.max_total_bytes = max_total_bytes
         self.timeout, self.max_bytes = timeout, max_bytes
         self.max_uncompressed_bytes = max_uncompressed_bytes
         self.opener = opener or build_opener(SourceRedirectHandler()).open
 
-    def _get(self, url):
+    def _limit(self, remaining):
+        if remaining is None:
+            return self.max_bytes, "caller size budget"
+        if remaining <= 0:
+            raise ValueError("source exceeds caller total size budget")
+        if remaining < self.max_bytes:
+            return remaining, "caller total size budget"
+        return self.max_bytes, "caller size budget"
+
+    def _get(self, url, remaining=None):
+        limit, budget = self._limit(remaining)
         url = _source_url(url)
         deadline = monotonic() + self.timeout
         payload = bytearray()
@@ -110,18 +132,21 @@ class BulkProductionClient:
             while True:
                 if monotonic() >= deadline:
                     raise TimeoutError("source exceeds transfer time budget")
-                chunk = read(min(65536, self.max_bytes + 1 - len(payload)))
+                chunk = read(min(65536, limit + 1 - len(payload)))
                 if monotonic() >= deadline:
                     raise TimeoutError("source exceeds transfer time budget")
                 payload.extend(chunk)
-                if len(payload) > self.max_bytes:
-                    raise ValueError("source exceeds caller size budget")
+                if len(payload) > limit:
+                    raise ValueError(f"source exceeds {budget}")
                 if not chunk:
                     return bytes(payload)
 
     def discover(self) -> str:
+        return self._discover(self.max_total_bytes)[0]
+
+    def _discover(self, remaining):
         links = _Links()
-        payload = self._get(LISTING_URL)
+        payload = self._get(LISTING_URL, remaining)
         try:
             listing = payload.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -144,13 +169,19 @@ class BulkProductionClient:
             raise ValueError(
                 "expected one public production workbook; select a reviewed URL"
             )
-        return candidates.pop()
+        return candidates.pop(), len(payload)
 
     def download(
         self, directory: str | Path, *, url: str | None = None
     ) -> BulkDownload:
-        url = _source_url(url) if url is not None else self.discover()
-        payload = self._get(url)
+        remaining = self.max_total_bytes
+        if url is not None:
+            url = _source_url(url)
+        else:
+            url, used = self._discover(remaining)
+            if remaining is not None:
+                remaining -= used
+        payload = self._get(url, remaining)
         if not is_zipfile(BytesIO(payload)):
             raise ValueError("source is not an XLSX archive; possible maintenance page")
         with ZipFile(BytesIO(payload)) as archive:

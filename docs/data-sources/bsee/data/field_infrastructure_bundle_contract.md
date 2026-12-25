@@ -87,3 +87,11 @@ complex ID, is listed as unresolved. Such a link is `inferred` evidence: it does
 not establish ownership, flow direction or a connection to a particular well. The
 scanned pipeline-map index publishes no endpoint names, so its rows are never
 placed under a structure.
+
+Each structure carries a schematic symbol for its `structure_type` family.
+The families group BSEE's published Structure Type Code values
+([Field Values for Platform Structures](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=platformStructuresFields)):
+fixed (`CAIS`, `CT`, `FIXED`, `WP`), floating (`FPSO`, `MOPU`, `MTLP`, `SEMI`,
+`SPAR`, `TLP`) and subsea (`SSANC`, `SSMNF`, `SSTMP`, `UCOMP`). Any other value,
+including a missing type, gets the "unmapped" symbol. The symbols carry no
+dimensions or design particulars.
