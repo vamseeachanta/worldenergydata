@@ -3,8 +3,11 @@
 import csv
 import importlib.util
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from worldenergydata.vessel_fleet.dedup.deduplicator import _merge_records
@@ -158,3 +161,105 @@ def test_dropped_named_rigs_matches_normalised_names(tmp_path):
 
     assert dropped == ["West Capella"]
     assert fuse.dropped_named_rigs(tmp_path / "absent.csv", []) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        float("nan"),
+        np.float64("nan"),
+        None,
+        pd.NA,
+        np.int32(7),
+        True,
+        np.bool_(True),
+        1 + 2j,
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+    ],
+)
+def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
+    # #407: hull enrichment turns a missing VESSEL_NAME into NaN; the guard
+    # must not crash, and a non-text value never counts as a kept rig.
+    fuse = load_script("fuse_and_deduplicate")
+    path = _write_curated(tmp_path, ["Kept Rig", "Lost Rig"])
+    records = [
+        {"VESSEL_NAME": value, "RIG_NAME": "Kept Rig"},
+        {"VESSEL_NAME": value, "RIG_NAME": value},
+    ]
+
+    assert fuse.dropped_named_rigs(path, records) == ["Lost Rig"]
+
+
+def test_fuse_guard_reads_rows_without_vessel_name(tmp_path, monkeypatch):
+    # A raw row with only RIG_NAME (as in raw/bsee_war) reaches the guard as NaN.
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    ParquetStore(tmp_path / "raw/bsee_war").save(
+        [{"RIG_NAME": "War Rig", "VESSEL_CATEGORY": "drilling_rig"}], "war.parquet"
+    )
+    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    before = path.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 1
+    assert path.read_bytes() == before
+
+
+_HULL_COLUMNS = (
+    "HULL_NAME RIG_TYPE IMO_NUMBER IMO_SOURCE_URL OWNER RIG_STATUS STATUS_DATE"
+    " OWNER_BASIS SOURCE_URL SOURCE_LOCATOR ACCESS_DATE NOTES"
+).split()
+_LINK_COLUMNS = (
+    "RIG_NAME HULL_NAME LINK_BASIS SOURCE_URL ACCESS_DATE REASON_UNRESOLVED"
+).split()
+
+
+def _write_hull_tables(tmp_path, hulls, links=()):
+    curated = tmp_path / "curated"
+    curated.mkdir(parents=True, exist_ok=True)
+    url = "https://example.org/fleet"
+    with (curated / "rig_hulls.csv").open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(_HULL_COLUMNS)
+        for name in hulls:
+            writer.writerow(
+                [
+                    name,
+                    "jack_up",
+                    "",
+                    "",
+                    "Owner Co",
+                    "active_fleet",
+                    "",
+                    "fleet_page",
+                    url,
+                    "",
+                    "2026-12-18",
+                    "",
+                ]
+            )
+    with (curated / "rig_name_links.csv").open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(_LINK_COLUMNS)
+        for name, hull in links:
+            writer.writerow([name, hull, "same_hull", url, "2026-12-18", ""])
+
+
+def test_fuse_keeps_rigs_listed_only_in_hull_table(tmp_path, monkeypatch):
+    # #407: rows added from curated/rig_hulls.csv have no raw/ source; a
+    # rebuild must add them again instead of refusing (or dropping) them.
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    _write_hull_tables(tmp_path, ["Rig", "Hull Only Rig"])
+    _write_curated(tmp_path, ["Rig", "Hull Only Rig"])
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 0
+
+    rows = ParquetStore(tmp_path / "curated").load("drilling_rigs.parquet")
+    by_name = {row.get("RIG_NAME") or row["VESSEL_NAME"]: row for row in rows}
+    assert set(by_name) == {"Rig", "Hull Only Rig"}
+    assert by_name["Hull Only Rig"]["DATA_SOURCE"] == "rig_hulls"
+    assert by_name["Hull Only Rig"]["OWNER"] == "Owner Co"
+    assert by_name["Rig"]["HULL_NAME"] == "Rig"

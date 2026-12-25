@@ -23,6 +23,8 @@ are empty.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-11-16 | Define the configured-gate summary verdict to distinguish screening from engineering qualification. |
+| 2 | 2026-12-24 | Record the multi-state expansion decision for each surveyed state. |
+| 3 | 2026-12-24 | Add the gas-well / oil-well class and the field gas-well share to give the ranking its gas character. |
 
 Table 1. Changes to the report definition.
 
@@ -59,7 +61,24 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
 5. **Field ranking** (>=5 wells) plus a **validation gate**: the run fails
    unless Hugoton and Panoma appear in the top 10 classified severely
    under-pressured.
-6. **Participation gate**: Texas and Oklahoma must be loaded and screened.
+6. **Gas character**: each observation gets `fluid_class` (`gas_well`,
+   `oil_well` or `NOT_EVALUATED`). The split follows
+   [16 Tex. Admin. Code §3.79](https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-3-79),
+   items (11)(B) and (18): one barrel or more of oil per 100,000 cubic feet
+   of gas is an oil well; a higher gas-oil ratio is a gas well. The test
+   rates `gas_mcf_per_day` and `oil_bbl_per_day` decide it (Oklahoma
+   carries both). Kansas is tagged `gas_well` from the config because the
+   KCC gas proration program tests gas wells (inference; the file has no oil
+   rate). Rates that are not finite, non-negative real numbers, missing rate
+   columns, and tests with neither gas nor oil give `NOT_EVALUATED`. The
+   field ranking adds `fluid_evaluated_wells` and `gas_well_share` (gas
+   wells over evaluated wells; null when none is evaluated), and
+   `screen_summary.json` adds `fluid_class_counts`. The Texas gas-well
+   limit is a regulatory class, not a fluid-phase test: a gas-condensate
+   well with a ratio at or below 100,000 scf/bbl counts as `oil_well`, so
+   `gas_well` is the conservative reading of gas character. These columns are defined
+   here; the run of 2026-07-03 below predates them and has no values yet.
+7. **Participation gate**: Texas and Oklahoma must be loaded and screened.
    Colorado is loaded and warning-tracked, but is not gate-required until a
    real pressure-bearing source is available.
 
@@ -160,6 +179,37 @@ Notable beyond the analogs:
   gradient 0.1361 psi/ft.
 - Two Texas wells classify normal after the gas-column correction:
   `CARTHAGE (HAYNESVILLE SHALE)` and `HAWKVILLE (AUSTIN CHALK)`.
+
+## Multi-state expansion decision
+
+Each state surveyed in [#711](https://github.com/vamseeachanta/worldenergydata/issues/711)
+has one decision below. The evidence for every row is in
+[`source-catalog.md`](source-catalog.md) (survey of 2026-07-02, with the
+Colorado follow-on lanes added later). "Screen input" means the state has an
+entry in `config/underpressured_screen.yml`. "Gate" names the gate that
+requires it: `validation` (the Hugoton/Panoma analog check), `participation`
+(`required_states`), or `none`. A test keeps both columns in step with the
+config.
+
+| State | Source | Screen input | Gate | Decision | Next lane |
+| --- | --- | --- | --- | --- | --- |
+| KS | KGS gas proration pressures (bulk CSV, frozen 2013) | yes | validation | Keep as the analog anchor; depleted-era, not virgin BHP | KGS DST values, scraped per well |
+| TX | RRC completion packets (wellhead pressure) | yes | participation | Keep as screening-only | Historical Panhandle pressure archive |
+| OK | OCC Form 1002A completions extract, 2010 to present | yes | participation | Keep as screening-only | Pre-2010 legacy workbook; imaged Form 1016 back-pressure tests |
+| CO | ECMC production reports | yes | none | Load and track the warning; out of gating while the bulk pressure columns are empty | Form 5A / FacilityDetail rows ([#751](https://github.com/vamseeachanta/worldenergydata/issues/751)) stay candidate-only until promoted |
+| NM | OCD nightly FTP export | no | none | Defer: pressure is absent from the bulk export | OCR of imaged C-105 / C-122 forms |
+| LA | SONRIS DSS Well set (WELL_TESTS table) | no | none | Defer: the only sanctioned bulk path is a paid extract | Owner purchase decision |
+| WY | WOGCC | no | none | No-go now: Form 10 tests and DSTs are imaged | Document extraction |
+| ND | NDIC | no | none | No-go now: pressures are in scanned well files behind a subscription | Document extraction |
+| UT | OGM | no | none | No-go now: Form 8 completions are imaged | Document extraction |
+| MT | BOGC | no | none | No-go now: completion export fields unverified, likely imaged | Verify the export fields |
+| PA | DEP | no | none | No-go now: no bulk pressure path | None |
+
+Table 2. Multi-state expansion decision.
+
+Thus three states are screened (KS, TX and OK), Colorado is loaded but adds no
+wells, and the other seven need form or PDF parsing, a paid extract or a
+further source check before they can join.
 
 ## Caveats
 

@@ -186,6 +186,42 @@ def test_pinned_derivations(by_id):
     )
 
 
+def test_culzean_notes_state_the_condensate_line_and_export_only_basis(by_id):
+    # The cited article gives a 22-inch, 52 km export line and a 3.6 km
+    # condensate pipe-in-pipe (#2658); the note must not call the length absent.
+    row = by_id["inst-culzean-subsea7-2015"]
+    assert "not stated" not in row["NOTES"]
+    assert "3.6 km pipe-in-pipe" in row["NOTES"]
+    assert "3.6 km" in row["SCOPE_NOTE"]
+    assert "export line only" in row["NOTES"]
+    # Export-only basis kept: 150 / 52, with the both-lines figure stated.
+    assert row["RATE_LOW"] == f"{150 / 52:.2f}" == "2.88"
+    assert f"150 / 55.6 = {150 / 55.6:.2f}" in row["NOTES"]
+
+
+SUBSEA7_ZINIA_RELEASE = (
+    "https://www.subsea7.com/en/media/company-news/2018/"
+    "subsea-7-awarded-contract-offshore-angola.html"
+)
+
+
+def test_zinia_range_is_the_subsea7_substantial_band(by_id):
+    """#2656: USD 150-300 MM is Subsea7's own band (footnote 1), not NS Energy's."""
+    row = by_id["inst-zinia2-subsea7-2018"]
+    assert row["DERIVATION"].startswith("RATE_LOW = 150 / 36; RATE_HIGH = 300 / 36")
+    assert "Subsea7 'substantial' band" in row["DERIVATION"]
+    assert row["PAGE_REFERENCE"] == "Subsea7 release footnote (1)"
+    assert row["QUOTED_TEXT"] == (
+        "Subsea 7 defines a substantial contract as being between "
+        "USD 150 million and USD 300 million."
+    )
+    assert SUBSEA7_ZINIA_RELEASE in row["NOTES"]
+    assert "publisher's" not in row["NOTES"] + row["DERIVATION"]
+    # A company band, like the Barossa Subsea7 'large' row.
+    assert row["CONFIDENCE"] == by_id["inst-barossa-subsea7-2020"]["CONFIDENCE"]
+    assert (row["RATE_LOW"], row["RATE_HIGH"]) == ("4.17", "8.33")
+
+
 def test_every_derivation_reproduces_its_rate(rows):
     """Evaluate each formula's arithmetic and compare it with the stored rate."""
     for row in rows:

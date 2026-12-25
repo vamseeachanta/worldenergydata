@@ -32,6 +32,7 @@ from lower_tertiary.dc_provenance import (
     carries_basis,
     html_labels,
     provenance,
+    require_published_basis,
     validate_day_schema,
     validate_vintage_row,
 )
@@ -785,6 +786,12 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("intensity previews require an output other than the default page")
     payload = load_payload(intensity_denominator=args.intensity_denominator)
     output = args.output if args.output is not None else OUT_HTML
+    if args.intensity_denominator is None:
+        with VINTAGE_CSV.open(encoding="utf-8") as fh:
+            vintage_rows = list(csv.DictReader(fh))
+        require_published_basis(
+            payload["bores"] + payload["fields"] + payload["blocks"] + vintage_rows
+        )
     output.write_text(build_html(payload), encoding="utf-8")
     print(
         f"wrote {output} — {len(payload['fields'])} fields / "
