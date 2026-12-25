@@ -210,8 +210,8 @@ git commit -m "chore: configure Git LFS for large data files"
 ### Code References
 - **Engine:** `src/worldenergydata/engine.py`
 - **BSEE Analysis:** `src/worldenergydata/modules/bsee/analysis/`
-- **Financial Analysis:** `src/worldenergydata/modules/bsee/analysis/financial/`
-- **Data Loaders:** `src/worldenergydata/modules/bsee/analysis/financial/data_loader.py`
+- **Financial Analysis:** `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/`
+- **Data Loaders:** `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/data_loader.py`
 
 ---
 

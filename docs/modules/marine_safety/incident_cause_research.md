@@ -184,7 +184,7 @@ This research analyzed marine safety incident data from multiple sources to iden
 
 ### 3.1 IncidentCause Model
 
-**Current Implementation** (`src/worldenergydata/modules/marine_safety/database/models.py`):
+**Current Implementation** (`packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/database/models.py`):
 
 ```python
 class IncidentCause(Base):
@@ -205,7 +205,7 @@ class IncidentCause(Base):
 
 ### 3.2 Current CauseCategory Enum
 
-**Existing Categories** (`src/worldenergydata/modules/marine_safety/constants.py`):
+**Existing Categories** (`packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/constants.py`):
 
 ```python
 class CauseCategory(str, Enum):
@@ -537,8 +537,8 @@ class CauseCategory(str, Enum):
    - Coverage: International marine casualties
 
 ### Code References
-1. Database Models: `src/worldenergydata/modules/marine_safety/database/models.py`
-2. Constants: `src/worldenergydata/modules/marine_safety/constants.py`
+1. Database Models: `packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/database/models.py`
+2. Constants: `packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/constants.py`
 
 ### Standards Referenced
 - IMO SOLAS (Safety of Life at Sea)
