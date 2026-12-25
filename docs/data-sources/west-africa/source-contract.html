@@ -25,7 +25,12 @@
 <p>The reviewed reports support comparisons by terminal, company and country. None supplies the monthly field
 production needed for FDAS. Keep scheduled collection and field economics disabled until the source, unit and
 reuse checks below pass.</p>
-<p>Reviewed 22 December 2026 for #919. See the <a href="source-contract.json">machine-readable register</a>.</p>
+<p>Reviewed 22 December 2026 for #919; publisher hosts checked 24 December 2026. See the <a href="source-contract.json">machine-readable register</a>.</p>
+<p class="warn">All three client routes are blocked. The NUPRC index route returns HTTP 404, and the <a href="https://www.nuprc.gov.ng/reports">reports page</a>
+builds its list in the browser. Its footer reserves all rights. The host <code>data.eiti.org</code> returns HTTP 403. The
+<a href="https://eiti.org/api">EITI API documentation</a> lists <code>/api/v2.0</code> resources on <code>eiti.org</code> (revenue, indicator_value, summary_data and others), with no
+<code>/production</code> or <code>/payments</code> path and no licence. The <a href="https://eiti.org/documents/eiti-open-data-policy">EITI Open data policy</a>
+recommends that implementing countries use CC BY 4.0. That is a recommendation, not a licence for eiti.org data.</p>
 <h2>Publications checked</h2>
 <p>These examples were publicly readable without sign-in on the review date. Each link identifies a particular
 edition. The <a href="https://eiti.org/documents/nigeria-2023-eiti-report-oil-gas">EITI publication record</a>
@@ -52,15 +57,15 @@ endpoint or its response format. A gap here means there is no configured feed fo
 <table>
 <thead><tr><th>Source ID</th><th>Publisher</th><th>Route status</th><th>Data and native grain</th><th>Units</th><th>Cadence and lag</th><th>Rights</th><th>Readiness</th></tr></thead>
 <tbody>
-<tr><td><code>nuprc-production-status-report</code></td><td>NUPRC</td><td>candidate: <code>https://www.nuprc.gov.ng/oil-production-status-report/</code></td>
+<tr><td><code>nuprc-production-status-report</code></td><td>NUPRC</td><td>blocked: <code>https://www.nuprc.gov.ng/oil-production-status-report/</code></td>
 <td>Production status reports, PDF per the client. One value per crude blend or export stream per month; a blend aggregates several fields.</td>
-<td>kbd, only where the value column is labelled kbd (parser contract)</td><td>Publisher cadence not established; the repository assumes monthly</td><td>not established</td><td>candidate</td></tr>
-<tr><td><code>eiti-production</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/production</code></td>
+<td>kbd, only where the value column is labelled kbd (parser contract)</td><td>Publisher cadence not established; the repository assumes monthly</td><td>none stated</td><td>blocked</td></tr>
+<tr><td><code>eiti-production</code></td><td>EITI</td><td>blocked: <code>https://data.eiti.org/api/v1/production</code></td>
 <td>Reported production by country, year and company (JSON per the client)</td>
-<td>bbl per year from the <code>volume_bbl</code> key; live key and unit not established</td><td>Annual coverage in the example above. No verified API cadence</td><td>not established</td><td>candidate</td></tr>
-<tr><td><code>eiti-payments</code></td><td>EITI</td><td>candidate: <code>https://data.eiti.org/api/v1/payments</code></td>
+<td>bbl per year from the <code>volume_bbl</code> key; live key and unit not established</td><td>Annual coverage in the example above. No verified API cadence</td><td>none stated</td><td>blocked</td></tr>
+<tr><td><code>eiti-payments</code></td><td>EITI</td><td>blocked: <code>https://data.eiti.org/api/v1/payments</code></td>
 <td>Company payments to government by payment type and year</td>
-<td>USD from the <code>amount_usd</code> key; live key and currency basis not established</td><td>As eiti-production</td><td>not established</td><td>candidate</td></tr>
+<td>USD from the <code>amount_usd</code> key; live key and currency basis not established</td><td>As eiti-production</td><td>none stated</td><td>blocked</td></tr>
 <tr><td><code>nigeria-wells</code></td><td>-</td><td>none</td><td>Well headers, spud and completion dates</td><td>-</td><td>-</td><td>-</td><td>gap (see #783)</td></tr>
 <tr><td><code>nigeria-reserves</code></td><td>-</td><td>none</td><td>Field reserves</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
 <tr><td><code>nigeria-licensing</code></td><td>-</td><td>none</td><td>Oil mining leases, prospecting licences, block boundaries</td><td>-</td><td>-</td><td>-</td><td>gap</td></tr>
@@ -68,7 +73,7 @@ endpoint or its response format. A gap here means there is no configured feed fo
 </tbody>
 </table>
 </div>
-<p class="caption">Table 1. Nigeria source families. "Candidate" means the route is taken from the client code and is not
+<p class="caption">Table 1. Nigeria source families. "Blocked" means the client route failed or is not in the publisher's API index (24 December 2026). "Candidate" means the route is taken from the client code and is not
 confirmed by publisher documentation; "-" means no client route is identified, so the attribute does not apply.</p>
 
 <h2>2. Rules the register enforces</h2>
@@ -77,6 +82,7 @@ confirmed by publisher documentation; "-" means no client route is identified, s
 <li>Rights are recorded as established only with a cited publisher document; a route is confirmed the same way.</li>
 <li>A blend, terminal, country or company record is never labelled field production or field economics.</li>
 <li>A route in the register must be one the existing clients already request; the test fails on drift.</li>
+<li>Every candidate route records a dated route check. A non-2xx check, or a path missing from the publisher's API index, makes the row <code>blocked</code> with a named <code>blocked_by</code> reason.</li>
 <li>Unknowns are written <code>not_established</code>, never left blank.</li>
 </ul>
 

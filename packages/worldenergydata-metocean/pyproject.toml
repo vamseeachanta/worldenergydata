@@ -48,6 +48,11 @@ dependencies = [
 # Marine migration documentation recommends the supported Toolbox:
 # https://help.marine.copernicus.eu/en/articles/8612591
 copernicus = ["cdsapi>=0.7.7", "copernicusmarine"]
+# metocean-api (MET Norway) is LGPL-2.1-or-later and needs Python >= 3.11,
+# so it stays optional. Only NORA3 and NorKyst800 are used, through
+# worldenergydata.metocean.clients.metocean_api_adapter (#1315).
+# https://pypi.org/project/metocean-api/1.1.14/ (accessed 2026-12-24)
+metocean-api = ["metocean-api>=1.1.14,<1.2; python_version >= '3.11'"]
 
 [project.urls]
 "Homepage" = "https://github.com/vamseeachanta/worldenergydata"

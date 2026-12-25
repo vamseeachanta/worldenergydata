@@ -248,3 +248,67 @@ def test_field_chain_links_to_existing_fdas_contract(register):
     page = PAGE.read_text(encoding="utf-8")
     assert integration["production_contract"] in page
     assert "to_fdas_production" in page
+
+
+def _route_checks(row: dict) -> list[dict]:
+    return [e for e in row["evidence"] if e["kind"] == "route_check"]
+
+
+def test_every_candidate_route_carries_a_dated_route_check(sources):
+    """A route taken from client code must say what the publisher host returned."""
+    for row in sources:
+        if row["url_status"] != "candidate":
+            continue
+        checks = _route_checks(row)
+        assert checks, f"{row['source_id']}: no route_check"
+        for check in checks:
+            assert check["url"].startswith("https://"), row["source_id"]
+            # bool is an int subclass; a status code must be a plain int.
+            status = check["http_status"]
+            assert type(status) is int and 100 <= status <= 599, row["source_id"]
+            date.fromisoformat(check["checked_on"])
+            assert check["finding"].strip(), row["source_id"]
+
+
+def _blocking_reasons(row: dict, indexes: dict) -> list[str]:
+    reasons = []
+    for check in _route_checks(row):
+        applies = row["url"].startswith(check["url"].rstrip("/"))
+        if applies and not 200 <= check["http_status"] <= 299:
+            reasons.append(f"HTTP {check['http_status']}")
+    path = re.sub(r"^https://[^/]+", "", row["url"])
+    for e in row["evidence"]:
+        if "api_index" in e and path not in indexes[e["api_index"]]["documented_paths"]:
+            reasons.append("route absent from the publisher's API index")
+    return reasons
+
+
+def test_a_failed_or_undocumented_route_blocks_the_row(register, sources):
+    blocked = {}
+    for row in sources:
+        reasons = _blocking_reasons(row, register["publisher_api_index"])
+        if not reasons:
+            continue
+        blocked[row["source_id"]] = reasons
+        assert row["url_status"] != "confirmed", row["source_id"]
+        assert row["readiness"] == "blocked", row["source_id"]
+        assert row["scheduler_eligible"] is False, row["source_id"]
+        assert row["blocked_by"] and all(
+            isinstance(b, str) and b.strip() for b in row["blocked_by"]
+        ), row["source_id"]
+    # Checked on 24 Dec 2026: the NUPRC client route returned 404 and the
+    # publisher's API index (eiti.org/api, v2.0) lists neither EITI client path.
+    assert set(blocked) == {
+        "nuprc-production-status-report",
+        "eiti-production",
+        "eiti-payments",
+    }
+    assert "HTTP 404" in blocked["nuprc-production-status-report"]
+    for sid in ("eiti-production", "eiti-payments"):
+        assert "route absent from the publisher's API index" in blocked[sid]
+
+
+def test_a_blocked_row_names_what_blocks_it(sources):
+    for row in sources:
+        if row["readiness"] == "blocked":
+            assert isinstance(row.get("blocked_by"), list) and row["blocked_by"]

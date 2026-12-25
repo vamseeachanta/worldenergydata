@@ -72,6 +72,27 @@
 | `(blank)` |  | 0 | 1 | 1 |
 | `ST` | Borehole Side Tracked | 0 | 1 | 1 |
 
+## Wave climate by month (DATA, NDBC)
+
+Mean over stations 42001, 42002, 42003, 42040 of each buoy's monthly significant-wave-height percentiles (`data/modules/metocean/first_set_percentiles.csv`; NOAA NDBC historical standard meteorological archives (https://www.ndbc.noaa.gov/historical_data.shtml), GoM buoys; public domain.)
+
+| Month | Hs p50 (m) | Hs p90 (m) | Stations |
+|---|---:|---:|---:|
+| Jan | 1.26 | 2.43 | 4 |
+| Feb | 1.22 | 2.27 | 4 |
+| Mar | 1.17 | 2.29 | 4 |
+| Apr | 1.09 | 2.01 | 4 |
+| May | 0.89 | 1.61 | 4 |
+| Jun | 0.71 | 1.39 | 4 |
+| Jul | 0.54 | 1.04 | 4 |
+| Aug | 0.52 | 1.13 | 4 |
+| Sep | 0.70 | 1.67 | 4 |
+| Oct | 1.06 | 2.19 | 4 |
+| Nov | 1.19 | 2.29 | 4 |
+| Dec | 1.22 | 2.38 | 4 |
+
+Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season.
+
 ## Lower-risk operating windows (read-through)
 
 - The Atlantic hurricane season (Jun 1 - Nov 30; source: NOAA National Hurricane Center — official Atlantic hurricane season (Jun 1-Nov 30) and climatological peak (mid-Aug to mid-Oct). Public knowledge.) concentrates storm-evacuation, weather-deferral, and crew-fatigue overlap risk in Jun–Nov, peaking Aug - Oct.
@@ -88,7 +109,7 @@
 
 - **No HSE incident data** locally (0-byte db stub; no raw INCINV) — the incident-rate-by-season half of #427's scope is deferred to when INCINV lands.
 
-- **No metocean current/wave overlay** included; that requires the #403 metocean datasets, out of scope for this local-only pass.
+- **No current overlay**: the retained NDBC set holds waves only. Monthly p50/p90 Hs describe typical seas, not hurricane extremes; calm summer months still carry the storm risk above.
 
 ## Cross-links
 
@@ -105,4 +126,4 @@ PYTHONPATH=src python3 reports/gtm/seasonal_intervention_risk_windows.py
 ```
 Deterministic: emits the `.json` sidecar (all figures), this `.md`, and the `.html`. Every number above is in the JSON.
 
-*Generated 2026-07-29T13:47:20Z · data as of 2026-07-05 · aggregate-only.*
+*Generated 2026-12-24T22:53:38Z · data as of 2026-07-05 · aggregate-only.*

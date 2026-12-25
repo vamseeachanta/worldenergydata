@@ -27,6 +27,9 @@ from ..processors.normalizer import Normalizer
 
 logger = logging.getLogger(__name__)
 
+# Seed rows record whether their source states the figures (#2345).
+VERIFICATION_STATUSES = frozenset({"verified", "unverified"})
+
 
 class TerminalLoader:
     """Loads LNG terminal data from CSV or Parquet files.
@@ -37,19 +40,34 @@ class TerminalLoader:
     Attributes:
         file_path: Path to the data file (CSV or Parquet).
         source_name: Name of the data source for citation tracking.
+        include_unverified: Whether seed rows marked ``unverified`` load.
     """
 
     def __init__(
         self,
         file_path: str | Path,
         source_name: str = "curated_seed_dataset",
+        include_unverified: bool = False,
     ) -> None:
         """Initialize the terminal loader.
 
         Args:
             file_path: Path to CSV or Parquet file containing terminal data.
             source_name: Source name for citation tracking.
+            include_unverified: Load rows whose ``verification_status`` is
+                ``unverified`` (no checkable source, #2345). Only the Python
+                values True and False are accepted. Default False: such rows
+                are skipped and their IDs logged.
+
+        Raises:
+            TypeError: If *include_unverified* is not True or False.
         """
+        if type(include_unverified) is not bool:
+            raise TypeError(
+                "include_unverified must be True or False, "
+                f"got {include_unverified!r}"
+            )
+        self.include_unverified = include_unverified
         self.file_path = Path(file_path)
         self.source_name = source_name
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
@@ -85,9 +103,13 @@ class TerminalLoader:
         # Convert DataFrame rows to LNGTerminal instances
         terminals = []
         failed_count = 0
+        skipped: list[str] = []
 
         for idx, row in df.iterrows():
             try:
+                if not self._keep_row(row):
+                    skipped.append(str(row.get("terminal_id", idx)))
+                    continue
                 terminal = self._row_to_terminal(row)
                 terminals.append(terminal)
             except (ValidationError, ValueError) as exc:
@@ -105,8 +127,36 @@ class TerminalLoader:
             len(df),
             failed_count,
         )
+        if skipped:
+            self.logger.warning(
+                "Skipped %d seed rows with no checkable source (unverified): %s",
+                len(skipped),
+                ", ".join(skipped),
+            )
 
         return self._drop_alias_rows(terminals)
+
+    def _keep_row(self, row: pd.Series) -> bool:
+        """Whether *row* loads under its ``verification_status``.
+
+        A file without the column loads every row. Otherwise the cell, read
+        without case or surrounding spaces, must be ``verified`` or
+        ``unverified``; ``unverified`` rows load only with
+        ``include_unverified``.
+
+        Raises:
+            ValueError: If the cell is missing or holds other text.
+        """
+        if "verification_status" not in row.index:
+            return True
+        raw = row["verification_status"]
+        status = raw.strip().lower() if isinstance(raw, str) else None
+        if status not in VERIFICATION_STATUSES:
+            raise ValueError(
+                f"verification_status must be one of {sorted(VERIFICATION_STATUSES)}, "
+                f"got {raw!r}"
+            )
+        return status == "verified" or self.include_unverified
 
     def _drop_alias_rows(self, terminals: list[LNGTerminal]) -> list[LNGTerminal]:
         """Drop parsed terminals that repeat a plant another terminal carries.

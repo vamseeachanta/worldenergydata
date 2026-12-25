@@ -331,3 +331,41 @@ def test_equal_mixed_scalar_duplicates_count_once(
         "median": expected,
         "q3": expected,
     }
+
+
+# np.timedelta64 subclasses np.signedinteger (so numbers.Integral and Real), but
+# a duration or date cell is not a count, a year or a number of days.
+_TIME_SCALARS = [
+    np.timedelta64(2, "ns"),
+    np.timedelta64(2),
+    np.timedelta64(2, "D"),
+    np.timedelta64("NaT"),
+    np.datetime64("2020-01-01"),
+    np.datetime64("NaT"),
+]
+
+
+@pytest.mark.parametrize("value", _TIME_SCALARS, ids=repr)
+@pytest.mark.parametrize(
+    "field", ["year", "min_cell_size", "year_floor", "calendar_days", "rig_days"]
+)
+def test_numpy_time_scalars_are_refused(field, value):
+    with pytest.raises(ValueError, match=field):
+        if field == "min_cell_size":
+            annual_duration_summary([row()], value)
+        elif field == "year_floor":
+            annual_duration_summary([row()], 1, year_floor=value)
+        else:
+            annual_duration_summary([row(**{field: value})], 1)
+
+
+def test_numpy_integers_stay_accepted():
+    result = annual_duration_summary(
+        [row(year=np.int64(2020), calendar_days=np.int32(2), rig_days=np.uint8(1))],
+        np.int16(1),
+        year_floor=np.int64(1990),
+    )
+    cell = result["cells"][0]
+    assert cell["year"] == 2020 and type(cell["year"]) is int
+    assert cell["calendar_days"]["median"] == 2.0
+    assert cell["rig_days"]["median"] == 1.0
