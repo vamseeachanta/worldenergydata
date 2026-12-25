@@ -100,6 +100,22 @@ def test_mid_year_npv_and_irr():
     assert internal_rate_of_return([-100, 50]) is None
 
 
+@pytest.mark.parametrize(
+    "cash_flow",
+    [[], [0, 0], [0.0, -0.0], np.zeros(3, dtype=np.int32), np.array([], dtype=float)],
+    ids=["empty", "zeros", "signed-zeros", "int32-zeros", "empty-array"],
+)
+def test_irr_is_undefined_for_an_empty_or_all_zero_stream(cash_flow):
+    # NPV is 0 at every rate, so no rate is the IRR (#2757); brentq gave 0.0.
+    assert internal_rate_of_return(cash_flow) is None
+
+
+def test_irr_still_returns_a_root_that_lies_on_the_low_bound():
+    # -100 + 100 is 0 at rate 0, the low end of the search: a real root.
+    assert internal_rate_of_return([-100, 100]) == 0.0
+    assert internal_rate_of_return(np.array([0, -100, 100], dtype=np.int32)) == 0.0
+
+
 def test_economic_life_uses_last_positive_year():
     assert economic_life([10, 4, 10, 4], [5, 5, 5, 5]) == 3
     assert economic_life([1, 1], [5, 5]) == 0
