@@ -282,3 +282,34 @@ def test_ratio_overflow_is_unknown_and_json_remains_finite():
     assert result["filtered_to_reference_ratio"] is None
     assert "ratio_overflow" in result["reasons"]
     json.dumps(result, allow_nan=False)
+
+
+def test_committed_field_report_matches_committed_inputs(tmp_path):
+    """The committed #973 report is regenerated from the committed inputs."""
+    committed = ROOT / "reports/lower_tertiary/lt_field_eur_audit.json"
+    output = tmp_path / "audit.json"
+    assert (
+        audit.main(
+            [
+                "--benchmark",
+                str(
+                    ROOT
+                    / "reports/lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
+                ),
+                "--reserves",
+                str(ROOT / "config/lt_field_reserves.yml"),
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    assert committed.read_text(encoding="utf-8") == output.read_text(encoding="utf-8")
+    fields = json.loads(committed.read_text(encoding="utf-8"))["fields"]
+    # Hand check from the CSV: Anchor wells 572.635 + 425.85 = 998.485 MMbbl;
+    # the third well has no EUR, so it stays unknown rather than zero.
+    assert fields["anchor"]["raw_decline_eur_mmbbl"] == round(572.635 + 425.85, 1)
+    assert fields["anchor"]["unknown_eur_wells"] == 1
+    assert fields["anchor"]["filtered_decline_eur_mmbbl"] is None
+    assert all(f["trust_verdict"] == "NOT_EVALUATED" for f in fields.values())
+    assert not any(f["full_cycle_eligible"] for f in fields.values())
