@@ -52,6 +52,12 @@ def test_imo_check_digit():
     assert not rig_hulls.imo_is_valid("9618916")
     assert not rig_hulls.imo_is_valid("961891")
     assert not rig_hulls.imo_is_valid(None)
+    # Sum 0 gives check digit 0, and 0*7 + 9*6 + 0*5 + 7*4 + 4*3 + 7*2 = 108
+    # gives 8: both pass the check digit, neither is an allocated number.
+    assert not rig_hulls.imo_is_valid("0000000")
+    assert not rig_hulls.imo_is_valid("0907478")
+    # Fullwidth digits of 9618915.
+    assert not rig_hulls.imo_is_valid("\uff19\uff16\uff11\uff18\uff19\uff11\uff15")
 
 
 def test_every_rig_since_2015_has_an_owner_or_a_reason(rigs, links):
