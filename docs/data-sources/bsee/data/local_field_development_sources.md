@@ -64,9 +64,9 @@ Use `deepqual/mv_deep_water_field_leases.bin` as the anchor:
 
 Code references:
 
-- `src/worldenergydata/bsee/pipeline/field_query.py`
-- `src/worldenergydata/bsee/data/refresh/url_registry.py`
-- `src/worldenergydata/bsee/data/field_names.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/pipeline/field_query.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/url_registry.py`
+- `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/field_names.py`
 
 ## Infrastructure and Structure Data Sources
 
@@ -114,7 +114,7 @@ Local structured tables verified on 2026-06-20:
 | Installed platform decom cost | `decomcost/mv_decom_cost_inst_plat.bin` | 1,438 rows x 16 columns | `COMPLEX_ID_NUM`, `STRUCTURE_NUMBER`, `AREA_CODE`, `BLOCK_NUMBER`, `STRUCTURE_NAME`, platform removal/site-clearance P50/P70/P90 fields | Platform lifecycle/cost data. |
 | Proposed platform decom cost | `decomcost/mv_decom_cost_prop_plat.bin` | 4 rows x 16 columns | Same as installed-platform decom table | Proposed platform lifecycle/cost data. |
 
-`src/worldenergydata/bsee/data/refresh/url_registry.py` maps these local
+`packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/url_registry.py` maps these local
 tables to BSEE bulk downloads:
 
 - `Pipeline/Files/PipeLocRawData.zip` -> `pipeloc`
