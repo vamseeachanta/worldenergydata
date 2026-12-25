@@ -255,6 +255,10 @@ def test_no_cop_means_no_abandon_gate(builder, facts, missing_form):
         dt.datetime(2038, 1, 1),
         dt.date(2038, 1, 1),
         dt.timedelta(days=1),
+        np.timedelta64(2038, "Y"),  # subclasses np.signedinteger
+        np.timedelta64(2038),
+        np.datetime64("2038"),
+        np.float64("nan"),
         np.ma.masked,
         "",
         "20x8",
@@ -278,3 +282,34 @@ def test_other_gates_refuse_booleans_too(builder, facts, key):
 
     with pytest.raises(ValueError, match="gate date"):
         builder.facts_to_field(facts)
+
+
+def test_published_big_foot_cop_matches_its_source(builder, facts):
+    """Pin Big Foot's published COP to the operator's stated field life.
+
+    Chevron's first-oil release (Nov 2018, as reported by Offshore and OGJ)
+    gives a projected production life of 35 years: 2018 + 35 = 2053.
+    Chevron's FY2025 10-K gives a remaining life of more than 20 years from
+    end-2025, i.e. past 2045; 2053 satisfies that and 2038 did not.
+    """
+    published = json.loads(
+        (PROJECT_ROOT / "reports/lower_tertiary/lifecycle/_facts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    big_foot = next(f for f in published if f["id"] == "big_foot")
+    for record in (big_foot, builder.BIG_FOOT_FACTS):
+        cop = record["gates"]["projected_cop_year"]
+        assert cop == 2018 + 35
+        assert cop > 2025 + 20
+        assert any("35 years" in s for s in record["sources"])
+
+    # Big Foot's published gates on the synthetic (registry-free) record.
+    facts["gates"] = deepcopy(big_foot["gates"])
+    field = builder.facts_to_field(facts)
+    gate = next(g for g in field["gates"] if g["phase"] == "abandon")
+    assert (gate["year"], gate["dt"]) == (2053, "2053")
+    # Axis: 2053 rounds up to the 5-year grid, 2055.
+    assert (field["axis"]["start"], field["axis"]["end"]) == (2000, 2055)
+    # Operating life: 2053 - (2018 + 10.5/12) = 34.125, shown as ~34 yr.
+    assert any(s["txt"].startswith("Operating life ~34 yr") for s in field["spans"])

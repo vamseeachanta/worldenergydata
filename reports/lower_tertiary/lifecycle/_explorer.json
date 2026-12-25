@@ -54,7 +54,7 @@
       ],
       "axis": {
         "start": 2000,
-        "end": 2040,
+        "end": 2055,
         "ticks": [
           2000,
           2005,
@@ -64,7 +64,10 @@
           2025,
           2030,
           2035,
-          2040
+          2040,
+          2045,
+          2050,
+          2055
         ]
       },
       "gates": [
@@ -104,10 +107,10 @@
           "kind": "nowmark"
         },
         {
-          "year": 2038.0,
+          "year": 2053.0,
           "phase": "abandon",
           "lab": "Projected COP",
-          "dt": "2038",
+          "dt": "2053",
           "kind": "sec"
         }
       ],
@@ -124,8 +127,8 @@
         },
         {
           "from": 2018.875,
-          "to": 2038.0,
-          "txt": "Operating life ~19 yr proj."
+          "to": 2053.0,
+          "txt": "Operating life ~34 yr proj."
         }
       ],
       "workingInterest": [
@@ -424,7 +427,7 @@
         "svg": null,
         "pending_issue": 962
       },
-      "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375)",
+      "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375) · Projected COP 2053 = first oil 2018 + Chevron's projected production life of 35 years",
       "norms": [
         {
           "delta_play_pct": -22.3,

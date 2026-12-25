@@ -41,14 +41,15 @@
       },
       "first_oil": "2018-11",
       "data_through": "2024-12",
-      "projected_cop_year": 2038
+      "projected_cop_year": 2053
     },
     "sources": [
       "config/analysis/lower_tertiary/fields/big_foot.yml",
       "Chevron public disclosures",
-      "BSEE"
+      "BSEE",
+      "Projected COP 2053: Chevron's Nov 2018 first-oil release gives a projected production life of 35 years (as reported by Offshore, 21 Nov 2018, and OGJ, 26 Nov 2018); Chevron FY2025 Form 10-K: remaining production life of more than 20 years"
     ],
-    "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375)",
+    "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375) · Projected COP 2053 = first oil 2018 + Chevron's projected production life of 35 years",
     "reservoir": {
       "formation": "Wilcox / Paleogene (Lower Tertiary)",
       "hpht_class": null,

@@ -61,6 +61,9 @@ import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 from field_atlas.build_leases_sidecar import build_lease_payload  # noqa: E402
 from lower_tertiary.lifecycle_reference_date import reference_marker  # noqa: E402
 
+from worldenergydata.bsee.analysis.annual_duration_summary import (  # noqa: E402
+    _not_number,
+)
 from worldenergydata.common.fields_registry import load_fields  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/lower_tertiary/lifecycle"
@@ -173,12 +176,15 @@ def _year(v):
 
     Accepts None, an integer year (Python or NumPy integer, not bool) or the
     text 'YYYY' / 'YYYY-MM' (month 01-12). Anything else -- bool, float, NaN,
-    complex, date/datetime/timedelta, masked values, padded or malformed text --
-    raises ValueError rather than placing a gate at a guessed year.
+    complex, date/datetime/timedelta (np.datetime64 and np.timedelta64 too),
+    masked values, padded or malformed text -- raises ValueError rather than
+    placing a gate at a guessed year.
     """
     if v is None:
         return None
-    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+    # _not_number refuses bool and NumPy time scalars: np.timedelta64
+    # subclasses np.signedinteger, so it passes numbers.Integral.
+    if isinstance(v, numbers.Integral) and not _not_number(v):
         return float(int(v))
     m = _GATE_DATE.fullmatch(v) if isinstance(v, str) else None
     if m is None:
@@ -540,6 +546,14 @@ def build_index(fields: list[dict]) -> str:
 """
 
 
+# Projected COP 2053 is derived (2018 + 35), not a date Chevron states.
+BIG_FOOT_COP_SOURCE = (
+    "Projected COP 2053: Chevron's Nov 2018 first-oil release gives a projected "
+    "production life of 35 years (as reported by Offshore, 21 Nov 2018, and OGJ, "
+    "26 Nov 2018); Chevron FY2025 Form 10-K: remaining production life of more "
+    "than 20 years"
+)
+
 BIG_FOOT_FACTS = {
     "id": "big_foot",
     "name": "Big Foot",
@@ -566,11 +580,18 @@ BIG_FOOT_FACTS = {
         "incident": {"year": 2015, "label": "Tendon incident"},
         "first_oil": "2018-11",
         "data_through": "2024-12",
-        "projected_cop_year": 2038,
+        "projected_cop_year": 2053,
     },
+    "sources": [
+        "config/analysis/lower_tertiary/fields/big_foot.yml",
+        "Chevron public disclosures",
+        "BSEE",
+        BIG_FOOT_COP_SOURCE,
+    ],
     "provenance": (
         "Data: big_foot.yml + Chevron public disclosures + BSEE "
-        "(dates to be reconciled in #375)"
+        "(dates to be reconciled in #375) · Projected COP 2053 = first oil "
+        "2018 + Chevron's projected production life of 35 years"
     ),
 }
 
