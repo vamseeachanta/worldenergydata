@@ -132,3 +132,62 @@ def test_numpy_integer_and_float32_inputs_match_python_numbers():
     )
     unmasked = np.ma.masked_array([1.0, 2.0], mask=[False, False])
     np.testing.assert_allclose(harmonic_rate(unmasked, 100, 0.5), [200 / 3, 50])
+
+
+# Round 2: pandas 2 gives an empty Series, and an empty frame column, object
+# dtype; an object Series of plain numbers is also valid time. Main returned
+# these values. 100*exp(-0.1) = 90.4837418, 100*exp(-0.2) = 81.8730753.
+OBJECT_TIMES = {
+    "empty Series": (lambda: pd.Series([], dtype=object), []),
+    "empty frame column": (lambda: pd.DataFrame(columns=["t"])["t"], []),
+    "object floats": (
+        lambda: pd.Series([1.0, 2.0], dtype=object),
+        [90.4837418, 81.87307531],
+    ),
+    "object mixed numbers": (
+        lambda: pd.Series([1, np.int32(2)], dtype=object),
+        [90.4837418, 81.87307531],
+    ),
+}
+
+
+@pytest.mark.parametrize("case", OBJECT_TIMES)
+def test_object_dtype_time_of_numbers_is_accepted(case):
+    make, expected = OBJECT_TIMES[case]
+    time = make()
+    assert time.dtype == object
+    result = exponential_rate(time, 100.0, 0.1)
+    assert result.dtype == np.float64
+    np.testing.assert_allclose(result, expected)
+
+
+NOT_A_TIME_OBJECT = {
+    "None": [1.0, None],
+    "pandas NA": [1.0, pd.NA],
+    "NaN": [1.0, float("nan")],
+    "bool": [1.0, True],
+    "numpy bool": [1.0, np.True_],
+    "numpy timedelta": [1.0, np.timedelta64(1, "D")],
+    "timedelta": [1.0, dt.timedelta(days=1)],
+    "timestamp": [1.0, pd.Timestamp("2020-01-01")],
+    "masked": [1.0, np.ma.masked],
+    "complex": [1.0, 1 + 0j],
+    "text": [1.0, "2"],
+    "huge int": [1.0, 10**400],
+}
+
+
+@pytest.mark.parametrize("items", NOT_A_TIME_OBJECT.values(), ids=NOT_A_TIME_OBJECT)
+@pytest.mark.parametrize("model", MODELS)
+def test_object_dtype_time_refuses_entries_outside_the_domain(model, items):
+    time = pd.Series(items, dtype=object)
+    with pytest.raises(ValueError, match="^time "):
+        MODELS[model](time, 100.0, 0.1, 0.5)
+
+
+@pytest.mark.parametrize("container", [np.array, pd.Series])
+@pytest.mark.parametrize("name", ["initial_rate", "nominal_decline", "b"])
+def test_scalar_inputs_refuse_a_one_element_array(name, container):
+    args = {**VALID, name: container([VALID[name]])}
+    with pytest.raises(ValueError, match=rf"^{name} "):
+        hyperbolic_rate(*args.values())

@@ -14,7 +14,8 @@ def _check(time, initial_rate, nominal_decline, b=0.0, signed_decline=False):
     """Return time as floats, or raise ValueError naming the input outside its domain.
 
     Every input must be a finite real number: Python or NumPy integer or float
-    (time may also be an array, list or Series of them). NaN, infinity, None,
+    (time may also be an array, list or Series of them, including an
+    object-dtype or empty Series). NaN, infinity, None,
     masked entries, booleans, complex, datetime, timedelta and text are refused
     (main returned NaN for a NaN time, #2648). Time, initial_rate, b and
     nominal_decline must be nonnegative; a negative value raised or reversed
@@ -27,6 +28,23 @@ def _check(time, initial_rate, nominal_decline, b=0.0, signed_decline=False):
     for name, value in {**inputs, "time": time}.items():
         array = np.asarray(value)
         scalar = name != "time"
+        # An object Series of plain numbers, or an empty Series or frame column
+        # (object dtype in pandas 2), holds valid times. np.timedelta64
+        # subclasses np.signedinteger, so it is excluded by name.
+        if (
+            not scalar
+            and array.dtype == object
+            and all(
+                isinstance(item, (int, float, np.integer, np.floating))
+                and not isinstance(item, (bool, np.bool_, np.timedelta64))
+                for item in array.flat
+            )
+        ):
+            with np.errstate(over="ignore"):
+                try:
+                    array = array.astype(float)
+                except OverflowError:  # a Python int beyond the float range
+                    pass
         if (
             np.ma.is_masked(value)
             or array.dtype.kind not in "iuf"
@@ -35,10 +53,10 @@ def _check(time, initial_rate, nominal_decline, b=0.0, signed_decline=False):
         ):
             shown = repr(value) if scalar else f"dtype {array.dtype}"
             raise ValueError(f"{name} must be a finite real number, got {shown}")
+    time = array.astype(float)  # the loop ends on time
     for name, value in inputs.items():
         if value < 0 and not (signed_decline and name == "nominal_decline"):
             raise ValueError(f"{name} must be nonnegative, got {value}")
-    time = np.asarray(time, dtype=float)
     if np.any(time < 0):
         raise ValueError("time must be nonnegative")
     return time
