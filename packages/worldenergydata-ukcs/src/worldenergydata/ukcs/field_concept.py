@@ -118,18 +118,23 @@ def ukcs_field_to_concept_with_metadata(
         _link(name, wells_depth, "wells-theme depth")
         depth = number_from(meta.get("water_depth_m"))
         well_depth = wells_depth.get("water_depth_m")
-        # np.timedelta64 subclasses np.signedinteger, so numbers.Real accepts
-        # it and float() returns its raw count; refuse it with bool.
-        if well_depth is not None and (
-            isinstance(well_depth, (bool, np.bool_, np.timedelta64))
-            or not isinstance(well_depth, Real)
-            or not math.isfinite(well_depth)
-            or well_depth < 0
-        ):
-            raise ValueError(
-                f"wells_depth water_depth_m must be finite metres >= 0, "
-                f"not {well_depth!r}"
-            )
+        well_value = None
+        if well_depth is not None:
+            # np.timedelta64 subclasses np.signedinteger, so numbers.Real
+            # accepts it and float() returns its raw count; refuse it with
+            # bool. An int too large for a float (10**400) is refused too.
+            if not isinstance(
+                well_depth, (bool, np.bool_, np.timedelta64)
+            ) and isinstance(well_depth, Real):
+                try:
+                    well_value = float(well_depth)
+                except OverflowError:
+                    well_value = None
+            if well_value is None or not math.isfinite(well_value) or well_value < 0:
+                raise ValueError(
+                    f"wells_depth water_depth_m must be finite metres >= 0, "
+                    f"not {well_depth!r}"
+                )
         if depth is None or not math.isfinite(depth):
-            meta["water_depth_m"] = None if well_depth is None else float(well_depth)
+            meta["water_depth_m"] = well_value
     return ukcs_field_to_concept(meta)

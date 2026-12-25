@@ -324,6 +324,7 @@ def test_fields_metadata_must_be_a_record(chain_inputs, record):
         np.timedelta64(140, "s"),
         np.timedelta64("NaT"),
         np.datetime64("2026-01-01"),
+        pytest.param(10**400, id="int-10e400"),
         np.ma.masked,
     ],
 )
