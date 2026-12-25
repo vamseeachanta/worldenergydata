@@ -209,3 +209,53 @@ def test_no_deployment_names(rows):
     text = " ".join(" ".join(row.values()) for row in rows).lower()
     for name in ("horizon", "stena", "conqueror", "macondo", "deepwater "):
         assert name not in text
+
+
+OSI_URL = "https://oilstates.com/wp-content/uploads/Subsea-Flexible-Joint-Technical-Manual.pdf"
+
+
+@pytest.mark.parametrize(
+    "rating,page,od,weight,spring",
+    [
+        ("2_0", "1-7", "47.00", "10000", "34210"),
+        ("2_5", "1-8", "47.00", "10000", "34210"),
+        ("3_0", "1-9", "48.50", "14000", "34210"),
+        ("3_5", "1-10", "56.00", "20000", "41640"),
+        ("5_0", "1-11", "58.00", "25000", "68730"),
+        ("6_0", "1-12", "62.00", "30000", "94080"),
+    ],
+)
+def test_oil_states_subsea_flex_joint_values(rows, rating, page, od, weight, spring):
+    """Oil States TM-0001 Rev. L, 19 May 2015, Table 1.2, pp.1-7 to 1-12.
+
+    US customary values as printed (the manual states they govern):
+    Maximum Outer Diameter (in), Estimated Final Weight (lb) and Angular
+    Spring Rate (ft-lb/deg) @ 10 degrees rotation. Not converted.
+    """
+    by_id = {row["observation_id"]: row for row in rows}
+    expected = {
+        "OD": (od, "in"),
+        "WEIGHT": (weight, "lb"),
+        "SPRING": (spring, "ft_lb_per_deg"),
+    }
+    psi = str(int(Decimal(rating.replace("_", ".")) * 1000))
+    for key, (value, unit) in expected.items():
+        row = by_id[f"OSI-SFJ-{rating}KSI-{key}"]
+        assert (row["value"], row["unit"], row["status"]) == (value, unit, "REPORTED")
+        assert row["source_url"] == OSI_URL
+        assert "TM-0001 Rev. L" in row["source_document"]
+        assert row["source_locator"].startswith(f"p.{page} Table 1.2")
+        assert f"-{psi}psi-" in row["equipment_class"]
+        assert row["confidence"] == "A"
+        assert "NOT_EVALUATED" in row["notes"]
+    assert "not a drag diameter" in by_id[f"OSI-SFJ-{rating}KSI-OD"]["notes"]
+    weight_row = by_id[f"OSI-SFJ-{rating}KSI-WEIGHT"]
+    assert "mass" not in weight_row["parameter"]
+    assert "estimate" in weight_row["parameter"]
+    assert "basis unspecified" in weight_row["notes"]
+    assert "10 degrees" in by_id[f"OSI-SFJ-{rating}KSI-SPRING"]["notes"]
+
+
+def test_oil_states_rows_are_complete(rows):
+    ids = {row["observation_id"] for row in rows if row["source_url"] == OSI_URL}
+    assert len(ids) == 18
