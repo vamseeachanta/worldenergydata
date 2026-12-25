@@ -39,7 +39,10 @@ class TestOilUnits:
         )
 
     def test_bbl_to_tonne_is_exact_inverse_of_tonne_to_bbl(self):
-        """#2650: the comment says exact inverse; 0.136428 was 1.7e-5 off 1/7.33."""
+        """#2650: the comment says exact inverse.
+
+        0.136428 was 1.7e-5 relative (2.4e-6 absolute) off 1/7.33.
+        """
         from worldenergydata.common.units import OilUnits
 
         assert OilUnits.BBL_TO_TONNE == pytest.approx(
