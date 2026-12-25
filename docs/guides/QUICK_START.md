@@ -146,7 +146,6 @@ Progress is shown in console with color-coded output.
 - **Scripts README:** `scripts/README.md` - Complete documentation
 - **User Requirements:** `user_prompt.md` - Full requirements spec
 - **Configuration:** `config/input/*.yaml` - YAML configs for each module
-- **Workflow Guide:** `docs/DEVELOPMENT_WORKFLOW.md` - Development process
 
 ---
 
@@ -242,7 +241,6 @@ Scripts use color-coded output:
 
 - **Scripts documentation:** `scripts/README.md`
 - **Configuration examples:** `config/input/*.yaml`
-- **Development workflow:** `docs/DEVELOPMENT_WORKFLOW.md`
 
 ---
 

@@ -22,7 +22,7 @@ QUERY_VALUES = {
     "BOP_TYPE": "subsea",
     "MANUFACTURER": "Synthetic",
 }
-TEXT_DIGEST = "75fc2e14c848d2b91c0c1a9bc432441e0e1b5391ba36ef9427ca9f8a68973a44"
+TEXT_DIGEST = "53a52410c2c47c949f57b90fe469df0151a310a70416aeeae3afb6636fa52bd3"
 EXPECTED_IDS = """
 RJ-21-75-BARE RJ-21-75-BUOY RJ-21-50-PUP RJ-21-40-PUP RJ-21-75-HW
 RJ-18.75-75-BARE RJ-18.75-75-BUOY RJ-18.75-50-PUP
@@ -43,6 +43,8 @@ def test_canonical_width_and_text_preservation():
 
     Issue #698 grows the catalog by appending rows only, so the pinned digest
     covers the header and the first 36 records rather than the whole file.
+    The digest is over the raw bytes, commas included, so a comma moved inside
+    a pinned record is caught even when the field count stays 31.
     """
     raw = (_DATA_DIR / CSV_NAME).read_bytes()
     rows = list(csv.reader(raw.decode().splitlines()))
@@ -51,7 +53,7 @@ def test_canonical_width_and_text_preservation():
     assert [row[0] for row in rows[1:37]] == EXPECTED_IDS
     assert len(set(EXPECTED_IDS)) == 36
     pinned = b"".join(raw.splitlines(keepends=True)[:37])
-    assert hashlib.sha256(pinned.replace(b",", b"")).hexdigest() == TEXT_DIGEST
+    assert hashlib.sha256(pinned).hexdigest() == TEXT_DIGEST
 
 
 @pytest.mark.parametrize("width", [29, 30, 32])
@@ -128,6 +130,10 @@ def test_canonical_provenance_populated():
     assert sources.map(lambda value: isinstance(value, str)).all()
     assert sources.eq(sources.str.strip()).all()
     assert sources.str.match(r"^[A-Za-z].*\d").all()
+    # API withdrew Spec 16R on 1 May 2018 (notice of 8 Jan 2018); its riser
+    # coupling content is in API Spec 16F, 2nd edition. A row may not rest on
+    # the withdrawn document alone.
+    assert not sources.str.strip().eq("API 16R").any()
 
 
 @pytest.mark.parametrize(
@@ -140,7 +146,7 @@ def test_canonical_provenance_populated():
                 "LENGTH_FT": 75.0,
                 "BUOYANCY_OD_IN": 49.0,
                 "PRESSURE_RATING_PSI": 5000.0,
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -172,7 +178,7 @@ def test_canonical_provenance_populated():
                 "STROKE_FT": 50.0,
                 "OUTER_BARREL_LENGTH_FT": 65.0,
                 "INNER_BARREL_LENGTH_FT": 45.0,
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -181,7 +187,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 15.0,
                 "POSITION": "upper",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -190,7 +196,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 20.0,
                 "POSITION": "lower",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -199,7 +205,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 12.0,
                 "POSITION": "upper",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -208,7 +214,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 18.0,
                 "POSITION": "lower",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
     ],
