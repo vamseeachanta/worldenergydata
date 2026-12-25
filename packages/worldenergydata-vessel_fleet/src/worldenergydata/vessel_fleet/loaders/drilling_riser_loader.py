@@ -48,6 +48,8 @@ VALID_COMPONENT_TYPES = (
     "flex_joint",
     "telescopic_joint",
     "rcd",
+    "aid",
+    "flow_spool",
 )
 
 
@@ -172,7 +174,8 @@ class DrillingRiserLoader:
 
         Args:
             component_type: One of riser_joint, bop, lmrp,
-                flex_joint, telescopic_joint, rcd.
+                flex_joint, telescopic_joint, rcd, aid,
+                flow_spool.
         """
         df = self.load()
         if df.empty:
@@ -267,7 +270,8 @@ class DrillingRiserLoader:
 
         Args:
             component_type: One of riser_joint, bop, lmrp,
-                flex_joint, telescopic_joint, rcd.
+                flex_joint, telescopic_joint, rcd, aid,
+                flow_spool.
             od_in: OD filter (tolerance ±0.1" applied automatically).
             manufacturer: Exact manufacturer name match.
             min_pressure_psi: Minimum pressure rating filter.
