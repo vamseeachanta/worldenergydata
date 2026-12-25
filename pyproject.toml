@@ -167,7 +167,8 @@ docs = [
     "sphinx-rtd-theme>=3.1.0",
     "mkdocs>=1.6.1",
     "mkdocstrings[python]>=1.0.6",
-    # 1.0.8 builds against pymdown-extensions 14 (Python >= 3.11.5 lock fork).
+    # pymdown-extensions >= 12.2 needs mkdocstrings >= 1.0.7 (Highlight md);
+    # the lock pins 12.3 on 3.11.0-3.11.4 and 14 on >= 3.11.5, so floor 3.11+.
     "mkdocstrings[python]>=1.0.8; python_version >= '3.11'",
     "mkdocs-material>=9.7.7",
 ]
@@ -594,7 +595,8 @@ benchmark = [
 docs = [
     "mkdocs>=1.6.1",
     "mkdocstrings[python]>=1.0.6",
-    # 1.0.8 builds against pymdown-extensions 14 (Python >= 3.11.5 lock fork).
+    # pymdown-extensions >= 12.2 needs mkdocstrings >= 1.0.7 (Highlight md);
+    # the lock pins 12.3 on 3.11.0-3.11.4 and 14 on >= 3.11.5, so floor 3.11+.
     "mkdocstrings[python]>=1.0.8; python_version >= '3.11'",
     "mkdocs-material>=9.7.7",
 ]
