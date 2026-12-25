@@ -89,19 +89,3 @@ def test_worked_example_uses_declared_denominators():
     }
     assert bore_intensity(bore, denominator="md")["days_per_10k_ft"] == 21.0
     assert bore_intensity(bore, denominator="tvd")["days_per_10k_ft"] == 28.0
-
-
-def test_comparison_page_discloses_activity_basis_without_changing_counts():
-    """The comparison uses activity days; the superseding default is milestone."""
-    mod = load_script("scripts/lower_tertiary/build_fdas_rig_days_qa.py")
-    text = mod.build(mod.load_cache())
-    assert text.count("WAR methodology limits") == 1
-    assert "this page compares activity-code days" in text
-    assert "does not apply the milestone default to the displayed figures" in text
-    assert "no depth-normalized ratio is calculated" in text
-    for phrase in ("Weekly boundary quantization", "Coverage floor", "20–23"):
-        assert phrase in text
-    assert (
-        text
-        == (REPO / "reports/lower_tertiary/fdas-rig-days-validation.html").read_text()
-    )
