@@ -193,7 +193,6 @@ reports/field_development/spain_cores.html,current,scripts/build_pages.py::build
 reports/gtm/2026-05-04-bsee-field-analysis-comprehensive.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-05-04-fdas-field-development-economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-05-04-gtm-production-decline-forecast.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/gtm/2026-06-17-julia-field-economics-by-well-block-field.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-06-17-lower-tertiary-field-deepdive.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/2026-06-17-lower-tertiary-portfolio-economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/gtm/decommissioning-market-outlook-2026-07-05.html,undetermined,no decisive publication or replacement evidence under these rules
@@ -231,7 +230,7 @@ reports/lower_tertiary/lifecycle/stones_lifecycle.html,current,scripts/build_pag
 reports/lower_tertiary/lifecycle/tiber_lifecycle.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/anchor_AP001_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/anchor_AP002_well.html,current,scripts/build_pages.py::build_lower_tertiary
-reports/lower_tertiary/lifecycle/wells/anchor_w6101_well.html,current,scripts/build_pages.py::build_lower_tertiary
+reports/lower_tertiary/lifecycle/wells/anchor_AP004_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/anchor_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A001_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/big_foot_A002_well.html,current,scripts/build_pages.py::build_lower_tertiary
@@ -294,7 +293,6 @@ reports/lower_tertiary/lifecycle/wells/stones_SN216_well.html,current,scripts/bu
 reports/lower_tertiary/lifecycle/wells/stones_SN219_well.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/stones_wells.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/lifecycle/wells/well_lifecycle_template.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/lower_tertiary/portfolio_economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/shenandoah_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/stones_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/war-activity-codes.html,current,scripts/build_pages.py::build_lower_tertiary

@@ -70,6 +70,7 @@
   .card h4{margin:0 0 6px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--done)}
   .card.cur h4{color:var(--accent-ink)} :root[data-theme="dark"] .card.cur h4,@media(prefers-color-scheme:dark){.card.cur h4{color:var(--accent)}}
   .card .big{font-family:var(--mono);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+  .benchmark-badge{display:inline-block;margin-top:8px;padding:3px 7px;border:1px solid var(--line);border-radius:5px;font-family:var(--mono);font-size:11px}
   .card ul{margin:6px 0 0;padding-left:15px} .card li{font-size:12.5px;color:var(--muted);margin-bottom:2px}
   .foot{border-top:1px solid var(--line);padding:16px clamp(18px,2.4vw,30px);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--mono)}
   .econ-note{font-size:11px;line-height:1.5;color:#5a6b7b;margin:10px 2px 0;max-width:900px}
@@ -139,12 +140,12 @@ const WELL = {
   "metrics": [
     {
       "k": "Drilling",
-      "v": "81",
+      "v": "84",
       "u": "rig-days"
     },
     {
       "k": "Completion",
-      "v": "125",
+      "v": "51",
       "u": "rig-days"
     },
     {
@@ -165,7 +166,7 @@ const WELL = {
   ],
   "cAxis": {
     "start": 0,
-    "end": 206,
+    "end": 135,
     "ticks": [
       {
         "v": 0,
@@ -180,16 +181,8 @@ const WELL = {
         "t": "100"
       },
       {
-        "v": 150,
-        "t": "150"
-      },
-      {
-        "v": 200,
-        "t": "200"
-      },
-      {
-        "v": 206,
-        "t": "206"
+        "v": 135,
+        "t": "135"
       }
     ]
   },
@@ -201,13 +194,13 @@ const WELL = {
       "kind": ""
     },
     {
-      "x": 81,
+      "x": 84,
       "lab": "TD reached",
       "dt": "Sep 2020",
       "kind": ""
     },
     {
-      "x": 206,
+      "x": 135,
       "lab": "Completed",
       "dt": "Feb 2021",
       "kind": "now"
@@ -216,13 +209,13 @@ const WELL = {
   "cSpans": [
     {
       "from": 0,
-      "to": 81,
-      "txt": "Drill · 81 rig-days"
+      "to": 84,
+      "txt": "Drill · 84 rig-days"
     },
     {
-      "from": 81,
-      "to": 206,
-      "txt": "Complete · 125 rig-days"
+      "from": 84,
+      "to": 135,
+      "txt": "Complete · 51 rig-days"
     }
   ],
   "pAxis": {
@@ -279,15 +272,18 @@ const WELL = {
   "cards": [
     {
       "t": "Drill · done",
-      "big": "81 rig-days",
+      "big": "84 rig-days",
       "li": [
         "TD 28,656 ft",
-        "spud Jul 2020"
-      ]
+        "spud Jul 2020",
+        "Fitted 178.1 calendar days; 183 other API wellbores",
+        "Spud-to-TD elapsed calendar days, including waiting and suspension; not active rig-time. Descriptive only, not an acceptance criterion or a causal learning measure."
+      ],
+      "badge": "Calendar days vs depth · 0.45× fitted"
     },
     {
       "t": "Complete · done",
-      "big": "125 rig-days",
+      "big": "51 rig-days",
       "li": [
         "first oil Feb 2021",
         "Lower Tertiary (Wilcox)"
@@ -314,16 +310,27 @@ const WELL = {
       "t": "Abandon",
       "big": "—",
       "li": [
-        "still producing",
-        "no P&A"
+        "No abandonment milestone in the supplied history.",
+        "Final well status is not established.",
+        "Decommissioning liability is not evaluated.",
+        "<a href=\"../norms/abandon.html\">Plug &amp; abandonment context →</a>"
       ]
     }
   ],
+  "drilling_benchmark": {
+    "status": "EVALUATED",
+    "reason": "",
+    "peer_count": 183,
+    "fitted_days": 178.1369192282991,
+    "observed_to_fitted": 0.4547064154409841,
+    "duration_basis": "spud_to_td_calendar_days",
+    "limitation": "Spud-to-TD elapsed calendar days, including waiting and suspension; not active rig-time. Descriptive only, not an acceptance criterion or a causal learning measure."
+  },
   "economics": {
     "schema_version": "1.0",
-    "drill_cost_mm_usd": 30.78,
-    "completion_cost_mm_usd": 18.12,
-    "construction_cost_mm_usd": 48.91,
+    "drill_cost_mm_usd": 31.92,
+    "completion_cost_mm_usd": 7.39,
+    "construction_cost_mm_usd": 39.31,
     "rate_cells": [
       {
         "activity": "drilling",
@@ -349,7 +356,7 @@ const WELL = {
     "revenue_mm_usd": 692.0,
     "revenue_flag": "",
     "revenue_source": "gross · BSEE monthly production × EIA WTI monthly (benchmark)",
-    "coverage_ratio": 14.1,
+    "coverage_ratio": 17.6,
     "coverage_status": "indicative",
     "coverage_reason": null,
     "status": "producing",
@@ -359,12 +366,12 @@ const WELL = {
     "field_id": "jack_st_malo",
     "norms": {
       "state": "ok",
-      "field_median": 38.0,
-      "field_n": 65,
-      "well_vs_field_pct": 113.2,
-      "play_median": 53.0,
-      "play_n": 119,
-      "well_vs_play_pct": 52.8
+      "field_median": 35.0,
+      "field_n": 61,
+      "well_vs_field_pct": 140.0,
+      "play_median": 49.0,
+      "play_n": 129,
+      "well_vs_play_pct": 71.4
     },
     "display": {
       "cost_label": "Construction cost (proxy)",
@@ -400,7 +407,7 @@ function renderTL(el,axis,gates,spans){
 }
 renderTL($("tlc"),WELL.cAxis,WELL.cGates,WELL.cSpans);
 renderTL($("tlp"),WELL.pAxis,WELL.pGates,WELL.pSpans);
-$("cards").innerHTML=WELL.cards.map(c=>`<div class="card${c.cur?' cur':''}"><h4>${c.t}</h4><div class="big">${c.big}</div><ul>${c.li.map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join("");
+$("cards").innerHTML=WELL.cards.map(c=>`<div class="card${c.cur?' cur':''}"><h4>${c.t}</h4><div class="big">${c.big}</div>${c.badge?`<span class="benchmark-badge">${c.badge}</span>`:""}<ul>${c.li.map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join("");
 
 /* economics card (issue #849) — proxy cost, benchmark revenue verbatim,
    coverage per the honest-state matrix; degraded states shown, never filled */

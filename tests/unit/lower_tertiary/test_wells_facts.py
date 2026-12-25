@@ -21,14 +21,14 @@ _spec = importlib.util.spec_from_file_location(
 bwf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bwf)
 
-# Golden Big Foot records (the hand-curated values live on the deployed pages).
+# Golden Big Foot records; rig days are BSEE WAR counts (lt_war_dc_days.csv).
 GOLDEN_BIG_FOOT = {
     "608124006001": {
         "slot": "A004",
         "spud_date": "2019-03-10",
         "td_date": "2019-03-25",
-        "drilling_rig_days": 15,
-        "completion_rig_days": 156,
+        "drilling_rig_days": 14,
+        "completion_rig_days": 75,
         "max_tvd_ft": 22253,
         "mud_weight_ppg": 16.4,
         "first_oil": "2019-06-01",
@@ -41,8 +41,8 @@ GOLDEN_BIG_FOOT = {
         "slot": "A006",
         "spud_date": "2020-02-12",
         "td_date": "2020-03-01",
-        "drilling_rig_days": 18,
-        "completion_rig_days": 224,
+        "drilling_rig_days": 21,
+        "completion_rig_days": 73,
         "max_tvd_ft": 21395,
         "mud_weight_ppg": 16.4,
         "first_oil": "2020-09-01",
@@ -55,8 +55,8 @@ GOLDEN_BIG_FOOT = {
         "slot": "A001",
         "spud_date": "2012-04-03",
         "td_date": "2012-08-07",
-        "drilling_rig_days": 126,
-        "completion_rig_days": 265,
+        "drilling_rig_days": 90,
+        "completion_rig_days": 131,
         "max_tvd_ft": 23187,
         "mud_weight_ppg": 16.4,
         "first_oil": "2018-11-01",
@@ -69,8 +69,8 @@ GOLDEN_BIG_FOOT = {
         "slot": "A008",
         "spud_date": "2013-01-22",
         "td_date": "2021-12-02",
-        "drilling_rig_days": 118,
-        "completion_rig_days": 164,
+        "drilling_rig_days": 96,
+        "completion_rig_days": 53,
         "max_tvd_ft": 21801,
         "mud_weight_ppg": 17,
         "first_oil": "2022-07-01",
@@ -83,8 +83,8 @@ GOLDEN_BIG_FOOT = {
         "slot": "A002",
         "spud_date": "2024-07-11",
         "td_date": "2024-07-24",
-        "drilling_rig_days": 13,
-        "completion_rig_days": 168,
+        "drilling_rig_days": 14,
+        "completion_rig_days": 38,
         "max_tvd_ft": 21830,
         "mud_weight_ppg": 14,
         "first_oil": "2025-01-01",
@@ -149,15 +149,15 @@ def test_slot_and_filename_uniqueness():
     assert all(re.fullmatch(r"[A-Za-z0-9_-]+_well\.html", f) for f in files)
 
 
-def test_unmatched_well_is_thin_and_honest():
-    # Anchor 608114076101 is a sidetrack absent from the V30 extract: it has a
-    # w<last4> slot and null construction data (never calendar-days-as-rig-days).
+def test_sidetrack_takes_war_construction_data():
+    # Anchor 608114076101 is a sidetrack the WAR day table covers: its slot is
+    # the BSEE borehole well name and its rig days come from WAR, not calendar.
     feed = _built()
-    thin = next(w for w in feed["wells"] if w["api"] == "608114076101")
-    assert thin["slot"] == "w6101"
-    assert thin["spud_date"] is None and thin["max_tvd_ft"] is None
-    assert thin["drilling_rig_days"] is None
-    assert thin["first_oil"] is not None  # production is known
+    bore = next(w for w in feed["wells"] if w["api"] == "608114076101")
+    assert bore["slot"] == "AP004"
+    assert bore["spud_date"] is not None and bore["max_tvd_ft"] is not None
+    assert bore["drilling_rig_days"] is not None
+    assert bore["first_oil"] is not None  # production is known
 
 
 def test_every_producing_field_block_non_empty():

@@ -1,4 +1,4 @@
-"""Lower Tertiary portfolio report — all fields, validated economics + per-field
+"""Lower Tertiary portfolio report — all fields, public-basis economics + per-field
 by-well/block drilldown. Reads reports/lower_tertiary/data/all_fields_economics.json.
 """
 import json
@@ -25,11 +25,7 @@ def perbbl(rev, oil):
     except: return "—"
 
 prod = [r for r in PORT if (r.get("oil_bbl") or 0) > 0]
-_deltas = [abs(r["repro_delta_pct"]) for r in PORT if r.get("repro_delta_pct") is not None]
-MAX_DELTA = max(_deltas) if _deltas else 0.0
-_worst = max((r for r in PORT if r.get("repro_delta_pct") is not None),
-             key=lambda r: abs(r["repro_delta_pct"]), default=None)
-WORST_TXT = (f'{_worst["field"]} ({_worst["repro_delta_pct"]:+.1f}%)' if _worst else "—")
+THROUGH = D["meta"]["data_through"]
 tot_oil = sum((r.get("oil_bbl") or 0) for r in PORT)
 tot_rev = sum((r.get("revenue_usd") or 0) for r in PORT)
 tot_cap = sum((r.get("capex_usd") or 0) for r in PORT)
@@ -38,11 +34,11 @@ tot_npv = sum((r.get("npv_usd") or 0) for r in PORT)
 def kpis():
     cards = [
         ("Fields", f"{len(PORT)}", f"{len(prod)} producing"),
-        ("Cumulative oil", f"{tot_oil/1e6:,.0f} MMbbl", "through May 2025"),
+        ("Cumulative oil", f"{tot_oil/1e6:,.0f} MMbbl", f"through {THROUGH}"),
         ("Gross revenue", b2(tot_rev), "historical WTI"),
         ("CAPEX", b2(tot_cap), "D&C + facilities"),
         ("Portfolio NPV@10%", b2(tot_npv), "full-cycle", True),
-        ("Validation", "±0.001%", "vs FDAS V30 baseline"),
+        ("Cost basis", "Defaults", "engine screening table"),
     ]
     return "".join(
         f'<div class="kpi-card {"neg" if (len(c)>3 and c[3]) else ""}"><div class="label">{c[0]}</div>'
@@ -126,33 +122,27 @@ code{{background:#ECEFF1;padding:1px 6px;border-radius:4px;font-size:12px}}
 </style></head><body>
 <div class="report-header">
   <h1>Gulf of Mexico Lower Tertiary — Portfolio Field Economics</h1>
-  <div class="subtitle">{len(PORT)} ultra-deepwater fields · NPV/MIRR reproduced end-to-end from public BSEE OGOR-A production × WTI · FDAS V30 methodology</div>
+  <div class="subtitle">{len(PORT)} ultra-deepwater fields · NPV/MIRR from public BSEE OGOR-A production × WTI on the engine's default cost assumptions</div>
 </div>
 <div class="navstrip">
   <a class="active">▸ Portfolio (all fields)</a>
   <a href="2026-06-17-lower-tertiary-field-deepdive.html">▸ Field deep-dive</a>
-  <a href="2026-06-17-julia-field-economics-by-well-block-field.html">▸ Julia flagship</a>
 </div>
 <div class="kpi-row">{kpis()}</div>
 <div class="content">
-  <div class="section"><div class="callout">✓ <b>Authoritative + independently reproduced.</b> Field economics are the
-    FDAS V30 golden baseline; an independent rebuild from local OGOR <code>.bin</code> production via the sanctioned
-    <code>reproduce_v30_financials()</code> matches every field to ~0.001% <b>except {WORST_TXT}</b> (a known D&amp;C-timing
-    edge case, max deviation {MAX_DELTA:.1f}%). Per-field input files: <code>config/ong_field_development/</code>.</div></div>
+  <div class="section"><div class="callout warn">⚠ <b>Screening figures on default costs.</b> Production, revenue and
+    rig days are public BSEE records; capital and operating costs are the fields engine's stated default assumptions
+    (host, SURF per producer, MODU day rate, opex, royalty), not any operator's actual costs. Read the ranking as a
+    public-data screen, not as a valuation. Per-field input files: <code>config/ong_field_development/</code>.</div></div>
   <div class="section">
     <h2>Portfolio — all fields ranked by NPV@10%</h2>
-    <div class="lead">Field economics are authoritative (validated). $/bbl = gross revenue per barrel produced.
+    <div class="lead">Field economics on the public basis below. $/bbl = gross revenue per barrel produced.
       Drilldown column shows producing wells × blocks (detail tables below).</div>
     <table><thead><tr>
       <th class="name">Field</th><th>Oil (MMbbl)</th><th>Revenue</th><th>CAPEX</th><th>NPV@10%</th>
       <th>MIRR</th><th>$/bbl</th><th>Bores</th><th class="name">Drilldown</th>
     </tr></thead><tbody>{rows()}</tbody></table>
   </div>
-  <div class="section"><div class="callout warn">⚠ <b>The whole play is NPV-negative at historical prices.</b> These are
-    the pioneering ultra-deep, high-pressure Wilcox developments — multi-billion-dollar CAPEX against discounted
-    net operating cashflow that, field by field, doesn't clear a 10% hurdle on public data alone. Largest recovery
-    (Jack/St. Malo, ~407 MMbbl) is least-negative; pre-FID blocks (Kaskida, Tiber) carry only sunk D&amp;C. The point
-    is a <b>reproducible, public-data portfolio screen</b>, queryable to field / block / well.</div></div>
   <div class="section">
     <h2>Per-field well drilldown</h2>
     <div class="lead">Real OGOR production &amp; revenue per producing well; CAPEX &amp; fixed OPEX allocated by production
@@ -161,10 +151,12 @@ code{{background:#ECEFF1;padding:1px 6px;border-radius:4px;font-size:12px}}
   </div>
 </div>
 <div class="foot">
-  Methodology: BSEE OGOR-A monthly oil × EIA WTI − royalty (18.75%) − variable/fixed OPEX − D&amp;C (rig-days × MODU rate) −
-  facilities, per dev-system assumptions (subsea15/subsea20/dry/tieback15). NPV trimmed, 10% annual (monthly compounded);
-  MIRR Excel-style. Field totals = sanctioned <code>reproduce_v30_financials()</code> validated vs <code>golden_baseline_v30.yml</code>;
-  per-well/block are an indicative decomposition. Vintage: OGOR+WTI through 2025-05. ACE Engineer · worldenergydata.
+  Methodology: BSEE OGOR-A monthly oil × WTI (<code>data/wti-monthly.csv</code>) − royalty − variable/fixed OPEX − D&amp;C
+  (BSEE WAR rig days × MODU day rate, booked at spud) − host and SURF capital (at first oil), all costs from the fields
+  engine's default table (<code>AssumptionsManager(version="source-note-v2")</code>; tieback15 reads as subsea15). NPV
+  discounted from the first cash-flow month, 10% annual (monthly compounded); MIRR at the same rate. Per-well/block are an
+  indicative decomposition. Production through {THROUGH}. Code: <code>worldenergydata.lower_tertiary.public_economics</code>.
+  ACE Engineer · worldenergydata.
 </div>
 </body></html>"""
 

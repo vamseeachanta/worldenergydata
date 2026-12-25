@@ -62,7 +62,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'section',
   'title': 'Field economics and production comparison',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'capabilities/#economics',
@@ -77,7 +77,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Anchor field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-anchor.html',
@@ -92,7 +92,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Big Foot field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-big_foot.html',
@@ -107,7 +107,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Cascade–Chinook field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-cascade_chinook.html',
@@ -122,7 +122,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Jack / St. Malo field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-jack_st_malo.html',
@@ -137,7 +137,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Julia field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-julia.html',
@@ -152,7 +152,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Shenandoah field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-shenandoah.html',
@@ -167,7 +167,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Stones field economics',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'economics-stones.html',
@@ -182,7 +182,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Lower Tertiary economics portfolio',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'portfolio.html',
@@ -197,7 +197,7 @@ SPECS: list[dict] = [{'id': 'sec-economics',
   'kind': 'work',
   'title': 'Lower Tertiary well production comparison',
   'std': 'Bureau of Safety and Environmental Enforcement Oil and Gas Operations Reports; United '
-         'States Energy Information Administration oil prices · data as of: 2025-05 · pre-tax '
+         'States Energy Information Administration oil prices · data as of: 2025-12 · pre-tax '
          'basis · Price: historical West Texas Intermediate monthly prices; cost: recorded '
          'drilling, completion, facilities and operating assumptions',
   'path': 'benchmark.html',

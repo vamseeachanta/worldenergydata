@@ -48,7 +48,7 @@ def timeline_svg(wells):
         y=top+i*rowh; xs,xe=X(pdate(w["spud"])),X(pdate(w["td"]))
         xc=xe+(w["completion_days"] or 0)/span*plotw
         col="#1565C0" if w["producing"] else "#B0BEC5"
-        o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="%d" rx="2" fill="%s"><title>%s drilling %.0fd</title></rect>'%(xs,y+3,max(xe-xs,2),max(rowh-6,6),col,w["well_name"],w["drilling_days"]))
+        o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="%d" rx="2" fill="%s"><title>%s drilling %.0fd</title></rect>'%(xs,y+3,max(xe-xs,2),max(rowh-6,6),col,w["well_name"],w["drilling_days"] or 0))
         o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="%d" rx="2" fill="%s" opacity="0.38"/>'%(xe,y+3,max(xc-xe,1),max(rowh-6,6),col))
         if rowh >= 16:
             o.append('<text x="4" y="%.0f" fill="#37474F">%s%s</text>'%(y+rowh-5,w["well_name"][:8]," ★" if w["producing"] else ""))
@@ -62,10 +62,10 @@ def rigdays_svg(wells):
     H = top + rowh*len(rows) + 6
     o = ['<svg viewBox="0 0 %d %d" width="100%%" style="font:10px system-ui">' % (W_, H)]
     for i,w in enumerate(rows):
-        y=top+i*rowh; dw=w["drilling_days"]/maxd*barmax; cw=(w["completion_days"] or 0)/maxd*barmax
+        y=top+i*rowh; dw=(w["drilling_days"] or 0)/maxd*barmax; cw=(w["completion_days"] or 0)/maxd*barmax
         if rowh >= 15:
             o.append('<text x="4" y="%.0f" fill="#37474F">%s%s <tspan fill="#B0BEC5">%s</tspan></text>'%(y+rowh-4,w["well_name"][:8],"★" if w["producing"] else "",(w["spud"] or "")[:7]))
-        o.append('<rect x="%d" y="%.0f" width="%.0f" height="%d" fill="#0D47A1"><title>drilling %.0fd</title></rect>'%(Lx,y+3,dw,max(rowh-6,5),w["drilling_days"]))
+        o.append('<rect x="%d" y="%.0f" width="%.0f" height="%d" fill="#0D47A1"><title>drilling %.0fd</title></rect>'%(Lx,y+3,dw,max(rowh-6,5),w["drilling_days"] or 0))
         o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="%d" fill="#64B5F6"/>'%(Lx+dw,y+3,cw,max(rowh-6,5)))
         if rowh >= 15:
             o.append('<text x="%.0f" y="%.0f" fill="#546E7A">%.0fd</text>'%(Lx+dw+cw+6,y+rowh-4,w["rig_days"]))
@@ -92,7 +92,7 @@ def xsection_svg(wells, wd):
     o.append('</svg>'); return "".join(o)
 
 def traj_traces(wells, wd):
-    rows=wells; n=len(rows) or 1; tr=[]
+    rows=[w for w in wells if w["tvd_ft"]]; n=len(rows) or 1; tr=[]
     for i,w in enumerate(rows):
         ang=2*math.pi*i/n; xh,yh=520*math.cos(ang),520*math.sin(ang)
         horiz=w["horiz_disp_ft"] or 0; baz=ang+0.7
@@ -110,7 +110,7 @@ def econ_table(fid):
         return (f'<tr><td class="name"><div>{name}</div><div class="rsub">{sub}</div></td>'
                 f'<td>{mmb(oil)}</td><td>{m0(rev)}</td><td>{m0(cap)}</td>'
                 f'<td class="{nn}">{m0(npv)}</td><td>{pct(mirr)}</td></tr>')
-    h = row(p["field"]+" (field)", f'{p.get("dev_system","")} · {p.get("wellbores") or "—"} bores · authoritative',
+    h = row(p["field"]+" (field)", f'{p.get("dev_system","")} · {p.get("wellbores") or "—"} bores · public basis',
             p.get("oil_bbl"), p.get("revenue_usd"), p.get("capex_usd"), p.get("npv_usd"), p.get("mirr_annual"))
     for blk, r in sorted(bf.get("by_block", {}).items(), key=lambda kv: -(kv[1].get("oil_bbl") or 0)):
         h += row(f"Block {blk}", f'{r.get("share_pct","")}% of field', r.get("oil_bbl"), r.get("revenue_usd"), r.get("capex_usd"), r.get("npv_usd"), r.get("mirr_annual"))
@@ -200,16 +200,17 @@ code{{background:#ECEFF1;padding:1px 6px;border-radius:4px;font-size:12px}}
 <div class="navstrip">
   <a href="2026-06-17-lower-tertiary-portfolio-economics.html">▸ Portfolio (all fields)</a>
   <a class="active">▸ Field deep-dive</a>
-  <a href="2026-06-17-julia-field-economics-by-well-block-field.html">▸ Julia flagship</a>
 </div>
 <div class="selbar"><label for="fsel">Field</label><select id="fsel" onchange="pick(this.value)">{OPTIONS}</select>
-  <span class="rsub">10 fields · field economics validated vs FDAS V30 golden baseline (~0.001%)</span></div>
+  <span class="rsub">10 fields · screening economics on the engine's default costs</span></div>
 <div id="panels">{PANELS}</div>
 <div class="foot">
-  Field economics = sanctioned golden baseline (independently reproduced from local OGOR <code>.bin</code>). Per-well/block =
-  indicative decomposition (real production/revenue; shared CAPEX + fixed OPEX allocated by production share). Drilling: real
-  FDAS V30 per-bore record; 3D is indicative (real MD/TVD + water depth; schematic wellhead/azimuth — no public deviation survey).
-  Vintage OGOR+WTI through 2025-05. Input files: <code>config/ong_field_development/</code>. ACE Engineer · worldenergydata.
+  Field economics: BSEE OGOR-A production × WTI (<code>data/wti-monthly.csv</code>) with the fields engine's default cost
+  assumptions (source-note-v2), not operator costs (<code>worldenergydata.lower_tertiary.public_economics</code>). Per-well/block =
+  indicative decomposition (real production/revenue; shared CAPEX + fixed OPEX allocated by production share). Drilling: per-bore
+  days counted from BSEE Well Activity Reports (<code>reports/lower_tertiary/data/lt_war_dc_days.csv</code>; a phase with no coded
+  week is left blank); 3D is indicative (real MD/TVD + water depth; schematic wellhead/azimuth — no public deviation survey).
+  Production through {E["meta"]["data_through"]}. Input files: <code>config/ong_field_development/</code>. ACE Engineer · worldenergydata.
 </div>
 <script>
 const TR={json.dumps(TRACES)};
