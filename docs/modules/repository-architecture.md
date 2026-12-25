@@ -108,7 +108,7 @@ The registry at `data/catalog/source-registry.yml:1-6` supplies source metadata,
 For example, BSEE and SODIR registry frequencies differ from the configured job intervals.
 The scheduler configuration defines nine enabled jobs, but the LNG adapter returns a skipped
 result. Thus eight adapters implement acquisition; operational execution is not established.
-The scheduled workflow in `.github/workflows/nightly.yml:3-40` runs tests, not ingestion.
+The scheduled workflow in `.github/workflows/main-full-run.yml` runs tests, not ingestion.
 
 | Source or source family | Refresh established by repository evidence | Processing and evidence |
 | --- | --- | --- |

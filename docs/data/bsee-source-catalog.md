@@ -82,7 +82,7 @@ contract is wired structurally, not by string convention:
 ## Deliberately out of scope
 
 - **#49 KeyError `'Total Depth Date'`** lives in the analysis path
-  (`src/worldenergydata/bsee/analysis/well_api12.py:511`,
+  (`packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py:511`,
   `get_api12_analysis`), not the refresh path reworked here. Left for
   a dedicated rework of the directional-survey/well-path module.
 - Writing *all* archive members (not just the primary table) to
