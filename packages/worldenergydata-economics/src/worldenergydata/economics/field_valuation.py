@@ -31,7 +31,10 @@ def _require_finite_array(name: str, values) -> np.ndarray:
     array = np.asarray(values, dtype=float)
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
-        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+        # The flat index: a 0-d input (None, a NaN) or a 2-D one has no
+        # entry at array[index].
+        where = name if array.ndim == 0 else f"{name}[{index}]"
+        raise ValueError(f"{where} must be finite, got {array.flat[index]}")
     return array
 
 
