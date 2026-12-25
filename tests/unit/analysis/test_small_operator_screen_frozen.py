@@ -19,7 +19,9 @@ from worldenergydata.common.input_snapshot import InputIntegrityError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OGOR = FIXTURES / "ogor_small_sample.csv"
-EXAMPLE = Path(__file__).resolve().parents[3] / "examples/analysis/small_operator_screen.json"
+EXAMPLE = (
+    Path(__file__).resolve().parents[3] / "examples/analysis/small_operator_screen.json"
+)
 
 
 def _policy(tmp_path):
@@ -70,8 +72,14 @@ def test_ogor_changed_during_screen_keeps_existing_outputs(tmp_path, monkeypatch
     with pytest.raises(InputIntegrityError) as error:
         _run(
             monkeypatch,
-            "--input", policy, "--ogor-csv", ogor,
-            "--output", output, "--report", report,
+            "--input",
+            policy,
+            "--ogor-csv",
+            ogor,
+            "--output",
+            output,
+            "--report",
+            report,
         )
     assert (error.value.reason, error.value.identity) == ("changed", "ogor-csv:0")
     assert output.read_bytes() == b"previous output"
@@ -84,8 +92,17 @@ def test_digest_is_of_concatenated_bytes_and_outputs_unchanged(tmp_path, monkeyp
     output, report = tmp_path / "out.json", tmp_path / "top.md"
     code = _run(
         monkeypatch,
-        "--input", policy, "--ogor-csv", OGOR, OGOR,
-        "--output", output, "--report", report, "--top", "3",
+        "--input",
+        policy,
+        "--ogor-csv",
+        OGOR,
+        OGOR,
+        "--output",
+        output,
+        "--report",
+        report,
+        "--top",
+        "3",
     )
     assert code == 2
     result = json.loads(output.read_text())
@@ -100,7 +117,33 @@ def test_report_path_equal_to_output_is_refused(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as error:
         _run(
             monkeypatch,
-            "--input", EXAMPLE, "--output", output, "--report", tmp_path / "." / "out.json",
+            "--input",
+            EXAMPLE,
+            "--output",
+            output,
+            "--report",
+            tmp_path / "." / "out.json",
         )
     assert error.value.code == 2
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory"])
+def test_unreadable_ogor_input_fails_before_parsing(tmp_path, monkeypatch, kind):
+    ogor = tmp_path / "ogor.csv"
+    if kind == "directory":
+        ogor.mkdir()
+    output = tmp_path / "out.json"
+    with pytest.raises(InputIntegrityError) as error:
+        _run(
+            monkeypatch,
+            "--input",
+            _policy(tmp_path),
+            "--ogor-csv",
+            OGOR,
+            ogor,
+            "--output",
+            output,
+        )
+    assert (error.value.reason, error.value.identity) == ("unreadable", "ogor-csv:1")
     assert not output.exists()

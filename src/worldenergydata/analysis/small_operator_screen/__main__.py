@@ -62,9 +62,7 @@ def main() -> int:
         if args.ogor_csv:
             tables = [io.BytesIO(frozen.bytes[i]) for i in sources if i != "input"]
             data.update(
-                screen_data_from_ogor(
-                    read_ogor_csv(tables), payload["config"]["as_of"]
-                )
+                screen_data_from_ogor(read_ogor_csv(tables), payload["config"]["as_of"])
             )
         result = run_screen(data, payload["config"])
         result["input_sha256"] = digest.hexdigest()
