@@ -98,11 +98,11 @@ The following checks define the proposed evidence route under AQG r0, section 10
 | G2 | Applicable: independent hand check of reshape cardinality | C3: `load_summary` output cardinality; calculate 6 times 3 = 18 rows; run `tests/test_baker_hughes_loader.py::TestSummaryLoader::test_summary_row_count` | Absolute difference 0 rows; this validates reshape cardinality only, not source counts. [tests/test_baker_hughes_loader.py:L104-L109] |
 | G3 | NOT_APPLICABLE: no dynamic simulation is performed by either loader | No dynamics check | No dynamic outputs. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L36-L72] [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L110] |
 | G4 | NOT_APPLICABLE: no mesh or hydrodynamic solver is used by either loader | No mesh check | No mesh outputs. [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L36-L72] [packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes/loader.py:L75-L110] |
-| G5 | Applicable: ingestion report evidence | C4: `generate_report` output `record_count` and required keys; `tests/test_baker_hughes_loader.py::TestIngestionReport::test_generate_report_from_pivot` | record_count difference 0 rows; 0 missing asserted keys. Source fingerprint and signed QA appendix are not tested. [tests/test_baker_hughes_loader.py:L123-L135] |
+| G5 | Applicable: ingestion report evidence | C4: `generate_report` output `record_count` and required keys; `tests/test_baker_hughes_loader.py::TestIngestionReport::test_generate_report_from_pivot` | record_count difference 0 rows; 0 missing asserted keys. `generate_workbook_evidence` gives a SHA-256 byte fingerprint with every qualification check `NOT_EVALUATED` [tests/unit/baker_hughes/test_workbook_evidence.py]; no signed QA appendix is tested. [tests/test_baker_hughes_loader.py:L123-L135] |
 
 Five checks are defined: G0 = 2, G1 = 1, G2 = 1, G3 = 0, G4 = 0, G5 = 1; these are evidence checks, not a declaration of full gate clearance.
 UNVERIFIED: Independent source-count accuracy and source-unit qualification remain open under G0/G2; #1336.
-UNVERIFIED: The ingestion report does not establish signed QA evidence or input fingerprints; #1336.
+UNVERIFIED: The ingestion report does not establish signed QA evidence. `generate_workbook_evidence` fingerprints workbook bytes only; it is not bound to a loaded frame or a permitted revision; #1336.
 
 ## 6. Known failure modes and pitfalls
 

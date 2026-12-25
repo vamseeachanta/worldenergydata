@@ -24,7 +24,7 @@
       },
       "unit_rates": {
         "files": {
-          "data/modules/cost/curated/unit_rates.csv": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+          "data/modules/cost/curated/unit_rates.csv": "f30bb2bfa3312e09133aada870505e8fca1ef95140e1d79368e5e8b8826d94a3"
         },
         "status": "loaded"
       }
@@ -224,9 +224,9 @@
             "value_kind": "point"
           },
           {
-            "confidence": "low",
+            "confidence": "medium",
             "dataset": "unit_rates",
-            "derivation": "RATE_LOW = 150 / 36; RATE_HIGH = 300 / 36 (USD MM range attached by the publisher / km of flowline)",
+            "derivation": "RATE_LOW = 150 / 36; RATE_HIGH = 300 / 36 (USD MM Subsea7 'substantial' band / km of flowline)",
             "escalation": {
               "factor": 1.229751,
               "from_money_year": 2018,
@@ -234,8 +234,8 @@
               "to_money_year": 2026
             },
             "id": "inst-zinia2-subsea7-2018",
-            "notes": "The range is the publisher's, not a Subsea7 band word.",
-            "page_reference": "press release body",
+            "notes": "Subsea7 band word 'substantial' = USD 150-300 million, footnote (1) of its 28 Jun 2018 release https://www.subsea7.com/en/media/company-news/2018/subsea-7-awarded-contract-offshore-angola.html ; SOURCE_URL (NS Energy) gives the 36 km of flowlines.",
+            "page_reference": "Subsea7 release footnote (1)",
             "published": {
               "currency": "USD",
               "high": "8.33",
@@ -253,7 +253,7 @@
             "scope": "epci_line",
             "scope_note": "~36 km flowlines + ~21 km umbilicals tied back to Pazflor FPSO",
             "source_context": "Zinia Phase 2",
-            "source_title": "Offshore Energy / NS Energy",
+            "source_title": "Subsea7 release (band) / NS Energy (36 km)",
             "source_url": "https://www.nsenergybusiness.com/news/contracts/subsea-7-awarded-contract-for-1-2bn-zinia-2-field-development-offshore-angola/",
             "value_kind": "range"
           },
@@ -336,7 +336,7 @@
               "to_money_year": 2026
             },
             "id": "inst-culzean-subsea7-2015",
-            "notes": "Award stated as more than USD 150 million; condensate line length not stated, so only the export line is counted.",
+            "notes": "Award stated as more than USD 150 million. The source also gives a 3.6 km pipe-in-pipe (10-inch outer, 6-inch inner) carrying condensate to the FSO; it is a different product from the 22-inch export line, so the rate counts the export line only. Both lines would give 150 / 55.6 = 2.70.",
             "page_reference": "press release body",
             "published": {
               "currency": "USD",
@@ -353,7 +353,7 @@
               "value": null
             },
             "scope": "epci_line",
-            "scope_note": "52 km gas export line to CATS + condensate line + tie-ins",
+            "scope_note": "52 km gas export line to CATS + 3.6 km condensate pipe-in-pipe + tie-ins",
             "source_context": "Culzean",
             "source_title": "Subsea World News",
             "source_url": "https://subseaworldnews.com/2015/09/01/subsea-7-wins-culzean-surf-prize/",
@@ -2568,7 +2568,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/unit_rates.csv",
               "path": "data/modules/cost/curated/unit_rates.csv",
-              "sha256": "c1fc05ca680d427fc048c7e8aa0313c83949b4643beace0dcf9a4a1facc0ffb3"
+              "sha256": "f30bb2bfa3312e09133aada870505e8fca1ef95140e1d79368e5e8b8826d94a3"
             }
           ],
           "licence": null,

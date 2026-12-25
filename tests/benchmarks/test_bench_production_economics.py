@@ -33,18 +33,7 @@ for _module in sorted({c["function"].partition(":")[0] for c in CASES}):
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "units-gallon-to-litre": "#2649: UNIT_CONVERSIONS GAL->L is 3.785, not 3.785411784",
-    "units-litre-to-barrel": "#2649: UNIT_CONVERSIONS L->BBL is 0.00629, not 0.0062898",
-    "units-pound-to-kilogram": "#2649: UNIT_CONVERSIONS LB->KG is 0.4536, not 0.45359237",
-    "units-short-ton-to-tonne": (
-        "#2649: UNIT_CONVERSIONS SHORT_TON->TONNE is 0.9072, not 0.90718474"
-    ),
-    "units-btu-to-mwh": "#2649: UNIT_CONVERSIONS BTU->MWH is 2.931e-7, not 2.9307107e-7",
     "units-registry-bbl-to-tonne-oil": "#2650: BBL_TO_TONNE 0.136428 is not 1/7.33 = 0.1364256",
-    "npv-fdas-rate-minus-one-refused": (
-        "#2651: calculate_npv at -1.0 raises ValueError, "
-        "not FinancialCalculationError"
-    ),
     "npv-mid-year-nan-rate-refused": "#2652: mid_year_npv returns NaN for a NaN rate",
     "npv-mid-year-nan-cash-flow-refused": "#2652: mid_year_npv returns NaN for a missing year",
     "mirr-dcf-nan-finance-rate-refused": (

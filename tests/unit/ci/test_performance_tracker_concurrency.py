@@ -178,7 +178,6 @@ def test_passing_session_reports_before_temporary_database_cleanup(tmp_path):
     case = tmp_path / "case"
     case.mkdir()
     shutil.copyfile(REPO_ROOT / "tests/conftest.py", case / "conftest.py")
-    (case / "requires_fdas_v30.txt").touch()
     (case / "pytest.ini").write_text("[pytest]\ntmp_path_retention_policy = failed\n")
     (case / "test_sample.py").write_text("def test_sample(): pass\n")
     result = subprocess.run(

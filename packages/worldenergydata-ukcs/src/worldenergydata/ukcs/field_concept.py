@@ -7,11 +7,13 @@ screening output is a wiring proof, not a published UK field recommendation.
 
 #795 adds the operator from the NSTA fields theme
 (:mod:`worldenergydata.ukcs.field_metadata`). Field status and the raw dates
-stay in that metadata record, outside ``FieldConcept``.
+stay in that metadata record, outside ``FieldConcept``. When the field-level
+depth is missing, the wells-theme median depth fills it.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Optional
 
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
@@ -64,33 +66,44 @@ def build_uk_field_concept(field_meta: Dict[str, Any]):
     return ukcs_field_to_concept(field_meta)
 
 
-def ukcs_field_to_concept_with_metadata(
-    field_meta: Dict[str, Any], fields_metadata: Dict[str, Any]
-):
-    """Build the UK ``FieldConcept`` with the operator from fields-theme metadata.
-
-    ``fields_metadata`` is the record returned by
-    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`.
-    It must name the same field (trimmed, case-folded); otherwise
-    ``ValueError``. Only the operator enters the concept.
-    """
+def _link(name: Any, record: Dict[str, Any], what: str) -> None:
     from worldenergydata.ukcs.field_metadata import normalize_field_name
 
+    linked = record.get("field_name")
+    # Absent links must not compare equal (#1164): "" == "" is not a match.
+    if not isinstance(linked, str) or not linked.strip():
+        raise ValueError(f"{what} has no field name to link")
+    if normalize_field_name(name) != normalize_field_name(linked):
+        raise ValueError(f"{what} is for field {linked!r}, not {name!r}")
+
+
+def ukcs_field_to_concept_with_metadata(
+    field_meta: Dict[str, Any],
+    fields_metadata: Optional[Dict[str, Any]],
+    *,
+    wells_depth: Optional[Dict[str, Any]] = None,
+):
+    """Build the UK ``FieldConcept`` with fields- and wells-theme metadata.
+
+    ``fields_metadata`` is the record returned by
+    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`;
+    only its operator enters the concept. ``wells_depth`` is the record from
+    :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`;
+    its median depth is used only when ``field_meta`` has no finite water depth.
+    Either may be ``None``. A record for another field (trimmed, case-folded)
+    raises ``ValueError``.
+    """
     meta = dict(field_meta)
     name = meta.get("field_name", meta.get("field"))
-    linked = fields_metadata.get("field_name")
-    # Absent links must not compare equal (#1164): "" == "" is not a match.
     if not isinstance(name, str) or not name.strip():
         raise ValueError("field_meta needs a non-blank field name to link metadata")
-    if not isinstance(linked, str) or not linked.strip():
-        raise ValueError("fields-theme metadata has no field name to link")
-    if normalize_field_name(name) != normalize_field_name(
-        str(fields_metadata.get("field_name", ""))
-    ):
-        raise ValueError(
-            f"fields-theme metadata is for field {fields_metadata.get('field_name')!r}, "
-            f"not {name!r}"
-        )
-    if fields_metadata.get("operator") is not None:
-        meta["operator"] = fields_metadata["operator"]
+    if fields_metadata is not None:
+        _link(name, fields_metadata, "fields-theme metadata")
+        if fields_metadata.get("operator") is not None:
+            meta["operator"] = fields_metadata["operator"]
+    if wells_depth is not None:
+        _link(name, wells_depth, "wells-theme depth")
+        depth = number_from(meta.get("water_depth_m"))
+        if depth is None or not math.isfinite(depth):
+            meta["water_depth_m"] = wells_depth.get("water_depth_m")
     return ukcs_field_to_concept(meta)
