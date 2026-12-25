@@ -343,8 +343,8 @@
   },
   "files": {
     "construction_evidence.json": {
-      "sha256": "8293ccf86f53061655efa71e3ca631568d7c964eca6dd8ed67d88537a6d0ff3d",
-      "size_bytes": 165835
+      "sha256": "1fd8550a7edfff39e4f5c041c2055229ce623ee9d04d11a6f6ef764d3e0bed25",
+      "size_bytes": 166387
     },
     "construction_crane_ratings.csv": {
       "sha256": "60f8ce1f1f5c6405080ad448bbe4948ff9e7cb3b5af04a399681fe7492f63d42",
