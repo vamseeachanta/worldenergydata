@@ -12,6 +12,7 @@ performs network access or writes raster data.
 | --- | --- | --- |
 | Initial | 2026-10-19 | Document discovery and bounded index planning for coastal data access. |
 | Fetch receipt | 2026-12-24 | Add bounded fetch of a planned subset with a SHA-256 receipt (issue #935). |
+| Recorded subset | 2026-12-25 | Record a 2 x 2 `crm_vol3` subset and its receipt as a test fixture (issue #935). |
 
 ## Discovery
 
@@ -88,6 +89,19 @@ The receipt records the source ID, request URL, file name, byte count, SHA-256
 and UTC retrieval time. Record it next to any subset used downstream. A receipt
 proves which bytes were received, not their datum, sign or suitability.
 
+## Recorded subset
+
+`tests/fixtures/coastal_relief/crm_vol3_z_0-1_0-1.ascii` is the body that
+`fetch_crm_subset` received on 2026-12-25 for the example request above (indices
+0-1 on both axes of `crm_vol3`). Its receipt, `crm_vol3_z_0-1_0-1.receipt.json`,
+records the URL, UTC retrieval time, 322 bytes and SHA-256
+`64ae01de27cdaf58a70f47ba28802216d469a6cc66d2eeda55e49b069fa59a5b`;
+`tests/unit/field_development/test_coastal_relief_recorded.py` checks the file
+against it. A second fetch the same day returned identical bytes. The corner
+cell is at 24.0 N, -87.0 E, matching the `actual_range` minima in the volume's
+`.das`. The `.das` gives units `meters` and `positive "up"`; the
+four values (-986.4 to -993.4) are source elevations, not qualified depths.
+
 ## Limits and later work
 
 - Dimension lengths and grid order are required inputs from inspected metadata;
@@ -96,7 +110,6 @@ proves which bytes were received, not their datum, sign or suitability.
 - No geographic bounding-box conversion, retry or resumable cache is included. Source resolution is not treated as a navigation or design tolerance.
 - Vertical datum, elevation sign, missing values and suitability remain
   `NOT_EVALUATED`. The planner does not convert elevations to positive depths.
-- No recorded NOAA subset or its hash is in the repository yet (issue #935).
 - A later reader must qualify these conventions before integrating CRM with
   `bathymetry_grid.py`, whose current netCDF reader expects different variables.
 

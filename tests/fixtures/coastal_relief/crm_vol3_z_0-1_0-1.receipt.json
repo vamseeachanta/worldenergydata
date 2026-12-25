@@ -1,0 +1,8 @@
+{
+  "source_id": "noaa_ncei_coastal_relief",
+  "url": "https://www.ngdc.noaa.gov/thredds/dodsC/crm/crm_vol3.nc.ascii?z%5B0:1:1%5D%5B0:1:1%5D",
+  "filename": "crm_vol3_z_0-1_0-1.ascii",
+  "size_bytes": 322,
+  "sha256": "64ae01de27cdaf58a70f47ba28802216d469a6cc66d2eeda55e49b069fa59a5b",
+  "retrieved_at": "2026-12-25T00:20:26Z"
+}
