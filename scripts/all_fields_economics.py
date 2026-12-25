@@ -10,7 +10,7 @@ Usage::
     python scripts/all_fields_economics.py --raw-dir DIR
 
 where ``DIR`` holds the unzipped ``ogora<YEAR>delimit.txt`` files from
-https://www.data.bsee.gov/Main/RawData.aspx. Writes
+https://www.data.bsee.gov/Production/Files/ogora<YEAR>delimit.zip. Writes
 ``reports/lower_tertiary/data/all_fields_economics.json``.
 """
 from __future__ import annotations

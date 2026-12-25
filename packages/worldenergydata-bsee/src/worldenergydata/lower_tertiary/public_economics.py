@@ -3,7 +3,8 @@
 Every input is public or a default written in this repository:
 
 * Production: BSEE OGOR-A monthly oil and gas by lease and well
-  (``ogora<YEAR>delimit.txt``, https://www.data.bsee.gov/Main/RawData.aspx).
+  (``ogora<YEAR>delimit.txt`` inside
+  https://www.data.bsee.gov/Production/Files/ogora<YEAR>delimit.zip).
 * Price: monthly WTI from the committed snapshot ``data/wti-monthly.csv``
   (EIA spot series as mirrored by the ``datasets/oil-prices`` project).
 * Drilling and completion days: ``reports/lower_tertiary/data/lt_war_dc_days.csv``,
