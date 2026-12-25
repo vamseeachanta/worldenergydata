@@ -252,11 +252,13 @@ def _number(value, name: str, *, integer: bool = False) -> int | float:
 
     Booleans, ``timedelta64``, complex values, masked entries and text are refused.
     """
-    if (
-        isinstance(value, (bool, np.timedelta64))
-        or not isinstance(value, Real)
-        or not isfinite(value)
-    ):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a finite number")
+    try:  # a huge int or Fraction overflows float conversion: refuse it
+        finite = isfinite(value)
+    except OverflowError:
+        finite = False
+    if not finite:
         raise ValueError(f"{name} must be a finite number")
     if value < 0:
         raise ValueError(f"{name} must be nonnegative")

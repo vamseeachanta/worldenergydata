@@ -10,6 +10,7 @@ escalator rather than pinned.
 from __future__ import annotations
 
 import json
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -367,7 +368,16 @@ def test_numpy_numbers_match_plain_numbers(demo, reference):
 
 
 @pytest.mark.parametrize(
-    "value", [np.bool_(True), np.timedelta64(1), np.complex128(1), np.ma.masked]
+    "value",
+    [
+        np.bool_(True),
+        np.timedelta64(1, "ns"),
+        np.timedelta64("NaT", "ns"),
+        np.complex128(1),
+        np.ma.masked,
+        pytest.param(Fraction(10**400), id="fraction-1e400"),
+        pytest.param(10**400, id="int-1e400"),
+    ],
 )
 def test_unusual_numbers_are_rejected(value, reference):
     with pytest.raises(ValueError, match="finite number"):

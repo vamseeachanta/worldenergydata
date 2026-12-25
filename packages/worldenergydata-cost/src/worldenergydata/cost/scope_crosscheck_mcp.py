@@ -249,11 +249,13 @@ def _check(value, schema: dict, path: str) -> None:
             raise ScopeInputError(path, "must be true or false")
         return
     if kind in ("number", "integer"):
-        if (
-            isinstance(value, (bool, np.timedelta64))
-            or not isinstance(value, Real)
-            or not isfinite(value)
-        ):
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
+            raise ScopeInputError(path, "must be a finite number")
+        try:  # a huge int or Fraction overflows float conversion: refuse it
+            finite = isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
             raise ScopeInputError(path, "must be a finite number")
         if kind == "integer" and value != int(value):
             raise ScopeInputError(path, "must be a whole number")

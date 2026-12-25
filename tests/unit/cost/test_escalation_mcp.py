@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -139,6 +140,9 @@ def test_numpy_float_amount_matches_plain_float():
         1j,
         np.ma.masked,
         datetime.timedelta(days=1),
+        np.timedelta64(5, "ns"),
+        pytest.param(Fraction(10**400), id="fraction-1e400"),
+        pytest.param(10**400, id="int-1e400"),
     ],
 )
 def test_unusual_amount_refused_with_field_name(amount):
@@ -152,7 +156,8 @@ def test_unusual_amount_refused_with_field_name(amount):
     "year",
     [
         np.bool_(True),
-        np.timedelta64(2015),
+        np.timedelta64(2015, "ns"),
+        np.timedelta64("NaT", "ns"),
         np.float64(2015.0),
         np.float64("nan"),
         np.datetime64("2015"),

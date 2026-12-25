@@ -191,7 +191,11 @@ def _check_payload(payload: object, first: int, last: int) -> tuple[float, int, 
     amount = payload["amount_usd"]
     if isinstance(amount, (bool, np.timedelta64)) or not isinstance(amount, Real):
         raise McpInputError("amount_usd", "must be a number in USD")
-    if not math.isfinite(amount) or not 0 <= amount <= AMOUNT_MAX_USD:
+    try:  # a huge int or Fraction overflows float conversion: refuse it
+        finite = math.isfinite(amount)
+    except OverflowError:
+        finite = False
+    if not finite or not 0 <= amount <= AMOUNT_MAX_USD:
         raise McpInputError(
             "amount_usd", f"must be finite and within 0 to 1e12 USD, got {amount!r}"
         )

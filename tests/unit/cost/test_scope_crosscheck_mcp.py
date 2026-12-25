@@ -6,6 +6,7 @@ import csv
 import importlib.util
 import json
 import shutil
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -224,7 +225,10 @@ def test_numpy_numbers_give_the_plain_result(example, demo, kind):
     [
         np.bool_(True),
         np.float64("nan"),
-        np.timedelta64(4),
+        np.timedelta64(4, "ns"),
+        np.timedelta64("NaT", "ns"),
+        pytest.param(Fraction(10**400), id="fraction-1e400"),
+        pytest.param(10**400, id="int-1e400"),
         np.datetime64("2020"),
         np.complex128(4),
         np.ma.masked,
