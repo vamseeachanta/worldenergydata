@@ -242,6 +242,27 @@ def reuse_verified_archive(root, source, previous):
         return None
     for key in ("status", "path", "sha256", "row_count", "download_date_utc"):
         source[key] = previous[key]
+    if "retrieval_method" in previous:
+        # Reused bytes keep how they were obtained (e.g. a browser download).
+        source["retrieval_method"] = previous["retrieval_method"]
+    return frame
+
+
+def verified_frame(root, source):
+    """Return a source frame only when it verifies as load_inputs requires."""
+    if source.get("status") != "FETCHED":
+        return None
+    path = (root / str(source["path"])).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return None
+    if sha256(path) != source.get("sha256"):
+        return None
+    try:
+        frame = read_source(path, source["id"])
+    except ValueError:
+        return None
+    if len(frame) != source.get("row_count"):
+        return None
     return frame
 
 
@@ -384,12 +405,14 @@ def record_manual_input(raw_dir, source_id, download, retrieved_utc, manifest_pa
         download_date_utc=retrieved_utc,
         retrieval_method="manual-browser",
     )
+    # Counts derived from earlier bytes never stand beside a new input.
+    manifest["counts"] = UNKNOWN
+    manifest["readiness"] = "unavailable"
     frames = {}
     for item in manifest["sources"]:
-        path = (root / str(item["path"])).resolve()
-        if item["status"] == "FETCHED" and path.is_file():
-            if sha256(path) == item["sha256"]:
-                frames[item["id"]] = read_source(path, item["id"])
+        frame = verified_frame(root, item)
+        if frame is not None:
+            frames[item["id"]] = frame
     if sorted(frames) == sorted(REQUIRED_COLUMNS):
         manifest["counts"] = analyse_frames(frames)["counts"]
         manifest["readiness"] = "count-agreement-only"
