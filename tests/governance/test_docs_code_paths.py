@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-CODE_PATH = re.compile(r"`((?:src|tests|scripts|config|examples|notebooks|packages)/[A-Za-z0-9_./-]+)`")
+CODE_PATH = re.compile(
+    r"`((?:src|tests|scripts|config|examples|notebooks|packages)/[A-Za-z0-9_./-]+)`"
+)
 
 # Pages whose stale code paths have been repaired; add a page once its paths are fixed.
 REPAIRED = [
