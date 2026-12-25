@@ -16,10 +16,10 @@ MIRR:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import List, Optional
-
 import math
+from dataclasses import dataclass, field
+from numbers import Real
+from typing import List, Optional
 
 import numpy as np
 
@@ -216,19 +216,42 @@ def calculate_mirr(
     schedule:
         Per-period revenue, capex, opex, and carbon cost.
     finance_rate:
-        Rate used to discount negative cash flows to t=0.
+        Rate used to discount negative cash flows to t=0.  A real number
+        (Python or NumPy), finite and greater than -1.
     reinvestment_rate:
-        Rate used to compound positive cash flows to t=n.
+        Rate used to compound positive cash flows to t=n.  Same domain as
+        *finance_rate*.
 
     Returns
     -------
     MIRRResult
+        With both rates as plain floats.
 
     Raises
     ------
+    TypeError
+        If *schedule* is not a :class:`CashFlowSchedule`, or a rate is not a
+        real number (a bool, None, text, complex, a date, a masked entry or an
+        array).
     ValueError
-        If the schedule has fewer than two periods or no negative net cash flow.
+        If a rate is NaN, infinite or at or below -1, or the schedule has fewer
+        than two periods or no negative net cash flow.
     """
+    if not isinstance(schedule, CashFlowSchedule):
+        raise TypeError(
+            f"schedule must be a CashFlowSchedule, got {type(schedule).__name__}"
+        )
+    rates = {"finance_rate": finance_rate, "reinvestment_rate": reinvestment_rate}
+    for name, rate in rates.items():
+        if isinstance(rate, (bool, np.bool_)) or not isinstance(rate, Real):
+            raise TypeError(f"{name} must be a real number, got {rate!r}")
+        # A NaN rate drops out of (1 + rate) ** 0 and would leave a finite MIRR;
+        # at or below -1 there is no discount factor (as in calculate_npv).
+        if not (math.isfinite(rate) and rate > -1.0):
+            raise ValueError(f"{name} must be finite and > -1, got {rate}")
+    finance_rate = float(finance_rate)
+    reinvestment_rate = float(reinvestment_rate)
+
     capex = np.asarray(schedule.capex, dtype=float)
     revenue = np.asarray(schedule.revenue, dtype=float)
     opex = np.asarray(schedule.opex, dtype=float)
