@@ -303,6 +303,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `bsee/analysis/directional_survey_validation.py` `build_record`, `write_record` | Migrated in #1048 follow-up: the five retained inputs and both pinned method files frozen; recorded digests are those of the parsed bytes; the record JSON is staged and published after the closing check |
 | `ukcs/ukcs.py` `Ukcs.build_facts`, `Ukcs.router` | Migrated in #1048 follow-up: the offline CSV or every retained NSTA cache file frozen after retrieval; `raw_sha256` digests are those of the parsed bytes; report and facts staged and published together after the closing check |
 | `scripts/eia/build_weekly_snapshot.py` `build` | Migrated in #1048 follow-up: both bulk files frozen; tables, `source_sha256`, `source_size_bytes` and `released_at` come from the parsed bytes; CSVs and sidecar staged and published together after the closing check |
+| `cost/scope_crosscheck_mcp.py` `build_snapshot` | Migrated in #1048 follow-up: the six CSVs, the cost index table and the reference-series manifest frozen; copies, row counts, dates and digests come from the frozen bytes; CSVs and `snapshot.json` staged and published together after the closing check |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -325,7 +326,6 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `hse/importers/offshore_importer.py` `export` (SQLite content digest)
 - `lower_tertiary/comprehensive_report.py` `write_manifest`
 - `cost/project_field_crosswalk.py` `build_manifest`
-- `cost/scope_crosscheck_mcp.py` `build_snapshot`
 - `texas_rrc/operators/io.py`; `texas_rrc/pressure_observations/sources.py` (staged)
 - `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
