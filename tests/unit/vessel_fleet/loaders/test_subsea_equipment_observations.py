@@ -296,7 +296,9 @@ def _mixed_inches(printed):
 
 
 @pytest.mark.parametrize("rating,page,top,bottom,printed", OSI_HEIGHTS)
-def test_oil_states_flex_joint_overall_heights(rows, rating, page, top, bottom, printed):
+def test_oil_states_flex_joint_overall_heights(
+    rows, rating, page, top, bottom, printed
+):
     """Oil States TM-0001 Rev. L, Table 1.1 Overall Heights, 18-3/4 in bore.
 
     The printed mixed fraction is written as its exact decimal (60-1/4 in
