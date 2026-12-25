@@ -5,7 +5,7 @@
 | Module | drilling |
 | Repository | worldenergydata |
 | Path | `packages/worldenergydata-drilling/src/worldenergydata/drilling` |
-| Pack revision | 9 (duration interpretation), 2026-12-24 |
+| Pack revision | 10 (constant basis), 2026-12-24 |
 | Code revision | `a814fe13149465d1daeb8a06ca2f024b60a335a1` |
 | Cost-contract source revision | `88c983611ff1c892a5fb3bd29bca9e73a9c17085` |
 | Analysis family | EC; Python calculations gate set, AQG r0 section 10 |
@@ -43,6 +43,7 @@ describe the earlier snapshot and do not establish current-source agreement.
 | 7 | 2026-11-06 | Correct row 50 to the declared code pin, qualify the CPython output check and retain direct campaign-cost coverage at LC=0.85. |
 | 8 (input contracts) | 2026-11-22 | Link current finite-value, unit, sequence and empty-campaign requirements and their acceptance coverage; retain the historical source snapshot and qualification limits. Authored 2026-11-04 as revision 4 on a parallel branch and renumbered when merged after revisions 4 to 7. |
 | 9 (duration interpretation) | 2026-12-24 | Cite a public source for the unit formulation, add its worked example as independent reference cases and record that the depth-heuristic prose now matches the arithmetic (#1342). |
+| 10 (constant basis) | 2026-12-24 | Give each duration-law and detector constant its own row with value, units, use, UNVERIFIED basis and calibration range (none established), checked against the code (#1342). |
 
 ## 1. Purpose and scope
 
@@ -131,6 +132,22 @@ UNVERIFIED: the default factor 0.85, the depth-heuristic coefficients (400 ft/da
 measured depth, 2000 ft/day of water depth, 10 fixed days, 30-day floor) and any
 calibration range for drilling have no public source; GAO-20-195G is a general cost
 guide and does not calibrate drilling; #1342. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L60-L65] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L312-L330]
+
+Revision 10 gives each constant its own basis row (current source).
+`tests/unit/drilling/test_pack_constant_basis.py` reads each value below and
+checks it against the code's behaviour. No calibration range is established,
+so no input is flagged as outside one; inputs are checked only against the
+validation contract in [input-contracts.md](input-contracts.md).
+
+| Constant | Value | Units | Used by | Basis | Calibration range |
+| --- | --- | --- | --- | --- | --- |
+| Default learning factor | 0.85 | dimensionless; duration multiplier per doubling of well position | `DrillCampaign.learning_curve_factor`; `lc_factor` of `learning_curve_time` and `break_even_n_wells` | UNVERIFIED: no public drilling source (#1342) | none established |
+| Detector fallback factor | 0.85 | dimensionless; returned when a fit is not identifiable | `bsee_batch_detector._DEFAULT_FACTOR` | UNVERIFIED: historical policy, not a fitted value (#1342) | none established |
+| Detector factor bounds | [0.5, 1.0] | dimensionless; inclusive clipping limits of a fitted factor | `bsee_batch_detector._FACTOR_BOUNDS` | UNVERIFIED: historical policy, not an acceptance limit (#1342) | none established |
+| Measured-depth rate | 400 | ft of mean planned measured depth per day | `_estimate_base_well_days` | UNVERIFIED: no public drilling source (#1342) | none established |
+| Water-depth rate | 2000 | ft of mean water depth per day | `_estimate_base_well_days` | UNVERIFIED: no public drilling source (#1342) | none established |
+| Fixed duration | 10 | days added per well | `_estimate_base_well_days` | UNVERIFIED: no public drilling source (#1342) | none established |
+| Duration floor | 30 | days; minimum base well duration | `_estimate_base_well_days` | UNVERIFIED: no public drilling source (#1342) | none established |
 
 No governing engineering standard or `Citation` sidecar is declared in these calculation/model definitions; standards-derived certification is not established by these methods. [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L1-L255] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L1-L341] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L1-L73]
 
