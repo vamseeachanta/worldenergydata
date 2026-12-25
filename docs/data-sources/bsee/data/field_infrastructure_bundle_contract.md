@@ -91,7 +91,14 @@ placed under a structure.
 Each structure carries a schematic symbol for its `structure_type` family.
 The families group BSEE's published Structure Type Code values
 ([Field Values for Platform Structures](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=platformStructuresFields)):
-fixed (`CAIS`, `CT`, `FIXED`, `WP`), floating (`FPSO`, `MOPU`, `MTLP`, `SEMI`,
-`SPAR`, `TLP`) and subsea (`SSANC`, `SSMNF`, `SSTMP`, `UCOMP`). Any other value,
-including a missing type, gets the "unmapped" symbol. The symbols carry no
-dimensions or design particulars.
+fixed (`CAIS`, `CT`, `FIXED`, `WP`), floating (`FPSO`, `MTLP`, `SEMI`, `SPAR`,
+`TLP`), mobile (`MOPU`) and subsea (`SSANC`, `SSMNF`, `SSTMP`, `UCOMP`). BSEE
+lists MOPU only as "Mobile Production Unit"; its decommissioning study
+([TAP 738, Decommissioning Methodology and Cost Evaluation](https://www.bsee.gov/research-record/tap-738-decommissioning-methodology-and-cost-evaluation),
+ICF, 2015, section 3.4, p. 3-5) describes the common MOPU as a jack-up whose
+legs stand on the seabed, while floating units are sometimes called MOPUs too,
+so its label reads "Mobile production unit (jack-up or floating)". Only rows
+with `asset_type` `platform_structure` are classified; measurement-point,
+commingling, borehole and decommissioning rows, any other value and a missing
+type get the "unmapped" symbol. The symbols carry no dimensions or design
+particulars.

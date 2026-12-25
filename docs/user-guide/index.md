@@ -13,19 +13,19 @@ This guide provides comprehensive documentation for energy professionals, data a
 
 If you're new to WorldEnergyData, we recommend following this learning path:
 
-1. **[Getting Started](getting-started/)** - Learn the basics and set up your first analysis
-2. **[Installation](installation/)** - Detailed installation instructions for different environments
-3. **[Quick Examples](quick-examples/)** - Common usage patterns and code snippets
-4. **[API Reference](api-reference/)** - Complete documentation of all functions and classes
+1. **[Getting Started](../guides/QUICK_START.md)** - Learn the basics and set up your first analysis
+2. **[Installation](../../README.md#quick-start)** - Detailed installation instructions for different environments
+3. **[Quick Examples](../examples/index.md)** - Common usage patterns and code snippets
+4. **[API Reference](../api/index.md)** - Complete documentation of all functions and classes
 
 ### Quick Navigation
 
 | Section | Description | Best For |
 |---------|-------------|----------|
-| [Getting Started](getting-started/) | Basic concepts and first steps | New users |
-| [Installation](installation/) | Setup and configuration | System administrators |
-| [Quick Examples](quick-examples/) | Code snippets and patterns | Developers |
-| [API Reference](api-reference/) | Complete function documentation | Reference lookup |
+| [Getting Started](../guides/QUICK_START.md) | Basic concepts and first steps | New users |
+| [Installation](../../README.md#quick-start) | Setup and configuration | System administrators |
+| [Quick Examples](../examples/index.md) | Code snippets and patterns | Developers |
+| [API Reference](../api/index.md) | Complete function documentation | Reference lookup |
 
 ## Key Concepts
 
@@ -85,4 +85,4 @@ WorldEnergyData integrates multiple public energy data sources:
 
 ---
 
-*Ready to start? Head to [Getting Started](getting-started/) to begin your WorldEnergyData journey.*
+*Ready to start? Head to [Getting Started](../guides/QUICK_START.md) to begin your WorldEnergyData journey.*

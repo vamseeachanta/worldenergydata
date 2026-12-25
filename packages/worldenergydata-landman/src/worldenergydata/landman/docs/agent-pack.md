@@ -201,7 +201,7 @@ fallback test does not establish acquisition readiness.
 
 | Location at sweep pin | Symptom and limit | Detection and tracking |
 |---|---|---|
-| `landman.py:342` | Repaired in revision 4: a collection failure stays as text under `<type>_error`, is not counted as a record, and sets the status to `partial` or `error`. | `tests/unit/landman/test_provider_routing.py::test_failed_data_types_are_not_records`; #924 |
+| `landman.py:323` | Repaired in revision 4: a collection failure stays as text under `<type>_error`, is not counted as a record, and sets the status to `partial` or `error`. | `tests/unit/landman/test_provider_routing.py::test_failed_data_types_are_not_records`; #924 |
 | `landman.py:410` | Unexpected ownership-search exceptions return a result with errors and empty records; ignoring the errors can imply absence. | no detection check exists; #924 |
 | `providers/state_gis.py:263` | A well without an identifier is silently omitted. | no detection check exists; #1260 |
 | `providers/state_gis.py:565` | A permit without an identifier is silently omitted. | no detection check exists; #1260 |
