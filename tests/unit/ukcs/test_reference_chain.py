@@ -316,6 +316,14 @@ def test_fields_metadata_must_be_a_record(chain_inputs, record):
         complex(140, 0),
         datetime(2026, 1, 1),
         timedelta(days=1),
+        # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real;
+        # float() of an ns, ps or unitless value is the raw count.
+        np.timedelta64(140, "ns"),
+        np.timedelta64(2000, "ps"),
+        np.timedelta64(140),
+        np.timedelta64(140, "s"),
+        np.timedelta64("NaT"),
+        np.datetime64("2026-01-01"),
         np.ma.masked,
     ],
 )
@@ -333,7 +341,7 @@ def test_bad_wells_depth_value_is_refused(chain_inputs, depth):
         (np.float64(200.0), "subsea15"),
         (0.0, "dry"),
         # Just past the 500 ft (152.4 m) and 6000 ft (1828.8 m) band edges; the
-        # exact edges are a separate classifier issue.
+        # exact edges are classifier issue #2734.
         (152.5, "subsea15"),
         (1829.0, "subsea20"),
     ],

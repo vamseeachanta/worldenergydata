@@ -17,6 +17,8 @@ import math
 from numbers import Real
 from typing import Any, Dict, Optional
 
+import numpy as np
+
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     FieldMapEntry,
     FieldMetaMapping,
@@ -94,8 +96,9 @@ def ukcs_field_to_concept_with_metadata(
     Either may be ``None``; anything else that is not a ``dict`` raises
     ``TypeError``. A record for another field (trimmed, case-folded) raises
     ``ValueError``, as does a wells depth that is not ``None`` or a finite real
-    number >= 0 in metres (bool, NaN, text, complex, dates and masked values
-    are refused; NumPy integers and floats are accepted).
+    number >= 0 in metres (bool, NumPy bool, NaN, text, complex, dates,
+    ``datetime.timedelta``, ``np.timedelta64`` and masked values are refused;
+    NumPy integers and floats are accepted).
     """
     for label, record in (
         ("fields_metadata", fields_metadata),
@@ -115,8 +118,10 @@ def ukcs_field_to_concept_with_metadata(
         _link(name, wells_depth, "wells-theme depth")
         depth = number_from(meta.get("water_depth_m"))
         well_depth = wells_depth.get("water_depth_m")
+        # np.timedelta64 subclasses np.signedinteger, so numbers.Real accepts
+        # it and float() returns its raw count; refuse it with bool.
         if well_depth is not None and (
-            isinstance(well_depth, bool)
+            isinstance(well_depth, (bool, np.bool_, np.timedelta64))
             or not isinstance(well_depth, Real)
             or not math.isfinite(well_depth)
             or well_depth < 0
