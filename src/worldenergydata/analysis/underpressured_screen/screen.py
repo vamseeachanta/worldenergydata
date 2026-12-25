@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from numbers import Real
 from pathlib import Path
 
@@ -324,6 +325,96 @@ def run_screen(config_path: str | Path) -> dict:
     if not participation_gate["passed"]:
         raise RuntimeError(f"Participation gate failed: {participation_gate['states']}")
     return summary
+
+
+RANKING_TABLE_HEADER = (
+    "| Field | Wells | Median gradient (psi/ft) | P10–P90 | Near-vacuum wells "
+    "| Gas wells / evaluated |"
+)
+_RANKING_COUNT_COLUMNS = ("well_count", "near_vacuum_wells", "fluid_evaluated_wells")
+_RANKING_REAL_COLUMNS = (
+    "median_gradient_psi_ft",
+    "p10_gradient_psi_ft",
+    "p90_gradient_psi_ft",
+)
+
+
+def ranking_table_markdown(ranking: pd.DataFrame) -> str:
+    """Render field-ranking rows as the results report's Markdown table.
+
+    Takes the frame from ``rank_fields`` (slice it first, e.g. ``.head(10)``).
+    ``field`` must be non-empty text. The three counts must be finite,
+    non-negative whole numbers and the gradients finite and non-negative
+    (NumPy integer and float types accepted). ``gas_well_share`` must lie in
+    [0, 1], give a whole number of gas wells when multiplied by
+    ``fluid_evaluated_wells`` (checked with ``math.isclose``, rel_tol 1e-9),
+    and is null exactly when no well is evaluated; that row shows ``n/a``.
+    Booleans, complex numbers, text, datetimes, timedeltas, None, NaN, NA,
+    masked entries and infinities raise ``ValueError``; so do a missing
+    column and more evaluated wells than wells.
+    """
+    if not isinstance(ranking, pd.DataFrame):
+        raise TypeError("ranking must be a pandas DataFrame")
+    required = ("field", *_RANKING_COUNT_COLUMNS, *_RANKING_REAL_COLUMNS)
+    missing = [c for c in (*required, "gas_well_share") if c not in ranking]
+    if missing:
+        raise ValueError(f"ranking lacks columns: {missing}")
+    fields = ranking["field"]
+    bad_field = ~fields.map(lambda v: isinstance(v, str) and bool(v.strip()))
+    if bad_field.any():
+        raise ValueError("field must be non-empty text")
+    values = {}
+    for column in (*_RANKING_COUNT_COLUMNS, *_RANKING_REAL_COLUMNS):
+        values[column] = _rate_values(ranking, column)
+        if values[column].isna().any():
+            raise ValueError(f"{column} must be finite non-negative numbers")
+    for column in _RANKING_COUNT_COLUMNS:
+        if (values[column] != np.floor(values[column])).any():
+            raise ValueError(f"{column} must be whole numbers")
+    evaluated = values["fluid_evaluated_wells"]
+    if (evaluated > values["well_count"]).any():
+        raise ValueError("fluid_evaluated_wells exceeds well_count")
+    share = _rate_values(ranking, "gas_well_share")
+    share_given = (
+        ranking["gas_well_share"]
+        .astype(object)
+        .map(
+            lambda v: not (
+                v is None or v is pd.NA or (isinstance(v, float) and np.isnan(v))
+            )
+        )
+    )
+    if (share_given & share.isna()).any() or (share_given != (evaluated > 0)).any():
+        raise ValueError(
+            "gas_well_share must be a finite share, null exactly when "
+            "fluid_evaluated_wells is 0"
+        )
+    gas_float = share * evaluated
+    gas = gas_float.round()
+    on_whole = [
+        pd.isna(g) or math.isclose(g, r, rel_tol=1e-9, abs_tol=1e-9)
+        for g, r in zip(gas_float, gas)
+    ]
+    if not all(on_whole) or (gas > evaluated).any():
+        raise ValueError(
+            "gas_well_share times fluid_evaluated_wells must be a whole "
+            "number of wells, at most fluid_evaluated_wells"
+        )
+    lines = [RANKING_TABLE_HEADER, "| --- | ---: | ---: | --- | ---: | ---: |"]
+    for i, name in enumerate(fields):
+        gas_cell = (
+            "n/a"
+            if evaluated.iloc[i] == 0
+            else f"{int(gas.iloc[i]):,} / {int(evaluated.iloc[i]):,}"
+        )
+        lines.append(
+            f"| {name} | {int(values['well_count'].iloc[i]):,} "
+            f"| {values['median_gradient_psi_ft'].iloc[i]:.4f} "
+            f"| {values['p10_gradient_psi_ft'].iloc[i]:.3f}–"
+            f"{values['p90_gradient_psi_ft'].iloc[i]:.3f} "
+            f"| {int(values['near_vacuum_wells'].iloc[i]):,} | {gas_cell} |"
+        )
+    return "\n".join(lines)
 
 
 def _counts(series: pd.Series) -> dict:
