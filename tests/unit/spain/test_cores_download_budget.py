@@ -1,0 +1,196 @@
+"""Aggregate download byte budget for the CORES workbooks (#1164).
+
+Synthetic bodies only: the oil reply is 10 bytes and the gas reply 7 bytes,
+so the whole refresh reads 17 bytes. Hand arithmetic for each case:
+
+* budget 17: oil may read 17, gas may read 17 - 10 = 7 -> both succeed;
+* budget 16: gas may read 16 - 10 = 6 < 7 -> gas raises, no gas file;
+* budget 10: after oil, 10 - 10 = 0 bytes remain -> no gas request starts.
+
+These counts are caller-chosen software limits, not CORES rate limits.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+
+import numpy as np
+import pytest
+
+from worldenergydata.spain.production import cores_source
+from worldenergydata.spain.production.cores_source import (
+    DEFAULT_WORKBOOKS,
+    CoresDownloadBudgetExceeded,
+    CoresHttpResponse,
+    CoresSourceError,
+    CoresWorkbookSource,
+)
+
+OIL = b"o" * 10
+GAS = b"g" * 7
+XLSX = {"Content-Type": "application/vnd.ms-excel"}
+
+
+def _source(tmp_path, bodies=None):
+    """A source whose getter records (url, kwargs) and serves fixed bodies."""
+    bodies = bodies or {"oil": OIL, "gas": GAS}
+    calls = []
+
+    def http_get(url, **kwargs):
+        calls.append((url, kwargs))
+        product = "oil" if url == DEFAULT_WORKBOOKS["oil"].source_url else "gas"
+        return CoresHttpResponse(content=bodies[product], headers=XLSX)
+
+    source = CoresWorkbookSource(
+        cache_root=tmp_path, http_get=http_get, clock=lambda: "2026-12-24T00:00:00Z"
+    )
+    return source, calls
+
+
+def _raw(tmp_path, product):
+    return tmp_path / "raw" / DEFAULT_WORKBOOKS[product].filename
+
+
+def test_exact_budget_passes_remaining_bytes_to_each_request(tmp_path):
+    """Budget 17 = 10 + 7: the gas request is offered 17 - 10 = 7 bytes."""
+    source, calls = _source(tmp_path)
+    paths = source.download_all(validate_links=False, max_bytes=17)
+    assert [kw["max_bytes"] for _, kw in calls] == [17, 7]
+    assert paths["gas"].read_bytes() == GAS
+    assert source.metadata()["workbooks"]["gas"]["byte_count"] == 7
+
+
+def test_one_byte_short_raises_and_writes_no_gas_file(tmp_path):
+    """Budget 16 leaves 6 bytes for the 7-byte gas reply."""
+    source, _ = _source(tmp_path)
+    with pytest.raises(CoresDownloadBudgetExceeded, match="6 bytes"):
+        source.download_all(validate_links=False, max_bytes=16)
+    assert not _raw(tmp_path, "gas").exists()
+    assert not source.metadata_path.exists()
+
+
+def test_spent_budget_starts_no_request(tmp_path):
+    """Budget 10 is spent by oil; the gas request must not start."""
+    source, calls = _source(tmp_path)
+    with pytest.raises(CoresDownloadBudgetExceeded, match="spent"):
+        source.download_all(validate_links=False, max_bytes=10)
+    assert len(calls) == 1
+
+
+def test_getter_ignoring_the_cap_is_still_refused(tmp_path):
+    """A getter that returns 7 bytes when offered 5 cannot write the file."""
+    source, _ = _source(tmp_path)
+    with pytest.raises(CoresDownloadBudgetExceeded):
+        source.download("gas", validate_links=False, max_bytes=5)
+    assert not _raw(tmp_path, "gas").exists()
+
+
+def test_cached_workbooks_cost_no_budget(tmp_path):
+    """Reusing both cached files reads no network bytes, so budget 0 is enough."""
+    source, calls = _source(tmp_path)
+    source.download_all(validate_links=False)
+    calls.clear()
+    source.download_all(validate_links=False, max_bytes=0)
+    assert calls == []
+
+
+def test_no_budget_keeps_the_old_getter_signature(tmp_path):
+    """Without max_bytes the getter gets only method=, as before."""
+    source, calls = _source(tmp_path)
+    source.download_all(validate_links=False)
+    assert [kw for _, kw in calls] == [{"method": "GET"}, {"method": "GET"}]
+
+
+def test_numpy_integer_budget_is_accepted(tmp_path):
+    source, calls = _source(tmp_path)
+    source.download("oil", validate_links=False, max_bytes=np.int32(10))
+    assert calls[0][1]["max_bytes"] == 10
+    assert type(calls[0][1]["max_bytes"]) is int
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        10.0,
+        float("nan"),
+        np.float64(10),
+        "10",
+        b"10",
+        3 + 0j,
+        dt.datetime(2026, 1, 1),
+        dt.timedelta(seconds=10),
+        np.ma.masked,
+    ],
+)
+@pytest.mark.parametrize("method", ["download", "download_all"])
+def test_non_integer_budget_is_refused_before_any_request(tmp_path, method, bad):
+    source, calls = _source(tmp_path)
+    args = ("oil",) if method == "download" else ()
+    with pytest.raises(TypeError, match="max_bytes must be an integer"):
+        getattr(source, method)(*args, validate_links=False, max_bytes=bad)
+    assert calls == []
+
+
+@pytest.mark.parametrize("method", ["download", "download_all"])
+def test_negative_budget_is_refused(tmp_path, method):
+    source, calls = _source(tmp_path)
+    args = ("oil",) if method == "download" else ()
+    with pytest.raises(ValueError, match="max_bytes must not be negative"):
+        getattr(source, method)(*args, validate_links=False, max_bytes=-1)
+    assert calls == []
+
+
+@pytest.mark.parametrize("flag", ["force_refresh", "validate_links"])
+@pytest.mark.parametrize("bad", [1, None, "yes", float("nan")])
+def test_non_boolean_flags_are_refused(tmp_path, flag, bad):
+    source, calls = _source(tmp_path)
+    with pytest.raises(TypeError, match=f"{flag} must be a boolean"):
+        source.download_all(**{flag: bad})
+    with pytest.raises(TypeError, match=f"{flag} must be a boolean"):
+        source.download("oil", **{flag: bad})
+    assert calls == []
+
+
+def test_numpy_boolean_flags_are_accepted(tmp_path):
+    source, calls = _source(tmp_path)
+    source.download_all(force_refresh=np.bool_(True), validate_links=np.bool_(False))
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("bad", ["water", None, 0, b"oil"])
+def test_unknown_product_is_refused(tmp_path, bad):
+    source, calls = _source(tmp_path)
+    with pytest.raises(CoresSourceError, match="product"):
+        source.download(bad, validate_links=False)
+    assert calls == []
+
+
+class _Reply(io.BytesIO):
+    status = 200
+    headers = XLSX
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def test_urlopen_getter_reads_at_most_one_byte_past_the_cap(monkeypatch):
+    """A 7-byte body offered 5 bytes: read(6) proves it is too large."""
+    reads = []
+
+    class Reply(_Reply):
+        def read(self, size=-1):
+            reads.append(size)
+            return super().read(size)
+
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(GAS))
+    with pytest.raises(CoresDownloadBudgetExceeded):
+        cores_source._urlopen_get("https://example.invalid/x", max_bytes=5)
+    assert reads == [6]
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(GAS))
+    assert cores_source._urlopen_get("https://x.invalid", max_bytes=7).content == GAS

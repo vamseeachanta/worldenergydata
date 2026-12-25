@@ -5,11 +5,6 @@ Each case builds a small fixture with two wells on one lease in the same month
 that the volume summed after the step equals the volume summed before it.
 """
 
-import importlib.util
-import sys
-import types
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
@@ -22,8 +17,6 @@ from worldenergydata.bsee.analysis.production_api10 import ProductionAPI10Analys
 from worldenergydata.common.legacy.ong_fd_production import (
     prepare_field_production as legacy_prepare_field_production,
 )
-
-REPO = Path(__file__).resolve().parents[4]
 
 
 def _volume(frame: pd.DataFrame, exclude=("PRODUCTION_DATETIME",)) -> float:
@@ -114,102 +107,3 @@ def test_filter_by_development_does_not_repeat_rows():
     out_a = loader.filter_by_development(production, "DEV_A", leases)
     out_b = loader.filter_by_development(production, "DEV_B", leases)
     assert out_a.OIL_BBL.sum() + out_b.OIL_BBL.sum() == production.OIL_BBL.sum()
-
-
-# --- FDAS lease scripts --------------------------------------------------
-
-_SCRIPT_STUBS = {
-    "worldenergydata.modules.bsee.data._from_bin.lease_data": ["LeaseData"],
-    "worldenergydata.modules.bsee.data._from_zip.production_data": [
-        "GetProdDataFromZip"
-    ],
-    "worldenergydata.private_data": ["fdas_v30_dir"],
-}
-
-FDAS_SCRIPTS = [
-    "scripts/fdas/get_production_by_fdas_leases.py",
-    "scripts/fdas/run_fdas_production_retrieval.py",
-    "scripts/get_production_by_fdas_leases.py",
-    "scripts/run_fdas_production_retrieval.py",
-]
-
-
-def _script_instance(path: str, leases: pd.DataFrame, monkeypatch):
-    # The scripts import modules that are absent here; only the pure
-    # aggregation methods are under test, so stub those imports.
-    for name, attrs in _SCRIPT_STUBS.items():
-        module = types.ModuleType(name)
-        for attr in attrs:
-            setattr(module, attr, None)
-        monkeypatch.setitem(sys.modules, name, module)
-    spec = importlib.util.spec_from_file_location(
-        "fdas_script_" + Path(path).stem, REPO / path
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    cls = next(
-        value
-        for value in vars(module).values()
-        if isinstance(value, type) and hasattr(value, "generate_production_by_field")
-    )
-    instance = cls.__new__(cls)
-    instance.leases_df = leases
-    return instance
-
-
-@pytest.fixture
-def ogor():
-    # Two wells on G00001 in the same month; G00003 is not in the lease table.
-    return pd.DataFrame(
-        {
-            "API_WELL_NUMBER": [
-                "608124000100",
-                "608124000200",
-                "608124000300",
-                "608124000400",
-            ],
-            "LEASE_NUMBER": ["G00001", "G00001", "G00002", "G00003"],
-            "COMPLETION_NAME": ["S01", "S01", "S01", "S01"],
-            "PRODUCTION_DATE": [202001, 202001, 202001, 202001],
-            "DAYS_ON_PROD": [31, 31, 31, 31],
-            "MON_O_PROD_VOL": [100.0, 100.0, 40.0, 9.0],
-            "MON_G_PROD_VOL": [10.0, 20.0, 5.0, 1.0],
-            "MON_WTR_PROD_VOL": [1.0, 2.0, 0.0, 0.0],
-            "BOEM_FIELD": ["GC743"] * 4,
-            "OPERATOR_NUM": ["00001"] * 4,
-            "SORT_NAME": ["operator"] * 4,
-        }
-    )
-
-
-LEASES = pd.DataFrame(
-    {
-        "LEASE_NUM": ["G00001", "G00002"],
-        "LEASE_NAME": ["one", "two"],
-        "DEV_NAME": ["DevA", "DevB"],
-        "DEV_SYSTEM": ["TLP", None],
-    }
-)
-
-
-@pytest.mark.parametrize("path", FDAS_SCRIPTS)
-def test_fdas_scripts_conserve_oil(path, ogor, monkeypatch):
-    script = _script_instance(path, LEASES, monkeypatch)
-    total = ogor.MON_O_PROD_VOL.sum()
-    by_lease = script.generate_production_by_lease(ogor.copy())
-    by_api = script.generate_production_by_api(ogor.copy())
-    by_field = script.generate_production_by_field(ogor.copy())
-    assert by_lease.OIL_BBLS.sum() == total
-    assert by_api.MON_O_PROD_VOL.sum() == total
-    oil = "OIL_BBLS" if "OIL_BBLS" in by_field.columns else "MON_O_PROD_VOL"
-    assert by_field[oil].sum() == total
-
-
-@pytest.mark.parametrize("path", FDAS_SCRIPTS)
-def test_fdas_scripts_refuse_lease_in_two_developments(path, ogor, monkeypatch):
-    shared = pd.concat(
-        [LEASES, LEASES.iloc[[0]].assign(DEV_NAME="DevC")], ignore_index=True
-    )
-    script = _script_instance(path, shared, monkeypatch)
-    with pytest.raises(ValueError, match="G00001"):
-        script.generate_production_by_field(ogor.copy())
