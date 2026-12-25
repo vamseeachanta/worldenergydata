@@ -293,3 +293,42 @@ def test_real_build(tmp_path):
     assert cat["totals"]["units_classified"] > 2000
     assert cat["by_asset_class"]["heavy_intervention_semi"]["count"] >= 1
     assert cat["by_asset_class"]["rlwi_monohull"]["count"] >= 1
+
+
+@pytest.mark.skipif(
+    not (_REAL_SEED.is_file() and (_PKG_CURATED / "drilling_rigs.csv").is_file()),
+    reason="committed seed or curated CSVs not available",
+)
+def test_committed_catalog_matches_a_rebuild(tmp_path):
+    # The committed YAML is the builder's output on the committed inputs, so a
+    # change to the seed or the curated CSVs must regenerate it (#591).
+    out = tmp_path / "catalog.yml"
+    fc.build_fleet_catalog(curated_dir=_PKG_CURATED, seed_path=_REAL_SEED, out_path=out)
+    rebuilt = yaml.safe_load(out.read_text())
+    committed = yaml.safe_load(fc.DEFAULT_OUT_PATH.read_text())
+    # The builder records curated_dir as passed; the committed file keeps it
+    # repo-relative, so compare that field on its own.
+    assert rebuilt["provenance"].pop("curated_dir") == str(_PKG_CURATED)
+    assert committed["provenance"].pop("curated_dir") == (
+        "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/"
+        "_data/curated"
+    )
+    assert rebuilt == committed
+
+
+@pytest.mark.skipif(
+    not (_REAL_SEED.is_file() and (_PKG_CURATED / "drilling_rigs.csv").is_file()),
+    reason="committed seed or curated CSVs not available",
+)
+def test_helix_monohulls_count_as_rlwi_not_heavy_semi(tmp_path):
+    cat = fc.build_fleet_catalog(
+        curated_dir=_PKG_CURATED, seed_path=_REAL_SEED, out_path=tmp_path / "c.yml"
+    )
+    by = cat["by_asset_class"]
+    assert by["heavy_intervention_semi"]["named_flagship_units"] == [
+        "Helix Q4000",
+        "Helix Q5000",
+        "Helix Q7000",
+    ]
+    for name in ("Seawell", "Well Enhancer"):
+        assert name in by["rlwi_monohull"]["named_flagship_units"]

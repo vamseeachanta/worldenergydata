@@ -254,7 +254,7 @@ vessels:
     identity_confidence: high
     operator: C-Innovation / FTO Services (ECO affiliate; GoM)
     owner: C-Innovation / Edison Chouest Offshore
-    vessel_type: mpsv
+    vessel_type: rlwi_monohull
     water_depth_rating_m: null
     dp_class: DP3
     year_built: 2014
@@ -512,7 +512,7 @@ vessels:
     identity_confidence: high
     operator: DOF Group
     owner: DOF Group
-    vessel_type: mpsv
+    vessel_type: rlwi_monohull
     water_depth_rating_m: null
     dp_class: null
     year_built: 2009

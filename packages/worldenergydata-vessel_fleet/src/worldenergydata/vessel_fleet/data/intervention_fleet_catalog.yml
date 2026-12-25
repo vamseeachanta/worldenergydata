@@ -13,8 +13,8 @@ asset_class_taxonomy:
 - construction_vessel
 - other
 totals:
-  units_classified: 2442
-  distinct_hulls: 2336
+  units_classified: 2501
+  distinct_hulls: 2366
   seed_dedicated_units: 9
 dedup:
   applied: true
@@ -22,15 +22,15 @@ dedup:
   basis: normalized canonical name + operator/owner compatibility + aka list (IMO/MMSI
     confirm when present); collapses Helix Q-class name-spelling variants so by_asset_class
     counts are distinct hulls.
-  records_in: 2442
-  distinct_out: 2336
-  duplicates_collapsed: 106
+  records_in: 2501
+  distinct_out: 2366
+  duplicates_collapsed: 135
 by_asset_class_scope: GLOBAL available roster (curated contractor/BSEE fleet + seed),
   NOT GoM-resident. These are worldwide fleet counts; for GoM supply use gom_resident_dedicated_intervention
   below.
 by_asset_class:
   modu_drillship:
-    count: 161
+    count: 168
     water_depth_capability_ft:
       min: 4900.0
       max: 12000.0
@@ -48,7 +48,7 @@ by_asset_class:
   modu_semisub:
     count: 305
     water_depth_capability_ft:
-      min: 1500.0
+      min: 1476.0
       max: 12500.0
     named_flagship_units: []
     indicative_dayrate:
@@ -60,22 +60,20 @@ by_asset_class:
       confidence_labels:
       - on_record
   modu_jackup:
-    count: 1018
+    count: 1044
     water_depth_capability_ft:
-      min: 300.0
-      max: 492.0
+      min: 270.0
+      max: 9843.0
     named_flagship_units: []
   heavy_intervention_semi:
-    count: 5
+    count: 3
     water_depth_capability_ft:
-      min: 1197.5
+      min: 9842.5
       max: 10000.0
     named_flagship_units:
     - Helix Q4000
     - Helix Q5000
     - Helix Q7000
-    - Seawell
-    - Well Enhancer
     indicative_dayrate:
       rate_count: 0
       median_usd_per_day: null
@@ -85,11 +83,13 @@ by_asset_class:
       confidence_labels:
       - not_public
   rlwi_monohull:
-    count: 4
+    count: 6
     water_depth_capability_ft:
-      min: 6561.7
+      min: 1197.5
       max: 6561.7
     named_flagship_units:
+    - Seawell
+    - Well Enhancer
     - Island Performer
     - Island Wellserver
     - Island Constructor
@@ -109,13 +109,13 @@ by_asset_class:
       max: null
     named_flagship_units: []
   construction_vessel:
-    count: 155
+    count: 153
     water_depth_capability_ft:
       min: 49.9
       max: 13123.4
     named_flagship_units: []
   other:
-    count: 545
+    count: 544
     water_depth_capability_ft:
       min: 5000.0
       max: 5000.0
