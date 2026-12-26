@@ -82,7 +82,7 @@
   "inventory": {
     "baseline_commit": "a2956f045dc8655f5d17722911537b0ff89b6272",
     "catalogue": "NearestSourceFinder contains existing global reanalysis and MET Norway entries, but no NORA3 or NorKyst800 entries.",
-    "current_declaration": "The domain member declares metocean-stats==1.1.9 in regular dependencies; it declares no metocean-api extra. The root manifest declares neither package.",
+    "current_declaration": "The domain member declares metocean-stats==1.1.9 in regular dependencies; since #2679 it also declares the optional metocean-api extra (metocean-api>=1.1.14,<1.2; python_version >= '3.11'). The root manifest declares neither package.",
     "existing_plan": "docs/plans/2026-05-04-issue-268-metocean-adapter.md concerns Open-Meteo, not these regional archives.",
     "historical_locator": "packages/worldenergydata-metocean/src/worldenergydata/metocean",
     "local_contract": "BaseClient / FetchResult are the current client boundary. The existing MET Norway forecast client is distinct from archive hindcasts.",
@@ -282,7 +282,7 @@
     {
       "path": "packages/worldenergydata-metocean/pyproject.toml",
       "signatures": [],
-      "source_sha256": "ece3b6d38884492f835b0ec845a0bb8bfd4b1799a50843afb7492f84ef30f238"
+      "source_sha256": "5cc6679a1887ced601d4e7ace6a3d11c0d1f0e283d007250d52b1e08a3105f1b"
     },
     {
       "path": "packages/worldenergydata-metocean/src/worldenergydata/metocean/docs/agent-pack.md",
