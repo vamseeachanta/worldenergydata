@@ -23,6 +23,7 @@ import requests
 
 from worldenergydata.field_development.terrain import (
     TerrainFetchError,
+    _checked_endpoint,
     load_terrain_sources,
 )
 
@@ -115,7 +116,9 @@ def download_dem_tile(
     A missing or zero product size is treated as unknown. Positive advertised
     sizes and any HTTP Content-Length must match the received byte count.
 
-    Redirects and non-identity encodings are refused. Files appear at out_path
+    The download host must be listed in the catalog entry's ``allowed_hosts``,
+    on port 443 with no user information. Redirects and non-identity encodings
+    are refused. Files appear at out_path
     only after the complete stream passes byte-count and TIFF-signature checks.
     Existing files (including ones created during transfer) are never replaced.
     Temporary staging is on the destination filesystem; failures remove only
@@ -137,6 +140,9 @@ def download_dem_tile(
         raise TerrainFetchError("staged DEM source is not verified")
     snapshot = deepcopy(product)
     url = _validate_product(snapshot, entry["endpoints"]["staged_download_root"])
+    # The root check binds the URL to the catalog root; allowed_hosts (#933)
+    # is the list of hosts a terrain helper may contact, checked as well.
+    _checked_endpoint(_SOURCE_ID, entry, url)
     expected_size = snapshot.get("sizeInBytes")
     if expected_size and expected_size > max_bytes:
         raise TerrainFetchError("product size exceeds download budget")
