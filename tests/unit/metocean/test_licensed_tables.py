@@ -65,9 +65,8 @@ def test_missing_copy_is_plain(tmp_path, monkeypatch, name):
     with pytest.raises(FileNotFoundError) as error:
         licensed_tables.load_licensed_table(name)
     message = str(error.value)
-    assert "API RP 2MET" in message
-    assert "Derivation of Metocean Design and Operating Conditions" in message
-    assert "edition and table titles: to be completed from the licensed copy" in message
+    entry = next(item for item in SCHEMA["datasets"] if item["name"] == name)
+    assert entry["citation"] in message
     assert name in message
     assert "licensed" in message
     assert "not distributed with the repository" in message
@@ -190,17 +189,23 @@ def test_tables_are_not_distributed():
 
 
 def test_citations_and_provenance():
-    """Every external entry cites the same document without weakening provenance."""
-    citation = (
-        "API RP 2MET, Derivation of Metocean Design and Operating Conditions; "
-        "edition and table titles: to be completed from the licensed copy"
-    )
-    schema = yaml.safe_load((MODULE_DIR / "schema.yaml").read_text())
+    """Loader and catalogue distinguish cited tables from unresolved sources."""
+    sources = json.loads((MODULE_DIR / "table_sources.json").read_text())["tables"]
     metadata = json.loads((MODULE_DIR / "_metadata.json").read_text())
-    for entry in schema["datasets"] + metadata["external_datasets"]:
+    citations = {item["name"]: item["citation"] for item in SCHEMA["datasets"]}
+    for entry in metadata["external_datasets"]:
+        name = entry["name"]
+        citation = citations[name]
         assert entry["citation"] == citation
+        source = sources[name]
+        if source["edition"] is None:
+            assert source["source_document"] in citation
+            assert "edition and table unconfirmed" in citation
+        else:
+            assert "ISO 19901-1:2005" in citation
+            assert source["table_or_clause"] in citation
+        assert "maintainer review" in citation
     readme = (MODULE_DIR / "README.md").read_text()
-    assert citation in readme
     for text in (readme, metadata["provenance"]):
         assert "not established" not in text
         assert "retained legacy" not in text

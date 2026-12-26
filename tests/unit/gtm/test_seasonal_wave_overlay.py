@@ -126,3 +126,120 @@ def test_payload_and_memo_carry_the_overlay(report):
     assert "| Jan | 1.26 | 2.43 | 4 |" in md
     assert "No metocean current/wave overlay" not in md
     assert "Wave climate by month" in report.render_html(payload)
+
+
+# --- #2700 after-merge read: exact means, one stated rounding rule ---------
+#
+# Sep p90 Hs = (1.66 + 1.73 + 1.67 + 1.64) / 4 = 6.70 / 4 = 1.675 m exactly.
+# ROUND_HALF_UP to 0.01 m gives 1.68 (a float sum gives 1.6749999999999998,
+# which "{:.2f}" showed as 1.67). May p50 = 3.54 / 4 = 0.885 -> 0.89 under the
+# same rule (half-even would give 0.88).
+
+
+def test_sep_p90_tie_rounds_half_up_in_the_published_memo(report):
+    payload = report.compute()
+    md = report.render_md(payload)
+    assert "| Sep | 0.70 | 1.68 | 4 |" in md
+    assert "| May | 0.89 | 1.61 | 4 |" in md
+    assert "<td>Sep</td><td>0.70</td><td>1.68</td>" in report.render_html(payload)
+    assert "ROUND_HALF_UP" in md
+
+
+def test_monthly_mean_is_exact_decimal(report):
+    ov = report.load_wave_overlay(WAVES)
+    sep = ov["months"][8]
+    assert sep["hs_p90_m"] == 1.675
+    assert sep["hs_p50_m"] == 0.695
+    assert ov["months"][2]["hs_p50_m"] == 1.1725
+
+
+@pytest.mark.parametrize(
+    "cells, shown",
+    [
+        (("1.66", "1.73", "1.67", "1.64"), "1.68"),  # 6.70 / 4 = 1.675
+        (("0.9", "1.11", "0.8", "0.73"), "0.89"),  # 3.54 / 4 = 0.885
+        (("0.49", "0.6", "0.5", "0.47"), "0.52"),  # 2.06 / 4 = 0.515
+        (("1.0", "1.0", "1.0", "1.01"), "1.00"),  # 4.01 / 4 = 1.0025
+    ],
+)
+def test_synthetic_tie_cells_round_half_up(report, tmp_path, cells, shown):
+    rows = []
+    for i, c in enumerate(cells):
+        rows += _full_rows("0.1", c, f"S{i}")
+    payload = {"metocean_overlay": report.load_wave_overlay(_write(tmp_path, rows))}
+    wo = payload["metocean_overlay"]
+    assert report._fmt_m(wo["months"][0]["hs_p90_m"], "Jan p90") == shown
+
+
+@pytest.mark.parametrize("bad", ["1_0", "1e0", "+1.0", ".5", "1.", "\u0661", "1/2"])
+def test_malformed_height_text_is_refused(report, tmp_path, bad):
+    rows = _full_rows()
+    rows[3] = f"S1,dominant,month_04,{bad},20"
+    with pytest.raises(ValueError, match="month_04"):
+        report.load_wave_overlay(_write(tmp_path, rows))
+
+
+def test_huge_height_is_refused_not_overflowed(report, tmp_path):
+    rows = _full_rows()
+    rows[3] = f"S1,dominant,month_04,1.0,1{'0' * 400}"
+    with pytest.raises(ValueError, match="month_04"):
+        report.load_wave_overlay(_write(tmp_path, rows))
+
+
+def test_p90_below_p50_is_refused(report, tmp_path):
+    rows = _full_rows()
+    rows[3] = "S1,dominant,month_04,2.0,1.0"
+    with pytest.raises(ValueError, match="month_04"):
+        report.load_wave_overlay(_write(tmp_path, rows))
+
+
+def test_superscript_month_is_refused_with_its_name(report, tmp_path):
+    rows = _full_rows() + ["S2,dominant,month_\u00b9,1.0,2.0"]
+    with pytest.raises(ValueError, match="S2 month_"):
+        report.load_wave_overlay(_write(tmp_path, rows))
+
+
+def test_utf8_bom_header_is_read(report, tmp_path):
+    path = tmp_path / "bom.csv"
+    text = HEADER + "".join(r + "\n" for r in _full_rows())
+    path.write_text(text, encoding="utf-8-sig")
+    assert report.load_wave_overlay(path)["stations"] == ["S1"]
+
+
+def test_directory_path_is_a_value_error(report, tmp_path):
+    with pytest.raises(ValueError, match="not a file"):
+        report.load_wave_overlay(tmp_path)
+
+
+def _odd_values():
+    np = pytest.importorskip("numpy")
+    return [
+        True,
+        np.bool_(True),
+        np.int64(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        np.float64("nan"),
+        np.ma.masked,
+        float("nan"),
+        None,
+        __import__("datetime").timedelta(days=1),
+        __import__("datetime").datetime(2026, 1, 1),
+        1 + 2j,
+        "1.675",
+        "1.2 m",
+    ]
+
+
+def test_path_refuses_every_odd_type(report):
+    for bad in _odd_values():
+        if isinstance(bad, str):
+            continue  # a str is a path by definition
+        with pytest.raises(TypeError):
+            report.load_wave_overlay(bad)
+
+
+def test_display_rounding_refuses_every_odd_value(report):
+    for bad in _odd_values() + [0.0, -1.0, float("inf")]:
+        with pytest.raises((TypeError, ValueError)):
+            report._fmt_m(bad, "cell")

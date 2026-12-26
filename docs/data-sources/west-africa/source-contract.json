@@ -2,9 +2,9 @@
   "schema_version": 1,
   "issue": "#919",
   "title": "Nigeria source register and storage contract",
-  "status": "Publisher hosts checked on 24 Dec 2026. All three client routes are blocked, and no redistribution licence has been found.",
-  "checked_on": "2026-12-24",
-  "base_revision": "origin/main 489a91a",
+  "status": "No scheduled capture. The client routes failed the 24 December checks. Publisher catalogues reviewed on 26 December 2026 UTC provide alternatives for review only.",
+  "checked_on": "2026-12-26",
+  "base_revision": "origin/main 5ad3b527a",
   "scope": "The register separates the assumptions in the repository clients from evidence in specific public editions. No report values are redistributed.",
   "vocabulary": {
     "url_status": {
@@ -19,7 +19,8 @@
       "gap": "no client route for the requested feed. A cited publication may cover only part of the need."
     },
     "not_established": "the value is unknown; the named evidence is missing",
-    "blocked_by": "the evidence that stops capture for a blocked row; required when readiness is blocked"
+    "blocked_by": "the evidence that stops capture for a blocked row; required when readiness is blocked",
+    "evidence": "In publisher_documentation, the establishes field describes the publication and limit gives our interpretation. Cadence describes releases separately from the period covered. Scheduling and integration decisions are inferences."
   },
   "publisher_api_index": {
     "eiti": {
@@ -67,7 +68,7 @@
         "redistribution": "not granted by any text read",
         "note": "The site footer reads '© 2026 Nigerian Upstream Petroleum Regulatory Commission. All rights reserved.' (home and /reports pages, read 24 Dec 2026). No licence or terms-of-use page was found. Raw files and extracted tables stay out of this public repository."
       },
-      "checked_on": "2026-12-24",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_code",
@@ -100,7 +101,8 @@
           "establishes": "The PDF separates monthly volumes in barrels from daily averages in barrels per day.",
           "limit": "The month headings do not establish the kbd input required by the client. Do not combine blend totals with their components.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "NUPRC"
+          "publisher": "NUPRC",
+          "cadence": "Monthly observations. Release schedule unknown."
         },
         {
           "kind": "route_check",
@@ -115,6 +117,20 @@
           "checked_on": "2026-12-24",
           "http_status": 200,
           "finding": "The reports index exists. Its list is built in the browser and the static HTML has no report links."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "NUPRC",
+          "url": "https://www.nuprc.gov.ng/reports",
+          "retrieved_on": "2026-12-26",
+          "locator": "Reports Archive and footer",
+          "format": "HTML",
+          "grain": "report index",
+          "period": "as of retrieval",
+          "cadence": "not_established",
+          "establishes": "The public page shows a loading message for the report list and reserves all rights.",
+          "access": "Public landing page. No static report links observed.",
+          "limit": "The current scraper needs direct PDF links. The reviewed multi-month report also lacks the single-month kbd layout it expects."
         }
       ],
       "supported_uses": [
@@ -131,10 +147,11 @@
       ],
       "scheduler_eligible": false,
       "readiness": "blocked",
-      "next_step": "Find the data endpoint the /reports page loads, or ask NUPRC for one; ask NUPRC for reuse terms before keeping any file.",
+      "next_step": "Verify a stable discovery route, permitted reuse and column-specific units on a supported edition before capture.",
       "blocked_by": [
         "Client index route returns HTTP 404 (24 Dec 2026).",
-        "No reuse licence; the site footer reserves all rights."
+        "No reuse licence; the site footer reserves all rights.",
+        "The reviewed monthly barrel totals and daily rates do not match the parser's single-month kbd input."
       ]
     },
     {
@@ -154,17 +171,17 @@
       "cadence": {
         "publisher_declared": "not_established",
         "observed": "FY 2023 annual report",
-        "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
+        "publication_lag": "FY 2023 report dated September 2024. Summary data can follow later after review, with no fixed release date."
       },
       "access": "The client host data.eiti.org returned HTTP 403 on 24 Dec 2026. The documented public API is https://eiti.org/api/v2.0.",
       "rights": {
         "status": "not_established",
         "licence": "none stated in the API documentation",
-        "attribution": "not_established",
+        "attribution": "For EITI content, link directly online or credit the EITI International Secretariat and eiti.org in print.",
         "redistribution": "not_established",
-        "note": "The EITI API documentation states no licence. The EITI Open data policy recommends CC BY 4.0 to implementing countries; that is not a licence for eiti.org data."
+        "note": "The Open data page footer allows credited republication of EITI content subject to exceptions. Coverage of specific country files, third-party PDFs and automated API use remains unverified."
       },
-      "checked_on": "2026-12-24",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_code",
@@ -192,7 +209,8 @@
           "establishes": "The annual report distinguishes crude and gas and identifies their reporting entities.",
           "limit": "An asset label alone cannot establish a field or a monthly series.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "Annual reporting. Release date varies."
         },
         {
           "kind": "publisher_documentation",
@@ -205,7 +223,8 @@
           "establishes": "Published in September 2024.",
           "limit": "This edition does not establish an API release schedule.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "Annual reporting. Release date varies."
         },
         {
           "kind": "route_check",
@@ -226,7 +245,8 @@
           "limit": "No /production or /payments path and no data.eiti.org host are documented. The description carries no licence or terms-of-service field. Response keys are not checked against a live response.",
           "access": "Public page read without sign-in.",
           "publisher": "EITI",
-          "api_index": "eiti"
+          "api_index": "eiti",
+          "cadence": "not_established"
         },
         {
           "kind": "publisher_documentation",
@@ -239,7 +259,55 @@
           "establishes": "The policy recommends that implementing countries release data under an open licence, preferably CC BY 4.0.",
           "limit": "It is a recommendation to implementing countries, not a licence grant for data served by eiti.org.",
           "access": "Public page read without sign-in.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "not_established"
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "EITI",
+          "url": "https://eiti.org/open-data",
+          "retrieved_on": "2026-12-26",
+          "locator": "Summary data, Download country data and Content Use Policy",
+          "format": "HTML country selector, Excel submissions, bulk downloads and API",
+          "grain": "country and fiscal year, with reporting entities and projects where supplied",
+          "period": "varies by submission",
+          "cadence": "Annual reporting. No fixed summary submission deadline.",
+          "establishes": "Nigeria is listed. EITI offers summary data through several channels and allows credited reuse of its own content subject to exceptions.",
+          "access": "Public catalogue. No Nigerian file or API payload inspected.",
+          "limit": "Check the selected file's rights, coverage and units before ingest. A project identifier alone cannot establish a field."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "EITI",
+          "url": "https://eiti.org/how-we-collect-and-publish-eiti-summary-data",
+          "retrieved_on": "2026-12-26",
+          "locator": "Differences from reports and Timeliness and data quality",
+          "format": "HTML",
+          "grain": "country and fiscal year",
+          "period": "annual reporting cycle",
+          "cadence": "Reports due within two years of fiscal year end. Summary submissions have no fixed deadline and undergo review.",
+          "establishes": "Summary data standardises commodity volumes and can appear after the annual report.",
+          "access": "Public methodology.",
+          "limit": "Record each release separately. A missing summary year is unknown."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "EITI",
+          "url": "https://eiti.org/guidance-notes/guide-using-eiti-data-due-diligence",
+          "retrieved_on": "2026-12-26",
+          "locator": "Question 7, Country summary data",
+          "format": "Excel, bulk CSV and API",
+          "grain": "country summary with commodity and reporting entity detail where available",
+          "period": "varies by country",
+          "cadence": "Annual reporting. Export timing unknown.",
+          "establishes": "Summary products can include production volumes, exports, government revenue and company payments.",
+          "access": "Public HTML guide to downloads.",
+          "limit": "The guide does not guarantee that Nigeria supplies each item or that a bulk export fits the client schema."
+        },
+        {
+          "kind": "access_attempt",
+          "locator": "2026-12-26 UTC, direct metadata requests to https://eiti.org/api and https://eiti.org/countries/nigeria",
+          "establishes": "Both returned HTTP 403 in this environment. The cause is unknown. Public page visibility does not establish automated access."
         }
       ],
       "supported_uses": [
@@ -252,7 +320,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "blocked",
-      "next_step": "Move the client to the documented /api/v2.0/indicator_value resource in a separate change, after one live response confirms its keys and units; ask data@eiti.org for reuse terms.",
+      "next_step": "Check the Nigeria summary export for commodity, period and units before assessing indicator_value as a potential source. Verify reuse rights first.",
       "blocked_by": [
         "Client host data.eiti.org returns HTTP 403 (24 Dec 2026).",
         "The client path is not in the publisher's API index; the nearest documented resource is indicator_value or summary_data.",
@@ -276,17 +344,17 @@
       "cadence": {
         "publisher_declared": "not_established",
         "observed": "FY 2023 annual report",
-        "publication_lag": "FY 2023 report dated September 2024. This example does not establish a fixed publication delay."
+        "publication_lag": "FY 2023 report dated September 2024. Summary data can follow later after review, with no fixed release date."
       },
       "access": "The client host data.eiti.org returned HTTP 403 on 24 Dec 2026. The documented public API is https://eiti.org/api/v2.0.",
       "rights": {
         "status": "not_established",
         "licence": "none stated in the API documentation",
-        "attribution": "not_established",
+        "attribution": "For EITI content, link directly online or credit the EITI International Secretariat and eiti.org in print.",
         "redistribution": "not_established",
-        "note": "The EITI API documentation states no licence. The EITI Open data policy recommends CC BY 4.0 to implementing countries; that is not a licence for eiti.org data."
+        "note": "The Open data page footer allows credited republication of EITI content subject to exceptions. Coverage of specific country files, third-party PDFs and automated API use remains unverified."
       },
-      "checked_on": "2026-12-24",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_code",
@@ -314,7 +382,8 @@
           "establishes": "Table 51 reports flows in thousands of US dollars. The report points to separate project payment detail.",
           "limit": "Check the table scale before mapping to USD. The report does not confirm the client API schema.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "Annual reporting. Release date varies."
         },
         {
           "kind": "publisher_documentation",
@@ -327,7 +396,8 @@
           "establishes": "Published in September 2024.",
           "limit": "This edition does not establish an API release schedule.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "Annual reporting. Release date varies."
         },
         {
           "kind": "route_check",
@@ -348,7 +418,41 @@
           "limit": "No /production or /payments path and no data.eiti.org host are documented. The description carries no licence or terms-of-service field. Response keys are not checked against a live response.",
           "access": "Public page read without sign-in.",
           "publisher": "EITI",
-          "api_index": "eiti"
+          "api_index": "eiti",
+          "cadence": "not_established"
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "EITI",
+          "url": "https://eiti.org/open-data",
+          "retrieved_on": "2026-12-26",
+          "locator": "Summary data, Download country data and Content Use Policy",
+          "format": "HTML country selector, Excel submissions, bulk downloads and API",
+          "grain": "country and fiscal year, with reporting entities and projects where supplied",
+          "period": "varies by submission",
+          "cadence": "Annual reporting. No fixed summary submission deadline.",
+          "establishes": "Nigeria is listed. EITI offers summary data through several channels and allows credited reuse of its own content subject to exceptions.",
+          "access": "Public catalogue. No Nigerian file or API payload inspected.",
+          "limit": "Check the selected file's rights, coverage and units before ingest. A project identifier alone cannot establish a field."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "EITI",
+          "url": "https://eiti.org/how-we-collect-and-publish-eiti-summary-data",
+          "retrieved_on": "2026-12-26",
+          "locator": "Differences from reports and Timeliness and data quality",
+          "format": "HTML",
+          "grain": "country and fiscal year",
+          "period": "annual reporting cycle",
+          "cadence": "Reports due within two years of fiscal year end. Summary submissions have no fixed deadline and undergo review.",
+          "establishes": "Summary revenue uses government declarations and USD. Its scope can differ from company payments in a report.",
+          "access": "Public methodology.",
+          "limit": "Do not add reconciled payments to government receipts or assume they have identical coverage."
+        },
+        {
+          "kind": "access_attempt",
+          "locator": "2026-12-26 UTC, direct metadata requests to https://eiti.org/api and https://eiti.org/countries/nigeria",
+          "establishes": "Both returned HTTP 403 in this environment. The cause is unknown. Public page visibility does not establish automated access."
         }
       ],
       "supported_uses": [
@@ -361,7 +465,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "blocked",
-      "next_step": "Move the client to the documented /api/v2.0/revenue resource in a separate change, after one live response confirms its keys and units; ask data@eiti.org for reuse terms.",
+      "next_step": "Check declaration basis, currency, scale, reporting entity and reuse rights before considering the revenue resource for reconciliation.",
       "blocked_by": [
         "Client host data.eiti.org returns HTTP 403 (24 Dec 2026).",
         "The client path is not in the publisher's API index; the nearest documented resource is revenue.",
@@ -395,7 +499,7 @@
         "redistribution": "not_established",
         "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_search",
@@ -413,7 +517,22 @@
           "establishes": "The prospect description discusses drilling history for one block.",
           "limit": "No national well identifiers, spud dates or completion history in this example.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "NUPRC"
+          "publisher": "NUPRC",
+          "cadence": "By licensing round."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "NUPRC",
+          "url": "https://br2026.nuprc.gov.ng/",
+          "retrieved_on": "2026-12-26",
+          "locator": "Accredited data vendors and FAQ 28–29",
+          "format": "HTML with links to PDF guidelines and a map",
+          "grain": "well data package for bidders",
+          "period": "2026 licensing round",
+          "cadence": "By round and amendment.",
+          "establishes": "The National Data Repository leases well data. Physical data room access requires prequalification and a confidentiality agreement.",
+          "access": "Public guidance. Restricted packages excluded. No reuse licence verified.",
+          "limit": "Exclude paid and restricted well files from public capture. No public well-header feed verified."
         }
       ],
       "supported_uses": [],
@@ -424,7 +543,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "The prospect description discusses drilling history for one block. No national well identifiers, spud dates or completion history in this example."
+      "note": "Public prospect narratives describe some drilling. The reviewed round restricts access to detailed well data."
     },
     {
       "source_id": "nigeria-reserves",
@@ -471,7 +590,8 @@
           "establishes": "The annual announcement gives national oil and condensate in billion barrels and gas in trillion cubic feet.",
           "limit": "No field allocation. The separate reserves account portal requires sign-in.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "NUPRC"
+          "publisher": "NUPRC",
+          "cadence": "Annual declaration."
         }
       ],
       "supported_uses": [],
@@ -511,7 +631,7 @@
         "redistribution": "not_established",
         "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_search",
@@ -529,7 +649,36 @@
           "establishes": "The round lists prospecting licence identifiers, terrain and available seismic information.",
           "limit": "A round offering cannot establish an award, current lease interest or surveyed boundary.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "NUPRC"
+          "publisher": "NUPRC",
+          "cadence": "By licensing round."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "NUPRC",
+          "url": "https://br2026.nuprc.gov.ng/",
+          "retrieved_on": "2026-12-26",
+          "locator": "Documents and FAQ 1, 6 and 10",
+          "format": "HTML with links to PDF guidelines and a map",
+          "grain": "offered block and terrain",
+          "period": "2026 licensing round",
+          "cadence": "By round and amendment.",
+          "establishes": "The round links to a map and guidelines. Schedule B identifies the blocks on offer. The timetable may change.",
+          "access": "Public guidance. Restricted packages excluded. No reuse licence verified.",
+          "limit": "A round offer cannot establish title or current operator. Detailed data packages require prequalification."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "NUPRC",
+          "url": "https://www.nuprc.gov.ng/wp-content/uploads/2026/02/NUPRC-Concession-Situation-Final-Merged-%40-1st-February-2026-V.1.xlsx.pdf#page=8",
+          "retrieved_on": "2026-12-16",
+          "locator": "Concession situation, p. 8, via docs/data-sources/international-fields-sources.md (Nigeria)",
+          "format": "PDF",
+          "grain": "concession, holder, operator and tenure",
+          "period": "1 February 2026",
+          "cadence": "Dated snapshot. Update interval unknown.",
+          "establishes": "The repository's public review identifies a dated register of concessions.",
+          "access": "Public at the cited review. Reuse terms unverified.",
+          "limit": "Recheck later changes before asserting current interests. A concession cannot allocate a stream to a field."
         }
       ],
       "supported_uses": [],
@@ -540,7 +689,7 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "The round lists prospecting licence identifiers, terrain and available seismic information. A round offering cannot establish an award, current lease interest or surveyed boundary."
+      "note": "Use the dated concession register separately from licensing offers. No live titles or boundary feed verified."
     },
     {
       "source_id": "nigeria-fiscal-terms",
@@ -569,7 +718,7 @@
         "redistribution": "not_established",
         "note": "No reuse terms verified for the requested feed."
       },
-      "checked_on": "2026-12-22",
+      "checked_on": "2026-12-26",
       "evidence": [
         {
           "kind": "repository_doc",
@@ -587,7 +736,22 @@
           "establishes": "The report identifies payment categories under the Petroleum Industry Act and discusses licence allocation.",
           "limit": "Neither payment categories nor reconciled amounts establish applicable contract clauses or PSC rates.",
           "access": "Public document read without sign-in. Redistribution rights not verified.",
-          "publisher": "EITI"
+          "publisher": "EITI",
+          "cadence": "Annual reporting. Release date varies."
+        },
+        {
+          "kind": "publisher_documentation",
+          "publisher": "NUPRC",
+          "url": "https://br2026.nuprc.gov.ng/",
+          "retrieved_on": "2026-12-26",
+          "locator": "Terms, at a glance and FAQ 9",
+          "format": "HTML with links to PDF guidelines and a map",
+          "grain": "terrain and proposed contract type",
+          "period": "2026 licensing round",
+          "cadence": "By round and amendment.",
+          "establishes": "The round distinguishes deep offshore PSC offers from onshore and shallow water licence contracts. Its fiscal summary is indicative.",
+          "access": "Public guidance. Restricted packages excluded. No reuse licence verified.",
+          "limit": "Verify the applicable law, signed instrument, amendments and effective dates for each field. No rates qualify on this evidence."
         }
       ],
       "supported_uses": [],
@@ -598,11 +762,12 @@
       ],
       "scheduler_eligible": false,
       "readiness": "gap",
-      "note": "The report identifies payment categories under the Petroleum Industry Act and discusses licence allocation. Neither payment categories nor reconciled amounts establish applicable contract clauses or PSC rates."
+      "note": "Round summaries and reported revenue provide context only. No contract-specific terms verified."
     }
   ],
   "storage": {
-    "root": "${WED_DATA_ROOT}/modules/west_africa/nigeria (configured canonical data root; no machine path is committed)",
+    "root": "${WED_DATA_ROOT}/modules/west_africa/nigeria",
+    "output_dir": "data/modules/west_africa/nigeria",
     "layers": [
       {
         "name": "raw",
@@ -616,7 +781,7 @@
       },
       {
         "name": "normalized",
-        "holds": "records at native grain (blend-month, company-year); no cross-grain conversion",
+        "holds": "Native records retaining period, entity, commodity or revenue stream, unit and scale, with source locator and manifest reference.",
         "condition": "each record names its manifest entry"
       },
       {
@@ -635,6 +800,7 @@
       "url",
       "period",
       "report_publication_date",
+      "publisher_declared_cadence",
       "retrieved_at_utc",
       "bytes",
       "sha256",
@@ -669,17 +835,21 @@
       "2. One bounded capture per source whose rights are established, recorded in the manifest",
       "3. A field-level production source, if one exists; without it the FDAS chain stops at step 2",
       "4. Checklist steps (a) to (f): production adapter, FieldMetaMapping, transform check, refresh job, source-refresh contract, conformance fixture",
-      "5. PSC terms from a cited contract or statute, with clause references, before any economics result"
+      "5. Require a validated Nigeria fiscal deck and independently verify the applicable PSC clauses, revisions and effective dates. No fallback to another country or to legacy assumptions."
     ],
-    "production_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"
+    "production_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py",
+    "field_identity": "field_name",
+    "field_concept_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/field_concept_normalizer.py",
+    "fiscal_country": "nigeria",
+    "fiscal_contract": "packages/worldenergydata-fdas/src/worldenergydata/fdas/fiscal/schema.py"
   },
   "answers": {
     "field_level_production": "No verified field-month production in the reviewed publications.",
-    "wells": "No national well identifiers, spud dates or completion history in this example.",
+    "wells": "Block narratives only in open examples. Detailed well packages in the 2026 round require a data lease.",
     "reserves": "National annual declaration only in the reviewed NUPRC release.",
-    "licensing_blocks": "Round block descriptions only. No current lease register verified.",
-    "fiscal_terms": "Revenue categories available. Applicable PSC terms remain unknown.",
+    "licensing_blocks": "Offers by licensing round and a dated concession register. Current interests and surveyed boundaries remain unverified.",
+    "fiscal_terms": "The 2026 licensing round distinguishes proposed contract types by terrain. Neither indicative terms nor revenue categories qualify a field PSC.",
     "aggregate_reporting": "NUPRC terminal and stream months, NEITI company and asset years and revenue reconciliation.",
-    "next_to_advance": "nuprc-production-status-report, because the parser and its unit rules exist; it advances only after its licence and terms are read"
+    "next_to_advance": "None eligible for capture. Review the Nigeria summary export terms and schema first. NUPRC also needs a working discovery route and a compatible report layout."
   }
 }

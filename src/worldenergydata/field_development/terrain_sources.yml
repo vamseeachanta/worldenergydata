@@ -21,13 +21,24 @@ sources:
     resolution: "Seamless best-available bare-earth DEM (1/3 arc-second ~10 m CONUS baseline; 1 m where lidar is published)"
     coverage: "Onshore US — CONUS, Alaska, Hawaii, territories (partial Mexico/Canada border coverage)"
     license: "US Government public domain (USGS 3DEP)"
+    allowed_hosts:
+      - "elevation.nationalmap.gov"
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
       exportImage with bbox=-95.40,29.70,-95.30,29.80&bboxSR=4326&size=64,64
-      &format=tiff&pixelType=F32&f=image returned HTTP 200 with a valid 64x64
-      float32 little-endian GeoTIFF (66,342 bytes). Service metadata (f=json)
-      returned HTTP 200 and reports 3DEP DEM data published as of 2026-06-23.
+      &format=tiff&pixelType=F32&f=image returned HTTP 200, Content-Type
+      image/tiff, and a 64x64 little-endian TIFF of 66,682 bytes. Service
+      metadata (f=json) returned HTTP 200, pixelType F32, capabilities
+      Image,Metadata,Catalog, and copyrightText "USGS National Map 3D Elevation
+      Program (3DEP). December 22, 2026." Checked 2026-12-26.
+    verification_history: >-
+      2026-07-10 (#930): the same exportImage request returned HTTP 200 with a
+      valid 64x64 float32 little-endian GeoTIFF of 66,342 bytes, and the service
+      metadata reported 3DEP DEM data published as of 2026-06-23. Both the clip
+      byte length and the published date moved by 2026-12-26 (#933): the service
+      is dynamic and its sources are republished, so a clip byte length is
+      evidence of a successful read on a date, not a fixture to pin.
     consumers:
       - "digitalmodel#1508"
       - "digitalmodel#1507"
@@ -55,14 +66,25 @@ sources:
     resolution: "1/3 arc-second (~10 m); 1x1 degree tiles"
     coverage: "Onshore US — CONUS, Alaska, Hawaii, territories"
     license: "US Government public domain (USGS 3DEP)"
+    allowed_hosts:
+      - "prd-tnm.s3.amazonaws.com"
+      - "tnmaccess.nationalmap.gov"
+    probe_tile: "n30w096"
+    probe_tile_size_bytes: 487781914
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
       TNM products API query (datasets=National Elevation Dataset (NED) 1/3
-      arc-second, bbox=-95.40,29.70,-95.30,29.80) returned HTTP 200 JSON with
-      4 products. HEAD of staged tile n30w096 (USGS_13_n30w096.tif) returned
-      HTTP 200, Content-Type image/tiff, Content-Length 487,781,914 bytes,
-      Last-Modified 2026-06-24.
+      arc-second, prodFormats=GeoTIFF, bbox=-95.40,29.70,-95.30,29.80) returned
+      HTTP 200 JSON with 5 products, the newest being "USGS 1/3 Arc Second
+      n30w096 20260623". HEAD of staged tile n30w096 (USGS_13_n30w096.tif)
+      returned HTTP 200, Content-Type image/tiff, Content-Length 487,781,914
+      bytes, Last-Modified Wed, 24 Jun 2026 22:03:17 GMT. Checked 2026-12-26.
+    verification_history: >-
+      2026-07-10 (#930): the same query returned 4 products and the same tile
+      HEAD returned HTTP 200, image/tiff, Content-Length 487,781,914 bytes,
+      Last-Modified 2026-06-24. The staged tile is unchanged; the product count
+      grew because the historical list gained the 20260623 publication (#933).
     consumers:
       - "digitalmodel#1508"
       - "digitalmodel#1507"
@@ -71,28 +93,55 @@ sources:
       commit to git. Use usgs_3dep_dem (exportImage) for small clips.
 
   gebco_global_bathymetry:
-    name: "GEBCO 2024 global bathymetry/topography grid"
-    provider: "GEBCO / British Oceanographic Data Centre (BODC)"
+    name: "GEBCO 2024 global bathymetry/topography grid (CF netCDF)"
+    provider: "GEBCO / British Oceanographic Data Centre (BODC), hosted at CEDA"
     canonical_url: "https://www.gebco.net/data_and_products/gridded_bathymetry_data/"
     access_method: "static_download"
     endpoints:
-      global_grid_zip: "https://www.bodc.ac.uk/data/open_download/gebco/gebco_2024/zip/"
+      # The BODC open_download path is a redirect, kept because the DOI record
+      # points at it; the resolved file is the one a fetch helper stores.
+      global_grid_request: "https://www.bodc.ac.uk/data/open_download/gebco/gebco_2024/zip/"
+      global_grid_netcdf: "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/ice_surface_elevation/netcdf/GEBCO_2024_CF.nc"
+      sub_ice_topo_netcdf: "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/sub_ice_topography_bathymetry/netcdf/GEBCO_2024_sub_ice_topo.nc"
     format: "netcdf"
+    archive: false
+    download_filename: "GEBCO_2024_CF.nc"
+    download_media_type: "application/octet-stream"
+    download_size_bytes: 7466018396
+    grid_variant: "ice_surface_elevation"
+    allowed_hosts:
+      - "dap.ceda.ac.uk"
+      - "www.bodc.ac.uk"
     resolution: "15 arc-second (~450 m) global grid"
     coverage: "Global (ocean bathymetry + land topography)"
     license: "Public domain (GEBCO grid is placed in the public domain; attribution requested)"
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
-      HEAD of the BODC download endpoint returned HTTP 200, Content-Type
-      application/zip, Content-Disposition gebco_2024.zip, Content-Length
-      4,267,373,073 bytes (~4.3 GB).
+      HEAD of the BODC open_download endpoint returned HTTP 301 to
+      https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/ice_surface_elevation/netcdf/GEBCO_2024_CF.nc
+      (2026-12-26). HEAD of that resolved URL returned HTTP 200, Content-Type
+      application/octet-stream, Content-Length 7,466,018,396 bytes (~7.0 GiB):
+      a single CF netCDF file, not a zip archive. HEAD of the
+      sub_ice_topography_bathymetry netCDF returned HTTP 200 on the same date.
+      The gebco_2025 open_download path returned HTTP 404 on 2026-12-26, so
+      2024 remains the latest annual release at this endpoint.
+    verification_history: >-
+      2026-07-10 (#930): HEAD of the same BODC endpoint was recorded as HTTP
+      200, Content-Type application/zip, Content-Disposition gebco_2024.zip,
+      Content-Length 4,267,373,073 bytes. BODC moved the GEBCO 2024 release to
+      the CEDA repository, so that zip record no longer describes what the
+      endpoint serves; the entry was corrected on 2026-12-26 (#934).
     consumers:
       - "digitalmodel#1507"
     notes: >-
-      Release-pinned URL (gebco_2024); bump the path when GEBCO publishes a
-      new annual grid (gebco_2025 path returned 404 on 2026-07-10 — 2024 is
-      the latest at this endpoint). ~4.3 GB: fetch on demand only.
+      Release-pinned (gebco_2024); bump the paths when GEBCO publishes a new
+      annual grid. The DOI record covers only the ice_surface_elevation netCDF
+      (BODC CEDA 00readme.txt, retrieved 2026-12-26); the
+      sub_ice_topography_bathymetry netCDF (sub_ice_topo) is the alternative
+      where ice-shelf bed depth is wanted, and it is outside the DOI record.
+      7.0 GiB: fetch on demand only, never commit. The SHA-256 from the full
+      fetch of 2026-12-26 is pinned in bathymetry_manifest.json (#934).
 
   noaa_ncei_coastal_relief:
     name: "NOAA NCEI Coastal Relief Model (CRM)"
