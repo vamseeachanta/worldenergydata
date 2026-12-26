@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import decimal
 import logging
+import math
 import re
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
@@ -84,7 +85,7 @@ def _whole_number(value: object) -> Optional[int]:
     """A year or month cell as a Python int, or ``None`` when it is not one.
 
     Missing markers, booleans, text, dates, durations, complex numbers,
-    infinities and fractions give ``None`` (refused by the caller). The checks
+    infinities and fractions (beyond ``rel_tol=1e-9``) give ``None`` (refused by the caller). The checks
     of ``_not_a_volume`` are reused; text is refused here as well.
     """
     if isinstance(value, decimal.Decimal):
@@ -97,9 +98,14 @@ def _whole_number(value: object) -> Optional[int]:
     if isinstance(value, (int, np.integer)):
         return int(value)
     if isinstance(value, (float, np.floating)):
-        if not np.isfinite(value) or value != int(value):
+        # A whole number built from decimal steps (0.1 * 3 * 10 is
+        # 3.0000000000000004) counts as that number.
+        if not np.isfinite(value):
             return None
-        return int(value)
+        whole = round(float(value))
+        if not math.isclose(float(value), whole, rel_tol=1e-9):
+            return None
+        return int(whole)
     return None
 
 

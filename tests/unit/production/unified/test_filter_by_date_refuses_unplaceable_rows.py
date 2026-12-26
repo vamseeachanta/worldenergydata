@@ -93,6 +93,15 @@ def test_integer_and_integral_float_types_are_placed(dtype):
     assert list(out["month"].astype(int)) == [1, 2, 12]
 
 
+def test_whole_month_built_from_decimal_steps_is_placed():
+    month = 0.1 * 3 * 10  # 3.0000000000000004
+    assert month != 3
+    frame = _frame([2024.0, 2024.0], [month, 0.1 * 120])  # 3 and 12
+    assert len(flt(frame, "2024-03", "2024-03")) == 1
+    assert len(flt(frame, "2024-12", "2024-12")) == 1
+    assert len(flt(frame, "2024-04", "2024-11")) == 0
+
+
 @pytest.mark.parametrize(
     ("start", "end", "expected"),
     [
