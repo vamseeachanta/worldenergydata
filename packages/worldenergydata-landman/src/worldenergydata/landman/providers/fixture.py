@@ -214,11 +214,12 @@ class FixtureProvider:
         return found
 
     def search_title(self, criteria: Dict[str, Any]) -> List[TitleRecord]:
-        """Return deeds matching state and county, grantor, grantee, legal text
-        and document number.
+        """Return deeds matching state and county, owner, grantor, grantee,
+        legal text and document number.
 
-        state and county are required text; grantor and grantee (contained in
-        the name), legal_description (equal ignoring case and spacing) and
+        state and county are required text; owner_name (contained in the
+        grantor or the grantee), grantor and grantee (contained in the name),
+        legal_description (equal ignoring case and spacing) and
         document_number (equal to document_id or instrument_number, ignoring
         case) are optional text; None means not given.
         """
@@ -228,6 +229,7 @@ class FixtureProvider:
             raise ValueError("Search criteria must be a dict")
         state = self._criterion(criteria, "state", True)
         county = _county_key(self._criterion(criteria, "county", True))
+        owner = self._criterion(criteria, "owner_name", False)
         grantor = self._criterion(criteria, "grantor", False)
         grantee = self._criterion(criteria, "grantee", False)
         legal = self._criterion(criteria, "legal_description", False)
@@ -236,6 +238,9 @@ class FixtureProvider:
         for deed in self._titles:
             numbers = (deed.document_id.upper(), (deed.instrument_number or "").upper())
             if (deed.state.upper(), _county_key(deed.county)) != (state, county):
+                continue
+            parties = (deed.grantor.upper(), deed.grantee.upper())
+            if owner and not any(owner in party for party in parties):
                 continue
             if grantor and grantor not in deed.grantor.upper():
                 continue

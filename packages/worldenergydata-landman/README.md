@@ -44,8 +44,9 @@ the router (`data_types` `leases`) and `worldenergydata landman search --type le
 which filters on `--owner` (the lessor), `--lessee` and the section, township and
 range. `search --type all` means ownership; `--type title` and `--type deeds` refuse.
 The `fixture` deed is reached through `Landman.get_title_records` and the router
-(`data_types` `title`), filtered on grantor, grantee, legal description and document
-number (the document id or instrument number); the CLI does not search it yet.
+(`data_types` `title`), filtered on owner name (the grantor or the grantee), grantor,
+grantee, legal description and document number (the document id or instrument
+number); the CLI does not search it yet.
 
 The JSON keeps search providers under `provider_status` and the other package
 sources under `source_status`, so the "N of M provider names work" count in

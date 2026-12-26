@@ -97,6 +97,7 @@ def test_grantor_legal_description_and_document_number_narrow_the_search():
     [
         "state",
         "county",
+        "owner_name",
         "grantor",
         "grantee",
         "legal_description",
@@ -112,6 +113,23 @@ def test_router_all_now_includes_title():
     cfg = Landman().router({"provider": "fixture", "search": _BASE})
     assert cfg["landman"]["data_collected"] == ["ownership", "leases", "title"]
     assert cfg["landman"]["record_count"] == 3
+
+
+def test_owner_name_matches_the_grantor_or_the_grantee():
+    provider = FixtureProvider()
+    for owner in ("sample grantor", "public sample minerals"):
+        assert len(provider.search_title(_BASE | {"owner_name": owner})) == 1
+    assert provider.search_title(_BASE | {"owner_name": "NOBODY"}) == []
+
+
+@pytest.mark.parametrize("data_types", [["all"], ["title"]])
+def test_router_counts_no_deed_for_an_owner_who_is_no_party(data_types):
+    search = _BASE | {"owner_name": "NOBODY"}
+    cfg = Landman().router(
+        {"provider": "fixture", "search": search, "data_types": data_types}
+    )
+    assert cfg["landman"]["status"] == "completed"
+    assert cfg["landman"]["record_count"] == 0
 
 
 def test_a_file_without_titles_refuses_title_search(tmp_path):
