@@ -26,6 +26,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 import requests
 import yaml
@@ -67,6 +68,11 @@ _TIFF_MAGICS = (b"II*\x00", b"MM\x00*")
 _DEFAULT_DEM_SOURCE = "usgs_3dep_dem"
 _DEFAULT_SIZE = (256, 256)
 _DEFAULT_TIMEOUT_S = 120.0
+
+#: HTTP redirect status codes (RFC 9110, section 15.4). fetch_dem sends its
+#: request with redirects off and refuses these, so the catalogue host check
+#: covers the host that actually answers.
+_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 
 
 class TerrainFetchError(RuntimeError):
@@ -137,6 +143,35 @@ def _validate_bbox(bbox: tuple[float, float, float, float]) -> None:
         raise ValueError(f"bbox latitudes invalid: {min_lat}..{max_lat}")
 
 
+def _check_allowed_host(url: str, entry: dict[str, Any], source_id: str) -> None:
+    """Refuse an endpoint whose host is not in the entry's ``allowed_hosts``.
+
+    The URL must be https on the default port with no user information, and
+    its host must be listed exactly; an entry without ``allowed_hosts`` is
+    refused, never treated as allowing every host.
+    """
+    allowed = entry.get("allowed_hosts")
+    if not isinstance(allowed, list) or not allowed:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' lists no allowed_hosts; refusing to fetch"
+        )
+    parsed = urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        port = -1
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in allowed
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+    ):
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' endpoint host is not in allowed_hosts"
+        )
+
+
 def fetch_dem(
     bbox: tuple[float, float, float, float],
     out_path: Optional[Path] = None,
@@ -162,8 +197,10 @@ def fetch_dem(
         and resamples without adjusting the requested extent. Both dimensions
         must be positive integers; pixels need not be square in map units.
     source_id:
-        Catalog entry to use; must be ``status: verified`` and expose an
-        ``export_image`` endpoint (default: USGS 3DEP dynamic image service).
+        Catalog entry to use; must be ``status: verified``, expose an
+        ``export_image`` endpoint and list that endpoint's host in
+        ``allowed_hosts`` (default: USGS 3DEP dynamic image service). The
+        request is sent with redirects off and a redirect answer is refused.
     catalog_path:
         Override for the catalog YAML (tests use a tmp copy).
     session:
@@ -193,6 +230,7 @@ def fetch_dem(
         raise TerrainFetchError(
             f"terrain source '{source_id}' has no 'export_image' endpoint"
         )
+    _check_allowed_host(export_url, entry, source_id)
 
     if out_path is None:
         min_lon, min_lat, max_lon, max_lat = bbox
@@ -217,7 +255,14 @@ def fetch_dem(
         "adjustAspectRatio": "false",
     }
     http = session or requests
-    response = http.get(export_url, params=params, timeout=timeout)
+    response = http.get(
+        export_url, params=params, timeout=timeout, allow_redirects=False
+    )
+    if response.status_code in _REDIRECT_STATUSES:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' answered with a redirect "
+            f"(HTTP {response.status_code}); redirects are refused"
+        )
     response.raise_for_status()
 
     content = response.content
