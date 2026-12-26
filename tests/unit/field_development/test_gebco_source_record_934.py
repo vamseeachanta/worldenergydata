@@ -59,7 +59,11 @@ def test_grid_variant_and_sub_ice_alternative_are_named(entry: dict) -> None:
     assert entry["grid_variant"] == "ice_surface_elevation"
     notes = " ".join(str(entry["notes"]).split())
     assert "sub_ice_topo" in notes
-    assert "gebco_2025" in notes
+    assert entry["endpoints"]["sub_ice_topo_netcdf"].endswith(
+        "GEBCO_2024_sub_ice_topo.nc"
+    )
+    # The 2025 probe belongs with the dated evidence, not the standing notes.
+    assert "gebco_2025" in " ".join(str(entry["verification"]).split())
 
 
 def test_allowed_hosts_cover_every_hop_of_the_redirect(entry: dict) -> None:
@@ -81,7 +85,9 @@ def test_live_endpoint_still_redirects_to_the_recorded_file(entry: dict) -> None
     request = urllib.request.Request(REQUEST_URL, method="HEAD")
     opener = urllib.request.build_opener(_NoRedirect())
     try:
-        with opener.open(request, timeout=60) as response:  # noqa: S310 (https pinned above)
+        with opener.open(
+            request, timeout=60
+        ) as response:  # noqa: S310 (https pinned above)
             status, location = response.status, response.headers.get("Location")
     except _Redirected as redirect:
         status, location = redirect.status, redirect.location
@@ -96,6 +102,10 @@ class _Redirected(Exception):
         self.location = location
 
 
-class _NoRedirect(__import__("urllib.request", fromlist=["HTTPRedirectHandler"]).HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, D102
+class _NoRedirect(
+    __import__("urllib.request", fromlist=["HTTPRedirectHandler"]).HTTPRedirectHandler
+):
+    def redirect_request(
+        self, req, fp, code, msg, headers, newurl
+    ):  # noqa: ANN001, D102
         raise _Redirected(code, newurl)
