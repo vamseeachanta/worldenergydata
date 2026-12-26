@@ -52,5 +52,21 @@
       "recorded_date": "2024-03-20",
       "notes": "Synthetic public fixture; not a lease or title conclusion."
     }
+  ],
+  "titles": [
+    {
+      "document_id": "SYN-TX-MIDLAND-D001",
+      "record_type": "mineral_deed",
+      "state": "TX",
+      "county": "MIDLAND",
+      "legal_description": "Section 12, Block 42, T-1-S",
+      "grantor": "PUBLIC SAMPLE GRANTOR",
+      "grantee": "PUBLIC SAMPLE MINERALS LLC",
+      "execution_date": "2024-01-15",
+      "recorded_date": "2024-02-01",
+      "instrument_number": "SYN-2024-001",
+      "minerals_included": true,
+      "notes": "Synthetic public fixture; not a deed or title conclusion."
+    }
   ]
 }

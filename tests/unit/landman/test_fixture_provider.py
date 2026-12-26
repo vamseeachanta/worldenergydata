@@ -83,7 +83,7 @@ def test_missing_state_or_county_is_refused(key):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda m: m.get_title_records("TX", "MIDLAND", provider="fixture"),
+        lambda m: m.router({"provider": "fixture", "data_types": ["mortgages"]}),
         lambda m: FixtureProvider().search_deeds({}),
     ],
 )
@@ -91,12 +91,12 @@ def test_unsupported_operations_raise_a_capability_error(call):
     with pytest.raises(ProviderError) as caught:
         call(Landman())
     assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
-    assert caught.value.details["supported"] == ["ownership", "leases"]
+    assert caught.value.details["supported"] == ["ownership", "leases", "title"]
 
 
 @pytest.mark.parametrize(
     "data_types",
-    [["ownership", "title"], ["title"], ["all", "title"], ("title", "all")],
+    [["ownership", "deeds"], ["deeds"], ["all", "deeds"], ("deeds", "all")],
 )
 def test_router_refuses_an_unsupported_type_before_searching(monkeypatch, data_types):
     searched = []
@@ -112,7 +112,7 @@ def test_router_refuses_an_unsupported_type_before_searching(monkeypatch, data_t
             }
         )
     assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
-    assert caught.value.details["operation"] == "title"
+    assert caught.value.details["operation"] == "deeds"
     assert searched == []
 
 
@@ -160,7 +160,7 @@ def test_router_all_means_the_supported_types():
         {"provider": "fixture", "search": {"state": "TX", "county": "MIDLAND"}}
     )
     assert cfg["landman"]["status"] == "completed"
-    assert cfg["landman"]["record_count"] == 2  # one ownership, one lease
+    assert cfg["landman"]["record_count"] == 3  # one ownership, lease and deed
 
 
 @pytest.mark.parametrize(
