@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from numbers import Real
 
+import numpy as np
+
 __all__ = ["retry_after_seconds"]
 
 
@@ -27,19 +29,19 @@ def retry_after_seconds(
             A date without a zone is read as UTC (HTTP-dates are GMT).
             Anything else (empty, signed, decimal, ``nan``, malformed date)
             is ignored and ``default`` is returned.
-        default: a finite real number >= 0; bool and NumPy bool are refused.
+        default: a finite real number >= 0, NumPy integers and floats
+            included; bool, NumPy bool and np.timedelta64 are refused.
         now: a timezone-aware ``datetime``; ``None`` uses the current UTC time.
 
     Raises:
         TypeError: ``value`` is neither ``None`` nor ``str``; ``default`` is
-            not a real number or is a bool; ``now`` is not a ``datetime``.
+            not a real number, or is a bool or np.timedelta64; ``now`` is not
+            a ``datetime``.
         ValueError: ``default`` is negative, NaN or infinite; ``now`` is naive.
     """
-    if (
-        isinstance(default, bool)
-        or type(default).__name__ == "bool_"
-        or not isinstance(default, Real)
-    ):
+    # np.timedelta64 subclasses np.signedinteger, so it passes isinstance(Real).
+    refused = isinstance(default, (bool, np.bool_, np.timedelta64))
+    if refused or not isinstance(default, Real):
         raise TypeError(f"default must be a real number, got {default!r}")
     default = float(default)
     if not (math.isfinite(default) and default >= 0):

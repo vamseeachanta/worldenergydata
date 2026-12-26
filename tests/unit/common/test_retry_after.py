@@ -48,6 +48,10 @@ def test_default_accepts_real_numbers(default):
         ("60", TypeError),
         (1 + 2j, TypeError),
         (timedelta(seconds=60), TypeError),
+        (np.timedelta64(60), TypeError),  # a NumPy integer subclass
+        (np.timedelta64(60, "s"), TypeError),
+        (np.datetime64("2015-10-21"), TypeError),
+        (np.ma.masked, TypeError),
         (float("nan"), ValueError),
         (float("inf"), ValueError),
         (-1, ValueError),

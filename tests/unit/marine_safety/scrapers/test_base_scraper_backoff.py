@@ -111,15 +111,15 @@ def test_server_errors_stop_after_max_retries():
     assert [c.args[0] for c in sleep.call_args_list] == [5.0, 10.0, 20.0]
 
 
-
 # Retry-After (RFC 9110, section 10.2.3): delay-seconds or an HTTP-date.
 def _rate_limited(header, replies):
+    obj = _scraper([])
+    obj.logger = MagicMock()  # its module logger crashes on warning (separate issue)
+    # Build the date after the client, so slow construction does not eat the wait.
     request = httpx.Request("GET", URL)
     if header == "in 120 s":
         header = email.utils.formatdate(time.time() + 120, usegmt=True)
     headers = {} if header is None else {"Retry-After": header}
-    obj = _scraper([])
-    obj.logger = MagicMock()  # its module logger crashes on warning (separate issue)
     obj.client.request.side_effect = [
         httpx.Response(code, headers=headers, request=request) for code in replies
     ]

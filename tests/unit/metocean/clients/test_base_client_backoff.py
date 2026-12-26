@@ -66,14 +66,14 @@ def test_server_error_waits_grow_exponentially_with_jitter(jitter, expected):
     assert uniform.call_count == 3
 
 
-
 # Retry-After (RFC 9110, section 10.2.3): delay-seconds or an HTTP-date.
 def _rate_limited(header, replies):
+    obj = _client([])
+    # Build the date after the client, so slow construction does not eat the wait.
     request = httpx.Request("GET", URL)
     if header == "in 120 s":
         header = email.utils.formatdate(time.time() + 120, usegmt=True)
     headers = {} if header is None else {"Retry-After": header}
-    obj = _client([])
     obj.client.request.side_effect = [
         httpx.Response(code, headers=headers, request=request) for code in replies
     ]
