@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,7 +23,11 @@ QUERY_VALUES = {
     "BOP_TYPE": "subsea",
     "MANUFACTURER": "Synthetic",
 }
-TEXT_DIGEST = "53a52410c2c47c949f57b90fe469df0151a310a70416aeeae3afb6636fa52bd3"
+# Withdrawn API Spec 16R in any spelling; the boundary spares API Spec 16RCD.
+WITHDRAWN_16R = r"\b16R\b"
+# API 16F is a Specification; "STD 16F" names the wrong document type.
+STD_16F = r"(?i)\bSTD\s*16F\b"
+TEXT_DIGEST = "2247debd8400009bcdfa9d8e74142b08f744d045e74d62f6d93891dd7acc9e83"
 EXPECTED_IDS = """
 RJ-21-75-BARE RJ-21-75-BUOY RJ-21-50-PUP RJ-21-40-PUP RJ-21-75-HW
 RJ-18.75-75-BARE RJ-18.75-75-BUOY RJ-18.75-50-PUP
@@ -132,8 +137,44 @@ def test_canonical_provenance_populated():
     assert sources.str.match(r"^[A-Za-z].*\d").all()
     # API withdrew Spec 16R on 1 May 2018 (notice of 8 Jan 2018); its riser
     # coupling content is in API Spec 16F, 2nd edition. A row may not rest on
-    # the withdrawn document alone.
-    assert not sources.str.strip().eq("API 16R").any()
+    # the withdrawn document at all, in any spelling ("API Spec 16R",
+    # "API 16R 2001", "API 16R / ..."). API Spec 16RCD is a separate, current
+    # document, so the token match stops at a word boundary.
+    assert not sources.str.contains(WITHDRAWN_16R, regex=True).any()
+    # API 16F is a Specification, not a Standard (API 2025 catalogue:
+    # Spec 16F, 2nd edition, November 2017, product G16F02).
+    assert not sources.str.contains(STD_16F, regex=True).any()
+
+
+@pytest.mark.parametrize(
+    "source,withdrawn",
+    [
+        ("API 16R", True),
+        ("API Spec 16R", True),
+        ("API 16R 2001", True),
+        ("API 16R / API STD 16F", True),
+        ("API 16R / API 53", True),
+        ("API Spec 16RCD", False),
+        ("API Spec 16F", False),
+        ("API 16A / API 53", False),
+    ],
+)
+def test_withdrawn_16r_guard_matches_every_spelling(source: str, withdrawn: bool):
+    assert bool(re.search(WITHDRAWN_16R, source)) is withdrawn
+
+
+@pytest.mark.parametrize(
+    "source,wrong_type",
+    [
+        ("API STD 16F", True),
+        ("API Std 16F", True),
+        ("API 16R / API STD 16F", True),
+        ("API Spec 16F", False),
+        ("API STD 53", False),
+    ],
+)
+def test_std_16f_guard(source: str, wrong_type: bool):
+    assert bool(re.search(STD_16F, source)) is wrong_type
 
 
 @pytest.mark.parametrize(
@@ -169,7 +210,7 @@ def test_canonical_provenance_populated():
                 "HEIGHT_FT": 18.0,
                 "ANNULAR_COUNT": 1,
                 "CONNECTOR_TYPE": "H-4 collet",
-                "DATA_SOURCE": "API 16R / API 53",
+                "DATA_SOURCE": "API 16A / API 53",
             },
         ),
         (
