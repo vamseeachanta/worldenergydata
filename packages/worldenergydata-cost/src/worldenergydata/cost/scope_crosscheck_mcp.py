@@ -29,11 +29,13 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 from math import isfinite
 from pathlib import Path
 
 from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
+from worldenergydata.common.validation.validators import validate_date_format
 
 from . import scope_crosscheck as xc
 from .escalation import TARGET_YEAR
@@ -61,6 +63,48 @@ PUBLIC_INDEX_COMPONENTS = ("index_ppi_drilling", "index_ppi_machinery")
 #: First year both PPI series are held in ``cost_component_timeseries.csv``.
 PUBLIC_INDEX_FIRST_YEAR = 1998
 MANIFEST = Path("data/modules/cost/curated/reference_series.manifest.json")
+#: Field prefix that :class:`ScopeInputError` names for a refused manifest.
+MANIFEST_FIELD = "reference_series.manifest"
+_MANIFEST_TEXT = {"type": "string", "minLength": 1}
+#: Shape a reference-series manifest must have before any series is published
+#: (written by :mod:`worldenergydata.cost.timeseries.refresh`). Other keys are
+#: allowed and not read.
+MANIFEST_SCHEMA = {
+    "type": "object",
+    "required": ["schema", "retrieved_date", "series"],
+    "properties": {
+        "schema": {
+            "type": "string",
+            "pattern": r"cost_reference_series_manifest\.v1",
+        },
+        "retrieved_date": {"type": "string", "pattern": r"[0-9]{4}-[0-9]{2}-[0-9]{2}"},
+        "series": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "component",
+                    "series_id",
+                    "publisher",
+                    "title",
+                    "source_url",
+                ],
+                "properties": {
+                    key: _MANIFEST_TEXT
+                    for key in (
+                        "component",
+                        "series_id",
+                        "publisher",
+                        "title",
+                        "source_url",
+                    )
+                },
+            },
+        },
+    },
+}
+#: Text form of an ``out_dir`` or ``root`` path: nonblank, no NUL byte.
+_PATH_TEXT = {"type": "string", "minLength": 1, "pattern": r"[^\x00]+"}
 
 # ----------------------------------------------------------------------- schema
 #
@@ -240,6 +284,12 @@ def _check(value, schema: dict, path: str) -> None:
         if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
             raise ScopeInputError(path, f"must match {schema['pattern']}")
         return
+    if kind == "array":
+        if not isinstance(value, list):
+            raise ScopeInputError(path, "must be a JSON array")
+        for index, item in enumerate(value):
+            _check(item, schema["items"], f"{path}[{index}]")
+        return
     if kind == "boolean":
         if not isinstance(value, bool):
             raise ScopeInputError(path, "must be true or false")
@@ -394,12 +444,33 @@ def _manifest_series(root: Path, components) -> list[dict]:
     path = root / MANIFEST
     if not path.is_file():
         return []
-    return _series(json.loads(path.read_text(encoding="utf-8")), components)
+    return _series(_parse_manifest(path.read_bytes()), components)
 
 
-def _series(manifest: dict | None, components) -> list[dict]:
-    if manifest is None:
-        return []
+def _parse_manifest(raw: bytes) -> dict:
+    """Parse the bytes of a manifest file that is present; refuse a bad one.
+
+    Accepted: UTF-8 JSON matching :data:`MANIFEST_SCHEMA` whose
+    ``retrieved_date`` is a real ``YYYY-MM-DD`` date. Anything else (``null``,
+    ``[]``, ``{}``, a missing or non-list ``series``, a non-text or blank series
+    field, ``NaN``, ``true`` or a number where text is due, an impossible date,
+    bytes that are not UTF-8 JSON) raises :class:`ScopeInputError` naming the
+    field. An absent manifest is decided by the caller from the file's
+    absence, never from a parsed value.
+    """
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except ValueError as error:
+        raise ScopeInputError(MANIFEST_FIELD, f"not UTF-8 JSON: {error}") from error
+    _check(manifest, MANIFEST_SCHEMA, MANIFEST_FIELD)
+    valid, message = validate_date_format(manifest["retrieved_date"], "%Y-%m-%d")
+    if not valid:
+        raise ScopeInputError(_join(MANIFEST_FIELD, "retrieved_date"), message)
+    return manifest
+
+
+def _series(manifest: dict, components) -> list[dict]:
+    """Series of a manifest already checked by :func:`_parse_manifest`."""
     return [
         {
             "component": s["component"],
@@ -407,9 +478,9 @@ def _series(manifest: dict | None, components) -> list[dict]:
             "publisher": s.get("publisher"),
             "title": s.get("title"),
             "source_url": s.get("source_url"),
-            "retrieval_date": manifest.get("retrieved_date"),
+            "retrieval_date": manifest["retrieved_date"],
         }
-        for s in sorted(manifest.get("series", []), key=lambda s: s["component"])
+        for s in sorted(manifest["series"], key=lambda s: s["component"])
         if s["component"] in components
     ]
 
@@ -552,7 +623,24 @@ def build_snapshot(out_dir: Path | str, root: Path | str | None = None) -> dict:
     re-hashed unchanged, so a missing or changed input raises
     :class:`~worldenergydata.common.input_snapshot.InputIntegrityError` and
     leaves the files already in ``out_dir`` as they were.
+
+    Accepted ``out_dir`` and ``root``: ``str`` or ``os.PathLike`` giving a
+    nonblank text path with no NUL byte. A bool, number (NumPy types included,
+    and ``np.timedelta64``), NaN, masked value, complex, ``datetime``,
+    ``timedelta`` or ``bytes`` raises ``TypeError`` before anything is read or
+    written; blank or NUL-bearing text raises :class:`ScopeInputError`. A
+    reference-series manifest that is present must pass :func:`_parse_manifest`
+    or the run raises :class:`ScopeInputError` and writes nothing.
     """
+    for field, value in (("out_dir", out_dir), ("root", root)):
+        if value is None and field == "root":
+            continue
+        if not isinstance(value, (str, os.PathLike)):
+            raise TypeError(f"{field} must be a path, not {type(value).__name__}")
+        text = os.fspath(value)
+        if not isinstance(text, str):
+            raise TypeError(f"{field} must be a text path, not {type(text).__name__}")
+        _check(text, _PATH_TEXT, field)
     base = Path(root) if root is not None else _default_root()
     out = Path(out_dir)
     sources = [(name, rel) for name, paths in _SNAPSHOT_CSVS.items() for rel in paths]
@@ -593,6 +681,11 @@ def build_snapshot(out_dir: Path | str, root: Path | str | None = None) -> dict:
         writer.writerows(index_rows)
         stage.write(PUBLIC_INDEX_CSV, text.getvalue().encode("utf-8"))
         manifest = frozen.bytes.get(MANIFEST.as_posix())
+        series = (
+            []
+            if manifest is None
+            else _series(_parse_manifest(manifest), PUBLIC_INDEX_COMPONENTS)
+        )
         files.append(
             {
                 "path": PUBLIC_INDEX_CSV,
@@ -607,10 +700,7 @@ def build_snapshot(out_dir: Path | str, root: Path | str | None = None) -> dict:
                     {r["SOURCE_URL"].strip() for r in index_rows}
                 ),
                 **_dates(index_rows),
-                "series": _series(
-                    None if manifest is None else json.loads(manifest.decode("utf-8")),
-                    PUBLIC_INDEX_COMPONENTS,
-                ),
+                "series": series,
                 "licence": None,
                 "licence_note": TABLES["cost_indices"]["licence_note"],
             }
