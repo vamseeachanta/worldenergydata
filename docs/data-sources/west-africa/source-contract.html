@@ -25,14 +25,37 @@
 <p>The reviewed reports support comparisons by terminal, company and country. None supplies the monthly field
 production needed for FDAS. Keep scheduled collection and field economics disabled until the source, unit and
 reuse checks below pass.</p>
-<p>Reviewed 22 December 2026 for #919; publisher hosts checked 24 December 2026. See the <a href="source-contract.json">machine-readable register</a>.</p>
-<p class="warn">All three client routes are blocked. The NUPRC index route returns HTTP 404, and the <a href="https://www.nuprc.gov.ng/reports">reports page</a>
-builds its list in the browser. Its footer reserves all rights. The host <code>data.eiti.org</code> returns HTTP 403. The
-<a href="https://eiti.org/api">EITI API documentation</a> lists <code>/api/v2.0</code> resources on <code>eiti.org</code> (revenue, indicator_value, summary_data and others), with no
-<code>/production</code> or <code>/payments</code> path and no licence. The <a href="https://eiti.org/documents/eiti-open-data-policy">EITI Open data policy</a>
-recommends that implementing countries use CC BY 4.0. That is a recommendation, not a licence for eiti.org data.</p>
+<p>See the <a href="source-contract.json">machine-readable register</a> for
+<a href="https://github.com/vamseeachanta/worldenergydata/issues/919">#919</a>.
+We checked the client routes on 24 December 2026 and reviewed the catalogues on 26 December 2026 UTC.</p>
+<p class="warn">All three client routes are blocked. The NUPRC index route returned HTTP 404, and the <a href="https://www.nuprc.gov.ng/reports">reports page</a>
+builds its list in the browser. Its footer reserves all rights. The host <code>data.eiti.org</code> returned HTTP 403. The
+<a href="https://eiti.org/api">EITI API documentation</a> lists <code>/api/v2.0</code> resources on <code>eiti.org</code>
+including <code>revenue</code>, <code>indicator_value</code> and <code>summary_data</code>.
+Neither client path appears in the index.</p>
+<h2>Download options and limits</h2>
+<p><strong>EITI country summaries.</strong> The <a href="https://eiti.org/open-data">country selector</a> lists Nigeria.
+The <a href="https://eiti.org/guidance-notes/guide-using-eiti-data-due-diligence">download guide, question 7</a>
+describes Excel submissions, bulk CSV and API access. Check each fiscal year for commodity volumes, units,
+currency, revenue stream and entity coverage. Project detail varies. Direct metadata requests for the API documentation
+and <a href="https://eiti.org/countries/nigeria">Nigeria page</a> returned HTTP 403 in the catalogue review environment.
+The cause is unknown. We did not test a Nigerian export or API payload.</p>
+<p><a href="https://eiti.org/how-we-collect-and-publish-eiti-summary-data">EITI's publication process</a>
+allows two years from fiscal year end for a report. Summary submissions have no fixed deadline and review can
+delay release further. Summary revenues use government declarations in USD. Keep these separate from
+company payments in the annual report to avoid counting the same flow twice.</p>
+<p><strong>NUPRC concessions and wells.</strong> The
+<a href="https://www.nuprc.gov.ng/wp-content/uploads/2026/02/NUPRC-Concession-Situation-Final-Merged-%40-1st-February-2026-V.1.xlsx.pdf#page=8">1 February 2026 concession PDF, p. 8</a>
+records holders, operators and tenures according to the
+<a href="../international-fields-sources.md">16 December source review</a>. Its update interval is unknown.
+Check changes since that snapshot before drawing conclusions about current interests.</p>
+<p>The <a href="https://br2026.nuprc.gov.ng/">2026 licensing portal</a> publishes a map and links to PDF
+guidelines by round. The offers can change. The portal describes deep offshore production sharing contracts
+(PSCs) and separate licence contracts for onshore and shallow water offers (FAQ 9).
+Well packages require a data lease. The physical data room requires prequalification and a confidentiality
+agreement (FAQ 28–29 and accredited vendors). Exclude these restricted files from public collection.</p>
 <h2>Publications checked</h2>
-<p>These examples were publicly readable without sign-in on the review date. Each link identifies a particular
+<p>These examples were publicly readable without sign-in on 22 December 2026. Each link identifies a particular
 edition. The <a href="https://eiti.org/documents/nigeria-2023-eiti-report-oil-gas">EITI publication record</a>
 dates the FY 2023 report to September 2024. The delay for one report cannot predict the next release.
 The <a href="https://reserves.nuprc.gov.ng/">reserves portal</a> requires an account for its services.</p>
@@ -87,14 +110,17 @@ confirmed by publisher documentation; "-" means no client route is identified, s
 </ul>
 
 <h2>3. Storage contract</h2>
-<p>Root: <code>${WED_DATA_ROOT}/modules/west_africa/nigeria</code>, resolved from the configured data root. No machine path is committed.</p>
+<p>Use <code>data/modules/west_africa/nigeria</code> as the relative <code>output_dir</code> for
+<a href="../../../packages/worldenergydata-scheduler/src/worldenergydata/scheduler/output.py"><code>resolve_output_dir</code></a>.
+The scheduler uses <code>WORLDENERGYDATA_DATA_DIR</code> first, then <code>WED_DATA_ROOT</code>, then the
+repository data directory. The path describes proposed storage. No successful refresh has been recorded.</p>
 <div class="wrap">
 <table>
 <thead><tr><th>Layer</th><th>Holds</th><th>Condition</th></tr></thead>
 <tbody>
 <tr><td>raw</td><td>Source bytes exactly as received, one file per retrieval</td><td>Kept only after the source's rights are established</td></tr>
 <tr><td>extracted</td><td>Tables from raw files, with page and table locators</td><td>Text extraction first; visual checks only where text extraction fails</td></tr>
-<tr><td>normalized</td><td>Records at native grain (blend-month, company-year)</td><td>No cross-grain conversion; each record names its manifest entry</td></tr>
+<tr><td>normalized</td><td>Keep the original period, entity, commodity or revenue stream, unit and scale</td><td>Link each record to its manifest and source locator. Keep streams, liquid types and totals distinct.</td></tr>
 <tr><td>manifests</td><td>One entry per retrieval</td><td>Written before any extracted or normalized file</td></tr>
 <tr><td>quality_notes</td><td>Refused rows, unit conflicts, missing periods, parser refusals</td><td>Written with every extraction run</td></tr>
 </tbody>
@@ -102,38 +128,53 @@ confirmed by publisher documentation; "-" means no client route is identified, s
 </div>
 <p class="caption">Table 2. Storage layers under the Nigeria data root.</p>
 <p>Each manifest entry carries <code>source_id</code>, <code>url</code>, <code>period</code>, <code>report_publication_date</code>,
-<code>retrieved_at_utc</code>, <code>bytes</code>, <code>sha256</code>, <code>source_version</code>, <code>rights</code> and
-<code>parser_version</code>. The report publication date, the observation period, the retrieval time and any declared
-cadence are kept as separate fields.</p>
+<code>publisher_declared_cadence</code>, <code>retrieved_at_utc</code>, <code>bytes</code>, <code>sha256</code>,
+<code>source_version</code>, <code>rights</code> and <code>parser_version</code>.
+Keep the release date, observation period, retrieval time and declared cadence separate.
+Record the licence or restriction and its source with each retrieval. A retrieval manifest cannot establish a
+<a href="../../data/source-refresh-acceptance-criteria.md">successful scheduler refresh</a>.</p>
 
-<h2>4. Path into FDAS</h2>
-<p>The integration follows the <a href="../../modules/fdas/country-adapter-checklist.md">country adapter checklist</a> (#713, #715) and does not define a new
-economics schema. FDAS entry requires verified monthly field production, field metadata and established rights. The reviewed sources do not meet those requirements.
-Only after those checks should a unified field-month frame enter
-<a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"><code>to_fdas_production</code></a>.
-Use the existing <code>FDAS_PRODUCTION_COLUMNS</code> and preserve missing volumes.</p>
+<h2>4. FieldConcept and FDAS</h2>
+<p>Follow the <a href="https://github.com/vamseeachanta/worldenergydata/issues/713">international chain (#713)</a>
+and its <a href="../../modules/fdas/country-adapter-checklist.md">country adapter checklist</a>.
+The steps below describe a future handoff. No reviewed release qualifies.</p>
 <ol>
-<li>Confirm client routes, current publications, parser units and reuse terms.</li>
-<li>One bounded capture per source whose rights are established, recorded in the manifest.</li>
-<li>A field-level production source, if one exists. Without it the chain stops at step 2.</li>
-<li>Checklist steps (a) to (f): production adapter, <code>FieldMetaMapping</code>, transform check, refresh job, source-refresh contract, conformance fixture.</li>
-<li>PSC terms from a cited contract or statute, with clause references, before any economics result.</li>
+<li>Verify access, reuse, period, units and parser compatibility before a bounded capture.
+Stop at native records unless a permitted source gives monthly field volumes and matching field metadata.</li>
+<li>Resolve field identity against dated licences and source identifiers. Use the unified adapter's
+<a href="../../../packages/worldenergydata-production/src/worldenergydata/production/unified/query.py"><code>STANDARD_COLUMNS</code></a>
+and pass the verified field months to
+<a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/contract.py"><code>to_fdas_production</code></a>.
+Preserve missing volumes and reported zeros in <code>FDAS_PRODUCTION_COLUMNS</code>.</li>
+<li>Map verified metadata with <code>FieldMetaMapping</code> and
+<a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/adapters/field_concept_normalizer.py"><code>to_field_concept</code></a>.
+The resolved <code>field_name</code> must identify the same field in <code>FieldConcept.name</code> and
+<code>DEV_NAME</code>. Leave unsupported attributes unset. Complete the checklist's refresh and conformance checks.</li>
+<li>Use the shared <a href="../../../packages/worldenergydata-fdas/src/worldenergydata/fdas/fiscal/schema.py"><code>get_fiscal_terms("nigeria")</code></a>
+loader. No Nigeria deck ships, so <code>FiscalTermsNotFoundError</code> stops economics.
+Never substitute a different country, zero royalties or the package defaults.</li>
 </ol>
-<p>Forbidden transforms: spreading annual values across months; assigning a blend total to one field (the seed map in
-<code>nigeria/field_mapping.py</code> names a dominant field per blend and is not an allocation basis); adding EITI and NUPRC
-volumes together; filling a missing period with zero. PSC applicability is <code>NOT_EVALUATED</code>.</p>
+<p>Never spread annual values across months, add EITI and NUPRC volumes or fill missing periods with zero.
+The dominant field in <code>nigeria/field_mapping.py</code> cannot justify assigning a whole blend to that field.
+PSC applicability remains <code>NOT_EVALUATED</code>.</p>
 
 <h2>5. Caveats on provenance and publication</h2>
 <ul>
 <li>The reviewed NUPRC production report is a PDF. Redistribution of the files or of extracted tables is not established; raw files stay out of this public repository until it is.</li>
-<li>Record fiscal year and publication date separately for each EITI release.</li>
+<li>The EITI catalogue footer allows credited reuse of EITI content subject to exceptions. Link to the source online
+or credit the EITI International Secretariat and eiti.org in print. Verify each attachment and API product separately.
+The <a href="https://eiti.org/documents/eiti-open-data-policy">open data policy</a> recommends CC BY 4.0 to countries.
+That recommendation alone cannot establish a file's licence.</li>
 <li>EITI payments are amounts reported by companies and governments. They are not contract terms and do not establish PSC parameters.</li>
-<li>The PSC calculation in <code>analysis/field_economics.py</code> uses parameters without clause-level citations (knowledge pack, section 3). Its results are arithmetic checks only.</li>
+<li>The <a href="../../../packages/worldenergydata-west_africa/src/worldenergydata/west_africa/docs/correctness.md">legacy PSC example</a>
+checks arithmetic only. Even a validated royalty deck cannot establish PSC applicability. Require the governing law,
+signed instrument, amendments, effective dates and clause references for royalty, cost recovery, profit split,
+tax and levy bases before publishing economics.</li>
 </ul>
 
 <h2>6. Before collection</h2>
-<p>Verify current index and API addresses, release dates, permitted reuse and table units. Preserve the original
-publication locator and page for every extraction. Check the February report layout before adapting the parser.
-Keep PSC applicability unevaluated until the relevant contract and clauses can be cited.</p>
+<p>No source qualified for capture at review. First verify rights and schema for the Nigeria summary export.
+NUPRC also needs a stable index and a parser that distinguishes monthly barrels from daily rates across
+multiple months. The current parser requires one month with an explicit kbd column.</p>
 </body>
 </html>
