@@ -48,6 +48,14 @@ def dispatch(monkeypatch):
         (["--force"], ["--force"]),
         (["--dry-run"], ["--dry-run"]),
         (["--force", "--dry-run", "--verbose"], ["--force", "--dry-run"]),
+        (
+            ["--force", "--dir", "war", "--write-digests", "war.json"],
+            ["--force", "--dir", "war", "--write-digests", "war.json"],
+        ),
+        (
+            ["--dir", "war", "--verify", "war.json"],
+            ["--dir", "war", "--verify", "war.json"],
+        ),
     ],
 )
 def test_full_refresh_uses_registry_script(dispatch, arguments, forwarded):
@@ -137,11 +145,20 @@ def test_typed_refresh_retains_existing_router(dispatch, data_type, enabled):
     )
 
 
-def test_typed_refresh_rejects_unsupported_dry_run(dispatch):
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--dry-run"],
+        ["--dir", "war"],
+        ["--write-digests", "war.json"],
+        ["--verify", "war.json"],
+    ],
+)
+def test_typed_refresh_rejects_registry_options(dispatch, options):
     child, legacy = dispatch
-    result = runner.invoke(bsee.app, ["refresh", "--type", "well", "--dry-run"])
+    result = runner.invoke(bsee.app, ["refresh", "--type", "well", *options])
     assert result.exit_code == 2
-    assert "only supported with --type all" in _plain(result.output)
+    assert f"{options[0]} is only supported with --type all" in _plain(result.output)
     child.assert_not_called()
     legacy.assert_not_called()
 
@@ -182,6 +199,7 @@ def test_full_refresh_dry_run_from_another_directory(tmp_path):
             "from worldenergydata.cli.commands.bsee import app; app()",
             "refresh",
             "--dry-run",
+            "--force",  # Plan downloads even when the checkout has a full cache.
         ],
         cwd=tmp_path,
         capture_output=True,

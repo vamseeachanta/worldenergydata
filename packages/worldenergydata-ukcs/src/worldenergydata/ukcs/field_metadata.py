@@ -9,13 +9,17 @@ response bytes.
 Attribute names follow the earlier source contract (closed PR 1579, observed
 20 October 2026): ``FIELDNAME``, ``CURR_OPER``, ``STATUS``, ``PROD_DATE``,
 ``DISC_DATE`` and ``OBJECTID``. That the live theme still carries them is not
-established.
+established. The current licensees and their equity, ``CURRLIC``/``EQUITY``
+(slot 1) and ``CURRLIC2``/``EQUITY2`` to ``CURRLIC20``/``EQUITY20``, are text
+attributes; those names were checked against the public layer schema on
+25 December 2026.
 
 What this slice does not do:
 
 - Dates stay as the raw source value. No calendar year, first oil or FDP
   consent is inferred; ``fdp_consent`` is always ``NOT_EVALUATED``.
-- Equity interpretation and FDP consent are later work. Water depth comes
+- Equity stays the raw source text: no number is parsed, no total is
+  formed and no ownership is inferred. FDP consent is later work. Water depth comes
   from the wells theme (:func:`read_wells_theme_water_depth`).
 - ``recommendation_ready`` is always ``False``: metadata alone does not qualify
   a field recommendation.
@@ -32,6 +36,7 @@ from typing import Any, Dict, List
 
 __all__ = [
     "FIELD_ATTRIBUTES",
+    "LICENSEE_SLOTS",
     "FIELDS_THEME",
     "WELLS_THEME",
     "normalize_field_name",
@@ -49,6 +54,12 @@ FIELD_ATTRIBUTES: Dict[str, str] = {
     "PROD_DATE": "production_start_raw",
     "DISC_DATE": "discovery_date_raw",
 }
+
+#: (slot, licensee attribute, equity attribute); slot 1 has no suffix.
+LICENSEE_SLOTS = tuple(
+    (n, "CURRLIC" if n == 1 else f"CURRLIC{n}", "EQUITY" if n == 1 else f"EQUITY{n}")
+    for n in range(1, 21)
+)
 
 _NAME_KEY = "FIELDNAME"
 _ID_KEY = "OBJECTID"
@@ -100,6 +111,25 @@ def _clean_value(key: str, value: Any) -> Any:
     raise ValueError(f"unsupported value type for {key}: {type(value).__name__}")
 
 
+def _clean_text(key: str, value: Any) -> Any:
+    """Text attribute: trimmed, blank or null become ``None``; nothing else."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value.strip() or None
+    raise ValueError(f"unsupported value type for {key}: {type(value).__name__}")
+
+
+def _licensees(attrs: Dict[str, Any]) -> tuple:
+    rows = []
+    for slot, lic_key, eq_key in LICENSEE_SLOTS:
+        licensee = _clean_text(lic_key, attrs.get(lic_key))
+        equity = _clean_text(eq_key, attrs.get(eq_key))
+        if licensee is not None or equity is not None:
+            rows.append((slot, licensee, equity))
+    return tuple(rows)
+
+
 def _features(doc: Any) -> List[Dict[str, Any]]:
     if not isinstance(doc, dict) or not isinstance(doc.get("features"), list):
         raise ValueError("fields-theme snapshot needs a 'features' list")
@@ -125,7 +155,14 @@ def _features(doc: Any) -> List[Dict[str, Any]]:
             out_key: _clean_value(src_key, attrs.get(src_key))
             for src_key, out_key in FIELD_ATTRIBUTES.items()
         }
-        rows.append({"name": name, "object_id": object_id, "values": values})
+        rows.append(
+            {
+                "name": name,
+                "object_id": object_id,
+                "values": values,
+                "licensees": _licensees(attrs),
+            }
+        )
     return rows
 
 
@@ -157,6 +194,12 @@ def read_fields_theme_metadata(
     ``OBJECTID`` values kept; matching features that disagree raise
     ``ValueError`` rather than one being picked. No match returns empty
     metadata with ``matched`` false.
+
+    ``licensees`` lists each filled slot of ``LICENSEE_SLOTS`` in slot order
+    as ``{"slot", "licensee", "equity_raw"}``; a slot with only one of the two
+    keeps the other as ``None``. Licensee and equity values must be JSON text
+    or null; any other type raises ``ValueError``. ``coverage`` counts the
+    four ``FIELD_ATTRIBUTES`` only.
     """
     _check_provenance(source_url, retrieved_at)
     if not isinstance(field_name, str) or not field_name.strip():
@@ -165,7 +208,10 @@ def read_fields_theme_metadata(
 
     wanted = normalize_field_name(field_name)
     matches = [row for row in rows if normalize_field_name(row["name"]) == wanted]
-    distinct = {tuple(sorted(row["values"].items(), key=repr)) for row in matches}
+    distinct = {
+        (tuple(sorted(row["values"].items(), key=repr)), row["licensees"])
+        for row in matches
+    }
     if len(distinct) > 1:
         ids = sorted(row["object_id"] for row in matches)
         raise ValueError(
@@ -184,6 +230,10 @@ def read_fields_theme_metadata(
         "field_name": field_name.strip(),
         "matched": bool(matches),
         **values,
+        "licensees": [
+            {"slot": slot, "licensee": licensee, "equity_raw": equity}
+            for slot, licensee, equity in (matches[0]["licensees"] if matches else ())
+        ],
         "coverage": {
             "populated": populated,
             "missing": missing,

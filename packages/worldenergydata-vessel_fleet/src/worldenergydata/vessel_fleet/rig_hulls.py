@@ -50,8 +50,13 @@ def imo_is_valid(number: Any) -> bool:
     the IMO check digit.
 
     ``\\d`` alone would accept any Unicode decimal digit (fullwidth,
-    Arabic-Indic), and "0000000" passes the check digit (sum 0, check 0), but
-    neither is an allocated IMO number.
+    Arabic-Indic), so only ASCII digits are accepted. "0000000" passes the
+    check digit (sum 0, check 0), and so does "0907478" (sum 108, check 8), but
+    both are refused, as assumed: no allocated IMO ship number starts with 0.
+    IMO resolution A.1117(30) gives only "IMO" plus seven digits allocated
+    by IHS M&T (now S&P Global), and names no range.
+
+    Accepted input: any object; only a ``str`` can return ``True``.
     """
     if not isinstance(number, str) or not re.fullmatch(r"[1-9][0-9]{6}", number):
         return False

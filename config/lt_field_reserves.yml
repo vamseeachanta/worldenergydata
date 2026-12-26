@@ -16,6 +16,16 @@
 # UNITS: eur_mmbbl is recoverable oil in MMbbl. Operator disclosures are usually
 #   MMboe; these fields are oil-dominated (small gas share) so boe≈bbl to ~5-15%.
 #   `basis` records exactly what the source reported.
+#
+# EVIDENCE ASSERTIONS (#973), read by scripts/lower_tertiary/audit_field_eur.py.
+#   Each field states what its source figure is, read from the source page:
+#     unit:       MMbbl_oil | MMboe | none
+#     quantity:   recoverable | in_place | none
+#     scope:      full_field | phase | unconfirmed | none
+#     value_kind: estimate | lower_bound | approximate | none
+#   The audit computes a decline-EUR ratio only for MMbbl_oil, recoverable,
+#   full_field, estimate. MMboe and "more than" figures are not like-for-like,
+#   so they keep a null ratio. These are curator assertions, not conversions.
 
 meta:
   issue: 973
@@ -27,6 +37,10 @@ meta:
 fields:
   jack_st_malo:
     eur_mmbbl: 500          # "more than 500 MMboe" combined Jack+St.Malo
+    unit: MMboe
+    quantity: recoverable
+    scope: full_field
+    value_kind: lower_bound
     basis: "500+ MMboe recoverable, combined development (original)"
     confidence: high
     # Chevron 2016 factsheet: "anticipated to recover in excess of 500 million
@@ -38,6 +52,10 @@ fields:
 
   stones:
     eur_mmbbl: 250          # Shell "250+ MMboe recoverable", Phase 1
+    unit: MMboe
+    quantity: recoverable
+    scope: phase
+    value_kind: lower_bound
     basis: "250+ MMboe recoverable, Phase 1 (NOT the >2 Bboe in-place)"
     confidence: med_high
     # Shell FID release, 8 May 2013: "more than 250 million boe of recoverable
@@ -47,6 +65,11 @@ fields:
 
   big_foot:
     eur_mmbbl: 200          # Chevron factsheet "in excess of 200 MMboe"
+    unit: MMboe
+    quantity: recoverable
+    scope: unconfirmed
+    value_kind: lower_bound
+    # Scope unconfirmed: the factsheet refused an automated read (2026-12-25).
     basis: "200+ MMboe recoverable (Chevron factsheet)"
     confidence: high
     source: "https://www.chevron.com/-/media/chevron/projects/documents/BigFoot-Factsheet.pdf"
@@ -54,6 +77,12 @@ fields:
 
   anchor:
     eur_mmbbl: 440          # Chevron sanction PR "exceed 440 MMboe"
+    unit: MMboe
+    quantity: recoverable
+    scope: full_field
+    value_kind: lower_bound
+    # Sanction release: "total potentially recoverable oil-equivalent
+    # resources for Anchor are estimated to exceed 440 million barrels".
     basis: "440+ MMboe recoverable (Chevron sanction press release, 2019)"
     confidence: high
     source: "https://www.chevron.com/newsroom/2019/q4/chevron-sanctions-anchor-project-in-the-deepwater-us-gulf-of-mexico"
@@ -61,6 +90,13 @@ fields:
 
   shenandoah:
     eur_mmbbl: 332          # NSAI independent 2P oil reserve, field-level
+    unit: MMbbl_oil
+    quantity: recoverable
+    scope: full_field
+    value_kind: estimate
+    # NSAI scope: Shenandoah Field, Walker Ridge Blocks 51 and 52; oil volumes
+    # are crude oil only. First oil came after the 31 Dec 2023 date (benchmark
+    # first_oil 2025), so no prior production is missing: 2P reserves = 2P EUR.
     basis: "332 MMbbl oil 2P (Netherland Sewell independent report, YE2023)"
     confidence: high
     # NSAI letter to Navitas, 27 Feb 2024: gross (100%) 2P oil 332,639.6 MBBL
@@ -74,6 +110,10 @@ fields:
 
   julia:
     eur_mmbbl: null
+    unit: none
+    quantity: in_place
+    scope: full_field
+    value_kind: approximate
     status: pending
     basis: "no published recoverable EUR (only ~6 Bbbl resource IN-PLACE, != EUR)"
     confidence: none
@@ -84,6 +124,10 @@ fields:
 
   cascade_chinook:
     eur_mmbbl: null
+    unit: none
+    quantity: none
+    scope: none
+    value_kind: none
     status: pending
     basis: "no field-specific published recoverable EUR; only play-wide figures"
     confidence: none
