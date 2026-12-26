@@ -10,8 +10,12 @@ This processor handles discovery data including:
 """
 
 import logging
+import math
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+
+from worldenergydata.common.disclosure_control import _is_number
+from worldenergydata.common.units import GasUnits, OilUnits
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +45,9 @@ class DiscoveryProcessor:
     }
 
     # Conversion factors
-    SM3_TO_BARRELS = 6.29
-    BILLION_SM3_TO_BCF = 35.3
+    SM3_TO_BARRELS = OilUnits.SM3_TO_BBL  # 6.2898
+    # 1 billion Sm3 = 35.3147 billion scf = 35.3147 Bcf
+    BILLION_SM3_TO_BCF = GasUnits.SM3_TO_SCF
     # Gas to oil equivalent: 1000 Sm3 gas = 1 Sm3 oil equivalent
     GAS_TO_OIL_EQUIVALENT = 1000
 
@@ -353,6 +358,23 @@ class DiscoveryProcessor:
 
         return False
 
+    @staticmethod
+    def _finite_volume(value: Any) -> Optional[float]:
+        """Return a finite real volume, or None for any other input.
+
+        Accepts real numbers (NumPy integers and floats included) and numeric
+        text. Refuses None, booleans, NaN, infinity, complex, masked, datetime,
+        timedelta and malformed text.
+        """
+        if isinstance(value, str):
+            try:
+                value = float(value)
+            except ValueError:
+                return None
+        if not _is_number(value):
+            return None
+        return float(value)
+
     def _convert_to_mmbbl(self, value: Any) -> Optional[float]:
         """
         Convert value to million barrels (from million Sm3).
@@ -363,14 +385,13 @@ class DiscoveryProcessor:
         Returns:
             Value in million barrels or None
         """
-        if value is None:
+        msm3 = self._finite_volume(value)
+        if msm3 is None:
             return None
-        try:
-            msm3 = float(value)
-            mmbbl = msm3 * self.SM3_TO_BARRELS
-            return round(mmbbl, 2)
-        except (ValueError, TypeError):
+        converted = msm3 * self.SM3_TO_BARRELS
+        if not math.isfinite(converted):  # overflow near float max
             return None
+        return round(converted, 2)
 
     def _convert_to_bcf(self, value: Any) -> Optional[float]:
         """
@@ -382,14 +403,13 @@ class DiscoveryProcessor:
         Returns:
             Value in billion cubic feet or None
         """
-        if value is None:
+        bsm3 = self._finite_volume(value)
+        if bsm3 is None:
             return None
-        try:
-            bsm3 = float(value)
-            bcf = bsm3 * self.BILLION_SM3_TO_BCF
-            return round(bcf, 2)
-        except (ValueError, TypeError):
+        converted = bsm3 * self.BILLION_SM3_TO_BCF
+        if not math.isfinite(converted):  # overflow near float max
             return None
+        return round(converted, 2)
 
     def _safe_float(self, value: Any) -> Optional[float]:
         """

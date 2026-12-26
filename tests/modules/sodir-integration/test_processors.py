@@ -238,11 +238,13 @@ class TestFieldProcessor(unittest.TestCase):
 
         # Check reserves
         # The input is already in mmbbl, but processor converts assuming it's in million Sm3
-        # So we need to check for the converted value (2700 * 6.29 = 16983)
-        self.assertAlmostEqual(result["original_reserves_oil_mmbbl"], 16983.0, places=0)
+        # So we need to check for the converted value (2700 * 6.2898 = 16982.46)
         self.assertAlmostEqual(
-            result["remaining_reserves_oil_mmbbl"], 11322.0, places=0
-        )  # 1800 * 6.29
+            result["original_reserves_oil_mmbbl"], 16982.46, places=9
+        )
+        self.assertAlmostEqual(
+            result["remaining_reserves_oil_mmbbl"], 11321.64, places=9
+        )  # 1800 * 6.2898
 
         # Check calculated recovery factor
         recovery_factor = result["recovery_factor_oil"]
