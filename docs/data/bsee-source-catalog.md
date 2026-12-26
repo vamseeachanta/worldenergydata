@@ -83,9 +83,14 @@ contract is wired structurally, not by string convention:
 
 - **#49 KeyError `'Total Depth Date'`** was in the analysis path
   (`packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py`),
-  not the refresh path reworked here. It was fixed by #1226 and #1366
-  (issue closed 18 Dec 2026): the date columns are read with `.get()`,
-  so a missing column gives an unknown date instead of a KeyError.
+  not the refresh path reworked here. It was fixed by
+  [#1226](https://github.com/vamseeachanta/worldenergydata/pull/1226) and
+  [#1366](https://github.com/vamseeachanta/worldenergydata/pull/1366)
+  (merged 15 and 28 Oct 2026; the issue was closed on 18 Dec 2026 (UTC) by
+  a comment naming both
+  ([closing comment](https://github.com/vamseeachanta/worldenergydata/issues/49#issuecomment-7847369089))):
+  the date columns are read with `.get()`, so a missing column gives an
+  unknown date instead of a KeyError.
 - Writing *all* archive members (not just the primary table) to
   Parquet, and lease-area (`lab`) / serial-register datasets in the
   scheduler job — the catalog structure supports adding them as new

@@ -1,19 +1,25 @@
 """Repository code paths named in repaired documentation pages exist (issue #2765)."""
 
+import ast
 import datetime
 import re
+import shlex
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-# A backticked span on one line; fenced blocks are not checked.
+# A backticked span on one line. A fenced block is not read as a whole, but a
+# backticked span on one of its lines is checked like any other span.
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 # Every repository path inside a span, after any command words or flags; a
-# ``:12``, ``:12-14``, ``:func`` or ``::Cls`` suffix stops the path.
+# ``:12``, ``:12-14``, ``:func`` or ``::Cls`` suffix stops the path. A leading
+# ``./`` (``./scripts/run.sh``) is accepted and dropped; ``../`` is not a root path.
 CODE_PATH = re.compile(
-    r"(?<![\w./-])((?:src|tests|scripts|config|examples|notebooks|packages|docs|\.github)/[A-Za-z0-9_./-]+)"
+    r"(?<![\w./-])(?:\./)?"
+    r"((?:src|tests|scripts|config|examples|notebooks|packages|docs|\.github)"
+    r"/[A-Za-z0-9_./-]+)"
 )
 
 # Pages whose stale code paths have been repaired; add a page once its paths are fixed.
@@ -95,6 +101,30 @@ def test_every_path_in_a_span_is_checked(tmp_path):
     ]
 
 
+def test_dot_slash_path_is_checked(tmp_path):
+    # Issue #2839 read, point 1: `./scripts/x.sh` was skipped by the lookbehind.
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/here.sh").write_text("", encoding="utf-8")
+    assert _missing("Execute `./scripts/does-not-exist-2839.sh`", tmp_path) == [
+        "scripts/does-not-exist-2839.sh"
+    ]
+    assert _missing("`./scripts/here.sh` and `./tests/gone.py`", tmp_path) == [
+        "tests/gone.py"
+    ]
+    assert _missing("Execute `./scripts/here.sh --all`", tmp_path) == []
+    # ../ is relative to the page, not the repository root, and .x/ is not ./
+    assert _missing("`../scripts/gone.sh` `x./scripts/gone.sh`", tmp_path) == []
+
+
+def test_user_prompt_page_with_a_broken_dot_slash_path_fails():
+    page = (ROOT / "docs/guides/user_prompt.md").read_text(encoding="utf-8")
+    assert "`./scripts/run_all_analyses.sh`" in page
+    broken = page.replace(
+        "`./scripts/run_all_analyses.sh`", "`./scripts/does-not-exist-2839.sh`"
+    )
+    assert _missing(broken, ROOT) == ["scripts/does-not-exist-2839.sh"]
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -157,32 +187,169 @@ def test_code_paths_exist(name):
 
 
 def _llm_extra():
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10: tomli is in uv.lock for < 3.11
+        import tomli as tomllib
 
     extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     names = extras["project"]["optional-dependencies"]["llm"]
     return [re.split(r"[\s<>=!~;\[]", n, maxsplit=1)[0] for n in names]
 
 
+def _imported_modules(command):
+    # Domain: command is exactly a str (np.str_, bytes, None, bool, NaN, NumPy
+    # scalars, timedelta, datetime, complex and masked entries are refused with
+    # TypeError) holding one ``python``/``python3`` ``-c`` command whose code
+    # parses as Python; anything else is malformed text (ValueError). Returns
+    # the top-level package of every import statement the code runs
+    # unconditionally: commented-out imports and imports nested under
+    # if/try/def/class are not counted.
+    if type(command) is not str:
+        raise TypeError(f"command must be str, not {type(command).__name__}")
+    try:
+        words = shlex.split(command)
+    except ValueError as exc:
+        raise ValueError(f"malformed command: {command!r}") from exc
+    if len(words) != 3 or words[0] not in ("python", "python3") or words[1] != "-c":
+        raise ValueError(f"not a single python -c command: {command!r}")
+    try:
+        tree = ast.parse(words[2])
+    except SyntaxError as exc:
+        raise ValueError(f"python -c code does not parse: {words[2]!r}") from exc
+    names = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            names.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def _verify_commands(text):
+    # Every backticked span on the page's 'to verify installation' lines.
+    steps = [line for line in text.splitlines() if "to verify installation" in line]
+    assert steps, "INSTALLATION_LLM.md has no 'verify installation' step"
+    return [s for step in steps for s in CODE_SPAN.findall(step) if "python" in s]
+
+
+LLM_PAGE = "docs/INSTALLATION_LLM.md"
+
+
 def test_llm_install_check_imports_every_llm_extra_package():
     # The page's verify step must fail when the [llm] extra is not installed:
     # a stubbed unit test passes without it, so the step must import each package.
-    text = (ROOT / "docs/INSTALLATION_LLM.md").read_text(encoding="utf-8")
-    steps = [line for line in text.splitlines() if "to verify installation" in line]
-    assert steps, "INSTALLATION_LLM.md has no 'verify installation' step"
-    for step in steps:
-        assert "pytest" not in step, step
-        imported = set(
-            re.findall(r"import ([\w, ]+)", step)[0].replace(" ", "").split(",")
-        )
-        assert set(_llm_extra()) <= imported, step
+    commands = _verify_commands((ROOT / LLM_PAGE).read_text(encoding="utf-8"))
+    assert commands, "no python command on the verify step"
+    for command in commands:
+        assert "pytest" not in command, command
+        assert set(_llm_extra()) <= _imported_modules(command), command
 
 
-def test_bsee_catalog_gives_49_as_fixed_without_a_stale_line():
-    # #49 closed on 2026-12-18 (fixed by #1226 and #1366); well_api12.py:511
-    # is inside prepare_completion_data, not the 'Total Depth Date' reads.
-    text = (ROOT / "docs/data/bsee-source-catalog.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize(
+    "command",
+    [
+        'python -c "# import transformers, torch, sentencepiece, accelerate; '
+        'from transformers import pipeline"',
+        'python -c "pass  # import transformers, torch, sentencepiece, accelerate"',
+        'python -c "if False: import transformers, torch, sentencepiece, accelerate"',
+        "python -c \"print('import transformers, torch, sentencepiece, accelerate')\"",
+        'python -c "import transformers, torch, sentencepiece"',
+    ],
+)
+def test_a_disabled_or_partial_import_command_is_caught(command):
+    assert not set(_llm_extra()) <= _imported_modules(command)
+
+
+def test_imported_modules_reads_executable_imports():
+    got = _imported_modules(
+        'python3 -c "import a.b, c; from d.e import f; from . import g; x = 1"'
+    )
+    assert got == {"a", "c", "d"}
+    assert _imported_modules('python -c ""') == set()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        None,
+        True,
+        np.bool_(True),
+        float("nan"),
+        np.int64(3),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-12-26"),
+        datetime.timedelta(days=1),
+        datetime.datetime(2026, 12, 26),
+        1 + 2j,
+        np.ma.masked,
+        np.str_('python -c "import torch"'),
+        b'python -c "import torch"',
+    ],
+)
+def test_imported_modules_refuses_a_non_str(command):
+    with pytest.raises(TypeError):
+        _imported_modules(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "",
+        "import torch",
+        'python -c "import torch',
+        'python -c "import (torch"',
+        'pytest -c "import torch"',
+        'python -c "import torch" extra',
+        'python -m "import torch"',
+    ],
+)
+def test_imported_modules_refuses_malformed_text(command):
+    with pytest.raises(ValueError):
+        _imported_modules(command)
+
+
+CATALOG = "docs/data/bsee-source-catalog.md"
+ISSUE_49 = "https://github.com/vamseeachanta/worldenergydata/issues/49"
+FIXED_BY = re.compile(
+    r"It was fixed by \[#1226\]\(https://github\.com/vamseeachanta/worldenergydata/pull/1226\)"
+    r" and \[#1366\]\(https://github\.com/vamseeachanta/worldenergydata/pull/1366\)"
+)
+CLOSED = re.compile(
+    r"closed on 18 Dec 2026 \(UTC\) by a comment naming both "
+    r"\(\[closing comment\]\(" + re.escape(ISSUE_49) + r"#issuecomment-7847369089\)\)"
+)
+
+
+def _check_49_bullet(text):
+    # #49 closed 2026-12-18T16:56:59Z with the comment "Done on main in #1226
+    # and #1366"; both PRs change the 'Total Depth Date' reads in well_api12.py.
+    # well_api12.py:511 is inside prepare_completion_data, so no line number.
     assert not re.search(r"well_api12\.py:\d", text)
     bullet = text[text.index("- **#49") :].split("\n- ", 1)[0]
-    assert "#1226" in bullet and "#1366" in bullet, bullet
-    assert "Left for" not in bullet, bullet
+    flat = " ".join(bullet.split())
+    assert FIXED_BY.search(flat), bullet
+    assert CLOSED.search(flat), bullet
+    for stale in ("Left for", "still broken", "not fixed", "unfixed"):
+        assert stale not in flat, bullet
+
+
+def test_bsee_catalog_gives_49_as_fixed_with_its_records():
+    _check_49_bullet((ROOT / CATALOG).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("It was fixed by", "It is still broken after"),
+        ("It was fixed by", "It was not fixed by"),
+        ("18 Dec 2026", "18 Nov 2026"),
+        ("pull/1366", "pull/1367"),
+        ("#issuecomment-7847369089", ""),
+    ],
+)
+def test_a_changed_49_bullet_is_caught(old, new):
+    text = (ROOT / CATALOG).read_text(encoding="utf-8")
+    assert old in text
+    with pytest.raises(AssertionError):
+        _check_49_bullet(text.replace(old, new))
