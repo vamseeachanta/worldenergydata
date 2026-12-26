@@ -117,7 +117,9 @@ def read_tid_grid(
             getattr(lon_var, "units", None) != "degrees_east"
             or getattr(lat_var, "units", None) != "degrees_north"
         ):
-            raise TerrainFetchError("netCDF coordinate units are not geographic degrees")
+            raise TerrainFetchError(
+                "netCDF coordinate units are not geographic degrees"
+            )
         lon = _netcdf_axis(lon_var, "lon", 180)
         lat = _netcdf_axis(lat_var, "lat", 90)
         tid = dataset.variables["tid"]
