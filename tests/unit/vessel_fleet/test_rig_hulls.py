@@ -53,11 +53,21 @@ def test_imo_check_digit():
     assert not rig_hulls.imo_is_valid("961891")
     assert not rig_hulls.imo_is_valid(None)
     # Sum 0 gives check digit 0, and 0*7 + 9*6 + 0*5 + 7*4 + 4*3 + 7*2 = 108
-    # gives 8: both pass the check digit, neither is an allocated number.
+    # gives 8: both pass the check digit, but a leading 0 is treated as
+    # unallocated (assumed).
     assert not rig_hulls.imo_is_valid("0000000")
     assert not rig_hulls.imo_is_valid("0907478")
     # Fullwidth digits of 9618915.
     assert not rig_hulls.imo_is_valid("\uff19\uff16\uff11\uff18\uff19\uff11\uff15")
+
+
+def test_leading_zero_rule_is_marked_assumed():
+    # No official source names the allocated range, so the docstring must not
+    # state the leading-0 refusal as fact (after-merge read of #2769).
+    doc = " ".join(rig_hulls.imo_is_valid.__doc__.split())
+    assert "assumed: no allocated IMO ship number starts with 0" in doc
+    assert "A.1117(30)" in doc
+    assert "neither is an allocated IMO number" not in doc
 
 
 def test_every_rig_since_2015_has_an_owner_or_a_reason(rigs, links):
