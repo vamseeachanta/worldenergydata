@@ -15,13 +15,16 @@ BSEE records the same rig under several names. Two sourced tables sort that out:
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import numpy as np
 import pandas as pd
+
+from worldenergydata.common.result_display import is_missing
 
 CURATED = Path(__file__).resolve().parent / "_data" / "curated"
 STATUSES = frozenset(
@@ -134,8 +137,36 @@ def aliases() -> dict[str, list[str]]:
 def apply_hulls(fleet: pd.DataFrame, curated: Path = CURATED) -> pd.DataFrame:
     """Copy of ``fleet`` with hull, owner, status and IMO number filled in.
 
-    Names without a hull keep the values they had.
+    Names without a hull keep the values they had. Each row is matched on
+    ``RIG_NAME`` and, where that holds no name, on ``VESSEL_NAME``: spec-sheet
+    raw rows carry only ``VESSEL_NAME``, so in a frame mixed with BSEE rows
+    their ``RIG_NAME`` is missing (after-merge read of #2722).
+
+    Accepted input: ``fleet`` is a ``pandas.DataFrame`` with a ``RIG_NAME``
+    or a ``VESSEL_NAME`` column, or both. Each name cell is a ``str`` or
+    missing (``None``, float NaN, ``pd.NA``). Text with no letter or digit
+    ("", "-", the placeholders BSEE uses) counts as no name, as in
+    ``rig_key``. Any other cell (booleans, NumPy booleans and integers,
+    ``np.timedelta64``, dates, times, ``NaT``, complex numbers, masked
+    entries, bytes) raises ``TypeError``. A frame without either column
+    raises ``ValueError``.
     """
+    if not isinstance(fleet, pd.DataFrame):
+        raise TypeError(f"fleet must be a pandas DataFrame, got {type(fleet).__name__}")
+    columns = [column for column in ("RIG_NAME", "VESSEL_NAME") if column in fleet]
+    if not columns:
+        raise ValueError("fleet needs a RIG_NAME or VESSEL_NAME column")
+    for column in columns:
+        for value in fleet[column]:
+            # is_missing also passes NaT; a date or time is not a name.
+            if isinstance(value, str) or (
+                is_missing(value)
+                and not isinstance(
+                    value, (date, timedelta, np.datetime64, np.timedelta64)
+                )
+            ):
+                continue
+            raise TypeError(f"{column} must be text or missing, got {value!r}")
     hulls, links = _tables(Path(curated))
     facts = hulls.set_index("HULL_NAME")
     hull_of = {rig_key(name): name for name in hulls["HULL_NAME"]}
@@ -143,8 +174,10 @@ def apply_hulls(fleet: pd.DataFrame, curated: Path = CURATED) -> pd.DataFrame:
         if hull:
             hull_of[rig_key(name)] = hull
     result = fleet.copy()
-    names = result["RIG_NAME"] if "RIG_NAME" in result else result["VESSEL_NAME"]
-    matched = names.map(lambda name: hull_of.get(rig_key(name)))
+    keys = result[columns[0]].map(rig_key)
+    if len(columns) == 2:
+        keys = keys.where(keys != "", result["VESSEL_NAME"].map(rig_key))
+    matched = keys.map(lambda key: hull_of.get(key) if key else None)
     result["HULL_NAME"] = matched.astype(object).where(matched.notna(), None)
     for column in ("OWNER", "RIG_STATUS", "IMO_NUMBER"):
         new = matched.map(facts[column])

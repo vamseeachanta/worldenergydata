@@ -267,8 +267,11 @@ def test_daily_run_bounds_test_duration():
     steps = {step["name"]: step for step in job["steps"]}
     parallel = steps["Run tests with coverage"]
     sequential = steps["Run sequential tests (integration / performance)"]
-    # "auto" counts physical cores: half the CPUs of a hosted runner.
-    assert "-n logical" in parallel["run"]
+    # Workers: logical CPUs capped by available memory (scripts/ci/xdist_workers.py);
+    # one per CPU filled memory and swap on a large self-hosted runner.
+    assert "scripts/ci/xdist_workers.py" in parallel["run"]
+    assert '-n "$workers"' in parallel["run"]
+    assert "-n logical" not in parallel["run"] and "-n auto" not in parallel["run"]
     assert "--with pytest-xdist" not in parallel["run"]
     for step in (parallel, sequential, steps["Check collection contract"]):
         assert "--timeout=300" in step["run"]

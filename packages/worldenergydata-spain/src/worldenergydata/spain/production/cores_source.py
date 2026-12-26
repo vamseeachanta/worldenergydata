@@ -19,6 +19,8 @@ from urllib.request import Request, urlopen
 import numpy as np
 
 STATISTICS_PAGE_URL = "https://www.cores.es/en/estadisticas"
+# Largest single read of a capped workbook body, in bytes.
+_READ_CHUNK = 65536
 
 
 @dataclass(frozen=True)
@@ -284,6 +286,11 @@ def _check_inputs(force_refresh, validate_links, max_bytes) -> int | None:
         return None
     if isinstance(max_bytes, (bool, np.bool_)):
         raise TypeError("max_bytes must be an integer, got bool")
+    if isinstance(max_bytes, np.ndarray):
+        # operator.index takes a 0-d array, masked or not, as its data value.
+        raise TypeError(
+            f"max_bytes must be an integer, got {type(max_bytes).__name__}"
+        )
     try:
         budget = operator.index(max_bytes)
     except TypeError:
@@ -411,13 +418,30 @@ def _atomic_write(path: Path, content: bytes) -> None:
 def _urlopen_get(
     url: str, *, method: str = "GET", max_bytes: int | None = None
 ) -> CoresHttpResponse:
-    """GET ``url``; with ``max_bytes`` read at most one byte past the cap."""
+    """GET ``url``; with ``max_bytes`` read at most one byte past the cap.
+
+    Accepted inputs: ``url`` and ``method`` are text; ``max_bytes`` is None or
+    a Python or NumPy integer >= 0, checked by ``_check_inputs``. The body is
+    read in chunks of at most ``_READ_CHUNK`` bytes: a reply without
+    Content-Length makes ``read(n)`` allocate ``n`` bytes up front, so one
+    ``read(max_bytes + 1)`` with ``max_bytes=sys.maxsize`` would fail.
+    """
+    for name, text in (("url", url), ("method", method)):
+        if not isinstance(text, str):
+            raise TypeError(f"{name} must be text, got {type(text).__name__}")
+    max_bytes = _check_inputs(False, False, max_bytes)
     request = Request(url, method=method, headers={"User-Agent": "worldenergydata"})
     with urlopen(request, timeout=60) as response:
         if max_bytes is None:
             content = response.read()
         else:
-            content = response.read(max_bytes + 1)
+            buffer = bytearray()
+            while len(buffer) <= max_bytes:
+                chunk = response.read(min(_READ_CHUNK, max_bytes + 1 - len(buffer)))
+                if not chunk:
+                    break
+                buffer += chunk
+            content = bytes(buffer)
             _check_cap(url, len(content), max_bytes)
         return CoresHttpResponse(
             content=content,

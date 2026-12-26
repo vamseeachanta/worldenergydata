@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -176,3 +177,89 @@ def test_repeats_are_rejected(small):
             rig_hulls.validate(pd.DataFrame([hull, hull | other]), names)
     with pytest.raises(ValueError):
         rig_hulls.validate(pd.DataFrame([hull]), pd.DataFrame([link, link]))
+
+
+def _hull_dir(tmp_path, small):
+    hull, link = small
+    pd.DataFrame([hull]).to_csv(tmp_path / "rig_hulls.csv", index=False)
+    pd.DataFrame([link]).to_csv(tmp_path / "rig_name_links.csv", index=False)
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "missing", [None, float("nan"), np.float64("nan"), pd.NA], ids=repr
+)
+def test_missing_rig_name_falls_back_to_vessel_name(tmp_path, small, missing):
+    # After-merge read of #2722: a spec-sheet row has VESSEL_NAME only.
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame(
+        {
+            "RIG_NAME": ["Other Rig", missing, "OLD NAME"],
+            "VESSEL_NAME": ["Other Rig", "Rig One", "OLD NAME"],
+        }
+    )
+    result = rig_hulls.apply_hulls(fleet, curated)
+    assert list(result["HULL_NAME"]) == [None, "Rig One", "Rig One"]
+    assert list(result["OWNER"]) == [None, "Owner", "Owner"]
+    assert len(rig_hulls.add_missing_hulls(result, curated)) == 3
+
+
+def test_all_missing_rig_name_column_falls_back(tmp_path, small):
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame({"RIG_NAME": [np.nan], "VESSEL_NAME": ["rig  one"]})
+    assert list(rig_hulls.apply_hulls(fleet, curated)["HULL_NAME"]) == ["Rig One"]
+
+
+@pytest.mark.parametrize("placeholder", ["", " ", "-", "."], ids=repr)
+def test_rig_name_without_letters_or_digits_falls_back(tmp_path, small, placeholder):
+    # raw/bsee_war holds four such placeholder names ("-", ".", "\\", "]").
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame(
+        {"RIG_NAME": [placeholder, "-"], "VESSEL_NAME": ["Rig One", "-"]}
+    )
+    assert list(rig_hulls.apply_hulls(fleet, curated)["HULL_NAME"]) == ["Rig One", None]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        7,
+        np.int64(7),
+        2.5,
+        complex(1, 2),
+        np.timedelta64(3, "s"),
+        np.timedelta64("NaT"),
+        np.datetime64("NaT"),
+        pd.NaT,
+        timedelta(days=1),
+        datetime(2026, 12, 26),
+        date(2026, 12, 26),
+        np.ma.masked,
+        b"Rig One",
+    ],
+    ids=repr,
+)
+@pytest.mark.parametrize("column", ["RIG_NAME", "VESSEL_NAME"])
+def test_non_text_names_are_refused(tmp_path, small, bad, column):
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame({"RIG_NAME": [None], "VESSEL_NAME": ["Rig One"]}, dtype=object)
+    fleet.at[0, column] = bad
+    with pytest.raises(TypeError, match=column):
+        rig_hulls.apply_hulls(fleet, curated)
+
+
+def test_numpy_integer_name_column_is_refused(tmp_path, small):
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame({"VESSEL_NAME": np.array([1, 2], dtype=np.int64)})
+    with pytest.raises(TypeError, match="VESSEL_NAME"):
+        rig_hulls.apply_hulls(fleet, curated)
+
+
+def test_fleet_needs_a_name_column(tmp_path, small):
+    curated = _hull_dir(tmp_path, small)
+    with pytest.raises(ValueError, match="RIG_NAME or VESSEL_NAME"):
+        rig_hulls.apply_hulls(pd.DataFrame(), curated)
+    with pytest.raises(TypeError, match="DataFrame"):
+        rig_hulls.apply_hulls([{"RIG_NAME": "Rig One"}], curated)

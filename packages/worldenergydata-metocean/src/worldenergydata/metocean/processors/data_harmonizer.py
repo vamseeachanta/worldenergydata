@@ -323,7 +323,8 @@ class DataHarmonizer:
         """
         Convert CO-OPS current observation to harmonized format.
 
-        CO-OPS provides current speed in knots and direction in degrees.
+        COOPSCurrent carries ``speed_ms`` in m/s (the client converts the
+        API's metric cm/s) and ``direction_deg`` in degrees.
 
         Args:
             observation: COOPSCurrent from CO-OPS client
@@ -337,9 +338,14 @@ class DataHarmonizer:
         latitude = getattr(observation, "latitude", None)
         longitude = getattr(observation, "longitude", None)
 
-        # Current speed may already be in m/s or need conversion
-        current_speed = getattr(observation, "current_speed_ms", None)
-        current_dir = getattr(observation, "current_direction_deg", None)
+        # COOPSCurrent field names; the current_* names are kept for
+        # callers that pass already-harmonized records.
+        current_speed = getattr(observation, "speed_ms", None)
+        if current_speed is None:
+            current_speed = getattr(observation, "current_speed_ms", None)
+        current_dir = getattr(observation, "direction_deg", None)
+        if current_dir is None:
+            current_dir = getattr(observation, "current_direction_deg", None)
 
         # Normalize direction
         if current_dir is not None:

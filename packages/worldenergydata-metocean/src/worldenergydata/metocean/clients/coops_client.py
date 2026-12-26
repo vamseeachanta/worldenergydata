@@ -26,6 +26,10 @@ from worldenergydata.metocean.constants import (
 )
 from worldenergydata.metocean.exceptions import DataNotFoundError
 
+# CO-OPS returns currents in cm/s for units=metric (Data Retrieval API,
+# "Units", api.tidesandcurrents.noaa.gov/api/prod/, read 26 Dec 2026).
+CM_S_TO_M_S = 0.01
+
 
 @dataclass
 class COOPSStation:
@@ -98,10 +102,14 @@ class COOPSCurrent:
     Attributes:
         station_id: Station that made the observation
         observation_time: UTC timestamp of the observation
-        speed_ms: Current speed in meters per second
+        speed_ms: Current speed in meters per second. The API returns
+            cm/s for ``units=metric``; the client divides by 100.
         direction_deg: Current direction in degrees (direction flow is going)
-        bin_depth_m: Depth of measurement bin in meters (if applicable)
+        bin_depth_m: Depth of measurement bin in meters (if applicable).
+            The data response does not carry a depth; the bin depths are
+            published by the CO-OPS Metadata API.
         quality_flag: Quality flag for the observation
+        bin_number: Bin number from the ``b`` field of the data response
     """
 
     station_id: str
@@ -110,6 +118,7 @@ class COOPSCurrent:
     direction_deg: float
     bin_depth_m: Optional[float] = None
     quality_flag: str = "v"
+    bin_number: Optional[int] = None
 
 
 @dataclass
@@ -132,6 +141,24 @@ class COOPSTidePrediction:
     water_level_m: float
     tide_type: Optional[str] = None
     datum: str = "MLLW"
+
+
+# CO-OPS Metadata API v1.0 (https://api.tidesandcurrents.noaa.gov/mdapi/prod/,
+# "Sensor", read 26 Dec 2026): each sensor record carries status ("1 if enabled,
+# 0 if disabled"), sensorID ("An alphanumeric designation for the sensor type")
+# and name; the station list and station detail return the records only with
+# expand=sensors. The page gives no table of sensorID codes.
+SENSOR_EXPANSION = {"expand": "sensors"}
+
+
+def _is_water_level_sensor(sensor: Dict[str, Any]) -> bool:
+    """Inference, not a publisher definition: a water level sensor is one whose name ends in "WL".
+
+    On 26 Dec 2026 the 302 stations of stations.json?expand=sensors named their
+    water level sensors A1 "Acoustic WL", B1 "Backup WL", N1 and T1 "Pressure WL",
+    U1 "Tsunami WL", V1 "SAE WL" and Y1 "Microwave WL"; every station had one.
+    """
+    return str(sensor.get("name", "")).strip().endswith("WL")
 
 
 class COOPSClient(BaseClient):
@@ -218,7 +245,8 @@ class COOPSClient(BaseClient):
             gom_bbox = (-98.0, -80.0, 18.0, 31.0)
             result = client.fetch_stations(bbox=gom_bbox)
         """
-        response = self._get_json(self.STATIONS_URL)
+        # Without expand=sensors the Metadata API returns each station's sensors as a link only.
+        response = self._get_json(self.STATIONS_URL, params=SENSOR_EXPANSION)
 
         stations: List[COOPSStation] = []
         errors: List[str] = []
@@ -283,21 +311,19 @@ class COOPSClient(BaseClient):
         latitude = float(lat)
         longitude = float(lng)
 
-        # Determine station type based on available sensors
+        # Determine station type from the enabled sensors (expand=sensors list).
         sensors = data.get("sensors", {}) or {}
-        has_water_level = (
-            any(s.get("sensor") == "A1" for s in sensors.get("sensors", []))
-            if isinstance(sensors.get("sensors"), list)
-            else False
+        sensor_list = sensors.get("sensors") if isinstance(sensors, dict) else None
+        enabled = (
+            [s for s in sensor_list if isinstance(s, dict) and s.get("status") == 1]
+            if isinstance(sensor_list, list)
+            else []
         )
-        has_currents = (
-            any(
-                "current" in str(s.get("sensor", "")).lower()
-                for s in sensors.get("sensors", [])
-            )
-            if isinstance(sensors.get("sensors"), list)
-            else False
-        )
+        water_level_ids = [
+            str(s.get("sensorID")) for s in enabled if _is_water_level_sensor(s)
+        ]
+        has_water_level = bool(water_level_ids)
+        has_currents = any("current" in str(s.get("name", "")).lower() for s in enabled)
 
         # Determine station type
         station_type = StationType.COASTAL
@@ -314,6 +340,9 @@ class COOPSClient(BaseClient):
         for key in ["observedst", "timezone", "timezonecorr", "affiliations"]:
             if data.get(key):
                 metadata[key] = data[key]
+        if isinstance(sensor_list, list):
+            metadata["sensor_ids"] = [str(s.get("sensorID")) for s in enabled]
+            metadata["water_level_sensor_ids"] = water_level_ids
 
         return COOPSStation(
             station_id=station_id,
@@ -540,11 +569,12 @@ class COOPSClient(BaseClient):
         time_str = record["t"]
         obs_time = datetime.strptime(time_str, "%Y-%m-%d %H:%M")
 
-        # Parse speed (s field for currents)
+        # Parse speed (s field for currents). With units=metric the API
+        # returns currents in cm/s (Data Retrieval API, "Units").
         speed_str = record.get("s")
         if speed_str is None or speed_str == "":
             raise ValueError("Missing current speed value")
-        speed = float(speed_str)
+        speed = float(speed_str) * CM_S_TO_M_S
 
         # Parse direction (d field)
         direction_str = record.get("d")
@@ -552,11 +582,12 @@ class COOPSClient(BaseClient):
             raise ValueError("Missing current direction value")
         direction = float(direction_str)
 
-        # Parse optional bin depth
-        bin_depth = None
-        if record.get("b"):
+        # The b field is the bin number (Data API Response Help,
+        # "Currents"), not a depth.
+        bin_number = None
+        if record.get("b") not in (None, ""):
             try:
-                bin_depth = float(record["b"])
+                bin_number = int(float(record["b"]))
             except (ValueError, TypeError):
                 pass
 
@@ -565,8 +596,8 @@ class COOPSClient(BaseClient):
             observation_time=obs_time,
             speed_ms=speed,
             direction_deg=direction,
-            bin_depth_m=bin_depth,
             quality_flag=record.get("f", "v"),
+            bin_number=bin_number,
         )
 
     def fetch_tide_predictions(
@@ -774,7 +805,7 @@ class COOPSClient(BaseClient):
         """
         url = self.STATION_DETAIL_URL.format(station_id=station_id)
         try:
-            response = self._get_json(url)
+            response = self._get_json(url, params=SENSOR_EXPANSION)
             stations = response.get("stations", [])
             if stations:
                 return self._parse_station(stations[0])
