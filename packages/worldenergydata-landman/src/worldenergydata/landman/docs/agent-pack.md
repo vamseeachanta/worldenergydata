@@ -18,13 +18,14 @@ qualification remain open.
 | 6 | 2026-12-24 | Labelled `county_reference` reference-only and `blm`, `state_gis` configured-only in `providers` and `status --verbose` (#924) |
 | 7 | 2026-12-24 | `fixture` also searches one packaged synthetic lease (`get_lease_records`, router `leases`); title still refused (#924) |
 | 8 | 2026-12-25 | CLI `search --type leases` searches the `fixture` leases, with `--owner` (lessor) and `--lessee` filters (#924) |
+| 9 | 2026-12-26 | Router `all` searches only the types that take every given search key (a key whose value is None is not given), so `all` with a lessee searches leases only; a type named next to `all` is still searched and refuses a key it cannot apply as `<type>_error`; wrappers refuse empty or non-text criteria (#2830) |
 
 | Header | Value |
 |---|---|
 | Module | landman |
 | Repository | worldenergydata |
 | Package path | `packages/worldenergydata-landman/src/worldenergydata/landman` |
-| Pack revision | 8, 2026-12-25 |
+| Pack revision | 9, 2026-12-26 |
 | Historical code revision | `13f3b70aa7a87045631b737406c881e4cb5bcfd0` |
 | Analysis family | EC; data pipelines, Python calculations gate set |
 | Quality manager role | Calculations quality manager; data-pipeline coverage interim |

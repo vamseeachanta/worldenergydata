@@ -348,24 +348,34 @@ class Landman:
                 # Ask for the operation so the provider raises its own error.
                 getattr(provider, f"search_{data_type}")(cfg.get("search", {}))
         if "all" in data_types:
-            data_types = [
+            expanded = [
                 kind
                 for kind in ("ownership", "leases", "title")
                 if supported is None or kind in supported
             ]
             # "all" means every type that can apply each search key: a type
             # that ignores a key (ownership has no lessee) would count records
-            # the search excludes, so it is left out (#2830).
+            # the search excludes, so it is left out (#2830). A key whose
+            # value is None is not given, as in the providers.
             keys = getattr(provider, "search_keys", None)
             if keys is not None:
-                given = set(cfg.get("search", {}))
-                data_types = [k for k in data_types if given <= set(keys.get(k, ()))]
-                if not data_types:
+                search = cfg.get("search", {})
+                pairs = search.items() if isinstance(search, dict) else ()
+                given = {key for key, value in pairs if value is not None}
+                expanded = [k for k in expanded if given <= set(keys.get(k, ()))]
+                named = [k for k in data_types if k != "all"]
+                if not expanded and not named:
+                    shown = sorted(given, key=str)
                     raise LandmanValidationError(
-                        message=f"No record type takes every search key {sorted(given)}",
+                        message=f"No record type takes every search key {shown}",
                         error_code="LANDMAN_INVALID_SEARCH",
-                        details={"search_keys": sorted(given)},
+                        details={"search_keys": shown},
                     )
+            # A type named next to "all" stays, so the provider refuses a key
+            # it cannot apply as "<type>_error" instead of dropping the type.
+            data_types = list(
+                dict.fromkeys(expanded + [k for k in data_types if k != "all"])
+            )
 
         for data_type in data_types:
             try:

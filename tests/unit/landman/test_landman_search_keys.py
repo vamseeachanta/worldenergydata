@@ -72,6 +72,51 @@ def test_a_named_type_refuses_a_key_it_does_not_take(kind):
     assert "'x'" in out["results"][f"{kind}_error"]
 
 
+def _route_types(data_types, search):
+    cfg = {"provider": "fixture", "data_types": data_types, "search": search}
+    return Landman().router(cfg)["landman"]
+
+
+@pytest.mark.parametrize(
+    "data_types",
+    [["all", "ownership"], ["ownership", "all"], ["all", "ownership", "all"]],
+)
+def test_a_type_named_next_to_all_is_refused_not_dropped(data_types):
+    out = _route_types(data_types, _WHERE | {"lessee": "NOBODY"})
+    assert out["status"] == "partial"
+    assert (out["data_collected"], out["record_count"]) == (["leases"], 0)
+    assert "'lessee'" in out["results"]["ownership_error"]
+
+
+def test_a_type_named_next_to_all_without_extra_keys_is_searched_once():
+    out = _route_types(["all", "leases"], dict(_WHERE))
+    assert out["status"] == "completed"
+    assert (out["data_collected"], out["record_count"]) == (["ownership", "leases"], 2)
+
+
+@pytest.mark.parametrize("key", ["lessee", "grantor", 1, None])
+def test_all_ignores_a_key_whose_value_is_none(key):
+    out = _route(_WHERE | {key: None})
+    assert out["status"] == "completed"
+    assert (out["data_collected"], out["record_count"]) == (["ownership", "leases"], 2)
+
+
+def test_a_named_ownership_search_ignores_a_none_lessee():
+    out = _route_types(["ownership"], _WHERE | {"lessee": None})
+    assert (out["status"], out["record_count"]) == ("completed", 1)
+
+
+def test_provider_ignores_a_none_key():
+    assert len(FixtureProvider().search_ownership(_WHERE | {"lessee": None})) == 1
+    assert len(FixtureProvider().search_leases(_WHERE | {"grantee": None})) == 1
+
+
+@pytest.mark.parametrize("key", [1, None])
+def test_all_refuses_a_non_text_key_as_validation(key):
+    with pytest.raises(LandmanValidationError, match="No record type"):
+        _route(_WHERE | {key: "X"})
+
+
 def test_provider_ownership_refuses_a_lessee():
     with pytest.raises(ValueError, match="lessee"):
         FixtureProvider().search_ownership(_WHERE | {"lessee": "NOBODY"})

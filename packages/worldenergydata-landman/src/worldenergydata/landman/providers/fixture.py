@@ -117,10 +117,14 @@ class FixtureProvider:
         return row
 
     def _known_keys(self, criteria: Any, kind: str) -> None:
-        """Refuse a non-dict or a key this search would ignore (#2830)."""
+        """Refuse a non-dict or a key this search would ignore (#2830).
+
+        A key whose value is None is not given, so it is not refused.
+        """
         if not isinstance(criteria, dict):
             raise ValueError("Search criteria must be a dict")
-        unknown = sorted(set(criteria) - set(self.search_keys[kind]), key=str)
+        given = {key for key, value in criteria.items() if value is not None}
+        unknown = sorted(given - set(self.search_keys[kind]), key=str)
         if unknown:
             raise ValueError(
                 f"Search {kind} does not take {', '.join(map(repr, unknown))}"
