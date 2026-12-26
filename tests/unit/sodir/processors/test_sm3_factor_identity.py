@@ -68,6 +68,14 @@ def test_hand_worked_values():
         np.ma.masked,
         dt.datetime(2020, 1, 1),
         dt.timedelta(days=1),
+        # np.timedelta64 subclasses np.signedinteger, so it counts as Real.
+        np.timedelta64(1, "ns"),
+        np.timedelta64(10),
+        np.timedelta64(1, "D"),
+        np.timedelta64(1, "Y"),
+        np.timedelta64("NaT"),
+        np.datetime64("2020-01-01"),
+        np.datetime64("NaT"),
         "12 Sm3",
         "",
         None,
@@ -93,3 +101,13 @@ def test_product_overflow_gives_none(cls):
     proc = cls()
     assert proc._convert_to_mmbbl(1e308) is None
     assert proc._convert_to_bcf(1e308) is None
+
+
+def test_timedelta_volume_does_not_drop_field_record():
+    # A D-unit timedelta made math.isfinite raise, and process() then
+    # dropped the whole record instead of leaving that one field None.
+    record = FieldProcessor().process(
+        {"fldName": "td64 D oil", "fldOriginalReservesOil": np.timedelta64(10, "D")}
+    )
+    assert record is not None
+    assert record["original_reserves_oil_mmbbl"] is None

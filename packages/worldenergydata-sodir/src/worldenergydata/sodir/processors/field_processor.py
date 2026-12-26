@@ -375,13 +375,18 @@ class FieldProcessor:
 
         Accepts real numbers (NumPy integers and floats included) and numeric
         text. Refuses None, booleans, NaN, infinity, complex, masked, datetime,
-        timedelta and malformed text.
+        timedelta (``np.timedelta64`` and ``np.datetime64`` included) and
+        malformed text.
         """
         if isinstance(value, str):
             try:
                 value = float(value)
             except ValueError:
                 return None
+        # np.timedelta64 subclasses np.signedinteger, so _is_number admits it;
+        # its dtype kind is "m" (datetime64 is "M"). Keep only int/uint/float.
+        if getattr(getattr(value, "dtype", None), "kind", "f") not in "iuf":
+            return None
         if not _is_number(value):
             return None
         return float(value)

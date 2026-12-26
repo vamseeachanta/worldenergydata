@@ -323,8 +323,8 @@ class TestDiscoveryProcessor(unittest.TestCase):
         self.assertEqual(result["discovery_year"], 2021)
         self.assertEqual(result["hydrocarbon_type"], "OIL")
         # The input is already in mmbbl, but processor converts assuming it's in million Sm3
-        # So we need to check for the converted value (50 * 6.29 = 314.5)
-        self.assertAlmostEqual(result["recoverable_oil_mmbbl"], 314.5, places=1)
+        # So we need to check for the converted value (50 * 6.2898 = 314.49)
+        self.assertAlmostEqual(result["recoverable_oil_mmbbl"], 314.49, places=2)
 
     def test_classify_discovery_size(self):
         """Test classification of discovery size."""
