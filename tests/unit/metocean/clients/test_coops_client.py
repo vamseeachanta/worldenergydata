@@ -219,3 +219,34 @@ class TestParseStation:
         station = client._parse_station(data)
         assert station.latitude == pytest.approx(30.0)
         assert station.longitude == pytest.approx(-90.0)
+
+
+# ---------------------------------------------------------------------------
+# COOPSClient._parse_current
+# ---------------------------------------------------------------------------
+# CO-OPS Data Retrieval API (api.tidesandcurrents.noaa.gov/api/prod/, read
+# 26 Dec 2026), "Units": with units=metric "Currents data is in cm/s".
+# Data API Response Help (responseHelp.html), "Currents": s = speed,
+# d = direction in degrees, b = "Bin number".
+
+
+class TestParseCurrent:
+    def test_metric_speed_cm_s_is_returned_in_m_s(self):
+        client = COOPSClient()
+        record = {"t": "2026-12-20 12:00", "s": "52.3", "d": "181", "b": "3"}
+        current = client._parse_current("g06010", record)
+        assert current.speed_ms == pytest.approx(0.523)
+        assert current.direction_deg == pytest.approx(181.0)
+
+    def test_b_field_is_the_bin_number_not_a_depth(self):
+        client = COOPSClient()
+        record = {"t": "2026-12-20 12:00", "s": "10", "d": "90", "b": "3"}
+        current = client._parse_current("g06010", record)
+        assert current.bin_number == 3
+        assert current.bin_depth_m is None
+
+    def test_missing_bin_leaves_bin_number_unset(self):
+        client = COOPSClient()
+        record = {"t": "2026-12-20 12:00", "s": "10", "d": "90"}
+        current = client._parse_current("g06010", record)
+        assert current.bin_number is None
