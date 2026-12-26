@@ -17,6 +17,18 @@ from pathlib import Path
 import figures_plots as P
 import figures_schematics as S
 
+def _fleet_caption() -> str:
+    """Fleet caption built from the committed catalog, so it cannot go stale."""
+    bac = P.load_yaml("fleet")["by_asset_class"]
+    return (
+        "Deduped global roster by class (CONTEXT only, not GoM supply): "
+        f"{P.fmt_int(bac['modu_jackup']['count'])} jackups vs only "
+        f"{P.fmt_int(bac['heavy_intervention_semi']['count'])} "
+        "heavy-intervention semis and "
+        f"{P.fmt_int(bac['rlwi_monohull']['count'])} RLWI monohulls."
+    )
+
+
 # Ordered registry. ``section`` is the brief <h2> heading text the figure is
 # appended to (substring match), ``order`` disambiguates multiple figures in
 # one section.
@@ -46,9 +58,7 @@ FIGURES = [
         "fn": P.fig_fleet,
         "section": "Intervention-asset fleet",
         "order": 1,
-        "caption": "Deduped global roster by class (CONTEXT only, not GoM "
-        "supply): 1,018 jackups vs only 5 heavy-intervention semis and 4 RLWI "
-        "monohulls.",
+        "caption": _fleet_caption(),
         "source": "intervention_fleet_catalog.yml (#598/#599)",
     },
     {

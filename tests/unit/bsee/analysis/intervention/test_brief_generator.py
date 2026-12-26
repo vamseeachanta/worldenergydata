@@ -4,6 +4,7 @@
 """Unit tests for worldenergydata.bsee.analysis.intervention.brief_generator."""
 
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -414,3 +415,29 @@ class TestRealCommittedYamls:
         assert "## Access gap — forward-looking demand vs supply" in md
         assert "NOT a measured crossover" in md
         assert "GEOGRAPHY (#628)" in md
+
+
+class TestCommittedBriefIsCurrent:
+    """The committed brief Markdown and its published HTML must carry the
+    numbers of the committed YAMLs (PR #2715, second read r3)."""
+
+    BRIEF_DIR = Path(__file__).resolve().parents[5] / "docs" / "intervention-db"
+
+    def test_committed_markdown_matches_regeneration(self):
+        committed = (self.BRIEF_DIR / "intervention-stats-brief.generated.md").read_text(
+            encoding="utf-8"
+        )
+        assert committed == generate_brief(), (
+            "intervention-stats-brief.generated.md is stale: regenerate it with "
+            "generate_brief(out_path=...) and re-render the HTML/PDF"
+        )
+
+    def test_published_html_fleet_counts_match_catalog(self):
+        html = (self.BRIEF_DIR / "intervention-stats-brief.html").read_text(
+            encoding="utf-8"
+        )
+        by_class = load_fleet_catalog()["by_asset_class"]
+        assert by_class
+        for name, info in by_class.items():
+            row = f'<td>{name}</td>\n<td style="text-align: right;">{info["count"]:,}</td>'
+            assert row in html, f"stale HTML fleet row for {name}"

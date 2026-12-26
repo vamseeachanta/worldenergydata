@@ -94,7 +94,7 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9421996
     identity_confidence: high
     operator: Helix Well Ops (North Sea)
-    intervention_class: heavy
+    intervention_class: light
     vessel_type: rlwi_monohull
     riser_capable: true
     water_depth_rating_m: 600

@@ -334,6 +334,18 @@ def test_helix_monohulls_count_as_rlwi_not_heavy_semi(tmp_path):
         assert name in by["rlwi_monohull"]["named_flagship_units"]
 
 
+@pytest.mark.skipif(not _REAL_SEED.is_file(), reason="committed seed not available")
+def test_seed_rlwi_monohulls_are_light_intervention():
+    """Every seed ``rlwi_monohull`` is a light (riserless) unit. Helix's FY2025
+    10-K calls Seawell and Well Enhancer "monohull light well intervention
+    vessels", so neither may carry ``intervention_class: heavy``."""
+    vessels = yaml.safe_load(_REAL_SEED.read_text(encoding="utf-8"))["vessels"]
+    rlwi = {v["name"]: v["intervention_class"] for v in vessels
+            if v.get("vessel_type") == "rlwi_monohull"}
+    assert {"Seawell", "Well Enhancer"} <= set(rlwi)
+    assert {n: c for n, c in rlwi.items() if c != "light"} == {}
+
+
 # The deepest-rated jack-ups in the curated table are Noble Interceptor-class
 # units at 492 ft (noblecorp.com/fleet/noble-interceptor: "Water Depth: 492
 # ft"); no bottom-founded jack-up is rated anywhere near a floater's 9843 ft.

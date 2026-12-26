@@ -71,9 +71,26 @@ def test_fleet_plot_has_class_counts():
     bac = FS.load_yaml("fleet")["by_asset_class"]
     svg = P.fig_fleet()
     assert _valid_svg(svg)
-    assert f"{bac['modu_jackup']['count']:,}" in svg  # 1,018
-    assert str(bac["heavy_intervention_semi"]["count"]) in svg  # 5
-    assert str(bac["rlwi_monohull"]["count"]) in svg  # 4
+    assert f"{bac['modu_jackup']['count']:,}" in svg  # 1,044
+    assert str(bac["heavy_intervention_semi"]["count"]) in svg  # 3
+    assert str(bac["rlwi_monohull"]["count"]) in svg  # 6
+
+
+def test_fleet_caption_and_desc_match_catalog_counts():
+    """The fleet caption (brief) and SVG desc are built from the catalog, so a
+    catalog rebuild cannot leave stale counts in the published brief."""
+    bac = FS.load_yaml("fleet")["by_asset_class"]
+    jack = f"{bac['modu_jackup']['count']:,}"
+    semi = bac["heavy_intervention_semi"]["count"]
+    rlwi = bac["rlwi_monohull"]["count"]
+    meta = next(f for f in figures.FIGURES if f["key"] == "fleet_by_class")
+    assert f"{jack} jackups vs only {semi} heavy-intervention semis" in meta["caption"]
+    assert f"and {rlwi} RLWI monohulls" in meta["caption"]
+    desc = P.fig_fleet().split("<desc>", 1)[1].split("</desc>", 1)[0]
+    assert f"jackup {jack}," in desc
+    assert f"semisub {bac['modu_semisub']['count']:,}," in desc
+    assert f"drillship {bac['modu_drillship']['count']:,}," in desc
+    assert f"only {semi} heavy-intervention semis and {rlwi} RLWI" in desc
 
 
 def test_dayrate_plot_has_drillship_band():

@@ -324,3 +324,23 @@ class TestRealCommittedYamls:
         ratio = cell["gap_vs_gom_resident"]["utilization_ratio"]["central"]
         assert ratio is not None and ratio > 1
         assert "access-RISK" in res["headline"]
+
+
+class TestCommittedOutputIsCurrent:
+    """The committed access_gap.yml must equal a rebuild from the committed
+    inputs (fleet catalog, inventory, economics, demand). A catalog change that
+    is not followed by a regeneration fails here (PR #2715, second read r3)."""
+
+    def test_committed_access_gap_matches_rebuild(self):
+        import yaml
+
+        from worldenergydata.bsee.analysis.intervention.access_gap import (
+            DEFAULT_OUTPUT_PATH,
+        )
+
+        rebuilt = yaml.safe_load(yaml.safe_dump(build_access_gap(), sort_keys=False))
+        committed = yaml.safe_load(DEFAULT_OUTPUT_PATH.read_text(encoding="utf-8"))
+        assert committed == rebuilt, (
+            "access_gap.yml is stale: run "
+            "`python -m worldenergydata.bsee.analysis.intervention.access_gap`"
+        )
