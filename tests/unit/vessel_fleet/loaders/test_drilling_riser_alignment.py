@@ -23,8 +23,9 @@ QUERY_VALUES = {
     "BOP_TYPE": "subsea",
     "MANUFACTURER": "Synthetic",
 }
-# Withdrawn API Spec 16R in any spelling or case; the boundary spares 16RCD.
-WITHDRAWN_16R = r"(?i)\b16R\b"
+# Withdrawn API Spec 16R in any spelling or case, joined ("API16R") or not.
+# The lookarounds spare API Spec 16RCD; \b would miss "API16R" and "API_16R".
+WITHDRAWN_16R = r"(?i)(?<!\d)16R(?![A-Z0-9])"
 # API 16F is a Specification; "STD 16F" names the wrong document type.
 STD_16F = r"(?i)\bSTD\s*16F\b"
 TEXT_DIGEST = "2247debd8400009bcdfa9d8e74142b08f744d045e74d62f6d93891dd7acc9e83"
@@ -158,8 +159,12 @@ def test_canonical_provenance_populated():
         ("API Spec 16r", True),
         ("API Spec 16r / API 53", True),
         ("api spec 16r", True),
+        ("API16R", True),
+        ("api16r", True),
+        ("API_16R", True),
         ("API Spec 16RCD", False),
         ("API Spec 16rcd", False),
+        ("API 116R", False),
         ("API Spec 16F", False),
         ("API 16A / API 53", False),
     ],
