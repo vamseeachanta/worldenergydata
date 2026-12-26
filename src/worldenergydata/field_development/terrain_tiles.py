@@ -37,6 +37,7 @@ __all__ = [
     "DEM_TILE_MANIFEST_PATH",
     "DemTileDownload",
     "dem_tile_conventions",
+    "dem_tile_product_record",
     "download_dem_tile",
     "load_dem_tile_manifest",
     "verify_dem_tile",
@@ -264,6 +265,45 @@ def dem_tile_conventions(row: dict[str, Any]) -> dict[str, Any]:
         "vertical_datum_basis": "publisher_fgdc_metadata",
         "units": "m",
         "nodata": float(nodata),
+    }
+
+
+def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
+    """Return the TNM products API record a manifest row is tied to, or refuse.
+
+    The pinned file comes from the ``current`` staged path; the TNM products
+    API lists the same tile under ``historical/`` with its publication date.
+    The tie is the S3 ETag and byte count of both objects, which must equal
+    each other and the row's size. Equal multipart ETags are not a SHA-256 of
+    the historical object; the result says so in ``match_basis``.
+    """
+    product = row.get("tnm_product")
+    if not isinstance(product, dict):
+        raise TerrainFetchError("TNM product record is not established")
+    match = product.get("object_match") or {}
+    source_id = product.get("source_id")
+    size = row.get("size_bytes")
+    if not isinstance(source_id, str) or not source_id:
+        raise TerrainFetchError("TNM product id is not established")
+    if type(size) is not int or product.get("size_bytes") != size:
+        raise TerrainFetchError("TNM product size does not match the row")
+    for side in ("current", "historical"):
+        if match.get(f"{side}_size_bytes") != size:
+            raise TerrainFetchError(f"{side} object size does not match the row")
+    current_etag = match.get("current_etag")
+    if not isinstance(current_etag, str) or not current_etag:
+        raise TerrainFetchError("current object ETag is not established")
+    if match.get("historical_etag") != current_etag:
+        raise TerrainFetchError("current and historical objects differ by ETag")
+    return {
+        "source_id": source_id,
+        "title": product.get("title"),
+        "publication_date": product.get("publication_date"),
+        "size_bytes": size,
+        "download_url": product.get("download_url"),
+        "meta_url": product.get("meta_url"),
+        "current_matches_product": True,
+        "match_basis": "s3_etag_and_size",
     }
 
 
