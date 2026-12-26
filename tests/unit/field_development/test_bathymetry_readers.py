@@ -273,3 +273,43 @@ def test_missing_inspection_evidence_refused() -> None:
         _qualify_conventions(
             {"units": "m", "vertical_convention": "depth_positive_down"}
         )
+
+
+def test_geotiff_float32_lowest_value_is_missing_not_depth(tmp_path: Path) -> None:
+    """Undeclared float32 fill outside the survey is missing, never a depth.
+
+    The BOEM west GeoTIFF (published 2024-09-25) declares nodata 0.0, yet a
+    raw read of 92.25-92.00 W, 25.75-26.00 N holds 967,428 cells equal to the
+    float32 lowest value (-3.4028235e38). Its own band statistics
+    (aux.xml STATISTICS_MINIMUM -3224.479 m) exclude them. Read as positive-up
+    elevation they would become 3.4e38 m depths. Expected: 1500 m and NaN.
+    """
+    import zipfile
+
+    rasterio = pytest.importorskip("rasterio")
+    from affine import Affine
+
+    path = tmp_path / "fill.tif"
+    lowest = np.finfo(np.float32).min
+    values = np.array([[-1500, lowest]], dtype="float32")
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=2,
+        height=1,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        nodata=0.0,
+        transform=Affine(0.1, 0, -92, 0, -0.1, 27),
+    ) as raster:
+        raster.write(values, 1)
+    archive = tmp_path / "fill.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.write(path, arcname="fill.tif")
+    entry = qualified_record(archive, "boem_gom_bathymetry", "elevation_positive_up")
+    grid = read_depth_grid(archive, entry, (-92, 26.9, -91.8, 27))
+    np.testing.assert_allclose(
+        grid.depth_m, np.array([[1500.0, np.nan]]), equal_nan=True
+    )
