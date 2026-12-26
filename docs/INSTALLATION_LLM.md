@@ -343,7 +343,8 @@ export TRANSFORMERS_VERBOSITY=error
 After successful installation:
 
 1. **Explore examples**: See `examples/llm_classification_demo.py`, `examples/marine_safety/llm_detection_example.py` and `examples/marine_safety/batch_llm_processing.py`
-2. **Run tests**: Execute `pytest tests/unit/marine_safety/analysis/test_llm_classifier.py tests/modules/field_development/test_llm_completion.py` to verify installation
+2. **Check the install**: Run `python -c "import transformers, torch, sentencepiece, accelerate; from transformers import pipeline"` to verify installation; it fails if any `[llm]` package is missing
+3. **Run the unit tests**: `pytest tests/unit/marine_safety/analysis/test_llm_classifier.py tests/modules/field_development/test_llm_completion.py` checks the classifier and completion code with stand-in models; these tests need no models and pass without the `[llm]` extra
 
 ## Getting Help
 
