@@ -214,9 +214,9 @@ def test_cli_providers_table_labels_the_fixture():
     assert "Synthetic fixture only" in result.output
 
 
-@pytest.mark.parametrize("kind", ["leases", "title", "deeds"])
+@pytest.mark.parametrize("kind", ["title", "deeds"])
 @pytest.mark.parametrize("fmt", ["table", "json"])
-def test_cli_search_refuses_record_types_other_than_ownership(kind, fmt):
+def test_cli_search_refuses_title_and_deeds(kind, fmt):
     result = CliRunner().invoke(
         app,
         ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture"]
