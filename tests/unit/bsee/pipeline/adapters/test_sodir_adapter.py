@@ -401,23 +401,23 @@ class TestProduction:
         """FieldProcessor converts raw Sm3 -> 1.5 mmbbl; adapter -> m3."""
         result = adapter.adapt("TROLL")
         oil_m3 = result.production["cumulative_oil_m3"].iloc[0]
-        # FieldProcessor: 1.5 (raw MSm3) * 6.29 = 9.435 mmbbl
-        # Adapter:  9.435 * 1e6 * 0.158987 = ~1_500_086 m3
-        expected_mmbbl = 1.5 * 6.29  # from FieldProcessor
+        # FieldProcessor: 1.5 (raw MSm3) * 6.2898 = 9.4347, rounded to 9.43 mmbbl
+        # Adapter:  9.43 * 1e6 * 0.158987 = ~1_499_247 m3
+        expected_mmbbl = 1.5 * 6.2898  # from FieldProcessor
         expected_m3 = expected_mmbbl * _MMBBL_TO_M3
         assert abs(oil_m3 - expected_m3) / expected_m3 < 0.01
 
     def test_gas_converted_to_m3(self, adapter: SodirAdapter):
         result = adapter.adapt("TROLL")
         gas_m3 = result.production["cumulative_gas_m3"].iloc[0]
-        expected_bcf = 0.6 * 35.3  # FieldProcessor: bsm3 -> BCF
+        expected_bcf = 0.6 * 35.3147  # FieldProcessor: bsm3 -> BCF
         expected_m3 = expected_bcf * _BCF_TO_M3
         assert abs(gas_m3 - expected_m3) / expected_m3 < 0.01
 
     def test_recoverable_oil_m3(self, adapter: SodirAdapter):
         result = adapter.adapt("TROLL")
         rec_oil = result.production["recoverable_oil_m3"].iloc[0]
-        expected_mmbbl = 2.0 * 6.29
+        expected_mmbbl = 2.0 * 6.2898
         expected_m3 = expected_mmbbl * _MMBBL_TO_M3
         assert abs(rec_oil - expected_m3) / expected_m3 < 0.01
 

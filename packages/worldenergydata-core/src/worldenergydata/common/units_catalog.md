@@ -84,6 +84,13 @@ withdrawn; neither is replaced by one of the named bases above, because that cho
 Either conversion can return once a source for its basis (and, for SODIR, the column units) is
 recorded beside the factor. Regressions: `tests/unit/audit/test_gas_units_pro116.py`.
 
+Release note, 26 Dec 2026 (#2502): the SODIR `FieldProcessor` and `DiscoveryProcessor` used
+6.29 bbl per Sm³ and 35.3 Bcf per billion Sm³. They now use `OilUnits.SM3_TO_BBL` (6.2898) and
+`GasUnits.SM3_TO_SCF` (35.3147), so their oil, NGL, condensate and oil-equivalent barrels fall by
+0.0032 % and their gas Bcf rises by 0.042 %. Their `_convert_to_*` methods also return `None`
+for booleans, NaN, infinity, complex, masked, datetime and timedelta values (`np.datetime64` and
+`np.timedelta64` included) and for a product that overflows. Regressions: `tests/unit/sodir/processors/test_sm3_factor_identity.py`.
+
 ---
 
 ## Python Usage
