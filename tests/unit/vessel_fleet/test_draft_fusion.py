@@ -263,3 +263,37 @@ def test_fuse_keeps_rigs_listed_only_in_hull_table(tmp_path, monkeypatch):
     assert by_name["Hull Only Rig"]["DATA_SOURCE"] == "rig_hulls"
     assert by_name["Hull Only Rig"]["OWNER"] == "Owner Co"
     assert by_name["Rig"]["HULL_NAME"] == "Rig"
+
+
+def test_fuse_puts_hull_facts_on_spec_sheet_rows_in_a_mixed_raw_set(
+    tmp_path, monkeypatch
+):
+    # After-merge read of #2722: spec-sheet raw rows carry only VESSEL_NAME;
+    # next to BSEE rows (RIG_NAME) they reach the hull match with RIG_NAME
+    # None, so each listed spec-sheet rig was added a second time.
+    from worldenergydata.vessel_fleet.exporters.war_export import (
+        export_war_to_vessel_fleet,
+    )
+
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Spec Ship")
+    war = export_war_to_vessel_fleet(
+        pd.DataFrame(
+            {"RIG_NAME": ["Other Rig"], "DATA_SOURCE_URL": ["https://www.bsee.gov"]}
+        )
+    )
+    ParquetStore(tmp_path / "raw/bsee_war").save(war, "war_fleet.parquet")
+    _write_hull_tables(tmp_path, ["Spec Ship"])
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 0
+
+    rows = ParquetStore(tmp_path / "curated").load("drilling_rigs.parquet")
+    names = sorted(row.get("RIG_NAME") or row["VESSEL_NAME"] for row in rows)
+    assert names == ["Other Rig", "Spec Ship"]
+    spec = next(row for row in rows if row["VESSEL_NAME"] == "Spec Ship")
+    assert spec["DATA_SOURCE"] == "contractor_spec_pdf"
+    assert spec["DRAFT_M"] == 6.1
+    assert spec["HULL_NAME"] == "Spec Ship"
+    assert spec["OWNER"] == "Owner Co"
+    assert spec["RIG_STATUS"] == "active_fleet"

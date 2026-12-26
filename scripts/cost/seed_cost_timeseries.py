@@ -62,6 +62,9 @@ from worldenergydata.cost.timeseries.dataset import (  # noqa: E402
     write_sanctioned_csv,
     write_timeseries_csv,
 )
+from worldenergydata.cost.timeseries.eia_well_costs import (  # noqa: E402
+    build_eia_well_cost_observations,
+)
 from worldenergydata.cost.timeseries.records import (  # noqa: E402
     RIG_DAY_RATES,
     SANCTIONED_PROJECTS,
@@ -84,11 +87,14 @@ def main() -> int:
         + list(VESSEL_DAY_RATES)
         + list(SURF_LUMPSUM_AWARDS)
         + list(UCCI_ANCHORS)
+        + build_eia_well_cost_observations()
     )
     print(f"research rows (hand-sourced, each with a quote): {len(research_rows)}")
 
     print("fetching reference series from FRED ...")
-    reference_rows = build_reference_observations(accessed_date=ACCESSED, start_year=1998)
+    reference_rows = build_reference_observations(
+        accessed_date=ACCESSED, start_year=1998
+    )
     print(f"reference rows (CPI/PPI/Brent/WTI): {len(reference_rows)}")
 
     n = write_timeseries_csv(research_rows + reference_rows, curated / TIMESERIES_CSV)
