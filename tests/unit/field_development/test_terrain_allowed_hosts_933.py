@@ -53,9 +53,7 @@ def test_fetch_dem_refuses_redirects(tmp_path: Path) -> None:
 def test_fetch_dem_redirect_response_is_an_error(tmp_path: Path, status_code) -> None:
     out = tmp_path / "dem.tif"
     with pytest.raises(TerrainFetchError, match="redirect"):
-        terrain.fetch_dem(
-            BBOX, out, size=(8, 8), session=tiff_session(status_code)
-        )
+        terrain.fetch_dem(BBOX, out, size=(8, 8), session=tiff_session(status_code))
     assert not out.exists()
 
 

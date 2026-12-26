@@ -164,9 +164,7 @@ def _checked_endpoint(source_id: str, entry: dict[str, Any], url: str) -> str:
     return url
 
 
-def _get_without_redirect(
-    http: Any, source_id: str, url: str, **kwargs: Any
-) -> Any:
+def _get_without_redirect(http: Any, source_id: str, url: str, **kwargs: Any) -> Any:
     """GET ``url`` with redirects off; a 3xx answer is an error, not data.
 
     A redirect target is not checked against ``allowed_hosts``, so it is
