@@ -85,7 +85,7 @@ No broad file moves, generated artifact deletion, package-source reshuffle, docs
 - `reports/hse/wrk012_hse_data_audit.md`
 - `reports/hse/wrk013_hse_mishap_analysis.md`
 - `reports/imo_gisis_analysis_report.py`
-- `reports/lower_tertiary/v30_repeatability_report.md`
+- `reports/lower_tertiary/v30_repeatability_report.md` (moved to a private repository, 2026-12-25)
 - `reports/lower_tertiary/wrk010_latest_data_report.md`
 - `reports/lower_tertiary_field_summary.html`
 - `reports/lower_tertiary_field_summary.md`

@@ -15,8 +15,15 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "data/modules/cost/curated/cost_map_contract_manifest.v1.json"
+
+# The manifest and the outputs it pins are kept in a private repository.
+pytestmark = pytest.mark.skipif(
+    not MANIFEST.is_file(), reason="cost-map manifest is kept in a private repository"
+)
 
 
 def _pins(node, found):

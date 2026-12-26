@@ -1,9 +1,9 @@
 """Generate per-field input files for all Lower Tertiary fields.
 
 Mirrors the aceengineercode `config/ong_field_development` pattern (field_nickname,
-boem_fields, well_type) and enriches with worldenergydata data: BSEE leases
-(lease_mapping_fdas.yml), dev_system / first_oil / status / validated economics
-(golden_baseline_v30.yml). Writes:
+boem_fields, well_type) and enriches with worldenergydata data: BSEE leases,
+dev_system, first_oil and status from the lower-tertiary inputs (kept in a
+private repository). Writes:
   config/ong_field_development/<Field>.yml      (per-field input, one per field)
   config/ong_field_development/fields_registry.yml  (canonical combined registry)
 """
@@ -74,9 +74,8 @@ base_by_id = baseline["projects"]
 
 producing = set(lease_map.get("producing_fields", []))
 
-registry = {"meta": {"source": "aceengineercode boem_fields + worldenergydata lease_mapping_fdas + golden_baseline_v30",
-                     "discount_rate_annual": 0.10, "price_basis": "EIA WTI historical deck",
-                     "validation": "field economics reproduce golden_baseline_v30.yml to ~0.001%"},
+registry = {"meta": {"source": "aceengineercode boem_fields + worldenergydata BSEE lease lists",
+                     "discount_rate_annual": 0.10, "price_basis": "EIA WTI historical deck"},
             "fields": {}}
 
 for fid, fdata in lease_map["fields"].items():
@@ -99,21 +98,11 @@ for fid, fdata in lease_map["fields"].items():
         "water_depth_ft": fdata.get("water_depth_ft"),
         "status": status,
         "first_oil": b.get("first_oil"),
-        "validated_economics": {
-            "total_oil_bbl": b.get("total_oil_bbl"),
-            "revenue_usd": b.get("revenue_usd"),
-            "capex_usd": (b.get("facilities_cost_usd", 0) + b.get("dnc_total_usd", 0)) or None,
-            "npv10_usd": b.get("npv_usd"),
-            "mirr_annual": b.get("mirr_annual"),
-            "producers": b.get("producers"),
-            "wellbores": b.get("wellbores"),
-        },
         "public_metadata": ENRICH.get(fid, {}),
     }
     registry["fields"][fid] = rec
 
     # per-field input file (clean, self-contained, worldenergydata-native)
-    e = rec["validated_economics"]
     per = {
         "field": {
             "nickname": name, "id": fid, "status": status,
@@ -129,28 +118,24 @@ for fid, fdata in lease_map["fields"].items():
             "economics": True, "discount_rate_annual": 0.10,
             "by": ["field", "block", "well"], "vintages": ["v30", "latest"],
         },
-        "validated_economics": e,              # from golden_baseline_v30.yml (~0.001% repro)
         "public_metadata": ENRICH.get(fid, {}),  # operator press releases + offshore trade press
         "provenance": {
             "boem_source": "aceengineercode/config/ong_field_development/" + ACE_REF[fid],
             "lease_source": "config/analysis/lower_tertiary/lease_mapping_fdas.yml",
-            "economics_source": "config/analysis/lower_tertiary/golden_baseline_v30.yml",
         },
     }
     fpath = OUT / f"{FILE_NAME[fid]}.yml"
     fpath.write_text("# Auto-generated field input — scripts/gen_field_inputs.py\n"
-                     "# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.\n"
+                     "# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases.\n"
                      + yaml.safe_dump(per, sort_keys=False, default_flow_style=False, width=100))
 
 (OUT / "fields_registry.yml").write_text(
     "# Auto-generated economics/inputs registry — see scripts/gen_field_inputs.py\n"
     "# Superseded for identity resolution by the canonical config/fields.yml\n"
     "# (worldenergydata.common.fields_registry, #755). Kept as the SOURCE of the\n"
-    "# structured bsee area_blocks/leases + validated economics per field.\n"
+    "# structured bsee area_blocks/leases per field.\n"
     + yaml.safe_dump(registry, sort_keys=False, default_flow_style=False, width=100))
 
 print(f"Wrote {len(registry['fields'])} per-field input files + fields_registry.yml to {OUT.relative_to(REPO)}")
 for fid, r in registry["fields"].items():
-    e = r["validated_economics"]
-    print(f"  {FILE_NAME[fid]+'.yml':22} boem={','.join(r['boem_fields']):24} status={r['status']:14} "
-          f"NPV={e['npv10_usd']/1e6 if e['npv10_usd'] else 0:9.1f}M")
+    print(f"  {FILE_NAME[fid]+'.yml':22} boem={','.join(r['boem_fields']):24} status={r['status']}")

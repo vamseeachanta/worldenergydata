@@ -130,8 +130,6 @@ temporary_exceptions:
       - reports/compliance/module_compliance_report.json
       - reports/cost/a1_evidence_pack.html
       - reports/cost/abex_comparison.md
-      - reports/cost/big_foot_cost_map.html
-      - reports/cost/big_foot_cost_map_reconciliation.csv
       - reports/cost/cost_basis_timeseries.html
       - reports/cost/cost_timeseries_presentation.html
       - reports/cost/inflation_verdicts.csv
@@ -379,7 +377,6 @@ temporary_exceptions:
       - reports/lower_tertiary/portfolio_economics.html
       - reports/lower_tertiary/shenandoah_npv_stackup.html
       - reports/lower_tertiary/stones_npv_stackup.html
-      - reports/lower_tertiary/v30_repeatability_report.md
       - reports/lower_tertiary/wo-april-2026-per-well-dc.md
       - reports/lower_tertiary/wo-april-2026-qaqc-hub.html
       - reports/lower_tertiary/wo-april-2026-validation.md

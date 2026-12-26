@@ -1,6 +1,7 @@
 """Load digest-bound historical D&C labels without rewriting the source.
 
-Schema and rule: docs/data-sources/bsee/analysis/rig_days/frozen_dc_provenance.md.
+Schema and rule: the provenance note frozen_dc_provenance.md, held with the
+source workbook in a private repository.
 This records an archived algorithm, not verified reproduction of a source run.
 """
 
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# Schema edition 1, documented in frozen_dc_provenance.md, "Metadata contract".
+# Schema edition 1, documented in the private provenance note, "Metadata contract".
 SCHEMA_VERSION = 1
 BASIS = "legacy_calendar_or_war_union_post_td_remarks"
 STATUS = "historical_coverage_unknown"

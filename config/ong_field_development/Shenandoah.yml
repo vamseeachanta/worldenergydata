@@ -1,5 +1,5 @@
 # Auto-generated field input — scripts/gen_field_inputs.py
-# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.
+# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases.
 field:
   nickname: Shenandoah
   id: shenandoah
@@ -26,16 +26,7 @@ analysis:
   vintages:
   - v30
   - latest
-validated_economics:
-  total_oil_bbl: 3784
-  revenue_usd: 270669.52
-  capex_usd: 3866500000
-  npv10_usd: -1166364362.66
-  mirr_annual: null
-  producers: 1
-  wellbores: 23
 public_metadata: {}
 provenance:
   boem_source: aceengineercode/config/ong_field_development/Shenandoah.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
-  economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml

@@ -3,8 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.cost import test_big_foot_cost_output_hardening as hardening
 from worldenergydata.private_data import resolve_input
+
+# The generator checks this module reuses are kept in a private repository.
+hardening = pytest.importorskip("tests.unit.cost.test_big_foot_cost_output_hardening")
 
 
 @pytest.fixture()

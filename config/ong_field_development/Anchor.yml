@@ -1,5 +1,5 @@
 # Auto-generated field input — scripts/gen_field_inputs.py
-# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases + validated economics.
+# BOEM blocks mirror aceengineercode config/ong_field_development; enriched with BSEE leases.
 field:
   nickname: Anchor
   id: anchor
@@ -26,14 +26,6 @@ analysis:
   vintages:
   - v30
   - latest
-validated_economics:
-  total_oil_bbl: 6912846
-  revenue_usd: 476309533.77
-  capex_usd: 4161200000
-  npv10_usd: -1732808337.14
-  mirr_annual: -0.17684
-  producers: 2
-  wellbores: 15
 public_metadata:
   operator: Chevron
   partners: Chevron 62.86/TotalEnergies 37.14
@@ -45,4 +37,3 @@ public_metadata:
 provenance:
   boem_source: aceengineercode/config/ong_field_development/CVX_Anchor.yml
   lease_source: config/analysis/lower_tertiary/lease_mapping_fdas.yml
-  economics_source: config/analysis/lower_tertiary/golden_baseline_v30.yml
