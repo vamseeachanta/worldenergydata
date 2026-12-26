@@ -39,14 +39,19 @@ Bulk data is not stored in git. BSEE analysis needs about 300 MB of local files 
 
 | Command | What it does |
 |---|---|
-| `make data-dry` | Lists the BSEE files a refresh would download |
-| `make data` | Downloads the BSEE data (about 8 minutes) |
+| `make data-dry` | Lists the BOEM/BSEE archives needed and the binaries to write |
+| `make data` | Fills missing, empty and Git LFS placeholder binaries |
 | `uv run worldenergydata bsee refresh` | Same refresh from the CLI |
-| `uv run scripts/refresh_bsee_ogor_recent.py` | Recent OGOR-A production; the full refresh uses a stale year map for OGOR-A |
+| `uv run worldenergydata bsee refresh --force --write-digests baseline.json` | Refreshes all registered archives, backs up existing data and saves SHA-256 digests |
+| `uv run worldenergydata bsee refresh --verify baseline.json` | Checks every registered binary offline and prints a JSON report |
+| `uv run scripts/refresh_bsee_ogor_recent.py` | Refreshes recent OGOR-A production only |
 
-A refresh skips binaries that already exist. `--force` replaces them and keeps a backup.
-The refresh checks that each file is present and has rows; it does not check values, completeness or freshness.
-See [docs/data/LOCAL_DATA_PATTERN.md](docs/data/LOCAL_DATA_PATTERN.md) and the [data freshness register](docs/data-freshness-register.md).
+Add `--dir war` to both baseline and verification commands to limit them to one directory.
+Use a new baseline file outside the cache and keep a trusted copy. Only newly written
+registered binaries get digests. Verification exits 1 if any selected binary differs,
+is missing or lacks a digest. A match establishes byte equality only.
+See the [cache audit guide](docs/data/bsee-registry-cache-audit.md),
+[local data setup](docs/data/LOCAL_DATA_PATTERN.md) and [data freshness register](docs/data-freshness-register.md).
 
 ## CLI
 

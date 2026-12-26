@@ -103,7 +103,10 @@ class FakeSession:
         self._response = response
         self.calls: list[tuple[str, dict]] = []
 
-    def get(self, url: str, params: dict, timeout: float) -> FakeResponse:
+    def get(
+        self, url: str, params: dict, timeout: float, allow_redirects: bool = True
+    ) -> FakeResponse:
+        assert allow_redirects is False
         self.calls.append((url, params))
         return self._response
 

@@ -150,3 +150,47 @@ def test_a_missing_first_or_last_entry_names_its_index(position):
         tax_deductions(capex, 0.5, 2)
     capex[position] = np.int32(7)
     assert tax_deductions(capex, 1.0, 1).tolist() == [float(x) for x in capex]
+
+
+@pytest.mark.parametrize(
+    "limit, response, name",
+    [
+        ([], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0], [], "response"),
+        ([1.0, 1.0, 1.0], [1.0, 0.5], "response"),
+        (np.ones(3, dtype=np.int32), [1.0], "response"),
+        (np.int32(1), [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0], 1.0, "response"),
+        ([1.0, 1.0, 1.0], [[1.0, 0.5, 0.25]], "response"),
+    ],
+)
+def test_decline_offset_programme_refuses_mismatched_lengths(limit, response, name):
+    # Short arrays used to be indexed past their end (IndexError).
+    with pytest.raises(ValueError, match=rf"^{name} must have "):
+        decline_offset_programme([0.5, 0.5, 0.5], 1.0, limit, response)
+
+
+@pytest.mark.parametrize("existing", [np.float64(0.5), [[0.5, 0.5, 0.5]]])
+def test_decline_offset_programme_refuses_existing_not_one_value_per_year(existing):
+    with pytest.raises(ValueError, match=r"^existing must be one value per year"):
+        decline_offset_programme(existing, 1.0, [1.0], [1.0])
+
+
+def test_decline_offset_programme_takes_a_response_longer_than_the_years():
+    # On the edge: response exactly n long, and one longer, give the same wells.
+    exact = decline_offset_programme([0.5, 0.5, 0.5], 1.0, [9, 9, 9], [1, 0.5, 0.25])
+    longer = decline_offset_programme(
+        [0.5, 0.5, 0.5], 1.0, [9, 9, 9], [1, 0.5, 0.25, 0.1]
+    )
+    np.testing.assert_allclose(exact, longer)
+
+
+def test_a_masked_year_is_refused_not_taken_as_its_stored_value():
+    capex = np.ma.array([1.0, 2.0, 3.0], mask=[False, True, False])
+    with pytest.raises(ValueError, match=r"^capex\[1\] is masked \(missing\)$"):
+        tax_deductions(capex, 0.5, 2)
+    # An unmasked masked array is still taken.
+    plain = np.ma.array([1.0, 2.0, 3.0], mask=False)
+    np.testing.assert_allclose(tax_deductions(plain, 1.0, 2), [1.0, 2.0, 3.0])

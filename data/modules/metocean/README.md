@@ -1,43 +1,59 @@
 # Metocean reference data and external licensed tables
 
-The module documents structures for external licensed tables.
-The repository attributes these tables to API RP 2MET-derived workbooks.
-Their tabulated values are not distributed with the repository.
+The eight CSVs are external. [table_sources.json](table_sources.json) records
+their citations and the evidence for each maintainer decision under #1262.
+Each `source_record` in the schema and metadata points to one sidecar entry.
 
 ## Source audit
 
-[table_sources.json](table_sources.json) records a source audit for every table
-listed below. Each schema and metadata entry links to its record using a JSON
-Pointer in `source_record`. The sidecar preserves the repository's attribution
-to API RP 2MET-derived workbooks and pins its evidence to the original README
-revision. This attribution does not establish the source edition or the exact
-publication table or clause for any individual extraction.
+The [original inventory](https://github.com/vamseeachanta/worldenergydata/tree/6737bc76d365a4945993bfae96649676b29e855f/data/modules/metocean)
+attributes the CSVs to API RP 2MET-derived workbooks. On 25 December 2026 the
+historical CSVs at that revision were checked against publication tables.
+The sidecar pins each extraction to its path and revision. Its `retrieved_on`
+date refers to this review.
 
-### Where the tables come from
+### Citations pending maintainer confirmation
 
-Two of the source workbooks were found, last changed on 14 and 15 August 2014. On 19 December
-2026 their rows were compared with two texts: the final draft of ISO 19901-1
-(ISO/FDIS 19901-1:2005) and the May 2010 ballot draft of the first edition of API RP 2MET,
-which adopts it. Table numbers and values are the same in both.
+The following references are to [ISO 19901-1:2005, first edition](https://www.iso.org/standard/34586.html),
+Annex C. The last column counts workbook rows from the earlier comparison.
 
-| Table | Source | Rows that match |
+| CSV | Publication tables | Workbook rows matched |
 | --- | --- | --- |
-| `marine_growth_terminal_thickness.csv` | ISO 19901-1:2005, Table C.1 | 3 of 3 |
-| `metocean_regional_extremes.csv` | ISO 19901-1:2005, Tables C.5 to C.11 and C.13 to C.16 | 79 of 79 |
-| `metocean_temperature_ranges.csv` | ISO 19901-1:2005, Table C.12 | 6 of 7 |
-| `metocean_hs_tp_occurrence.csv` | ISO 19901-1:2005, Tables C.18 and C.19 | 17 of 17 |
-| `api_rp2met_*.csv` (4 tables) | Not identified; a likely table is recorded for each | Not compared |
+| `marine_growth_terminal_thickness.csv` | C.1 | 3 of 3 |
+| `metocean_regional_extremes.csv` | C.5 to C.11, C.13 to C.16, C.30 and C.31 | 79 of 79 |
+| `metocean_temperature_ranges.csv` | C.12 | 6 of 7 |
+| `metocean_hs_tp_occurrence.csv` | C.18, C.19 and C.25 | 17 of 17 |
 
-- **Copying error:** the workbook gives 19 °C as the upper sea-floor temperature at Haltenbank.
-  The table gives 9 °C. Correct any copy made from the workbook.
-- **North-west Atlantic:** the schema of `metocean_regional_extremes.csv` lists this region, but
-  the workbooks do not hold it. Its source is not known.
-- **Four US tables:** their layout matches Tables C.22 to C.24, C.38 and C.39 of the 2010 ballot
-  draft, but the extraction was not found, so no value was checked. The published first edition
-  (November 2014) could not be read for this comparison, and its table numbers may differ.
+On 19 December 2026 two August 2014 workbooks were compared with ISO/FDIS
+19901-1:2005 and the May 2010 API RP 2MET ballot draft. The workbooks predate
+the [first API edition](https://www.api.org/~/media/files/publications/whats%20new/2met_e1%20pa.pdf).
+The historical CSVs add evidence beyond that comparison.
 
-All eight records stay `NOT_EVALUATED` until a maintainer decision under issue #1262 confirms
-them. The comparison was with the final draft, not the printed ISO standard.
+- The regional CSV includes nine rows each for Newfoundland (C.30) and
+  Nova Scotia (C.31). Both sets match across all five return periods.
+- The occurrence CSV includes Nigeria (C.18), Angola (C.19) and the deep-water
+  Gulf of Mexico (C.25). The Gulf percentages match in sequence, but one
+  height band has its bounds reversed. The 20 row totals are aggregates
+  and must be excluded when summing individual cells.
+- The temperature CSV retains the workbook copying error at Haltenbank.
+  The upper sea-floor temperature is 19 °C in the extraction and 9 °C in C.12.
+
+### Unidentified sources for maintainer decision
+
+These four CSVs lack evidence of the exact API edition and table used for
+extraction. The sidecar separates draft candidates from comparison references.
+Keep the original citation fields for edition and locator empty until confirmed.
+
+| CSV | Comparison evidence | Decision needed |
+| --- | --- | --- |
+| `api_rp2met_gom_extremes_by_region.csv` | [API Bulletin 2INT-MET, May 2007](https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf), Tables 4.5.3-1A and 4.5.4-1A, partial match | Identify all regional and seasonal tables and check the identical eastern and western groups. |
+| `api_rp2met_hurricane_gom_extremes.csv` | [BSEE workshop, January 2014](https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-structures-ferrel-zwerneman.pdf), Table C.23 | Confirm the western Gulf attribution and check the current rows that repeat wave values. |
+| `api_rp2met_us_zone_100yr_waves.csv` | [API RP 2MET, second edition][api2], Table J.1 | Check the zone 17 storm tide range and the zone 20 basis. |
+| `api_rp2met_us_zone_100yr_winds.csv` | [API RP 2MET, second edition][api2], Table J.2 | Both wind speeds match for all 15 zones. Confirm the extraction edition or accept this citation. |
+
+[api2]: https://www.dinmedia.de/en/technical-rule/api-rp-2met/336082211
+
+All eight records remain `NOT_EVALUATED` pending maintainer review.
 
 ### Reproduce the audit (worked example)
 
@@ -115,18 +131,3 @@ requires the metocean source checkout to establish the repository boundary;
 installed copies without that boundary fail plainly. Paths inside the
 repository, including symlinks into it, are refused. Columns must match the
 schema exactly, including order; returned cells remain strings.
-
-Citation for each external table: API RP 2MET, Derivation of Metocean Design and Operating Conditions; edition and table titles: to be completed from the licensed copy
-
-The following descriptions are repository section titles, not verified titles
-of tables in the publication.
-
-- `api_rp2met_hurricane_gom_extremes.csv` — not distributed; Hurricane extremes by return period.
-- `api_rp2met_us_zone_100yr_waves.csv` — not distributed; Extreme waves, currents and storm tide by offshore zone.
-- `api_rp2met_gom_extremes_by_region.csv` — not distributed; GoM hurricane extremes by sub-region and return period (long-form).
-- `api_rp2met_us_zone_100yr_winds.csv` — not distributed; 100-year extreme 10m/60-min wind speeds by US offshore zone (wind companion to the US-zone waves table).
-
-- `marine_growth_terminal_thickness.csv` — not distributed; Terminal marine-growth thickness by depth band.
-- `metocean_regional_extremes.csv` — not distributed; Regional metocean extremes by parameter and return period.
-- `metocean_hs_tp_occurrence.csv` — not distributed; Joint wave-height and peak-period occurrence.
-- `metocean_temperature_ranges.csv` — not distributed; Air and sea temperature ranges by area.
