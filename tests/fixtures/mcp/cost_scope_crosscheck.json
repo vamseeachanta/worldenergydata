@@ -16,9 +16,9 @@
       "sanctioned_register": {
         "files": {
           "data/modules/cost/staging/africa-middle-east-2016-2026.csv": "f9a772b0c492d41e889d9acdc7effde525a99e603aa98c0cf3ce114a58aa5ce6",
-          "data/modules/cost/staging/americas-2016-2026.csv": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4",
+          "data/modules/cost/staging/americas-2016-2026.csv": "f48cd9cfec59338a727ad9935cf6a92948f771740f162675ad95034afa7ee7b5",
           "data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv": "0e66d03576a5045ea0e786d55ea5c1d8656a76c93e52c58d5d9e82d1136aae59",
-          "data/modules/cost/staging/europe-2016-2026.csv": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+          "data/modules/cost/staging/europe-2016-2026.csv": "2e108acc2ea7e055a295a31cbacc686cea4015e1ca1754776d10b288e656a879"
         },
         "status": "loaded"
       },
@@ -2614,7 +2614,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/americas-2016-2026.csv",
               "path": "data/modules/cost/staging/americas-2016-2026.csv",
-              "sha256": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4"
+              "sha256": "f48cd9cfec59338a727ad9935cf6a92948f771740f162675ad95034afa7ee7b5"
             },
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv",
@@ -2624,7 +2624,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/europe-2016-2026.csv",
               "path": "data/modules/cost/staging/europe-2016-2026.csv",
-              "sha256": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+              "sha256": "2e108acc2ea7e055a295a31cbacc686cea4015e1ca1754776d10b288e656a879"
             }
           ],
           "licence": null,
