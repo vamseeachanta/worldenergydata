@@ -103,6 +103,11 @@ class LandmanDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
+        if not isinstance(legal_description, str):  # NaN, None, bools, numbers, dates
+            return (
+                False,
+                f"Legal description must be text, not {type(legal_description).__name__}",
+            )
         if not legal_description:
             return False, "Legal description is empty"
 
@@ -155,6 +160,8 @@ class LandmanDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
+        if not isinstance(owner_name, str):  # NaN, None, bools, numbers, dates
+            return False, f"Owner name must be text, not {type(owner_name).__name__}"
         if not owner_name:
             return False, "Owner name is empty"
 
@@ -187,6 +194,8 @@ class LandmanDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
+        if not isinstance(state_code, str):  # NaN, None, bools, numbers, dates
+            return False, f"State code must be text, not {type(state_code).__name__}"
         if not state_code:
             return False, "State code is empty"
 
@@ -216,6 +225,8 @@ class LandmanDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
+        if not isinstance(county_name, str):  # NaN, None, bools, numbers, dates
+            return False, f"County name must be text, not {type(county_name).__name__}"
         if not county_name:
             return False, "County name is empty"
 
@@ -319,6 +330,11 @@ class LandmanDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
+        if not isinstance(document_number, str):  # NaN, None, bools, numbers, dates
+            return (
+                False,
+                f"Document number must be text, not {type(document_number).__name__}",
+            )
         if not document_number:
             return False, "Document number is empty"
 

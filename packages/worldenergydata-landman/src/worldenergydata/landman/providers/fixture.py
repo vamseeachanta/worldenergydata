@@ -63,6 +63,10 @@ class FixtureProvider:
         if leases is not None and not isinstance(leases, list):
             raise ValueError("Fixture leases must be a list")
         self.operations = ("ownership",) if leases is None else ("ownership", "leases")
+        self.search_keys = {
+            "ownership": ("state", "county", "owner_name", "legal_description"),
+            "leases": ("state", "county", "owner_name", "lessee", "legal_description"),
+        }
         self._leases = [self._lease(self._checked_lease(row)) for row in leases or []]
 
     def _checked(self, row: Any) -> Dict[str, Any]:
@@ -112,6 +116,20 @@ class FixtureProvider:
             raise ValueError(f"Bad fixture lease {row['lease_id']}: {errors}")
         return row
 
+    def _known_keys(self, criteria: Any, kind: str) -> None:
+        """Refuse a non-dict or a key this search would ignore (#2830).
+
+        A key whose value is None is not given, so it is not refused.
+        """
+        if not isinstance(criteria, dict):
+            raise ValueError("Search criteria must be a dict")
+        given = {key for key, value in criteria.items() if value is not None}
+        unknown = sorted(given - set(self.search_keys[kind]), key=str)
+        if unknown:
+            raise ValueError(
+                f"Search {kind} does not take {', '.join(map(repr, unknown))}"
+            )
+
     def _criterion(self, criteria: Dict[str, Any], key: str, required: bool):
         value = criteria.get(key)
         if value is None and not required:
@@ -137,10 +155,9 @@ class FixtureProvider:
 
         state and county are required text; owner_name (contained in the owner)
         and legal_description (equal ignoring case and spacing) are optional
-        text; None means not given.
+        text; None means not given. Any other key is refused.
         """
-        if not isinstance(criteria, dict):
-            raise ValueError("Search criteria must be a dict")
+        self._known_keys(criteria, "ownership")
         state = self._criterion(criteria, "state", True)
         county = _county_key(self._criterion(criteria, "county", True))
         owner = self._criterion(criteria, "owner_name", False)
@@ -162,11 +179,11 @@ class FixtureProvider:
         state and county are required text; owner_name (contained in the
         lessor), lessee (contained in the lessee) and legal_description (equal
         ignoring case and spacing) are optional text; None means not given.
+        Any other key is refused.
         """
         if "leases" not in self.operations:
             return self.__getattr__("search_leases")(criteria)
-        if not isinstance(criteria, dict):
-            raise ValueError("Search criteria must be a dict")
+        self._known_keys(criteria, "leases")
         state = self._criterion(criteria, "state", True)
         county = _county_key(self._criterion(criteria, "county", True))
         lessor = self._criterion(criteria, "owner_name", False)
