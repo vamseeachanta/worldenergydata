@@ -236,6 +236,30 @@ SPAN_PAD_PX = 12
 SPAN_GAP_PX = 8
 
 
+def _place_rows(boxes: list[tuple[float, float]], gap: float) -> list[int]:
+    """Greedy rows for labels given as (centre px, half-width px), in order.
+
+    Each label takes the lowest row whose labels it clears by ``gap``.
+    """
+    rows: list[list[tuple[float, float]]] = []
+    out = []
+    for centre, half in boxes:
+        for r, labels in enumerate(rows):
+            if all(abs(centre - c) >= half + h + gap for c, h in labels):
+                break
+        else:
+            r = len(rows)
+            rows.append([])
+        rows[r].append((centre, half))
+        out.append(r)
+    return out
+
+
+def _track_px(year: float, start: float, end: float) -> float:
+    """Pixel position of ``year`` on the narrowest track (template ``pos``)."""
+    return (3 + ((year - start) / (end - start)) * 94) / 100 * TL_MIN_PX
+
+
 def _assign_span_rows(spans: list[dict], start: float, end: float) -> list[dict]:
     """Give each span a ``row`` (0 = on the axis, 1+ = below the year ticks).
 
@@ -243,21 +267,45 @@ def _assign_span_rows(spans: list[dict], start: float, end: float) -> list[dict]
     accepted (finite floats), so no further domain check is made here. Greedy:
     each label, left to right, takes the lowest row whose labels it clears.
     """
-    rows: list[list[tuple[float, float]]] = []
-    placed = []
-    for s in spans:
-        mid = 3 + (((s["from"] + s["to"]) / 2 - start) / (end - start)) * 94
-        centre = mid / 100 * TL_MIN_PX
-        half = (len(s["txt"]) * SPAN_CHAR_PX + SPAN_PAD_PX) / 2
-        for r, labels in enumerate(rows):
-            if all(abs(centre - c) >= half + h + SPAN_GAP_PX for c, h in labels):
-                break
-        else:
-            r = len(rows)
-            rows.append([])
-        rows[r].append((centre, half))
-        placed.append({**s, "row": r})
-    return placed
+    boxes = [
+        (
+            _track_px((s["from"] + s["to"]) / 2, start, end),
+            (len(s["txt"]) * SPAN_CHAR_PX + SPAN_PAD_PX) / 2,
+        )
+        for s in spans
+    ]
+    rows = _place_rows(boxes, SPAN_GAP_PX)
+    return [{**s, "row": r} for s, r in zip(spans, rows)]
+
+
+# Gate flags (second read, round 3): each flag is a 128px box centred on its
+# gate, title in 12px bold sans over the date in 11px monospace, so close gates
+# overprint when a long axis packs them together. Flags get rows the same way
+# as span labels, at the 760px track; row 1+ is raised FLAG_LIFT_PX per row on
+# a longer stem. Title width ~0.6em per character (12px bold sans; measured
+# about 5.9px in Edge on Windows and 7.0px in Chromium on Linux), date width
+# 0.62em of 11px; a title wider than the box wraps, so the box caps the width.
+FLAG_BOX_PX = 128
+FLAG_CHAR_PX = 7.2
+FLAG_DT_CHAR_PX = 6.9
+FLAG_GAP_PX = 8
+
+
+def _assign_flag_rows(gates: list[dict], start: float, end: float) -> list[dict]:
+    """Give each gate flag a ``row`` (0 = just above the axis, 1+ = raised).
+
+    Gates are placed left to right by year (ties keep their order); the
+    returned list keeps the input order. Inputs are the gates ``facts_to_field``
+    builds, whose years ``_year`` has already accepted.
+    """
+    order = sorted(range(len(gates)), key=lambda i: gates[i]["year"])
+    boxes = []
+    for i in order:
+        g = gates[i]
+        width = max(len(g["lab"]) * FLAG_CHAR_PX, len(g["dt"]) * FLAG_DT_CHAR_PX)
+        boxes.append((_track_px(g["year"], start, end), min(width, FLAG_BOX_PX) / 2))
+    rows = dict(zip(order, _place_rows(boxes, FLAG_GAP_PX)))
+    return [{**g, "row": rows[i]} for i, g in enumerate(gates)]
 
 
 def facts_to_field(
@@ -390,6 +438,7 @@ def facts_to_field(
         )
 
     spans = _assign_span_rows(spans, start, end)
+    gates = _assign_flag_rows(gates, start, end)
 
     metrics = []
     if f.get("water_depth_ft") is not None:

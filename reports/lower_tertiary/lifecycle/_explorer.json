@@ -76,42 +76,48 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2006",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2010.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2010",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 1
         },
         {
           "year": 2015.0,
           "phase": "execute",
           "lab": "Tendon incident",
           "dt": "2015",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 0
         },
         {
           "year": 2018.875,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Nov 2018",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         },
         {
           "year": 2053.0,
           "phase": "abandon",
           "lab": "Projected COP",
           "dt": "2053",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 0
         }
       ],
       "spans": [
@@ -558,28 +564,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2014",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2019.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2019",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2024.625,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Aug 2024",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 1
         }
       ],
       "spans": [
@@ -1118,21 +1128,24 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2002",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2012.125,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Feb 2012",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [],
@@ -1597,28 +1610,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2003",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2010.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2010",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2014.9583333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Dec 2014",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
@@ -3205,35 +3222,40 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2007",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2013.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2013",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2008.0,
           "phase": "execute",
           "lab": "Lease-extension dispute",
           "dt": "2008",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 1
         },
         {
           "year": 2016.2083333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Mar 2016",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
@@ -3608,21 +3630,24 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2006",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2024.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2024",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.0,
           "phase": "execute",
           "lab": "BOEM rejected Kaskida De…",
           "dt": "2025",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 1
         }
       ],
       "spans": [
@@ -3990,21 +4015,24 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2012",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2023.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2023",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 1
         },
         {
           "year": 2022.0,
           "phase": "execute",
           "lab": "TotalEnergies withdrew f…",
           "dt": "2022",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 0
         }
       ],
       "spans": [
@@ -4467,28 +4495,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2009",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2021.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2021",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.5416666666667,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Jul 2025",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 2
         }
       ],
       "spans": [
@@ -5205,28 +5237,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2005",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2013.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2013",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2016.7083333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Sep 2016",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
@@ -5571,14 +5607,16 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2009",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2025",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         }
       ],
       "spans": [

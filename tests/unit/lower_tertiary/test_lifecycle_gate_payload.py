@@ -31,6 +31,7 @@ DISCOVERY = {
     "lab": "Discovery",
     "dt": "2020",
     "kind": "primary",
+    "row": 0,
 }
 FID = {
     "year": 2022,
@@ -38,6 +39,7 @@ FID = {
     "lab": "FID / Sanction",
     "dt": "2022",
     "kind": "primary",
+    "row": 0,
 }
 FIRST_OIL = {
     "year": 2025,
@@ -45,6 +47,7 @@ FIRST_OIL = {
     "lab": "First oil",
     "dt": "2025",
     "kind": "now",
+    "row": 0,
 }
 DISCOVERY_TO_FID = {
     "from": 2020,
@@ -132,6 +135,12 @@ def test_gate_spans_match_hand_dates(builder, facts, date_format):
     # 19-character labels need (19 x 6.2 + 12) + 8 = 137.8 px, so the second
     # drops to row 1. (Month form shifts both by the same 13/24 yr.)
     expected_spans[1]["row"] = 1
+    # Flags on the same axis: 2020, 2022 and 2025 sit at 18.67 %, 24.93 % and
+    # 34.33 % = 141.9, 189.5 and 260.9 px. "Discovery" (9 x 7.2 = 64.8 px) and
+    # "FID / Sanction" (14 x 7.2 = 100.8 px) need 32.4 + 50.4 + 8 = 90.8 px but
+    # are 47.6 apart, so FID rises to row 1; "First oil" is 119.1 px from
+    # Discovery (72.8 needed) and stays on row 0.
+    expected_gates[1]["row"] = 1
     if date_format == "year-month":
         # Independent midpoint arithmetic, with twelve months per year.
         for gate, date in zip(expected_gates, ["2020-07", "2022-07", "Jul 2025"]):
@@ -153,8 +162,18 @@ def test_gate_spans_match_hand_dates(builder, facts, date_format):
         (("discovery_year",), [DISCOVERY], []),
         (("fid_year",), [FID], []),
         (("first_oil",), [FIRST_OIL], []),
-        (("discovery_year", "fid_year"), [DISCOVERY, FID], [DISCOVERY_TO_FID]),
-        (("fid_year", "first_oil"), [FID, FIRST_OIL], [FID_TO_FIRST_OIL]),
+        # Axis 2015-2035: 2020 and 2022 sit 71.4 px apart, 90.8 needed.
+        (
+            ("discovery_year", "fid_year"),
+            [DISCOVERY, {**FID, "row": 1}],
+            [DISCOVERY_TO_FID],
+        ),
+        # Axis 2020-2045: 2022 and 2025 sit 85.7 px apart, 90.8 needed.
+        (
+            ("fid_year", "first_oil"),
+            [FID, {**FIRST_OIL, "row": 1}],
+            [FID_TO_FIRST_OIL],
+        ),
         (("discovery_year", "first_oil"), [DISCOVERY, FIRST_OIL], []),
     ],
 )
@@ -223,6 +242,7 @@ COP_GATE = {
     "lab": "Projected COP",
     "dt": "2038",
     "kind": "sec",
+    "row": 0,
 }
 
 
@@ -376,3 +396,91 @@ def test_published_span_labels_in_one_row_never_overlap(builder):
                     continue
                 (ca, ha), (cb, hb) = (_label_box(builder, field, s) for s in (a, b))
                 assert abs(ca - cb) >= ha + hb + builder.SPAN_GAP_PX, record["id"]
+
+
+def _flag_box(builder, field, gate):
+    """Pixel centre and half-width of a gate flag on the narrowest track."""
+    start, end = field["axis"]["start"], field["axis"]["end"]
+    mid = 3 + ((gate["year"] - start) / (end - start)) * 94
+    width = max(
+        len(gate["lab"]) * builder.FLAG_CHAR_PX,
+        len(gate["dt"]) * builder.FLAG_DT_CHAR_PX,
+    )
+    return mid / 100 * builder.TL_MIN_PX, min(width, builder.FLAG_BOX_PX) / 2
+
+
+def test_big_foot_flag_titles_do_not_overprint(builder, facts):
+    """Second read, round 3: on axis 2000-2055 the first four flag titles ran
+    together at 760 px. Gates 2006, 2010, 2015, 2018.875, 2026.5 (reference)
+    and 2053 sit at 100.7, 152.7, 217.6, 268.0, 367.0 and 711.2 px.
+    Discovery-FID: 52.0 apart, 32.4 + 50.4 + 8 = 90.8 needed -> FID row 1.
+    Tendon incident (15 x 7.2 = 108 px) is 116.9 from Discovery, 94.4 needed
+    -> row 0. First oil is 50.3 from Tendon (94.4 needed) but 115.3 from FID
+    (90.8 needed) -> row 1. Reference year is 149.4 from Tendon, 112.4 needed
+    -> row 0; COP is far from all -> row 0.
+    """
+    published = json.loads(
+        (PROJECT_ROOT / "reports/lower_tertiary/lifecycle/_facts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    big_foot = next(f for f in published if f["id"] == "big_foot")
+    facts["gates"] = deepcopy(big_foot["gates"])
+    facts["status"] = "producing"  # adds the reference-year flag, as published
+    field = builder.facts_to_field(facts)
+    assert [(g["lab"], g["row"]) for g in field["gates"]] == [
+        ("Discovery", 0),
+        ("FID / Sanction", 1),
+        ("Tendon incident", 0),
+        ("First oil", 1),
+        ("Reference year", 0),
+        ("Projected COP", 0),
+    ]
+
+
+def test_published_flag_titles_in_one_row_never_overlap(builder):
+    """Every published record: flags sharing a row clear each other."""
+    published = json.loads(
+        (PROJECT_ROOT / "reports/lower_tertiary/lifecycle/_facts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    for record in published:
+        rec = {**record, "id": "synthetic"}
+        field = builder.facts_to_field(rec)
+        gates = field["gates"]
+        for i, a in enumerate(gates):
+            for b in gates[i + 1 :]:
+                if a["row"] != b["row"]:
+                    continue
+                (ca, ha), (cb, hb) = (_flag_box(builder, field, g) for g in (a, b))
+                assert abs(ca - cb) >= ha + hb + builder.FLAG_GAP_PX, record["id"]
+
+
+def _gate(year, lab="Gate", dt="2020"):
+    return {"year": year, "lab": lab, "dt": dt}
+
+
+@pytest.mark.parametrize(
+    "gates, rows",
+    [
+        ([], []),
+        ([_gate(2020)], [0]),
+        # Three on one year stack; first, middle and last all placed.
+        ([_gate(2020), _gate(2020), _gate(2020)], [0, 1, 2]),
+        # Out of year order: placement is by year, output keeps input order.
+        ([_gate(2030), _gate(2020), _gate(2020.1)], [0, 0, 1]),
+        # NumPy integer year (int32) is placed like an int.
+        ([_gate(np.int32(2020)), _gate(2040)], [0, 0]),
+        # A title wider than the 128 px box wraps, so the box caps the width:
+        # 64 + 64 + 8 = 136 px needed. On a 2000-2050 axis a year is
+        # 0.94 x 760 / 50 = 14.288 px: 10 years = 142.9 px, 9 years = 128.6.
+        ([_gate(2020, "x" * 40), _gate(2030, "y" * 40)], [0, 0]),
+        ([_gate(2020, "x" * 40), _gate(2029, "y" * 40)], [0, 1]),
+    ],
+)
+def test_flag_rows_edge_cases(builder, gates, rows):
+    before = deepcopy(gates)
+    placed = builder._assign_flag_rows(gates, 2000, 2050)
+    assert [g["row"] for g in placed] == rows
+    assert gates == before

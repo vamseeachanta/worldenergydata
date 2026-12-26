@@ -110,7 +110,7 @@
   .scrollx { overflow-x: auto; padding-bottom: 4px; }
 
   /* ---- Calendar timeline ---- */
-  .tl { position: relative; min-width: 760px; height: 132px; margin-top: 6px; }
+  .tl { position: relative; min-width: 760px; height: 132px; margin-top: 6px; isolation: isolate; }
   .tl-axis { position: absolute; left: 0; right: 0; top: 92px; height: 2px;
     background: linear-gradient(90deg, var(--future), var(--done) 55%, var(--accent)); }
   .tl-year { position: absolute; top: 100px; transform: translateX(-50%);
@@ -120,14 +120,17 @@
     height:7px; background: var(--line); }
   .tl-gate { position: absolute; top: 92px; transform: translate(-50%,-50%);
     width: 13px; height: 13px; border-radius: 50%; background: var(--primary-gate);
-    border: 2.5px solid var(--panel); box-shadow: 0 0 0 1px var(--primary-gate); z-index: 2; }
+    border: 2.5px solid var(--panel); box-shadow: 0 0 0 1px var(--primary-gate); z-index: 9; }
   .tl-gate.sec { background: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
   .tl-gate.now { background: var(--accent); box-shadow: 0 0 0 1px var(--accent),
     0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
   /* Flag foot 88px from the track top (= bottom:44px at the 132px height), so a
      taller track for dropped span labels does not push the flags onto the axis. */
   .tl-flag { position: absolute; bottom: calc(100% - 88px); transform: translateX(-50%);
-    text-align: center; width: 128px; }
+    text-align: center; width: 128px; z-index: 8; }
+  /* Title and date carry the panel colour, so a raised neighbour's stem passes
+     behind them; lower rows stack above higher ones (z-index 8 - row). */
+  .tl-flag .lab, .tl-flag .dt { width: fit-content; margin: 0 auto; background: var(--panel); }
   .tl-flag .lab { font-size: 12px; font-weight: 700; line-height: 1.15; }
   .tl-flag .dt { font-family: var(--mono); font-size: 11px; color: var(--accent-ink);
     font-variant-numeric: tabular-nums; }
@@ -474,21 +477,24 @@ const FIELD = {
       "phase": "explore",
       "lab": "Discovery",
       "dt": "2012",
-      "kind": "primary"
+      "kind": "primary",
+      "row": 0
     },
     {
       "year": 2023.0,
       "phase": "define",
       "lab": "FID / Sanction",
       "dt": "2023",
-      "kind": "primary"
+      "kind": "primary",
+      "row": 1
     },
     {
       "year": 2022.0,
       "phase": "execute",
       "lab": "TotalEnergies withdrew f…",
       "dt": "2022",
-      "kind": "sec"
+      "kind": "sec",
+      "row": 0
     }
   ],
   "spans": [
@@ -1036,6 +1042,13 @@ $("f-metrics").innerHTML = FIELD.metrics.map(m =>
    its neighbour) drops below the year ticks, 14px per row; the track grows. */
 { const r = Math.max(0, ...FIELD.spans.map(s => s.row || 0));
   if (r) $("f-timeline").style.height = `${136 + 14 * r}px`; }
+/* a gate flag in row 1+ (set by the builder so close gates' titles cannot
+   overprint) is raised 44px per row on a longer stem; 44px clears a two-line
+   title. Row 1 fits in the track; each further row adds 44px of top margin. */
+const flagUp = g => g.row ? ` margin-bottom:${44 * g.row}px; z-index:${8 - g.row}` : "";
+const flagStem = g => g.row ? ` style="bottom:${-14 - 44 * g.row}px; height:${14 + 44 * g.row}px"` : "";
+{ const r = Math.max(0, ...FIELD.gates.map(g => g.row || 0));
+  if (r > 1) $("f-timeline").style.marginTop = `${6 + 44 * (r - 1)}px`; }
 $("f-timeline").innerHTML =
   `<div class="tl-axis"></div>` +
   FIELD.axis.ticks.map(y => `<div class="tl-year" style="left:${pos(y)}%">${y}</div>`).join("") +
@@ -1047,11 +1060,11 @@ $("f-timeline").innerHTML =
   FIELD.gates.map(g => {
     if (g.kind === "nowmark") {
       return `<div class="tl-gate now" style="left:${pos(g.year)}%"></div>
-        <div class="tl-flag" style="left:${pos(g.year)}%"><div class="lab">${g.lab}</div><div class="dt">${g.dt}</div><div class="stem"></div></div>`;
+        <div class="tl-flag" style="left:${pos(g.year)}%;${flagUp(g)}"><div class="lab">${g.lab}</div><div class="dt">${g.dt}</div><div class="stem"${flagStem(g)}></div></div>`;
     }
     const cls = g.kind === "sec" ? "sec" : (g.kind === "now" ? "now" : "");
     return `<div class="tl-gate ${cls}" style="left:${pos(g.year)}%"></div>
-      <div class="tl-flag" style="left:${pos(g.year)}%"><div class="lab">${g.lab}</div><div class="dt">${g.dt}</div><div class="stem"></div></div>`;
+      <div class="tl-flag" style="left:${pos(g.year)}%;${flagUp(g)}"><div class="lab">${g.lab}</div><div class="dt">${g.dt}</div><div class="stem"${flagStem(g)}></div></div>`;
   }).join("");
 
 /* spine */
