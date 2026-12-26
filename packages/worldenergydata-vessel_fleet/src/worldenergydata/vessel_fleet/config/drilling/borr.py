@@ -10,14 +10,15 @@ CONFIG = ContractorConfig(
     vessel_category="drilling_rig",
     vessel_type="drilling_rig",
     owner="Borr Drilling Limited",
-    table_selector="table.fleet-list",
+    # Validated 25 Dec 2026: the page serves one server-rendered MUI table
+    # (33 jackups) with upper-case headers; the builder column has no
+    # schema field, so it is not mapped.
+    table_selector="table.MuiTable-root",
     field_mapping={
-        "Rig Name": "VESSEL_NAME",
-        "Name": "VESSEL_NAME",
-        "Design": "RIG_DESIGN",
-        "Water Depth": "WATER_DEPTH_RATING_FT",
-        "Year Built": "YEAR_BUILT",
-        "Drilling Depth": "DRILLING_DEPTH_RATING_FT",
+        "RIG NAME": "VESSEL_NAME",
+        "DESIGN": "RIG_DESIGN",
+        "WATER DEPTH": "WATER_DEPTH_RATING_FT",
+        "YEAR BUILT": "YEAR_BUILT",
     },
     rate_limit=0.5,
 )

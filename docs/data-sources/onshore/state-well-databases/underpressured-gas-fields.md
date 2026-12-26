@@ -25,7 +25,7 @@ are empty.
 | 1 | 2026-11-16 | Define the configured-gate summary verdict to distinguish screening from engineering qualification. |
 | 2 | 2026-12-24 | Record the multi-state expansion decision for each surveyed state. |
 | 3 | 2026-12-24 | Add the gas-well / oil-well class and the field gas-well share to give the ranking its gas character. |
-| 4 | 2026-12-24 | Re-run the screen on the unchanged curated inputs with the current code, publish gas-well counts per field and correct the Greenwood share of hydrostatic. |
+| 4 | 2026-12-24 | Re-run the screen on the unchanged curated inputs with the code of that day, publish gas-well counts per field and correct the Greenwood share of hydrostatic. |
 
 Table 1. Changes to the report definition.
 
@@ -68,17 +68,21 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
    items (11)(B) and (18): one barrel or more of oil per 100,000 cubic feet
    of gas is an oil well; a higher gas-oil ratio is a gas well. The test
    rates `gas_mcf_per_day` and `oil_bbl_per_day` decide it (Oklahoma
-   carries both). Kansas is tagged `gas_well` from the config because the
+   carries both), compared exactly in decimal as gas Mcf against 100 times
+   the oil barrels, so a test on the limit (230 Mcf with 2.3 bbl) is an
+   oil well. Kansas is tagged `gas_well` from the config because the
    KCC gas proration program tests gas wells (inference; the file has no oil
    rate). Rates that are not finite, non-negative real numbers, missing rate
    columns, and tests with neither gas nor oil give `NOT_EVALUATED`. The
    field ranking adds `fluid_evaluated_wells` and `gas_well_share` (gas
    wells over evaluated wells; null when none is evaluated), and
-   `screen_summary.json` adds `fluid_class_counts`. The Texas gas-well
-   limit is a regulatory class, not a fluid-phase test: a gas-condensate
-   well with a ratio at or below 100,000 scf/bbl counts as `oil_well`, so
-   `gas_well` is the conservative reading of gas character. The field
-   table below shows them as gas wells over evaluated wells.
+   `screen_summary.json` adds `fluid_class_counts`. Item (11)(C) of the
+   rule excludes from "crude petroleum oil" liquid that is not in the liquid
+   phase in the reservoir (condensate), but this screen cannot tell the two
+   apart: it counts the total reported liquid rate, so a gas-condensate
+   well at or below 100,000 scf/bbl counts as `oil_well`, and `gas_well`
+   is the conservative reading of gas character. The field table below
+   shows them as gas wells over evaluated wells.
 7. **Participation gate**: Texas and Oklahoma must be loaded and screened.
    Colorado is loaded and warning-tracked, but is not gate-required until a
    real pressure-bearing source is available.
@@ -136,8 +140,8 @@ positive values. Median estimated-BHP gradient is **0.0394 psi/ft**, with
 **697 near-vacuum** shut-in wellhead-pressure wells. Validation gate:
 **PASSED**. Texas and Oklahoma participation gates: **PASSED**.
 
-The curated input files are those of 2026-07-03; this run applies the
-current code to them. The 2026-07-03 report figures for Oklahoma fields and
+The curated input files are those of 2026-07-03; this run applied the
+code of 2026-12-24 to them. The 2026-07-03 report figures for Oklahoma fields and
 the tier counts differ from this run; the cause was not traced (Kansas
 figures are unchanged).
 
@@ -145,6 +149,17 @@ Fluid class of the screened wells: **13,314 gas wells** (all 10,103 Kansas
 wells by the config tag, 3,211 Oklahoma), **16,358 oil wells** (all
 Oklahoma) and **428 NOT_EVALUATED** (403 Oklahoma, all 25 Texas, which carry
 no test rates).
+
+These fluid-class figures, and the gas-well column of Table 2, were computed
+before [#2780](https://github.com/vamseeachanta/worldenergydata/pull/2780),
+which compares gas against the limit exactly in decimal instead of in
+floating point. The change can move only a test that lies exactly on
+100,000 scf/bbl (gas Mcf equal to 100 times oil barrels), and it moves it
+from gas well to oil well. On rates with two decimal places it moved 5,090
+of 99,999 exact ties from gas to oil, none from oil to gas, and none of
+200,000 pairs off the limit. The gas-well counts above are therefore an
+upper bound until the screen is re-run; the tier and gradient figures do
+not depend on the fluid class.
 
 Tier counts:
 

@@ -36,6 +36,55 @@ def test_boundary_follows_100000_scf_per_bbl():
     ]
 
 
+def test_decimal_rates_exactly_on_the_limit_are_oil_wells():
+    # 16 TAC 3.79(18): one barrel or more per 100,000 scf is an oil well.
+    # 2.3 bbl * 100 = 230 Mcf; 0.009 * 100 = 0.9; 0.29 * 100 = 29 -> all on
+    # the limit, so oil. In binary, 100000 * 2.3 = 229999.99999999997.
+    assert _classes([230.0, 0.9, 29.0], [2.3, 0.009, 0.29]) == [FLUID_OIL] * 3
+    # One decimal step above: 230.1 > 230, 0.901 > 0.9, 29.01 > 29 -> gas.
+    assert _classes([230.1, 0.901, 29.01], [2.3, 0.009, 0.29]) == [FLUID_GAS] * 3
+
+
+@pytest.mark.parametrize("scale", [10, 100, 1000])
+def test_every_exact_ratio_pair_is_an_oil_well(scale):
+    # Oil k/scale bbl with gas k*100/scale Mcf, k = 1..9999: always the limit.
+    k = np.arange(1, 10_000)
+    frame = pd.DataFrame(
+        {"gas_mcf_per_day": k * 100 / scale, "oil_bbl_per_day": k / scale}
+    )
+    classes = classify_fluid(frame)["fluid_class"]
+    assert classes.eq(FLUID_OIL).all(), frame[classes.ne(FLUID_OIL)].head()
+
+
+def test_float32_and_masked_columns_use_their_own_decimal_form():
+    frame = pd.DataFrame(
+        {
+            "gas_mcf_per_day": np.array([230.0, 230.1], dtype=np.float32),
+            "oil_bbl_per_day": np.array([2.3, 2.3], dtype=np.float32),
+        }
+    )
+    assert list(classify_fluid(frame)["fluid_class"]) == [FLUID_OIL, FLUID_GAS]
+    masked = pd.DataFrame(
+        {
+            "gas_mcf_per_day": pd.array([230, None, 231], dtype="Int64"),
+            "oil_bbl_per_day": pd.array([2.3, 2.3, 2.3], dtype="Float64"),
+        }
+    )
+    assert list(classify_fluid(masked)["fluid_class"]) == [
+        FLUID_OIL,
+        FLUID_NOT_EVALUATED,
+        FLUID_GAS,
+    ]
+
+
+def test_large_python_integer_rates_compare_exactly():
+    # 10**300 Mcf with 10**298 bbl is exactly 100 Mcf/bbl -> oil; +1 -> gas.
+    assert _classes([10**300, 10**300 + 1], [10**298, 10**298]) == [
+        FLUID_OIL,
+        FLUID_GAS,
+    ]
+
+
 def test_numpy_integer_rates_are_accepted():
     frame = pd.DataFrame(
         {
@@ -66,9 +115,13 @@ def test_numpy_integer_rates_are_accepted():
         pd.Timedelta(days=1),
         np.timedelta64(5, "ns"),
         np.timedelta64(5),
-        np.timedelta64(5, "D"),
+        np.timedelta64(1, "D"),
+        np.timedelta64(5, "s"),
         np.datetime64("2020-01-01"),
-        pytest.param(10**400, id="10**400"),
+        np.complex128(1 + 0j),
+        np.ma.masked,
+        pytest.param(10**400, id="int-10**400"),
+        np.float64(np.nan),
     ],
 )
 def test_non_rate_values_are_not_evaluated(bad):
@@ -169,3 +222,61 @@ def test_summary_counts_fluid_classes_when_present():
         wells, pd.DataFrame(), {"passed": True}, {"passed": True}, {}
     )
     assert summary["fluid_class_counts"] == {FLUID_GAS: 2, FLUID_NOT_EVALUATED: 1}
+
+
+def test_fully_missing_and_nan_rate_columns_are_not_evaluated():
+    frame = pd.DataFrame(
+        {"gas_mcf_per_day": [np.nan, np.nan], "oil_bbl_per_day": [np.nan, 1.0]}
+    )
+    assert list(classify_fluid(frame)["fluid_class"]) == [FLUID_NOT_EVALUATED] * 2
+    only_gas = classify_fluid(pd.DataFrame({"gas_mcf_per_day": [230.0]}))
+    assert list(only_gas["fluid_class"]) == [FLUID_NOT_EVALUATED]
+    empty = classify_fluid(pd.DataFrame({"gas_mcf_per_day": [], "oil_bbl_per_day": []}))
+    assert list(empty["fluid_class"]) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        1,
+        np.int64(1),
+        1.5,
+        1 + 2j,
+        np.ma.masked,
+        np.timedelta64(1, "D"),
+        np.datetime64("2020-01-01"),
+        dt.timedelta(days=1),
+        dt.datetime(2020, 1, 1),
+        "GAS_WELL",
+        "gas_well ",
+        "",
+        "NOT_EVALUATED",
+    ],
+)
+def test_invalid_source_fluid_class_is_refused(bad):
+    frame = pd.DataFrame(
+        {
+            "source_fluid_class": pd.Series([bad, None], dtype=object),
+            "gas_mcf_per_day": [1.0, 1.0],
+            "oil_bbl_per_day": [5.0, 5.0],
+        }
+    )
+    with pytest.raises(ValueError, match="source_fluid_class"):
+        classify_fluid(frame)
+
+
+def test_null_source_fluid_class_lets_rates_decide():
+    frame = pd.DataFrame(
+        {
+            "source_fluid_class": pd.Series([np.nan, pd.NA, None], dtype=object),
+            "gas_mcf_per_day": [230.0, 230.1, 1.0],
+            "oil_bbl_per_day": [2.3, 2.3, 5.0],
+        }
+    )
+    assert list(classify_fluid(frame)["fluid_class"]) == [
+        FLUID_OIL,
+        FLUID_GAS,
+        FLUID_OIL,
+    ]

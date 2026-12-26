@@ -10,6 +10,8 @@ contract. Section 15 adds count-token and integer-allocation resource budgets
 for #1859 and retains row diagnostics when integer string conversion is refused.
 Section 16 defines calendar-date and text-label rules and the limits of summary
 row identity for #1863. Section 17 records the distribution check and decision for #1338.
+Section 18 indexes every package test file for #1336 and states the limits
+of the three section 4 regression examples.
 Sections 1–10 remain historical evidence at the code revision below;
 source qualification remains unestablished.
 
@@ -27,14 +29,15 @@ source qualification remains unestablished.
 | 10 | 2026-12-18 | Defined calendar dates, text labels and retained summary rows so a date format or label type is never inferred (#1863). |
 | 11 | 2026-12-21 | Verified which documents ship in the wheel and source archive (#1338). |
 | 12 | 2026-12-22 | Rebuilt both archives, recorded that the implementation map also ships, and added build-free checks of the shipping rule (#1338). |
+| 13 | 2026-12-25 | Indexed all package test files with a check that keeps the index equal to the files, and stated the limits of the three regression examples (#1336). |
 
 | Header | Value |
 | --- | --- |
 | Module | baker_hughes |
 | Repository | worldenergydata |
 | Path | packages/worldenergydata-baker_hughes/src/worldenergydata/baker_hughes |
-| Pack revision | 12 |
-| Pack date | 2026-12-22 |
+| Pack revision | 13 |
+| Pack date | 2026-12-25 |
 | Code revision (historical sections 1–10) | b1394197a66f95d78615425b4e1ad4ff78bd9de2 |
 | Analysis family | EC; data pipeline; AQG r0 Python calculations gate set |
 | Quality role | Calculations quality manager; deputy: to be appointed |
@@ -198,7 +201,7 @@ downloads fail but the platform export succeeds.
 | Map coverage | Section 9 records the separate loader, report and fleet paths in local map revision 1. | #1337 |
 | Distribution boundary | Closed 2026-12-22: the pack and its implementation map ship in the wheel and source archive by decision; no module names them or locates files from its own directory, and importing the package opens neither. Section 17 gives the archive inventory and tests. [packages/worldenergydata-baker_hughes/pyproject.toml:L55-L56] | #1338 |
 | Documentation discovery | Read the member README and all three package Python files; module-naming documentation found in 6 repository discovery documents, including 1 discovery file with identifying names; individual identifying paths are withheld | #1336 |
-| Testing coverage | Read all 15 test definitions across the loader tests and smoke tests; 3 regression cases are listed in section 4. [tests/test_baker_hughes_loader.py:L13-L135] [tests/unit/baker_hughes/test_smoke.py:L8-L14] | #1336 |
+| Testing coverage | Read all 15 test definitions across the loader tests and smoke tests; 3 regression cases are listed in section 4. [tests/test_baker_hughes_loader.py:L13-L135] [tests/unit/baker_hughes/test_smoke.py:L8-L14] Section 18 now indexes every package test file and the limits of those 3 cases. | #1336 |
 | Governance | Deputy role and QA evidence indexing still require maintainer action; draft references are filed | #1336 |
 
 Documentation discovery readback:
@@ -635,3 +638,41 @@ reach files shipped inside it. `test_importing_every_module_opens_no_pack_docume
 imports and reloads every module with `open` recorded and fails if any path
 under `docs/` is opened. If either fails, the documents have become runtime
 data and this decision must be revisited.
+
+## 18. Test evidence index (#1336)
+
+This index covers the loader test file and every `test_*.py` file in
+`tests/unit/baker_hughes/`: 116 test definitions in 13 files. A parametrised
+test counts once. Tests of other modules that import this package are outside
+the index. Every input below is a repository fixture or a workbook built in
+the test. None of them is an independently derived source value, so this index
+does not qualify the source workbook. `test_evidence_index.py` fails when a
+file is added or removed, or a count changes, without updating this table.
+
+| Test file | Test definitions | What it detects |
+| --- | --- | --- |
+| `tests/test_baker_hughes_loader.py` | 13 | Loader output columns, types, filters and report keys on the two fixtures |
+| `tests/unit/baker_hughes/test_analysis.py` | 15 | Date totals, trailing means and refused windows, counts and dates |
+| `tests/unit/baker_hughes/test_count_resource_budget.py` | 9 | Count-token and integer-allocation budgets (#1859) |
+| `tests/unit/baker_hughes/test_dimension_contract.py` | 7 | Missing and absent report dimensions (#1335) |
+| `tests/unit/baker_hughes/test_evidence_index.py` | 2 | This index against the test files |
+| `tests/unit/baker_hughes/test_implementation_map.py` | 1 | The implementation map against the code (#1337) |
+| `tests/unit/baker_hughes/test_interpretation_contract.py` | 10 | Calendar dates, text labels and retained rows (#1863) |
+| `tests/unit/baker_hughes/test_numeric_contract.py` | 21 | Count rejection, depth values and declared units (#1334) |
+| `tests/unit/baker_hughes/test_packaging.py` | 4 | Documents shipped in the wheel and source archive (#1338) |
+| `tests/unit/baker_hughes/test_report.py` | 5 | Date completeness in the report (#1335) |
+| `tests/unit/baker_hughes/test_schema_contract.py` | 22 | Workbook schema drift and unmatched filters (#1335) |
+| `tests/unit/baker_hughes/test_smoke.py` | 2 | Package import and public loader names |
+| `tests/unit/baker_hughes/test_workbook_evidence.py` | 5 | Workbook byte fingerprint with qualification `NOT_EVALUATED` |
+
+Limits of the three section 4 regression examples:
+
+| Example | What it shows | What it does not show |
+| --- | --- | --- |
+| `tests/test_baker_hughes_loader.py::TestPivotTableLoader::test_pivot_filters_by_country` | The pivot fixture's 8 rows include 1 Canada row, so the country filter keeps 7, all United States | The 7 comes from the fixture, not an independent count. The test does not check which rows are kept or any count value |
+| `tests/test_baker_hughes_loader.py::TestSummaryLoader::test_summary_row_count` | 6 states times 3 dates melt to 18 rows | The test checks the shape only. It does not check that each state and date pair appears once, or any count value |
+| `tests/test_baker_hughes_loader.py::TestIngestionReport::test_generate_report_from_pivot` | The report names its source, has the date range, basin and state keys, and its `record_count` equals the frame's length | `record_count` is compared with the same frame, so it cannot find a loader error. The values under each key are not checked |
+
+The source workbook revision, its units, independently derived counts, the
+deputy quality role and the route for signed QA records still wait on the
+maintainer under #1336.

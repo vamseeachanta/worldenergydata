@@ -268,3 +268,20 @@ def test_non_frame_is_refused():
 def test_report_field_table_uses_the_rendered_header():
     text = REPORT.read_text(encoding="utf-8")
     assert RANKING_TABLE_HEADER in text
+
+
+def test_one_row_ranking_renders():
+    # The reviewer's repro after #2780: rates came back as a Decimal list.
+    lines = ranking_table_markdown(_ranking().head(1)).splitlines()
+    assert lines[2] == "| WOODFORD | 3,705 | 0.1312 | 0.022–0.370 | 5 | 1,173 / 3,700 |"
+    assert len(lines) == 3
+
+
+def test_non_default_index_keeps_rows_aligned():
+    # A tail slice or a filtered ranking keeps its labels; the value series
+    # must carry the same labels or the null-share check misaligns.
+    frame = _ranking().set_axis([7, 3])
+    lines = ranking_table_markdown(frame).splitlines()
+    assert lines[2].endswith("| 5 | 1,173 / 3,700 |")
+    assert lines[3].endswith("| 0 | n/a |")
+    assert ranking_table_markdown(frame.tail(1)).splitlines()[2].endswith("| n/a |")
