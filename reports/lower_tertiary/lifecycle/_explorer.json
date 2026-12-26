@@ -54,7 +54,7 @@
       ],
       "axis": {
         "start": 2000,
-        "end": 2040,
+        "end": 2055,
         "ticks": [
           2000,
           2005,
@@ -64,7 +64,10 @@
           2025,
           2030,
           2035,
-          2040
+          2040,
+          2045,
+          2050,
+          2055
         ]
       },
       "gates": [
@@ -73,52 +76,68 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2006",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2010.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2010",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 1
         },
         {
           "year": 2015.0,
           "phase": "execute",
           "lab": "Tendon incident",
           "dt": "2015",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 0
         },
         {
           "year": 2018.875,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Nov 2018",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
+        },
+        {
+          "year": 2053.0,
+          "phase": "abandon",
+          "lab": "Projected COP",
+          "dt": "2053",
+          "kind": "sec",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2006.0,
           "to": 2010.0,
-          "txt": "Discovery→FID ~4 yr"
+          "txt": "Discovery→FID ~4 yr",
+          "row": 0
         },
         {
           "from": 2010.0,
           "to": 2018.875,
-          "txt": "FID→first oil ~9 yr (incl. delay)"
+          "txt": "FID→first oil ~9 yr (incl. delay)",
+          "row": 1
         },
         {
           "from": 2018.875,
-          "to": 2038.0,
-          "txt": "Operating life ~19 yr proj."
+          "to": 2053.0,
+          "txt": "Operating life ~34 yr proj.",
+          "row": 0
         }
       ],
       "workingInterest": [
@@ -417,7 +436,7 @@
         "svg": null,
         "pending_issue": 962
       },
-      "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375)",
+      "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375) · Projected COP 2053 = first oil 2018 + Chevron's projected production life of 35 years",
       "norms": [
         {
           "delta_play_pct": -22.3,
@@ -545,40 +564,46 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2014",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2019.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2019",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2024.625,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Aug 2024",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 1
         }
       ],
       "spans": [
         {
           "from": 2014.0,
           "to": 2019.0,
-          "txt": "Discovery→FID ~5 yr"
+          "txt": "Discovery→FID ~5 yr",
+          "row": 0
         },
         {
           "from": 2019.0,
           "to": 2024.625,
-          "txt": "FID→first oil ~6 yr"
+          "txt": "FID→first oil ~6 yr",
+          "row": 1
         }
       ],
       "workingInterest": [],
@@ -1103,21 +1128,24 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2002",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2012.125,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Feb 2012",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [],
@@ -1582,40 +1610,46 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2003",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2010.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2010",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2014.9583333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Dec 2014",
-          "kind": "now"
+          "kind": "now",
+          "row": 0
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2003.0,
           "to": 2010.0,
-          "txt": "Discovery→FID ~7 yr"
+          "txt": "Discovery→FID ~7 yr",
+          "row": 0
         },
         {
           "from": 2010.0,
           "to": 2014.9583333333333,
-          "txt": "FID→first oil ~5 yr"
+          "txt": "FID→first oil ~5 yr",
+          "row": 1
         }
       ],
       "workingInterest": [],
@@ -3188,47 +3222,54 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2007",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2013.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2013",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2008.0,
           "phase": "execute",
           "lab": "Lease-extension dispute",
           "dt": "2008",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 1
         },
         {
           "year": 2016.2083333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Mar 2016",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2007.0,
           "to": 2013.0,
-          "txt": "Discovery→FID ~6 yr"
+          "txt": "Discovery→FID ~6 yr",
+          "row": 0
         },
         {
           "from": 2013.0,
           "to": 2016.2083333333333,
-          "txt": "FID→first oil ~3 yr (incl. delay)"
+          "txt": "FID→first oil ~3 yr (incl. delay)",
+          "row": 1
         }
       ],
       "workingInterest": [
@@ -3589,28 +3630,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2006",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2024.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2024",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.0,
           "phase": "execute",
           "lab": "BOEM rejected Kaskida De…",
           "dt": "2025",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 1
         }
       ],
       "spans": [
         {
           "from": 2006.0,
           "to": 2024.0,
-          "txt": "Discovery→FID ~18 yr"
+          "txt": "Discovery→FID ~18 yr",
+          "row": 0
         }
       ],
       "workingInterest": [
@@ -3970,28 +4015,32 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2012",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2023.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2023",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 1
         },
         {
           "year": 2022.0,
           "phase": "execute",
           "lab": "TotalEnergies withdrew f…",
           "dt": "2022",
-          "kind": "sec"
+          "kind": "sec",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2012.0,
           "to": 2023.0,
-          "txt": "Discovery→FID ~11 yr"
+          "txt": "Discovery→FID ~11 yr",
+          "row": 0
         }
       ],
       "workingInterest": [
@@ -4446,40 +4495,46 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2009",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2021.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2021",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.5416666666667,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Jul 2025",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 2
         }
       ],
       "spans": [
         {
           "from": 2009.0,
           "to": 2021.0,
-          "txt": "Discovery→FID ~12 yr"
+          "txt": "Discovery→FID ~12 yr",
+          "row": 0
         },
         {
           "from": 2021.0,
           "to": 2025.5416666666667,
-          "txt": "FID→first oil ~5 yr"
+          "txt": "FID→first oil ~5 yr",
+          "row": 0
         }
       ],
       "workingInterest": [
@@ -5182,40 +5237,46 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2005",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2013.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2013",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2016.7083333333333,
           "phase": "operate",
           "lab": "First oil",
           "dt": "Sep 2016",
-          "kind": "now"
+          "kind": "now",
+          "row": 1
         },
         {
           "year": 2026.5,
           "lab": "Reference year",
           "dt": "2026.5",
           "phase": "operate",
-          "kind": "nowmark"
+          "kind": "nowmark",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2005.0,
           "to": 2013.0,
-          "txt": "Discovery→FID ~8 yr"
+          "txt": "Discovery→FID ~8 yr",
+          "row": 0
         },
         {
           "from": 2013.0,
           "to": 2016.7083333333333,
-          "txt": "FID→first oil ~4 yr"
+          "txt": "FID→first oil ~4 yr",
+          "row": 1
         }
       ],
       "workingInterest": [
@@ -5546,21 +5607,24 @@
           "phase": "explore",
           "lab": "Discovery",
           "dt": "2009",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         },
         {
           "year": 2025.0,
           "phase": "define",
           "lab": "FID / Sanction",
           "dt": "2025",
-          "kind": "primary"
+          "kind": "primary",
+          "row": 0
         }
       ],
       "spans": [
         {
           "from": 2009.0,
           "to": 2025.0,
-          "txt": "Discovery→FID ~16 yr"
+          "txt": "Discovery→FID ~16 yr",
+          "row": 0
         }
       ],
       "workingInterest": [
