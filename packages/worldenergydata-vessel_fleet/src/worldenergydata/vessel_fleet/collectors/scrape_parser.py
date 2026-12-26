@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -36,14 +37,55 @@ def classify_rig_type_by_water_depth(water_depth_ft: float) -> str:
     return "semi_submersible"
 
 
+# Design-family keywords -> rig type. Water depth alone cannot tell a
+# 10,000 ft semisubmersible (DSS21, ExD Millennium, CS60E) from a drillship.
+# Checked in order; matched case-insensitively as substrings of the design.
+_DESIGN_RIG_TYPES: tuple[tuple[str, str], ...] = (
+    ("cj70", "jack_up"),
+    ("cj 70", "jack_up"),
+    ("cj50", "jack_up"),
+    ("dss", "semi_submersible"),
+    ("exd", "semi_submersible"),
+    ("cs60", "semi_submersible"),
+    ("victory", "semi_submersible"),
+    ("bingo", "semi_submersible"),
+    ("p10000", "drillship"),
+    ("samsung", "drillship"),
+    ("globetrotter", "drillship"),
+    ("ship shaped", "drillship"),
+)
+
+
+def classify_rig_type_by_design(design: str) -> Optional[str]:
+    """Return the rig type of a known design family, or None if unknown.
+
+    Accepts non-blank ``str`` only (NumPy ``str_`` included). Raises
+    TypeError for any other type (None, bool, numbers, NaN, bytes, masked
+    values) and ValueError for blank text.
+    """
+    if not isinstance(design, str):
+        raise TypeError(f"design must be text, got {type(design).__name__}")
+    text = design.strip().lower()
+    if not text:
+        raise ValueError("design is blank")
+    for keyword, rig_type in _DESIGN_RIG_TYPES:
+        if keyword in text:
+            return rig_type
+    return None
+
+
 def parse_water_depth_string(value: Optional[str]) -> Optional[float]:
     """Parse water depth strings like '12,000 ft' to float.
 
     Handles commas, 'ft', 'ft.' suffixes, and extra whitespace.
-    Returns None for non-numeric or empty inputs.
+    Accepts str (NumPy str_ included) or None. Returns None for None,
+    blank or non-numeric text, and for text that is not a finite depth of
+    zero or more ("nan", "inf", "-10 ft"). Raises TypeError for other types.
     """
     if value is None:
         return None
+    if not isinstance(value, str):
+        raise TypeError(f"water depth must be text, got {type(value).__name__}")
     s = value.strip()
     if not s:
         return None
@@ -54,9 +96,12 @@ def parse_water_depth_string(value: Optional[str]) -> Optional[float]:
     if not s:
         return None
     try:
-        return float(s)
+        depth = float(s)
     except ValueError:
         return None
+    if not math.isfinite(depth) or depth < 0:
+        return None
+    return depth
 
 
 # ---------------------------------------------------------------------------
@@ -153,9 +198,9 @@ def parse_noble_scrape(json_path: Path) -> list[dict[str, Any]]:
         wd_str = match.group("wd").strip()
         water_depth = parse_water_depth_string(wd_str)
 
-        # Classify rig type by water depth
-        rig_type = None
-        if water_depth is not None:
+        # Rig type from the design family; water depth only when unknown
+        rig_type = classify_rig_type_by_design(design) if design else None
+        if rig_type is None and water_depth is not None:
             rig_type = classify_rig_type_by_water_depth(water_depth)
 
         # Find matching PDF link

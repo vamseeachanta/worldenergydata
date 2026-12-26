@@ -106,7 +106,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 1. BSEEWebScraper (Download Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/scrapers/bsee_web.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`
 
 **Responsibilities**:
 - HTTP download with streaming (32KB chunks)
@@ -119,7 +119,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 2. MemoryProcessor (Extraction Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/processors/in_memory.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/in_memory.py`
 
 **Responsibilities**:
 - ZIP extraction without disk storage (`io.BytesIO`)
@@ -132,7 +132,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 3. OptimizedProcessor (Performance Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/processors/high_performance.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/high_performance.py`
 
 **Responsibilities**:
 - Chunked CSV processing (25k-100k rows per chunk)
@@ -146,7 +146,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 4. ConfigRouter (Mode Selection)
 
-**File**: `src/worldenergydata/modules/bsee/data/config/config_router.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/config/config_router.py`
 
 **Responsibilities**:
 - Mode detection via `cfg['meta']['mode']` flag
@@ -628,11 +628,11 @@ def fetch_data(self):
 ## References
 
 - **BSEE Data Portal**: https://www.data.bsee.gov/Main/RawData.aspx
-- **BaseImporter**: `src/worldenergydata/modules/hse/importers/base_importer.py`
-- **BSEEWebScraper**: `src/worldenergydata/modules/bsee/data/scrapers/bsee_web.py`
-- **MemoryProcessor**: `src/worldenergydata/modules/bsee/data/processors/in_memory.py`
-- **OptimizedProcessor**: `src/worldenergydata/modules/bsee/data/processors/high_performance.py`
-- **ConfigRouter**: `src/worldenergydata/modules/bsee/data/config/config_router.py`
+- **BaseImporter**: `packages/worldenergydata-bsee/src/worldenergydata/hse/importers/base_importer.py`
+- **BSEEWebScraper**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`
+- **MemoryProcessor**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/in_memory.py`
+- **OptimizedProcessor**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/high_performance.py`
+- **ConfigRouter**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/config/config_router.py`
 
 ---
 
