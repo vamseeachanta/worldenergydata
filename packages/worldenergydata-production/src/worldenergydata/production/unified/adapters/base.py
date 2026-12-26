@@ -85,8 +85,9 @@ def _whole_number(value: object) -> Optional[int]:
     """A year or month cell as a Python int, or ``None`` when it is not one.
 
     Missing markers, booleans, text, dates, durations, complex numbers,
-    infinities and fractions (beyond ``rel_tol=1e-9``) give ``None`` (refused by the caller). The checks
-    of ``_not_a_volume`` are reused; text is refused here as well.
+    infinities and fractions (beyond ``rel_tol=1e-9``) give ``None``, which
+    the caller refuses. The checks of ``_not_a_volume`` are reused; text is
+    refused here as well.
     """
     if isinstance(value, decimal.Decimal):
         # Before ``pd.isna``, which raises on a signalling NaN.
