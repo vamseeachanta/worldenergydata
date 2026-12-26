@@ -19,7 +19,7 @@ from worldenergydata.common.finance import (
     internal_rate_of_return,
     payback_point,
 )
-from worldenergydata.common.units import MCF_PER_BOE_REPORTING
+from worldenergydata.common.units import MCF_PER_BOE_REPORTING, GasUnits
 
 logger = logging.getLogger(__name__)
 
@@ -291,8 +291,8 @@ class NorwayNPVCalculator:
 
         # Gas revenue
         if "gas_production_bcf" in production_profile:
-            # Convert BCF to billion Sm3 (1 BCF ≈ 0.0283 billion Sm3)
-            gas_bsm3 = production_profile["gas_production_bcf"] * 0.0283
+            # 1 Bcf = 1e9 scf / 35.3147 scf per Sm3 = 0.0283168 billion Sm3
+            gas_bsm3 = production_profile["gas_production_bcf"] / GasUnits.SM3_TO_SCF
 
             # Calculate revenue in NOK then convert to USD
             gas_revenue_nok = gas_bsm3 * self.params.gas_price_nok_per_sm3 * 1e9
