@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from worldenergydata.common.units import GasUnits
 from worldenergydata.sodir.npv_norway import (
     CashFlowResult,
     NorwayNPVCalculator,
@@ -116,6 +117,24 @@ class TestNorwayNPVCalculator:
         revenue = self.calculator.calculate_revenue(profile)
         assert revenue["gas_revenue"].iloc[0] > 0
         assert revenue["oil_revenue"].iloc[0] == 0
+
+    def test_calculate_revenue_gas_uses_shared_sm3_factor(self):
+        """1 Bcf = 1e9 scf / 35.3147 scf per Sm3 = 0.0283168 billion Sm3.
+
+        50 Bcf -> 1.415841e9 Sm3 * 2.5 NOK / 10 NOK per USD = 353,960,249 USD.
+        The old factor 0.0283 gave 353,750,000 USD (0.059 % low).
+        """
+        profile = pd.DataFrame(
+            {
+                "gas_production_bcf": np.array([50, 0, 1], dtype=np.int32),
+            }
+        )
+        revenue = self.calculator.calculate_revenue(profile)
+        expected = 50e9 / GasUnits.SM3_TO_SCF * 2.5 / 10.0
+        assert expected == pytest.approx(353_960_249.0, abs=1.0)
+        assert revenue["gas_revenue"].iloc[0] == pytest.approx(expected, rel=1e-9)
+        assert revenue["gas_revenue"].iloc[1] == 0
+        assert revenue["gas_revenue"].iloc[-1] == pytest.approx(expected / 50, rel=1e-9)
 
     def test_calculate_revenue_both(self):
         profile = pd.DataFrame(
