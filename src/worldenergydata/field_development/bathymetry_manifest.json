@@ -281,6 +281,115 @@
       "variant": "ice-surface elevation",
       "distribution_note": "The issue's 4,267,373,073 bytes describes the earlier ZIP distribution.",
       "limitation": "Ice-surface elevation variant only. Not for navigation (file comment attribute). The file is fetched on demand under WORLDENERGYDATA_BATHYMETRY_ROOT and never committed; reuse requires verify_file against this digest."
+    },
+    {
+      "source_id": "gebco_type_identifier_grid",
+      "endpoint": "type_identifier_grid_netcdf",
+      "filename": "GEBCO_2024_TID.nc",
+      "source_url": "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/type_identifier_grid/netcdf/GEBCO_2024_TID.nc",
+      "size_bytes": 3733540422,
+      "head": {
+        "status": 200,
+        "size_bytes": 3733540422,
+        "content_type": "application/octet-stream",
+        "checked_at_utc": "2026-12-26T06:54:47+00:00",
+        "last_modified": "Fri, 07 Feb 2025 19:05:36 GMT",
+        "etag": "\"67a65980-de894e46\""
+      },
+      "license": "Public domain (GEBCO grid is placed in the public domain; attribution requested)",
+      "retrieval_date_utc": "2026-12-26T06:52:28+00:00",
+      "sha256": "2e8ffbb6bf4774149e4a973c4d92a094cf655838f371dd85a6eeb9a90257fcff",
+      "units": "1",
+      "source_version": "2024",
+      "readiness_status": "partial",
+      "rights_evidence": "file license global attribute: the GEBCO Grid is placed in the public domain and may be used free of charge",
+      "canonical_url": "https://www.gebco.net/data_and_products/gridded_bathymetry_data/",
+      "requested_url": "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/type_identifier_grid/netcdf/GEBCO_2024_TID.nc",
+      "final_url": "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/type_identifier_grid/netcdf/GEBCO_2024_TID.nc",
+      "final_host": "dap.ceda.ac.uk",
+      "allowed_hosts": [
+        "dap.ceda.ac.uk"
+      ],
+      "format": "netCDF, uncompressed, not an archive",
+      "convention_evidence": {
+        "status": "inspected",
+        "date_utc": "2026-12-26T06:55:00+00:00",
+        "variables": {
+          "lon": {
+            "dimensions": [
+              "lon"
+            ],
+            "shape": [
+              86400
+            ],
+            "dtype": "float64",
+            "units": "degrees_east"
+          },
+          "lat": {
+            "dimensions": [
+              "lat"
+            ],
+            "shape": [
+              43200
+            ],
+            "dtype": "float64",
+            "units": "degrees_north"
+          },
+          "tid": {
+            "dimensions": [
+              "lat",
+              "lon"
+            ],
+            "shape": [
+              43200,
+              86400
+            ],
+            "dtype": "int8",
+            "units": "1",
+            "flag_values": [
+              0,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              70,
+              71,
+              72
+            ]
+          }
+        },
+        "flag_meanings_word_count": 18,
+        "definitions_basis": "global comment attribute 'dataType IDentifier definitions'; flag_meanings holds 18 names for 19 flag_values ('iceberg_groundingpre-generated_grid'), so names are taken from the comment",
+        "global_attributes": {
+          "title": "The GEBCO_2024 Grid Type Identifier",
+          "Conventions": "CF-1.6, ACDD-1.3",
+          "date_created": "2024-07-04",
+          "identifier_product_doi": "DOI: 10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f",
+          "geospatial_bounds_crs": "WGS84"
+        },
+        "point_lon_lat": [
+          -92.0,
+          26.0
+        ],
+        "nearest_cell_lon_lat": [
+          -92.00208333333333,
+          25.99791666666667
+        ],
+        "point_value": 12
+      },
+      "variant": "type identifier grid",
+      "limitation": "A TID code is the type of source data behind a cell, not its contributor; it does not name the survey. Not for navigation. The file is fetched on demand under WORLDENERGYDATA_BATHYMETRY_ROOT and never committed; reuse requires verify_file against this digest."
     }
   ]
 }
