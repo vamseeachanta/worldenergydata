@@ -61,8 +61,9 @@ def test_refresh_dry_run_plans_war_and_borehole_without_pythonpath():
 
     environment = os.environ.copy()
     environment.pop("PYTHONPATH", None)
+    # Include both archives in the plan even if a developer has cached them.
     result = subprocess.run(
-        [sys.executable, str(SCRIPT_PATH), "--dry-run"],
+        [sys.executable, str(SCRIPT_PATH), "--dry-run", "--force"],
         cwd=REPO_ROOT,
         env=environment,
         capture_output=True,
