@@ -18,6 +18,8 @@ class BuckskinConfig:
     area_code: str = "KC"
     blocks: Tuple[int, ...] = (785, 828, 829, 830, 871, 872)
     geological_era: str = "Lower Tertiary / Wilcox"
+    # Unsourced round figure; no report reads it. Reports take water depth from
+    # the wellbore WATER_DEPTH column (#2512).
     water_depth_ft: int = 6_800
     host_facility: str = "Lucius Spar"
 

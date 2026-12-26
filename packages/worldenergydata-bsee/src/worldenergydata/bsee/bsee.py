@@ -58,6 +58,20 @@ class bsee:
         for index, group in enumerate(data.get("groups") or []):
             refuse_unknown_keys(group, _CSV_GROUP, f"bsee data.groups[{index}]")
         refuse_unknown_keys(cfg.get("analysis"), _CSV_ANALYSIS, "bsee analysis")
+        # The offline production analysis reads only the group production
+        # files. ``production_data: false`` left nothing to analyse and stopped
+        # with "TypeError: 'NoneType' object is not iterable" (#2506).
+        analysis = cfg.get("analysis") or {}
+        if (
+            analysis.get("flag")
+            and analysis.get("type") == "production"
+            and not data.get("production_data", False)
+        ):
+            raise ValueError(
+                "bsee data.production_data is false (or missing), but the csv "
+                "production analysis reads the group production files; set "
+                "data.production_data to true"
+            )
 
     def router(self, cfg):
         self._check_csv_keys(cfg)
