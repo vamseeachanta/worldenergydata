@@ -81,10 +81,11 @@ contract is wired structurally, not by string convention:
 
 ## Deliberately out of scope
 
-- **#49 KeyError `'Total Depth Date'`** lives in the analysis path
-  (`packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py:511`,
-  `get_api12_analysis`), not the refresh path reworked here. Left for
-  a dedicated rework of the directional-survey/well-path module.
+- **#49 KeyError `'Total Depth Date'`** was in the analysis path
+  (`packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py`),
+  not the refresh path reworked here. It was fixed by #1226 and #1366
+  (issue closed 18 Dec 2026): the date columns are read with `.get()`,
+  so a missing column gives an unknown date instead of a KeyError.
 - Writing *all* archive members (not just the primary table) to
   Parquet, and lease-area (`lab`) / serial-register datasets in the
   scheduler job — the catalog structure supports adding them as new
