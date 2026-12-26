@@ -132,6 +132,10 @@ def _normalize_cell(value: Any) -> str:
     return normalize_dev_system(value)
 
 
+SUBSEA15_MIN_DEPTH_FT = 500
+SUBSEA20_MIN_DEPTH_FT = 6000
+
+
 def classify_dev_system_by_depth(
     water_depth: Optional[float], complex_name: Optional[str] = None
 ) -> str:
@@ -161,9 +165,9 @@ def classify_dev_system_by_depth(
     if depth < 0:
         return "unknown"
 
-    if depth < 500:
+    if depth < SUBSEA15_MIN_DEPTH_FT:
         return "dry"
-    elif depth < 6000:
+    elif depth < SUBSEA20_MIN_DEPTH_FT:
         return "subsea15"
     else:
         return "subsea20"
@@ -212,7 +216,7 @@ class AssumptionsManager:
                 # Both sources retrieved 2026-11-15; links in ROYALTY-VERSIONS.md.
                 self.assumptions.loc[
                     self.assumptions["DEV_SYSTEM"] != "dry", "ROYALTY_RATE"
-                ] = 18.75 / 100
+                ] = (18.75 / 100)
         else:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)

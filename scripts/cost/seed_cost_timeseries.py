@@ -62,6 +62,9 @@ from worldenergydata.cost.timeseries.dataset import (  # noqa: E402
     write_sanctioned_csv,
     write_timeseries_csv,
 )
+from worldenergydata.cost.timeseries.eia_lease_operating_costs import (  # noqa: E402
+    build_eia_platform_opex_observations,
+)
 from worldenergydata.cost.timeseries.eia_well_costs import (  # noqa: E402
     build_eia_well_cost_observations,
 )
@@ -88,6 +91,7 @@ def main() -> int:
         + list(SURF_LUMPSUM_AWARDS)
         + list(UCCI_ANCHORS)
         + build_eia_well_cost_observations()
+        + build_eia_platform_opex_observations()
     )
     print(f"research rows (hand-sourced, each with a quote): {len(research_rows)}")
 

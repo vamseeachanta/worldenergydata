@@ -24,6 +24,7 @@ Issue:  https://github.com/vamseeachanta/worldenergydata/issues/715
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, Optional
@@ -33,10 +34,12 @@ from worldenergydata.field_development.enums import ConceptType, FluidType
 from worldenergydata.field_development.loader import load_concept
 from worldenergydata.field_development.models import FieldConcept
 
-from ..core.config import classify_dev_system_by_depth
-
-_M_TO_FT = 3.280839895
-
+from ..core.config import (
+    SUBSEA15_MIN_DEPTH_FT,
+    SUBSEA20_MIN_DEPTH_FT,
+    classify_dev_system_by_depth,
+)
+from .wells import METRES_PER_INTERNATIONAL_FOOT
 
 # --- reusable transforms (ported from subseaiq, generalized) ---------------
 
@@ -78,13 +81,18 @@ def fluid_from_reserve_type(v: Any) -> Optional[FluidType]:
 def dev_system_from_water_depth_m(water_depth_m: Any) -> str:
     """Water depth in METERS → FDAS dev-system vocab {dry,subsea15,subsea20,unknown}.
 
-    FieldConcept stores meters; the FDAS classifier thresholds are in FEET, so we
-    convert before classifying (the ft-vs-m mismatch the review pinned).
+    Treat converted depths within 1e-9 relative tolerance of a band edge
+    as lying on that edge, so rounding cannot put them in the shallower band.
     """
     m = number_from(water_depth_m)
     if m is None:
         return "unknown"
-    return classify_dev_system_by_depth(m * _M_TO_FT)
+    depth_ft = m / METRES_PER_INTERNATIONAL_FOOT
+    for edge_ft in (SUBSEA15_MIN_DEPTH_FT, SUBSEA20_MIN_DEPTH_FT):
+        if math.isclose(depth_ft, edge_ft, rel_tol=1e-9):
+            depth_ft = edge_ft
+            break
+    return classify_dev_system_by_depth(depth_ft)
 
 
 # Concept-reduction priority (mirrors subseaiq ``_CONCEPT_PRIORITY``): a
