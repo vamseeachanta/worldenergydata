@@ -12,10 +12,13 @@ below use other sheets of the same workbook (coststudy.xls, fetched 26 Dec
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from worldenergydata.cost.scope_check import _number
 from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
 from worldenergydata.cost.timeseries.eia_lease_operating_costs import (
     INDEX_YEARS,
@@ -114,10 +117,80 @@ def test_g1_component_lines_sum_to_the_summary_value(year):
     assert _value(12, 100, year) == sum(G1_LINES[year])
 
 
+def _mean_to_nearest_100(values: list[float]) -> int:
+    """Mean of whole-dollar values, half-up to the nearest 100 dollars.
+
+    Accepted input: a nonempty list or tuple of finite, nonnegative, whole
+    dollar amounts (``int`` or ``float``), checked by the cost package's
+    ``scope_check._number``; bool, NumPy bool and integer types (and so
+    ``np.timedelta64``), NaN, None, masked entries, complex, ``datetime``,
+    ``timedelta`` and text raise ``ValueError``.
+
+    Integer arithmetic: mean / 100 = total / (100 n), and half-up rounding
+    of total / (100 n) is (2 total + 100 n) // (200 n).
+    """
+    if not isinstance(values, (list, tuple)) or not values:
+        raise ValueError("values must be a nonempty list of dollar amounts")
+    total = sum(int(_number(v, "value", integer=True)) for v in values)
+    n = len(values)
+    return (2 * total + 100 * n) // (200 * n) * 100
+
+
 @pytest.mark.parametrize("year", sorted(AGGREGATE))
 def test_aggregate_average_is_the_mean_of_the_five_platforms(year):
-    mean = sum(_value(s, d, year) for s, d in PLATFORMS) / 5
-    assert abs(mean - AGGREGATE[year]) <= 100
+    values = [_value(s, d, year) for s, d in PLATFORMS]
+    assert _mean_to_nearest_100(values) == AGGREGATE[year]
+
+
+@pytest.mark.parametrize("year", sorted(AGGREGATE))
+@pytest.mark.parametrize("step", [-100, 100])
+def test_aggregate_check_rejects_a_one_step_discrepancy(year, step):
+    # Regression for the after-merge read of #2846: the old check passed a
+    # published aggregate that was off by one 100-dollar rounding step.
+    values = [_value(s, d, year) for s, d in PLATFORMS]
+    assert _mean_to_nearest_100(values) != AGGREGATE[year] + step
+
+
+def test_mean_to_nearest_100_rounds_half_up():
+    assert _mean_to_nearest_100([1511840.0] * 5) == 1511800
+    assert _mean_to_nearest_100([10155080.0] * 5) == 10155100
+    assert _mean_to_nearest_100([150.0]) == 200
+    assert _mean_to_nearest_100([149.0]) == 100
+    assert _mean_to_nearest_100([100.0, 200.0]) == 200  # mean 150 -> 200
+    assert _mean_to_nearest_100((np.float64(149.0),)) == 100
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.int64(1500),
+        np.timedelta64(1500),
+        float("nan"),
+        float("inf"),
+        None,
+        np.ma.masked,
+        1500 + 0j,
+        dt.datetime(2009, 1, 1),
+        dt.date(2009, 1, 1),
+        dt.timedelta(days=1),
+        "1500",
+        "1,500",
+        -100.0,
+        1500.5,
+    ],
+    ids=repr,
+)
+def test_mean_to_nearest_100_refuses_values_outside_its_domain(bad):
+    with pytest.raises(ValueError):
+        _mean_to_nearest_100([1500.0, bad])
+
+
+@pytest.mark.parametrize("bad", [[], (), None, 1500.0, "1500", np.array([1500.0])])
+def test_mean_to_nearest_100_refuses_a_missing_or_malformed_column(bad):
+    with pytest.raises(ValueError):
+        _mean_to_nearest_100(bad)
 
 
 def test_curated_csv_holds_the_rows():
