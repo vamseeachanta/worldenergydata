@@ -1,4 +1,6 @@
-"""Offline ownership and lease search over packaged synthetic records (#924).
+"""Offline ownership, lease and title search over packaged synthetic records.
+
+(#924)
 
 The records are synthetic examples, not county records or title conclusions.
 The provider runs only when asked for by name; "auto" never picks it.
@@ -12,7 +14,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..exceptions import ProviderError
-from ..models import InterestType, LeaseRecord, LeaseStatus, MineralOwnershipRecord
+from ..models import (
+    InterestType,
+    LeaseRecord,
+    LeaseStatus,
+    MineralOwnershipRecord,
+    RecordType,
+    TitleRecord,
+)
 from ..validators import LandmanDataValidator
 
 _TEXT = ("record_id", "state", "county", "legal_description", "owner_name")
@@ -28,6 +37,19 @@ _LEASE_FIELDS = _LEASE_TEXT + (
     "recorded_date",
     "notes",
 )
+_TITLE_TEXT = (
+    "document_id",
+    "state",
+    "county",
+    "legal_description",
+    "grantor",
+    "grantee",
+)
+_TITLE_OPTIONAL = ("instrument_number", "book", "page", "reservations", "notes")
+_TITLE_DATES = ("execution_date", "recorded_date")
+_TITLE_FIELDS = (
+    _TITLE_TEXT + _TITLE_OPTIONAL + _TITLE_DATES + ("record_type", "minerals_included")
+)
 
 
 def _county_key(county: str) -> str:
@@ -36,10 +58,10 @@ def _county_key(county: str) -> str:
 
 
 class FixtureProvider:
-    """Search ownership and leases in a fixture-only JSON file.
+    """Search ownership, leases and titles in a fixture-only JSON file.
 
-    Title and other operations refuse. A file without a "leases" list offers
-    ownership only.
+    Other operations refuse. A file offers leases only with a "leases" list
+    and title only with a "titles" list.
     """
 
     name = "fixture"
@@ -59,11 +81,14 @@ class FixtureProvider:
             self._records = [self._record(self._checked(row)) for row in rows]
         except TypeError as exc:  # a field the record model does not have
             raise ValueError(f"Bad fixture record: {exc}") from exc
-        leases = example.get("leases")
-        if leases is not None and not isinstance(leases, list):
-            raise ValueError("Fixture leases must be a list")
-        self.operations = ("ownership",) if leases is None else ("ownership", "leases")
+        leases, titles = example.get("leases"), example.get("titles")
+        for kind, rows in (("leases", leases), ("titles", titles)):
+            if rows is not None and not isinstance(rows, list):
+                raise ValueError(f"Fixture {kind} must be a list")
+        self.operations = ("ownership",) + ("leases",) * (leases is not None)
+        self.operations += ("title",) * (titles is not None)
         self._leases = [self._lease(self._checked_lease(row)) for row in leases or []]
+        self._titles = [self._title(row) for row in titles or []]
 
     def _checked(self, row: Any) -> Dict[str, Any]:
         if not isinstance(row, dict):
@@ -121,6 +146,9 @@ class FixtureProvider:
             "county": self.validator.validate_county_name,
             "owner_name": self.validator.validate_owner_name,
             "lessee": self.validator.validate_owner_name,
+            "grantor": self.validator.validate_owner_name,
+            "grantee": self.validator.validate_owner_name,
+            "document_number": self.validator.validate_document_number,
             "legal_description": self.validator.validate_legal_description,
         }
         ok, error = (
@@ -184,6 +212,75 @@ class FixtureProvider:
                 continue
             found.append(replace(lease, raw_data=dict(lease.raw_data)))
         return found
+
+    def search_title(self, criteria: Dict[str, Any]) -> List[TitleRecord]:
+        """Return deeds matching state and county, grantor, grantee, legal text
+        and document number.
+
+        state and county are required text; grantor and grantee (contained in
+        the name), legal_description (equal ignoring case and spacing) and
+        document_number (equal to document_id or instrument_number, ignoring
+        case) are optional text; None means not given.
+        """
+        if "title" not in self.operations:
+            return self.__getattr__("search_title")(criteria)
+        if not isinstance(criteria, dict):
+            raise ValueError("Search criteria must be a dict")
+        state = self._criterion(criteria, "state", True)
+        county = _county_key(self._criterion(criteria, "county", True))
+        grantor = self._criterion(criteria, "grantor", False)
+        grantee = self._criterion(criteria, "grantee", False)
+        legal = self._criterion(criteria, "legal_description", False)
+        number = self._criterion(criteria, "document_number", False)
+        found = []
+        for deed in self._titles:
+            numbers = (deed.document_id.upper(), (deed.instrument_number or "").upper())
+            if (deed.state.upper(), _county_key(deed.county)) != (state, county):
+                continue
+            if grantor and grantor not in deed.grantor.upper():
+                continue
+            if grantee and grantee not in deed.grantee.upper():
+                continue
+            if legal and legal != " ".join(deed.legal_description.upper().split()):
+                continue
+            if number and number not in numbers:
+                continue
+            found.append(replace(deed, raw_data=dict(deed.raw_data)))
+        return found
+
+    def _title(self, row: Any) -> TitleRecord:
+        """Accept a deed of text fields, a known record_type, a true/false
+        minerals_included and ISO dates from 1800 (null means no date), recorded
+        on or after execution; consideration (no currency basis), other
+        non-text values and unknown fields are refused."""
+        if not isinstance(row, dict) or set(row) - set(_TITLE_FIELDS):
+            raise ValueError(f"Bad fixture title fields: {row!r}")
+        for key in _TITLE_TEXT:
+            if not isinstance(row.get(key), str) or not row[key].strip():
+                raise ValueError(f"Fixture title needs text '{key}'")
+        fields = dict(row, provider=self.name, raw_data=dict(row))
+        try:
+            ok, error = self.validator.validate_county_name(row["county"])
+            if not ok:
+                raise ValueError(f"county: {error}")
+            for key in _TITLE_OPTIONAL:
+                if key in row and not isinstance(row[key], str):
+                    raise ValueError(f"{key} must be text")
+            if not isinstance(row.get("minerals_included", True), bool):
+                raise ValueError("minerals_included must be true or false")
+            fields["record_type"] = RecordType(row.get("record_type"))
+            for key in _TITLE_DATES:
+                if row.get(key) is not None:  # only null means no date
+                    fields[key] = date.fromisoformat(row[key])
+                    ok, error = self.validator.validate_date_range(row[key])
+                    if not ok or len(row[key]) != 10:
+                        raise ValueError(f"{key}: {error or 'not YYYY-MM-DD'}")
+            executed, recorded = (fields.get(key) for key in _TITLE_DATES)
+            if executed and recorded and recorded < executed:
+                raise ValueError("recorded_date is before execution_date")
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Bad fixture title {row['document_id']}: {exc}") from exc
+        return TitleRecord(**fields)
 
     def _lease(self, row: Dict[str, Any]) -> LeaseRecord:
         fields = dict(row, provider=self.name, raw_data=dict(row))

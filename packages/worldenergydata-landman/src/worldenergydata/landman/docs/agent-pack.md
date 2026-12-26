@@ -18,13 +18,14 @@ qualification remain open.
 | 6 | 2026-12-24 | Labelled `county_reference` reference-only and `blm`, `state_gis` configured-only in `providers` and `status --verbose` (#924) |
 | 7 | 2026-12-24 | `fixture` also searches one packaged synthetic lease (`get_lease_records`, router `leases`); title still refused (#924) |
 | 8 | 2026-12-25 | CLI `search --type leases` searches the `fixture` leases, with `--owner` (lessor) and `--lessee` filters (#924) |
+| 9 | 2026-12-25 | `fixture` also searches one packaged synthetic deed (`get_title_records`, router `title`); the CLI `search --type title` still refuses (#924) |
 
 | Header | Value |
 |---|---|
 | Module | landman |
 | Repository | worldenergydata |
 | Package path | `packages/worldenergydata-landman/src/worldenergydata/landman` |
-| Pack revision | 8, 2026-12-25 |
+| Pack revision | 9, 2026-12-25 |
 | Historical code revision | `13f3b70aa7a87045631b737406c881e4cb5bcfd0` |
 | Analysis family | EC; data pipelines, Python calculations gate set |
 | Quality manager role | Calculations quality manager; data-pipeline coverage interim |
@@ -36,7 +37,7 @@ Numbered code citations retain the historical pin. Current provider contracts us
 
 `Landman` validates configuration and routes ownership, lease and title collection, while the directly exported providers expose county-reference, state-GIS and federal-land interfaces. [packages/worldenergydata-landman/src/worldenergydata/landman/landman.py:L94-L150] [packages/worldenergydata-landman/src/worldenergydata/landman/providers/__init__.py:L35-L55]
 
-Revisions 5 to 8: no record-search provider is implemented. Every accepted provider name, including `auto`, raises `ProviderError` with code `PROVIDER_UNAVAILABLE`, and the command tables show `Not implemented`, except `fixture`. Named explicitly, `fixture` searches the packaged synthetic records offline and shows `Synthetic fixture only`; `auto` never picks it. Revision 5 searches ownership only. Revision 7 adds lease search over one synthetic lease (lessor, lessee and legal description filters) through the Python API and the router; title is still refused with `PROVIDER_OPERATION_UNSUPPORTED`. Revision 8: the CLI `search --type leases` searches the same leases; `--type all` means ownership, and `--type title` or `deeds` refuses. Revision 6: `Landman.get_source_status()` labels `county_reference` `reference_only` and `blm`, `state_gis` `configured_only`; `providers` JSON lists them under `source_status`, apart from `provider_status`. At the historical pin: the automatic route selects `county_records`, then attempts an import of `providers.county_records`; other provider names enter the unimplemented branch. This pack treats the route as incomplete rather than evidence of acquisition readiness. [packages/worldenergydata-landman/src/worldenergydata/landman/landman.py:L251-L288]
+Revisions 5 to 9: no record-search provider is implemented. Every accepted provider name, including `auto`, raises `ProviderError` with code `PROVIDER_UNAVAILABLE`, and the command tables show `Not implemented`, except `fixture`. Named explicitly, `fixture` searches the packaged synthetic records offline and shows `Synthetic fixture only`; `auto` never picks it. Revision 5 searches ownership only. Revision 7 adds lease search over one synthetic lease (lessor, lessee and legal description filters) through the Python API and the router; title was then still refused with `PROVIDER_OPERATION_UNSUPPORTED`. Revision 8: the CLI `search --type leases` searches the same leases; `--type all` means ownership, and `--type title` or `deeds` refuses. Revision 9 adds title search over one synthetic mineral deed (grantor, grantee, legal description and document number filters) through the Python API and the router; the router's `all` now returns ownership, leases and title; deeds, mortgages and assignments are still refused. Revision 6: `Landman.get_source_status()` labels `county_reference` `reference_only` and `blm`, `state_gis` `configured_only`; `providers` JSON lists them under `source_status`, apart from `provider_status`. At the historical pin: the automatic route selects `county_records`, then attempts an import of `providers.county_records`; other provider names enter the unimplemented branch. This pack treats the route as incomplete rather than evidence of acquisition readiness. [packages/worldenergydata-landman/src/worldenergydata/landman/landman.py:L251-L288]
 
 `CountyReferenceProvider` returns embedded reference information and search instructions; its health check only tests whether the embedded mapping is nonempty. [packages/worldenergydata-landman/src/worldenergydata/landman/providers/county_reference.py:L376-L428] [packages/worldenergydata-landman/src/worldenergydata/landman/providers/county_reference.py:L430-L506] [packages/worldenergydata-landman/src/worldenergydata/landman/providers/county_reference.py:L594-L601]
 

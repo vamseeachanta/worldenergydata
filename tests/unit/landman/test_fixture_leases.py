@@ -98,14 +98,14 @@ def test_router_all_now_includes_leases():
     cfg = Landman().router(
         {"provider": "fixture", "search": {"state": "TX", "county": "MIDLAND"}}
     )
-    assert cfg["landman"]["data_collected"] == ["ownership", "leases"]
-    assert cfg["landman"]["record_count"] == 2
+    assert cfg["landman"]["data_collected"] == ["ownership", "leases", "title"]
+    assert cfg["landman"]["record_count"] == 3
 
 
-def test_title_search_still_refuses():
+def test_deed_search_still_refuses():
     with pytest.raises(ProviderError) as caught:
-        Landman().get_title_records("TX", "MIDLAND", provider="fixture")
-    assert caught.value.details["supported"] == ["ownership", "leases"]
+        FixtureProvider().search_deeds({"state": "TX", "county": "MIDLAND"})
+    assert caught.value.details["supported"] == ["ownership", "leases", "title"]
 
 
 def test_a_file_without_leases_offers_ownership_only(tmp_path):
