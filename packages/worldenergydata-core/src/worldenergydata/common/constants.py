@@ -79,14 +79,11 @@ GAS_HEAT_CONTENT_BTU_PER_CF = 1036.0
 #: https://www.law.cornell.edu/uscode/text/26/45K
 BOE_BTU = 5.8e6
 
-#: Gigajoules per million Btu (International Table Btu, 1055.056 J): NIST SP 811, B.8.
-_GJ_PER_MMBTU = 1.055056
-
 #: Tonne of oil equivalent, GJ: 10^7 kcal (IT) = 41.868 GJ, the IEA definition.
 _TOE_GJ = 41.868
 
 #: Exact unit definitions (NIST SP 811, App. B.8 and B.9). Every volume, mass and
-#: Btu-to-watt-hour factor below is derived from these, so both directions agree.
+#: Btu factor below is derived from these, so both directions agree.
 #: Litres per U.S. gallon: 231 in^3 x (0.0254 m/in)^3 = 3.785411784 L.
 _L_PER_GAL = 3.785411784
 #: Litres per barrel: 42 U.S. gallons = 158.987294928 L.
@@ -98,6 +95,10 @@ _LB_PER_LONG_TON = 2240.0
 #: Joules per Btu (International Table): 4.1868 J/(g K) x 453.59237 g x 5/9 K.
 _J_PER_BTU = 1055.05585262
 _J_PER_KWH = 3.6e6
+#: Gigajoules per million Btu, 1.05505585262, from the same Btu as the watt-hour
+#: factors, so a route through GJ and one through MWh agree (#2785). NIST SP 811
+#: B.8 prints the seven-figure 1.055056.
+_GJ_PER_MMBTU = _J_PER_BTU * 1e6 / 1e9
 
 _MCF_TO_MMBTU = GAS_HEAT_CONTENT_BTU_PER_CF / 1000.0
 
