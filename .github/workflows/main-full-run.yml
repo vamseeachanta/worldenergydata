@@ -153,8 +153,11 @@ jobs:
           # tests/integration kills xdist workers (a CLI edge-case test
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
+          # One worker per CPU filled memory and swap on a large runner
+          # (25-26 Dec 2026); cap the count by available memory.
+          workers=$(uv run --no-project --python 3.12 python scripts/ci/xdist_workers.py)
           uv run --no-sync pytest $TEST_TARGETS \
-            -n logical --dist=worksteal \
+            -n "$workers" --dist=worksteal \
             --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \

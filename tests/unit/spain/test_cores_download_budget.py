@@ -13,7 +13,10 @@ These counts are caller-chosen software limits, not CORES rate limits.
 from __future__ import annotations
 
 import datetime as dt
+import http.server
 import io
+import sys
+import threading
 
 import numpy as np
 import pytest
@@ -194,3 +197,157 @@ def test_urlopen_getter_reads_at_most_one_byte_past_the_cap(monkeypatch):
     assert reads == [6]
     monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(GAS))
     assert cores_source._urlopen_get("https://x.invalid", max_bytes=7).content == GAS
+
+
+# --- Bounded reads (after-merge read of #2728, point 1) --------------------
+#
+# A reply with no Content-Length ends when the server closes the connection.
+# For such a reply ``http.client`` hands ``read(n)`` to a buffered reader that
+# allocates ``n`` bytes first, so ``read(max_bytes + 1)`` with a large cap the
+# contract allows failed before any byte arrived. The getter now reads chunks
+# of at most ``_READ_CHUNK`` (65 536) bytes.
+
+_HUGE_CAPS = [sys.maxsize, 10**30, np.uint64(2**64 - 1), np.int64(2**63 - 1)]
+
+
+@pytest.fixture
+def local_server(monkeypatch):
+    """A local HTTP/1.0 server: /nolen sends 7 bytes with no length header."""
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("no_proxy", "*")
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.ms-excel")
+            if self.path == "/len":
+                self.send_header("Content-Length", str(len(GAS)))
+            self.end_headers()
+            self.wfile.write(GAS)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+    thread.join()
+
+
+@pytest.mark.parametrize("cap", _HUGE_CAPS, ids=repr)
+@pytest.mark.parametrize("path", ["/nolen", "/len"])
+def test_huge_cap_reads_a_reply_with_or_without_length(local_server, path, cap):
+    reply = cores_source._urlopen_get(local_server + path, max_bytes=cap)
+    assert reply.content == GAS
+
+
+@pytest.mark.parametrize("cap", [6, 0])
+def test_cap_still_refuses_a_reply_without_length(local_server, cap):
+    with pytest.raises(CoresDownloadBudgetExceeded, match=f"of {cap} bytes"):
+        cores_source._urlopen_get(local_server + "/nolen", max_bytes=cap)
+
+
+def test_huge_cap_reads_in_bounded_chunks(monkeypatch):
+    """7 bytes, cap sys.maxsize: read(65536) gets 7, read(65536) gets b''."""
+    reads = []
+
+    class Reply(_Reply):
+        def read(self, size=-1):
+            reads.append(size)
+            return super().read(size)
+
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(GAS))
+    reply = cores_source._urlopen_get("https://x.invalid", max_bytes=sys.maxsize)
+    assert reply.content == GAS
+    assert reads == [65536, 65536]
+
+
+def test_multi_chunk_body_hits_the_cap_exactly(monkeypatch):
+    """A 200 000-byte body over several chunks; hand arithmetic below.
+
+    cap 200 000: 3 x 65 536 = 196 608, then min(65 536, 200 001 - 196 608)
+    = 3 393 returns the last 3 392 bytes (200 000 in all), then read(1)
+    returns b'' -> success.
+    cap 150 000: 2 x 65 536 = 131 072, then 150 001 - 131 072 = 18 929
+    -> 150 001 bytes > 150 000 -> refused, and no further read.
+    """
+    body = b"x" * 200_000
+    reads = []
+
+    class Reply(_Reply):
+        def read(self, size=-1):
+            reads.append(size)
+            return super().read(size)
+
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(body))
+    assert (
+        cores_source._urlopen_get("https://x.invalid", max_bytes=200_000).content
+        == body
+    )
+    assert reads == [65536, 65536, 65536, 3393, 1]
+    reads.clear()
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: Reply(body))
+    with pytest.raises(CoresDownloadBudgetExceeded, match="of 150000 bytes"):
+        cores_source._urlopen_get("https://x.invalid", max_bytes=150_000)
+    assert reads == [65536, 65536, 18929]
+
+
+_BAD_CAPS = [
+    (True, TypeError),
+    (np.bool_(False), TypeError),
+    (float("nan"), TypeError),
+    (np.float64(7), TypeError),
+    (np.timedelta64(7), TypeError),
+    (dt.timedelta(days=1), TypeError),
+    (dt.datetime(2026, 1, 1), TypeError),
+    (np.datetime64(7, "s"), TypeError),
+    (7j, TypeError),
+    (np.complex128(7), TypeError),
+    ("7", TypeError),
+    (b"7", TypeError),
+    (np.ma.masked, TypeError),
+    (np.ma.array(7, mask=True), TypeError),
+    (np.ma.array(7), TypeError),
+    (np.array(7), TypeError),
+    (-1, ValueError),
+    (np.int64(-1), ValueError),
+]
+
+
+@pytest.mark.parametrize("bad, error", _BAD_CAPS, ids=lambda v: repr(v))
+def test_urlopen_getter_refuses_a_bad_cap_before_any_request(monkeypatch, bad, error):
+    opened = []
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: opened.append(a))
+    with pytest.raises(error, match="max_bytes"):
+        cores_source._urlopen_get("https://x.invalid", max_bytes=bad)
+    assert opened == []
+
+
+@pytest.mark.parametrize("bad", [np.ma.array(17, mask=True), np.array(17)], ids=repr)
+def test_download_refuses_a_zero_dimensional_array_cap(tmp_path, bad):
+    """A masked 0-d array used to pass as its hidden data value, 17."""
+    source, calls = _source(tmp_path)
+    with pytest.raises(TypeError, match="max_bytes must be an integer"):
+        source.download_all(max_bytes=bad, validate_links=False)
+    with pytest.raises(TypeError, match="max_bytes must be an integer"):
+        source.download("gas", max_bytes=bad, validate_links=False)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "bad", [None, b"https://x.invalid", True, float("nan")], ids=repr
+)
+@pytest.mark.parametrize("field", ["url", "method"])
+def test_urlopen_getter_refuses_non_text_url_or_method(monkeypatch, field, bad):
+    opened = []
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **k: opened.append(a))
+    kwargs = {"url": "https://x.invalid", "method": "GET", field: bad}
+    with pytest.raises(TypeError, match=f"{field} must be text"):
+        cores_source._urlopen_get(kwargs.pop("url"), **kwargs)
+    assert opened == []
