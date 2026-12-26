@@ -55,6 +55,24 @@ def test_dev_system_from_water_depth_boundaries():
     assert dev_system_from_water_depth_m("1,270") == "subsea15"  # comma-string coerced
 
 
+@pytest.mark.parametrize(
+    "depth_m, expected",
+    [
+        # 500 ft and 6000 ft respectively, at 0.3048 m per foot.
+        (152.4, "subsea15"),
+        (1828.8, "subsea20"),
+        # Just below each edge, within the relative tolerance of 1e-9.
+        (152.4 * (1 - 5e-10), "subsea15"),
+        (1828.8 * (1 - 5e-10), "subsea20"),
+        # Outside the tolerance, the shallower band still applies.
+        (152.4 * (1 - 2e-9), "dry"),
+        (1828.8 * (1 - 2e-9), "subsea15"),
+    ],
+)
+def test_dev_system_at_metric_band_edges(depth_m, expected):
+    assert dev_system_from_water_depth_m(depth_m) == expected
+
+
 def test_dev_system_vocab_is_canonical():
     vocab = {"dry", "subsea15", "subsea20", "unknown"}
     for wd in (10, 152, 900, 1830, 5000, None):
