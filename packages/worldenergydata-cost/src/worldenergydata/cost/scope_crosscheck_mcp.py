@@ -12,7 +12,8 @@ Input rules:
 * Input outside a field's range, of the wrong type or with an unknown key is
   **refused**: :class:`ScopeInputError` (a ``ValueError``) is raised with the
   field path in ``error.field`` and at the start of the message. Values are
-  never clipped.
+  never clipped. A number is any finite real, NumPy scalars included; booleans,
+  ``timedelta64``, complex values and masked entries are refused.
 * Escalation is the public BLS PPI path only (``public_only=True`` inside
   ``cross_check``). The result is checked after the call: an index path naming
   anything other than the two BLS PPI series raises ``RuntimeError``.
@@ -31,7 +32,10 @@ import io
 import json
 import re
 from math import isfinite
+from numbers import Real
 from pathlib import Path
+
+import numpy as np
 
 from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
 
@@ -245,11 +249,13 @@ def _check(value, schema: dict, path: str) -> None:
             raise ScopeInputError(path, "must be true or false")
         return
     if kind in ("number", "integer"):
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not isfinite(value)
-        ):
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
+            raise ScopeInputError(path, "must be a finite number")
+        try:  # a huge int or Fraction overflows float conversion: refuse it
+            finite = isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
             raise ScopeInputError(path, "must be a finite number")
         if kind == "integer" and value != int(value):
             raise ScopeInputError(path, "must be a whole number")
