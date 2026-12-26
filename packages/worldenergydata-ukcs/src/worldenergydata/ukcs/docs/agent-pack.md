@@ -39,6 +39,7 @@ Revision 2 corrects the comparator selector and cashflow failures in SF1: unknow
 | 3 | 2026-12-19 | #795 first slice: offline NSTA fields-theme reader (`field_metadata.py`) gives operator, status and raw dates with coverage and SHA-256 provenance; operator enters `FieldConcept`; `recommendation_ready` stays false and FDP consent is NOT_EVALUATED |
 | 4 | 2026-12-24 | #795 wells slice: offline reader `read_wells_theme_water_depth` gives the median `WATDEP_M` over top holes (`WELLORIGIN`, sidetracks counted once) for a `TARGETFLD`; it fills `FieldConcept.water_depth_m` only when the field-level depth is missing. |
 | 5 | 2026-12-24 | #795: `run_ukcs_reference_chain(wells_depth=...)` passes that record through; when the field depth is missing its median sets the development system (basis `classified from wells-theme median water depth`) instead of the `subsea15` fallback, and the record is returned under `wells_depth` labelled `metadata_screening_only` |
+| 6 | 2026-12-25 | #795 equity slice: `read_fields_theme_metadata` also returns `licensees`, the filled `CURRLIC`/`EQUITY` to `CURRLIC20`/`EQUITY20` slots as raw text (no number parsed, no total, no ownership inferred); records that differ only in a licensee or equity are refused as conflicting |
 
 ## 2. Inputs and outputs
 
