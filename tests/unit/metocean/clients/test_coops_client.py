@@ -1,6 +1,7 @@
 """Tests for NOAA CO-OPS client dataclasses and constants."""
 
 from datetime import datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -219,6 +220,74 @@ class TestParseStation:
         station = client._parse_station(data)
         assert station.latitude == pytest.approx(30.0)
         assert station.longitude == pytest.approx(-90.0)
+
+
+# CO-OPS Metadata API v1.0 (api.tidesandcurrents.noaa.gov/mdapi/prod/, "Sensor",
+# read 26 Dec 2026): each sensor record carries status ("1 if enabled, 0 if
+# disabled"), sensorID ("An alphanumeric designation for the sensor type") and
+# name. The station list returns sensors as a link unless expand=sensors is
+# sent. The records below are station 1611400 from
+# webapi/stations.json?expand=sensors on 26 Dec 2026 (refdatum, elevation,
+# message and dcp left out).
+SENSORS_1611400 = {
+    "units": "feet",
+    "sensors": [
+        {"status": 1, "sensorID": "C1", "name": "Wind"},
+        {"status": 1, "sensorID": "F1", "name": "Barometric Pressure"},
+        {"status": 1, "sensorID": "site", "name": "site"},
+        {"status": 1, "sensorID": "U1", "name": "Tsunami WL"},
+        {"status": 1, "sensorID": "Y1", "name": "Microwave WL"},
+    ],
+}
+
+
+def _station(sensors, tidal=False):
+    return {
+        "id": "1611400",
+        "name": "Nawiliwili",
+        "lat": 21.9544,
+        "lng": -159.3561,
+        "tidal": tidal,
+        "sensors": sensors,
+    }
+
+
+class TestStationSensors:
+    def test_station_list_requests_the_sensor_expansion(self):
+        client = COOPSClient()
+        with patch.object(client, "_get_json", return_value={"stations": []}) as get:
+            client.fetch_stations()
+        assert get.call_args.kwargs.get("params") == {"expand": "sensors"}
+
+    def test_station_detail_requests_the_sensor_expansion(self):
+        client = COOPSClient()
+        with patch.object(client, "_get_json", return_value={"stations": []}) as get:
+            client.get_station_info("1611400")
+        assert get.call_args.kwargs.get("params") == {"expand": "sensors"}
+
+    def test_sensor_ids_are_read_from_sensorID(self):
+        station = COOPSClient()._parse_station(_station(SENSORS_1611400))
+        assert station.metadata["sensor_ids"] == ["C1", "F1", "site", "U1", "Y1"]
+
+    def test_water_level_from_an_enabled_wl_sensor_without_A1(self):
+        # 1611400 has no A1; U1 "Tsunami WL" and Y1 "Microwave WL" are water level sensors.
+        station = COOPSClient()._parse_station(_station(SENSORS_1611400, tidal=False))
+        assert station.has_water_level is True
+        assert station.metadata["water_level_sensor_ids"] == ["U1", "Y1"]
+
+    def test_disabled_sensor_is_not_counted(self):
+        sensors = {"sensors": [{"status": 0, "sensorID": "A1", "name": "Acoustic WL"}]}
+        station = COOPSClient()._parse_station(_station(sensors, tidal=False))
+        assert station.has_water_level is False
+        assert station.metadata["sensor_ids"] == []
+
+    def test_sensor_link_only_gives_no_sensor_fields(self):
+        link = {
+            "self": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/1611400/sensors.json"
+        }
+        station = COOPSClient()._parse_station(_station(link, tidal=True))
+        assert "sensor_ids" not in station.metadata
+        assert station.has_water_level is True  # from the station's tidal flag
 
 
 # ---------------------------------------------------------------------------
