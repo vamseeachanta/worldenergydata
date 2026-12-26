@@ -70,8 +70,9 @@ def _require_finite_cashflows(cashflows) -> np.ndarray:
         raw = np.asarray(cashflows, dtype=object)
         for index, value in enumerate(raw.flat):
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                where = "cashflows" if raw.ndim == 0 else f"cashflows[{index}]"
                 raise FinancialCalculationError(
-                    f"cashflows[{index}] must be a real number, got {value!r}"
+                    f"{where} must be a real number, got {value!r}"
                 )
         try:
             array = raw.astype(float)
@@ -79,8 +80,14 @@ def _require_finite_cashflows(cashflows) -> np.ndarray:
             raise FinancialCalculationError(f"cashflows too large: {exc}") from exc
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
+        # The flat index: a 0-d or a 2-D input has no entry at array[index].
+        where = "cashflows" if array.ndim == 0 else f"cashflows[{index}]"
         raise FinancialCalculationError(
-            f"cashflows[{index}] must be finite, got {array[index]}"
+            f"{where} must be finite, got {array.flat[index]}"
+        )
+    if array.ndim == 0:
+        raise FinancialCalculationError(
+            f"cashflows must be a sequence of cash flows, got the scalar {array.item()}"
         )
     return array
 
@@ -127,9 +134,9 @@ def excel_like_mirr(
           cashflows are not compounded again (#2373)
     """
     # Input validation
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -245,9 +252,9 @@ def calculate_npv(
         >>> print(f"NPV: ${npv:,.2f}")
         NPV: $457.02
     """
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
     # rate, and feeding it back must give zero present value; the former
