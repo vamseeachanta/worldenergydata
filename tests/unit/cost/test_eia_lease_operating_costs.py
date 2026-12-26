@@ -18,10 +18,19 @@ import pytest
 
 from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
 from worldenergydata.cost.timeseries.eia_lease_operating_costs import (
+    INDEX_YEARS,
     PLATFORMS,
+    TABLE5_DOLLARS,
+    TABLE5_INDEX,
     build_eia_platform_opex_observations,
+    dollars_from_index,
 )
-from worldenergydata.cost.timeseries.schema import CostComponent, PriceBasis, Provenance
+from worldenergydata.cost.timeseries.schema import (
+    CostComponent,
+    DisclosureConfidence,
+    PriceBasis,
+    Provenance,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 CSV = ROOT / "data/modules/cost/curated/cost_component_timeseries.csv"
@@ -84,11 +93,11 @@ def _value(slots: int, depth_ft: int, year: int) -> float:
     raise KeyError((slots, depth_ft, year))
 
 
-def test_five_platforms_by_five_years():
+def test_five_platforms_by_seventeen_years():
     rows = build_eia_platform_opex_observations()
     assert len(PLATFORMS) == 5
-    assert len(rows) == 25
-    assert {r.year for r in rows} == {1976, 2006, 2007, 2008, 2009}
+    assert len(rows) == 85
+    assert {r.year for r in rows} == {1976, *range(1994, 2010)}
     assert all(r.component is CostComponent.OPEX_FIXED for r in rows)
     assert all(
         r.price_basis is PriceBasis.NOMINAL and r.provenance is Provenance.SOURCED
@@ -118,3 +127,37 @@ def test_curated_csv_holds_the_rows():
     assert sorted((o.segment, o.year, o.value) for o in held) == sorted(
         (o.segment, o.year, o.value) for o in build_eia_platform_opex_observations()
     )
+
+
+# Table 5 prints dollars for 1976 and 2006-2009 and an index (1976 = 100) for
+# 1994-2009. Where both are printed, 1976 dollars x index / 100, to the nearest
+# 100 dollars, gives the printed dollars: that is the check on the method used
+# for 1994-2005, where only the index is printed.
+@pytest.mark.parametrize("platform", PLATFORMS)
+@pytest.mark.parametrize("year", [2006, 2007, 2008, 2009])
+def test_index_times_1976_dollars_gives_the_printed_dollars(platform, year):
+    assert dollars_from_index(platform, year) == TABLE5_DOLLARS[platform][year]
+
+
+def test_index_years():
+    assert INDEX_YEARS == tuple(range(1994, 2006))
+    for platform in PLATFORMS:
+        assert set(TABLE5_INDEX[platform]) == set(range(1994, 2010))
+
+
+def test_derived_years_spot_values():
+    # Table 5, 12-Slot, 100 Foot: 1976 = 1,229,400 dollars; 1994 index cell
+    # 252.5134 -> 3,104,400 dollars. 18-Slot, 600 Foot: 1976 = 1,845,300
+    # dollars; 2005 index cell 489.4164 -> 9,031,200 dollars.
+    assert _value(12, 100, 1994) == 3104400.0
+    assert _value(18, 600, 2005) == 9031200.0
+
+
+def test_derived_years_say_so():
+    for row in build_eia_platform_opex_observations():
+        if row.year in INDEX_YEARS:
+            assert row.confidence is DisclosureConfidence.MEDIUM
+            assert "x index / 100" in row.notes
+            assert "(1976=100)" in row.page_reference
+        else:
+            assert row.confidence is DisclosureConfidence.HIGH
