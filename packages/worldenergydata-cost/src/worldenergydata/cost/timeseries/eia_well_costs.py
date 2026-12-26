@@ -15,6 +15,19 @@ Source and definitions (EIA, fetched 26 Dec 2026)
   tests; real costs are in chained (2000) dollars, calculated with gross
   domestic product price deflators. The series end in 2007.
 
+Reuse terms
+-----------
+* EIA, "Copyrights and Reuse" (https://www.eia.gov/about/copyrights_reuse.php,
+  read 26 Dec 2026): U.S. government publications are in the public domain;
+  reuse should carry an acknowledgment with the publication date. The
+  history pages show release date 11/30/2026, so the acknowledgment is
+  "Source: U.S. Energy Information Administration (Nov 2026)".
+* The same page excludes protected material that private organizations
+  contribute or license. The tables derive from the API Joint Association
+  Survey, and no API reuse terms were read. Whether API claims rights in the
+  derived EIA tables is not established, so redistribution beyond the EIA
+  terms is unconfirmed.
+
 Our interpretation (inference, not EIA's words)
 -----------------------------------------------
 * The rows go under ``well_cost_drill``. The EIA scope is wider than drilling

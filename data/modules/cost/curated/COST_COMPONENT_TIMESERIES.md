@@ -41,6 +41,14 @@ EIA prints 1960–2007; the rows hold 1970–2007 because the schema starts at
 1970. The series end in 2007. The values and their page locators live in
 `worldenergydata.cost.timeseries.eia_well_costs`.
 
+Reuse: EIA's [Copyrights and Reuse](https://www.eia.gov/about/copyrights_reuse.php)
+page (read 2026-12-26) places EIA publications in the public domain and asks
+for an acknowledgment with the publication date: "Source: U.S. Energy
+Information Administration (Nov 2026)", the history pages' release date. The
+same page excludes protected material contributed by private organizations.
+The tables derive from the API Joint Association Survey and no API reuse
+terms were read, so redistribution beyond EIA's terms is unconfirmed.
+
 ## Using the unit rates
 
 The two USITC series give US import unit values across all origins. Divide
