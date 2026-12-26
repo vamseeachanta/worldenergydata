@@ -23,6 +23,17 @@ are reproduced or published. The third party's terms are not established
 here, so no rate is committed and every rate stays a caller input. The
 monthly averaging basis (daily mean, month end) is also the caller's choice;
 none is applied here.
+
+A rate source whose terms allow use (``FRB_H10_AUD_USD``, read 2026-12-26):
+the Federal Reserve Board's H.10 daily and G.5 monthly releases quote the
+Australian dollar in U.S. dollars per currency unit, the convention taken
+here. The rates are noon buying rates in New York for cable transfers,
+certified by the Federal Reserve Bank of New York for customs purposes
+(H.10 About page). The Board's Website Policies state that Board website
+information, unless otherwise indicated, is in the public domain and may be
+copied and distributed without permission, citing the Board as the source.
+The H.10 and G.5 pages read carry no non-Board marking on the rates
+(inference from those pages). No rate is committed here either.
 """
 
 from collections.abc import Mapping
@@ -48,6 +59,33 @@ RBA_F11_1_AUD_USD = {
     "s 5 (Financial Data terms), s 3 (attribution)",
     "cc_by_4_0": False,
     "redistribution": "needs third-party consent",
+}
+
+# Published facts of the Board's H.10 and G.5 releases and of its Website
+# Policies, read 2026-12-26. ``non_board_marking_on_pages`` is an inference
+# from the pages read: neither release page marks the rates as non-Board
+# material, the exception the Website Policies name.
+FRB_H10_AUD_USD = {
+    "daily_release": "H.10 Foreign Exchange Rates",
+    "daily_url": "https://www.federalreserve.gov/releases/h10/current/default.htm",
+    "monthly_release": "G.5 Foreign Exchange Rates (monthly averages)",
+    "monthly_url": "https://www.federalreserve.gov/releases/g5/current/default.htm",
+    "about_url": "https://www.federalreserve.gov/releases/h10/about.htm",
+    "currency": "AUSTRALIA DOLLAR",
+    "quote": "U.S. dollars per currency unit",
+    "matches_usd_per_unit": True,
+    "basis": "noon buying rates in New York for cable transfers, certified by "
+    "the Federal Reserve Bank of New York for customs purposes (section 522 "
+    "of the amended Tariff Act of 1930)",
+    "monthly_basis": "averages of the daily noon buying rates (G.5)",
+    "retrieved": "2026-12-26",
+    "terms_url": "https://www.federalreserve.gov/disclaimer.htm",
+    "clauses": "Website Policies, Copyright/trademark",
+    "public_domain": True,
+    "redistribution": "permitted; cite the Board as the source",
+    "non_board_marking_on_pages": False,
+    "download_note": "G.5 page, 2026-12-26: the Data Download Program "
+    "preformatted packages retire 31 March 2027 and the DDP page 1 July 2027",
 }
 
 
