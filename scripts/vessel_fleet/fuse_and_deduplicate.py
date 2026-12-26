@@ -34,7 +34,8 @@ logger = logging.getLogger(__name__)
 def _row_names(row: dict) -> set[str]:
     """Normalised text names of a row; any non-text value is no name.
 
-    Hull enrichment turns a missing name into NaN, so only ``str`` values
+    The drilling frame turns a contractor row's missing RIG_NAME into NaN
+    (packaged bsee_war rows carry both names), so only ``str`` values
     count (the rule quality.merge_readiness uses): NaN, None, numbers,
     booleans, dates and other types never mark a rig as kept.
     """
