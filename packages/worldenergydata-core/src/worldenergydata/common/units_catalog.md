@@ -10,7 +10,7 @@ This document is the human-readable reference.
 | `sm3`       | `bbl`       | 6.2898     | API MPMS Ch. 11 — 1 standard m³ crude oil  |
 | `bbl`       | `sm3`       | 0.158987   | Inverse of SM3→BBL                         |
 | `tonne_oil` | `bbl`       | 7.33       | API convention — ~35°API crude oil          |
-| `bbl`       | `tonne_oil` | 0.136428   | Inverse of TONNE→BBL                       |
+| `bbl`       | `tonne_oil` | 0.13642565 | Exact inverse of TONNE→BBL (1/7.33)        |
 | `m3`        | `bbl`       | 6.2898     | Same as sm3→bbl at standard conditions     |
 
 ## Gas — Volume

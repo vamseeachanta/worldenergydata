@@ -34,7 +34,6 @@ for _module in sorted({c["function"].partition(":")[0] for c in CASES}):
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
     "decline-nan-time-refused": "#2648: common.decline returns NaN for a NaN time",
-    "units-registry-bbl-to-tonne-oil": "#2650: BBL_TO_TONNE 0.136428 is not 1/7.33 = 0.1364256",
     "npv-mid-year-nan-rate-refused": "#2652: mid_year_npv returns NaN for a NaN rate",
     "npv-mid-year-nan-cash-flow-refused": "#2652: mid_year_npv returns NaN for a missing year",
     "mirr-dcf-nan-finance-rate-refused": (

@@ -38,6 +38,43 @@ class TestOilUnits:
             1.0 / OilUnits.TONNE_TO_BBL, rel=1e-4
         )
 
+    def test_bbl_to_tonne_is_exact_inverse_of_tonne_to_bbl(self):
+        """#2650: the comment says exact inverse.
+
+        0.136428 was 1.7e-5 relative (2.4e-6 absolute) off 1/7.33.
+        """
+        from worldenergydata.common.units import OilUnits
+
+        assert OilUnits.BBL_TO_TONNE == pytest.approx(
+            1.0 / OilUnits.TONNE_TO_BBL, rel=1e-12
+        )
+
+    def test_bbl_to_tonne_oil_round_trip_returns_input(self):
+        import numpy as np
+
+        from worldenergydata.common.units import convert
+
+        for x in (1.0, 7.33, 1.0e6, np.int32(250)):
+            back = convert(convert(x, "tonne_oil", "bbl"), "bbl", "tonne_oil")
+            assert back == pytest.approx(float(x), rel=1e-12)
+        # NumPy 2 keeps float32 for float32 * float, so float32 precision applies.
+        back32 = convert(
+            convert(np.float32(3.5), "tonne_oil", "bbl"), "bbl", "tonne_oil"
+        )
+        assert back32 == pytest.approx(3.5, rel=1e-6)
+        assert np.isnan(convert(float("nan"), "bbl", "tonne_oil"))
+
+    def test_bbl_to_tonne_oil_series_hand_values(self):
+        import numpy as np
+
+        from worldenergydata.common.units import convert_series
+
+        s = pd.Series([7.33, 733.0, np.nan], dtype="float64")
+        out = convert_series(s, "bbl", "tonne_oil")
+        assert out.iloc[0] == pytest.approx(1.0, rel=1e-12)
+        assert out.iloc[1] == pytest.approx(100.0, rel=1e-12)
+        assert np.isnan(out.iloc[2])
+
     def test_m3_to_bbl_equals_sm3_to_bbl(self):
         from worldenergydata.common.units import OilUnits
 

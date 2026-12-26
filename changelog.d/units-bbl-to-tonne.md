@@ -1,0 +1,1 @@
+- common.units: `OilUnits.BBL_TO_TONNE` is now `1 / TONNE_TO_BBL` (0.13642565 t/bbl, was 0.136428), so `convert(..., "bbl", "tonne_oil")` is the exact inverse of tonne_oil to bbl as documented (#2650). The production and economics benchmark now passes 96 of 100 cases.
