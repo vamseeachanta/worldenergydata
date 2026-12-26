@@ -102,7 +102,18 @@ fields:
     # NSAI letter to Navitas, 27 Feb 2024: gross (100%) 2P oil 332,639.6 MBBL
     # (152,102.2 proved undeveloped + 180,537.4 probable) as of 31 Dec 2023.
     # The original navitaspet.com URL returns 404; this is the archived copy.
+    # eur_mmbbl 332 truncates 332.6396 MMbbl (follow-up: round or keep).
     source: "https://web.archive.org/web/20260114162730/https://navitaspet.com/wp-content/uploads/2024/02/NSAI-Shenandoah-2023.pdf"
+    # Read of the archived PDF (19 pages) after the #2781 merge, so these
+    # details are confirmed, not assumed. Not used by the audit script.
+    source_check:
+      status: confirmed
+      read: "2026-12-26"
+      where: "page 1 of 19, first table, Gross (100%) Reserves, Oil (MBBL)"
+      letter: "Netherland, Sewell & Associates to Navitas Petroleum Limited Partnership, February 27, 2024, as of December 31, 2023"
+      figures: "Proved Undeveloped 152,102.2; Probable 180,537.4; Proved + Probable (2P) 332,639.6"
+      scope: "Shenandoah Field, Walker Ridge Blocks 51 and 52; oil volumes include crude oil only"
+      pdf_sha256: "0da885321763f1c0ef30faec3cd40d7bbcb006b46079ff48f58be1b998de3b4c"
     note: >-
       Cleanest apples-to-apples (oil bbl, independent auditor). Whole hub
       (incl. Monument + Shenandoah South) ~600 MMboe if a broader boundary is

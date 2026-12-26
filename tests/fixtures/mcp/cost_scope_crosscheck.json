@@ -3,7 +3,7 @@
     "datasets": {
       "cost_indices": {
         "files": {
-          "data/modules/cost/curated/cost_component_timeseries.csv": "747956b65526b7af7353674ff12448a0158ce6b78241cd9813c0e5bac240df76"
+          "data/modules/cost/curated/cost_component_timeseries.csv": "0c3b1a1deceac0bda2d963f89b62f30e74f35b93d02088746a8424cca0a4a15f"
         },
         "status": "loaded"
       },
@@ -2744,7 +2744,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/cost_component_timeseries.csv",
               "path": "data/modules/cost/curated/cost_component_timeseries.csv",
-              "sha256": "747956b65526b7af7353674ff12448a0158ce6b78241cd9813c0e5bac240df76"
+              "sha256": "0c3b1a1deceac0bda2d963f89b62f30e74f35b93d02088746a8424cca0a4a15f"
             }
           ],
           "licence": null,

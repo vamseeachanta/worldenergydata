@@ -2,7 +2,7 @@
 
 The artificial depth is 100 m or 100 ft; the latter is 30.48 m by the exact
 international-foot definition (NIST, U.S. Survey Foot: Revised Unit Conversion
-Factors, 2023 adoption, table row foot; source URL in datavic_wells.py).
+Factors, 2023 adoption, table row foot; source URL in wells.py).
 """
 
 import hashlib
