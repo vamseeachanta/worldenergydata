@@ -21,13 +21,24 @@ sources:
     resolution: "Seamless best-available bare-earth DEM (1/3 arc-second ~10 m CONUS baseline; 1 m where lidar is published)"
     coverage: "Onshore US — CONUS, Alaska, Hawaii, territories (partial Mexico/Canada border coverage)"
     license: "US Government public domain (USGS 3DEP)"
+    allowed_hosts:
+      - "elevation.nationalmap.gov"
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
       exportImage with bbox=-95.40,29.70,-95.30,29.80&bboxSR=4326&size=64,64
-      &format=tiff&pixelType=F32&f=image returned HTTP 200 with a valid 64x64
-      float32 little-endian GeoTIFF (66,342 bytes). Service metadata (f=json)
-      returned HTTP 200 and reports 3DEP DEM data published as of 2026-06-23.
+      &format=tiff&pixelType=F32&f=image returned HTTP 200, Content-Type
+      image/tiff, and a 64x64 little-endian TIFF of 66,682 bytes. Service
+      metadata (f=json) returned HTTP 200, pixelType F32, capabilities
+      Image,Metadata,Catalog, and copyrightText "USGS National Map 3D Elevation
+      Program (3DEP). December 22, 2026." Checked 2026-12-26.
+    verification_history: >-
+      2026-07-10 (#930): the same exportImage request returned HTTP 200 with a
+      valid 64x64 float32 little-endian GeoTIFF of 66,342 bytes, and the service
+      metadata reported 3DEP DEM data published as of 2026-06-23. Both the clip
+      byte length and the published date moved by 2026-12-26 (#933): the service
+      is dynamic and its sources are republished, so a clip byte length is
+      evidence of a successful read on a date, not a fixture to pin.
     consumers:
       - "digitalmodel#1508"
       - "digitalmodel#1507"
@@ -55,14 +66,25 @@ sources:
     resolution: "1/3 arc-second (~10 m); 1x1 degree tiles"
     coverage: "Onshore US — CONUS, Alaska, Hawaii, territories"
     license: "US Government public domain (USGS 3DEP)"
+    allowed_hosts:
+      - "prd-tnm.s3.amazonaws.com"
+      - "tnmaccess.nationalmap.gov"
+    probe_tile: "n30w096"
+    probe_tile_size_bytes: 487781914
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
       TNM products API query (datasets=National Elevation Dataset (NED) 1/3
-      arc-second, bbox=-95.40,29.70,-95.30,29.80) returned HTTP 200 JSON with
-      4 products. HEAD of staged tile n30w096 (USGS_13_n30w096.tif) returned
-      HTTP 200, Content-Type image/tiff, Content-Length 487,781,914 bytes,
-      Last-Modified 2026-06-24.
+      arc-second, prodFormats=GeoTIFF, bbox=-95.40,29.70,-95.30,29.80) returned
+      HTTP 200 JSON with 5 products, the newest being "USGS 1/3 Arc Second
+      n30w096 20260623". HEAD of staged tile n30w096 (USGS_13_n30w096.tif)
+      returned HTTP 200, Content-Type image/tiff, Content-Length 487,781,914
+      bytes, Last-Modified Wed, 24 Jun 2026 22:03:17 GMT. Checked 2026-12-26.
+    verification_history: >-
+      2026-07-10 (#930): the same query returned 4 products and the same tile
+      HEAD returned HTTP 200, image/tiff, Content-Length 487,781,914 bytes,
+      Last-Modified 2026-06-24. The staged tile is unchanged; the product count
+      grew because the historical list gained the 20260623 publication (#933).
     consumers:
       - "digitalmodel#1508"
       - "digitalmodel#1507"

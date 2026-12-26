@@ -56,7 +56,7 @@ def test_staged_tile_evidence_keeps_the_unchanged_size_and_date(sources: dict) -
     entry = sources["usgs_3dep_staged_tiles"]
     text = " ".join(str(entry["verification"]).split())
     assert "487,781,914" in text
-    assert "2026-06-24" in text
+    assert "Wed, 24 Jun 2026 22:03:17 GMT" in text
     # The TNM product count for the pinned bbox moved from four to five.
     assert "5 products" in text
     assert entry["probe_tile_size_bytes"] == STAGED_TILE_SIZE_BYTES
