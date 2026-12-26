@@ -143,6 +143,24 @@ class COOPSTidePrediction:
     datum: str = "MLLW"
 
 
+# CO-OPS Metadata API v1.0 (https://api.tidesandcurrents.noaa.gov/mdapi/prod/,
+# "Sensor", read 26 Dec 2026): each sensor record carries status ("1 if enabled,
+# 0 if disabled"), sensorID ("An alphanumeric designation for the sensor type")
+# and name; the station list and station detail return the records only with
+# expand=sensors. The page gives no table of sensorID codes.
+SENSOR_EXPANSION = {"expand": "sensors"}
+
+
+def _is_water_level_sensor(sensor: Dict[str, Any]) -> bool:
+    """Inference, not a publisher definition: a water level sensor is one whose name ends in "WL".
+
+    On 26 Dec 2026 the 302 stations of stations.json?expand=sensors named their
+    water level sensors A1 "Acoustic WL", B1 "Backup WL", N1 and T1 "Pressure WL",
+    U1 "Tsunami WL", V1 "SAE WL" and Y1 "Microwave WL"; every station had one.
+    """
+    return str(sensor.get("name", "")).strip().endswith("WL")
+
+
 class COOPSClient(BaseClient):
     """
     Client for NOAA CO-OPS tides and currents data.
@@ -227,7 +245,8 @@ class COOPSClient(BaseClient):
             gom_bbox = (-98.0, -80.0, 18.0, 31.0)
             result = client.fetch_stations(bbox=gom_bbox)
         """
-        response = self._get_json(self.STATIONS_URL)
+        # Without expand=sensors the Metadata API returns each station's sensors as a link only.
+        response = self._get_json(self.STATIONS_URL, params=SENSOR_EXPANSION)
 
         stations: List[COOPSStation] = []
         errors: List[str] = []
@@ -292,21 +311,19 @@ class COOPSClient(BaseClient):
         latitude = float(lat)
         longitude = float(lng)
 
-        # Determine station type based on available sensors
+        # Determine station type from the enabled sensors (expand=sensors list).
         sensors = data.get("sensors", {}) or {}
-        has_water_level = (
-            any(s.get("sensor") == "A1" for s in sensors.get("sensors", []))
-            if isinstance(sensors.get("sensors"), list)
-            else False
+        sensor_list = sensors.get("sensors") if isinstance(sensors, dict) else None
+        enabled = (
+            [s for s in sensor_list if isinstance(s, dict) and s.get("status") == 1]
+            if isinstance(sensor_list, list)
+            else []
         )
-        has_currents = (
-            any(
-                "current" in str(s.get("sensor", "")).lower()
-                for s in sensors.get("sensors", [])
-            )
-            if isinstance(sensors.get("sensors"), list)
-            else False
-        )
+        water_level_ids = [
+            str(s.get("sensorID")) for s in enabled if _is_water_level_sensor(s)
+        ]
+        has_water_level = bool(water_level_ids)
+        has_currents = any("current" in str(s.get("name", "")).lower() for s in enabled)
 
         # Determine station type
         station_type = StationType.COASTAL
@@ -323,6 +340,9 @@ class COOPSClient(BaseClient):
         for key in ["observedst", "timezone", "timezonecorr", "affiliations"]:
             if data.get(key):
                 metadata[key] = data[key]
+        if isinstance(sensor_list, list):
+            metadata["sensor_ids"] = [str(s.get("sensorID")) for s in enabled]
+            metadata["water_level_sensor_ids"] = water_level_ids
 
         return COOPSStation(
             station_id=station_id,
@@ -785,7 +805,7 @@ class COOPSClient(BaseClient):
         """
         url = self.STATION_DETAIL_URL.format(station_id=station_id)
         try:
-            response = self._get_json(url)
+            response = self._get_json(url, params=SENSOR_EXPANSION)
             stations = response.get("stations", [])
             if stations:
                 return self._parse_station(stations[0])
