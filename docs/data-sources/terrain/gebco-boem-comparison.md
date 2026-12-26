@@ -13,6 +13,7 @@ established.
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | Initial | 2026-12-26 | First comparison against a finer survey grid (#934). |
+| R1 | 2026-12-26 | GEBCO TID codes counted in the three boxes; independence bullet revised (#934). |
 
 ## Inputs
 
@@ -61,11 +62,39 @@ exclude them. Before this change `read_depth_grid` returned those cells as
 3.4e38 m depths. The GeoTIFF reader now treats that value as missing, and
 `test_geotiff_float32_lowest_value_is_missing_not_depth` pins the behaviour.
 
+## GEBCO source type in the boxes
+
+`scripts/field_development/gebco_tid_in_boem_boxes.py` reads the GEBCO 2024
+TID grid with `read_tid_grid` and counts every cell by code. It selects cells
+as the depth reader does, so each box holds the same 3600 GEBCO cells as
+Table 1. Code meanings are from section 3.0 of `GEBCO_Grid_Documentation.pdf`
+in the TID ZIP. The ZIP (107,140,419 bytes) and the extracted
+`GEBCO_2024_TID.nc` (3,733,540,422 bytes) were fetched on 2026-12-26; both
+SHA-256 digests are pinned in `bathymetry_tid.GEBCO_2024_TID`.
+
+| Box | Seismic (12) | Multibeam (11) | Satellite gravity (40) | Gravity-guided sounding (44) |
+| --- | --- | --- | --- | --- |
+| Lower slope | 3600 (100 %) | 0 | 0 | 0 |
+| Sigsbee plain | 2570 (71.4 %) | 1009 (28.0 %) | 16 (0.4 %) | 5 (0.1 %) |
+| Western slope | 3600 (100 %) | 0 | 0 | 0 |
+
+Table 2. GEBCO 2024 TID counts per box, run 2026-12-26. Full values are in
+`gebco-tid-boem-boxes-2026-12-26.json`.
+
+In the Sigsbee box, 1030 cells are not coded seismic, and 1062 cells were
+excluded from Table 1 as incomplete BOEM coverage. The two counts are close.
+Whether they are the same cells is not established, because the comparison
+JSON holds no per-cell mask. The file's `flag_meanings` attribute joins two
+names without a separator (18 words for 19 codes), so the reader checks
+`flag_values` against the documented codes and does not parse the names.
+
 ## Not established
 
-- Independence. GEBCO compiles regional grids. The GEBCO type-identifier
-  (TID) grid was not read, so whether these cells derive from BOEM data is not
-  established, and this is not an independent cross-check.
+- Independence. The GEBCO TID grid (next section) codes every GEBCO cell in
+  the lower-slope and western-slope boxes as seismic, the method of the BOEM
+  grid. TID codes the data type, not the contributing survey, so derivation
+  from BOEM specifically is not established. Independence is not shown, and
+  this comparison should not be read as an independent cross-check.
 - Vertical datum. BOEM depths come from seismic travel time and the manifest
   records no vertical datum. The sea-level reference of the two grids is not
   reconciled here.
