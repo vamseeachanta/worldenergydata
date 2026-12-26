@@ -136,9 +136,7 @@ def test_cell_outside_reference_extent_is_excluded() -> None:
 
 def test_no_pairs_reports_not_established() -> None:
     """With nothing paired, statistics are None, never zero."""
-    result = compare_depth_grids(
-        _reference(), _candidate(np.full((2, 2), np.nan))
-    )
+    result = compare_depth_grids(_reference(), _candidate(np.full((2, 2), np.nan)))
     assert result["paired_cells"] == 0
     assert result["rms_difference_m"] is None
     assert result["status"] == "not established: no paired cells"

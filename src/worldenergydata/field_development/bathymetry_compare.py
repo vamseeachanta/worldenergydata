@@ -81,7 +81,12 @@ def compare_depth_grids(
     y_step = _uniform_step(candidate.latitude)
     ref_x = np.abs(np.diff(np.asarray(reference.longitude, dtype=float)))
     ref_y = np.abs(np.diff(np.asarray(reference.latitude, dtype=float)))
-    if not len(ref_x) or not len(ref_y) or ref_x.max() >= x_step or ref_y.max() >= y_step:
+    if (
+        not len(ref_x)
+        or not len(ref_y)
+        or ref_x.max() >= x_step
+        or ref_y.max() >= y_step
+    ):
         raise ValueError("reference grid must be finer than the candidate grid")
 
     nx, ny = len(candidate.longitude), len(candidate.latitude)
@@ -97,9 +102,7 @@ def compare_depth_grids(
     total = np.bincount(cell, minlength=nx * ny)
     count = np.bincount(cell[finite], minlength=nx * ny)
     sums = np.bincount(cell[finite], weights=depth[finite], minlength=nx * ny)
-    squares = np.bincount(
-        cell[finite], weights=depth[finite] ** 2, minlength=nx * ny
-    )
+    squares = np.bincount(cell[finite], weights=depth[finite] ** 2, minlength=nx * ny)
 
     inside = (
         _inside(candidate.latitude, y_step, reference.latitude)[:, None]

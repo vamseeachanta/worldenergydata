@@ -201,9 +201,7 @@ def _read_tiff(
                 # yet holds the float32 lowest value outside the survey; its
                 # band statistics (aux.xml STATISTICS_MINIMUM -3224.479 m)
                 # exclude those cells. They are missing, never a depth (#934).
-                values = np.ma.masked_where(
-                    values <= np.finfo(np.float32).min, values
-                )
+                values = np.ma.masked_where(values <= np.finfo(np.float32).min, values)
             if values.size == 0:
                 raise ValueError("bbox outside raster")
             transform = raster.transform
