@@ -7,7 +7,7 @@
 
 `year × cost-component × band`, with full provenance on every row.
 
-## Composition (618 rows)
+## Composition (678 rows)
 
 | Component | Rows | Span | Primary source |
 |---|---|---|---|
@@ -26,7 +26,7 @@
 | `subsea_package_per_tree` | 10 | 2010–2015 | FMC and Aker packages with tree counts |
 | `floating_production_unit` | 1 | 2013 | Moho Nord FPU award and published mass |
 | `well_cost_drill` | 152 | 1970–2007 | [EIA, Costs of Crude Oil and Natural Gas Wells Drilled](https://www.eia.gov/dnav/ng/ng_enr_wellcost_s1_a.htm) (API Joint Association Survey): four US series, nominal and real (chained 2000 dollars), per well and per foot |
-| `opex_fixed` | 25 | 1976, 2006–2009 | [EIA, Oil and Gas Lease Equipment and Operating Costs 1994 Through 2009](https://www.eia.gov/naturalgas/archive/cost_indices_equipment_production/current/coststudy.html), workbook Table 5: direct annual operating cost per Gulf of Mexico model platform (12 or 18 slots, 100–600 ft water depth), current dollars |
+| `opex_fixed` | 85 | 1976, 1994–2009 (1994–2005 derived from the index) | [EIA, Oil and Gas Lease Equipment and Operating Costs 1994 Through 2009](https://www.eia.gov/naturalgas/archive/cost_indices_equipment_production/current/coststudy.html), workbook Table 5: direct annual operating cost per Gulf of Mexico model platform (12 or 18 slots, 100–600 ft water depth), current dollars |
 | `vessel_day_rate_heavy_lift`, `vessel_day_rate_pipelay` | 2 | 2011, 2015 | Blank `todo` rows pending filed rates |
 
 ## Using the EIA well-cost rows
@@ -52,15 +52,19 @@ terms were read, so redistribution beyond EIA's terms is unconfirmed.
 
 ## Using the EIA platform operating-cost rows
 
-The 25 `opex_fixed` rows are EIA's direct annual operating costs for five
+The 85 `opex_fixed` rows are EIA's direct annual operating costs for five
 representative Gulf of Mexico shelf platforms (12 slots at 100 and 300 ft,
 18 slots at 100, 300 and 600 ft water depth, 10,500 ft TVD wells), in current
 dollars per platform-year (`usd_per_platform_year`). They are engineering
 model costs, not survey averages, and they are not a deepwater cost. EIA
 gives one direct operating cost per platform and does not split fixed and
 variable cost; `opex_fixed` is the nearest component. EIA prints dollars for
-1976 and 2006–2009 only; 1994–2005 appear as an index (1976 = 100) and are
-not held.
+1976 and 2006–2009 only; 1994–2009 appear as an index (1976 = 100). The 60
+rows for 1994–2005 are derived: 1976 dollars × index / 100, to the nearest
+100 dollars, using the index cell values (the sheet displays them rounded to
+whole numbers). For 2006–2009 the same arithmetic gives the printed dollars on
+all five platforms. The derived rows carry `medium` confidence, and their
+NOTES say they are computed, not printed.
 
 The workbook's detailed Table G1 (12-slot, 100 ft) prints a 2006–2008 total
 row that differs from its own component lines (for 2006, 9,341,300 against a
