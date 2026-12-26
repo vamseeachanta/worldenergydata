@@ -18,6 +18,7 @@ from worldenergydata.vessel_fleet.parsers.html import (
     extract_key_value_pairs,
     extract_tables,
 )
+from worldenergydata.vessel_fleet.schemas.base import BaseVesselSchema
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,23 @@ class ContractorConfig:
     field_mapping: dict[str, str] = field(default_factory=dict)
     vessel_links_selector: Optional[str] = None
     rate_limit: float = 1.0
+
+
+def _parse_year_built(value: str) -> Optional[int]:
+    """Return a build year from cell text such as "2020", else None.
+
+    Accepts text of ASCII digits only, inside the vessel schema's
+    YEAR_BUILT range (1900 to 2035, both kept). Leaves out other text
+    ("TBA", "2019.5", "nan", "-2019", "2,019") so that one contractor's
+    text years cannot break the shared int column in the parquet file.
+    """
+    text = value.strip()
+    if not (text.isascii() and text.isdigit()):
+        return None
+    try:
+        return BaseVesselSchema._validate_year_built(int(text))
+    except ValueError:
+        return None
 
 
 class FleetPageCollector(BaseCollector):
@@ -95,6 +113,11 @@ class FleetPageCollector(BaseCollector):
                     depth = parse_water_depth_string(value)
                     if depth is not None:
                         record[schema_field] = depth
+                    continue
+                if schema_field == "YEAR_BUILT":
+                    year = _parse_year_built(value)
+                    if year is not None:
+                        record[schema_field] = year
                     continue
                 record[schema_field] = value.strip()
                 if schema_field == "VESSEL_NAME":

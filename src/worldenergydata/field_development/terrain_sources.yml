@@ -71,28 +71,55 @@ sources:
       commit to git. Use usgs_3dep_dem (exportImage) for small clips.
 
   gebco_global_bathymetry:
-    name: "GEBCO 2024 global bathymetry/topography grid"
-    provider: "GEBCO / British Oceanographic Data Centre (BODC)"
+    name: "GEBCO 2024 global bathymetry/topography grid (CF netCDF)"
+    provider: "GEBCO / British Oceanographic Data Centre (BODC), hosted at CEDA"
     canonical_url: "https://www.gebco.net/data_and_products/gridded_bathymetry_data/"
     access_method: "static_download"
     endpoints:
-      global_grid_zip: "https://www.bodc.ac.uk/data/open_download/gebco/gebco_2024/zip/"
+      # The BODC open_download path is a redirect, kept because the DOI record
+      # points at it; the resolved file is the one a fetch helper stores.
+      global_grid_request: "https://www.bodc.ac.uk/data/open_download/gebco/gebco_2024/zip/"
+      global_grid_netcdf: "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/ice_surface_elevation/netcdf/GEBCO_2024_CF.nc"
+      sub_ice_topo_netcdf: "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/sub_ice_topography_bathymetry/netcdf/GEBCO_2024_sub_ice_topo.nc"
     format: "netcdf"
+    archive: false
+    download_filename: "GEBCO_2024_CF.nc"
+    download_media_type: "application/octet-stream"
+    download_size_bytes: 7466018396
+    grid_variant: "ice_surface_elevation"
+    allowed_hosts:
+      - "dap.ceda.ac.uk"
+      - "www.bodc.ac.uk"
     resolution: "15 arc-second (~450 m) global grid"
     coverage: "Global (ocean bathymetry + land topography)"
     license: "Public domain (GEBCO grid is placed in the public domain; attribution requested)"
     status: "verified"
-    verified_on: "2026-07-10"
+    verified_on: "2026-12-26"
     verification: >-
-      HEAD of the BODC download endpoint returned HTTP 200, Content-Type
-      application/zip, Content-Disposition gebco_2024.zip, Content-Length
-      4,267,373,073 bytes (~4.3 GB).
+      HEAD of the BODC open_download endpoint returned HTTP 301 to
+      https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/ice_surface_elevation/netcdf/GEBCO_2024_CF.nc
+      (2026-12-26). HEAD of that resolved URL returned HTTP 200, Content-Type
+      application/octet-stream, Content-Length 7,466,018,396 bytes (~7.0 GiB):
+      a single CF netCDF file, not a zip archive. HEAD of the
+      sub_ice_topography_bathymetry netCDF returned HTTP 200 on the same date.
+      The gebco_2025 open_download path returned HTTP 404 on 2026-12-26, so
+      2024 remains the latest annual release at this endpoint.
+    verification_history: >-
+      2026-07-10 (#930): HEAD of the same BODC endpoint was recorded as HTTP
+      200, Content-Type application/zip, Content-Disposition gebco_2024.zip,
+      Content-Length 4,267,373,073 bytes. BODC moved the GEBCO 2024 release to
+      the CEDA repository, so that zip record no longer describes what the
+      endpoint serves; the entry was corrected on 2026-12-26 (#934).
     consumers:
       - "digitalmodel#1507"
     notes: >-
-      Release-pinned URL (gebco_2024); bump the path when GEBCO publishes a
-      new annual grid (gebco_2025 path returned 404 on 2026-07-10 — 2024 is
-      the latest at this endpoint). ~4.3 GB: fetch on demand only.
+      Release-pinned (gebco_2024); bump the paths when GEBCO publishes a new
+      annual grid. The DOI record covers only the ice_surface_elevation netCDF
+      (BODC CEDA 00readme.txt, retrieved 2026-12-26); the
+      sub_ice_topography_bathymetry netCDF (sub_ice_topo) is the alternative
+      where ice-shelf bed depth is wanted, and it is outside the DOI record.
+      7.0 GiB: fetch on demand only, never commit. No SHA-256 is recorded
+      because the file has not been fetched; verify_file fails closed until it is.
 
   noaa_ncei_coastal_relief:
     name: "NOAA NCEI Coastal Relief Model (CRM)"
