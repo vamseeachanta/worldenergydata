@@ -137,15 +137,16 @@ def test_dir_precedes_skip_ogor(cli):
     cli.registry.get_all_specs.assert_not_called()
 
 
-def test_unknown_dir_exits_before_refresh(cli, caplog):
+@pytest.mark.parametrize("directory", ["missing", ""])
+def test_unknown_dir_exits_before_refresh(cli, caplog, directory):
     with pytest.raises(SystemExit) as exc:
-        cli.invoke("--dir", "missing", "--skip-ogor")
+        cli.invoke("--dir", directory, "--skip-ogor")
     assert exc.value.code == 1
-    assert "No specs found for directory 'missing'" in caplog.text
+    assert f"No specs found for directory '{directory}'" in caplog.text
     assert cli.constructor_calls == []
     assert cli.refresh_calls == []
     assert cli.summary_calls == []
-    cli.registry.get_specs_for_dir.assert_called_once_with("missing")
+    cli.registry.get_specs_for_dir.assert_called_once_with(directory)
     cli.registry.get_regular_specs.assert_not_called()
     cli.registry.get_all_specs.assert_not_called()
 
