@@ -625,3 +625,100 @@ class TestExactDefinitions:
         from worldenergydata.common.constants import convert_units
 
         assert math.isnan(convert_units(float("nan"), "LB", "KG"))
+
+
+class TestConvertUnitsInputDomain:
+    """Issue #2786: refuse non-numeric values and units instead of guessing."""
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            True,
+            False,
+            "np.bool_",
+            None,
+            "np.timedelta64",
+            "np.datetime64",
+            "timedelta",
+            "datetime",
+            "date",
+            1 + 2j,
+            "3",
+            [1.0, 2.0],
+            "bool_array",
+            "timedelta_series",
+            "object_series",
+            "masked",
+        ],
+    )
+    def test_bad_value_refused(self, value):
+        import datetime
+
+        import numpy as np
+        import pandas as pd
+
+        from worldenergydata.common.constants import convert_units
+
+        built = {
+            "np.bool_": np.bool_(True),
+            "np.timedelta64": np.timedelta64(1, "D"),
+            "np.datetime64": np.datetime64("2020-01-01"),
+            "timedelta": datetime.timedelta(days=1),
+            "datetime": datetime.datetime(2020, 1, 1),
+            "date": datetime.date(2020, 1, 1),
+            "bool_array": np.array([True, False]),
+            "timedelta_series": pd.Series(pd.to_timedelta([1, 2], unit="D")),
+            "object_series": pd.Series([1.0, "x"], dtype=object),
+            "masked": np.ma.array([1.0, 2.0], mask=[False, True]),
+        }
+        if isinstance(value, str) and value in built:
+            value = built[value]
+        with pytest.raises((TypeError, ValueError), match="value"):
+            convert_units(value, "GAL", "L")
+
+    def test_bad_value_refused_on_same_unit(self):
+        """The same-unit shortcut no longer hands back a bool or None."""
+        from worldenergydata.common.constants import convert_units
+
+        with pytest.raises(TypeError, match="value"):
+            convert_units(True, "GAL", "GAL")
+        with pytest.raises(TypeError, match="value"):
+            convert_units(None, "GAL", "GAL")
+
+    @pytest.mark.parametrize("arg", ["from_unit", "to_unit"])
+    @pytest.mark.parametrize("bad", [None, True, 3, 1.5])
+    def test_bad_unit_type_refused(self, arg, bad):
+        from worldenergydata.common.constants import convert_units
+
+        units = {"from_unit": "BTU", "to_unit": "MMBTU", arg: bad}
+        with pytest.raises(TypeError, match=arg):
+            convert_units(1.0, **units)
+
+    def test_malformed_unit_text_refused(self):
+        from worldenergydata.common.constants import convert_units
+
+        with pytest.raises(ValueError):
+            convert_units(1.0, "BTU", " mmbtu")
+
+    def test_numeric_inputs_still_accepted(self):
+        import numpy as np
+        import pandas as pd
+
+        from worldenergydata.common.constants import convert_units
+
+        factor = 3.785411784
+        assert convert_units(0, "GAL", "L") == 0.0
+        assert convert_units(10**30, "GAL", "L") == pytest.approx(factor * 1e30)
+        assert convert_units(np.float32(1.0), "GAL", "L") == pytest.approx(
+            factor, rel=1e-6
+        )
+        assert convert_units(np.uint8(1), "GAL", "L") == pytest.approx(factor)
+        arr = convert_units(np.array([1, 2], dtype=np.int32), "GAL", "L")
+        np.testing.assert_allclose(arr, [factor, 2 * factor], rtol=1e-12)
+        ser = convert_units(pd.Series([1.0, np.nan]), "GAL", "L")
+        assert ser.iloc[0] == pytest.approx(factor) and np.isnan(ser.iloc[1])
+        empty = convert_units(pd.Series([], dtype=float), "GAL", "L")
+        assert len(empty) == 0
+        unmasked = convert_units(np.ma.array([1.0], mask=[False]), "GAL", "L")
+        assert float(unmasked[0]) == pytest.approx(factor)
+        assert convert_units(np.int32(5), "GAL", "GAL") == 5
