@@ -23,8 +23,8 @@ QUERY_VALUES = {
     "BOP_TYPE": "subsea",
     "MANUFACTURER": "Synthetic",
 }
-# Withdrawn API Spec 16R in any spelling; the boundary spares API Spec 16RCD.
-WITHDRAWN_16R = r"\b16R\b"
+# Withdrawn API Spec 16R in any spelling or case; the boundary spares 16RCD.
+WITHDRAWN_16R = r"(?i)\b16R\b"
 # API 16F is a Specification; "STD 16F" names the wrong document type.
 STD_16F = r"(?i)\bSTD\s*16F\b"
 TEXT_DIGEST = "2247debd8400009bcdfa9d8e74142b08f744d045e74d62f6d93891dd7acc9e83"
@@ -154,13 +154,29 @@ def test_canonical_provenance_populated():
         ("API 16R 2001", True),
         ("API 16R / API STD 16F", True),
         ("API 16R / API 53", True),
+        ("API/16R", True),
+        ("API Spec 16r", True),
+        ("API Spec 16r / API 53", True),
+        ("api spec 16r", True),
         ("API Spec 16RCD", False),
+        ("API Spec 16rcd", False),
         ("API Spec 16F", False),
         ("API 16A / API 53", False),
     ],
 )
 def test_withdrawn_16r_guard_matches_every_spelling(source: str, withdrawn: bool):
     assert bool(re.search(WITHDRAWN_16R, source)) is withdrawn
+
+
+def test_lowercase_16r_in_canonical_csv_is_caught(tmp_path: Path):
+    """After-merge read of #2828: a lowercase citation must fail the guard."""
+    df = DrillingRiserLoader().load()
+    row = df.index[df["COMPONENT_ID"] == "RJ-21-10-PUP"]
+    assert len(row) == 1
+    df.loc[row, "DATA_SOURCE"] = "API Spec 16r / API 53"
+    df.to_csv(tmp_path / CSV_NAME, index=False)
+    sources = DrillingRiserLoader(tmp_path).load()["DATA_SOURCE"]
+    assert sources.str.contains(WITHDRAWN_16R, regex=True).sum() == 1
 
 
 @pytest.mark.parametrize(
