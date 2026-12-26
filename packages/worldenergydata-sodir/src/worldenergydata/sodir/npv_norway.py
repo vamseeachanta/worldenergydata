@@ -275,9 +275,12 @@ class NorwayNPVCalculator:
             production_profile: Production by year
 
         Returns:
-            DataFrame with revenue calculations
+            DataFrame with revenue calculations, on the profile's index. A
+            missing oil or gas column gives 0 revenue for that stream.
         """
-        revenue = pd.DataFrame()
+        # Start on the profile's index so a scalar 0 for a missing stream
+        # fills every row instead of becoming NaN (#2859).
+        revenue = pd.DataFrame(index=production_profile.index)
 
         # Oil revenue
         if "oil_production_mmbbl" in production_profile:
