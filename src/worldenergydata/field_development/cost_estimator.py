@@ -37,6 +37,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
+import numpy as np
+
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.integrations import (
     _required_assumption,
@@ -50,6 +52,7 @@ from worldenergydata.field_development.recommendation import (
     Thresholds,
     _depth_fit,
 )
+from worldenergydata.field_development.site_environment import _finite_number
 
 # --------------------------------------------------------------------------- #
 # Tunable priors (all qualitative Concept-Select-fidelity factors)
@@ -131,6 +134,37 @@ class PerConceptCostEstimate:
 
 
 # --------------------------------------------------------------------------- #
+# Input domain (issue #1323: no substituted value for a sparse input)
+# --------------------------------------------------------------------------- #
+def _checked(value: object, name: str, upper: float = math.inf) -> Optional[float]:
+    """Return ``None`` or a finite real in [0, upper] as float; refuse the rest.
+
+    NumPy integer and floating scalars are unwrapped, then checked by
+    :func:`site_environment._finite_number`: Booleans (also ``numpy.bool_``),
+    text, complex, ``Decimal``, datetime, timedelta, masked and sequence values
+    raise ``TypeError``; NaN, infinity and values outside [0, upper] raise
+    ``ValueError``.
+    """
+    if value is None:
+        return None
+    if isinstance(value, (np.integer, np.floating)):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if not _finite_number(value):
+        raise TypeError(f"{name} must be a finite real number, got {value!r}")
+    if not 0 <= value <= upper:
+        raise ValueError(f"{name} must be in [0, {upper:g}], got {value!r}")
+    return float(value)
+
+
+def _checked_concept(concept: object) -> ConceptType:
+    if not isinstance(concept, ConceptType):
+        raise TypeError(f"concept must be a ConceptType, got {concept!r}")
+    return concept
+
+
+# --------------------------------------------------------------------------- #
 # CAPEX adjustment
 # --------------------------------------------------------------------------- #
 def _concept_capex_mult(concept: ConceptType) -> float:
@@ -172,10 +206,21 @@ def capex_adjustment_for(
     penalty. The result is clamped to a defensive envelope.
 
     Args:
-        concept: The development concept being priced.
+        concept: The development concept being priced (a ``ConceptType``).
         depth_fit: Depth-fit score in [0, 1] from ``recommendation._depth_fit``.
-        tieback_km: Host offset for tieback concepts; ``None`` to skip.
+        tieback_km: Finite host offset >= 0 km for tieback concepts; ``None``
+            when not supplied, which adds no tieback penalty.
+
+    Raises:
+        TypeError: ``concept`` is not a ``ConceptType``, ``depth_fit`` is
+            ``None``, or a number input is not a real number (:func:`_checked`).
+        ValueError: a number input is NaN, infinite or out of range.
     """
+    concept = _checked_concept(concept)
+    if depth_fit is None:
+        raise TypeError("depth_fit must be a finite real number, got None")
+    depth_fit = _checked(depth_fit, "depth_fit", upper=1.0)
+    tieback_km = _checked(tieback_km, "tieback_km")
     mult = _concept_capex_mult(concept)
     mult *= 1.0 + _depth_capex_penalty(depth_fit)
     mult *= 1.0 + _tieback_capex_penalty(tieback_km)
@@ -199,8 +244,16 @@ def opex_factor_for(
     """Per-concept annual-OPEX multiplier on the FDAS fixed-OPEX base (~[0.5, 2]).
 
     Combines the concept's relative-OPEX prior with a reserves-based size scale,
-    clamped to a defensive envelope.
+    clamped to a defensive envelope. ``reserves_mmboe`` is a finite value >= 0;
+    ``None`` or zero keeps the 100 MMboe reference scale (1.0).
+
+    Raises:
+        TypeError: ``concept`` is not a ``ConceptType``, or ``reserves_mmboe``
+            is not a real number (:func:`_checked`).
+        ValueError: ``reserves_mmboe`` is NaN, infinite or negative.
     """
+    concept = _checked_concept(concept)
+    reserves_mmboe = _checked(reserves_mmboe, "reserves_mmboe")
     score = _CONCEPT_PROFILES[concept]["opex"]
     concept_mult = 1.0 + _OPEX_PRIOR_SPAN * (_OPEX_PRIOR_MID - score)
     factor = concept_mult * _reserves_opex_scale(reserves_mmboe)
@@ -231,30 +284,39 @@ def estimate_per_concept_costs(
     and the FDAS fixed-OPEX assumption for the base annual OPEX, then applies the
     per-concept :func:`capex_adjustment_for` and :func:`opex_factor_for`
     multipliers. Degrades gracefully (capex/opex ``None`` + ``note``) when FDAS
-    cannot classify a dev system.
+    cannot classify a dev system, or when a tieback concept's
+    ``distance_to_host_km`` (CAPEX) or the ``recoverable_reserves_mmboe``
+    (OPEX) is NaN or infinite; the multiplier of that cost then keeps its
+    neutral default of 1.0 and is not applied.
     """
     ct = scored.concept_type
     eco = estimate_economics(concept)
 
     depth_fit = _depth_fit(ct, concept.water_depth_m)
     tieback_km = concept.distance_to_host_km if ct in _TIEBACK_CONCEPTS else None
-    capex_adj = capex_adjustment_for(ct, depth_fit, tieback_km)
-    opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
-
-    depth_pen = _depth_capex_penalty(depth_fit)
-    tieback_pen_pct = round(_tieback_capex_penalty(tieback_km) * 100.0, 1)
-
-    est = PerConceptCostEstimate(
-        concept_type=ct,
-        capex_adjustment=capex_adj,
-        opex_factor=opex_factor,
-        depth_fit_penalty=round(depth_pen, 4),
-        tieback_penalty_pct=tieback_pen_pct,
-        dev_system=eco.dev_system,
-    )
+    est = PerConceptCostEstimate(concept_type=ct, dev_system=eco.dev_system)
+    capex_input_note = ""
+    try:
+        est.capex_adjustment = capex_adjustment_for(ct, depth_fit, tieback_km)
+    except ValueError as exc:
+        capex_input_note = f"CAPEX not evaluated: distance_to_host_km: {exc}"
+    else:
+        est.depth_fit_penalty = round(_depth_capex_penalty(depth_fit), 4)
+        est.tieback_penalty_pct = round(_tieback_capex_penalty(tieback_km) * 100.0, 1)
+    capex_adj = est.capex_adjustment
+    depth_pen = est.depth_fit_penalty
+    tieback_pen_pct = est.tieback_penalty_pct
+    opex_input_note = ""
+    try:
+        est.opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
+    except ValueError as exc:
+        opex_input_note = f"recoverable_reserves_mmboe: {exc}"
+    opex_factor = est.opex_factor
 
     # --- CAPEX (graceful degrade if FDAS yielded no field-level CAPEX) ---
-    if eco.capex_mm is None:
+    if capex_input_note:
+        est.note = capex_input_note
+    elif eco.capex_mm is None:
         est.note = (
             eco.note or "field-level CAPEX unavailable — per-concept CAPEX skipped"
         )
@@ -277,9 +339,9 @@ def estimate_per_concept_costs(
             )
 
     # --- OPEX (independent graceful degrade) ---
-    opex_note = "dev system unclassified or FDAS unavailable"
+    opex_note = opex_input_note or "dev system unclassified or FDAS unavailable"
     try:
-        base_opex = _base_annual_opex_mm(concept)
+        base_opex = None if opex_input_note else _base_annual_opex_mm(concept)
     except ValueError as exc:
         base_opex = None
         opex_note = str(exc)
