@@ -65,8 +65,11 @@ fetch integrity checks and GeoTIFF compatibility.
 
 Global download, digest pinning, local source inspection and one real geographic
 sample were completed on 2026-12-26 (#934): the manifest row records the digest,
-the inspected variable units and the 92° W, 26° N sample. Resolution qualification
-remains pending. The synthetic tests above establish
+the inspected variable units and the 92° W, 26° N sample. A comparison with
+the BOEM survey grid in three deepwater boxes is in
+[GEBCO 2024 against the BOEM Gulf of Mexico grid](gebco-boem-comparison.md);
+it applies no accuracy criterion and leaves independence and datums not
+established, so `readiness_status` stays `partial`. The synthetic tests above establish
 reader behavior on synthetic data, not global-source accuracy or engineering
 suitability. Antimeridian-spanning clips remain unsupported. The ice-surface
 variant does not establish seabed depths beneath ice.
