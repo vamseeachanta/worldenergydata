@@ -2,11 +2,17 @@
 
 Discovery remains in :func:`terrain.find_dem_tiles`. A successful download
 establishes byte transport only: TIFF structure, CRS, vertical datum, coverage,
-NoData and suitability for engineering use remain NOT_EVALUATED.
+NoData and suitability for engineering use remain NOT_EVALUATED for it.
+
+``dem_tile_manifest.json`` pins tiles that were downloaded and inspected
+(#933): size, SHA-256, the CRS and NoData read from the GeoTIFF, and the
+vertical datum and units from the publisher's FGDC metadata. Engineering
+suitability stays NOT_EVALUATED there too.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import shutil
@@ -27,7 +33,19 @@ from worldenergydata.field_development.terrain import (
     load_terrain_sources,
 )
 
-__all__ = ["DemTileDownload", "download_dem_tile"]
+__all__ = [
+    "DEM_TILE_MANIFEST_PATH",
+    "DemTileDownload",
+    "dem_tile_conventions",
+    "download_dem_tile",
+    "load_dem_tile_manifest",
+    "verify_dem_tile",
+]
+
+DEM_TILE_MANIFEST_PATH = Path(__file__).with_name("dem_tile_manifest.json")
+# FGDC CSDGM (FGDC-STD-001-1998) section 4.2.1, Altitude System Definition:
+# altunits is the publisher's unit name; only metres are accepted here.
+_METRE_UNIT_NAMES = {"meters", "metres", "meter", "metre"}
 
 # libtiff tiff.h (accessed 2026-10-21): TIFF_VERSION_CLASSIC=42,
 # TIFF_VERSION_BIG=43, TIFF_LITTLEENDIAN=0x4949, TIFF_BIGENDIAN=0x4d4d.
@@ -206,3 +224,67 @@ def download_dem_tile(
         product=snapshot,
         retrieved_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+def load_dem_tile_manifest(path: Path = DEM_TILE_MANIFEST_PATH) -> list[dict[str, Any]]:
+    """Return the pinned tile rows; the bundled manifest is read-only at runtime."""
+    with Path(path).open(encoding="utf-8") as stream:
+        return list(json.load(stream)["files"])
+
+
+def dem_tile_conventions(row: dict[str, Any]) -> dict[str, Any]:
+    """Return the inspected conventions of a manifest row, or refuse.
+
+    The horizontal CRS and NoData come from the GeoTIFF tags. The staged tiles
+    carry no vertical CRS, so the vertical datum and units come from the
+    publisher's FGDC metadata, and the result names that basis. A missing
+    field or a non-metre unit raises :class:`TerrainFetchError`; nothing is
+    inferred. Engineering suitability is outside this check.
+    """
+    evidence = row.get("convention_evidence") or {}
+    if evidence.get("status") != "inspected":
+        raise TerrainFetchError("tile conventions are not inspected")
+    geotiff = evidence.get("geotiff") or {}
+    vertical = evidence.get("vertical") or {}
+    crs = geotiff.get("crs_authority")
+    nodata = geotiff.get("nodata")
+    datum = vertical.get("altdatum")
+    units = vertical.get("altunits")
+    if not isinstance(crs, str) or not crs.startswith("EPSG:"):
+        raise TerrainFetchError("horizontal CRS is not established")
+    if isinstance(nodata, bool) or not isinstance(nodata, (int, float)):
+        raise TerrainFetchError("NoData value is not established")
+    if not isinstance(datum, str) or not datum.strip():
+        raise TerrainFetchError("vertical datum is not established")
+    if not isinstance(units, str) or units.strip().lower() not in _METRE_UNIT_NAMES:
+        raise TerrainFetchError("vertical units are not established as metres")
+    return {
+        "horizontal_crs": crs,
+        "vertical_datum": datum,
+        "vertical_datum_basis": "publisher_fgdc_metadata",
+        "units": "m",
+        "nodata": float(nodata),
+    }
+
+
+def verify_dem_tile(path: Path, row: dict[str, Any]) -> None:
+    """Fail closed unless the local file has the row's byte count and SHA-256."""
+    size = row.get("size_bytes")
+    digest = row.get("sha256")
+    if type(size) is not int or size <= 0:
+        raise TerrainFetchError("manifest size is not established")
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or digest.strip("0123456789abcdef")
+    ):
+        raise TerrainFetchError("invalid manifest SHA-256")
+    target = Path(path)
+    if not target.is_file() or target.stat().st_size != size:
+        raise TerrainFetchError("file size does not match manifest")
+    hasher = sha256()
+    with target.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(shutil.COPY_BUFSIZE), b""):
+            hasher.update(chunk)
+    if hasher.hexdigest() != digest:
+        raise TerrainFetchError("file SHA-256 does not match manifest")
