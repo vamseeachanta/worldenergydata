@@ -353,6 +353,19 @@ class Landman:
                 for kind in ("ownership", "leases", "title")
                 if supported is None or kind in supported
             ]
+            # "all" means every type that can apply each search key: a type
+            # that ignores a key (ownership has no lessee) would count records
+            # the search excludes, so it is left out (#2830).
+            keys = getattr(provider, "search_keys", None)
+            if keys is not None:
+                given = set(cfg.get("search", {}))
+                data_types = [k for k in data_types if given <= set(keys.get(k, ()))]
+                if not data_types:
+                    raise LandmanValidationError(
+                        message=f"No record type takes every search key {sorted(given)}",
+                        error_code="LANDMAN_INVALID_SEARCH",
+                        details={"search_keys": sorted(given)},
+                    )
 
         for data_type in data_types:
             try:
@@ -375,6 +388,48 @@ class Landman:
                 data[f"{data_type}_error"] = str(e)
 
         return data
+
+    def _criteria(self, state: Any, county: Any, **given: Any) -> Dict[str, str]:
+        """Check wrapper input and return the search criteria.
+
+        state is a code in US_STATE_CODES and county a name of 2 to 100
+        characters, both text; each other key is None (not given) or text its
+        validator accepts. An empty string is refused, not dropped, and so is
+        anything that is not text (NaN, bools, numbers, dates, masked values).
+        """
+        if not self.validator.validate_state_code(state)[0]:
+            raise LandmanValidationError.invalid_state_code(state)
+        ok, error = self.validator.validate_county_name(county, state)
+        if not ok:
+            raise LandmanValidationError(
+                message=f"Invalid county: {error}",
+                error_code="LANDMAN_INVALID_COUNTY",
+            )
+        checks = {
+            "legal_description": self.validator.validate_legal_description,
+            "owner_name": self.validator.validate_owner_name,
+            "lessee": self.validator.validate_owner_name,
+            "grantor": self.validator.validate_owner_name,
+            "grantee": self.validator.validate_owner_name,
+            "document_number": self.validator.validate_document_number,
+        }
+        criteria = {"state": state, "county": county}
+        for key, value in given.items():
+            if value is None:
+                continue
+            ok, error = checks[key](value)
+            if not ok and key == "legal_description":
+                raise LandmanValidationError.invalid_legal_description(
+                    value, error or ""
+                )
+            if not ok:
+                raise LandmanValidationError(
+                    message=f"Invalid {key}: {error}",
+                    error_code="LANDMAN_INVALID_SEARCH",
+                    details={key: repr(value)},
+                )
+            criteria[key] = value
+        return criteria
 
     def search_ownership(
         self,
@@ -400,35 +455,9 @@ class Landman:
         start_time = datetime.now()
         search_id = str(uuid.uuid4())
 
-        # Validate inputs
-        is_valid, error = self.validator.validate_state_code(state)
-        if not is_valid:
-            raise LandmanValidationError.invalid_state_code(state)
-
-        is_valid, error = self.validator.validate_county_name(county, state)
-        if not is_valid:
-            raise LandmanValidationError(
-                message=f"Invalid county: {error}",
-                error_code="LANDMAN_INVALID_COUNTY",
-            )
-
-        if legal_description:
-            is_valid, error = self.validator.validate_legal_description(
-                legal_description
-            )
-            if not is_valid:
-                raise LandmanValidationError.invalid_legal_description(
-                    legal_description, error or ""
-                )
-
-        search_criteria = {
-            "state": state,
-            "county": county,
-        }
-        if legal_description:
-            search_criteria["legal_description"] = legal_description
-        if owner_name:
-            search_criteria["owner_name"] = owner_name
+        search_criteria = self._criteria(
+            state, county, legal_description=legal_description, owner_name=owner_name
+        )
 
         cfg = {
             "state": state,
@@ -495,21 +524,13 @@ class Landman:
         Returns:
             List of LeaseRecord objects
         """
-        # Validate inputs
-        is_valid, _ = self.validator.validate_state_code(state)
-        if not is_valid:
-            raise LandmanValidationError.invalid_state_code(state)
-
-        search_criteria = {
-            "state": state,
-            "county": county,
-        }
-        if owner_name:
-            search_criteria["owner_name"] = owner_name
-        if legal_description:
-            search_criteria["legal_description"] = legal_description
-        if lessee:
-            search_criteria["lessee"] = lessee
+        search_criteria = self._criteria(
+            state,
+            county,
+            owner_name=owner_name,
+            legal_description=legal_description,
+            lessee=lessee,
+        )
 
         cfg = {
             "state": state,
@@ -546,23 +567,14 @@ class Landman:
         Returns:
             List of TitleRecord objects
         """
-        # Validate inputs
-        is_valid, _ = self.validator.validate_state_code(state)
-        if not is_valid:
-            raise LandmanValidationError.invalid_state_code(state)
-
-        search_criteria = {
-            "state": state,
-            "county": county,
-        }
-        if grantor:
-            search_criteria["grantor"] = grantor
-        if grantee:
-            search_criteria["grantee"] = grantee
-        if legal_description:
-            search_criteria["legal_description"] = legal_description
-        if document_number:
-            search_criteria["document_number"] = document_number
+        search_criteria = self._criteria(
+            state,
+            county,
+            grantor=grantor,
+            grantee=grantee,
+            legal_description=legal_description,
+            document_number=document_number,
+        )
 
         cfg = {
             "state": state,
