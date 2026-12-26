@@ -32,10 +32,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from worldenergydata.metocean.clients.ndbc_client import NDBCClient as _BaseNDBCClient
-from worldenergydata.metocean.clients.ndbc_client import (
-    NDBCObservation,
-    NDBCStation,
-)
+from worldenergydata.metocean.clients.ndbc_client import NDBCObservation, NDBCStation
 from worldenergydata.metocean.constants import NDBC_BASE_URL  # noqa: F401
 from worldenergydata.metocean.ndbc_analysis import (
     build_scatter_matrix,
@@ -43,6 +40,7 @@ from worldenergydata.metocean.ndbc_analysis import (
     fit_weibull_hs,
     parse_stdmet_file,
     parse_stdmet_line,
+    stdmet_columns,
     wave_rose,
 )
 
@@ -200,5 +198,6 @@ __all__ = [
     "fit_weibull_hs",
     "parse_stdmet_file",
     "parse_stdmet_line",
+    "stdmet_columns",
     "wave_rose",
 ]

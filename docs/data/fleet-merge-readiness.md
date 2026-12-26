@@ -1,31 +1,80 @@
 # Curated fleet merge readiness assessment
 
-The stored vendor-only inputs cannot replace the curated drilling fleet without
-losing named records. At the baseline revision below, all stored raw sources
-retained the named baseline, but unnamed records prevented a complete coverage
-assessment. On main (checked 2026-12-20) they no longer do: 21 curated names
-have no raw source, so all-source name coverage is `BLOCKED` (see "Status on
-main"). These are observations of the repository snapshot, without a website
-refresh or curated write.
+**Do not replace the curated fleet with the Noble and Seadrill pages.**
+All 48 names are already present. A page-only replacement would drop 2,276
+other named rigs. The useful next step is to review the 17 missing Seadrill
+designs against the stored technical sheets and resolve duplicate names
+before a full rebuild.
+
+## Noble and Seadrill dry run (2026-12-26)
+
+[Issue #407](https://github.com/vamseeachanta/worldenergydata/issues/407)
+recorded a May assessment of 2,211 curated rows, including 30 tagged
+`contractor_fleet_page`. Its estimate of 24 new Noble and 17 new Seadrill
+rows predates the vendor import and the BSEE WAR bridge. A vendor-only
+rebuild produced just 48 rows in [PR #409](https://github.com/vamseeachanta/worldenergydata/pull/409).
+See the [bridge plan](../plans/2026-05-15-issue-411-bsee-war-bridge.md).
+
+The following counts are derived from the packaged inputs at `e44d6dab`
+under `packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/`.
+The CSV now has 2,329 rows, including 2,220 from `bsee_war`, 48 from
+`contractor_fleet_page` and 61 from `rig_hulls`. The table counts nonempty
+fields before fusion and in CSV rows matched by normalized vessel name.
+
+| Input | Rows | Rig type | Design | Water depth rating | Source URL |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Noble page | 31 | 31 | 31 | 31 | 31 |
+| Noble CSV matches | 31 | 31 | 31 | 31 | 31 |
+| Seadrill page | 17 | 17 | 0 | 0 | 17 |
+| Seadrill CSV matches | 17 | 17 | 0 | 17 | 17 |
+
+The [Noble](https://www.noblecorp.com/our-fleet) and
+[Seadrill](https://www.seadrill.com/fleet/) JSON captures are dated
+2026-02-13 by their `timestamp` fields. Both have empty `vessels` arrays.
+The [parsers](../../packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/collectors/scrape_parser.py)
+read `rawHtml` and `links`. Noble supplies design and depth on the page.
+Its parser infers type from design or depth. Seadrill cards supply type,
+availability, ownership and a technical-sheet link. They contain no design
+or depth to recover by changing the regex. Those page values remain unknown.
+See the [site validation](rig-fleet-website-validation.md).
+
+**Planning implications for #127**
+
+- Preserve Noble's sourced ratings. The page and CSV differ for GreatWhite
+  and Patriot. The CSV agrees with the PDF values in
+  `raw/spec_pdfs/noble/extracted_specs.yaml` (retrieved 2026-07-12).
+- All 17 Seadrill names and sheet URLs match
+  `raw/spec_pdf_dimensions/seadrill.parquet` one-to-one. All 17 PDF records
+  have design and depth. Review the designs against
+  `raw/spec_pdfs/seadrill/manifest.yaml` and `extracted_specs.yaml`
+  (retrieved 2026-07-13) before filling the CSV gaps. Preserve field sources.
+- Include the WAR and PDF parquets in a full rebuild. The raw-only comparison
+  below loses 21 names. In a separate in-memory check, applying
+  `apply_hull_tables` to the deduplicated drilling rows with the packaged
+  `curated/rig_hulls.csv` and `rig_name_links.csv` restored all 21. Of 2,459
+  resulting rows, four lacked a vessel name and 40 normalized names occurred
+  more than once. Coverage therefore became `NOT_EVALUATED`. Reconcile
+  those identities before publishing or rebuilding the legacy BSEE binary.
+
+The scripts in `scripts/vessel_fleet/` perform separate writes.
+`collect_from_scrape.py` parses both captures into `raw/spec_details/`.
+`fuse_and_deduplicate.py` rebuilds from raw parquets and hull tables.
+`build_expanded_rig_fleet.py` converts curated parquet for `RigFleetLoader`.
+The dry run below requires none of these writes.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-19 | Add a reproducible coverage assessment before curated replacement. |
+| Vendor dry run | 2026-12-26 | Compare parsed pages directly with the curated CSV. |
 
 ## Scope and method
 
-Refs #407; parent #127; sparse-dimension fix #408 and merged PR #409.
-The later issue comments and merged change supersede the original proposal to
-fix the parser before attempting any assessment. Current stored field presence
-must still be measured rather than inferred from those comments.
-
-Slice 1 adds `quality/merge_readiness.py`: a pure comparison of baseline and
-candidate normalized names, plus caller-selected field-presence checks.
-Slice 2 adds its read-only command: discover raw parquet sources recursively,
-apply the existing fleet deduplicator, select drilling records and compare with
-the curated CSV. Slice 3 records the current snapshot findings and limitations.
+The default command reads raw parquet sources recursively, applies the fleet
+deduplicator, selects drilling records and compares them with the curated
+CSV. The vendor option instead parses the two pages in memory and keeps any
+cross-vendor duplicate names visible. Neither mode writes fleet data.
 
 For baseline names B and candidate names C, retained names are B intersect C,
 added names are C minus B, and removed names are B minus C. The definitions come
@@ -82,9 +131,9 @@ No physical identity, design suitability or estimate is established.
 ## Status on main (2026-12-20)
 
 The curated CSV has changed since the baseline revision; the raw inputs have not.
-The command under "Reproduce" gives, on main:
+Both comparisons under "Reproduce" were checked again at `e44d6dab`.
 
-| Observation | At `648d6de` | On main |
+| Observation | At `648d6de` | At `e44d6dab` |
 | --- | ---: | ---: |
 | Baseline rows | 2,268 | 2,329 |
 | Baseline distinct nonempty normalized names | 2,263 | 2,324 |
@@ -101,22 +150,26 @@ was not traced to a pull request.
 
 ## Reproduce
 
-Run from the repository root with the package dependencies installed:
+Run from the repository root with the package dependencies installed.
+Use the packaged data directory explicitly. The May path
+`data/modules/vessel_fleet` is still the default in some collection scripts.
 
 ```sh
-PYTHONPATH=packages/worldenergydata-vessel_fleet/src:src \
+export PYTHONPATH=packages/worldenergydata-vessel_fleet/src:src
+fleet=packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data
 python -m worldenergydata.vessel_fleet.quality.merge_readiness \
-  --data-dir packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data \
-  --required-field RIG_DESIGN \
-  --required-field WATER_DEPTH_RATING_FT \
-  --required-field DATA_SOURCE_URL
+  --data-dir "$fleet" --vendor-scrapes \
+  --required-field RIG_TYPE --required-field RIG_DESIGN \
+  --required-field WATER_DEPTH_RATING_FT --required-field DATA_SOURCE_URL
 ```
 
-The command prints JSON to standard output and never writes to its input tree.
-The source inventory gives row counts by raw relative path. For a vendor-only
-comparison, load `raw/spec_details/*.parquet`, concatenate their records and
-call `assess_merge_readiness` with the CSV records and the same selected fields;
-do not overwrite the curated files or move raw inputs to simulate this subset.
+The JSON report lists parsed rows by file in `source_rows`. Under `vendors`,
+`matched_names` counts distinct matches and `curated_rows` counts all matching
+rows. `parsed_fields` and `curated_fields` count missing cells separately.
+The overall statuses compare the combined pages with the entire CSV and
+check presence on the parsed pages. Both captures must yield records.
+Omit `--vendor-scrapes` to assess all raw parquets instead. The historical
+tables used the same fields except `RIG_TYPE`.
 
 Command exit codes are interface choices: `0` means the explicit coverage and
 presence checks passed, `2` means blocked or unreadable input, and `3` means a
@@ -137,11 +190,7 @@ This assessment ends before hull estimation, schema validation and persistence.
 It uses the curated CSV as the baseline and does not establish CSV/parquet
 agreement, stable physical identity, field-value preservation, provenance,
 freshness, units, source rights or engineering validity. Name matches alone
-cannot prove that two records describe the same physical unit. The existing
-fusion script is unchanged and does not enforce this assessment automatically.
-
-Later slices: reconcile unnamed records; establish stable-identity and field
-preservation checks; qualify required specs and source freshness; add a guarded
-publication step after review. A parser change or refreshed vendor capture
-requires separate evidence of the source structure and independently expected
-field values.
+cannot prove that two records describe the same physical unit. The
+[fusion script](../../scripts/vessel_fleet/fuse_and_deduplicate.py) applies a
+separate guard after hull enrichment. It checks either `RIG_NAME` or
+`VESSEL_NAME` for losses. It can pass with duplicate or unnamed rows.
