@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime
 import decimal
 import logging
+import math
+import re
 from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
 
@@ -58,6 +60,54 @@ def _not_a_volume(value: object) -> bool:
     if isinstance(value, bytes):  # np.bytes_ is a bytes subclass
         return b"\x00" in value
     return False
+
+
+_BOUND = re.compile(r"([0-9]{4})-([0-9]{1,2})", re.ASCII)
+
+
+def _period_bound(text: object, side: str) -> Optional[int]:
+    """A ``"YYYY-MM"`` bound as ``YYYY * 100 + MM``; ``None`` or ``""`` is no bound.
+
+    Anything else raises: another type, other text, or a month outside 1-12
+    ("2024-13" used to give a period after December).
+    """
+    if text is None or (isinstance(text, str) and text == ""):
+        return None
+    match = _BOUND.fullmatch(text) if isinstance(text, str) else None
+    if match is None or not 1 <= int(match.group(2)) <= 12:
+        raise ValueError(
+            f"{side} must be 'YYYY-MM' text with a month of 1-12, got {text!r}"
+        )
+    return int(match.group(1)) * 100 + int(match.group(2))
+
+
+def _whole_number(value: object) -> Optional[int]:
+    """A year or month cell as a Python int, or ``None`` when it is not one.
+
+    Missing markers, booleans, text, dates, durations, complex numbers,
+    infinities and fractions (beyond ``rel_tol=1e-9``) give ``None``, which
+    the caller refuses. The checks of ``_not_a_volume`` are reused; text is
+    refused here as well.
+    """
+    if isinstance(value, decimal.Decimal):
+        # Before ``pd.isna``, which raises on a signalling NaN.
+        if not value.is_finite() or value != value.to_integral_value():
+            return None
+        return int(value)
+    if _not_a_volume(value) or isinstance(value, (str, bytes)) or _is_missing(value):
+        return None
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        # A whole number built from decimal steps (0.1 * 3 * 10 is
+        # 3.0000000000000004) counts as that number.
+        if not np.isfinite(value):
+            return None
+        whole = round(float(value))
+        if not math.isclose(float(value), whole, rel_tol=1e-9):
+            return None
+        return int(whole)
+    return None
 
 
 class AbstractProductionAdapter(ABC):
@@ -179,31 +229,63 @@ class AbstractProductionAdapter(ABC):
         """Apply year/month filters based on ``start`` and ``end`` strings.
 
         Args:
-            df: DataFrame that has ``year`` (int) and ``month`` (int) columns.
-            start: ``"YYYY-MM"`` inclusive lower bound, or ``None``.
-            end: ``"YYYY-MM"`` inclusive upper bound, or ``None``.
+            df: DataFrame that has ``year`` and ``month`` columns.
+            start: ``"YYYY-MM"`` (or ``"YYYY-M"``) inclusive lower bound;
+                ``None`` or ``""`` for none.
+            end: Same form, inclusive upper bound.
 
         Returns:
-            Filtered DataFrame (original index preserved).
+            Filtered DataFrame with a fresh 0..n-1 index.
+
+        Raises:
+            ValueError: a bound that is not text of that form with a month
+                of 1 to 12, a start after the end, or, when a bound is set,
+                a row whose year or month is missing, not a whole number,
+                a boolean, text, a date or duration, or a month outside 1
+                to 12. Such a row failed both comparisons, or was placed in
+                a month that does not exist, and left the totals without a
+                message (#2511). Integer and whole-float types of any width
+                are accepted; the period is worked in Python integers, so
+                an int16 or uint16 year no longer wraps.
         """
+        period_start = _period_bound(start, "start")
+        period_end = _period_bound(end, "end")
+        if (
+            period_start is not None
+            and period_end is not None
+            and period_start > period_end
+        ):
+            raise ValueError(f"start {start!r} is after end {end!r}")
         if df.empty:
             return df
+        if period_start is None and period_end is None:
+            return df.reset_index(drop=True)
 
-        period = (df["year"] * 100 + df["month"]).reset_index(drop=True)
-        df = df.reset_index(drop=True)
+        years = [_whole_number(v) for v in df["year"].astype(object)]
+        months = [_whole_number(v) for v in df["month"].astype(object)]
+        for name, values, low, high in (
+            ("year", years, None, None),
+            ("month", months, 1, 12),
+        ):
+            bad = [
+                i
+                for i, v in enumerate(values)
+                if v is None or (low is not None and not low <= v <= high)
+            ]
+            if bad:
+                examples = ", ".join(repr(df[name].iloc[i]) for i in bad[:3])
+                raise ValueError(
+                    f"{name} cannot be placed in a period for {len(bad)} row(s) "
+                    f"({examples}); the date filter would drop them"
+                )
 
-        if start:
-            y, m = start.split("-")
-            period_start = int(y) * 100 + int(m)
-            df = df[period >= period_start]
-            period = period[period >= period_start]
-
-        if end:
-            y, m = end.split("-")
-            period_end = int(y) * 100 + int(m)
-            df = df[period <= period_end]
-
-        return df
+        period = np.array([y * 100 + m for y, m in zip(years, months)], dtype=object)
+        keep = np.ones(len(period), dtype=bool)
+        if period_start is not None:
+            keep &= period >= period_start
+        if period_end is not None:
+            keep &= period <= period_end
+        return df.reset_index(drop=True)[keep]
 
     @staticmethod
     def _filter_by_fields(
