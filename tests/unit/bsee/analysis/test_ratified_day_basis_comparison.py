@@ -335,3 +335,36 @@ def test_review_page_cites_sources_that_state_the_activity_code_rule():
     page = (NOTES / "dc_republication_review.md").read_text(encoding="utf-8")
     assert "war_activity_codes.yml" in page
     assert "rig_days_by_WAR.md" not in page
+
+
+def test_review_page_cites_reference_well_hand_counts_that_exist():
+    """dc_republication_review.md cites the reference-well hand counts.
+
+    DRL 4 + 21*7 = 151, COM 13*7 = 91, PND 7*7 = 49, TA 7 + 7 + 3 = 17;
+    151 + 91 + 49 + 17 = 308. The cited docstrings must exist and state
+    these counts, and the deleted comparison's "Test well" section must
+    not be cited.
+    """
+    import ast
+
+    page = (NOTES / "dc_republication_review.md").read_text(encoding="utf-8")
+    assert "Test well" not in page
+    flat = " ".join(page.split())
+    for token in ("DRL 4 + 21×7 = 151", "COM 13×7 = 91", "PND 7×7 = 49",
+                  "TA 7 + 7 + 3 = 17", "total 308"):
+        assert token in flat, token
+    cited = {
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py":
+            "test_note_breakdown_is_reconciled_without_relabelling_pnd",
+        "tests/unit/lower_tertiary/test_dc_republication_audit.py":
+            "test_committed_reference_and_population_are_audited_without_republishing",
+    }
+    for rel, name in cited.items():
+        assert f"`{rel}`" in page and f"`{name}`" in page, rel
+        tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
+        funcs = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+        doc = "".join((ast.get_docstring(funcs[name]) or "").split())
+        for token in ("DRL4+21*7=151", "COM13*7=91", "TA7+7+3=17", "308"):
+            assert token in doc, (rel, token)
+    csv_rel = "docs/modules/bsee/analysis/rig_days/war_data_608124009500.csv"
+    assert f"`{csv_rel}`" in page and (REPO / csv_rel).is_file()
