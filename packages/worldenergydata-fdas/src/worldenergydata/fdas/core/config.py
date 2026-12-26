@@ -216,7 +216,7 @@ class AssumptionsManager:
                 # Both sources retrieved 2026-11-15; links in ROYALTY-VERSIONS.md.
                 self.assumptions.loc[
                     self.assumptions["DEV_SYSTEM"] != "dry", "ROYALTY_RATE"
-                ] = 18.75 / 100
+                ] = (18.75 / 100)
         else:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
