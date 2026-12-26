@@ -9,7 +9,9 @@ ties the two by the S3 ETag and byte count of both objects, read on
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import date, datetime, timedelta
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development.terrain import TerrainFetchError
@@ -69,3 +71,190 @@ def test_record_refuses_a_row_without_one():
     row.pop("tnm_product")
     with pytest.raises(TerrainFetchError, match="not established"):
         dem_tile_product_record(row)
+
+
+# --- after-merge read of #2837 -------------------------------------------
+# Point 1: the listing evidence pinned in ``row["server"]`` must agree with
+# both HEAD records. Point 2: blank text and nonpositive counts never match.
+
+_SIZE_PATHS = [
+    ("size_bytes",),
+    ("server", "size_bytes"),
+    ("tnm_product", "size_bytes"),
+    ("tnm_product", "object_match", "current_size_bytes"),
+    ("tnm_product", "object_match", "historical_size_bytes"),
+]
+_TEXT_PATHS = [
+    ("server", "etag"),
+    ("tnm_product", "source_id"),
+    ("tnm_product", "object_match", "current_etag"),
+    ("tnm_product", "object_match", "historical_etag"),
+]
+_OPTIONAL_PATHS = [
+    ("tnm_product", "title"),
+    ("tnm_product", "publication_date"),
+    ("tnm_product", "download_url"),
+    ("tnm_product", "meta_url"),
+]
+_BAD_VALUES = [
+    True,
+    False,
+    np.bool_(True),
+    np.ma.masked,
+    float("nan"),
+    None,
+    timedelta(seconds=1),
+    np.timedelta64(487781914, "s"),
+    datetime(2026, 6, 23),
+    date(2026, 6, 23),
+    complex(487781914, 0),
+]
+
+
+def _set(row: dict, path: tuple, value) -> dict:
+    target = row
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    return row
+
+
+def _refused(row: dict) -> None:
+    with pytest.raises(TerrainFetchError):
+        dem_tile_product_record(row)
+
+
+def test_pinned_listing_etag_must_match_the_head_records():
+    row = _set(
+        deepcopy(_probe_row()),
+        ("server", "etag"),
+        "00000000000000000000000000000000-94",
+    )
+    _refused(row)
+
+
+def test_pinned_listing_size_must_match_the_head_records():
+    row = _set(deepcopy(_probe_row()), ("server", "size_bytes"), 487781913)
+    _refused(row)
+
+
+@pytest.mark.parametrize(
+    "path", [("server",), ("server", "etag"), ("server", "size_bytes")]
+)
+def test_missing_listing_evidence_is_refused(path):
+    row = deepcopy(_probe_row())
+    target = row
+    for key in path[:-1]:
+        target = target[key]
+    target.pop(path[-1])
+    _refused(row)
+
+
+@pytest.mark.parametrize(
+    "etag",
+    [
+        "cd8d0744b7df64f523eb7017ed92dda4-94",  # unquoted HEAD value
+        '""cd8d0744b7df64f523eb7017ed92dda4-94""',  # quoted twice
+        'W/"cd8d0744b7df64f523eb7017ed92dda4-94"',  # weak validator
+        '"CD8D0744B7DF64F523EB7017ED92DDA4-94"',  # case differs
+        '"cd8d0744b7df64f523eb7017ed92dda4-95"',  # part count differs
+    ],
+)
+def test_head_etags_must_be_the_quoted_listing_etag(etag):
+    row = deepcopy(_probe_row())
+    match = row["tnm_product"]["object_match"]
+    match["current_etag"] = match["historical_etag"] = etag
+    _refused(row)
+
+
+@pytest.mark.parametrize("path", _TEXT_PATHS)
+@pytest.mark.parametrize("value", ["  ", "", "\t", " 6a427cc51ba49b09ad1760c5"])
+def test_blank_or_padded_identifiers_are_refused(path, value):
+    _refused(_set(deepcopy(_probe_row()), path, value))
+
+
+def test_blank_etags_on_every_side_are_refused():
+    row = _set(deepcopy(_probe_row()), ("server", "etag"), "  ")
+    match = row["tnm_product"]["object_match"]
+    match["current_etag"] = match["historical_etag"] = '"  "'
+    _refused(row)
+
+
+@pytest.mark.parametrize(
+    "etag",
+    [
+        "cd8d0744b7df64f523eb7017ed92dda4-0",
+        "cd8d0744b7df64f523eb7017ed92dda4-",
+        "cd8d0744b7df64f523eb7017ed92dda",
+        "zd8d0744b7df64f523eb7017ed92dda4-94",
+        "cd8d0744b7df64f523eb7017ed92dda4-٩٤",
+    ],
+)
+def test_malformed_s3_etag_is_refused_even_when_all_sides_agree(etag):
+    row = _set(deepcopy(_probe_row()), ("server", "etag"), etag)
+    match = row["tnm_product"]["object_match"]
+    match["current_etag"] = match["historical_etag"] = f'"{etag}"'
+    _refused(row)
+
+
+def test_blank_product_id_is_refused():
+    row = deepcopy(_probe_row())
+    row["tnm_product"]["source_id"] = "  "
+    _refused(row)
+
+
+@pytest.mark.parametrize("size", [0, -1])
+def test_equal_nonpositive_sizes_are_refused(size):
+    row = deepcopy(_probe_row())
+    for path in _SIZE_PATHS:
+        _set(row, path, size)
+    _refused(row)
+
+
+@pytest.mark.parametrize("path", _SIZE_PATHS)
+@pytest.mark.parametrize(
+    "value",
+    _BAD_VALUES + [487781914.0, np.int64(487781914), np.uint32(487781914), "487781914"],
+)
+def test_size_outside_the_domain_is_refused(path, value):
+    _refused(_set(deepcopy(_probe_row()), path, value))
+
+
+@pytest.mark.parametrize("path", _TEXT_PATHS + _OPTIONAL_PATHS)
+@pytest.mark.parametrize("value", _BAD_VALUES + [487781914, np.int64(1)])
+def test_text_outside_the_domain_is_refused(path, value):
+    _refused(_set(deepcopy(_probe_row()), path, value))
+
+
+@pytest.mark.parametrize(
+    "date_text", ["10:20:00", "20260623", "2026-6-23", "2026-02-30", " 2026-06-23"]
+)
+def test_malformed_publication_date_is_refused(date_text):
+    _refused(
+        _set(deepcopy(_probe_row()), ("tnm_product", "publication_date"), date_text)
+    )
+
+
+def test_leap_day_publication_date_is_accepted():
+    row = _set(
+        deepcopy(_probe_row()), ("tnm_product", "publication_date"), "2024-02-29"
+    )
+    assert dem_tile_product_record(row)["publication_date"] == "2024-02-29"
+
+
+@pytest.mark.parametrize("path", _OPTIONAL_PATHS)
+def test_absent_descriptive_field_is_returned_as_none(path):
+    row = deepcopy(_probe_row())
+    row["tnm_product"].pop(path[-1])
+    assert dem_tile_product_record(row)[path[-1]] is None
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), [], "row", np.ma.masked])
+def test_nonmapping_row_is_refused(value):
+    _refused(value)
+
+
+@pytest.mark.parametrize("value", [["x"], "x", 1, float("nan"), np.ma.masked])
+def test_nonmapping_object_match_or_server_is_refused(value):
+    _refused(_set(deepcopy(_probe_row()), ("tnm_product", "object_match"), value))
+    _refused(_set(deepcopy(_probe_row()), ("server",), value))

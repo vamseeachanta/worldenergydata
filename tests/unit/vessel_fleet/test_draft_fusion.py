@@ -179,8 +179,8 @@ def test_dropped_named_rigs_matches_normalised_names(tmp_path):
     ],
 )
 def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
-    # #407: hull enrichment turns a missing VESSEL_NAME into NaN; the guard
-    # must not crash, and a non-text value never counts as a kept rig.
+    # #407: the drilling frame turns a contractor row's missing RIG_NAME into
+    # NaN; the guard must not crash, and a non-text value is never a kept rig.
     fuse = load_script("fuse_and_deduplicate")
     path = _write_curated(tmp_path, ["Kept Rig", "Lost Rig"])
     records = [
@@ -191,19 +191,44 @@ def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
     assert fuse.dropped_named_rigs(path, records) == ["Lost Rig"]
 
 
-def test_fuse_guard_reads_rows_without_vessel_name(tmp_path, monkeypatch):
-    # A raw row with only RIG_NAME (as in raw/bsee_war) reaches the guard as NaN.
+def test_fuse_guard_reads_contractor_rows_without_rig_name(tmp_path, monkeypatch):
+    # Packaged raw/bsee_war rows carry VESSEL_NAME and RIG_NAME, both set and
+    # equal. Contractor spec rows carry only VESSEL_NAME, so the drilling
+    # frame turns their RIG_NAME into NaN (130 packaged rows, first Arabia I).
     fuse = load_script("fuse_and_deduplicate")
     _write_raw_rig(tmp_path, "Rig")
     ParquetStore(tmp_path / "raw/bsee_war").save(
-        [{"RIG_NAME": "War Rig", "VESSEL_CATEGORY": "drilling_rig"}], "war.parquet"
+        [
+            {
+                "VESSEL_NAME": "War Rig",
+                "RIG_NAME": "War Rig",
+                "VESSEL_CATEGORY": "drilling_rig",
+                "DATA_SOURCE": "bsee_war",
+            }
+        ],
+        "war.parquet",
     )
-    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    path = _write_curated(tmp_path, ["Rig", "War Rig", "Lost Rig"])
     before = path.read_bytes()
+    seen = []
+    row_names = fuse._row_names
+
+    def spy(row):
+        seen.append(row)
+        return row_names(row)
+
+    monkeypatch.setattr(fuse, "_row_names", spy)
     monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
 
     assert fuse.main() == 1
     assert path.read_bytes() == before
+    fused_rows = [row for row in seen if "DATA_SOURCE_URL" in row]
+    assert all(isinstance(row["VESSEL_NAME"], str) for row in fused_rows)
+    fused = {row["VESSEL_NAME"]: row for row in fused_rows}
+    assert sorted(fused) == ["Rig", "War Rig"]
+    assert pd.isna(fused["Rig"]["RIG_NAME"])
+    assert fused["War Rig"]["RIG_NAME"] == "War Rig"
+    assert fuse.dropped_named_rigs(path, list(fused.values())) == ["Lost Rig"]
 
 
 _HULL_COLUMNS = (
