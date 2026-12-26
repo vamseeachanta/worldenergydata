@@ -3,11 +3,11 @@
 **Dataset:** `data/modules/cost/curated/cost_component_timeseries.csv`
 **Issue:** [#844](https://github.com/vamseeachanta/worldenergydata/issues/844)
 **Contract:** every row validates against `worldenergydata.cost.timeseries.schema.CostObservation`
-**Accessed:** unit rates 2026-12-22, earlier research rows 2026-07-14; FRED reference rows 2026-12-18 (see `reference_series.manifest.json`)
+**Accessed:** EIA well costs 2026-12-26, unit rates 2026-12-22, earlier research rows 2026-07-14; FRED reference rows 2026-12-18 (see `reference_series.manifest.json`)
 
 `year × cost-component × band`, with full provenance on every row.
 
-## Composition (441 rows)
+## Composition (593 rows)
 
 | Component | Rows | Span | Primary source |
 |---|---|---|---|
@@ -25,7 +25,29 @@
 | `installation_per_km` | 10 | 2010–2024 | Project awards with stated lengths |
 | `subsea_package_per_tree` | 10 | 2010–2015 | FMC and Aker packages with tree counts |
 | `floating_production_unit` | 1 | 2013 | Moho Nord FPU award and published mass |
+| `well_cost_drill` | 152 | 1970–2007 | [EIA, Costs of Crude Oil and Natural Gas Wells Drilled](https://www.eia.gov/dnav/ng/ng_enr_wellcost_s1_a.htm) (API Joint Association Survey): four US series, nominal and real (chained 2000 dollars), per well and per foot |
 | `vessel_day_rate_heavy_lift`, `vessel_day_rate_pipelay` | 2 | 2011, 2015 | Blank `todo` rows pending filed rates |
+
+## Using the EIA well-cost rows
+
+The four series are US averages over all exploratory and development oil,
+gas and dry wells, onshore and offshore together; EIA publishes no
+water-depth split, so they are not a deepwater well cost. EIA's average
+includes drilling, equipping and surface-producing facilities, which is
+wider than `well_cost_drill` alone. Per-well values are in thousand dollars
+(`usd_thousand_per_well`). `real` rows are in chained (2000) dollars from
+GDP price deflators (EIA notes), so the 2000 real and nominal values match.
+EIA prints 1960–2007; the rows hold 1970–2007 because the schema starts at
+1970. The series end in 2007. The values and their page locators live in
+`worldenergydata.cost.timeseries.eia_well_costs`.
+
+Reuse: EIA's [Copyrights and Reuse](https://www.eia.gov/about/copyrights_reuse.php)
+page (read 2026-12-26) places EIA publications in the public domain and asks
+for an acknowledgment with the publication date: "Source: U.S. Energy
+Information Administration (Nov 2026)", the history pages' release date. The
+same page excludes protected material contributed by private organizations.
+The tables derive from the API Joint Association Survey and no API reuse
+terms were read, so redistribution beyond EIA's terms is unconfirmed.
 
 ## Using the unit rates
 
