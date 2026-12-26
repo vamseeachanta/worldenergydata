@@ -46,21 +46,55 @@ _MIN_WEIBULL_SAMPLES = 3
 # the record keys. The yearly files use ``YYYY``/``YY``, ``WD`` and ``BAR`` in
 # some years; see worldenergydata-wiki ``wiki/noaa/ndbc-standard-meteorological.md``.
 _STDMET_HEADER_KEYS: Dict[str, str] = {
-    "YY": "year", "YYYY": "year", "MM": "month", "DD": "day", "hh": "hour", "mm": "minute",
-    "WDIR": "wdir", "WD": "wdir", "WSPD": "wspd", "GST": "gst", "WVHT": "hs",
-    "DPD": "dpd", "APD": "apd", "MWD": "mwd", "PRES": "pres", "BAR": "pres",
-    "ATMP": "atmp", "WTMP": "wtmp", "DEWP": "dewp", "VIS": "vis", "PTDY": "ptdy",
+    "YY": "year",
+    "YYYY": "year",
+    "MM": "month",
+    "DD": "day",
+    "hh": "hour",
+    "mm": "minute",
+    "WDIR": "wdir",
+    "WD": "wdir",
+    "WSPD": "wspd",
+    "GST": "gst",
+    "WVHT": "hs",
+    "DPD": "dpd",
+    "APD": "apd",
+    "MWD": "mwd",
+    "PRES": "pres",
+    "BAR": "pres",
+    "ATMP": "atmp",
+    "WTMP": "wtmp",
+    "DEWP": "dewp",
+    "VIS": "vis",
+    "PTDY": "ptdy",
     "TIDE": "tide",
 }
 # The 19 columns of the realtime layout, read by position when no header is given.
 _REALTIME_COLUMNS: List[str] = [
-    "year", "month", "day", "hour", "minute", "wdir", "wspd", "gst", "hs", "dpd",
-    "apd", "mwd", "pres", "atmp", "wtmp", "dewp", "vis", "ptdy", "tide",
+    "year",
+    "month",
+    "day",
+    "hour",
+    "minute",
+    "wdir",
+    "wspd",
+    "gst",
+    "hs",
+    "dpd",
+    "apd",
+    "mwd",
+    "pres",
+    "atmp",
+    "wtmp",
+    "dewp",
+    "vis",
+    "ptdy",
+    "tide",
 ]
 _VALUE_KEYS = _REALTIME_COLUMNS[5:]
 
 
-def stdmet_columns(line: str) -> Optional[List[str]]:
+def stdmet_columns(line: str) -> Optional[List[Optional[str]]]:
     """
     Return the record keys of an NDBC stdmet header line, or ``None``.
 
@@ -118,7 +152,11 @@ def parse_stdmet_line(
                 f"stdmet line has {len(parts)} tokens, the header has {len(columns)} columns"
             )
         names = columns
-    tokens = {name: parts[i] for i, name in enumerate(names) if name is not None and i < len(parts)}
+    tokens = {
+        name: parts[i]
+        for i, name in enumerate(names)
+        if name is not None and i < len(parts)
+    }
 
     def _val(key: str) -> Optional[float]:
         raw = tokens.get(key)

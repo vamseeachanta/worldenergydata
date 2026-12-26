@@ -1,5 +1,5 @@
-# ABOUTME: parse_stdmet_file reads NDBC yearly stdmet files by their header (worldenergydata-wiki#10).
-# ABOUTME: Excerpts are the first lines of station 42001 files, read from ndbc.noaa.gov on 26 Dec 2026.
+# ABOUTME: parse_stdmet_file reads NDBC yearly stdmet files by header (worldenergydata-wiki#10).
+# ABOUTME: Excerpts: first lines of station 42001 files, read from ndbc.noaa.gov, 26 Dec 2026.
 """Header-driven reading of NDBC historical stdmet files.
 
 The header changes with the year (worldenergydata-wiki ``wiki/noaa/
@@ -17,7 +17,11 @@ from datetime import datetime
 
 import pytest
 
-from worldenergydata.metocean.ndbc_analysis import parse_stdmet_file, parse_stdmet_line, stdmet_columns
+from worldenergydata.metocean.ndbc_analysis import (
+    parse_stdmet_file,
+    parse_stdmet_line,
+    stdmet_columns,
+)
 
 H1976 = "YY MM DD hh WD   WSPD GST  WVHT  DPD   APD  MWD  BAR    ATMP  WTMP  DEWP  VIS"
 L1976 = "76 01 29 19 338 08.2 99.0 99.00 99.00 99.00 999 1023.8  15.9  20.8  06.4 99.0"
@@ -27,7 +31,7 @@ H2023 = "#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP
 U2023 = "#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC   mi    ft"
 L2023 = "2023 01 01 00 00  85  1.6  2.2 99.00 99.00 99.00 999 1015.5  24.8  24.6  24.6 99.0 99.00 "
 # SYNTHETIC: the 2005 line with an invented TIDE of 1.23 ft.
-L2005_TIDE = "2005 01 01 00 00 123  9.4 10.9  2.22  8.33  6.11 100 1020.9  24.2  24.6  20.5 99.0 1.23"
+L2005_TIDE = L2005[: -len("99.00")] + "1.23"
 
 
 def _file(tmp_path, *lines):
@@ -58,7 +62,13 @@ def test_2005_tide_column_is_tide_not_ptdy(tmp_path):
 def test_2005_file_fields_by_name(tmp_path):
     rec = parse_stdmet_file(_file(tmp_path, H2005, L2005))[0]
     assert rec["observation_time"] == datetime(2005, 1, 1, 0, 0)
-    assert (rec["wdir"], rec["hs"], rec["dpd"], rec["mwd"], rec["pres"]) == (123.0, 2.22, 8.33, 100.0, 1020.9)
+    assert (rec["wdir"], rec["hs"], rec["dpd"], rec["mwd"], rec["pres"]) == (
+        123.0,
+        2.22,
+        8.33,
+        100.0,
+        1020.9,
+    )
     assert rec["tide"] is None  # 99.00 is the missing-value token
 
 
@@ -67,7 +77,12 @@ def test_2023_file_skips_the_units_line(tmp_path):
     assert len(records) == 1
     rec = records[0]
     assert rec["observation_time"] == datetime(2023, 1, 1, 0, 0)
-    assert (rec["wdir"], rec["wspd"], rec["pres"], rec["dewp"]) == (85.0, 1.6, 1015.5, 24.6)
+    assert (rec["wdir"], rec["wspd"], rec["pres"], rec["dewp"]) == (
+        85.0,
+        1.6,
+        1015.5,
+        24.6,
+    )
     assert rec["hs"] is None and rec["ptdy"] is None
 
 
