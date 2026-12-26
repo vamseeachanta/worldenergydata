@@ -424,9 +424,9 @@ class TestCommittedBriefIsCurrent:
     BRIEF_DIR = Path(__file__).resolve().parents[5] / "docs" / "intervention-db"
 
     def test_committed_markdown_matches_regeneration(self):
-        committed = (self.BRIEF_DIR / "intervention-stats-brief.generated.md").read_text(
-            encoding="utf-8"
-        )
+        committed = (
+            self.BRIEF_DIR / "intervention-stats-brief.generated.md"
+        ).read_text(encoding="utf-8")
         assert committed == generate_brief(), (
             "intervention-stats-brief.generated.md is stale: regenerate it with "
             "generate_brief(out_path=...) and re-render the HTML/PDF"

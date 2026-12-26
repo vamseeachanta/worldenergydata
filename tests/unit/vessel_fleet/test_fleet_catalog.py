@@ -340,8 +340,11 @@ def test_seed_rlwi_monohulls_are_light_intervention():
     10-K calls Seawell and Well Enhancer "monohull light well intervention
     vessels", so neither may carry ``intervention_class: heavy``."""
     vessels = yaml.safe_load(_REAL_SEED.read_text(encoding="utf-8"))["vessels"]
-    rlwi = {v["name"]: v["intervention_class"] for v in vessels
-            if v.get("vessel_type") == "rlwi_monohull"}
+    rlwi = {
+        v["name"]: v["intervention_class"]
+        for v in vessels
+        if v.get("vessel_type") == "rlwi_monohull"
+    }
     assert {"Seawell", "Well Enhancer"} <= set(rlwi)
     assert {n: c for n, c in rlwi.items() if c != "light"} == {}
 

@@ -17,6 +17,7 @@ from pathlib import Path
 import figures_plots as P
 import figures_schematics as S
 
+
 def _fleet_caption() -> str:
     """Fleet caption built from the committed catalog, so it cannot go stale."""
     bac = P.load_yaml("fleet")["by_asset_class"]
