@@ -192,8 +192,12 @@ def fig_fleet() -> str:
         title="Global available roster by asset class (deduped distinct hulls)",
         desc=(
             "Deduped global fleet counts by class (CONTEXT ONLY, not GoM "
-            "supply): jackup 1,018, semisub 305, drillship 161, but only 5 "
-            "heavy-intervention semis and 4 RLWI monohulls."
+            f"supply): jackup {fmt_int(bac['modu_jackup']['count'])}, "
+            f"semisub {fmt_int(bac['modu_semisub']['count'])}, "
+            f"drillship {fmt_int(bac['modu_drillship']['count'])}, but only "
+            f"{fmt_int(bac['heavy_intervention_semi']['count'])} "
+            "heavy-intervention semis and "
+            f"{fmt_int(bac['rlwi_monohull']['count'])} RLWI monohulls."
         ),
         y_label="Distinct hulls (global)",
         x_label_angle=-32,

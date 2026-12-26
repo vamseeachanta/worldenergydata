@@ -293,3 +293,100 @@ def test_real_build(tmp_path):
     assert cat["totals"]["units_classified"] > 2000
     assert cat["by_asset_class"]["heavy_intervention_semi"]["count"] >= 1
     assert cat["by_asset_class"]["rlwi_monohull"]["count"] >= 1
+
+
+@pytest.mark.skipif(
+    not (_REAL_SEED.is_file() and (_PKG_CURATED / "drilling_rigs.csv").is_file()),
+    reason="committed seed or curated CSVs not available",
+)
+def test_committed_catalog_matches_a_rebuild(tmp_path):
+    # The committed YAML is the builder's output on the committed inputs, so a
+    # change to the seed or the curated CSVs must regenerate it (#591).
+    out = tmp_path / "catalog.yml"
+    fc.build_fleet_catalog(curated_dir=_PKG_CURATED, seed_path=_REAL_SEED, out_path=out)
+    rebuilt = yaml.safe_load(out.read_text())
+    committed = yaml.safe_load(fc.DEFAULT_OUT_PATH.read_text())
+    # The builder records curated_dir as passed; the committed file keeps it
+    # repo-relative, so compare that field on its own.
+    assert rebuilt["provenance"].pop("curated_dir") == str(_PKG_CURATED)
+    assert committed["provenance"].pop("curated_dir") == (
+        "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/"
+        "_data/curated"
+    )
+    assert rebuilt == committed
+
+
+@pytest.mark.skipif(
+    not (_REAL_SEED.is_file() and (_PKG_CURATED / "drilling_rigs.csv").is_file()),
+    reason="committed seed or curated CSVs not available",
+)
+def test_helix_monohulls_count_as_rlwi_not_heavy_semi(tmp_path):
+    cat = fc.build_fleet_catalog(
+        curated_dir=_PKG_CURATED, seed_path=_REAL_SEED, out_path=tmp_path / "c.yml"
+    )
+    by = cat["by_asset_class"]
+    assert by["heavy_intervention_semi"]["named_flagship_units"] == [
+        "Helix Q4000",
+        "Helix Q5000",
+        "Helix Q7000",
+    ]
+    for name in ("Seawell", "Well Enhancer"):
+        assert name in by["rlwi_monohull"]["named_flagship_units"]
+
+
+@pytest.mark.skipif(not _REAL_SEED.is_file(), reason="committed seed not available")
+def test_seed_rlwi_monohulls_are_light_intervention():
+    """Every seed ``rlwi_monohull`` is a light (riserless) unit. Helix's FY2025
+    10-K calls Seawell and Well Enhancer "monohull light well intervention
+    vessels", so neither may carry ``intervention_class: heavy``."""
+    vessels = yaml.safe_load(_REAL_SEED.read_text(encoding="utf-8"))["vessels"]
+    rlwi = {
+        v["name"]: v["intervention_class"]
+        for v in vessels
+        if v.get("vessel_type") == "rlwi_monohull"
+    }
+    assert {"Seawell", "Well Enhancer"} <= set(rlwi)
+    assert {n: c for n, c in rlwi.items() if c != "light"} == {}
+
+
+# The deepest-rated jack-ups in the curated table are Noble Interceptor-class
+# units at 492 ft (noblecorp.com/fleet/noble-interceptor: "Water Depth: 492
+# ft"); no bottom-founded jack-up is rated anywhere near a floater's 9843 ft.
+_JACKUP_DEPTH_CEILING_FT = 600.0
+
+
+@pytest.mark.skipif(
+    not (_PKG_CURATED / "drilling_rigs.csv").is_file(),
+    reason="committed curated CSVs not available",
+)
+@pytest.mark.parametrize("name", ["drilling_rigs.csv", "drilling_rigs.parquet"])
+def test_curated_jackup_rows_carry_no_floater_depth_rating(name):
+    # The BSEE jack-up HERCULES once carried the WEST HERCULES semisub's specs
+    # (Cyprus flag, 9843 ft, 35006 ft, 55133 t, built 2008), joined on name.
+    import pandas as pd
+
+    path = _PKG_CURATED / name
+    rigs = pd.read_csv(path) if path.suffix == ".csv" else pd.read_parquet(path)
+    jackups = rigs[rigs["RIG_TYPE"].eq("jack_up")]
+    rating = pd.to_numeric(jackups["WATER_DEPTH_RATING_FT"], errors="raise")
+    assert jackups["RIG_NAME"][rating > _JACKUP_DEPTH_CEILING_FT].tolist() == []
+    (row,) = jackups[jackups["RIG_NAME"].eq("HERCULES")].to_dict("records")
+    copied = (
+        "FLAG_STATE",
+        "DRILLING_DEPTH_RATING_FT",
+        "YEAR_BUILT",
+        "VARIABLE_DECK_LOAD_ST",
+        "QUARTERS_CAPACITY",
+        "CRANE_MAIN_CAPACITY_T",
+    )
+    assert {c: row[c] for c in copied if pd.notna(row[c])} == {}
+    assert row["DISPLACEMENT_TONNES"] == 16000.0
+    assert row["DIMENSION_CONFIDENCE"] == "generic"
+
+
+def test_committed_catalog_jackup_depth_is_physical():
+    committed = yaml.safe_load(fc.DEFAULT_OUT_PATH.read_text())
+    depth = committed["by_asset_class"]["modu_jackup"]["water_depth_capability_ft"]
+    # 492 ft = 150 m x 3.28084 = 492.1 ft, rounded as Noble prints it; the
+    # 270 ft minimum (HIGH ISLAND II and IV) is main's CSV value, unconfirmed.
+    assert depth == {"min": 270.0, "max": 492.0}
