@@ -1,24 +1,8 @@
-"""NSTA offshore fields-theme metadata reader (#795, first slice).
+"""Offline NSTA fields, FDP consents and wells evidence for screening (#795).
 
-Reads a locally held snapshot of the NSTA offshore fields theme (an ArcGIS
-feature collection, layer 0) and returns the metadata of one field with its
-coverage and provenance. There is no network access here: a later acquisition
-job fetches the snapshot, checks the current schema and licence, and keeps the
-response bytes.
-
-Attribute names follow the earlier source contract (closed PR 1579, observed
-20 October 2026): ``FIELDNAME``, ``CURR_OPER``, ``STATUS``, ``PROD_DATE``,
-``DISC_DATE`` and ``OBJECTID``. That the live theme still carries them is not
-established.
-
-What this slice does not do:
-
-- Dates stay as the raw source value. No calendar year, first oil or FDP
-  consent is inferred; ``fdp_consent`` is always ``NOT_EVALUATED``.
-- Equity interpretation and FDP consent are later work. Water depth comes
-  from the wells theme (:func:`read_wells_theme_water_depth`).
-- ``recommendation_ready`` is always ``False``: metadata alone does not qualify
-  a field recommendation.
+See the UKCS package README for source schemas and terms. Production start,
+discovery and FDP consent are distinct events. None establishes FID or first
+oil. Licensee and equity strings are retained without ownership arithmetic.
 """
 
 from __future__ import annotations
@@ -27,14 +11,17 @@ import hashlib
 import json
 import math
 from datetime import datetime
+from io import BytesIO
 from statistics import median
 from typing import Any, Dict, List
 
 __all__ = [
     "FIELD_ATTRIBUTES",
+    "FIELD_EXTRA_COLUMNS",
     "FIELDS_THEME",
     "WELLS_THEME",
     "normalize_field_name",
+    "read_fdp_consents",
     "read_fields_theme_metadata",
     "read_wells_theme_water_depth",
 ]
@@ -49,6 +36,13 @@ FIELD_ATTRIBUTES: Dict[str, str] = {
     "PROD_DATE": "production_start_raw",
     "DISC_DATE": "discovery_date_raw",
 }
+
+# Slot 1 has no suffix. Gaps and unpaired values must survive the join.
+EQUITY_COLUMNS = [
+    (f"CURRLIC{suffix}", f"EQUITY{suffix}") for suffix in ("", *range(2, 21))
+]
+
+FIELD_EXTRA_COLUMNS = ("FIELDTYPE", *(k for pair in EQUITY_COLUMNS for k in pair))
 
 _NAME_KEY = "FIELDNAME"
 _ID_KEY = "OBJECTID"
@@ -125,6 +119,11 @@ def _features(doc: Any) -> List[Dict[str, Any]]:
             out_key: _clean_value(src_key, attrs.get(src_key))
             for src_key, out_key in FIELD_ATTRIBUTES.items()
         }
+        for key in FIELD_EXTRA_COLUMNS:
+            value = attrs.get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{key} must be text")
+            values[key] = _clean_value(key, value)
         rows.append({"name": name, "object_id": object_id, "values": values})
     return rows
 
@@ -142,12 +141,83 @@ def _check_provenance(source_url: str, retrieved_at: str) -> None:
         raise ValueError("retrieved_at must carry a time and a UTC offset")
 
 
+def read_fdp_consents(
+    raw: bytes,
+    field_name: str,
+    *,
+    source_url: str,
+    retrieved_at: str,
+    sheet: str,
+    field_column: str,
+    date_column: str,
+    header_row: int = 1,
+) -> Dict[str, Any]:
+    """Read the offshore FDP register. Supply the original consent workbook only.
+
+    Select the sheet and exact headings from the supplied edition. Rows are
+    one-based. Preserve every matching date in source order and missing cells
+    as None. Excel dates are rendered in ISO format without guessing text dates.
+    """
+    import pandas as pd
+
+    _check_provenance(source_url, retrieved_at)
+    if not all(
+        isinstance(v, str) and v.strip()
+        for v in (field_name, sheet, field_column, date_column)
+    ):
+        raise ValueError("field_name, sheet and both column headings are required")
+    if type(header_row) is not int or header_row < 1 or field_column == date_column:
+        raise ValueError("expected a positive header_row and distinct columns")
+    frame = pd.read_excel(
+        BytesIO(raw),
+        sheet_name=sheet,
+        header=None,
+        skiprows=header_row - 1,
+        keep_default_na=False,
+        engine="openpyxl",
+    )
+    headings = frame.iloc[0].tolist() if not frame.empty else []
+    if any(headings.count(key) != 1 for key in (field_column, date_column)):
+        raise ValueError("missing or ambiguous FDP column headings")
+    wanted = normalize_field_name(field_name)
+    rows, dates = [], []
+    columns = [headings.index(key) for key in (field_column, date_column)]
+    for index, (name, date) in enumerate(
+        frame.iloc[1:, columns].itertuples(index=False, name=None), header_row + 1
+    ):
+        if isinstance(name, str) and normalize_field_name(name) == wanted:
+            if isinstance(date, datetime):
+                date = date.date().isoformat()
+            if not isinstance(date, str):
+                raise ValueError(f"invalid FDP consent date at row {index}")
+            dates.append(date.strip() or None)
+            rows.append(index)
+    return {
+        "field_name": field_name.strip(),
+        "matched": bool(rows),
+        "dates": dates,
+        "source": {
+            "theme": "NSTA offshore field consents",
+            "url": source_url.strip(),
+            "retrieved_at": retrieved_at,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "raw_bytes": len(raw),
+            "sheet": sheet,
+            "header_row": header_row,
+            "field_column": field_column,
+            "date_column": date_column,
+            "rows": rows,
+        },
+    }
+
+
 def read_fields_theme_metadata(
     raw: bytes,
     field_name: str,
     *,
     source_url: str,
     retrieved_at: str,
+    fdp_consents: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Return the fields-theme metadata of ``field_name`` with provenance.
 
@@ -156,7 +226,9 @@ def read_fields_theme_metadata(
     matching features with identical attributes are merged and all their
     ``OBJECTID`` values kept; matching features that disagree raise
     ``ValueError`` rather than one being picked. No match returns empty
-    metadata with ``matched`` false.
+    metadata with ``matched`` false. Coverage here counts the four original
+    attributes. The chain also reports equity, field type, depth and optional
+    ``read_fdp_consents`` evidence under ``metadata_coverage``.
     """
     _check_provenance(source_url, retrieved_at)
     if not isinstance(field_name, str) or not field_name.strip():
@@ -164,20 +236,26 @@ def read_fields_theme_metadata(
     rows = _features(_parse_strict(raw))
 
     wanted = normalize_field_name(field_name)
+    consent = "NOT_EVALUATED"
+    if fdp_consents is not None:
+        if normalize_field_name(fdp_consents["field_name"]) != wanted:
+            raise ValueError("FDP consents are for a different field")
+        consent = "PUBLISHED" if any(fdp_consents["dates"]) else "UNKNOWN"
     matches = [row for row in rows if normalize_field_name(row["name"]) == wanted]
-    distinct = {tuple(sorted(row["values"].items(), key=repr)) for row in matches}
-    if len(distinct) > 1:
+    record = matches[0]["values"] if matches else {}
+    if any(row["values"] != record for row in matches):
         ids = sorted(row["object_id"] for row in matches)
         raise ValueError(
             f"conflicting fields-theme records for {field_name.strip()!r} "
             f"(OBJECTID {ids})"
         )
 
-    values = (
-        dict(matches[0]["values"])
-        if matches
-        else dict.fromkeys(FIELD_ATTRIBUTES.values())
-    )
+    values = {key: record.get(key) for key in FIELD_ATTRIBUTES.values()}
+    equity = [
+        {"slot": slot, "licensee": record[lic], "equity_raw": record[share]}
+        for slot, (lic, share) in enumerate(EQUITY_COLUMNS, 1)
+        if record.get(lic) or record.get(share)
+    ]
     populated = [key for key, value in values.items() if value is not None]
     missing = [key for key, value in values.items() if value is None]
     return {
@@ -198,7 +276,10 @@ def read_fields_theme_metadata(
             "raw_bytes": len(raw),
             "object_ids": sorted(row["object_id"] for row in matches),
         },
-        "fdp_consent": "NOT_EVALUATED",
+        "field_type": record.get("FIELDTYPE"),
+        "equity": equity,
+        "fdp_consent": consent,
+        "fdp_consents": fdp_consents,
         "recommendation_ready": False,
         "label": "metadata_screening_only",
     }

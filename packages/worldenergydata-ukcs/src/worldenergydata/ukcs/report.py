@@ -110,6 +110,10 @@ def build_report_facts(
             "months_absent_in_span": _months_absent(history),
         },
         "ranked_concepts": ranked,
+        "recommendation_ready": False,
+        "metadata_coverage": chain_result.get("metadata_coverage"),
+        "field_metadata": chain_result.get("field_metadata"),
+        "wells_depth": chain_result.get("wells_depth"),
         "economics_label": chain_result["economics_label"],
         "cashflow_basis": chain_result.get("cashflow_basis"),
         "pre_tax_metrics": {
@@ -215,7 +219,9 @@ def _cashflow_basis_html(basis):
         for name, value in costs.items()
         if name != "host_capex"
     )
-    schedule = "The default schedule includes assumed first oil and the preceding 23 months."
+    schedule = (
+        "The default schedule includes assumed first oil and the preceding 23 months."
+    )
     if not costs["host_capex"]:
         capital = "No host capital is applied."
     elif costs["host_capex"] == basis["host_capex_assumption_mm_usd"]:
@@ -223,7 +229,8 @@ def _cashflow_basis_html(basis):
         capital = (
             "A default host capital is applied by the existing chain. Known scale defect: "
             "HOST_CAPEX_MM is passed as USD without the million-to-USD conversion; "
-            "the applied amount above is not a valid development cost estimate. " + schedule
+            "the applied amount above is not a valid development cost estimate. "
+            + schedule
         )
     else:
         capital = (
@@ -253,6 +260,25 @@ def render_report_html(facts) -> str:
             for r in facts["production_history"]
         ],
     )
+    # Archived facts predate metadata coverage. Preserve their rendered report.
+    note = "Sparse metadata; relative screening is a chain-wiring demonstration, not a field-development recommendation."
+    metadata = ""
+    if facts.get("metadata_coverage"):
+        note = "These relative scores are for screening only. They do not establish a field-development recommendation."
+        metadata = _table(
+            ["Screening input", "Evidence"], facts["metadata_coverage"].items()
+        )
+    fields = facts.get("field_metadata") or {}
+    records = (fields, fields.get("fdp_consents"), facts.get("wells_depth"))
+    sources = [r["source"] for r in records if r and isinstance(r.get("source"), dict)]
+    if sources:
+        metadata += _table(
+            ["Theme", "Metadata source", "Retrieved", "SHA-256"],
+            [
+                [s.get(k) for k in ("theme", "url", "retrieved_at", "sha256")]
+                for s in sources
+            ],
+        )
     concepts = _table(
         ["Concept", "Relative screening score", "Rationale", "Warnings"],
         [
@@ -329,8 +355,8 @@ NOT a UK investment NPV. After-tax UK fiscal treatment is deferred to
 <section><h2>Source coverage</h2><p>{scope}</p>{coverage}</section>
 <section><h2>Production history</h2>{_production_svg(facts['production_history'])}<div class="table-wrap">{production}</div>
 <p>Missing measurements are not established; a true zero remains zero.</p></section>
-<section><h2>Concept screening</h2><p>Sparse metadata; relative screening is a chain-wiring demonstration, not a field-development recommendation.
-Water depth (m): {_display(facts['field_concept'].get('water_depth_m'))}.</p><div class="table-wrap">{concepts}</div></section>
+<section><h2>Concept screening</h2><p>{note}
+Water depth (m): {_display(facts['field_concept'].get('water_depth_m'))}.</p><div class="table-wrap">{metadata}{concepts}</div></section>
 <section><h2>Pre-tax metrics</h2>{metrics}<p>The assumed oil price is an input scenario, not a fetched market quote.
 {drilling_note} These cashflows cannot establish project value.</p>
 {_cashflow_basis_html(facts.get('cashflow_basis'))}</section>

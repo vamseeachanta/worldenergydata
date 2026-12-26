@@ -352,3 +352,102 @@ def test_wells_depth_numeric_types_and_edges(chain_inputs, depth, system):
     record = {**_synthetic_wells_depth(), "water_depth_m": depth}
     result = run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
     assert result["cashflow_basis"]["development_system"] == system
+
+
+def test_combined_theme_screen_and_report_keep_evidence(chain_inputs):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import (
+        read_fdp_consents,
+        read_fields_theme_metadata,
+    )
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    # Synthetic workbook and ArcGIS feature, including a similarly named field.
+    book = BytesIO()
+    pd.DataFrame(
+        {
+            "Field": ["Forties East", " forties ", "FORTIES"],
+            "Consent": ["1998-03", "1999-04", "2001-01"],
+        }
+    ).to_excel(book, sheet_name="New FDPs", index=False, engine="openpyxl")
+    stamp = "2026-12-25T00:00:00+00:00"
+    consents = read_fdp_consents(
+        book.getvalue(),
+        "FORTIES",
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at=stamp,
+        sheet="New FDPs",
+        field_column="Field",
+        date_column="Consent",
+    )
+    assert consents["dates"] == ["1999-04", "2001-01"]
+    assert consents["source"]["rows"] == [3, 4]
+    raw = b'{"features":[{"attributes":{"OBJECTID":7,"FIELDNAME":"forties","FIELDTYPE":"GAS","CURR_OPER":"<Synthetic>","CURRLIC":"A","PROD_DATE":"2002-01"}}]}'
+    args = dict(
+        source_url="https://example.invalid/fields",
+        retrieved_at=stamp,
+        fdp_consents=consents,
+    )
+    with pytest.raises(ValueError, match="field"):
+        read_fields_theme_metadata(raw, "OTHER", **args)
+    fields = read_fields_theme_metadata(raw, "Forties", **args)
+    chain_inputs["field_meta"] = {"field_name": "FORTIES"}
+    sparse = run_ukcs_reference_chain(**chain_inputs)
+    assert sparse["metadata_coverage"]["water_depth_m"] == "unknown"
+    chain_inputs.update(fields_metadata=fields, wells_depth=_synthetic_wells_depth())
+    first = run_ukcs_reference_chain(**chain_inputs)
+    second = run_ukcs_reference_chain(**chain_inputs)
+    assert first["ranked_concepts"] == second["ranked_concepts"]
+    assert first["recommendation_ready"] is False
+    assert first["field_concept"].region == "uk"
+    assert set(first["unified_production"]["region"]) == {"ukcs"}
+    assert first["field_concept"].fluid_type == "gas"
+    assert first["field_concept"].water_depth_m == 140
+    assert first["field_concept"].year_fid is None
+    assert first["metadata_coverage"]["water_depth_m"] == "inferred from wells"
+    assert first["metadata_coverage"]["field_status"] == "unknown"
+    assert first["metadata_coverage"]["fdp_consent"] == "published"
+    facts = build_report_facts(
+        first,
+        source_url="https://example.invalid/pprs",
+        licence="fixture",
+        input_echo={},
+    )
+    assert facts["field_metadata"]["fdp_consents"] == consents
+    assert facts["wells_depth"]["source"]["object_ids"] == [21]
+    html = render_report_html(facts)
+    assert "inferred from wells" in html and "https://example.invalid/fdp.xlsx" in html
+    assert "<Synthetic>" not in html
+
+
+def test_production_and_metadata_must_refer_to_the_same_field(chain_inputs):
+    chain_inputs["field_meta"]["field_name"] = "OTHER"
+    with pytest.raises(ValueError, match="field"):
+        run_ukcs_reference_chain(
+            **chain_inputs, wells_depth=_synthetic_wells_depth(field="OTHER")
+        )
+
+
+def test_nonfinite_sparse_depth_does_not_claim_coverage(chain_inputs):
+    chain_inputs["field_meta"]["water_depth_m"] = float("nan")
+    result = run_ukcs_reference_chain(**chain_inputs)
+    assert result["field_concept"].water_depth_m is None
+    assert result["metadata_coverage"]["water_depth_m"] == "unknown"
+    assert result["cashflow_basis"]["development_system_basis"] == (
+        "fallback: water depth unknown"
+    )
+
+
+def test_source_label_alone_does_not_establish_publication(chain_inputs):
+    record = {
+        "field_name": "Forties",
+        "operator": "Synthetic",
+        "source": "NSTA",
+        "fdp_consent": "PUBLISHED",
+        "recommendation_ready": True,
+    }
+    result = run_ukcs_reference_chain(**chain_inputs, fields_metadata=record)
+    assert result["metadata_coverage"]["operator"] == "supplied"
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"
+    assert result["field_metadata"]["recommendation_ready"] is False

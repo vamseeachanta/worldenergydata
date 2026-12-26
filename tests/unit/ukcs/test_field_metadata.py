@@ -262,3 +262,76 @@ def test_absent_field_links_do_not_compare_equal(meta, fields_meta):
 
     with pytest.raises(ValueError, match="field name"):
         ukcs_field_to_concept_with_metadata(meta, fields_meta)
+
+
+def test_equity_retains_raw_partial_pairs_and_slot_numbers():
+    raw = _bytes(
+        _feature(
+            1,
+            "FORTIES",
+            CURRLIC="A",
+            EQUITY="33.00%",
+            CURRLIC3=" B ",
+            EQUITY3=" ",
+            EQUITY20="0",
+        )
+    )
+    assert _read(raw)["equity"] == [
+        {"slot": 1, "licensee": "A", "equity_raw": "33.00%"},
+        {"slot": 3, "licensee": "B", "equity_raw": None},
+        {"slot": 20, "licensee": None, "equity_raw": "0"},
+    ]
+    assert _read(ENRICHED)["equity"] == []
+
+
+@pytest.mark.parametrize("key", ["CURRLIC", "EQUITY20", "FIELDTYPE"])
+def test_enrichment_conflicts_and_invalid_types_are_refused(key):
+    a = _feature(1, "FORTIES", **{key: "A"})
+    with pytest.raises(ValueError, match="conflicting"):
+        _read(_bytes(a, _feature(2, "Forties", **{key: "B"})))
+    with pytest.raises(ValueError, match=key):
+        _read(_bytes(_feature(1, "FORTIES", **{key: True})))
+
+
+@pytest.mark.parametrize(
+    "code,fluid",
+    [("GAS", "gas"), ("COND", "condensate"), ("OIL", "oil"), ("OTHER", None)],
+)
+def test_field_type_is_mapped_conservatively(code, fluid):
+    meta = _read(_bytes(_feature(1, "FORTIES", FIELDTYPE=code, PROD_DATE="2001-01")))
+    concept = ukcs_field_to_concept_with_metadata({"field": "Forties"}, meta)
+    assert concept.fluid_type == fluid
+    assert concept.year_first_oil is None
+    assert concept.year_fid is None
+    assert meta["fdp_consent"] == "NOT_EVALUATED"
+
+
+def test_consent_workbook_keeps_missing_cells_dates_and_sheet_offsets():
+    from datetime import datetime
+    from io import BytesIO
+
+    import pandas as pd
+
+    from worldenergydata.ukcs.field_metadata import read_fdp_consents
+
+    book = BytesIO()
+    pd.DataFrame({"Field": ["A", "B"], "Date": [datetime(2001, 3, 4), None]}).to_excel(
+        book, index=False, sheet_name="FDP", startrow=2, engine="openpyxl"
+    )
+    raw = book.getvalue()
+    args = dict(
+        source_url=URL,
+        retrieved_at=RETRIEVED,
+        sheet="FDP",
+        field_column="Field",
+        date_column="Date",
+        header_row=3,
+    )
+    a = read_fdp_consents(raw, "A", **args)
+    assert a["dates"] == ["2001-03-04"]
+    assert a["source"]["rows"] == [4]
+    assert a["source"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert read_fdp_consents(raw, "B", **args)["dates"] == [None]
+    assert read_fdp_consents(raw, "C", **args)["matched"] is False
+    with pytest.raises(ValueError, match="headings"):
+        read_fdp_consents(raw, "A", **{**args, "header_row": 1})

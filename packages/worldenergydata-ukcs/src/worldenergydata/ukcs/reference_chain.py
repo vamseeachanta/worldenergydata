@@ -18,7 +18,6 @@ import pandas as pd
 from worldenergydata.fdas.adapters.contract import to_fdas_production
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     dev_system_from_water_depth_m,
-    number_from,
 )
 from worldenergydata.fdas.analysis.cashflow import CashflowEngine
 from worldenergydata.fdas.core.config import AssumptionsManager
@@ -27,8 +26,10 @@ from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.production.unified.query import ProductionQuery
 from worldenergydata.ukcs.field_concept import (
     build_uk_field_concept,
+    field_water_depth,
     ukcs_field_to_concept_with_metadata,
 )
+from worldenergydata.ukcs.field_metadata import FIELD_ATTRIBUTES, normalize_field_name
 
 
 def run_ukcs_reference_chain(
@@ -50,7 +51,7 @@ def run_ukcs_reference_chain(
 
     ``fields_metadata`` (optional, #795) is a fields-theme record from
     :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`.
-    Its operator enters the concept; the whole record is returned under
+    Operator and field type inform the concept. The record is returned under
     ``field_metadata`` and labelled ``metadata_screening_only``. Economics and
     the production query do not change.
 
@@ -62,6 +63,14 @@ def run_ukcs_reference_chain(
     ``wells_depth``, labelled ``metadata_screening_only``.
     """
     _validate_drilling_timeline(drilling_timeline)
+    name = field_meta.get("field_name", field_meta.get("field"))
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or not isinstance(field_name, str)
+        or normalize_field_name(name) != normalize_field_name(field_name)
+    ):
+        raise ValueError("field_meta must identify the production field")
     unified = adapter.fetch(
         ProductionQuery(
             regions=["ukcs"],
@@ -78,10 +87,9 @@ def run_ukcs_reference_chain(
         field_concept = ukcs_field_to_concept_with_metadata(
             field_meta, fields_metadata, wells_depth=wells_depth
         )
-    field_depth = number_from(field_meta.get("water_depth_m"))
     depth_from_wells = (
         wells_depth is not None
-        and (field_depth is None or not math.isfinite(field_depth))
+        and field_water_depth(field_meta.get("water_depth_m")) is None
         and field_concept.water_depth_m is not None
     )
     ranked_concepts = recommend(field_concept)
@@ -112,18 +120,30 @@ def run_ukcs_reference_chain(
         "fdas_production": fdas_production,
         "field_concept": field_concept,
         "ranked_concepts": ranked_concepts,
+        "recommendation_ready": False,
+        "metadata_coverage": _metadata_coverage(
+            field_concept, fields_metadata or {}, depth_from_wells
+        ),
         "economics_label": "chain_plumbing_pre_tax",
         # PRO-106: cost lines the engine could not compute.
         "cost_notes": list(engine.cost_notes),
         "field_metadata": (
             None
             if fields_metadata is None
-            else {**fields_metadata, "label": "metadata_screening_only"}
+            else {
+                **fields_metadata,
+                "label": "metadata_screening_only",
+                "recommendation_ready": False,
+            }
         ),
         "wells_depth": (
             None
             if wells_depth is None
-            else {**wells_depth, "label": "metadata_screening_only"}
+            else {
+                **wells_depth,
+                "label": "metadata_screening_only",
+                "recommendation_ready": False,
+            }
         ),
         "pre_tax_metrics": _pre_tax_metrics(cashflows),
         "cashflow_basis": {
@@ -164,6 +184,41 @@ def run_ukcs_reference_chain(
             },
         },
     }
+
+
+def _has_source(record):
+    source = record.get("source")
+    return isinstance(source, dict) and all(
+        source.get(key) for key in ("url", "retrieved_at", "sha256")
+    )
+
+
+def _metadata_coverage(concept, fields, depth_from_wells):
+    """Distinguish source observations from supplied inputs and screening proxies."""
+    origin = "published" if _has_source(fields) else "supplied"
+    coverage = {
+        key: origin if fields.get(key) is not None else "unknown"
+        for key in (*FIELD_ATTRIBUTES.values(), "field_type")
+    }
+    if concept.operator and not fields.get("operator"):
+        coverage["operator"] = "supplied"
+    coverage["fluid_type"] = (
+        "inferred from field type" if concept.fluid_type else "unknown"
+    )
+    coverage["water_depth_m"] = "unknown"
+    if concept.water_depth_m is not None:
+        coverage["water_depth_m"] = (
+            "inferred from wells" if depth_from_wells else "supplied"
+        )
+    for key in ("licensee", "equity_raw"):
+        coverage[key] = (
+            origin if any(row[key] for row in fields.get("equity", [])) else "unknown"
+        )
+    consents = fields.get("fdp_consents") or {}
+    coverage["fdp_consent"] = "unknown"
+    if any(consents.get("dates", [])):
+        coverage["fdp_consent"] = "published" if _has_source(consents) else "supplied"
+    return coverage
 
 
 def build_uk_field_concept_from_meta(field_meta: Dict[str, Any]):
