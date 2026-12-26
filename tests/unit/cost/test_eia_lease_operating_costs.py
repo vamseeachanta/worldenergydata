@@ -12,9 +12,8 @@ below use other sheets of the same workbook (coststudy.xls, fetched 26 Dec
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import datetime as dt
+from pathlib import Path
 
 import numpy as np
 import pytest
