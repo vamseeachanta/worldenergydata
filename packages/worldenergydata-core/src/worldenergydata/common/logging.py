@@ -136,11 +136,23 @@ class StructuredFormatter(logging.Formatter):
         }
 
 
+# Keys that logging.Logger.makeRecord refuses in ``extra``: every attribute
+# a LogRecord sets for itself, plus "message" and "asctime".
+_RESERVED_RECORD_KEYS = frozenset(
+    logging.LogRecord("", logging.INFO, "", 0, "", (), None).__dict__
+) | {"message", "asctime"}
+
+_RESERVED_KEY_PREFIX = "wed_"
+
+
 class LoggerAdapter(logging.LoggerAdapter):
     """
     Logger adapter that supports structured logging with persistent context.
 
     Allows setting context that will be included in all log messages.
+    Context or ``extra`` keys that clash with a LogRecord attribute (for
+    example ``"module"`` or ``"name"``) are passed to the record as
+    ``"wed_<key>"``, so the call logs instead of raising ``KeyError``.
     """
 
     def process(
@@ -155,7 +167,12 @@ class LoggerAdapter(logging.LoggerAdapter):
         extra = kwargs.get("extra", {})
         if self.extra:
             extra = {**self.extra, **extra}
-        kwargs["extra"] = extra
+        kwargs["extra"] = {
+            (
+                f"{_RESERVED_KEY_PREFIX}{key}" if key in _RESERVED_RECORD_KEYS else key
+            ): value
+            for key, value in extra.items()
+        }
         return msg, kwargs
 
 
@@ -260,7 +277,9 @@ def get_module_logger(
         component: Optional component within the module (e.g., "data", "analysis")
 
     Returns:
-        LoggerAdapter instance
+        LoggerAdapter instance. Its context is ``{"module": module_name,
+        "component": component}``; records carry the module as
+        ``wed_module`` because ``module`` is a LogRecord attribute.
 
     Example:
         logger = get_module_logger("bsee", "data")
