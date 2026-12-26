@@ -140,8 +140,8 @@ sources:
       (BODC CEDA 00readme.txt, retrieved 2026-12-26); the
       sub_ice_topography_bathymetry netCDF (sub_ice_topo) is the alternative
       where ice-shelf bed depth is wanted, and it is outside the DOI record.
-      7.0 GiB: fetch on demand only, never commit. No SHA-256 is recorded
-      because the file has not been fetched; verify_file fails closed until it is.
+      7.0 GiB: fetch on demand only, never commit. The SHA-256 from the full
+      fetch of 2026-12-26 is pinned in bathymetry_manifest.json (#934).
 
   noaa_ncei_coastal_relief:
     name: "NOAA NCEI Coastal Relief Model (CRM)"
