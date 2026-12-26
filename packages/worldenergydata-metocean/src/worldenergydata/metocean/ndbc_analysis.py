@@ -4,6 +4,7 @@
 NDBC Analysis Functions
 
 Pure functional helpers for NDBC buoy data:
+- stdmet_columns: Record keys of an NDBC stdmet header line.
 - parse_stdmet_line: Parse one line from an NDBC stdmet text file.
 - parse_stdmet_file: Parse a complete NDBC stdmet text file.
 - build_scatter_matrix: Build an Hs/Tp scatter matrix.
@@ -41,13 +42,56 @@ _MIN_WEIBULL_SAMPLES = 3
 # ---------------------------------------------------------------------------
 
 
-def parse_stdmet_line(line: str) -> Optional[Dict[str, Any]]:
+# Header names of the NDBC stdmet files, realtime and yearly historical, to
+# the record keys. The yearly files use ``YYYY``/``YY``, ``WD`` and ``BAR`` in
+# some years; see worldenergydata-wiki ``wiki/noaa/ndbc-standard-meteorological.md``.
+_STDMET_HEADER_KEYS: Dict[str, str] = {
+    "YY": "year", "YYYY": "year", "MM": "month", "DD": "day", "hh": "hour", "mm": "minute",
+    "WDIR": "wdir", "WD": "wdir", "WSPD": "wspd", "GST": "gst", "WVHT": "hs",
+    "DPD": "dpd", "APD": "apd", "MWD": "mwd", "PRES": "pres", "BAR": "pres",
+    "ATMP": "atmp", "WTMP": "wtmp", "DEWP": "dewp", "VIS": "vis", "PTDY": "ptdy",
+    "TIDE": "tide",
+}
+# The 19 columns of the realtime layout, read by position when no header is given.
+_REALTIME_COLUMNS: List[str] = [
+    "year", "month", "day", "hour", "minute", "wdir", "wspd", "gst", "hs", "dpd",
+    "apd", "mwd", "pres", "atmp", "wtmp", "dewp", "vis", "ptdy", "tide",
+]
+_VALUE_KEYS = _REALTIME_COLUMNS[5:]
+
+
+def stdmet_columns(line: str) -> Optional[List[str]]:
+    """
+    Return the record keys of an NDBC stdmet header line, or ``None``.
+
+    A header line starts with ``YY``, ``YYYY`` or ``#YY``. The units line
+    (``#yr mo ...``) and data lines are not headers. A header name that is
+    not a known stdmet column maps to ``None`` and its column is not read.
+    """
+    tokens = line.split()
+    if not tokens or tokens[0].lstrip("#") not in ("YY", "YYYY"):
+        return None
+    tokens[0] = tokens[0].lstrip("#")
+    return [_STDMET_HEADER_KEYS.get(t) for t in tokens]
+
+
+def parse_stdmet_line(
+    line: str, columns: Optional[Sequence[Optional[str]]] = None
+) -> Optional[Dict[str, Any]]:
     """
     Parse one line from an NDBC standard meteorological text file.
 
     Comment lines (``#``) and lines with fewer than 5 tokens return ``None``.
 
-    Column mapping (NDBC stdmet format):
+    ``columns`` are the record keys of the file's header, from
+    :func:`stdmet_columns`; :func:`parse_stdmet_file` passes them. The
+    yearly historical files differ from the realtime layout: they have no
+    PTDY, years before 2005 have no minute column, and years before 2000
+    have no TIDE. With ``columns`` a line must have one token per column,
+    otherwise ``ValueError`` is raised; a missing minute column reads as 0.
+
+    Without ``columns`` the line is read by position in the 19-column
+    realtime layout:
         0: YY, 1: MM, 2: DD, 3: hh, 4: mm,
         5: WDIR, 6: WSPD, 7: GST, 8: WVHT (hs),
         9: DPD, 10: APD, 11: MWD, 12: PRES,
@@ -57,7 +101,7 @@ def parse_stdmet_line(line: str) -> Optional[Dict[str, Any]]:
         dict with keys ``observation_time``, ``hs``, ``dpd``, ``apd``,
         ``mwd``, ``wtmp``, ``wdir``, ``wspd``, ``gst``, ``pres``,
         ``atmp``, ``dewp``, ``vis``, ``ptdy``, ``tide``; values may
-        be ``None`` for missing-value sentinels.
+        be ``None`` for missing-value sentinels or absent columns.
     """
     if not line or line.startswith("#"):
         return None
@@ -66,11 +110,19 @@ def parse_stdmet_line(line: str) -> Optional[Dict[str, Any]]:
     if len(parts) < 5:
         return None
 
-    def _val(idx: int) -> Optional[float]:
-        if idx >= len(parts):
-            return None
-        raw = parts[idx]
-        if raw in NDBC_MISSING_VALUES:
+    if columns is None:
+        names: Sequence[Optional[str]] = _REALTIME_COLUMNS
+    else:
+        if len(parts) != len(columns):
+            raise ValueError(
+                f"stdmet line has {len(parts)} tokens, the header has {len(columns)} columns"
+            )
+        names = columns
+    tokens = {name: parts[i] for i, name in enumerate(names) if name is not None and i < len(parts)}
+
+    def _val(key: str) -> Optional[float]:
+        raw = tokens.get(key)
+        if raw is None or raw in NDBC_MISSING_VALUES:
             return None
         try:
             return float(raw)
@@ -78,12 +130,12 @@ def parse_stdmet_line(line: str) -> Optional[Dict[str, Any]]:
             return None
 
     try:
-        year = int(parts[0])
-        month = int(parts[1])
-        day = int(parts[2])
-        hour = int(parts[3])
-        minute = int(parts[4])
-    except (ValueError, IndexError):
+        year = int(tokens["year"])
+        month = int(tokens["month"])
+        day = int(tokens["day"])
+        hour = int(tokens["hour"])
+        minute = int(tokens.get("minute", "0"))
+    except (ValueError, KeyError):
         return None
 
     if year < 100:
@@ -94,23 +146,9 @@ def parse_stdmet_line(line: str) -> Optional[Dict[str, Any]]:
     except ValueError:
         return None
 
-    return {
-        "observation_time": obs_time,
-        "wdir": _val(5),
-        "wspd": _val(6),
-        "gst": _val(7),
-        "hs": _val(8),
-        "dpd": _val(9),
-        "apd": _val(10),
-        "mwd": _val(11),
-        "pres": _val(12),
-        "atmp": _val(13),
-        "wtmp": _val(14),
-        "dewp": _val(15),
-        "vis": _val(16),
-        "ptdy": _val(17),
-        "tide": _val(18),
-    }
+    record: Dict[str, Any] = {"observation_time": obs_time}
+    record.update({key: _val(key) for key in _VALUE_KEYS})
+    return record
 
 
 def parse_stdmet_file(
@@ -119,7 +157,9 @@ def parse_stdmet_file(
     """
     Parse a complete NDBC standard meteorological text file.
 
-    Reads every non-comment line through :func:`parse_stdmet_line`.
+    Reads every non-comment line through :func:`parse_stdmet_line`, by the
+    columns of the last header line read (:func:`stdmet_columns`); lines
+    before any header are read in the 19-column realtime layout.
     Supports plain ``.txt`` and gzip-compressed ``.txt.gz`` files.
     Returns an empty list when the file is absent (does not raise).
 
@@ -146,8 +186,13 @@ def parse_stdmet_file(
         return []
 
     records: List[Dict[str, Any]] = []
+    columns: Optional[List[Optional[str]]] = None
     for line in lines:
-        rec = parse_stdmet_line(line.rstrip("\n"))
+        header = stdmet_columns(line)
+        if header is not None:
+            columns = header
+            continue
+        rec = parse_stdmet_line(line.rstrip("\n"), columns)
         if rec is not None:
             records.append(rec)
 
@@ -369,6 +414,7 @@ __all__ = [
     "fit_weibull_hs",
     "parse_stdmet_file",
     "parse_stdmet_line",
+    "stdmet_columns",
     "wave_rose",
 ]
 
