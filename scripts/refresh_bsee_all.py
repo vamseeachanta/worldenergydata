@@ -3,8 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["pandas>=2.3.3,<3", "requests>=2.32,<3", "openpyxl>=3.1.5,<4"]
 # ///
-"""Standalone parallel download script to replace LFS stub .bin files
-with real pickle DataFrames downloaded from BSEE.
+"""Refresh or verify the BOEM/BSEE binary cache using the URL registry.
 
 Usage:
     make data                                         # Full refresh
@@ -12,6 +11,8 @@ Usage:
     uv run scripts/refresh_bsee_all.py --workers 2     # Limit parallelism
     uv run scripts/refresh_bsee_all.py --dir war       # Single directory
     uv run scripts/refresh_bsee_all.py --skip-ogor     # Skip OGOR-A yearly
+    uv run scripts/refresh_bsee_all.py --force --write-digests baseline.json
+    uv run scripts/refresh_bsee_all.py --verify baseline.json
 """
 
 from __future__ import annotations
@@ -84,6 +85,7 @@ class RefreshResult:
     error: str = ""
     duration_s: float = 0.0
     digests: dict[str, str] = field(default_factory=dict)
+    bins_planned: int = 0
 
 
 def _sha256(path: Path) -> str:
@@ -455,56 +457,39 @@ class BSEERefreshOrchestrator:
     def refresh_single(self, spec: "DatasetSpec") -> RefreshResult:
         """Download and process one DatasetSpec."""
         t0 = time.monotonic()
-        log.info("[%s] starting refresh  %s", spec.bin_dir, spec.zip_url)
-
-        if self.dry_run:
-            bin_dir_path = self.bin_root / spec.bin_dir
-            if self.force:
-                n = len(spec.expected_bins)
-                log.info(
-                    "[%s] DRY-RUN(force): would download %s → rewrite %d bin(s)"
-                    " (existing real data backed up)",
-                    spec.bin_dir,
-                    spec.zip_url,
-                    n,
-                )
-            else:
-                stubs = sum(
-                    1
-                    for b in spec.expected_bins
-                    if not _has_cached_data(bin_dir_path / b)
-                )
-                log.info(
-                    "[%s] DRY-RUN: would download %s → %d missing, empty or stub bins",
-                    spec.bin_dir,
-                    spec.zip_url,
-                    stubs,
-                )
+        bin_dir_path = self.bin_root / spec.bin_dir
+        pending = [
+            name
+            for name in spec.expected_bins
+            if self.force or not _has_cached_data(bin_dir_path / name)
+        ]
+        if not pending:
+            log.info("[%s] already cached — skipping %s", spec.bin_dir, spec.zip_url)
             return RefreshResult(
                 bin_dir=spec.bin_dir,
                 status="skipped",
                 duration_s=time.monotonic() - t0,
             )
 
-        # Check if ALL expected bins are already real data.  With --force we
-        # want to refresh them anyway, so skip this early-out.
-        bin_dir_path = self.bin_root / spec.bin_dir
-        all_real = not self.force and all(
-            _has_cached_data(bin_dir_path / b) for b in spec.expected_bins
-        )
-        if all_real:
+        if self.dry_run:
+            reason = "bins to rewrite" if self.force else "missing, empty or stub bins"
             log.info(
-                "[%s] all %d bins are already real data — skipping",
+                "[%s] DRY-RUN: would download %s → %d %s: %s",
                 spec.bin_dir,
-                len(spec.expected_bins),
+                spec.zip_url,
+                len(pending),
+                reason,
+                ", ".join(pending),
             )
             return RefreshResult(
                 bin_dir=spec.bin_dir,
                 status="skipped",
+                bins_planned=len(pending),
                 duration_s=time.monotonic() - t0,
             )
 
         # Download
+        log.info("[%s] starting refresh  %s", spec.bin_dir, spec.zip_url)
         zip_bytes = self._download_zip(spec.zip_url, spec.timeout_s)
         if zip_bytes is None:
             return RefreshResult(
@@ -604,6 +589,8 @@ class BSEERefreshOrchestrator:
                         error=str(exc),
                     )
                 results.append(result)
+                if self.dry_run:
+                    continue  # The plan already includes one line per archive.
                 log.info(
                     "[%s] %s  bins=%d  rows=%d  %.1fs",
                     result.bin_dir,
@@ -631,11 +618,13 @@ class BSEERefreshOrchestrator:
 
         print()
         print("=== BSEE DATA REFRESH SUMMARY ===")
-        print(f"Success: {success}/{total} | Failed: {failed} | Skipped: {skipped}")
-        from worldenergydata.bsee.data.refresh.url_registry import get_all_specs
-
-        total_expected = sum(len(sp.expected_bins) for sp in get_all_specs())
-        print(f"Bins written: {bins_written}/{total_expected}")
+        if self.dry_run:
+            downloads = sum(r.bins_planned > 0 for r in results)
+            print(f"Planned downloads: {downloads}/{total} | Failed: {failed}")
+            print(f"Registered bins to write: {sum(r.bins_planned for r in results)}")
+        else:
+            print(f"Success: {success}/{total} | Failed: {failed} | Skipped: {skipped}")
+        print(f"Bins written: {bins_written}")
         print(f"Rows loaded:  {total_rows:,}")
         print(f"Total downloaded: {total_bytes / (1024 * 1024):.1f} MB")
         print(f"Duration: {minutes}m {seconds}s")
@@ -664,7 +653,8 @@ def _find_project_root() -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Download BSEE datasets and replace LFS stub .bin files.",
+        description="Fill missing, empty or LFS placeholder BOEM/BSEE binaries "
+        "or verify the cache against trusted SHA-256 digests.",
     )
     parser.add_argument(
         "--dry-run",
@@ -703,7 +693,18 @@ def main() -> None:
         metavar="FILE",
         help="New audit JSON outside the cache for registered bins written this run.",
     )
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        metavar="FILE",
+        help="Check selected bins against trusted digest JSON offline. "
+        "Print a JSON report and exit 1 unless every bin matches.",
+    )
     args = parser.parse_args()
+    if args.verify is not None and (args.force or args.dry_run or args.write_digests):
+        parser.error(
+            "--verify cannot be combined with --force, --dry-run or --write-digests"
+        )
 
     project_root = _find_project_root()
     log.info("Project root: %s", project_root)
@@ -719,10 +720,13 @@ def main() -> None:
     )
 
     # Build spec list based on CLI flags
-    if args.dir:
+    if args.dir is not None:
         specs = get_specs_for_dir(args.dir)
         if not specs:
-            log.error("No specs found for directory '%s'", args.dir)
+            message = f"No specs found for directory '{args.dir}'"
+            if args.verify is not None:
+                parser.error(message)
+            log.error(message)
             sys.exit(1)
         log.info("Filtered to %d spec(s) for dir '%s'", len(specs), args.dir)
     elif args.skip_ogor:
@@ -730,7 +734,21 @@ def main() -> None:
         log.info("Skipping OGOR-A: %d regular specs", len(specs))
     else:
         specs = list(get_all_specs())
-        log.info("Full refresh: %d total specs", len(specs))
+        log.info("Full registry: %d total specs", len(specs))
+
+    if args.verify is not None:
+        from bsee.audit_registry_cache import audit
+
+        try:
+            report = audit(
+                specs, project_root / BSEERefreshOrchestrator.BIN_ROOT, args.verify
+            )
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(report, indent=2))
+        if not report["all_files_match"]:
+            sys.exit(1)
+        return
 
     orchestrator = BSEERefreshOrchestrator(
         project_root=project_root,

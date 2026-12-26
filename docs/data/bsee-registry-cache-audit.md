@@ -1,7 +1,16 @@
 # BSEE cache check
 
-`scripts/bsee/audit_registry_cache.py` compares the local BSEE cache with the dataset
-registry. It only reads: it never downloads, repairs or unpickles a file.
+Use `bsee refresh --verify FILE` to compare the local BOEM/BSEE binaries with trusted
+SHA-256 digests. Verification reads the selected files without downloading, repairing
+or unpickling them. Use the same registry selection that produced the digest file.
+
+```bash
+uv run worldenergydata bsee refresh --verify baseline.json
+uv run scripts/refresh_bsee_all.py --dir war --verify war-refresh.json
+```
+
+For a different cache root or an inventory without trusted digests, use the
+standalone auditor.
 
 ```bash
 uv run python scripts/bsee/audit_registry_cache.py --cache-root data/modules/bsee/bin
@@ -9,7 +18,7 @@ uv run python scripts/bsee/audit_registry_cache.py --cache-root DIR --digests di
 ```
 
 The result is JSON on standard output, with one entry per registered file and paths
-relative to the cache root. On 18 Dec 2026 the registry listed 64 datasets and 139 files.
+relative to the cache root. The selection comes from `url_registry.py` on each run.
 
 | State | Meaning |
 | --- | --- |
@@ -44,7 +53,7 @@ tables, which the refresh script backs up before replacement.
 
 ```bash
 uv run scripts/refresh_bsee_all.py --dir war --force --write-digests war-refresh.json
-uv run python scripts/bsee/audit_registry_cache.py --cache-root data/modules/bsee/bin --dir war --digests war-refresh.json
+uv run scripts/refresh_bsee_all.py --dir war --verify war-refresh.json
 ```
 
 Use a new filename outside the cache. The refresh hashes each registered table
