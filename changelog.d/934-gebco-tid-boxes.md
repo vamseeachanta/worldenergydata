@@ -1,0 +1,1 @@
+- GEBCO 2024 type-identifier grid reader; every GEBCO cell paired with the BOEM grid in the three comparison boxes is coded Seismic, so that comparison is a representation check, not an independent cross-check (part of #934).
