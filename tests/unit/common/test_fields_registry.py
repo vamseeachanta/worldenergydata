@@ -479,3 +479,24 @@ def test_load_fields_preserves_utf8_names(tmp_path):
     )
     registry = load_fields(path)
     assert registry.by_id("sample").display_name == "François — 北"
+
+
+@unit
+def test_per_field_inputs_carry_the_generator_header():
+    """Each committed per-field file starts with the two header lines that
+    scripts/gen_field_inputs.py writes, and holds no economics block."""
+    source = (PROJECT_ROOT / "scripts" / "gen_field_inputs.py").read_text(
+        encoding="utf-8"
+    )
+    header = re.search(
+        r'write_text\("(# Auto-generated field input[^"]*)\\n"\s*"([^"]*)\\n"', source
+    )
+    assert header, "generator header not found"
+    expected = [header.group(1), header.group(2)]
+    files = sorted(REGISTRY_YML.parent.glob("*.yml"))
+    per_field = [p for p in files if p.name != "fields_registry.yml"]
+    assert len(per_field) == 10
+    for path in per_field:
+        text = path.read_text(encoding="utf-8")
+        assert text.splitlines()[:2] == expected, path.name
+        assert "validated_economics" not in yaml.safe_load(text), path.name

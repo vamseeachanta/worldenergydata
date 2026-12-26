@@ -313,3 +313,82 @@ def test_committed_field_report_matches_committed_inputs(tmp_path):
     assert fields["anchor"]["filtered_decline_eur_mmbbl"] is None
     assert all(f["trust_verdict"] == "NOT_EVALUATED" for f in fields.values())
     assert not any(f["full_cycle_eligible"] for f in fields.values())
+
+
+# Each public reference figure is pinned to the page that states it, read for
+# the #2716 follow-up (retrieved 2026-12-25). The quoted text is from that page.
+REVIEWED_SOURCES = {
+    # Shell FID release, 8 May 2013: "more than 250 million boe of recoverable
+    # resources" and "over 2 billion boe of oil in place". The 2016 first-oil
+    # release cited before has neither figure.
+    "stones": "https://www.prnewswire.com/news-releases/"
+    "shell-moves-forward-on-new-gulf-of-mexico-development-at-stones-206577141.html",
+    # NSAI letter of 27 Feb 2024: gross 2P oil 152,102.2 + 180,537.4
+    # = 332,639.6 MBBL. The original navitaspet.com address returns 404.
+    "shenandoah": "https://web.archive.org/web/20260114162730/"
+    "https://navitaspet.com/wp-content/uploads/2024/02/NSAI-Shenandoah-2023.pdf",
+    # Statoil sanction release, 8 May 2013: "nearly six billion barrels of
+    # resource in place". The 2016 ExxonMobil start-up release has no volume.
+    "julia": "https://www.prnewswire.com/news-releases/"
+    "statoil-sanctions-the-julia-field-development-in-the-gulf-of-mexico-206504111.html",
+    # Chevron 2016 factsheet: "in excess of 500 million oil-equivalent
+    # barrels". The live asset page cited before says "up to 500 million".
+    "jack_st_malo": "https://web.archive.org/web/20250504082929/"
+    "https://www.chevron.com/-/media/chevron/projects/documents/Jack-St-Malo-Factsheet-2016.pdf",
+}
+
+
+@pytest.mark.parametrize("field", sorted(REVIEWED_SOURCES))
+def test_committed_report_cites_the_page_that_states_the_figure(field):
+    """A public reference figure must cite a page that contains it."""
+    committed = ROOT / "reports/lower_tertiary/lt_field_eur_audit.json"
+    fields = json.loads(committed.read_text(encoding="utf-8"))["fields"]
+    assert fields[field]["reference_source"] == REVIEWED_SOURCES[field]
+
+
+# Evidence assertions per curated reference, read from each source page
+# (retrieved 2026-12-25). Only Shenandoah is a like-for-like oil estimate:
+# NSAI gross 2P crude oil for Shenandoah Field (Walker Ridge 51 and 52),
+# all proved undeveloped at 31 Dec 2023, so no prior production is missing.
+# Every benchmark Shenandoah well is on lease G31938 (block WR051).
+# The others are MMboe lower bounds, a phase figure or in-place resource.
+EVIDENCE = {
+    "jack_st_malo": ("MMboe", "recoverable", "full_field", "lower_bound"),
+    "stones": ("MMboe", "recoverable", "phase", "lower_bound"),
+    "big_foot": ("MMboe", "recoverable", "unconfirmed", "lower_bound"),
+    "anchor": ("MMboe", "recoverable", "full_field", "lower_bound"),
+    "shenandoah": ("MMbbl_oil", "recoverable", "full_field", "estimate"),
+    "julia": ("none", "in_place", "full_field", "approximate"),
+    "cascade_chinook": ("none", "none", "none", "none"),
+}
+
+
+def test_every_curated_reference_states_its_evidence():
+    """Each reference asserts unit, quantity, scope and value kind."""
+    import yaml
+
+    reserves = yaml.safe_load(
+        (ROOT / "config/lt_field_reserves.yml").read_text(encoding="utf-8")
+    )["fields"]
+    assert set(reserves) == set(EVIDENCE)
+    for field, expected in EVIDENCE.items():
+        got = tuple(
+            reserves[field].get(k) for k in ("unit", "quantity", "scope", "value_kind")
+        )
+        assert got == expected, field
+
+
+def test_only_the_like_for_like_reference_yields_a_ratio():
+    """Hand check: Shenandoah wells 731.494 + 667.497 + 41.408 + 136.239
+    = 1576.638 MMbbl; 1576.638 / 332 = 4.749, shown as 4.7. All four wells
+    carry low_fit_quality, so the filtered subtotal and its ratio stay null."""
+    committed = ROOT / "reports/lower_tertiary/lt_field_eur_audit.json"
+    fields = json.loads(committed.read_text(encoding="utf-8"))["fields"]
+    shen = fields["shenandoah"]
+    assert shen["raw_to_reference_ratio"] == round(1576.638 / 332, 1) == 4.7
+    assert shen["filtered_to_reference_ratio"] is None
+    assert shen["reference_unit"] == "MMbbl_oil"
+    assert not any(r.startswith("reference_") for r in shen["reasons"])
+    assert shen["trust_verdict"] == "NOT_EVALUATED"
+    others = [f for name, f in fields.items() if name != "shenandoah"]
+    assert all(f["raw_to_reference_ratio"] is None for f in others)

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from decimal import Decimal, Inexact, localcontext
 from numbers import Real
 from pathlib import Path
 
@@ -38,7 +39,9 @@ TIER_SEVERE = "severely_underpressured"
 # 16 Tex. Admin. Code 3.79, items (11)(B) and (18): a well producing one barrel
 # or more of oil per 100,000 cubic feet of gas is an oil well; above that ratio
 # it is a gas well. https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-3-79
+# classify_fluid applies it exactly, in decimal, as 100 Mcf per barrel.
 GAS_WELL_MIN_GOR_SCF_PER_BBL = 100_000.0
+_GAS_WELL_MIN_MCF_PER_BBL = Decimal(GAS_WELL_MIN_GOR_SCF_PER_BBL) / 1000
 
 
 def load_config(config_path: str | Path) -> dict:
@@ -115,43 +118,95 @@ def classify_tiers(frame: pd.DataFrame, tiers: dict) -> pd.DataFrame:
 def classify_fluid(frame: pd.DataFrame) -> pd.DataFrame:
     """Add ``fluid_class``: gas well, oil well or NOT_EVALUATED.
 
-    A non-null ``source_fluid_class`` (set from the input config) wins.
-    Otherwise the test rates decide: ``gas_mcf_per_day * 1000`` scf against
-    ``oil_bbl_per_day``; more than 100,000 scf per barrel (including gas with
-    no oil) is a gas well, otherwise an oil well. Accepted rates are finite,
-    non-negative real numbers, NumPy integer and float types included.
-    Booleans, complex numbers, text, datetimes, timedeltas, None, NaN, NA and
-    infinities are not rates, so they give NOT_EVALUATED, as do a missing
-    column and a test with neither gas nor oil.
+    Accepted input domain:
+
+    - ``source_fluid_class`` (optional column): null (None, NaN, NA) or
+      exactly the text ``gas_well`` or ``oil_well``. A non-null value wins
+      over the rates. Any other value (booleans, numbers, masked entries,
+      timedeltas, datetimes, other text such as ``"GAS_WELL"``) raises
+      ``ValueError``.
+    - ``gas_mcf_per_day`` and ``oil_bbl_per_day`` (optional columns): finite,
+      non-negative Python ints and floats, other ``numbers.Real`` values, and
+      NumPy integer and float scalars. Booleans (Python, NumPy and bool
+      columns), complex numbers, text, datetimes, timedeltas
+      (``np.timedelta64`` included), None, NaN, NA, masked entries,
+      infinities and numbers too large for a float are not rates; they, a
+      missing column and a test with neither gas nor oil give NOT_EVALUATED.
+
+    The rates decide by 16 TAC 3.79 items (11)(B) and (18): more than
+    100,000 scf of gas per barrel (gas with no oil included) is a gas well;
+    one barrel or more per 100,000 scf is an oil well. The test is
+    ``gas_mcf > 100 * oil_bbl``, done exactly in decimal on each rate's
+    shortest decimal form, so a test exactly on the limit (230 Mcf with
+    2.3 bbl) is an oil well whatever the binary rounding of the product.
     """
     frame = frame.copy()
-    gas_scf = _rate_values(frame, "gas_mcf_per_day") * 1000.0
+    gas_mcf = _rate_values(frame, "gas_mcf_per_day")
     oil_bbl = _rate_values(frame, "oil_bbl_per_day")
-    evaluated = gas_scf.notna() & oil_bbl.notna() & ((gas_scf > 0) | (oil_bbl > 0))
-    is_gas = gas_scf > GAS_WELL_MIN_GOR_SCF_PER_BBL * oil_bbl
     fluid = pd.Series(
-        np.where(is_gas, FLUID_GAS, FLUID_OIL), index=frame.index, dtype=object
+        [_fluid_from_rates(gas, oil) for gas, oil in zip(gas_mcf, oil_bbl)],
+        index=frame.index,
+        dtype=object,
     )
-    fluid[~evaluated] = FLUID_NOT_EVALUATED
     if "source_fluid_class" in frame:
         source = frame["source_fluid_class"]
-        fluid = fluid.where(source.isna(), source)
+        given = ~source.isna()
+        valid = source.map(
+            lambda value: isinstance(value, str) and value in (FLUID_GAS, FLUID_OIL)
+        )
+        if bool((given & ~valid).any()):
+            raise ValueError(
+                f"source_fluid_class must be null, {FLUID_GAS!r} or {FLUID_OIL!r}"
+            )
+        fluid = fluid.where(~given, source)
     frame["fluid_class"] = fluid
     return frame
 
 
-def _rate_values(frame: pd.DataFrame, column: str) -> pd.Series:
-    """Finite non-negative real rates as floats; anything else becomes NaN."""
+def _fluid_from_rates(gas_mcf: Decimal | None, oil_bbl: Decimal | None) -> str:
+    """Class one test from exact decimal rates (None means not a rate)."""
+    if gas_mcf is None or oil_bbl is None or (gas_mcf == 0 and oil_bbl == 0):
+        return FLUID_NOT_EVALUATED
+    # 100,000 scf/bbl = 100 Mcf/bbl. A float rate has at most 309 integer
+    # digits, so 400 digits hold the product exactly; Inexact is trapped so
+    # a rounded product could never pass silently.
+    with localcontext() as context:
+        context.prec = 400
+        context.traps[Inexact] = True
+        limit_mcf = oil_bbl * _GAS_WELL_MIN_MCF_PER_BBL
+    return FLUID_GAS if gas_mcf > limit_mcf else FLUID_OIL
+
+
+def _rate_values(frame: pd.DataFrame, column: str) -> list[Decimal | None]:
+    """Each rate as an exact Decimal of its shortest decimal form, else None.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes an
+    ``isinstance`` test on ``Real`` (and on ``np.integer``); NumPy scalars
+    are therefore held to integer or float dtype kinds. NumPy floats keep
+    their own shortest form (``np.float32(2.3)`` is 2.3, not
+    2.299999952316284). Numbers too large for a float become None.
+    """
     if column not in frame or pd.api.types.is_bool_dtype(frame[column].dtype):
-        return pd.Series(np.nan, index=frame.index, dtype=float)
+        return [None] * len(frame)
+    return [_rate(value) for value in frame[column].array]
 
-    def rate(value: object) -> float:
-        if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
-            return np.nan
-        value = float(value)
-        return value if np.isfinite(value) and value >= 0 else np.nan
 
-    return frame[column].astype(object).map(rate).astype(float)
+def _rate(value: object) -> Decimal | None:
+    if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
+        return None
+    if isinstance(value, np.generic) and value.dtype.kind not in "iuf":
+        return None
+    try:
+        as_float = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    if not np.isfinite(as_float) or as_float < 0:
+        return None
+    if isinstance(value, (int, np.integer)):
+        return Decimal(int(value))
+    if isinstance(value, np.floating):
+        return Decimal(str(value))
+    return Decimal(repr(as_float))
 
 
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:

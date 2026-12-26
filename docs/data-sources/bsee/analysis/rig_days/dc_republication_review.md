@@ -25,8 +25,11 @@ population, labels coverage, records input digests and keeps all methods:
   `worldenergydata.bsee.analysis.ratified_day_basis_comparison`.
 - **Activity code:** separate DRL and COM interval unions. Other codes remain in
   the granular breakdown; PND is not assigned an inferred meaning.
-  Source: the same module docstring, and
-  [WAR interval method](rig_days_by_WAR.md).
+  Source: the same module docstring and its `count_ratified_days`
+  (basis `BASIS_DRL_COM`, `pnd_days` kept separate), and the code register
+  `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/data/war_activity_codes.yml`
+  (DRL, COM and PND entries; rule: never attach a meaning to a row whose
+  provenance is `unknown`).
 - **Interim:** inclusive spud-to-TD and inclusive TD-to-last-reported-end calendar
   spans. TD appears in both phases and calendar gaps remain included.
   Source: [summary, preferred completion method 3](rig_days_summary.md), dated

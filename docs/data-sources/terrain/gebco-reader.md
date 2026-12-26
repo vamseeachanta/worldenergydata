@@ -63,9 +63,10 @@ fetch integrity checks and GeoTIFF compatibility.
 
 ## Limits and later slices
 
-Global download, release reconciliation, digest pinning, local source inspection,
-resolution qualification and a real geographic sample remain pending. The
-bundled GEBCO manifest and source catalog are unchanged. These tests establish
+Global download, digest pinning, local source inspection and one real geographic
+sample were completed on 2026-12-26 (#934): the manifest row records the digest,
+the inspected variable units and the 92° W, 26° N sample. Resolution qualification
+remains pending. The synthetic tests above establish
 reader behavior on synthetic data, not global-source accuracy or engineering
 suitability. Antimeridian-spanning clips remain unsupported. The ice-surface
 variant does not establish seabed depths beneath ice.

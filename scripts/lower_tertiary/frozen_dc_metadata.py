@@ -1,7 +1,7 @@
 """Load digest-bound historical D&C labels without rewriting the source.
 
-Schema and rule: the provenance note kept with the workbook in the private
-repository.
+Schema and rule: the provenance note frozen_dc_provenance.md, held with the
+source workbook in a private repository.
 This records an archived algorithm, not verified reproduction of a source run.
 """
 

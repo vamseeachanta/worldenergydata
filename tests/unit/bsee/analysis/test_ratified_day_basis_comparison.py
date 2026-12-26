@@ -310,3 +310,28 @@ def test_new_csv_columns_append_and_statistics_keep_three_bases_paired():
         ]
         assert {s["rule"] for s in paired} == {"ratified", "interim", "milestone"}
         assert len({s["wells"] for s in paired}) == 1
+
+
+def test_review_page_cites_sources_that_state_the_activity_code_rule():
+    """dc_republication_review.md cites the module docstring and the code
+    register for the activity-code rule; both must actually state it."""
+    module = comparison_module()
+    doc = " ".join(module.__doc__.split())
+    assert "clipped at TD" in doc
+    for token in (
+        "DRL and COM are separate interval unions",
+        "PND",
+        "no inferred meaning",
+    ):
+        assert token in doc, token
+    register = (
+        REPO
+        / "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis"
+        / "data/war_activity_codes.yml"
+    ).read_text(encoding="utf-8")
+    assert "never attach a meaning to a row whose provenance is `unknown`" in register
+    for code in ("DRL", "COM", "PND"):
+        assert f"- code: {code}\n" in register, code
+    page = (NOTES / "dc_republication_review.md").read_text(encoding="utf-8")
+    assert "war_activity_codes.yml" in page
+    assert "rig_days_by_WAR.md" not in page

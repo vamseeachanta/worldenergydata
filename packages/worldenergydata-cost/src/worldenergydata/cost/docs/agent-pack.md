@@ -247,7 +247,7 @@ Document search finds 32 references under `docs/`: 29 listed below, 2 read above
 - [docs/plans/execution-packs/2026-04-22-approved-cost-wave/stream-335.md:L8-L8] — discovery reference; deeper qualification: issue pending (2).
 - [docs/plans/2026-07-16-issue-1043-correlated-capex-estimator.md:L14-L14] — discovery reference; deeper qualification: issue pending (2).
 - [docs/plans/2026-07-16-issue-1038-cost-map-program.md:L13-L13] — discovery reference; deeper qualification: issue pending (2).
-- [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L208-L208] — discovery reference; deeper qualification: issue pending (2).
+- [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L208-L208] — discovery reference; deeper qualification: issue pending (2). (moved to a private repository, 2026-12-25)
 - [docs/plans/2026-04-21-issue-334-annual-operator-disclosures-dataset.md:L14-L14] — discovery reference; deeper qualification: issue pending (2).
 - [docs/plans/2026-07-16-issue-1044-fdas-workbook-reconciliation.md:L29-L29] — discovery reference; deeper qualification: issue pending (2).
 

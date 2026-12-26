@@ -67,16 +67,20 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
    items (11)(B) and (18): one barrel or more of oil per 100,000 cubic feet
    of gas is an oil well; a higher gas-oil ratio is a gas well. The test
    rates `gas_mcf_per_day` and `oil_bbl_per_day` decide it (Oklahoma
-   carries both). Kansas is tagged `gas_well` from the config because the
+   carries both), compared exactly in decimal as gas Mcf against 100 times
+   the oil barrels, so a test on the limit (230 Mcf with 2.3 bbl) is an
+   oil well. Kansas is tagged `gas_well` from the config because the
    KCC gas proration program tests gas wells (inference; the file has no oil
    rate). Rates that are not finite, non-negative real numbers, missing rate
    columns, and tests with neither gas nor oil give `NOT_EVALUATED`. The
    field ranking adds `fluid_evaluated_wells` and `gas_well_share` (gas
    wells over evaluated wells; null when none is evaluated), and
-   `screen_summary.json` adds `fluid_class_counts`. The Texas gas-well
-   limit is a regulatory class, not a fluid-phase test: a gas-condensate
-   well with a ratio at or below 100,000 scf/bbl counts as `oil_well`, so
-   `gas_well` is the conservative reading of gas character. These columns are defined
+   `screen_summary.json` adds `fluid_class_counts`. Item (11)(C) of the
+   rule excludes from "crude petroleum oil" liquid that is not in the liquid
+   phase in the reservoir (condensate), but this screen cannot tell the two
+   apart: it counts the total reported liquid rate, so a gas-condensate
+   well at or below 100,000 scf/bbl counts as `oil_well`, and `gas_well`
+   is the conservative reading of gas character. These columns are defined
    here; the run of 2026-07-03 below predates them and has no values yet.
 7. **Participation gate**: Texas and Oklahoma must be loaded and screened.
    Colorado is loaded and warning-tracked, but is not gate-required until a
