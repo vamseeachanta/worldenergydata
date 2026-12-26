@@ -529,6 +529,54 @@
         "name": "Vessel Name Q7000",
         "operator": "Owner Helix Energy Solutions Group, Inc."
       }
+    },
+    "boskalis_taklift_4": {
+      "url": "https://boskalis.com/media/efvliime/taklift-4_heavy_lift_vessel.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:54+00:00",
+      "size_bytes": 1721437,
+      "sha256": "e93bfb8a9676685e48f4b43232758f97eae2ff25bc4e9401941d1253bf4d6599",
+      "title": "Boskalis TAKLIFT 4 equipment sheet (05 — 2017)",
+      "refetched_at": "2026-12-25T09:00:33.545072+00:00",
+      "refetch_sha256": "e93bfb8a9676685e48f4b43232758f97eae2ff25bc4e9401941d1253bf4d6599",
+      "refetch_verified": true,
+      "raw_disposition": "not redistributed; permission not established",
+      "quotes": {
+        "name": "TAKLIFT 4 2,200 T FLOATING SHEERLEG",
+        "operator": "Royal Boskalis Westminster N.V."
+      }
+    },
+    "boskalis_taklift_6": {
+      "url": "https://boskalis.com/media/reqbrpqx/taklift-6.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:56+00:00",
+      "size_bytes": 1011276,
+      "sha256": "d5f1228ba41f622f62ca1a0bf03b79f1bff27639b3d74ade78437b0251d0b506",
+      "title": "Boskalis TAKLIFT 6 equipment sheet (06 — 2013)",
+      "refetched_at": "2026-12-25T09:00:35.420849+00:00",
+      "refetch_sha256": "d5f1228ba41f622f62ca1a0bf03b79f1bff27639b3d74ade78437b0251d0b506",
+      "refetch_verified": true,
+      "raw_disposition": "not redistributed; permission not established",
+      "quotes": {
+        "name": "TAKLIFT 6 FLOATING SHEERLEG",
+        "operator": "Royal Boskalis Westminster N.V."
+      }
+    },
+    "boskalis_taklift_7": {
+      "url": "https://boskalis.com/media/54oaj1oq/taklift-7_heavy_lift_vessel.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:58+00:00",
+      "size_bytes": 1099148,
+      "sha256": "c7d07c26390431a350b5176b5882e0455d14d9896a3bb38e481d397814279589",
+      "title": "Boskalis TAKLIFT 7 equipment sheet (05 — 2017)",
+      "refetched_at": "2026-12-25T09:00:37.186356+00:00",
+      "refetch_sha256": "c7d07c26390431a350b5176b5882e0455d14d9896a3bb38e481d397814279589",
+      "refetch_verified": true,
+      "raw_disposition": "not redistributed; permission not established",
+      "quotes": {
+        "name": "TAKLIFT 7 1,200 T FLOATING SHEERLEG",
+        "operator": "Royal Boskalis Westminster N.V."
+      }
     }
   },
   "vessels": [
@@ -2255,11 +2303,22 @@
     },
     {
       "vessel_name": "TAKLIFT 4",
-      "identity_status": "unresolved",
+      "identity_status": "partial",
       "imo": null,
-      "current_name": null,
+      "current_name": {
+        "value": "TAKLIFT 4",
+        "source_id": "boskalis_taklift_4",
+        "locator": "Page 1 / sheet heading",
+        "quote_key": "name"
+      },
       "owner": null,
-      "operator": null,
+      "operator": {
+        "value": "Royal Boskalis Westminster N.V.",
+        "source_id": "boskalis_taklift_4",
+        "locator": "Page 2 / publisher address block",
+        "quote_key": "operator",
+        "qualification": "Publisher equipment-sheet association, as printed on the May 2017 sheet; the sheet prints no owner, operator or IMO field. Current fleet membership, registered title holder and legal operating entity not established."
+      },
       "status": null,
       "aka": [],
       "candidates": [],
@@ -2267,17 +2326,40 @@
       "pipelay": [],
       "crane_evidence": "not established",
       "provenance": "construction_vessels.csv / VESSEL_NAME=TAKLIFT 4",
-      "limitation": "not researched",
-      "searched": [],
-      "candidate_summary": "not researched"
+      "limitation": "Only the published name and the publisher's fleet association on the May 2017 sheet are accepted. The sheet prints no IMO number; registry identity, registered title holder, current fleet membership and availability are not established.",
+      "searched": [
+        {
+          "url": "https://boskalis.com/media/efvliime/taklift-4_heavy_lift_vessel.pdf",
+          "date": "2026-12-25",
+          "locator": "Pages 1-2 / heading, main data and address block",
+          "outcome": "Exact vessel name and publisher retrieved; no IMO number or owner field printed"
+        },
+        {
+          "url": "https://boskalis.com/about-us/fleet-and-equipment/offshore-vessels",
+          "date": "2026-12-25",
+          "locator": "Offshore vessels listing",
+          "outcome": "Page retrieved; it does not name this vessel, so current fleet membership is not established"
+        }
+      ]
     },
     {
       "vessel_name": "TAKLIFT 6",
-      "identity_status": "unresolved",
+      "identity_status": "partial",
       "imo": null,
-      "current_name": null,
+      "current_name": {
+        "value": "TAKLIFT 6",
+        "source_id": "boskalis_taklift_6",
+        "locator": "Page 1 / sheet heading",
+        "quote_key": "name"
+      },
       "owner": null,
-      "operator": null,
+      "operator": {
+        "value": "Royal Boskalis Westminster N.V.",
+        "source_id": "boskalis_taklift_6",
+        "locator": "Page 2 / publisher address block",
+        "quote_key": "operator",
+        "qualification": "Publisher equipment-sheet association, as printed on the June 2013 sheet; the sheet prints no owner, operator or IMO field. Current fleet membership, registered title holder and legal operating entity not established."
+      },
       "status": null,
       "aka": [],
       "candidates": [],
@@ -2285,17 +2367,40 @@
       "pipelay": [],
       "crane_evidence": "not established",
       "provenance": "construction_vessels.csv / VESSEL_NAME=TAKLIFT 6",
-      "limitation": "not researched",
-      "searched": [],
-      "candidate_summary": "not researched"
+      "limitation": "Only the published name and the publisher's fleet association on the June 2013 sheet are accepted. The sheet prints no IMO number; registry identity, registered title holder, current fleet membership and availability are not established.",
+      "searched": [
+        {
+          "url": "https://boskalis.com/media/reqbrpqx/taklift-6.pdf",
+          "date": "2026-12-25",
+          "locator": "Pages 1-2 / heading, main data and address block",
+          "outcome": "Exact vessel name and publisher retrieved; no IMO number or owner field printed"
+        },
+        {
+          "url": "https://boskalis.com/about-us/fleet-and-equipment/offshore-vessels",
+          "date": "2026-12-25",
+          "locator": "Offshore vessels listing",
+          "outcome": "Page retrieved; it does not name this vessel, so current fleet membership is not established"
+        }
+      ]
     },
     {
       "vessel_name": "TAKLIFT 7",
-      "identity_status": "unresolved",
+      "identity_status": "partial",
       "imo": null,
-      "current_name": null,
+      "current_name": {
+        "value": "TAKLIFT 7",
+        "source_id": "boskalis_taklift_7",
+        "locator": "Page 1 / sheet heading",
+        "quote_key": "name"
+      },
       "owner": null,
-      "operator": null,
+      "operator": {
+        "value": "Royal Boskalis Westminster N.V.",
+        "source_id": "boskalis_taklift_7",
+        "locator": "Page 2 / publisher address block",
+        "quote_key": "operator",
+        "qualification": "Publisher equipment-sheet association, as printed on the May 2017 sheet; the sheet prints no owner, operator or IMO field. Current fleet membership, registered title holder and legal operating entity not established."
+      },
       "status": null,
       "aka": [],
       "candidates": [],
@@ -2303,9 +2408,21 @@
       "pipelay": [],
       "crane_evidence": "not established",
       "provenance": "construction_vessels.csv / VESSEL_NAME=TAKLIFT 7",
-      "limitation": "not researched",
-      "searched": [],
-      "candidate_summary": "not researched"
+      "limitation": "Only the published name and the publisher's fleet association on the May 2017 sheet are accepted. The sheet prints no IMO number; registry identity, registered title holder, current fleet membership and availability are not established.",
+      "searched": [
+        {
+          "url": "https://boskalis.com/media/54oaj1oq/taklift-7_heavy_lift_vessel.pdf",
+          "date": "2026-12-25",
+          "locator": "Pages 1-2 / heading, main data and address block",
+          "outcome": "Exact vessel name and publisher retrieved; no IMO number or owner field printed"
+        },
+        {
+          "url": "https://boskalis.com/about-us/fleet-and-equipment/offshore-vessels",
+          "date": "2026-12-25",
+          "locator": "Offshore vessels listing",
+          "outcome": "Page retrieved; it does not name this vessel, so current fleet membership is not established"
+        }
+      ]
     },
     {
       "vessel_name": "SUPERIOR PERFORMANCE",

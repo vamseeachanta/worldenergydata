@@ -268,7 +268,7 @@ def test_shipped_fiscal_decks_exclude_scale_regression_pin(monkeypatch):
         field_economics, "calculate_royalties_concession", reject_reference
     )
     countries = available_countries()
-    assert countries == ["norway", "uk", "us_gom"]
+    assert countries == ["australia", "norway", "uk", "us_gom"]
     decks = resources.files("worldenergydata.fdas.fiscal.decks")
     for country in countries:
         raw = yaml.safe_load(decks.joinpath(country + ".yml").read_text())

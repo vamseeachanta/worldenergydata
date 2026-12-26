@@ -14,16 +14,79 @@ Rate convention: USD per one unit of the local currency, as quoted in the
 Reserve Bank of Australia statistical table F11.1 "Exchange Rates", column
 "A$1=USD" (units USD, daily, type Indicative, source WM/Reuters; read
 2026-12-25 from https://www.rba.gov.au/statistics/tables/csv/f11.1-data.csv).
-That column's reuse terms are not established here: the RBA site licenses
-its own material under CC BY 4.0 but lists third-party material as excluded,
-and the column names WM/Reuters as its source. The monthly averaging basis
-(daily mean, month end) is also the caller's choice; none is applied here.
+Reuse terms of that column (``RBA_F11_1_AUD_USD``, read 2026-12-25 from
+the RBA Copyright and Disclaimer Notice, https://www.rba.gov.au/copyright/):
+its source row names WM/Reuters, so it is Third Party Material under Notice
+s 2 and outside the RBA's CC BY 4.0 grant. Notice s 2 and s 5 require the
+consent of the third party, or its published licence terms, before such data
+are reproduced or published. The third party's terms are not established
+here, so no rate is committed and every rate stays a caller input. The
+monthly averaging basis (daily mean, month end) is also the caller's choice;
+none is applied here.
+
+A rate source whose terms allow use (``FRB_H10_AUD_USD``, read 2026-12-26):
+the Federal Reserve Board's H.10 daily and G.5 monthly releases quote the
+Australian dollar in U.S. dollars per currency unit, the convention taken
+here. The rates are noon buying rates in New York for cable transfers,
+certified by the Federal Reserve Bank of New York for customs purposes
+(H.10 About page). The Board's Website Policies state that Board website
+information, unless otherwise indicated, is in the public domain and may be
+copied and distributed without permission, citing the Board as the source.
+The H.10 and G.5 pages read carry no non-Board marking on the rates
+(inference from those pages). No rate is committed here either.
 """
 
 from collections.abc import Mapping
 from math import isfinite
 
 from .gas_revenue import _validate_month
+
+# Published facts of the F11.1 column, then the reuse status that follows from
+# the RBA Notice. Redistribution needs the third party's consent (inference
+# from Notice s 2 and s 5; the third party's own terms are not established).
+RBA_F11_1_AUD_USD = {
+    "table": "F11.1 Exchange Rates",
+    "url": "https://www.rba.gov.au/statistics/tables/csv/f11.1-data.csv",
+    "column": "A$1=USD",
+    "series_id": "FXRUSD",
+    "units": "USD",
+    "frequency": "Daily",
+    "type": "Indicative",
+    "source": "WM/Reuters",
+    "retrieved": "2026-12-25",
+    "terms_url": "https://www.rba.gov.au/copyright/",
+    "clauses": "Notice s 2 (Excluded Material: Third Party Material), "
+    "s 5 (Financial Data terms), s 3 (attribution)",
+    "cc_by_4_0": False,
+    "redistribution": "needs third-party consent",
+}
+
+# Published facts of the Board's H.10 and G.5 releases and of its Website
+# Policies, read 2026-12-26. ``non_board_marking_on_pages`` is an inference
+# from the pages read: neither release page marks the rates as non-Board
+# material, the exception the Website Policies name.
+FRB_H10_AUD_USD = {
+    "daily_release": "H.10 Foreign Exchange Rates",
+    "daily_url": "https://www.federalreserve.gov/releases/h10/current/default.htm",
+    "monthly_release": "G.5 Foreign Exchange Rates (monthly averages)",
+    "monthly_url": "https://www.federalreserve.gov/releases/g5/current/default.htm",
+    "about_url": "https://www.federalreserve.gov/releases/h10/about.htm",
+    "currency": "AUSTRALIA DOLLAR",
+    "quote": "U.S. dollars per currency unit",
+    "matches_usd_per_unit": True,
+    "basis": "noon buying rates in New York for cable transfers, certified by "
+    "the Federal Reserve Bank of New York for customs purposes (section 522 "
+    "of the amended Tariff Act of 1930)",
+    "monthly_basis": "averages of the daily noon buying rates (G.5)",
+    "retrieved": "2026-12-26",
+    "terms_url": "https://www.federalreserve.gov/disclaimer.htm",
+    "clauses": "Website Policies, Copyright/trademark",
+    "public_domain": True,
+    "redistribution": "permitted; cite the Board as the source",
+    "non_board_marking_on_pages": False,
+    "download_note": "G.5 page, 2026-12-26: the Data Download Program "
+    "preformatted packages retire 31 March 2027 and the DDP page 1 July 2027",
+}
 
 
 def monthly_prices_to_usd(

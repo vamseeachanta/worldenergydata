@@ -472,3 +472,51 @@ def test_documented_coverage_matches_bundle(bundle):
         f"{unresearched} not researched."
     )
     assert expected in text
+
+
+BOSKALIS_OFFSHORE_URL = (
+    "https://boskalis.com/about-us/fleet-and-equipment/offshore-vessels"
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "roster_imo", "month"),
+    [
+        ("TAKLIFT 4", "8010506", "May 2017"),
+        ("TAKLIFT 6", "7734806", "June 2013"),
+        ("TAKLIFT 7", "7829273", "May 2017"),
+    ],
+)
+def test_boskalis_sheet_supports_name_and_fleet_only(bundle, name, roster_imo, month):
+    # Boskalis equipment sheet: page 1 heading, page 2 publisher address block.
+    row = next(r for r in bundle["vessels"] if r["vessel_name"] == name)
+    sid = "boskalis_" + name.lower().replace(" ", "_")
+    source = bundle["sources"][sid]
+    assert source["publisher"] == "Boskalis"
+    assert source["sha256"] == source["refetch_sha256"]
+    assert row["identity_status"] == "partial"
+    assert row["current_name"] == {
+        "value": name,
+        "source_id": sid,
+        "locator": "Page 1 / sheet heading",
+        "quote_key": "name",
+    }
+    assert source["quotes"]["name"].startswith(name + " ")
+    operator = row["operator"]
+    assert operator["value"] == "Royal Boskalis Westminster N.V."
+    assert source["quotes"][operator["quote_key"]] == operator["value"]
+    assert f"as printed on the {month} sheet" in operator["qualification"]
+    assert "Current fleet membership" in operator["qualification"]
+    # The sheet prints no IMO, owner or lifecycle status, so the roster's IMO
+    # number must not resolve through the evidence lookup.
+    assert row["imo"] is row["owner"] is row["status"] is None
+    assert ce.find_by_imo(roster_imo, bundle=bundle) is None
+    # The current offshore listing was searched and does not name the vessel.
+    assert [s["url"] for s in row["searched"]] == [source["url"], BOSKALIS_OFFSHORE_URL]
+
+
+def test_taklift_1_has_no_sheet_and_stays_unresearched(bundle):
+    # Edge: the roster's other Taklift has no sheet found; it must not inherit one.
+    row = next(r for r in bundle["vessels"] if r["vessel_name"] == "TAKLIFT 1")
+    assert row["identity_status"] == "unresolved"
+    assert row["limitation"] == "not researched"
