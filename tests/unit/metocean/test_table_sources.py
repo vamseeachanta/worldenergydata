@@ -27,14 +27,24 @@ TABLES = (
     "metocean_regional_extremes.csv",
     "metocean_temperature_ranges.csv",
 )
-# Publication tables, transcribed from the comparison of 19 December 2026, and
-# the workbook rows compared: 3 depth bands; 7 areas with 5 return-period rows
-# plus 4 sites with 11; 8 and 9 wave height bands; 7 areas.
+# Locators cover the historical CSVs. Counts describe only the separate
+# workbook comparison of 19 December 2026.
 LOCATED = {
     "marine_growth_terminal_thickness.csv": (["C.1"], 3, 3),
-    "metocean_regional_extremes.csv": (["C.5", "C.11", "C.13", "C.16"], 79, 79),
-    "metocean_hs_tp_occurrence.csv": (["C.18", "C.19"], 17, 17),
+    "metocean_regional_extremes.csv": (
+        ["C.5", "C.11", "C.13", "C.16", "C.30", "C.31"],
+        79,
+        79,
+    ),
+    "metocean_hs_tp_occurrence.csv": (["C.18", "C.19", "C.25"], 17, 17),
     "metocean_temperature_ranges.csv": (["C.12"], 7, 6),
+}
+# Independent comparison material, not proof of the original API edition.
+COMPARISONS = {
+    "api_rp2met_gom_extremes_by_region.csv": ["4.5.3-1A", "4.5.4-1A"],
+    "api_rp2met_hurricane_gom_extremes.csv": ["C.23"],
+    "api_rp2met_us_zone_100yr_waves.csv": ["J.1"],
+    "api_rp2met_us_zone_100yr_winds.csv": ["J.2"],
 }
 
 
@@ -60,6 +70,7 @@ def test_located_source_cites_document_edition_and_table(name):
     record = json.loads((DATA / SIDECAR).read_text())["tables"][name]
     tables, compared, matched = LOCATED[name]
     assert record["source_document"].startswith("ISO 19901-1, ")
+    assert record["source_url"] == "https://www.iso.org/standard/34586.html"
     assert "ISO/FDIS 19901-1:2005(E)" in record["edition"]
     assert re.findall(r"C\.\d+", record["table_or_clause"]) == tables
     assert record["attribution_status"] == "publication_citation"
@@ -74,7 +85,7 @@ def test_located_source_cites_document_edition_and_table(name):
     assert re.search(r"\b[0-9a-f]{64}\b", comparison["workbook_sha256"])
 
 
-@pytest.mark.parametrize("name", sorted(set(TABLES) - set(LOCATED)))
+@pytest.mark.parametrize("name", COMPARISONS)
 def test_unverified_source_is_explicit_without_inventing_a_locator(name):
     """Repository attribution alone cannot establish an edition or table."""
     record = json.loads((DATA / SIDECAR).read_text())["tables"][name]
@@ -85,17 +96,28 @@ def test_unverified_source_is_explicit_without_inventing_a_locator(name):
     assert record["edition"] is None
     assert record["table_or_clause"] is None
     assert record["verification_status"] == "NOT_EVALUATED"
-    assert "values were not compared" in record["candidate_location"]["basis"]
+    assert "ballot draft" in record["candidate_location"]["document"]
+    comparison = record["comparison_reference"]
+    assert comparison["document"] and comparison["edition"]
+    assert comparison["url"].startswith("https://")
+    for locator in COMPARISONS[name]:
+        assert locator in comparison["table_or_clause"]
+    assert comparison["limitations"].strip()
     assert record["reason"].strip()
     assert record["required_evidence"].strip()
     assert record["decision_status"] == "maintainer_decision_required"
-    assert record["evidence"] == [
-        {
-            "path": "data/modules/metocean/README.md",
-            "revision": "6737bc76d365a4945993bfae96649676b29e855f",
-            "scope": "Workbook-derived attribution only; no edition or locator.",
-        }
-    ]
+
+
+@pytest.mark.parametrize("name", TABLES)
+def test_source_evidence_identifies_the_original_extraction(name):
+    record = json.loads((DATA / SIDECAR).read_text())["tables"][name]
+    readme, extraction = record["evidence"]
+    assert readme["path"] == "data/modules/metocean/README.md"
+    assert readme["revision"] == "6737bc76d365a4945993bfae96649676b29e855f"
+    assert extraction["revision"] == readme["revision"]
+    assert extraction["path"] == f"data/modules/metocean/curated/{name}"
+    assert extraction["scope"].strip()
+    assert record["retrieved_on"] == "2026-12-25"
 
 
 @pytest.mark.parametrize("name", TABLES)
@@ -122,3 +144,6 @@ def test_source_audit_is_discoverable_in_the_module_documentation():
     assert f"[{SIDECAR}]({SIDECAR})" in readme
     assert "NOT_EVALUATED" in readme
     assert "maintainer decision" in readme
+    decisions = readme.split("### Unidentified sources for maintainer decision")[1]
+    decisions = decisions.split("###", 1)[0]
+    assert set(re.findall(r"`(\w+\.csv)`", decisions)) == set(TABLES) - set(LOCATED)

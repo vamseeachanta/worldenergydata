@@ -1,6 +1,6 @@
 {
-  "description": "Sources of the curated-table names listed in issue #1262; no tabulated values except one copying error.",
-  "scope": "Records the publication tables that the source workbooks match, and what is still unknown. Not a permission to redistribute.",
+  "description": "Publication references and unresolved sources for the eight historical CSVs in issue #1262.",
+  "scope": "Citations identify corresponding published tables. Comparison references alone do not identify the edition used for extraction. Maintainer review is pending.",
   "tables": {
     "api_rp2met_gom_extremes_by_region.csv": {
       "repository_section": "GoM hurricane extremes by sub-region and return period",
@@ -9,20 +9,33 @@
       "edition": null,
       "table_or_clause": null,
       "verification_status": "NOT_EVALUATED",
-      "reason": "The repository attributes the table to API RP 2MET. Its layout matches a table of the 2010 ballot draft, but the extraction has not been found, so neither the edition nor the values could be checked.",
-      "required_evidence": "The extraction or its source workbook, and the table number in the published edition (first edition, November 2014, or later).",
+      "reason": "The CSV duplicates the eastern values in the western group. The three draft tables alone do not explain all eight groups.",
+      "required_evidence": "Identify the edition and the tables for all four regional and four seasonal groups. Check the duplicated groups against the source.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/api_rp2met_gom_extremes_by_region.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "116 rows across four regional and four seasonal groups. The Western and Eastern groups have identical values for all 15 parameters."
         }
       ],
       "candidate_location": {
         "document": "API RP 2MET, first edition ballot draft (May 2010)",
         "table_or_clause": "Annex C, Tables C.22 to C.24",
-        "basis": "The columns and return periods of the schema match this table. No source workbook or extracted values were found, so values were not compared. Table numbers in the published edition may differ."
+        "basis": "The earlier schema comparison suggested this draft location. Numbering in published editions may differ."
+      },
+      "retrieved_on": "2026-12-25",
+      "comparison_reference": {
+        "document": "API Bulletin 2INT-MET, Interim Guidance on Hurricane Conditions in the Gulf of Mexico",
+        "edition": "May 2007",
+        "url": "https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf",
+        "table_or_clause": "Tables 4.5.3-1A and 4.5.4-1A",
+        "limitations": "Central and eastern wind rows match over the seven shared return periods. Crest and surge rows differ. These tables do not account for the full regional and seasonal extraction."
       }
     },
     "api_rp2met_hurricane_gom_extremes.csv": {
@@ -32,20 +45,33 @@
       "edition": null,
       "table_or_clause": null,
       "verification_status": "NOT_EVALUATED",
-      "reason": "The repository attributes the table to API RP 2MET. Its layout matches a table of the 2010 ballot draft, but the extraction has not been found, so neither the edition nor the values could be checked.",
-      "required_evidence": "The extraction or its source workbook, and the table number in the published edition (first edition, November 2014, or later).",
+      "reason": "The CSV omits the region. The western Gulf comparison identifies a likely table but cannot substantiate the current rows.",
+      "required_evidence": "Confirm the edition, region and table and resolve the repeated wave values in the current rows.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/api_rp2met_hurricane_gom_extremes.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "16 rows. The five rows from surface speed through uniform speed repeat the five wave rows, including a currents heading with numerical entries."
         }
       ],
       "candidate_location": {
         "document": "API RP 2MET, first edition ballot draft (May 2010)",
         "table_or_clause": "Annex C, one of Tables C.22 to C.24 (the schema does not name the region)",
-        "basis": "The columns and return periods of the schema match this table. No source workbook or extracted values were found, so values were not compared. Table numbers in the published edition may differ."
+        "basis": "The earlier schema comparison suggested this draft location. Numbering in published editions may differ."
+      },
+      "retrieved_on": "2026-12-25",
+      "comparison_reference": {
+        "document": "Future Editions of API RP 2A, BSEE Domestic and International Standards Workshop",
+        "edition": "28–29 January 2014 presentation",
+        "url": "https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-structures-ferrel-zwerneman.pdf",
+        "table_or_clause": "Table C.23 (western Gulf of Mexico)",
+        "limitations": "The wind, wave and water level rows match across all seven return periods. The current rows repeat wave values. The presentation predates the published first edition of API RP 2MET."
       }
     },
     "api_rp2met_us_zone_100yr_waves.csv": {
@@ -55,20 +81,33 @@
       "edition": null,
       "table_or_clause": null,
       "verification_status": "NOT_EVALUATED",
-      "reason": "The repository attributes the table to API RP 2MET. Its layout matches a table of the 2010 ballot draft, but the extraction has not been found, so neither the edition nor the values could be checked.",
-      "required_evidence": "The extraction or its source workbook, and the table number in the published edition (first edition, November 2014, or later).",
+      "reason": "Table J.1 is a close match, but the CSV does not identify the edition and two fields need checking.",
+      "required_evidence": "Confirm the source edition and locator and check the zone 17 storm tide range and zone 20 basis.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/api_rp2met_us_zone_100yr_waves.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "15 zones, numbered 6 through 20, including depth-limited wave heights."
         }
       ],
       "candidate_location": {
         "document": "API RP 2MET, first edition ballot draft (May 2010)",
         "table_or_clause": "Annex C, Table C.38 (other US waters)",
-        "basis": "The columns and return periods of the schema match this table. No source workbook or extracted values were found, so values were not compared. Table numbers in the published edition may differ."
+        "basis": "The earlier schema comparison suggested this draft location. Numbering in published editions may differ."
+      },
+      "retrieved_on": "2026-12-25",
+      "comparison_reference": {
+        "document": "API RP 2MET, Derivation of Metocean Design and Operating Conditions",
+        "edition": "Second edition, January 2021",
+        "url": "https://www.dinmedia.de/en/technical-rule/api-rp-2met/336082211",
+        "table_or_clause": "Annex J, Table J.1",
+        "limitations": "The zone sequence matches. The storm tide range for zone 17 differs in sign at its lower end, and the comparison text lacks the basis entry for zone 20."
       }
     },
     "api_rp2met_us_zone_100yr_winds.csv": {
@@ -78,27 +117,40 @@
       "edition": null,
       "table_or_clause": null,
       "verification_status": "NOT_EVALUATED",
-      "reason": "The repository attributes the table to API RP 2MET. Its layout matches a table of the 2010 ballot draft, but the extraction has not been found, so neither the edition nor the values could be checked.",
-      "required_evidence": "The extraction or its source workbook, and the table number in the published edition (first edition, November 2014, or later).",
+      "reason": "The CSV matches the published wind speeds but does not identify the original edition.",
+      "required_evidence": "Confirm the extraction edition and table, or accept the matching second-edition citation.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/api_rp2met_us_zone_100yr_winds.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "15 zones, numbered 6 through 20, with two wind speeds per zone."
         }
       ],
       "candidate_location": {
         "document": "API RP 2MET, first edition ballot draft (May 2010)",
         "table_or_clause": "Annex C, Table C.39 (other US waters)",
-        "basis": "The columns and return periods of the schema match this table. No source workbook or extracted values were found, so values were not compared. Table numbers in the published edition may differ."
+        "basis": "The earlier schema comparison suggested this draft location. Numbering in published editions may differ."
+      },
+      "retrieved_on": "2026-12-25",
+      "comparison_reference": {
+        "document": "API RP 2MET, Derivation of Metocean Design and Operating Conditions",
+        "edition": "Second edition, January 2021",
+        "url": "https://www.dinmedia.de/en/technical-rule/api-rp-2met/336082211",
+        "table_or_clause": "Annex J, Table J.2",
+        "limitations": "Both wind speed columns match for all 15 zones. The last location name is truncated in the CSV. The speeds alone do not distinguish editions."
       }
     },
     "marine_growth_terminal_thickness.csv": {
       "repository_section": "Terminal marine-growth thickness by depth band",
       "source_document": "ISO 19901-1, Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1: Metocean design and operating considerations",
       "attribution_status": "publication_citation",
-      "edition": "First edition, 2005; checked against the final draft ISO/FDIS 19901-1:2005(E)",
+      "edition": "First edition, 2005 (earlier workbook comparison against ISO/FDIS 19901-1:2005(E))",
       "table_or_clause": "Annex C, Table C.1",
       "verification_status": "NOT_EVALUATED",
       "reason": "Every row of the source workbook equals the cited tables in both texts. A maintainer has not confirmed the citation.",
@@ -109,6 +161,11 @@
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/marine_growth_terminal_thickness.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "All three UK depth bands and growth categories match Table C.1."
         }
       ],
       "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and the same values. The workbooks predate the published first edition (November 2014).",
@@ -119,26 +176,33 @@
         "rows_compared": 3,
         "rows_matched": 3,
         "differences": []
-      }
+      },
+      "retrieved_on": "2026-12-25",
+      "source_url": "https://www.iso.org/standard/34586.html"
     },
     "metocean_hs_tp_occurrence.csv": {
       "repository_section": "Joint wave-height and peak-period occurrence",
       "source_document": "ISO 19901-1, Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1: Metocean design and operating considerations",
       "attribution_status": "publication_citation",
-      "edition": "First edition, 2005; checked against the final draft ISO/FDIS 19901-1:2005(E)",
-      "table_or_clause": "Annex C, Tables C.18 (offshore Nigeria) and C.19 (offshore Angola)",
+      "edition": "First edition, 2005 (earlier workbook comparison against ISO/FDIS 19901-1:2005(E))",
+      "table_or_clause": "Annex C, Tables C.18 (Nigeria), C.19 (Angola) and C.25 (deep-water Gulf of Mexico)",
       "verification_status": "NOT_EVALUATED",
-      "reason": "Every row of the source workbook equals the cited tables in both texts. Any other location in an extraction has no identified source.",
-      "required_evidence": "Maintainer confirmation that the extraction holds only these two locations and that the citation may be recorded as VERIFIED.",
+      "reason": "The workbook comparison covers Nigeria and Angola. The Gulf rows also include totals and a malformed height band.",
+      "required_evidence": "Confirm all three citations and review the Gulf height labels and totals before reuse.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/metocean_hs_tp_occurrence.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "Of 226 rows, 47 are for Nigeria and 50 for Angola. The 129 Gulf of Mexico percentages match C.25 in order, including 20 row totals. One height band has a reversed range in the CSV."
         }
       ],
-      "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and the same values. The workbooks predate the published first edition (November 2014).",
+      "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and values for the workbook comparison only. The workbooks predate the published first edition (November 2014).",
       "comparison": {
         "date": "2026-12-19",
         "workbook_modified": "2014-08-15",
@@ -146,26 +210,33 @@
         "rows_compared": 17,
         "rows_matched": 17,
         "differences": []
-      }
+      },
+      "retrieved_on": "2026-12-25",
+      "source_url": "https://www.iso.org/standard/34586.html"
     },
     "metocean_regional_extremes.csv": {
       "repository_section": "Regional metocean extremes by parameter and return period",
       "source_document": "ISO 19901-1, Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1: Metocean design and operating considerations",
       "attribution_status": "publication_citation",
-      "edition": "First edition, 2005; checked against the final draft ISO/FDIS 19901-1:2005(E)",
-      "table_or_clause": "Annex C, Tables C.5 to C.11 (Celtic Sea to Barents Sea) and C.13 to C.16 (Nigeria, Angola, Namibia)",
+      "edition": "First edition, 2005 (earlier workbook comparison against ISO/FDIS 19901-1:2005(E))",
+      "table_or_clause": "Annex C, Tables C.5 to C.11 (European waters), C.13 to C.16 (West Africa), C.30 (Newfoundland) and C.31 (Nova Scotia)",
       "verification_status": "NOT_EVALUATED",
-      "reason": "Every row of the source workbooks equals the cited tables in both texts. The schema also lists the north-west Atlantic, which is not in the workbooks; that part has no identified source.",
-      "required_evidence": "Source of the north-west Atlantic rows, and maintainer confirmation of the cited tables.",
+      "reason": "The workbook comparison covers European and West African sites. The historical CSV provides the two additional Canadian sites.",
+      "required_evidence": "Confirm the citations, including the two Canadian tables identified from the CSV.",
       "decision_status": "maintainer_decision_required",
       "evidence": [
         {
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/metocean_regional_extremes.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "Of 82 rows, 28 cover European waters and 36 cover West Africa. The remaining 18 match C.30 (Newfoundland) and C.31 (Nova Scotia), nine parameters each across five return periods."
         }
       ],
-      "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and the same values. The workbooks predate the published first edition (November 2014).",
+      "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and values for the workbook comparison only. The workbooks predate the published first edition (November 2014).",
       "comparison": {
         "date": "2026-12-19",
         "workbook_modified": "2014-08-14 and 2014-08-15",
@@ -173,13 +244,15 @@
         "rows_compared": 79,
         "rows_matched": 79,
         "differences": []
-      }
+      },
+      "retrieved_on": "2026-12-25",
+      "source_url": "https://www.iso.org/standard/34586.html"
     },
     "metocean_temperature_ranges.csv": {
       "repository_section": "Air and sea temperature ranges by area",
       "source_document": "ISO 19901-1, Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1: Metocean design and operating considerations",
       "attribution_status": "publication_citation",
-      "edition": "First edition, 2005; checked against the final draft ISO/FDIS 19901-1:2005(E)",
+      "edition": "First edition, 2005 (earlier workbook comparison against ISO/FDIS 19901-1:2005(E))",
       "table_or_clause": "Annex C, Table C.12",
       "verification_status": "NOT_EVALUATED",
       "reason": "Six of seven rows of the source workbook equal the cited table in both texts. One value was copied wrongly into the workbook (see comparison). A maintainer has not confirmed the citation.",
@@ -190,6 +263,11 @@
           "path": "data/modules/metocean/README.md",
           "revision": "6737bc76d365a4945993bfae96649676b29e855f",
           "scope": "Workbook-derived attribution only; no edition or locator."
+        },
+        {
+          "path": "data/modules/metocean/curated/metocean_temperature_ranges.csv",
+          "revision": "6737bc76d365a4945993bfae96649676b29e855f",
+          "scope": "All seven areas occur in C.12. The CSV retains the Haltenbank discrepancy recorded in the workbook comparison."
         }
       ],
       "also_in": "API RP 2MET, first edition ballot draft (May 2010): same table numbers and the same values. The workbooks predate the published first edition (November 2014).",
@@ -202,7 +280,9 @@
         "differences": [
           "Haltenbank, sea-floor temperature: the upper limit in the workbook (19) is not the one in the table (9)."
         ]
-      }
+      },
+      "retrieved_on": "2026-12-25",
+      "source_url": "https://www.iso.org/standard/34586.html"
     }
   }
 }

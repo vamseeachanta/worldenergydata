@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data/modules/metocean"
 SCRIPT = ROOT / "scripts/maintenance/audit_metocean_table_sources.py"
 
-# The four API RP 2MET tables for US waters, whose extraction was not found.
+# The historical US CSVs do not identify the edition used for extraction.
 UNLOCATED = {
     "api_rp2met_gom_extremes_by_region.csv",
     "api_rp2met_hurricane_gom_extremes.csv",
