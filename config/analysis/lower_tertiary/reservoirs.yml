@@ -1,0 +1,187 @@
+# One public sample per BSEE field code. Resolve projects by lease in fields.yml.
+# Source columns and selection rules are documented in the FieldConcept data dictionary.
+retrieved_utc: 2026-12-26
+licence: US federal public information. BSEE permits copying and distribution.
+terms: https://www.bsee.gov/bsee.gov/privacy-disclaimer
+disclaimer: https://www.data.bsee.gov/Main/HtmlPage.aspx?page=Disclaimer
+sources:
+  well_headers:
+    url: https://www.data.bsee.gov/Well/Files/APIRawData.zip
+    sha256: 97f9519e79fe64ad779646aa15963a40f69f35eb4f81de97081092db715267ca
+    definitions: https://www.data.bsee.gov/Well/API/FieldDefinitions.aspx
+  paleo:
+    url: https://www.data.bsee.gov/Paleo/Files/gepaldmp_all.zip
+    sha256: 6e59aba239401da87718534923bf817cde955e6fde1500a4a348719b456c8f46
+    definitions: https://www.data.bsee.gov/Main/HtmlPage.aspx?page=newPaleo
+  atlas:
+    url: https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip
+    sha256: dbd5e5143ec3243ef48d409c62afd8b654f4f33867cdb5eba6a4962bc3555fed
+    definitions: https://www.data.bsee.gov/Main/HtmlPage.aspx?page=2024sands
+  eor:
+    url: https://www.data.bsee.gov/Well/Files/eWellEORRawData.zip
+    sha256: 38311734b80075a7edcc333658ec52778683eb0a574015bb81166ef09a94c29a
+    definitions: https://www.bsee.gov/sites/bsee.gov/files/2024-06/Form%20BSEE-0125%20EOR%20exp.%202027.pdf
+  survey:
+    url: https://www.data.bsee.gov/Well/Files/BHPSRawData.zip
+    sha256: 46ae8bfebd39af4bec4c5d7282256f43d8237de645dac4d6638906b62487dde5
+    definitions: https://www.data.bsee.gov/Well/BHPS/FieldDefinitions.aspx
+    reporting_units: https://www.boem.gov/sites/default/files/documents/newsroom/BOEM-0140_Form_Reporting_Instructions.pdf
+  borehole:
+    url: https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip
+    sha256: c4b5ada44ceed046912c5d893608611177b67aaecc3bf5e27116ce2fabeb5a35
+    definitions: https://www.data.bsee.gov/Well/Borehole/FieldDefinitions.aspx
+
+# Published columns keep their source names. Survey rows include the borehole
+# RKB elevation and EOR perforation bounds. Atlas SS and PI are for audit only.
+# Inferred paleo_well_eras are keyed by API number, including nonproducers.
+# Absent measurements are unknown. There is no field-wide pressure estimate.
+samples:
+  - field_code: WR029
+    lease: G16942
+    api_well_number: "608124006001"
+    atlas: {SN_FORMSAND: 419991, SAND: M6, SD_TYPE: O, TI: 180, API: 26, SS: 22008, PI: 11571}
+    survey:
+      BHTST_DATE: 2022-08-09
+      BHTST_TVD: 21877
+      BHTST_PRESSURE: 8189
+      BHTST_TEMP: 185
+      RKB_ELEVATION: 226
+      PERF_TOP_TVD: 21812
+      PERF_BOTM_TVD: 21942
+      waiver_noted: true
+    paleo_well_eras:
+      "608124002000": Oligocene
+  - field_code: GC807
+    lease: G31752
+    api_well_number: "608114075000"
+    atlas: {SN_FORMSAND: 421609, SAND: WILCOX_1, SD_TYPE: O, TI: 247, API: 23, SS: 31530, PI: 25389}
+    paleo_well_eras:
+      "608114063500": Eocene
+      "608114063502": Eocene
+      "608114066101": Eocene
+  - field_code: WR206
+    component: Cascade
+    lease: G16965
+    api_well_number: "608124008300"
+    atlas: {SN_FORMSAND: 418998, SAND: WILCOX_1, SD_TYPE: O, TI: 175, API: 23, SS: 25391, PI: 18746}
+    survey:
+      BHTST_DATE: 2014-02-13
+      BHTST_TVD: 25408
+      BHTST_PRESSURE: 15394
+      BHTST_TEMP: 247
+      RKB_ELEVATION: 82
+      PERF_TOP_TVD: 25405
+      PERF_BOTM_TVD: 25604
+      waiver_noted: true
+    paleo_well_eras:
+      "608124000800": Eocene
+      "608124000801": Eocene
+      "608124001600": Eocene
+      "608124001601": Oligocene
+      "608124004701": Oligocene
+      "608124008300": Oligocene
+  - field_code: WR469
+    component: Chinook
+    lease: G16997
+    api_well_number: "608124004602"
+    atlas: {SN_FORMSAND: 419260, SAND: WILCOX_1, SD_TYPE: O, TI: 168, API: 21, SS: 25300, PI: 18624}
+    paleo_well_eras:
+      "608124000500": Oligocene
+      "608124001000": Eocene
+      "608124004601": Oligocene
+      "608124004602": Eocene
+      "608124008102": Eocene
+  - field_code: WR759
+    component: Jack
+    lease: G17015
+    api_well_number: "608124001701"
+    atlas: {SN_FORMSAND: 419262, SAND: WILCOX_1A, SD_TYPE: O, TI: 228, API: 23, SS: 27044, PI: 18153}
+    paleo_well_eras:
+      "608124001300": Oligocene
+      "608124001301": Oligocene
+      "608124001700": Eocene
+      "608124002703": Eocene
+      "608124005000": Eocene
+  - field_code: WR678
+    component: St. Malo
+    lease: G21245
+    api_well_number: "608124005600"
+    atlas: {SN_FORMSAND: 419261, SAND: WILCOX_1, SD_TYPE: O, TI: 255, API: 30, SS: 27156, PI: 21427}
+    paleo_well_eras:
+      "608124000401": Oligocene
+      "608124001100": Eocene
+      "608124002900": Eocene
+      "608124003100": Eocene
+      "608124003101": Eocene
+  - field_code: WR627
+    lease: G20351
+    api_well_number: "608124003301"
+    atlas: {SN_FORMSAND: 420514, SAND: WILCOX_2A, SD_TYPE: O, TI: 183, API: 22, SS: 28280, PI: 21828}
+    paleo_well_eras:
+      "608124002400": Eocene
+      "608124003300": Eocene
+  - field_code: KC292
+    lease: G25792
+    api_well_number: "608084001102"
+    interval: {SN_HC_BEARING_INTVL: '-14965', INTERVAL_NAME: G. acuta, HYDROCARBON_TYPE_CD: O}
+    paleo_well_eras:
+      "608084001101": Eocene
+      "608084001102": Eocene
+      "608084001700": Eocene
+      "608084002700": Eocene
+      "608084002701": Paleocene
+  - field_code: GB958
+    lease: G30876
+    api_well_number: "608074031501"
+    interval: {SN_HC_BEARING_INTVL: '-93511', INTERVAL_NAME: Top of Wilcox, HYDROCARBON_TYPE_CD: O}
+    paleo_well_eras:
+      "608074030501": Eocene
+      "608074030502": Eocene
+      "608074031500": Oligocene
+      "608074031502": Eocene
+  - field_code: WR051
+    lease: G31938
+    api_well_number: "608124014100"
+    atlas: {SN_FORMSAND: 421483, SAND: WILCOX_2B, SD_TYPE: O, TI: 194, API: 33, SS: 29077, PI: 22789}
+    paleo_well_eras:
+      "608124003402": Eocene
+      "608124007900": Oligocene
+      "608124009300": Eocene
+      "608124009301": Eocene
+      "608124010100": Oligocene
+      "608124010101": Eocene
+      "608124010102": Eocene
+      "608124010103": Oligocene
+      "608124010900": Eocene
+  - field_code: WR508
+    lease: G17001
+    api_well_number: "608124009900"
+    atlas: {SN_FORMSAND: 419849, SAND: WILCOX_1A, SD_TYPE: O, TI: 173, API: 27, SS: 26481, PI: 19576}
+    paleo_well_eras:
+      "608124001500": Oligocene
+      "608124003201": Eocene
+      "608124003202": Eocene
+  - field_code: KC102
+    lease: G25782
+    api_well_number: "608084005500"
+    interval: {SN_HC_BEARING_INTVL: '-94839', INTERVAL_NAME: Wilcox 1, HYDROCARBON_TYPE_CD: O}
+    paleo_well_eras:
+      "608084001500": Eocene
+      "608084004100": Eocene
+      "608084004101": Eocene
+      "608084004800": Eocene
+      "608084005500": Eocene
+  - field_code: KC872
+    lease: G25814
+    api_well_number: "608084006001"
+    atlas: {SN_FORMSAND: 421881, SAND: WILCOX_1A, SD_TYPE: O, TI: 243, API: 30, SS: 26117, PI: 19552}
+    paleo_well_eras:
+      "608084001600": Eocene
+      "608084001601": Eocene
+      "608084002100": Eocene
+      "608084003102": Oligocene
+      "608084003105": Eocene
+      "608084003106": Eocene
+      "608084004700": Oligocene
+      "608084004701": Eocene
+      "608084007700": Eocene
