@@ -25,8 +25,9 @@ What this module does and does not decide
   days are refused by default, because an administered price is not a market
   outcome; ``include_administered=True`` takes them in and reports the count.
 
-Arithmetic: exact decimal addition, then division in the default decimal
-context (28 significant digits). ``month_end`` returns the published value
+Arithmetic: exact decimal addition, then division in a local decimal context
+this module sets to 28 significant digits, so the active context of the caller
+does not change the result. ``month_end`` returns the published value
 unchanged.
 """
 
@@ -35,7 +36,7 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, Inexact, Rounded, localcontext
 
 from .sttm_prices import STTMPriceInspection
 
@@ -44,10 +45,19 @@ __all__ = ["MONTHLY_BASES", "MonthlyHubPrices", "monthly_hub_prices"]
 #: Aggregation bases this module implements. The choice is the caller's.
 MONTHLY_BASES = ("daily_mean", "month_end")
 
+#: Significant digits of the division that forms the daily mean. Set in a local
+#: context, so the caller's active decimal context does not change the result.
+MEAN_PRECISION = 28
+
+#: Significant digits of the addition. Wide enough that the sum of a month of
+#: published prices is exact (a published price carries a few decimal places).
+SUM_PRECISION = 200
+
 _ROUNDING = (
-    "Exact decimal addition; the daily mean divides in the default decimal "
-    "context (28 significant digits). No rounding to a published price "
-    "precision is applied. month_end returns the published value unchanged."
+    "Exact decimal addition; the daily mean divides at 28 significant digits "
+    "in a local decimal context, independent of the caller's active context. "
+    "No rounding to a published price precision is applied. month_end returns "
+    "the published value unchanged."
 )
 
 
@@ -159,8 +169,18 @@ def monthly_hub_prices(
         if basis == "month_end":
             prices[month] = rows[-1][1]
         else:
-            total = sum((value for _, value, _ in rows), Decimal(0))
-            prices[month] = total / Decimal(len(rows))
+            # Exact addition, then one division at a fixed precision. The
+            # caller's active context (a reduced precision, an Inexact or
+            # Rounded trap) must not reach this arithmetic.
+            with localcontext() as context:
+                context.prec = SUM_PRECISION
+                context.traps[Inexact] = False
+                context.traps[Rounded] = False
+                total = Decimal(0)
+                for _, value, _ in rows:
+                    total += value
+                context.prec = MEAN_PRECISION
+                prices[month] = +(total / Decimal(len(rows)))
 
     complete = tuple(month for month in prices if days[month] == expected[month])
     partial = tuple(month for month in prices if days[month] != expected[month])

@@ -7,7 +7,7 @@ conversion happens in this slice.
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 
 import pytest
 
@@ -163,3 +163,20 @@ def test_a_repeating_mean_keeps_its_published_precision_statement():
     # digits and the rounding statement says so.
     assert out.prices["2026-01"] == Decimal(5) / Decimal(3)
     assert "28 significant digits" in out.rounding
+
+
+def test_the_callers_decimal_context_does_not_change_the_monthly_price():
+    """A reduced precision or a trap in the caller's context stays outside."""
+    report = _inspect(
+        _row("01", "Jan", "2026", "1.0000"),
+        _row("02", "Jan", "2026", "2.0000", schedule="101"),
+        _row("03", "Jan", "2026", "2.0000", schedule="102"),
+    )
+    expected = monthly_hub_prices(report, "AAA", basis="daily_mean").prices
+    with localcontext() as context:
+        context.prec = 4
+        context.traps[Inexact] = True
+        out = monthly_hub_prices(report, "AAA", basis="daily_mean")
+    assert out.prices == expected
+    assert out.prices["2026-01"] != Decimal("1.667")
+    assert len(out.prices["2026-01"].as_tuple().digits) == 28
