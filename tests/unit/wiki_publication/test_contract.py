@@ -356,6 +356,7 @@ def test_reordered_sources_produce_identical_plans(bundle, source):
         {"data_as_of": "20261001"},
         {"source_url": "https://www.data.bsee.gov:invalid/"},
         {"source_url": "https://@www.data.bsee.gov/"},
+        {"source_url": "https://data..bsee.gov/"},
         {"source_url": "https://www.data.bsee.gov:443/"},
         {"source_url": "https://www.data.bsee.gov/unsafe path"},
         {"source_authority": "unverified-authority"},

@@ -10,7 +10,7 @@ These tests inject both timestamp shapes instead of reading the clock, so the
 failure reproduces deterministically.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -30,7 +30,8 @@ def _record(name: str, ts: datetime, duration: float) -> TestExecutionRecord:
         module="tests/test_example.py",
         duration=duration,
         status="passed",
-        timestamp=ts,
+        # Match the UTC values inserted directly into SQLite below.
+        timestamp=ts.replace(tzinfo=timezone.utc),
     )
 
 

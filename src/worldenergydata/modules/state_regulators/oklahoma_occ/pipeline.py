@@ -7,6 +7,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -29,15 +30,20 @@ def download_source(url: str, destination: str | Path, timeout: int = 120) -> di
     path.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     size = 0
-    with urlopen(url, timeout=timeout) as response, path.open("wb") as handle:
-        while True:
-            chunk = response.read(1 << 20)
-            if not chunk:
-                break
-            handle.write(chunk)
-            digest.update(chunk)
-            size += len(chunk)
-        headers = response.headers
+    with TemporaryDirectory(dir=path.parent) as staging:
+        pending = Path(staging) / path.name
+        with urlopen(url, timeout=timeout) as response, pending.open("wb") as handle:
+            headers = response.headers
+            while chunk := response.read(1 << 20):
+                handle.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        expected = headers.get("Content-Length")
+        if not size or (expected is not None and size != int(expected)):
+            raise OSError(
+                f"Incomplete OCC download ({size} bytes, expected {expected})"
+            )
+        pending.replace(path)
         return {
             "url": url,
             "path": str(path),
