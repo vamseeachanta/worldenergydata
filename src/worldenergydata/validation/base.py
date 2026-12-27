@@ -288,7 +288,11 @@ class FieldValidator(BaseValidator):
                 return data[self.field_name]
         elif isinstance(data, dict):
             return data.get(self.field_name)
-        elif isinstance(data, pd.Series) and data.name == self.field_name:
+        elif (
+            isinstance(data, pd.Series)
+            and data.name is not pd.NA
+            and data.name == self.field_name
+        ):
             return data
 
         return None

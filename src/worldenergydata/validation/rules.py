@@ -265,9 +265,13 @@ class CrossFieldRules:
 
     @staticmethod
     def validate_date_consistency(
-        data: Dict[str, Any], start_field: str, end_field: str
+        data: Dict[str, Any],
+        start_field: str,
+        end_field: str,
+        *,
+        allow_equal: bool = True,
     ) -> bool:
-        """Validate that end date is after start date."""
+        """Check date order, allowing equality unless the rule requires a later date."""
         start_date = data.get(start_field)
         end_date = data.get(end_field)
 
@@ -281,7 +285,7 @@ class CrossFieldRules:
             if isinstance(end_date, str):
                 end_date = datetime.fromisoformat(end_date.replace("/", "-"))
 
-            if end_date < start_date:
+            if end_date < start_date or (not allow_equal and end_date == start_date):
                 raise CrossFieldValidationError(
                     "End date must be after start date",
                     fields=[start_field, end_field],
@@ -299,6 +303,7 @@ class CrossFieldRules:
         days_on_prod = data.get("DAYS_ON_PROD", 0)
         oil_prod = data.get("MON_O_PROD_VOL", 0)
         gas_prod = data.get("MON_G_PROD_VOL", 0)
+        water_prod = ValidationRules._to_numeric(data.get("MON_WTR_PROD_VOL")) or 0
 
         # Convert to numeric
         try:
@@ -309,7 +314,7 @@ class CrossFieldRules:
             return True  # Skip validation if conversion fails
 
         # If no production days, volumes should be zero
-        if days_on_prod == 0 and (oil_prod > 0 or gas_prod > 0):
+        if days_on_prod == 0 and (oil_prod > 0 or gas_prod > 0 or water_prod > 0):
             raise ConsistencyError(
                 "Production volumes should be zero when days on production is zero",
                 field="DAYS_ON_PROD",
@@ -317,7 +322,7 @@ class CrossFieldRules:
             )
 
         # If there are production days, at least one volume should be non-zero
-        if days_on_prod > 0 and oil_prod == 0 and gas_prod == 0:
+        if days_on_prod > 0 and oil_prod == gas_prod == water_prod == 0:
             # This is a warning, not necessarily an error
             pass  # Could log warning here
 
