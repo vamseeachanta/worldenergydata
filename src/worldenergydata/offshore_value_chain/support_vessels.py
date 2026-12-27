@@ -39,8 +39,10 @@ def coverage() -> pd.DataFrame:
     return table
 
 
-def imo_is_valid(number: str) -> bool:
+def imo_is_valid(number: object) -> bool:
     """True when the seventh digit of an IMO number matches its check sum."""
+    if not isinstance(number, str):
+        return False
     if len(number) != 7 or not (number.isascii() and number.isdigit()):
         return False
     total = sum(int(digit) * weight for digit, weight in zip(number, range(7, 1, -1)))

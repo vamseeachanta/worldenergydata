@@ -79,16 +79,12 @@ def offshore_assets_dir() -> Path:
             with fields.open(encoding="utf-8-sig", newline="") as stream:
                 reader = csv.reader(stream, strict=True)
                 header = next(reader, [])
-                first_row = next(reader, None)
-                if "FIELD_NAME" in header and first_row is None:
-                    return directory  # A header-only catalog has zero fields.
                 if (
-                    header
+                    "FIELD_NAME" in header
                     and all(header)
+                    and len(header) == len(set(header))
                     and not header[0].lstrip().startswith("#")
-                    and (len(header) > 1 or header == ["FIELD_NAME"])
-                    and first_row is not None
-                    and len(first_row) == len(header)
+                    and all(len(row) == len(header) for row in reader)
                 ):
                     return directory
         except (FileNotFoundError, UnicodeDecodeError, csv.Error):

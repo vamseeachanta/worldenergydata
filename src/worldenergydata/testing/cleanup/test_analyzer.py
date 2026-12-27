@@ -249,56 +249,43 @@ class TestCleaner:
             self._archive_from_file(Path(file_path), methods)
 
     def _archive_from_file(self, file_path: Path, methods: List[str]):
-        """Archive specific methods from a file."""
-        if not file_path.exists():
+        """Verify a complete backup, including helpers, before removing tests."""
+        original = file_path.read_bytes()
+        tree = ast.parse(original)
+        archived = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in methods
+        ]
+        if not archived:
             return
 
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                content = f.read()
+        # Keep all other source lines, including comments and fixture definitions.
+        lines = original.splitlines(keepends=True)
+        for node in reversed(archived):
+            first = node.decorator_list[0] if node.decorator_list else node
+            del lines[first.lineno - 1 : node.end_lineno]
+        remaining = b"".join(lines)
+        compile(remaining, str(file_path), "exec")
 
-            # Parse and modify AST
-            tree = ast.parse(content)
+        archive_file = self.archive_dir / f"archived_{file_path.name}"
+        with archive_file.open("xb") as archive:
+            archive.write(original)
+        if archive_file.read_bytes() != original:
+            raise OSError(f"Archive verification failed for {file_path}")
 
-            # Create archive file
-            archive_file = self.archive_dir / f"archived_{file_path.name}"
-            archived_methods = []
-
-            # Remove methods from tree
-            new_body = []
-            for node in tree.body:
-                if isinstance(node, ast.FunctionDef) and node.name in methods:
-                    archived_methods.append(node)
-                    self.cleanup_log.append(f"Archived: {file_path}::{node.name}")
-                else:
-                    new_body.append(node)
-
-            tree.body = new_body
-
-            # Write modified file
-            if new_body != tree.body:
-                with open(file_path, "w", encoding="utf-8") as f:
-                    f.write(ast.unparse(tree))
-
-            # Write archived methods
-            if archived_methods:
-                archive_tree = ast.Module(body=archived_methods, type_ignores=[])
-                with open(archive_file, "a", encoding="utf-8") as f:
-                    f.write(f"\n# Archived from {file_path} on {Path.ctime(Path())}\n")
-                    f.write(ast.unparse(archive_tree))
-
-        except Exception as e:
-            logger.error(f"Error archiving from {file_path}: {e}")
+        file_path.write_bytes(remaining)
+        for node in archived:
+            self.cleanup_log.append(f"Archived: {file_path}::{node.name}")
 
     def remove_empty_files(self):
-        """Remove test files that have no test methods."""
+        """Remove only empty or whitespace-only test files."""
         for test_file in self.test_dir.rglob("test_*.py"):
             try:
                 with open(test_file, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                # Check if file has any test methods
-                if "def test_" not in content:
+                if not content.strip():
                     test_file.unlink()
                     self.cleanup_log.append(f"Removed empty file: {test_file}")
 
@@ -312,29 +299,31 @@ class TestCleaner:
                 with open(test_file, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                # Parse AST
                 tree = ast.parse(content)
-
-                # Collect imports
+                start = 1 if ast.get_docstring(tree) is not None else 0
+                # Only sort consecutive single-line imports after the prologue.
+                lines = content.split("\n")
                 imports = []
-                other_nodes = []
+                for node in tree.body[start:]:
+                    if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                        continue
+                    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                        break
+                    if node.lineno != node.end_lineno or ";" in lines[node.lineno - 1]:
+                        break
+                    if imports and node.lineno != imports[-1].lineno + 1:
+                        break
+                    imports.append(node)
 
-                for node in tree.body:
-                    if isinstance(node, (ast.Import, ast.ImportFrom)):
-                        imports.append(node)
-                    else:
-                        other_nodes.append(node)
-
-                # Sort imports
-                imports.sort(key=lambda x: ast.dump(x))
-
-                # Rebuild tree
-                tree.body = imports + other_nodes
-
-                # Write back
-                with open(test_file, "w", encoding="utf-8") as f:
-                    f.write(ast.unparse(tree))
-
+                if len(imports) < 2:
+                    continue
+                first, last = imports[0].lineno - 1, imports[-1].lineno
+                lines[first:last] = sorted(lines[first:last])
+                proposed = "\n".join(lines)
+                if proposed == content:
+                    continue
+                compile(proposed, str(test_file), "exec")
+                test_file.write_text(proposed, encoding="utf-8")
                 self.cleanup_log.append(f"Organized imports in: {test_file}")
 
             except Exception as e:
@@ -368,6 +357,10 @@ def analyze_and_cleanup(test_dir: str, dry_run: bool = True) -> Dict:
     Returns:
         Analysis results and cleanup report
     """
+    if not str(test_dir).strip():
+        raise ValueError("test_dir must not be blank")
+    if not isinstance(dry_run, bool):
+        raise TypeError("dry_run must be a boolean")
     test_path = Path(test_dir)
 
     # Analyze
@@ -376,7 +369,7 @@ def analyze_and_cleanup(test_dir: str, dry_run: bool = True) -> Dict:
 
     # Clean up if not dry run
     cleanup_report = None
-    if not dry_run:
+    if dry_run is False:
         cleaner = TestCleaner(test_path)
 
         # Archive obsolete tests

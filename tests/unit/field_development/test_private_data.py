@@ -51,6 +51,10 @@ def test_repository_fallback(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "contents",
     [
+        "FIELD_NAME,WATER_DEPTH_M\nA,120\nB,1,200\n",
+        "FIELD_NAME,WATER_DEPTH_M\nA,120\nB\n",
+        "FIELD_NAME,WATER_DEPTH_M,WATER_DEPTH_M\nA,120,12\n",
+        "NOTICE,LOCATION\nData moved,contact administrator\n",
         None,
         "",
         "# Data unavailable\n",
