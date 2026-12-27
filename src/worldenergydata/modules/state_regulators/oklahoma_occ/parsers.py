@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from openpyxl import load_workbook
+from openpyxl.utils.datetime import WINDOWS_EPOCH
 
 CORE_COLUMNS = {
     "API_Number",
@@ -84,13 +86,42 @@ OUTPUT_COLUMNS = [
 ]
 
 
+def _measurement(value: object) -> object:
+    if isinstance(value, (bool, np.bool_)):
+        return np.nan
+    if isinstance(value, str) and re.fullmatch(
+        r"\s*[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*", value
+    ):
+        return value.replace(",", "")
+    return value
+
+
+def _measurements(values: pd.Series) -> pd.Series:
+    if not pd.api.types.is_numeric_dtype(values) or pd.api.types.is_bool_dtype(values):
+        values = values.map(_measurement)
+    numbers = pd.to_numeric(values, errors="coerce").astype(float)
+    return numbers.where(np.isfinite(numbers))
+
+
+def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series:
+    if pd.api.types.is_datetime64_any_dtype(values):
+        return values
+    numeric = values.map(pd.api.types.is_number) & ~values.map(pd.api.types.is_bool)
+    dates = pd.to_datetime(values.mask(numeric), format="mixed", errors="coerce")
+    if numeric.any():
+        dates.loc[numeric] = pd.to_datetime(
+            values[numeric].astype(float), unit="D", origin=epoch, errors="coerce"
+        )
+    return dates
+
+
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:
     """Read an OCC completion workbook into a typed DataFrame."""
     frame = _read_selected_columns(Path(path), READ_COLUMNS)
     _validate_columns(frame, CORE_COLUMNS, Path(path).name)
     for column in NUMERIC_COLUMNS:
         if column in frame:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            frame[column] = _measurements(frame[column])
     for column in TEXT_COLUMNS:
         if column in frame:
             frame[column] = frame[column].map(_clean_text).astype("string")
@@ -98,7 +129,6 @@ def read_completion_workbook(path: str | Path) -> pd.DataFrame:
     frame["Completion_No"] = (
         frame["Completion_No"].map(_clean_completion_no).astype("string")
     )
-    frame["Test_Date"] = pd.to_datetime(frame["Test_Date"], errors="coerce")
     return frame
 
 
@@ -124,7 +154,10 @@ def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFram
             )
     finally:
         workbook.close()
-    return pd.DataFrame.from_records(records, columns=list(column_indexes))
+    frame = pd.DataFrame.from_records(records, columns=list(column_indexes))
+    if "Test_Date" in frame:
+        frame["Test_Date"] = _test_dates(frame["Test_Date"], workbook.epoch)
+    return frame
 
 
 def build_pressure_observations(
@@ -137,10 +170,10 @@ def build_pressure_observations(
         if column not in frame:
             frame[column] = pd.NA
     for column in NUMERIC_COLUMNS:
-        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        frame[column] = _measurements(frame[column])
     frame["API_Number"] = frame["API_Number"].map(_clean_identifier)
     frame["Completion_No"] = frame["Completion_No"].map(_clean_completion_no)
-    test_date = pd.to_datetime(frame["Test_Date"], errors="coerce")
+    test_date = _test_dates(frame["Test_Date"])
     pressure = _select_pressure(frame)
     depth, depth_source = _select_reference_depth(frame, settings["depth_priority"])
     test_year = test_date.dt.year
@@ -219,7 +252,7 @@ def build_quality_stats(
             "Total_Depth",
         ],
     )
-    test_date = pd.to_datetime(completions["Test_Date"], errors="coerce")
+    test_date = _test_dates(completions["Test_Date"])
     test_year = test_date.dt.year
     min_year, max_year = _year_window(settings or {})
     in_window = test_year.between(min_year, max_year)
@@ -253,9 +286,9 @@ def build_quality_stats(
 
 
 def _select_pressure(frame: pd.DataFrame) -> pd.DataFrame:
-    shut_in = pd.to_numeric(frame["Shut_In_Pressure"], errors="coerce")
-    flowing = pd.to_numeric(frame["Flow_Tubing_Pressure"], errors="coerce")
-    uses_shut_in = shut_in.gt(0)
+    shut_in = _measurements(frame["Shut_In_Pressure"])
+    flowing = _measurements(frame["Flow_Tubing_Pressure"])
+    uses_shut_in = shut_in.gt(0).fillna(False)
     pressure = shut_in.where(uses_shut_in, flowing)
     kind = pd.Series(
         np.where(uses_shut_in, "WHP_shut_in", "WHP_flowing_tubing"),
@@ -271,7 +304,7 @@ def _select_reference_depth(
     source = pd.Series(pd.NA, index=frame.index, dtype="object")
     for column in depth_priority:
         if column in frame:
-            values = pd.to_numeric(frame[column], errors="coerce")
+            values = _measurements(frame[column])
         else:
             values = pd.Series(np.nan, index=frame.index, dtype="float64")
         use = depth.isna() & values.gt(0)

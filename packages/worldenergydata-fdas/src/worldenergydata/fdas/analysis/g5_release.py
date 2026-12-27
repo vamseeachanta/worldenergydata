@@ -64,7 +64,8 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
     parser.close()
     if not parser.found_table:
         raise ValueError(f"No table titled {G5_TABLE_TITLE!r}: not the G.5 page")
-    if not re.search(r"\*\s*" + re.escape(USD_PER_UNIT_FOOTNOTE), html):
+    note = " ".join("".join(parser.footnote).split())
+    if not re.match(r"\*\s*" + re.escape(USD_PER_UNIT_FOOTNOTE) + r"(?:\.|$)", note):
         raise ValueError(
             f"No footnote '*  {USD_PER_UNIT_FOOTNOTE}': the AUD quote is not established"
         )
@@ -85,6 +86,8 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
         raise ValueError(
             f"AUSTRALIA row has {len(row)} cells, header has {len(parser.header)}"
         )
+    if row[1].upper() != "DOLLAR":
+        raise ValueError("Expected DOLLAR as the AUSTRALIA currency")
 
     rates: dict[str, float] = {}
     no_data: list[str] = []
@@ -103,19 +106,38 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
 
 
 class _G5TableParser(HTMLParser):
-    """Collects the header and body rows of the G.5 monthly table."""
+    """Collect the G.5 rows and the note immediately following the table."""
 
     def __init__(self) -> None:
         super().__init__()
         self.found_table = False
         self.header: list[str] = []
         self.rows: list[list[str]] = []
+        self.footnote: list[str] = []
+        self._after_table = False
+        self._ignored: list[str] = []
         self._in_table = False
         self._in_head = False
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
+        if self._ignored:
+            if tag == self._ignored[-1]:
+                self._ignored.append(tag)
+            return
+        if self._after_table:
+            attributes = dict(attrs)
+            style = attributes.get("style") or ""
+            if tag == "table":
+                self._after_table = False
+            elif (
+                tag in ("script", "style", "template")
+                or "hidden" in attributes
+                or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style, re.I)
+            ):
+                self._ignored.append(tag)
+            return
         if tag == "table" and not self.found_table:
             if (dict(attrs).get("title") or "").strip() == G5_TABLE_TITLE:
                 self.found_table = self._in_table = True
@@ -129,6 +151,12 @@ class _G5TableParser(HTMLParser):
             self._cell = []
 
     def handle_endtag(self, tag):
+        if self._ignored:
+            if tag == self._ignored[-1]:
+                self._ignored.pop()
+            return
+        if self._after_table and tag in ("p", "div") and self.footnote:
+            self._after_table = False
         if not self._in_table:
             return
         if tag in ("th", "td") and self._cell is not None:
@@ -144,9 +172,14 @@ class _G5TableParser(HTMLParser):
             self._in_head = False
         elif tag == "table":
             self._in_table = False
+            self._after_table = True
 
     def handle_data(self, data):
-        if self._cell is not None:
+        if self._ignored:
+            return
+        if self._after_table and (self.footnote or data.strip()):
+            self.footnote.append(data)
+        elif self._cell is not None:
             self._cell.append(data)
 
 

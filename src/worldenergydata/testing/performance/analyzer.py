@@ -2,7 +2,7 @@
 Performance analysis for test execution metrics.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -149,13 +149,17 @@ class PerformanceAnalyzer:
             test_name = test_stat["test_name"]
 
             # Get recent history
-            history = self.db.get_test_history(test_name, limit=50)
+            history = self.db.get_test_history(
+                test_name, limit=50, module=test_stat["module"]
+            )
 
             if len(history) < 10:  # Need enough data for statistics
                 continue
 
             # Filter to recent executions
-            cutoff_date = datetime.now() - timedelta(days=lookback_days)
+            cutoff_date = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
+                days=lookback_days
+            )
             recent = history[history["timestamp"] > cutoff_date]
 
             if recent.empty:
@@ -173,6 +177,7 @@ class PerformanceAnalyzer:
                     regressions.append(
                         {
                             "test_name": test_name,
+                            "module": test_stat["module"],
                             "recent_avg": float(recent_mean),
                             "historical_avg": float(historical_mean),
                             "historical_std": float(historical_std),

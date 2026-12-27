@@ -2,8 +2,11 @@
 
 import hashlib
 import json
+from unittest.mock import MagicMock
 
+import pytest
 import yaml
+from openpyxl import Workbook
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
     download_source,
@@ -121,3 +124,22 @@ def test_write_manifest_records_source_hashes_and_refresh(tmp_path):
     assert "manifest_written_at" in manifest["completion_workbook"]
     written = json.loads((raw_dir / "manifest.json").read_text(encoding="utf-8"))
     assert written == manifest
+
+
+@pytest.mark.parametrize("end", [TimeoutError(), b""])
+def test_incomplete_download_preserves_workbook(tmp_path, monkeypatch, end):
+    destination = tmp_path / "existing.xlsx"
+    Workbook().save(destination)
+    original = destination.read_bytes()
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.headers = {"Content-Length": "1000"}
+    response.read.side_effect = [b"part", end]
+    monkeypatch.setattr(
+        "worldenergydata.modules.state_regulators.oklahoma_occ.pipeline.urlopen",
+        lambda url, timeout: response,
+    )
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", destination)
+    assert destination.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [destination]

@@ -193,3 +193,13 @@ def test_cli_worked_example(tmp_path):
         check=True,
     )
     assert json.loads(output.read_text())["coverage"]["matched_wells"] == 2
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), True])
+def test_invalid_id_cannot_link_completion(snapshot, invalid):
+    well = snapshot["wells"][0]["attributes"]
+    well.pop("igs_int")
+    well["igs_id"] = invalid
+    snapshot["completions"][0]["attributes"]["igs_id"] = invalid
+    with pytest.raises(ValueError, match="igs_id"):
+        inventory(snapshot)
