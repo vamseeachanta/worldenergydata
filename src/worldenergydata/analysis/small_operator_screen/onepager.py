@@ -31,6 +31,7 @@ from statistics import median
 
 from .ogor_input import OGOR_SOURCE, read_ogor_csv, screen_data_from_ogor
 from .screen import run_screen
+from .validation import unique_object
 
 GAP = "not captured"
 OGOR_URL = "https://www.data.bsee.gov/Main/OGOR-A.aspx"
@@ -835,10 +836,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--pdf", action="store_true", help="also print a one-page PDF")
     args = parser.parse_args(argv)
-    payload = json.loads(args.input.read_bytes())
+    payload = json.loads(args.input.read_bytes(), object_pairs_hook=unique_object)
     data = dict(payload.get("data", {}))
     data.update(
-        screen_data_from_ogor(read_ogor_csv(args.ogor_csv), payload["config"]["as_of"])
+        screen_data_from_ogor(
+            read_ogor_csv(args.ogor_csv),
+            payload["config"]["as_of"],
+            well_first_production_dates=data.get("well_first_production_dates"),
+        )
     )
     result = run_screen(data, payload["config"])
     digest = hashlib.sha256()

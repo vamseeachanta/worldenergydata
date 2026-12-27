@@ -27,6 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from worldenergydata.analysis.small_operator_screen.ogor_input import (
@@ -37,6 +38,15 @@ from worldenergydata.analysis.small_operator_screen.report import top_rows_markd
 from worldenergydata.analysis.small_operator_screen.screen import run_screen
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ogor_small_sample.csv"
+
+
+# Independent synthetic well records, separate from the OGOR-A extract.
+WELL_DATES = {
+    "608000000001": "20210301",
+    "608000000002": "20200615",
+    "608000000003": "20230101",
+    "608000000004": "20200101",
+}
 
 
 def config():
@@ -75,7 +85,9 @@ def config():
 
 @pytest.fixture
 def data():
-    return screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    return screen_data_from_ogor(
+        read_ogor_csv(FIXTURE), "2024-03", well_first_production_dates=WELL_DATES
+    )
 
 
 def test_wells_are_attributed_by_api_with_completions_summed(data):
@@ -171,7 +183,11 @@ def test_rejects_duplicate_completion_month(tmp_path):
 
 def test_command_line_builds_inputs_from_ogor(tmp_path):
     policy = tmp_path / "policy.json"
-    policy.write_text(json.dumps({"config": config()}))
+    policy.write_text(
+        json.dumps(
+            {"config": config(), "data": {"well_first_production_dates": WELL_DATES}}
+        )
+    )
     output, report = tmp_path / "out.json", tmp_path / "top.md"
     completed = subprocess.run(
         [
@@ -194,3 +210,95 @@ def test_command_line_builds_inputs_from_ogor(tmp_path):
     assert completed.returncode == 2  # no validation cases supplied
     assert json.loads(output.read_text())["wells"][0]["well_key"] == "608000000001"
     assert "608000000004" in report.read_text()
+
+
+@pytest.mark.parametrize("reported", ["19900101", "20241201"])
+def test_ogor_date_alone_cannot_establish_well_vintage(reported):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.API_WELL_NUMBER == "608000000001", "FIRST_PROD_DATE"] = reported
+    data = screen_data_from_ogor(frame, "2024-03")
+    assert data["wells"][0]["first_production_year"] is None
+    data["validation_cases"] = [
+        {"well_key": "608000000001", "known_good": True, "source": "synthetic"},
+        {"well_key": "608000000002", "known_good": False, "source": "synthetic"},
+    ]
+    result = run_screen(data, config())
+    assert result["coverage"]["peer_pool_wells"] == 0
+    assert result["validation"]["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("reported", ["20240231", "202402", "2024bad!"])
+def test_invalid_first_production_date_is_rejected(reported):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[0, "FIRST_PROD_DATE"] = reported
+    with pytest.raises(ValueError, match="FIRST_PROD_DATE"):
+        screen_data_from_ogor(frame, "2024-03")
+
+
+@pytest.mark.parametrize("api", ["", pd.NA])
+def test_unattributed_completion_cannot_disappear(api):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.MON_O_PROD_VOL == "000000062", "API_WELL_NUMBER"] = api
+    with pytest.raises(ValueError, match="API_WELL_NUMBER"):
+        screen_data_from_ogor(frame, "2024-03")
+
+
+def test_missing_fields_do_not_create_peers():
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.BOEM_FIELD == "XX001", "BOEM_FIELD"] = pd.NA
+    data = screen_data_from_ogor(frame, "2024-03")
+    assert all(well["field_key"] is None for well in data["wells"][:3])
+    for well in data["wells"]:
+        well["first_production_year"] = 2021
+    assert run_screen(data, config())["coverage"]["peer_pool_wells"] == 1
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_conflicting_latest_operators_are_rejected_in_either_order(reverse):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.MON_O_PROD_VOL == "000000062", "OPERATOR_NUM"] = "00002"
+    with pytest.raises(ValueError, match="conflicting operators"):
+        screen_data_from_ogor(frame.iloc[::-1] if reverse else frame, "2024-03")
+
+
+@pytest.mark.parametrize("operator", ["00000", "0000X", "100000", pd.NA])
+def test_invalid_operator_cannot_enter_registry(operator):
+    frame = read_ogor_csv(FIXTURE)
+    frame["OPERATOR_NUM"] = operator
+    with pytest.raises(ValueError, match="OPERATOR_NUM"):
+        screen_data_from_ogor(frame, "2024-03")
+
+
+@pytest.mark.parametrize("month", ["202400", "202413"])
+def test_impossible_month_cannot_hide_a_completion(month):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.MON_O_PROD_VOL == "000000062", "PRODUCTION_DATE"] = month
+    with pytest.raises(ValueError, match="month"):
+        screen_data_from_ogor(frame, "2024-03")
+
+
+@pytest.mark.parametrize("cutoff", ["2024-3", "2024-13", "202403"])
+def test_invalid_cutoff_cannot_admit_future_production(cutoff):
+    with pytest.raises(ValueError, match="month"):
+        screen_data_from_ogor(read_ogor_csv(FIXTURE), cutoff)
+
+
+@pytest.mark.parametrize(
+    "verified, expected", [("20210301", 2021), ("20240229", 2024), ("20241201", None)]
+)
+def test_well_vintage_uses_verified_date_through_cutoff(verified, expected):
+    frame = read_ogor_csv(FIXTURE)
+    frame["FIRST_PROD_DATE"] = "19900101"
+    data = screen_data_from_ogor(
+        frame, "2024-03", well_first_production_dates={"608000000001": verified}
+    )
+    assert data["wells"][0]["first_production_year"] == expected
+
+
+def test_earlier_operator_conflict_does_not_override_latest_month():
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[0, "OPERATOR_NUM"] = "00003"
+    for rows in (frame, frame.iloc[::-1]):
+        assert (
+            screen_data_from_ogor(rows, "2024-03")["wells"][0]["operator_no"] == "00001"
+        )

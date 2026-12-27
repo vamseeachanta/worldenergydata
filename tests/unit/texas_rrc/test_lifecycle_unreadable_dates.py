@@ -61,6 +61,10 @@ def _three_wells(column, bad):
         "nan",
         "now",
         "today",
+        "12:34",
+        "1:23:45.678 PM",
+        "2020-03-09 12:00 CDT",
+        "2020-03-09T12:00EST",
         "2020-01-11\x00",
         "2020-01-11T00:00+05:00",
         pd.Timestamp("2020-01-11", tz="UTC"),
@@ -97,6 +101,7 @@ def test_missing_date_stays_missing(missing):
     [
         "2020-02-29",
         "20200229",
+        "2020-02-29 12:00 AM",
         dt.date(2020, 2, 29),
         dt.datetime(2020, 2, 29),
         pd.Timestamp("2020-02-29"),

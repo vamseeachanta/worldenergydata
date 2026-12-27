@@ -13,7 +13,9 @@ section "BSEE OGOR-A input".
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -25,6 +27,8 @@ from worldenergydata.bsee.data.production_duplicates import (
 from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
     OGOR_COLUMN_NAMES,
 )
+
+from .screen import _month as month_index
 
 OGOR_SOURCE = "BSEE OGOR-A monthly production by completion (public)"
 
@@ -54,7 +58,7 @@ def read_ogor_csv(paths: list[Path] | Path) -> pd.DataFrame:
 
 
 def _clean(value: object) -> str:
-    if value is None or (isinstance(value, float) and math.isnan(value)):
+    if pd.isna(value):
         return ""
     return str(value).replace('"', "").strip()
 
@@ -71,9 +75,23 @@ def _volume(value: object) -> float | None:
 
 def _month(value: object) -> str:
     text = _clean(value)
-    if len(text) != 6 or not text.isdigit():
+    if not re.fullmatch(r"[0-9]{6}", text):
         raise ValueError(f"OGOR production date must be YYYYMM: {text!r}")
     return f"{text[:4]}-{text[4:]}"
+
+
+def _first_production(value: object) -> date | None:
+    text = _clean(value)
+    if not text:
+        return None
+    try:
+        if not re.fullmatch(r"[0-9]{8}", text):
+            raise ValueError
+        return date(int(text[:4]), int(text[4:6]), int(text[6:]))
+    except ValueError as exc:
+        raise ValueError(
+            f"invalid FIRST_PROD_DATE (expected YYYYMMDD): {text!r}"
+        ) from exc
 
 
 def screen_data_from_ogor(
@@ -81,6 +99,8 @@ def screen_data_from_ogor(
     as_of: str,
     products: tuple[str, ...] = ("O",),
     source: str = OGOR_SOURCE,
+    *,
+    well_first_production_dates: dict[str, str] | None = None,
 ) -> dict:
     """Return ``{"registry", "wells"}`` for :func:`run_screen` from OGOR-A rows.
 
@@ -88,12 +108,12 @@ def screen_data_from_ogor(
     * Wells are kept when any row at or before ``as_of`` carries a product code
       in ``products``; that well's other rows (e.g. shut-in zeros) are kept so
       idle months stay observable.
-    * Operator of record is the one on the well's latest row at or before
+    * Operator of record is the single operator in the latest month through
       ``as_of``. Registry counts are wells in the supplied extract, not a
       company's full portfolio.
-    * ``first_production_year`` is the earliest ``FIRST_PROD_DATE`` across the
-      well's completions; a blank or post-cutoff date leaves it missing, which
-      the screen reports under ``excluded``.
+    * Well vintage requires an independently verified YYYYMMDD by API in
+      well_first_production_dates. The extract alone cannot establish it.
+      Missing and post-cutoff dates leave the well out of the peer pool.
     * OGOR-A carries no depth, so ``depth_ft`` is absent.
     """
     missing = set(OGOR_COLUMN_NAMES) - set(frame.columns)
@@ -105,45 +125,52 @@ def screen_data_from_ogor(
     frame = check_production_duplicates(
         frame, OGOR_RECORD_KEY, source="OGOR-A screen input"
     )
-    cutoff = as_of.replace("-", "")
+    cutoff = month_index(as_of)
+    well_dates = (
+        {} if well_first_production_dates is None else well_first_production_dates
+    )
+    if not isinstance(well_dates, dict):
+        raise ValueError("well_first_production_dates must map API numbers to dates")
     volumes: dict[str, dict[str, float | None]] = defaultdict(dict)
-    latest: dict[str, tuple[str, str, str]] = {}
+    latest: dict[str, tuple[str, dict[str, str]]] = {}
     fields: dict[str, set[str]] = defaultdict(set)
-    first_dates: dict[str, list[str]] = defaultdict(list)
     product_wells: set[str] = set()
     for row in frame.itertuples(index=False):
         record = row._asdict()
         api = _clean(record["API_WELL_NUMBER"])
         month = _month(record["PRODUCTION_DATE"])
-        if not api or month.replace("-", "") > cutoff:
+        if month_index(month) > cutoff:
             continue
+        if not api:
+            raise ValueError("OGOR production requires API_WELL_NUMBER")
+        # Validate the reported date without assigning it to the well.
+        _first_production(record["FIRST_PROD_DATE"])
         oil = _volume(record["MON_O_PROD_VOL"])
         previous = volumes[api].get(month, 0.0)
         volumes[api][month] = (
             None if oil is None or previous is None else previous + oil
         )
         operator = _clean(record["OPERATOR_NUM"])
-        if api not in latest or month >= latest[api][0]:
-            latest[api] = (month, operator, _clean(record["SORT_NAME"]))
-        if _clean(record["BOEM_FIELD"]):
-            fields[api].add(_clean(record["BOEM_FIELD"]))
-        if _clean(record["FIRST_PROD_DATE"]):
-            first_dates[api].append(_clean(record["FIRST_PROD_DATE"]))
+        if api not in latest or month > latest[api][0]:
+            latest[api] = (month, {})
+        if month == latest[api][0]:
+            latest[api][1][operator] = _clean(record["SORT_NAME"])
+        field = _clean(record["BOEM_FIELD"])
+        if field:
+            fields[api].add(field)
         if _clean(record["PRODUCT_CODE"]) in products:
             product_wells.add(api)
 
     wells, registry = [], {}
     for api in sorted(product_wells):
-        _, operator, name = latest[api]
-        if not operator:
-            raise ValueError(f"well {api} has no operator of record")
-        year = (
-            min(int(text[:4]) for text in first_dates[api])
-            if first_dates[api]
-            else None
-        )
-        if year is not None and year > int(as_of[:4]):
-            year = None
+        month, operators = latest[api]
+        if len(operators) != 1:
+            raise ValueError(f"well {api} has conflicting operators in {month}")
+        operator, name = next(iter(operators.items()))
+        if not re.fullmatch(r"[0-9]{5}", operator) or operator == "00000":
+            raise ValueError(f"well {api} has invalid OPERATOR_NUM: {operator!r}")
+        first = _first_production(well_dates.get(api))
+        year = first.year if first and first.isoformat()[:7] <= as_of else None
         # A well reported under two field codes has no single peer group.
         field = f"BSEE:{next(iter(fields[api]))}" if len(fields[api]) == 1 else None
         wells.append(

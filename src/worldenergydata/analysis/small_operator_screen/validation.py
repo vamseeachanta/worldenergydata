@@ -8,6 +8,16 @@ No literature-derived performance limit is assumed: both limits are inputs.
 from __future__ import annotations
 
 
+def unique_object(pairs: list[tuple[str, object]]) -> dict:
+    """Reject duplicate evidence or policy keys before JSON loses them."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def validate_cases(rows: list[dict], cases: list[dict], policy: dict) -> dict:
     """Missing cases, citations, scored wells or controls cannot pass the gate.
 

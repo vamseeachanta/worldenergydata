@@ -108,12 +108,12 @@ operator, 00276, reported as EXXON MOBIL CORPORATION. Cutoff 2026-06,
 | Item | Value |
 | --- | --- |
 | Oil wells in extract | 5 |
-| Wells screened / excluded | 5 / 0 |
+| Wells screened / excluded | 0 / 5 (no verified well dates supplied) |
 | Wells at or over a threshold | 0 |
 | BOEM fields | BSEE:WR627 (5 wells) |
 | Oil rate at 2026-06 | 22,121.2 bopd from 5 reporting wells, 5 above zero |
 | Oil, 2025-07 to 2026-06 | 8,141,731 bbl |
-| Operator rank in screen | 1 of 1 (score 1.00, field HHI 1.00) |
+| Operator rank in screen | 1 of 1 (score not captured, field HHI not captured) |
 | Validation gate | NOT_EVALUATED |
 
 There is no other operator in WR627 in this extract, so every peer median in
@@ -125,7 +125,8 @@ shows the layout and the inputs; it is not a small-operator result.
 
 `tests/unit/analysis/test_operator_onepager.py` uses the synthetic OGOR-A
 sample `tests/unit/analysis/fixtures/ogor_small_sample.csv` (fictional
-operators) and the policy of the OGOR screen tests, cutoff 2024-03. Hand values
+operators) and the synthetic well dates and policy of the OGOR screen tests,
+cutoff 2024-03. Hand values
 for operator 00002 are in the module docstring, for example 23.2 bopd at the
 cutoff (2 × 310 bbl / 31 d + 100 bbl / 31 d) and 2,230 bbl over January to
 March 2024. The rendered Markdown and HTML for that operator are compared with

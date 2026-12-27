@@ -27,11 +27,15 @@ EXAMPLE = (
 def _policy(tmp_path):
     sys.path.insert(0, str(Path(__file__).parent))
     try:
-        from test_small_operator_screen_ogor import config
+        from test_small_operator_screen_ogor import WELL_DATES, config
     finally:
         sys.path.pop(0)
     policy = tmp_path / "policy.json"
-    policy.write_text(json.dumps({"config": config()}))
+    policy.write_text(
+        json.dumps(
+            {"config": config(), "data": {"well_first_production_dates": WELL_DATES}}
+        )
+    )
     return policy
 
 
@@ -146,4 +150,21 @@ def test_unreadable_ogor_input_fails_before_parsing(tmp_path, monkeypatch, kind)
             output,
         )
     assert (error.value.reason, error.value.identity) == ("unreadable", "ogor-csv:1")
+    assert not output.exists()
+
+
+def test_contradictory_validation_keys_cannot_publish_a_pass(tmp_path, monkeypatch):
+    source, output = tmp_path / "input.json", tmp_path / "out.json"
+    payload = json.loads(EXAMPLE.read_bytes())
+    payload["data"]["validation_cases"] = [
+        {"well_key": "a", "known_good": True, "source": "synthetic"},
+        {"well_key": "b", "known_good": False, "source": "synthetic"},
+    ]
+    source.write_text(
+        json.dumps(payload).replace(
+            '"known_good": false', '"known_good": true, "known_good": false'
+        )
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key.*known_good"):
+        _run(monkeypatch, "--input", source, "--output", output)
     assert not output.exists()

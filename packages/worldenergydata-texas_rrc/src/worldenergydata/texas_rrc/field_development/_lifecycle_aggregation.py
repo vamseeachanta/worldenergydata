@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
+import warnings
 from collections.abc import Sequence
 
 import numpy as np
@@ -129,7 +131,7 @@ def _lifecycle_dates(values: pd.Series, column: str) -> pd.Series:
     does not decide the rest. ``None``, NaN, ``pd.NA``, ``NaT`` and blank
     text are missing (NaT). Anything else raises ``ValueError`` naming the
     column, the count and examples: impossible or malformed text (also text
-    with no digit, such as ``nan`` or ``now``, or with a control character),
+    with only a time, no digit or a control character),
     booleans, numbers (an int is not a calendar date), timedelta, complex and
     masked entries, a time zone, and dates outside 1677-09-22 to 2262-04-11.
     Coercing them to NaT dropped the well from the completion dates and the
@@ -182,9 +184,15 @@ def _one_stamp(value: object) -> pd.Timestamp | None:
     text = value.strip()
     if not text.isprintable() or not any(c.isdigit() for c in text):
         return None
+    # pandas anchors a bare clock reading to the day the code runs.
+    if re.fullmatch(r"\d{1,2}:[\d:., ]+(?:[ap]\.?m?\.?)?", text, re.IGNORECASE):
+        return None
     try:
-        stamp = pd.Timestamp(text)
-    except (ValueError, OverflowError):
+        # pandas 2.x can drop an unknown timezone before the tzinfo check.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", ".*un-recognized timezone", FutureWarning)
+            stamp = pd.Timestamp(text)
+    except (ValueError, OverflowError, FutureWarning):
         return None
     return None if pd.isna(stamp) else stamp
 
