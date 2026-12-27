@@ -1,0 +1,9 @@
+# Review limits from the retained WTI series through November 2026.
+# Reassess the contract when the mirror publishes another month or a new extreme.
+source: https://raw.githubusercontent.com/datasets/oil-prices/main/data/wti-monthly.csv
+allowed_host: raw.githubusercontent.com
+columns: [Date, Price]
+key_columns: [Date]
+units: {Price: USD/bbl}
+expected_rows: 491
+ranges: {Price: [11.35, 133.88]}
