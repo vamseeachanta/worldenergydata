@@ -44,8 +44,10 @@ def classify_hpht(reservoir: dict | None) -> dict | None:
         return None
     # A negative pressure or rating reversed the exceedance; NaN hid it.
     for name, value in (("pressure_psi", pressure), ("equip_rating_psi", equip)):
-        if value is not None and not (math.isfinite(value) and value >= 0):
-            raise ValueError(f"{name} must be finite and nonnegative, got {value}")
+        if isinstance(value, bool) or (
+            value is not None and not (math.isfinite(value) and value >= 0)
+        ):
+            raise ValueError(f"{name} must be a finite nonnegative number, got {value}")
 
     basis = reservoir.get("pressure_basis") or "reservoir"
     exceedance = None
@@ -53,13 +55,15 @@ def classify_hpht(reservoir: dict | None) -> dict | None:
     # Exceedance is only a reservoir-vs-equipment statement when BOTH values are
     # present AND the pressure is a reservoir pore pressure (not a system rating).
     if pressure is not None and equip and basis == "reservoir":
-        exceedance = round((pressure - equip) / equip * 100)
-        if exceedance > 0:
+        if pressure > equip:
             severity = OVER_RATING
-        elif exceedance == 0:
+        elif pressure == equip:
             severity = AT_RATING
         else:
             severity = WITHIN
+        exceedance = (pressure - equip) / equip * 100
+        if exceedance.is_integer():
+            exceedance = int(exceedance)  # Preserve whole percentages in poster JSON.
 
     label = _label(hpht_class, pressure, equip, exceedance, severity, basis)
     return {
@@ -82,7 +86,7 @@ def _label(hpht_class, pressure, equip, exceedance, severity, basis) -> str:
     cls = hpht_class or "HPHT"
     if severity in (OVER_RATING, AT_RATING, WITHIN):
         sign = "+" if exceedance > 0 else ""
-        return f"{cls} · {_k(pressure)} vs {_k(equip)} psi ({sign}{exceedance}%)"
+        return f"{cls} · {_k(pressure)} vs {_k(equip)} psi ({sign}{exceedance:g}%)"
     if basis == "subsea_system" and pressure is not None:
         rating = f" / {_k(equip)}-psi trees" if equip else ""
         return f"{cls} · subsea system {_k(pressure)}{rating}"

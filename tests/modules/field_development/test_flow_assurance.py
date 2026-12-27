@@ -163,7 +163,7 @@ def test_erosion_high_for_high_rate_small_bore():
     c = FieldConcept(
         name="Erosive",
         flowline_liquid_rate_bpd=400000.0,  # very high
-        flowline_diameter_in=6.0,  # small bore
+        flowline_internal_diameter_in=6.0,  # small bore
         fluid_type=FluidType.OIL,
         gor_scf_stb=0.0,
         sour=True,
@@ -177,7 +177,7 @@ def test_erosion_low_for_modest_rate_large_bore():
     c = FieldConcept(
         name="Gentle",
         flowline_liquid_rate_bpd=20000.0,
-        flowline_diameter_in=16.0,
+        flowline_internal_diameter_in=16.0,
         fluid_type=FluidType.OIL,
         gor_scf_stb=0.0,
     )
@@ -246,7 +246,7 @@ def test_threshold_override_changes_outcome():
         fluid_type=FluidType.OIL,
         gor_scf_stb=0.0,
         flowline_liquid_rate_bpd=60000.0,
-        flowline_diameter_in=10.0,
+        flowline_internal_diameter_in=10.0,
     )
     strict = FlowAssuranceThresholds(erosional_velocity_fts=1.0)  # trip easily
     lax = FlowAssuranceThresholds(erosional_velocity_fts=1000.0)  # never trips
@@ -262,3 +262,69 @@ def test_severity_rank_ordering():
         < RiskSeverity.HIGH.rank
         < RiskSeverity.CRITICAL.rank
     )
+
+
+def test_erosion_requires_internal_diameter():
+    line = FieldConcept(
+        name="Synthetic",
+        fluid_type=FluidType.OIL,
+        gor_scf_stb=0,
+        flowline_liquid_rate_bpd=24500,
+        flowline_diameter_in=6,
+    )
+    assert screen_erosion_risk(line, TH).severity == RiskSeverity.NOT_EVALUATED
+    line.flowline_internal_diameter_in = 6.625 - 2 * 0.432
+    risk = screen_erosion_risk(line, TH)
+    assert risk.metrics["velocity_fts"] == 8.8
+    assert risk.severity == RiskSeverity.MEDIUM
+
+
+def test_hazards_use_selected_tieback_including_zero():
+    line = FieldConcept(
+        name="Synthetic",
+        concept_type="subsea_tieback",
+        fluid_type=FluidType.OIL,
+        gor_scf_stb=3000,
+        water_depth_m=1000,
+        wax_appearance_temp_c=20,
+        plateau_rate_boed=8000,
+        tieback_distance_km=40,
+        distance_to_host_km=5,
+    )
+    result = assess_flow_assurance(line)
+    for risk in (result.hydrate, result.wax, result.slugging):
+        assert risk.severity == RiskSeverity.CRITICAL
+        assert any("40 km" in driver for driver in risk.drivers)
+    line.tieback_distance_km = 0
+    line.distance_to_host_km = 40
+    result = assess_flow_assurance(line)
+    for risk in (result.hydrate, result.wax, result.slugging):
+        assert risk.severity == RiskSeverity.HIGH
+
+
+def test_nan_wax_temperature_prevents_overall_low():
+    line = FieldConcept(
+        name="Synthetic",
+        fluid_type=FluidType.OIL,
+        gor_scf_stb=0,
+        water_depth_m=1000,
+        wax_appearance_temp_c=float("nan"),
+        flowline_liquid_rate_bpd=10000,
+        flowline_internal_diameter_in=6,
+    )
+    result = assess_flow_assurance(line)
+    assert result.wax.severity == RiskSeverity.NOT_EVALUATED
+    assert result.overall_severity == RiskSeverity.NOT_EVALUATED
+    assert result.incomplete
+    assert result.not_evaluated_hazards == ["wax"]
+
+
+def test_nonfinite_gor_matches_unknown_for_gas_hazards():
+    for fluid in (FluidType.OIL, FluidType.GAS):
+        line = FieldConcept(name="Synthetic", fluid_type=fluid, water_depth_m=1000)
+        expected = assess_flow_assurance(line)
+        for value in (float("nan"), float("inf")):
+            line.gor_scf_stb = value
+            result = assess_flow_assurance(line)
+            assert result.hydrate == expected.hydrate
+            assert result.slugging == expected.slugging

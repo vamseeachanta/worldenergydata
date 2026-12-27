@@ -117,17 +117,10 @@ def _host_node(c: FieldConcept) -> Node:
     return Node("host", NodeType.HOST, label, symbol)
 
 
-def _tree_count(c: FieldConcept) -> int:
-    """How many tree/wellhead nodes to draw (≥1 once we know there are wells)."""
-    if c.num_wells is not None and c.num_wells > 0:
-        return c.num_wells
-    return 1
-
-
 def concept_to_graph(c: FieldConcept) -> GraphSpec:
     """Map a :class:`FieldConcept` to a :class:`GraphSpec` (deterministic).
 
-    Wet-tree fields route trees → manifold(s) → host with control umbilicals;
+    Wet trees connect directly or via manifolds to the host with umbilicals;
     dry-tree fields attach wellheads directly to the host. Ids are stable
     (``tree-1``, ``mf-1`` …) so the same concept always yields the same spec.
 
@@ -141,13 +134,11 @@ def concept_to_graph(c: FieldConcept) -> GraphSpec:
     host = _host_node(c)
     g.nodes.append(host)
 
-    n_trees = _tree_count(c)
-    wet = _uses_wet_trees(c)
-
-    if wet:
-        _build_subsea(g, c, host, n_trees)
+    wells = c.num_wells if c.num_wells is not None else 1
+    if _uses_wet_trees(c):
+        _build_subsea(g, c, host, c.num_trees if c.num_trees is not None else wells)
     else:
-        _build_dry_tree(g, c, host, n_trees)
+        _build_dry_tree(g, c, host, wells)
 
     # Export sink (skip for subsea-to-shore: the terminal *is* the export point).
     if c.concept_type != ConceptType.SUBSEA_TO_SHORE:
@@ -158,34 +149,34 @@ def concept_to_graph(c: FieldConcept) -> GraphSpec:
 
 
 def _build_subsea(g: GraphSpec, c: FieldConcept, host: Node, n_trees: int) -> None:
-    """Wet-tree topology: trees → manifold(s) → host (+ control umbilicals)."""
-    n_manifolds = c.num_manifolds if c.num_manifolds and c.num_manifolds > 0 else 1
+    """Route wet trees via the specified manifolds or directly to the host."""
+    n_manifolds = c.num_manifolds if c.num_manifolds is not None else 1
     manifolds = [
         Node(f"mf-{i + 1}", NodeType.MANIFOLD, f"Manifold {i + 1}", "manifold")
         for i in range(n_manifolds)
     ]
     g.nodes.extend(manifolds)
 
-    # Manifold -> host: production flowline + control umbilical (host -> manifold).
-    pigging = c.topology == Topology.PIGGING_LOOP
-    for mf in manifolds:
-        g.edges.append(
-            Edge(
-                mf.id,
-                host.id,
-                EdgeKind.PRODUCTION,
-                "flowline loop" if pigging else "flowline",
-            )
-        )
+    # A daisy chain has one production outlet. Controls stay host-fed.
+    label = "flowline loop" if c.topology == Topology.PIGGING_LOOP else "flowline"
+    for i, mf in enumerate(manifolds):
+        downstream = host
+        if c.topology == Topology.DAISY_CHAIN and i + 1 < n_manifolds:
+            downstream = manifolds[i + 1]
+        g.edges.append(Edge(mf.id, downstream.id, EdgeKind.PRODUCTION, label))
         g.edges.append(Edge(host.id, mf.id, EdgeKind.CONTROL, "umbilical"))
 
     # Trees distributed round-robin across manifolds.
     for t in range(n_trees):
         tree = Node(f"tree-{t + 1}", NodeType.TREE, f"XT {t + 1}", "subsea_tree")
         g.nodes.append(tree)
-        mf = manifolds[t % n_manifolds]
-        g.edges.append(Edge(tree.id, mf.id, EdgeKind.PRODUCTION, "jumper"))
-        g.edges.append(Edge(mf.id, tree.id, EdgeKind.CONTROL, "control"))
+        if manifolds:
+            mf = manifolds[t % n_manifolds]
+            g.edges.append(Edge(tree.id, mf.id, EdgeKind.PRODUCTION, "jumper"))
+            g.edges.append(Edge(mf.id, tree.id, EdgeKind.CONTROL, "control"))
+        else:
+            g.edges.append(Edge(tree.id, host.id, EdgeKind.PRODUCTION, label))
+            g.edges.append(Edge(host.id, tree.id, EdgeKind.CONTROL, "umbilical"))
 
 
 def _build_dry_tree(g: GraphSpec, c: FieldConcept, host: Node, n_trees: int) -> None:

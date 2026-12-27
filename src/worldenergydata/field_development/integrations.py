@@ -181,6 +181,8 @@ def _rough_npv(concept, capex_mm, discount_rate, mgr, sysname) -> float:
         value = getattr(concept, key)
         if value is None or not math.isfinite(value) or value <= 0:
             raise ValueError(f"NPV needs finite positive {key}")
+    if concept.num_wells == 0:
+        raise ValueError("NPV requires positive num_wells for positive production")
     if not float(concept.field_life_years).is_integer():
         raise ValueError(
             "NPV requires whole field_life_years; fractional years not evaluated"

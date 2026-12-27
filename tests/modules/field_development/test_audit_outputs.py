@@ -27,7 +27,7 @@ def liquid_concept(**changes):
         fluid_type=FluidType.OIL,
         gor_scf_stb=0,
         flowline_liquid_rate_bpd=20000,
-        flowline_diameter_in=8,
+        flowline_internal_diameter_in=8,
     )
     return FieldConcept(**(values | changes))
 
@@ -142,3 +142,8 @@ def test_layout_svg_is_parsed_and_contains_geometry():
     root = ET.fromstring(render_layout(FieldConcept(name="Synthetic")))
     assert root.tag == "{http://www.w3.org/2000/svg}svg"
     assert len(list(root)) > 2
+
+
+def test_boolean_gradient_rejected():
+    with pytest.raises(ValueError, match="seabed_temp_gradient_c_per_m"):
+        FlowAssuranceThresholds(seabed_temp_gradient_c_per_m=False)

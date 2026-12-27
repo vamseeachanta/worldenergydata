@@ -69,3 +69,12 @@ def test_unknown_text_returns_none():
     assert classify_tree_type("Gravity-based concrete island") == (None, "")
     assert classify_tree_type("") == (None, "")
     assert classify_tree_type(None) == (None, "")
+
+
+def test_explicit_tree_type_overrides_hull_default():
+    assert classify_tree_type("wet-tree DVA spar") == ("wet", "Spar")
+    assert classify_tree_type("dry trees on semisub") == ("dry", "Semisub FPU")
+
+
+def test_spare_capacity_is_not_a_spar():
+    assert classify_tree_type("FPSO with spare capacity") == ("wet", "FPSO")

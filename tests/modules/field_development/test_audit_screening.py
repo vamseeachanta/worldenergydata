@@ -89,7 +89,7 @@ def test_complete_assessment_has_no_unevaluated_hazards():
             water_depth_m=1000,
             wax_appearance_temp_c=0,
             flowline_liquid_rate_bpd=20000,
-            flowline_diameter_in=8,
+            flowline_internal_diameter_in=8,
         )
     )
     assert result.overall_severity.value == "low"

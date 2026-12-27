@@ -13,6 +13,7 @@ from worldenergydata.field_development import (
     concept_to_graph,
 )
 from worldenergydata.field_development.enums import Topology
+from worldenergydata.field_development.layout import compute_positions
 
 
 def _nodes_of(g, ntype):
@@ -179,3 +180,49 @@ def test_to_dict_serializes_enums_to_strings():
     assert all(isinstance(n["type"], str) for n in d["nodes"])
     assert all(isinstance(e["kind"], str) for e in d["edges"])
     assert d["field_name"] == "X"
+
+
+def test_explicit_wet_tree_inventory_including_zero():
+    for trees, wells, expected in [(6, None, 6), (0, 0, 0), (None, 0, 0), (2, 4, 2)]:
+        c = FieldConcept(
+            name="Synthetic",
+            concept_type=ConceptType.FPSO,
+            num_trees=trees,
+            num_wells=wells,
+        )
+        assert len(_nodes_of(concept_to_graph(c), NodeType.TREE)) == expected
+
+
+def test_satellite_without_manifolds_connects_directly():
+    c = FieldConcept(
+        name="Synthetic",
+        concept_type=ConceptType.FPSO,
+        topology=Topology.SATELLITE,
+        num_wells=2,
+        num_manifolds=0,
+    )
+    g = concept_to_graph(c)
+    assert not _nodes_of(g, NodeType.MANIFOLD)
+    assert [
+        (e.source, e.target, e.label) for e in g.edges if e.kind == EdgeKind.PRODUCTION
+    ] == [
+        ("tree-1", "host", "flowline"),
+        ("tree-2", "host", "flowline"),
+    ]
+    assert set(compute_positions(c)) == g.node_ids()
+
+
+def test_daisy_chain_routes_manifolds_in_series():
+    c = FieldConcept(
+        name="Synthetic",
+        concept_type=ConceptType.FPSO,
+        topology=Topology.DAISY_CHAIN,
+        num_wells=4,
+        num_manifolds=2,
+    )
+    g = concept_to_graph(c)
+    assert [
+        (e.source, e.target)
+        for e in g.edges
+        if e.kind == EdgeKind.PRODUCTION and e.source.startswith("mf-")
+    ] == [("mf-1", "mf-2"), ("mf-2", "host")]

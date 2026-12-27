@@ -160,3 +160,10 @@ def test_zero_capex_component_blocks_economics(fdas, monkeypatch, key):
     result = estimate_economics(full_concept())
     assert result.capex_mm is None and result.npv_mm is None
     assert key in result.note
+
+
+def test_positive_plateau_with_zero_wells_has_no_npv(fdas):
+    result = estimate_economics(full_concept(num_wells=0))
+    assert result.capex_mm == 300.0
+    assert result.npv_mm is None
+    assert "num_wells" in result.note

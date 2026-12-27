@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development.decommission_risk import (
     classify_decommissioning,
 )
@@ -87,3 +89,21 @@ def test_decommissioning_modeled_vs_low_confidence():
 def test_decommissioning_no_match_or_no_name():
     assert classify_decommissioning("Anchor Semisub", DECOM_ROWS) is None
     assert classify_decommissioning(None, DECOM_ROWS) is None
+
+
+@pytest.mark.parametrize(
+    "pressure, severity, pct", [(20080, "over-rating", 0.4), (19920, "within", -0.4)]
+)
+def test_hpht_subpercent_difference(pressure, severity, pct):
+    badge = classify_hpht({"pressure_psi": pressure, "equip_rating_psi": 20000})
+    assert badge["severity"] == severity
+    assert badge["exceedance_pct"] == pytest.approx(pct)
+    assert f"{pct:+g}%" in badge["label"]
+
+
+@pytest.mark.parametrize("key", ["pressure_psi", "equip_rating_psi"])
+def test_hpht_rejects_boolean_pressure(key):
+    values = {"pressure_psi": 20000, "equip_rating_psi": 20000}
+    values[key] = False
+    with pytest.raises(ValueError, match=key):
+        classify_hpht(values)

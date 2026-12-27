@@ -154,6 +154,14 @@ class FieldConcept(BaseModel):
     tieback_distance_km: Optional[float] = None
     topology: Optional[Topology] = None
     flowline_diameter_in: Optional[float] = None
+    flowline_internal_diameter_in: Optional[float] = Field(
+        None,
+        gt=0,
+        strict=True,
+        allow_inf_nan=False,
+        exclude_if=lambda value: value is None,
+        description="Actual flowline internal diameter in inches for liquid velocity.",
+    )
     flowline_material: Optional[FlowlineMaterial] = None
     riser_type: Optional[RiserType] = None
 
@@ -173,6 +181,13 @@ class FieldConcept(BaseModel):
 
     # --- Provenance ---
     data_source: Optional[str] = None
+
+    @property
+    def flowline_length_km(self) -> Optional[float]:
+        """Use the selected tieback length before the nearest-host distance."""
+        if self.tieback_distance_km is not None:
+            return self.tieback_distance_km
+        return self.distance_to_host_km
 
     # ------------------------------------------------------------------ #
     # Per-field validators (raise at construction)
