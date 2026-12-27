@@ -79,13 +79,20 @@ def build_landman(
                 f"nonnegative, got {depth}"
             )
     wi = field_facts.get("working_interest") or []
-    for partner in wi:
-        share = partner.get("wi")
-        # A negative or missing share passed into the partner split.
-        if share is not None and not (math.isfinite(share) and share >= 0):
+    shares = [partner["wi"] for partner in wi if partner.get("wi") is not None]
+    for share in shares:
+        if (
+            isinstance(share, bool)
+            or not isinstance(share, (int, float))
+            or not math.isfinite(share)
+            or not 0 <= share <= 100
+        ):
             raise ValueError(
-                f"working interest must be finite and nonnegative, got {share}"
+                f"working interest must be a percentage in [0, 100], got {share}"
             )
+    # Allow one hundredth of a percentage point for rounded partner splits.
+    if math.fsum(shares) > 100.01:
+        raise ValueError("total working interest exceeds 100%")
     return {
         "leases": rows,
         "n_leases": len(rows),

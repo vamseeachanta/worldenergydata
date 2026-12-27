@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from worldenergydata.field_development import (
     LayoutSolution,
     Well,
@@ -39,15 +41,10 @@ def test_two_manifolds_separate_two_clusters():
     assert len(a_mf) == 1 and len(b_mf) == 1 and a_mf != b_mf
 
 
-def test_manifold_sits_at_cluster_centroid():
+def test_manifold_accounts_for_flowline_to_free_host():
     sol = optimize_layout(_two_clusters(), n_manifolds=2)
-    # Cluster A centroid is (1/3, 1/3); one manifold should be there.
-    positions = list(sol.manifolds.values())
-    assert any(
-        math.isclose(p[0], 1 / 3, abs_tol=1e-6)
-        and math.isclose(p[1], 1 / 3, abs_tol=1e-6)
-        for p in positions
-    )
+    # For cluster A the four connections intersect at (0.5, 0.5).
+    assert sol.manifolds[sol.assignment["a1"]] == pytest.approx((0.5, 0.5))
 
 
 def test_each_well_assigned_to_nearest_manifold():
@@ -118,3 +115,23 @@ def test_deterministic_same_wells_same_solution():
     assert a.manifolds == b.manifolds
     assert a.assignment == b.assignment
     assert a.total_length_km == b.total_length_km
+
+
+def test_single_manifold_minimizes_length():
+    wells = [Well("a", 0, 0), Well("b", 0.1, 0), Well("c", 0.8, 0)]
+    sol = optimize_layout(wells)
+    assert sol.total_length_km == 0.8
+    assert sol.manifolds["mf-1"] == pytest.approx((0.1, 0))
+    assert sol.host == sol.manifolds["mf-1"]
+
+
+def test_fixed_host_is_part_of_length_objective():
+    wells = [Well("a", 0, 0), Well("b", 2, 0), Well("c", 0, 2)]
+    sol = optimize_layout(wells, host=(2, 2))
+    assert sol.manifolds["mf-1"] == pytest.approx((1, 1))
+    assert sol.total_length_km == pytest.approx(4 * math.sqrt(2))
+
+
+def test_duplicate_well_ids_rejected():
+    with pytest.raises(ValueError, match="duplicate"):
+        optimize_layout([Well("A", 0, 0), Well("A", 10, 0)], 2, host=(0, 0))

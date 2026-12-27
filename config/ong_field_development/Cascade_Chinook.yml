@@ -6,7 +6,7 @@ field:
   status: producing
   dev_system: subsea15
   water_depth_ft: 8200
-  first_oil: '2014-01-01'
+  first_oil: 2012-02
 location:
   boem_fields:
   - WR205

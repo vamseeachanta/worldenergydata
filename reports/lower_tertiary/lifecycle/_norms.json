@@ -79,7 +79,7 @@
         "value": 93.05
       },
       {
-        "delta_play_pct": 257.1,
+        "delta_play_pct": 260.0,
         "href": "norms/workover.html#big_foot",
         "n": 8,
         "play_n": 48,
@@ -173,7 +173,7 @@
         "value": 95.9
       },
       {
-        "delta_play_pct": -19.4,
+        "delta_play_pct": -20.0,
         "href": "norms/workover.html#jack_st_malo",
         "n": 24,
         "play_n": 32,
@@ -341,7 +341,7 @@
         "value": 84.55
       },
       {
-        "delta_play_pct": -13.8,
+        "delta_play_pct": -13.3,
         "href": "norms/workover.html#shenandoah",
         "n": 4,
         "play_n": 52,
@@ -388,7 +388,7 @@
         "value": 86.8
       },
       {
-        "delta_play_pct": 7.1,
+        "delta_play_pct": 6.2,
         "href": "norms/workover.html#stones",
         "n": 10,
         "play_n": 46,
@@ -530,7 +530,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 9.1,
+      "delta_play_pct": 9.2,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -564,7 +564,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -32.9,
+      "delta_play_pct": -33.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -778,7 +778,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -5.4,
+      "delta_play_pct": -5.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -914,7 +914,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 257.1,
+      "delta_play_pct": 260.0,
       "field": {
         "aggregation": "mean",
         "basis": "ratio",
@@ -1298,7 +1298,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -29.9,
+      "delta_play_pct": -30.2,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1332,7 +1332,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 145.4,
+      "delta_play_pct": 145.6,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1434,7 +1434,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -19.4,
+      "delta_play_pct": -20.0,
       "field": {
         "aggregation": "mean",
         "basis": "ratio",
@@ -1592,7 +1592,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 68.2,
+      "delta_play_pct": 68.1,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1818,7 +1818,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -29.1,
+      "delta_play_pct": -29.2,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2030,7 +2030,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -8.9,
+      "delta_play_pct": -9.3,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2242,7 +2242,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 49.1,
+      "delta_play_pct": 49.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2378,7 +2378,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -13.8,
+      "delta_play_pct": -13.3,
       "field": {
         "aggregation": "mean",
         "basis": "ratio",
@@ -2502,7 +2502,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 72.3,
+      "delta_play_pct": 71.8,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2638,7 +2638,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 7.1,
+      "delta_play_pct": 6.2,
       "field": {
         "aggregation": "mean",
         "basis": "ratio",
@@ -2858,7 +2858,7 @@
       "unmapped_lease": 0
     },
     "join_coverage": 0.9821,
-    "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged.",
+    "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged. 2026-12-27: Compute deltas before rounding displayed metrics.",
     "sources": [
       {
         "path": "docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx",

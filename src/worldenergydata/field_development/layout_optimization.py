@@ -1,5 +1,5 @@
 # ABOUTME: Optimize manifold/host placement to minimize flowline length.
-# ABOUTME: Issue #579 (epic #567) — deterministic k-means clustering, zero deps.
+# ABOUTME: Issue #579 (epic #567) — deterministic k-medians clustering, zero deps.
 """
 worldenergydata.field_development.layout_optimization
 =====================================================
@@ -11,13 +11,13 @@ given coordinates — here we *compute* them.
 
 Approach (after "A framework for early-stage automated layout design of subsea
 production systems", Ocean Engineering 2024): cluster wells into drill
-centers / manifolds, place each manifold at its cluster centroid, and place a
-standalone host at the manifolds' centroid (or use the given tieback host). The
+centers / manifolds, then alternate geometric median updates of the manifolds
+and free host. This is a local search for multiple manifolds. The
 objective is the sum of tree→manifold jumpers plus manifold→host flowlines —
 length is a direct CAPEX driver (flowline steel scales with metres laid).
 
 **Deterministic**: the clustering uses farthest-point seeding (ties broken by
-well id) and Lloyd iterations — the same wells always yield the same layout, so
+well id) and median updates — the same wells always yield the same layout, so
 it is reproducible and testable, and feeds the renderer without randomness.
 
 Keep this out of v1 of the visual pipeline (the deterministic renderer must be
@@ -60,6 +60,35 @@ def _centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
     return (sum(p[0] for p in points) / n, sum(p[1] for p in points) / n)
 
 
+def _geometric_median(points: list[tuple[float, float]]) -> tuple[float, float]:
+    """Minimize summed distances by modified Weiszfeld iteration."""
+    x, y = _centroid(points)
+    if len(points) <= 2:
+        return x, y
+    for _ in range(256):
+        dx = dy = weight = 0.0
+        coincident = 0
+        for px, py in points:
+            distance = math.hypot(px - x, py - y)
+            if distance == 0:
+                coincident += 1
+                continue
+            dx += (px - x) / distance
+            dy += (py - y) / distance
+            weight += 1 / distance
+        # At a sample point each coincident observation can cancel one
+        # unit of the remaining gradient. Only move by the excess.
+        norm = math.hypot(dx, dy)
+        if norm <= coincident:
+            break
+        step = (1 - coincident / norm) / weight
+        x += step * dx
+        y += step * dy
+        if step * norm < 1e-10:
+            break
+    return x, y
+
+
 def _seed_centroids(wells: list[Well], k: int) -> list[tuple[float, float]]:
     """Deterministic farthest-point seeding (k-means++ without randomness)."""
     pts = {w.id: (w.x, w.y) for w in wells}
@@ -90,8 +119,8 @@ def optimize_layout(
         wells: Wells with seabed coordinates.
         n_manifolds: Number of manifolds / drill centers to place.
         host: Fixed host position (e.g. an existing tieback host). If None, a
-            standalone host is placed at the manifolds' centroid.
-        max_iterations: Lloyd-iteration cap.
+            standalone host is placed at the manifolds' geometric median.
+        max_iterations: Assignment and placement iteration cap.
 
     Returns:
         A :class:`LayoutSolution`.
@@ -105,29 +134,41 @@ def optimize_layout(
             raise ValueError(f"{name} must be at least 1, got {value}")
     if not wells:
         return LayoutSolution(host=host or (0.0, 0.0), n_manifolds=0)
+    if len({w.id for w in wells}) != len(wells):
+        raise ValueError("duplicate well id")
     k = max(1, min(n_manifolds, len(wells)))
     mids = [f"mf-{i + 1}" for i in range(k)]
-    centroids = _seed_centroids(wells, k)
-
+    centers = _seed_centroids(wells, k)
+    host_pos = host
     assignment: dict[str, int] = {}
     for _ in range(max_iterations):
-        # Assign each well to the nearest centroid (ties → lowest centroid index).
         new_assign = {
-            w.id: min(range(k), key=lambda c: (_dist((w.x, w.y), centroids[c]), c))
+            w.id: min(range(k), key=lambda c: _dist((w.x, w.y), centers[c]))
             for w in wells
         }
-        if new_assign == assignment:
+        previous = centers.copy()
+        for c in range(k):
+            members = [(w.x, w.y) for w in wells if new_assign[w.id] == c]
+            if not members:
+                continue
+            # With one free manifold the host can coincide at no cost.
+            # For one well, the well itself minimizes well-to-host length.
+            if (
+                host_pos is not None
+                and (host is not None or k > 1)
+                and len(members) > 1
+            ):
+                members.append(host_pos)
+            centers[c] = _geometric_median(members)
+        if host is None:
+            host_pos = _geometric_median(centers)
+        if new_assign == assignment and all(
+            _dist(a, b) < 1e-9 for a, b in zip(previous, centers)
+        ):
             break
         assignment = new_assign
-        # Recompute centroids; keep the old centroid for an empty cluster.
-        for c in range(k):
-            members = [(w.x, w.y) for w in wells if assignment[w.id] == c]
-            if members:
-                centroids[c] = _centroid(members)
 
-    manifolds = {mids[c]: centroids[c] for c in range(k)}
-    host_pos = host if host is not None else _centroid(list(manifolds.values()))
-
+    manifolds = dict(zip(mids, centers))
     jumpers = sum(_dist((w.x, w.y), manifolds[mids[assignment[w.id]]]) for w in wells)
     flowlines = sum(_dist(pos, host_pos) for pos in manifolds.values())
     return LayoutSolution(
@@ -142,7 +183,7 @@ def optimize_layout(
 def naive_layout(
     wells: list[Well], host: tuple[float, float] | None = None
 ) -> LayoutSolution:
-    """Baseline: a single manifold at the field centroid (no clustering)."""
+    """Baseline: a single optimized manifold (no clustering)."""
     return optimize_layout(wells, n_manifolds=1, host=host)
 
 

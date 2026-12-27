@@ -211,10 +211,8 @@ class TestFilters:
 
     def test_status_filter_case_insensitive_and_validated(self):
         producing = past_projects(status="producing")
-        assert {p.project_id for p in past_projects(status="pre-fid")} == {
-            "kaskida",
-            "tiber",
-        }
+        assert past_projects(status="PRE-fid") == past_projects(status="pre-FID")
+        assert past_projects(status="PRODUCING") == producing
         assert all(p.status == "producing" for p in producing)
         with pytest.raises(ValueError, match="status"):
             past_projects(status="abandoned-maybe")
@@ -288,3 +286,32 @@ class TestValidation:
         assert buckskin.status is None
         assert buckskin.development_system is None
         assert buckskin.first_oil_year == 2019
+
+
+@pytest.mark.parametrize("depth", [float("nan"), float("inf"), True, -5, 0])
+def test_invalid_depth_rejected(depth, tmp_path):
+    catalog = _raw_catalog()
+    catalog["regions"]["gulf_of_mexico"]["projects"][0]["water_depth_ft"] = depth
+    with pytest.raises(ValueError, match="water_depth_ft"):
+        load_past_projects(_write(tmp_path, catalog))
+    with pytest.raises(ValueError, match="water_depth_ft"):
+        classify_water_depth(depth)
+
+
+def test_cascade_first_oil():
+    assert (
+        next(
+            p for p in past_projects() if p.project_id == "cascade_chinook"
+        ).first_oil_year
+        == 2012
+    )
+
+
+def test_sanctioned_projects():
+    sanctioned = {"kaskida", "tiber"}
+    assert sanctioned.isdisjoint(p.project_id for p in past_projects(status="pre-FID"))
+    assert sanctioned <= {
+        p.project_id
+        for p in past_projects(status="non_producing")
+        if p.first_oil_year is None
+    }

@@ -167,7 +167,7 @@ def stage_insight(stage, entries, display_names) -> str:
         f"Spread is the story: {esc(display_names.get(hero.field_id, hero.field_id))} "
         f"runs {abs(hero.delta_play_pct):g}% "
         f"{'below' if hero.delta_play_pct < 0 else 'above'} the "
-        f"leave-one-out play median on {esc(hero.unit)}, while "
+        f"leave-one-out play {hero.play.metric.aggregation} on {esc(hero.unit)}, while "
         f"{esc(display_names.get(lag.field_id, lag.field_id))} sits "
         f"{abs(lag.delta_play_pct):g}% "
         f"{'above' if lag.delta_play_pct > 0 else 'below'} it "
@@ -197,7 +197,7 @@ def render_stage_page(
             strip_plot_svg(
                 pool,
                 [
-                    (display_names.get(e.field_id, e.field_id), e.field.value)
+                    (display_names.get(e.field_id, e.field_id), round(e.field.value, 2))
                     for e in with_vals
                 ],
                 unit,
@@ -222,11 +222,11 @@ def render_stage_page(
                     f'<td><span class="badge roadmap">country: roadmap #681</span></td></tr>'
                 )
                 continue
-            nb = f'{e.field.value:g} {esc(e.unit)} <span class="badge">n={e.field.n}</span>'
+            nb = f'{round(e.field.value, 2):g} {esc(e.unit)} <span class="badge">n={e.field.n}</span>'
             if e.field_status == "low_n":
                 nb += ' <span class="badge warn">low n</span>'
             play = (
-                f'{e.play.metric.value:g} <span class="badge">n={e.play.metric.n}</span>'
+                f'{round(e.play.metric.value, 2):g} <span class="badge">n={e.play.metric.n}</span>'
                 if e.play.status == "ok"
                 else f'<span class="badge warn">{esc(e.play.reason or e.play.status)}</span>'
             )
@@ -316,7 +316,8 @@ def main() -> int:
             "config": "config/phase_norms.yml",
             "revision_note": (
                 "2026-10-20: Refresh benchmark source digest after calendar-column "
-                "header rename; source data cells and norm values are unchanged."
+                "header rename; source data cells and norm values are unchanged. "
+                "2026-12-27: Compute deltas before rounding displayed metrics."
             ),
         },
     )

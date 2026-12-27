@@ -330,3 +330,66 @@ def test_abandon_context_share_from_status_codes(tmp_path):
     assert ctx["n"] == 5  # blank status excluded
     assert ctx["share_pct"] == pytest.approx(60.0)  # 3 of 5
     assert "vintage" in ctx["caveat"].lower()
+
+
+@pytest.mark.parametrize(
+    "field,other,delta",
+    [([1, 0, 0, 0], [0] * 5, None), ([1] + [0] * 5, [1] + [0] * 6, 16.7)],
+)
+def test_intervention_delta(field, other, delta):
+    rows = [
+        {"field_id": fid, "interventions": v}
+        for fid, vals in (("alpha", field), ("beta", other))
+        for v in vals
+    ]
+    e = next(
+        e
+        for e in pn.compute_norms([], rows, CFG)
+        if e.field_id == "alpha" and e.stage == "workover"
+    )
+    assert e.field.value == pytest.approx(sum(field) / len(field))
+    assert e.play.metric.value == pytest.approx(sum(other) / len(other))
+    assert e.delta_play_pct == delta
+
+
+def test_nonfinite_duration_excluded(xlsx_path):
+    wb = openpyxl.load_workbook(xlsx_path)
+    wb.active["C3"] = "NaN"
+    wb.active["C4"] = 20
+    wb.save(xlsx_path)
+    rows, _ = pn.load_lt_population(xlsx_path, CFG)
+    assert [r["drill_days"] for r in rows[:3]] == [10, None, 20]
+
+
+def test_nonfinite_golden_fails():
+    cfg = dict(CFG, golden={"drill_population_n": 3, "drill_play_median_days": 90})
+    with pytest.raises(pn.GoldenMismatchError):
+        pn.assert_golden([{"drill_days": v} for v in [10, float("nan"), 20]], cfg)
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [([90, 80, "NaN", 70], 80), ([80, 90, 100, 150], 90), ([80, 90, 100, -1], 90)],
+)
+def test_invalid_uptime_excluded(bench_csv, values, expected):
+    bench_csv.write_text("field,uptime_pct\n" + "".join(f"Alpha,{x}\n" for x in values))
+    rows = pn.load_benchmark(bench_csv, CFG)
+    e = next(
+        e
+        for e in pn.compute_norms([], rows, CFG)
+        if e.field_id == "alpha" and e.metric_id == "uptime_median"
+    )
+    assert (e.field.value, e.field.n, e.field_status) == (expected, 3, "low_n")
+
+
+@pytest.mark.parametrize("api", ["NaN", "0", "12ab", "1234567890123", None])
+def test_join_requires_verified_wells(api):
+    rows = [{"field_id": "alpha", "api": pn.normalize_api(api)}] if api else []
+    if api:
+        assert pn.normalize_api(api) is None
+        raw = [{"field_id": "alpha", "api": api}]
+        assert pn.benchmark_consistency(raw, raw) == 0
+    coverage = pn.benchmark_consistency(rows, rows)
+    assert coverage == 0
+    with pytest.raises(pn.JoinCoverageError):
+        pn.assert_join_coverage(coverage, CFG)

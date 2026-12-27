@@ -279,6 +279,19 @@ def test_benchmark_digest_survives_autocrlf_checkout(tmp_path):
     assert hashlib.sha256(data).hexdigest() == source["sha256"]
 
 
+def test_workover_insight_identifies_mean():
+    mod = _script("build_phase_norms")
+    cfg = dict(mod.pn.load_config(), field_ids=["alpha", "beta"], min_n=4)
+    rows = [
+        {"field_id": fid, "interventions": int(i == 0)}
+        for fid, n in (("alpha", 6), ("beta", 7))
+        for i in range(n)
+    ]
+    insight = mod.stage_insight("workover", mod.pn.compute_norms([], rows, cfg), {})
+    assert "16.7% above" in insight
+    assert "play mean" in insight
+
+
 def test_phase_norm_rebuild_preserves_provenance_note(tmp_path, monkeypatch):
     """A rebuild must retain the issued digest revision and unchanged norm values."""
     mod = _script("build_phase_norms")

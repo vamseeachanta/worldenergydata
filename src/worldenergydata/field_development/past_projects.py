@@ -49,6 +49,7 @@ as ``terrain``): import it directly.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -106,6 +107,15 @@ def classify_water_depth(water_depth_ft: Optional[float]) -> Optional[str]:
     """
     if water_depth_ft is None:
         return None
+    if (
+        isinstance(water_depth_ft, bool)
+        or not isinstance(water_depth_ft, (int, float))
+        or not math.isfinite(water_depth_ft)
+        or water_depth_ft <= 0
+    ):
+        raise ValueError(
+            f"invalid water_depth_ft {water_depth_ft!r}, expected a positive finite number"
+        )
     if water_depth_ft >= _ULTRA_DEEPWATER_MIN_FT:
         return "ultra_deepwater"
     if water_depth_ft >= _DEEPWATER_MIN_FT:
@@ -162,12 +172,7 @@ def _validate_entry(region_key: str, raw: dict[str, Any]) -> None:
             f"past_projects.yml entry {raw['project_id']!r} carries invalid "
             f"status {status!r} (expected one of {sorted(VALID_STATUSES)} or null)"
         )
-    depth = raw["water_depth_ft"]
-    if depth is not None and (not isinstance(depth, (int, float)) or depth <= 0):
-        raise ValueError(
-            f"past_projects.yml entry {raw['project_id']!r} carries invalid "
-            f"water_depth_ft {depth!r} (expected positive number or null)"
-        )
+    classify_water_depth(raw["water_depth_ft"])
 
 
 def load_past_projects(path: Optional[Path] = None) -> list[PastProject]:

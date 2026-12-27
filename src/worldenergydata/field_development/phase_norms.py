@@ -23,6 +23,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
@@ -156,16 +157,20 @@ def normalize_api(raw) -> str | None:
         return None
     if s.endswith(".0"):
         s = s[:-2]
+    if not (s.isascii() and s.isdigit() and 10 <= len(s) <= 12 and int(s)):
+        return None
     return s.zfill(12)
 
 
-def delta_pct(field: MetricValue, baseline: MetricValue) -> float:
+def delta_pct(field: MetricValue, baseline: MetricValue) -> float | None:
     """Percent delta field-vs-baseline; refuses cross-basis/population compares."""
     if field.basis != baseline.basis or field.population != baseline.population:
         raise BasisMismatchError(
             f"cannot compare {field.basis}/{field.population} "
             f"against {baseline.basis}/{baseline.population}"
         )
+    if baseline.value == 0:
+        return None
     return round((field.value - baseline.value) / baseline.value * 100.0, 1)
 
 
@@ -175,10 +180,11 @@ def delta_pct(field: MetricValue, baseline: MetricValue) -> float:
 
 
 def _num(v) -> float | None:
-    if v in (None, ""):
+    if isinstance(v, bool) or v in (None, ""):
         return None
     try:
-        return float(v)
+        value = float(v)
+        return value if math.isfinite(value) else None
     except (TypeError, ValueError):
         return None
 
@@ -262,11 +268,14 @@ def load_benchmark(csv_path: str | Path, cfg: dict):
             field_id = field_map.get((r.get("field") or "").strip())
             if field_id is None:
                 continue
+            uptime = _num(r.get("uptime_pct"))
+            if uptime is not None and not 0 <= uptime <= 100:
+                uptime = None
             rows.append(
                 {
                     "field_id": field_id,
                     "api": normalize_api(r.get("api12")),
-                    "uptime_pct": _num(r.get("uptime_pct")),
+                    "uptime_pct": uptime,
                     "decline_annual_pct": _num(r.get("decline_annual_pct")),
                     "cum_oil_mmbbl": _num(r.get("cum_oil_mmbbl")),
                     "interventions": _num(r.get("interventions")),
@@ -279,17 +288,20 @@ def benchmark_consistency(bench_rows, lt_rows) -> float:
     """Fraction of benchmark wells whose API matches an LT wellbore of the
     SAME canonical field. Validates the lease-name crosswalk."""
     if not bench_rows:
-        return 1.0
+        return 0.0
     by_api = {}
     for r in lt_rows:
-        if r["api"]:
-            by_api[r["api"]] = r["field_id"]
-    ok = sum(1 for b in bench_rows if by_api.get(b["api"]) == b["field_id"])
+        api = normalize_api(r["api"])
+        if api:
+            by_api[api] = r["field_id"]
+    ok = sum(
+        1 for b in bench_rows if by_api.get(normalize_api(b["api"])) == b["field_id"]
+    )
     return ok / len(bench_rows)
 
 
 def assert_join_coverage(coverage: float, cfg: dict) -> None:
-    if coverage < cfg["join_coverage_min"]:
+    if not math.isfinite(coverage) or coverage < cfg["join_coverage_min"]:
         raise JoinCoverageError(
             f"benchmark<->xlsx field-consistency {coverage:.2%} below "
             f"gate {cfg['join_coverage_min']:.0%}"
@@ -311,9 +323,9 @@ def _values(rows, field_id, key, include: bool):
 
 def _aggregate(values, aggregation: str) -> float:
     if aggregation == "median":
-        return round(median(values), 2)
+        return median(values)
     if aggregation == "mean":
-        return round(sum(values) / len(values), 2)
+        return sum(values) / len(values)
     raise ValueError(f"unknown aggregation {aggregation}")
 
 
@@ -477,7 +489,7 @@ def chips_for_field(entries, field_id: str, cfg: dict) -> list[dict]:
         chip = {
             "stage": stage,
             "state": e.field_status,  # ok | low_n
-            "value": e.field.value,
+            "value": round(e.field.value, 2),
             "unit": e.unit,
             "n": e.field.n,
             "href": f"norms/{stage}.html#{field_id}",
@@ -493,7 +505,7 @@ def _mv_dict(mv: MetricValue | None):
     if mv is None:
         return None
     return {
-        "value": mv.value,
+        "value": round(mv.value, 2),
         "n": mv.n,
         "basis": mv.basis,
         "population": mv.population,
@@ -559,10 +571,16 @@ def assert_golden(lt_rows, cfg: dict) -> None:
     """Fail the build if the recomputed play drill median drifts from the
     published drilling-insights figure."""
     drill = [r["drill_days"] for r in lt_rows if r["drill_days"] is not None]
-    med = median(drill)
+    med = median(drill) if drill else math.nan
     want_n = cfg["golden"]["drill_population_n"]
     want_med = cfg["golden"]["drill_play_median_days"]
-    if len(drill) != want_n or abs(med - want_med) > 0.05:
+    if (
+        len(drill) != want_n
+        or not all(math.isfinite(v) for v in drill)
+        or not math.isfinite(med)
+        or not math.isfinite(want_med)
+        or abs(med - want_med) > 0.05
+    ):
         raise GoldenMismatchError(
             f"drill population n={len(drill)} median={med} vs published "
             f"n={want_n} median={want_med} — reconcile filters before publishing"

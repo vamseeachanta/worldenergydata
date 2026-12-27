@@ -3,7 +3,7 @@
 field:
   nickname: Kaskida
   id: kaskida
-  status: pre-FID
+  status: non_producing
   dev_system: subsea20
   water_depth_ft: 5860
   first_oil: null

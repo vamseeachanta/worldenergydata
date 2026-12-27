@@ -450,7 +450,7 @@
           "value": 93.05
         },
         {
-          "delta_play_pct": 257.1,
+          "delta_play_pct": 260.0,
           "href": "norms/workover.html#big_foot",
           "n": 8,
           "play_n": 48,
@@ -3088,7 +3088,7 @@
           "value": 95.9
         },
         {
-          "delta_play_pct": -19.4,
+          "delta_play_pct": -20.0,
           "href": "norms/workover.html#jack_st_malo",
           "n": 24,
           "play_n": 32,
@@ -5081,7 +5081,7 @@
           "value": 84.55
         },
         {
-          "delta_play_pct": -13.8,
+          "delta_play_pct": -13.3,
           "href": "norms/workover.html#shenandoah",
           "n": 4,
           "play_n": 52,
@@ -5451,7 +5451,7 @@
           "value": 86.8
         },
         {
-          "delta_play_pct": 7.1,
+          "delta_play_pct": 6.2,
           "href": "norms/workover.html#stones",
           "n": 10,
           "play_n": 46,

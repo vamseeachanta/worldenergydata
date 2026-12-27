@@ -1,5 +1,5 @@
 # ABOUTME: Precomputed recommendation grid for the interactive HTML playbook.
-# ABOUTME: Issue #644 (epic #567) — mesh recommend() offline; JS does nearest lookup.
+# ABOUTME: Issue #644 (epic #567) — mesh recommend() offline; sliders select mesh points.
 """
 worldenergydata.field_development.interactive_grid
 ==================================================
@@ -7,19 +7,13 @@ worldenergydata.field_development.interactive_grid
 The interactive playbook (issue #644) is a single static HTML file with **no
 server and no CDN**: the recommendation engine cannot run in the browser, so it
 is run *offline* over a parameter mesh and the results are embedded as JSON. The
-client-side JS then snaps the user's slider values to the nearest grid point and
-shows the precomputed recommendation — guaranteeing the browser shows exactly
-what :func:`recommendation.recommend` would produce (no re-implementation in JS).
+browser offers only mesh coordinates. Python callers can also supply off-grid
+values, which require the engine to check the exact depth and warning thresholds.
 
 A :class:`Grid` covers one ``(region, fluid)`` combination over four numeric
 axes — ``water_depth_m``, ``recoverable_reserves_mmboe``, ``distance_to_host_km``
 (tieback), and ``num_wells``. Region and fluid are dropdowns in the UI; the build
 script builds one grid per combination.
-
-Why per-axis snapping is exact nearest-neighbour: the mesh is a *rectangular*
-grid with independent axes, so the closest grid point under any axis-separable
-distance is found by snapping each coordinate to its nearest axis value
-independently. ``k=1`` lookup is therefore the true 1-NN.
 
 Outcome cells are **deduplicated**: many mesh points share the same ranked
 shortlist (rationale/warnings only change at threshold crossings), so the grid
@@ -32,6 +26,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
+from numbers import Real
 from typing import Optional
 
 from worldenergydata.field_development.enums import FluidType
@@ -85,17 +80,8 @@ class Grid:
     wells: tuple[int, ...]
     cells: list[dict] = field(default_factory=list)
     index: list = field(default_factory=list)
-
-
-def _nearest_idx(axis: tuple[float, ...], value: float) -> int:
-    """Index of the axis value closest to ``value`` (ties -> lower index)."""
-    best_i = 0
-    best_d = abs(axis[0] - value)
-    for i in range(1, len(axis)):
-        d = abs(axis[i] - value)
-        if d < best_d:
-            best_d, best_i = d, i
-    return best_i
+    weights: Optional[CriteriaWeights] = None
+    thresholds: Optional[Thresholds] = None
 
 
 def _make_concept(
@@ -180,7 +166,7 @@ def build_recommendation_grid(
 
     Raises:
         ValueError: If an axis value is missing or negative, or an axis is not
-            ascending; nearest-cell lookup relies on both.
+            ascending.
     """
     for name, axis in (
         ("depths", depths),
@@ -189,7 +175,7 @@ def build_recommendation_grid(
         ("wells", wells),
     ):
         for i, value in enumerate(axis):
-            if not (math.isfinite(value) and value >= 0):
+            if isinstance(value, bool) or not (math.isfinite(value) and value >= 0):
                 raise ValueError(
                     f"{name}[{i}] must be finite and nonnegative, got {value}"
                 )
@@ -227,6 +213,8 @@ def build_recommendation_grid(
         wells=tuple(wells),
         cells=cells,
         index=index,
+        weights=weights,
+        thresholds=thresholds,
     )
 
 
@@ -238,26 +226,36 @@ def interpolate_nearest_recommendation(
     wells: float,
     k: int = 1,
 ) -> dict:
-    """Look up the recommendation for arbitrary inputs by nearest grid point.
+    """Return the cached cell for exact hits and score off-grid queries directly.
 
-    For a rectangular grid the 1-nearest neighbour is the per-axis nearest value,
-    so ``k=1`` is exact. Only ``k=1`` is implemented (the playbook snaps to the
-    grid); ``k>1`` averaging is intentionally out of scope.
-
-    Args:
-        grid: A :class:`Grid` from :func:`build_recommendation_grid`.
-        depth, reserves, tieback, wells: Query coordinates.
-        k: Number of neighbours; must be 1.
-
-    Returns:
-        The outcome cell dict ``{"top": [...]}`` at the nearest grid point.
+    Only k=1 is supported. A nearby cell may cross a feasibility or warning
+    threshold, even when it is the closest point on every axis.
     """
     if k != 1:
         raise NotImplementedError("only k=1 (nearest-point) lookup is supported")
-    di = _nearest_idx(grid.depths, depth)
-    ri = _nearest_idx(grid.reserves, reserves)
-    ti = _nearest_idx(grid.tiebacks, tieback)
-    wi = _nearest_idx(tuple(float(x) for x in grid.wells), float(wells))
+    for value in (depth, reserves, tieback, wells):
+        if (
+            not isinstance(value, Real)
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            raise ValueError("query coordinates must be finite numbers")
+    try:
+        di = grid.depths.index(depth)
+        ri = grid.reserves.index(reserves)
+        ti = grid.tiebacks.index(tieback)
+        wi = grid.wells.index(wells)
+    except ValueError:
+        return _cell_for(
+            grid.region,
+            FluidType(grid.fluid) if grid.fluid else None,
+            depth,
+            reserves,
+            tieback,
+            wells,
+            grid.weights,
+            grid.thresholds,
+        )
     return grid.cells[grid.index[di][ri][ti][wi]]
 
 
