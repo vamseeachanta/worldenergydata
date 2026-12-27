@@ -86,10 +86,13 @@ def validate_inventory(rows: Iterable[Mapping[str, object]]) -> list[dict[str, s
         ):
             if clean[field] not in allowed:
                 raise ValueError(f"unsupported {field}; use unknown when applicable")
+        timestamp = clean["verification_time"]
+        # fromisoformat can carry excess offset minutes into the hour.
+        offset = re.search(r"[+-](\d{2}):?(\d{2})(?::?\d{2}(?:[.,]\d+)?)?$", timestamp)
+        if offset and (int(offset[1]) > 23 or int(offset[2]) > 59):
+            raise ValueError("verification_time has an invalid timezone offset")
         try:
-            checked = datetime.fromisoformat(
-                clean["verification_time"].replace("Z", "+00:00")
-            )
+            checked = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
         except ValueError:
             raise ValueError("verification_time must be an ISO timestamp") from None
         if checked.tzinfo is None or checked.utcoffset() is None:
