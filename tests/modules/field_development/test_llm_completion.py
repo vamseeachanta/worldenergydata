@@ -62,6 +62,34 @@ def test_clean_concept_first_try():
     assert len(client.messages.calls) == 1
 
 
+def test_wet_tree_spar_needs_no_repair():
+    concept = FieldConcept(
+        name="Perdido",
+        concept_type=ConceptType.SPAR,
+        tree_type=TreeType.WET,
+        water_depth_m=2450,
+    )
+    client = _FakeClient([concept])
+    result = complete_concept("Wet-tree spar", client=client, max_repairs=0)
+    assert result.ok and result.concept == concept
+    assert "TLP/Spar = dry" not in client.messages.calls[0]["system"]
+
+
+def test_negative_budget_rejected_before_call():
+    client = _FakeClient([])
+    with pytest.raises(ValueError, match="max_repairs"):
+        complete_concept("a tieback", client=client, max_repairs=-1)
+    assert not client.messages.calls
+
+
+def test_missing_parsed_concept_fails_completion():
+    client = _FakeClient([_bad_tieback(), None])
+    result = complete_concept("a tieback", client=client)
+    assert not result.ok and result.concept is None
+    assert result.repairs_used == 1
+    assert [v.code for v in result.violations] == ["missing_parsed_output"]
+
+
 def test_repairs_then_succeeds():
     client = _FakeClient([_bad_tieback(), _clean()])
     result = complete_concept("a tieback", client=client, max_repairs=2)

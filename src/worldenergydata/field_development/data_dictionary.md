@@ -198,7 +198,7 @@ flag. No pressure or temperature screening threshold is applied.
 | Field | Type | Units | Notes |
 |---|---|---|---|
 | `concept_type` | enum | — | `fixed_jacket`, `compliant_tower`, `tlp`, `spar`, `semisub_fps`, `fpso`, `flng`, `subsea_tieback`, `subsea_to_shore`, `nui`. |
-| `tree_type` | enum | — | `dry` (TLP/Spar) or `wet` (subsea). |
+| `tree_type` | enum | — | `dry` (surface) or `wet` (subsea). Spar hosts can use either. |
 | `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`. |
 | `topology` | enum | — | `satellite`, `cluster`, `daisy_chain`, `pigging_loop`. |
 | `flowline_diameter_in` | float | in | Nominal flowline diameter. |

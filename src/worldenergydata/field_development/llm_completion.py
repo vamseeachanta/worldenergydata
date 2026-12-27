@@ -52,7 +52,7 @@ _SYSTEM = (
     "- a `subsea_tieback` requires a positive tieback_distance_km;\n"
     "- water depth must suit the concept — fixed_jacket <~450 m; TLP ~300–1500 m; "
     "spar ~600–2450 m; semisub_fps/fpso to ultra-deep; nui only very shallow;\n"
-    "- tree_type must match the host (TLP/Spar = dry; subsea/FPSO = wet).\n"
+    "- TLP = dry, subsea/FPSO = wet. A spar may use wet or dry trees.\n"
     "Gulf of Mexico fields are hurricane-prone (metocean_regime = hurricane_cyclone)."
 )
 
@@ -61,14 +61,14 @@ _SYSTEM = (
 class CompletionResult:
     """Outcome of an LLM concept-completion run."""
 
-    concept: FieldConcept
+    concept: Optional[FieldConcept]
     violations: list[SanityViolation] = field(default_factory=list)
     repairs_used: int = 0
 
     @property
     def ok(self) -> bool:
         """True iff the final concept passed the engineering sanity gate."""
-        return not self.violations
+        return self.concept is not None and not self.violations
 
 
 def _repair_message(violations: list[SanityViolation]) -> str:
@@ -110,9 +110,11 @@ def complete_concept(
 
     Returns:
         A :class:`CompletionResult`. ``result.ok`` is True when the final concept
-        cleared the sanity gate; otherwise ``result.violations`` lists what
-        remained after exhausting repairs.
+        cleared the sanity gate. Missing parsed output ends completion with
+        ``concept=None`` and a violation.
     """
+    if max_repairs < 0:
+        raise ValueError("max_repairs must be nonnegative")
     client = client or _default_client()
     messages: list[dict] = [{"role": "user", "content": brief}]
     concept: Optional[FieldConcept] = None
@@ -129,6 +131,13 @@ def complete_concept(
             thinking={"type": "adaptive"},
         )
         concept = resp.parsed_output
+        if concept is None:
+            violations = [
+                SanityViolation(
+                    "missing_parsed_output", "concept", "No parsed concept returned"
+                )
+            ]
+            break
         violations = sanity_check(concept)
         if not violations:
             break
@@ -138,7 +147,6 @@ def complete_concept(
                 {"role": "user", "content": _repair_message(violations)},
             ]
 
-    assert concept is not None  # the loop runs at least once
     return CompletionResult(
         concept=concept, violations=violations, repairs_used=attempt
     )

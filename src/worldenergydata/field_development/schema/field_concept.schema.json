@@ -481,6 +481,7 @@
     "reservoir_temperature_f": {
       "anyOf": [
         {
+          "minimum": -459.67,
           "type": "number"
         },
         {
@@ -606,6 +607,7 @@
     "wax_appearance_temp_c": {
       "anyOf": [
         {
+          "minimum": -273.15,
           "type": "number"
         },
         {

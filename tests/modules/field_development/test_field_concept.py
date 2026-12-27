@@ -92,6 +92,32 @@ def test_negative_count_rejected():
         FieldConcept(name="X", num_wells=-1)
 
 
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("tieback_distance_km", "NaN"),
+        ("wax_appearance_temp_c", float("nan")),
+        ("water_depth_m", float("inf")),
+        ("flowline_liquid_rate_bpd", True),
+        ("num_wells", True),
+        ("discount_rate", False),
+    ],
+)
+def test_invalid_concept_numbers(field, value):
+    with pytest.raises(ValidationError, match=field):
+        validate_concept({"name": "X", "concept_type": "subsea_tieback", field: value})
+
+
+@pytest.mark.parametrize(
+    "field, minimum",
+    [("reservoir_temperature_f", -459.67), ("wax_appearance_temp_c", -273.15)],
+)
+def test_absolute_zero_is_inclusive(field, minimum):
+    assert getattr(FieldConcept(name="X", **{field: minimum}), field) == minimum
+    with pytest.raises(ValidationError, match=field):
+        FieldConcept(name="X", **{field: -999})
+
+
 # --------------------------------------------------------------------------- #
 # Sanity gate (cross-field — returns violations, never raises)
 # --------------------------------------------------------------------------- #
@@ -142,12 +168,11 @@ def test_depth_within_envelope_not_flagged():
 
 
 def test_tree_type_conflict_flagged():
-    # Spar is a dry-tree host; declaring wet trees is inconsistent.
     c = FieldConcept(
         name="X",
-        concept_type=ConceptType.SPAR,
+        concept_type=ConceptType.TLP,
         tree_type=TreeType.WET,
-        water_depth_m=2000.0,
+        water_depth_m=1000.0,
     )
     codes = {v.code for v in sanity_check(c)}
     assert "tree_type_concept_conflict" in codes

@@ -28,7 +28,9 @@ def pending_attributes(rows: list[dict]) -> list[str]:
                 isinstance(owners, list)
                 and owners
                 and all(
-                    isinstance(owner, dict) and owner.get("ASSIGNMENT_PCT") is not None
+                    isinstance(owner, dict)
+                    and type(owner.get("ASSIGNMENT_PCT")) in (int, float)
+                    and 0 <= owner["ASSIGNMENT_PCT"] <= 100
                     for owner in owners
                 )
             )

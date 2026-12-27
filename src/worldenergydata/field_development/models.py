@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from worldenergydata.field_development.enums import (
     ConceptType,
@@ -61,7 +61,9 @@ class FieldConcept(BaseModel):
     commercial, timeline, provenance.
     """
 
-    model_config = ConfigDict(extra="forbid", use_enum_values=False)
+    model_config = ConfigDict(
+        extra="forbid", use_enum_values=False, allow_inf_nan=False
+    )
 
     schema_version: str = SCHEMA_VERSION
 
@@ -104,7 +106,7 @@ class FieldConcept(BaseModel):
     )
     reservoir_temperature_f: Optional[float] = Field(
         None,
-        allow_inf_nan=False,
+        ge=-459.67,
         description=(
             "Proposed convention: supplied reservoir temperature in degrees "
             "Fahrenheit; finite subzero values are allowed. None when unavailable."
@@ -115,7 +117,7 @@ class FieldConcept(BaseModel):
     api_gravity: Optional[float] = None
     gor_scf_stb: Optional[float] = None
     viscosity_cp: Optional[float] = None
-    wax_appearance_temp_c: Optional[float] = None
+    wax_appearance_temp_c: Optional[float] = Field(None, ge=-273.15)
     sour: Optional[bool] = Field(None, description="H2S/CO2 present.")
     hpht: Optional[bool] = Field(None, description="High pressure / high temperature.")
     reservoir_distribution: Optional[ReservoirDistribution] = None
@@ -177,6 +179,18 @@ class FieldConcept(BaseModel):
     # ------------------------------------------------------------------ #
     # Per-field validators (raise at construction)
     # ------------------------------------------------------------------ #
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_numbers(cls, value, info: ValidationInfo):
+        if isinstance(value, bool) and cls.model_fields[info.field_name].annotation in (
+            float,
+            int,
+            Optional[float],
+            Optional[int],
+        ):
+            raise ValueError("a boolean is not a numeric value")
+        return value
+
     @field_validator("name")
     @classmethod
     def name_non_empty(cls, v: str) -> str:

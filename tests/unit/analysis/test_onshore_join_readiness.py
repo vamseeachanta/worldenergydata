@@ -43,6 +43,8 @@ def config(*entries, joins=None, artifacts=None):
         ("OK", "3500100001", "3500100001"),
         ("CO", "05-001-00001-00", "050010000100"),
         ("TX", "00100001", None),
+        ("TX", "-4200100001", None),
+        ("TX", "4200100001- ", None),
         ("TX", "1500100001", None),
         ("CO", "5.001E+09", None),
         ("CO", "0500100001.0", None),
@@ -54,6 +56,25 @@ def config(*entries, joins=None, artifacts=None):
 def test_api_shapes(state, raw, expected):
     """Literal digit concatenation; no suffix padding or truncation is allowed."""
     assert normalize_api(raw, state) == expected
+
+
+@pytest.mark.parametrize(
+    "state, keys, left, right",
+    [
+        ("KS", {"well_kid": "id", "state": "ST"}, "0007,TX", "0007,KS"),
+        ("TX", {"api10": "id"}, "-4200100001", "4200100001"),
+    ],
+)
+def test_invalid_rows_block_projected_join(tmp_path, state, keys, left, right):
+    entries = []
+    for name, row in (("left", left), ("right", right)):
+        entries.append(dataset(name, state, keys=keys))
+        (tmp_path / f"{name}.csv").write_text(",".join(keys.values()) + f"\n{row}\n")
+    join = {"left": "left", "right": "right", "on": [next(iter(keys))]}
+    result = audit(config(*entries, joins=[join]), tmp_path)
+    assert result["datasets"][0]["invalid_key_rows"] == 1
+    assert result["datasets"][1]["join_status"] == "PASS"
+    assert result["joins"][0]["join_status"] == "NOT_EVALUATED"
 
 
 def test_audit_reports_nulls_duplicates_digest_and_no_payload(tmp_path):
