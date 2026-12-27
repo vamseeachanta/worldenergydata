@@ -25,7 +25,7 @@ def valid_score(value):
     """A missing or non-finite score cannot satisfy a quality criterion."""
     return (
         isinstance(value, Real)
-        and not isinstance(value, (bool, np.bool_))
+        and not isinstance(value, (bool, np.bool_, np.timedelta64))
         and np.isfinite(value)
         and 0 <= value <= 1
     )

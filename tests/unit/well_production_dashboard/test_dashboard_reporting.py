@@ -41,7 +41,20 @@ def test_failed_json_overwrite_preserves_report(manager, tmp_path):
 
 @pytest.mark.parametrize("field", ["quality_score", "data_completeness"])
 @pytest.mark.parametrize(
-    "value", [True, np.bool_(True), None, np.nan, np.inf, -0.1, 1.2, "1"]
+    "value",
+    [
+        True,
+        np.bool_(True),
+        None,
+        np.nan,
+        np.inf,
+        -0.1,
+        1.2,
+        "1",
+        np.timedelta64(1, "ns"),
+        np.ma.masked,
+        1 + 0j,
+    ],
 )
 def test_invalid_verification_fraction(manager, field, value):
     metadata = VerificationMetadata(quality_score=0.9)
@@ -390,3 +403,24 @@ def test_invalid_wells_filter(manager, wells):
         manager.prepare_export_data(
             {"well_data": frame}, ExportConfiguration(wells_filter=wells)
         )
+
+
+@pytest.mark.parametrize(
+    "threshold", [np.timedelta64(0, "ns"), True, np.nan, None, 1.5, "0.8"]
+)
+def test_invalid_export_threshold(manager, threshold):
+    frame = pd.DataFrame({"well_id": ["A"], "quality_score": [0.9]})
+    config = ExportConfiguration(wells_filter=["A"])
+    config.quality_threshold = threshold
+    if threshold is None:
+        manager.prepare_export_data({"well_data": frame}, config)
+        return
+    with pytest.raises(ValueError):
+        manager.prepare_export_data({"well_data": frame}, config)
+
+
+def test_int32_export_threshold(manager):
+    frame = pd.DataFrame({"well_id": ["A", "B"], "quality_score": [1.0, 0.5]})
+    config = ExportConfiguration(quality_threshold=np.int32(1))
+    data = manager.prepare_export_data({"well_data": frame}, config)
+    assert data["summary"]["total_wells"] == 1
