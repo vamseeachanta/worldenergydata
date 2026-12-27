@@ -136,11 +136,15 @@ def _transfer(
 ) -> None:
     size = _size(entry)
     offset = part.stat().st_size if part.exists() else 0
-    old = json.loads(state.read_text()) if state.exists() else {}
+    if offset == size and entry.get("sha256"):
+        return  # The caller verifies the pinned digest before promotion.
     if offset > size:
         raise TerrainFetchError("partial file exceeds manifest size")
+    old = json.loads(state.read_text()) if state.exists() else {}
     if offset and (not etag or old.get("etag") != etag):
         offset = 0
+    if offset == size:
+        return
     headers = {"User-Agent": _USER_AGENT, "Accept-Encoding": "identity"}
     if offset:
         headers.update({"Range": f"bytes={offset}-", "If-Range": str(etag)})
@@ -168,8 +172,8 @@ def _transfer(
             raise TerrainFetchError("download length differs from manifest")
         if etag and response.headers.get("ETag") != etag:
             raise TerrainFetchError("server validator changed during download")
-        state.write_text(json.dumps({"etag": etag}))
         with part.open("ab" if offset else "wb") as stream:
+            state.write_text(json.dumps({"etag": etag}))
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 if stream.tell() + len(chunk) > size:
                     raise TerrainFetchError("download exceeds manifest size")
@@ -215,15 +219,14 @@ def fetch_bathymetry(
     etag = _head(http, entry)
     part = target.with_name(filename + ".part")
     state = target.with_name(filename + ".resume.json")
-    if not (part.exists() and part.stat().st_size == _size(entry)):
-        for attempt in range(2):
-            try:
-                _transfer(http, entry, part, state, etag)
-                break
-            except requests.RequestException:
-                if attempt:
-                    raise
-                pause(3)
+    for attempt in range(2):
+        try:
+            _transfer(http, entry, part, state, etag)
+            break
+        except requests.RequestException:
+            if attempt:
+                raise
+            pause(3)
     digest = file_sha256(part)
     if entry.get("sha256"):
         verify_file(part, entry)

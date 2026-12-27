@@ -332,3 +332,26 @@ def test_unknown_source_conventions_refused() -> None:
             "convention_evidence": {"status": "inspected"},
         }
     )
+
+
+@pytest.mark.parametrize("saved_etag", ['"v0"', None])
+def test_curation_refetches_unvalidated_complete_partial(tmp_path, saved_etag):
+    entry = record()
+    entry["sha256"] = None
+    (tmp_path / "fixture.zip.part").write_bytes(b"olddata")
+    if saved_etag:
+        (tmp_path / "fixture.zip.resume.json").write_text(
+            json.dumps({"etag": saved_etag})
+        )
+    session = Session(Response())
+    path = fetch_bathymetry(
+        entry["source_id"],
+        entry["filename"],
+        tmp_path,
+        manifest_path=manifest(tmp_path, entry),
+        session=session,
+        curate=True,
+    )
+    assert path.read_bytes() == b"fixture"
+    assert len(session.calls) == 1
+    assert "Range" not in session.calls[0]["headers"]

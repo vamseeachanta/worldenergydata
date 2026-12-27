@@ -1,5 +1,6 @@
 import json
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 
@@ -104,3 +105,33 @@ def test_committed_outputs_match_fresh_render(tmp_path):
     outputs = write_outputs(result, tmp_path, "federal_acreage_evidence")
     for path in outputs.values():
         assert path.read_bytes() == (example / "outputs" / path.name).read_bytes()
+
+
+@pytest.mark.parametrize("failure", ["read_only", "replace"])
+def test_failed_export_preserves_both_outputs(tmp_path, monkeypatch, failure):
+    provider = FixtureRecordProvider(FIXTURE)
+    records, sources = provider.records_for_tract(provider.tract)
+    lease = records[-1]
+    tract = provider.tract.model_copy(
+        update={"aliquots": lease.aliquots, "gross_area_acres": 40.0}
+    )
+    complete = evaluate(tract, [lease], sources)
+    assert complete.screening_status == "evidence_complete"
+    assert complete.acreage.leased_acres.value == 40
+    outputs = write_outputs(complete, tmp_path, "pilot")
+    before = {path: path.read_bytes() for path in outputs.values()}
+    html = outputs["report_html"]
+    if failure == "read_only":
+        html.chmod(0o444)
+    else:
+        replace = Path.replace
+
+        def fail_html(path, target):
+            if target == html:
+                raise PermissionError
+            return replace(path, target)
+
+        monkeypatch.setattr(Path, "replace", fail_html)
+    with pytest.raises(PermissionError):
+        write_outputs(evaluate(tract, [], sources), tmp_path, "pilot")
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before

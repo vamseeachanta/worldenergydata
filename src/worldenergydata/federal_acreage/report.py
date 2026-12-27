@@ -1,10 +1,13 @@
 """Deterministic, escaped HTML and JSON twins from the result contract."""
 
+import os
 import re
 from collections.abc import Iterable
 from datetime import date
 from html import escape
 from pathlib import Path
+from shutil import copy2
+from tempfile import TemporaryDirectory
 
 from .models import AcreageEvidenceResult, SourcedValue
 
@@ -166,8 +169,33 @@ def write_outputs(
         "result_json": folder / f"{label}_result.json",
         "report_html": folder / f"{label}_report.html",
     }
-    outputs["result_json"].write_text(
-        result.model_dump_json(indent=2) + "\n", encoding="utf-8"
-    )
-    outputs["report_html"].write_text(render_html(result), encoding="utf-8")
+    data, html = outputs["result_json"], outputs["report_html"]
+    with TemporaryDirectory(dir=folder) as staging:
+        stage = Path(staging)
+        for target, content in (
+            (data, result.model_dump_json(indent=2) + "\n"),
+            (html, render_html(result)),
+        ):
+            staged = stage / target.name
+            staged.write_text(content, encoding="utf-8")
+            if target.exists():
+                # A directory rename can otherwise bypass a read-only file.
+                mode = target.stat().st_mode
+                if not mode & 0o222 or not os.access(target, os.W_OK):
+                    raise PermissionError(target)
+                staged.chmod(mode & 0o777)
+
+        # Only the first replacement needs undoing if the second fails.
+        backup = stage / "previous.json"
+        if data.exists():
+            copy2(data, backup)
+        (stage / data.name).replace(data)
+        try:
+            (stage / html.name).replace(html)
+        except OSError:
+            if backup.exists():
+                backup.replace(data)
+            else:
+                data.unlink()
+            raise
     return outputs

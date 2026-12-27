@@ -169,3 +169,59 @@ def test_reference_coarser_than_candidate_refused() -> None:
             _candidate(np.ones((2, 2))),
             _reference(),
         )
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_half_open_blocks_at_decimal_boundaries(direction):
+    x = np.array([-90.999, -90.998, -90.997, -90.996, -90.995, -90.994, -90.993])
+    coarse = np.array([-90.998, -90.996, -90.994])
+    fine_depth = np.tile([100, 100, 110, 110, 140, 140, 140], (4, 1))
+    coarse_depth = np.tile([100, 110, 140], (2, 1))
+    result = compare_depth_grids(
+        DepthGrid(x, _reference().latitude, fine_depth),
+        DepthGrid(coarse[::direction], [0.25, 0.75], coarse_depth[:, ::direction]),
+    )
+    assert result["paired_cells"] == 6
+    assert result["rms_difference_m"] == 0
+
+
+@pytest.mark.parametrize("side", ["reference", "candidate"])
+def test_boolean_depths_refused(side):
+    ref = _reference()
+    with pytest.raises(ValueError, match="depth"):
+        compare_depth_grids(
+            DepthGrid(
+                ref.longitude,
+                ref.latitude,
+                np.ones((4, 4), dtype=bool if side == "reference" else float),
+            ),
+            _candidate(np.ones((2, 2), dtype=bool if side == "candidate" else float)),
+        )
+
+
+@pytest.mark.parametrize("side", ["reference", "candidate"])
+def test_negative_depths_are_missing(side):
+    ref = _reference()
+    result = compare_depth_grids(
+        DepthGrid(
+            ref.longitude,
+            ref.latitude,
+            np.full((4, 4), -100 if side == "reference" else 100),
+        ),
+        _candidate(np.full((2, 2), -100 if side == "candidate" else 100)),
+    )
+    assert result["paired_cells"] == 0
+    assert result["rms_difference_m"] is None
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_irregular_reference_extent_uses_adjacent_spacing(direction):
+    x = np.array([0.004, 0.006, 0.015, 0.025, 0.035])
+    depths = np.tile([20, 20, 20, 100, 100], (4, 1))
+    result = compare_depth_grids(
+        DepthGrid(x[::direction], _reference().latitude, depths[:, ::direction]),
+        DepthGrid([0.01, 0.03], [0.25, 0.75], np.full((2, 2), 100)),
+    )
+    assert result["excluded"]["outside_reference_extent"] == 2
+    assert result["paired_cells"] == 2
+    assert result["mean_difference_m"] == 0
