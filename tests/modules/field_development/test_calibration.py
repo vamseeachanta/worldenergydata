@@ -61,3 +61,67 @@ def test_recommendation_is_invariant_to_input_label():
             update={"concept_type": label, "operator": "Synthetic"}
         )
         assert [r.concept_type for r in recommend(labeled)] == blind
+
+
+def test_comparison_holds_truth_fixed_without_satellite_features(monkeypatch):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import calibration, host_enrichment
+
+    satellite = FieldConcept(
+        name="Synthetic Satellite", water_depth_m=1000, concept_type=ConceptType.SPAR
+    )
+    monkeypatch.setattr(calibration, "load_subseaiq_fields", lambda **kw: [satellite])
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    reports = compare_enrichment()
+    for report in [*reports.values(), backtest_fields([satellite], enrich=True)]:
+        assert concept_recall(report) == {"subsea_tieback": (0, 1)}
+        assert report.topk == 0
+    measured = satellite.model_copy(
+        update={"distance_to_host_km": 20.0, "host_spare_capacity": True}
+    )
+    comparison = compare_enrichment(fields=[measured])
+    assert comparison["baseline"].topk == 0
+    assert comparison["enriched"].top1 == 1
+
+
+@pytest.mark.parametrize("unknown", [float("nan"), float("inf")])
+def test_nonfinite_measurements_are_missing(unknown):
+    jacket = FieldConcept(
+        name="Shelf", water_depth_m=100, concept_type=ConceptType.FIXED_JACKET
+    )
+    report = backtest_fields(
+        [jacket, jacket.model_copy(update={"water_depth_m": unknown})]
+    )
+    assert report.n == report.top1 == report.topk == 1
+
+
+def test_nan_distance_does_not_qualify_a_tieback():
+    tieback = FieldConcept(
+        name="Satellite",
+        water_depth_m=1000,
+        concept_type=ConceptType.SUBSEA_TIEBACK,
+        distance_to_host_km=float("nan"),
+    )
+    assert backtest_fields([tieback]).topk == 0
+
+
+@pytest.mark.parametrize("k", [-1, None, True, 0, 1.5])
+def test_invalid_cutoff_refused(k):
+    field = FieldConcept(name="Shelf", water_depth_m=100, concept_type=ConceptType.FPSO)
+    with pytest.raises(ValueError, match="positive integer"):
+        backtest_fields([field], k=k)
+
+
+def test_documented_regional_affinity_changes_top_pick():
+    from worldenergydata.field_development import calibration
+    from worldenergydata.field_development.enums import FluidType
+
+    field = FieldConcept(
+        name="Synthetic",
+        water_depth_m=1000,
+        fluid_type=FluidType.OIL,
+        concept_type=ConceptType.FPSO,
+    )
+    assert backtest_fields([field]).top1 == 0
+    assert backtest_fields([field.model_copy(update={"region": "Angola"})]).top1 == 1
+    assert "region" in calibration.__doc__.lower()

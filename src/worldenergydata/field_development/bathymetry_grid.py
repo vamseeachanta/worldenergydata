@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import zipfile
 from dataclasses import dataclass
+from numbers import Real
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -31,8 +32,16 @@ class DepthGrid:
     def __post_init__(self) -> None:
         for axis, limit in ((self.longitude, 180), (self.latitude, 90)):
             _validate_axis(axis, limit)
-        if np.shape(self.depth_m) != (len(self.latitude), len(self.longitude)):
+        depths = np.asanyarray(self.depth_m)
+        if depths.shape != (len(self.latitude), len(self.longitude)):
             raise ValueError("depth array does not match axes")
+        if (
+            depths.dtype.kind not in "iuf"
+            or np.any(depths < 0)
+            or np.any(np.isinf(depths))
+        ):
+            raise ValueError("depths must be nonnegative finite numbers or NaN")
+        object.__setattr__(self, "depth_m", depths)
 
 
 def _validate_axis(axis: Any, limit: int) -> None:
@@ -80,6 +89,13 @@ def clip_to_bbox(grid: DepthGrid, bbox: tuple[float, float, float, float]) -> De
     return DepthGrid(grid.longitude[x], grid.latitude[y], grid.depth_m[np.ix_(y, x)])
 
 
+def _nearest(axis: Any, point: float) -> int:
+    distances = np.abs(axis - point)
+    # Subtracting a rounded midpoint can separate equal distances by one
+    # coordinate step in floating point. Keep the first index in that band.
+    return int(np.argmax(distances <= distances.min() + math.ulp(point)))
+
+
 def depth_profile(
     grid: DepthGrid,
     start: tuple[float, float],
@@ -94,14 +110,22 @@ def depth_profile(
     """
     if isinstance(samples, bool) or not isinstance(samples, int) or samples < 2:
         raise ValueError("samples must be an integer of at least two")
-    points = np.linspace(start, end, samples)
-    if points.shape != (samples, 2) or not np.all(np.isfinite(points)):
-        raise ValueError("points must be finite lon/lat pairs")
+    for endpoint in (start, end):
+        if np.shape(endpoint) != (2,) or any(
+            not isinstance(value, Real)
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            for value in endpoint
+        ):
+            raise ValueError("points must be finite lon/lat pairs")
+    points = np.linspace(
+        np.asarray(start, dtype=float), np.asarray(end, dtype=float), samples
+    )
     for dim, axis in enumerate((grid.longitude, grid.latitude)):
         if np.any(points[:, dim] < min(axis)) or np.any(points[:, dim] > max(axis)):
             raise ValueError("profile point outside grid centre extent")
-    x = [np.abs(grid.longitude - p).argmin() for p in points[:, 0]]
-    y = [np.abs(grid.latitude - p).argmin() for p in points[:, 1]]
+    x = [_nearest(grid.longitude, p) for p in points[:, 0]]
+    y = [_nearest(grid.latitude, p) for p in points[:, 1]]
     return grid.depth_m[y, x]
 
 

@@ -8,8 +8,8 @@ Closes part of the recommendation engine's *input gap* (see :mod:`calibration`).
 
 The engine already reasons about ``distance_to_host_km``, ``host_spare_capacity``,
 ``recoverable_reserves_mmboe`` and ``num_wells`` — but the SubseaIQ field loader
-(:mod:`subseaiq`) fills none of them, so the engine runs on water depth + fluid
-alone. In particular a ``subsea_tieback`` is *removed from feasibility* whenever
+(:mod:`subseaiq`) fills none of them, so the engine uses water depth, fluid
+and region. In particular a ``subsea_tieback`` is *removed from feasibility* whenever
 distance-to-host is unknown, which is always — so it can never be predicted.
 
 This module reads the curated **host registry** (``subseaiq_hosts.csv``, ingested
@@ -25,9 +25,9 @@ those inputs:
 * A **host field** (e.g. *Perdido*, *Holstein*) gains its real reserves and well
   count — but no tieback distance, because it is a standalone host.
 
-**Leakage discipline:** enrichment only ever fills *input* features and only when
-they are currently ``None``; it never sets ``concept_type``. The distance for a
-tieback is an approximation, disclosed here, not the true measured offset.
+These retrospective inputs use observed host relationships and can reveal
+the outcome. Calibration uses the registry only to correct labels and requires
+independent host measurements for scoring.
 
 The registry is held privately pending redistribution-terms review. Default
 reads use the configured offshore asset catalog.
