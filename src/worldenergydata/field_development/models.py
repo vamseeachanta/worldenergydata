@@ -34,7 +34,6 @@ from datetime import timedelta
 from typing import Optional
 
 import numpy as np
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from worldenergydata.field_development.enums import (

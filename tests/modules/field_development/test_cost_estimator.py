@@ -316,9 +316,14 @@ def test_shore_pricing_uses_the_drawn_offset(
     assert estimate.tieback_penalty_pct == penalty
 
 
-@pytest.mark.parametrize("field_name", [
-    "distance_to_shore_km", "tieback_distance_km", "distance_to_host_km",
-])
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "distance_to_shore_km",
+        "tieback_distance_km",
+        "distance_to_host_km",
+    ],
+)
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), "nan", "-inf"])
 def test_nonfinite_offsets_are_refused(field_name, value):
     # Review round 2, point 2: NaN gave a fictitious 25% penalty and y2="nan".
@@ -332,20 +337,38 @@ def test_nonfinite_offsets_are_refused(field_name, value):
         )
 
 
-@pytest.mark.parametrize("field_name", [
-    "distance_to_shore_km", "tieback_distance_km", "distance_to_host_km",
-])
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "distance_to_shore_km",
+        "tieback_distance_km",
+        "distance_to_host_km",
+    ],
+)
 def test_offset_domain(field_name):
     import datetime as dt
 
     import numpy as np
 
-    for bad in [True, np.bool_(False), np.timedelta64(5), dt.timedelta(1),
-                dt.datetime(2026, 1, 1), 1 + 2j, "abc", " ", np.ma.masked, -1.0]:
+    for bad in [
+        True,
+        np.bool_(False),
+        np.timedelta64(5),
+        dt.timedelta(1),
+        dt.datetime(2026, 1, 1),
+        1 + 2j,
+        "abc",
+        " ",
+        np.ma.masked,
+        -1.0,
+    ]:
         with pytest.raises(ValueError, match=field_name):
             FieldConcept(name="X", **{field_name: bad})
     for good, expected in [(np.int32(90), 90.0), (np.float32(90), 90.0), (0, 0.0)]:
-        assert getattr(FieldConcept(name="X", **{field_name: good}), field_name) == expected
+        assert (
+            getattr(FieldConcept(name="X", **{field_name: good}), field_name)
+            == expected
+        )
 
 
 def test_applicable_offset_refuses_nonfinite_built_without_validation():
