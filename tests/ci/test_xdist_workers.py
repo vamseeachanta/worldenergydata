@@ -1,5 +1,7 @@
 """The nightly full suite caps xdist workers by available memory."""
 
+import pytest
+
 from scripts.ci import xdist_workers
 
 GIB = 1024**3
@@ -8,6 +10,22 @@ GIB = 1024**3
 def test_large_runner_is_capped_by_memory():
     # 32 CPUs and 28 GiB free used to start 32 workers of about 0.9 GB each.
     assert xdist_workers.worker_count(32, 28 * GIB, 2.0) == 14
+
+
+def test_decimal_budget_at_memory_boundary():
+    assert xdist_workers.worker_count(32, 22 * GIB - 4096, 2.2) == 9
+    assert xdist_workers.worker_count(32, 22 * GIB, 2.2) == 10
+
+
+@pytest.mark.parametrize("budget", ["", "bad", "1__0", "NaN", "inf", "0", "-1"])
+@pytest.mark.parametrize("available", [4 * GIB, None])
+def test_invalid_budget_exits_without_worker_count(
+    monkeypatch, capsys, budget, available
+):
+    monkeypatch.setenv("WED_XDIST_GB_PER_WORKER", budget)
+    monkeypatch.setattr(xdist_workers, "available_memory_bytes", lambda: available)
+    assert xdist_workers.main() == 2
+    assert capsys.readouterr().out == ""
 
 
 def test_small_runner_keeps_one_worker_per_cpu():
