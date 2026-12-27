@@ -284,3 +284,19 @@ def test_satellite_correction_needs_a_catalog_unique_name(
     assert rows[0].actual == ConceptType.TLP
     s = summarize(rows)
     assert s["n_matched"] == s["n_scored"] == len(rows)
+
+
+def test_catalog_without_block_column_is_not_scored(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    (curated / "fields.csv").write_text("FIELD_NAME,WATER_DEPTH_M\nAlpha,1000\n")
+    (curated / "subseaiq_bsee_block_crosswalk.csv").write_text(
+        "og_field_name,bsee_block_code,host_concept,matched\nAlpha,MC123,tlp,1\n"
+    )
+    (curated / "subseaiq_hosts.csv").write_text(
+        "host_name,host_concept,tieback_fields\nBravo,tlp,Alpha (5)\n"
+    )
+    [row] = build_portfolio()
+    assert row.actual == ConceptType.TLP and row.recommended is None
+    assert summarize([row])["n_scored"] == 0
